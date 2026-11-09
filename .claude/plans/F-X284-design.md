@@ -128,11 +128,11 @@ Expected unchanged. No baseline movement is authorized. Later product changes re
 
 ## Implementation checklist
 
-- [ ] Root adopts canonical draft and clean source checkpoint.
-- [ ] Authenticate released artifacts, retained failure protocols and actual current sources.
-- [ ] Reconcile missing historical helper/raw custody without inventing recovery.
-- [ ] Approve all eleven initial contracts and this fixed D0-D3 execution boundary before runtime work.
-- [ ] Actually execute D0-D3 and record the ranked worklist, confidence and dependent readiness without passing unmet criteria.
+- [x] Root adopts canonical draft and clean source checkpoint.
+- [x] Authenticate released artifacts, retained failure protocols and actual current sources.
+- [x] Reconcile missing historical helper/raw custody without inventing recovery.
+- [x] Approve all eleven initial contracts and this fixed D0-D3 execution boundary before runtime work.
+- [x] Actually execute D0-D3 and record the ranked worklist, confidence and dependent readiness without passing unmet criteria.
 - [ ] Independent microscope, scoped gate and genuine provider completion.
 
 ## Open questions
