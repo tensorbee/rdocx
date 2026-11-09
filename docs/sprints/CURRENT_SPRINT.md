@@ -21,7 +21,7 @@
 
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
-| F-X284 | Review performance and memory and rank optimization work | M | in-progress | codex |
+| F-X284 | Review performance and memory and rank optimization work | M | done | - |
 | F-X285 | Complete carried numerical performance targets | L | pending | - |
 | F-X286 | Qualify and reduce memory footprint and retained history | L | pending | - |
 | F-X287 | Repair note comparison after Word-save normalization | L | pending | - |
@@ -90,3 +90,9 @@ Q-S961-01 is answered. Use the named45fresh-source contract in F-X289:34F273sour
 Q-S961-02 is answered. Repair newly produced comparisons with durable versioned custody, subject to actual Word-save, positive physical binding, source, SDK and public-consumer qualification. Legacy naming or file age alone never causes refusal. Safe legacy read/list/no-op, accept and unrelated comparison remain required when their existing checks succeed. Retain atomic refusal only for destructive legacy operations whose necessary owner or baseline proof is absent. This explicitly amends the demand that every already-saved legacy failure resolve successfully. Preserve every old failed receipt, immediate-input atomicity, original45A/14G obligations except this narrow approved legacy disposition, and the independent Q-A430-28 exception. No candidate format, heuristic or implementation is approved by this scope answer.
 
 These are scope decisions. Feature designs still require semantic closure before approval, claims and implementation. No completed provider or historical release record is reset.
+
+## Opening-review local provider checkpoint, 2026-11-09
+
+F-X284's authenticated local report gate passed and its reviewed source was integrated at `f04357ffc52b0b1e8b1383316f29f49741f0a4e2`. The independent microscope has zero defects and zero smells. Scoped verification consumed the actual D0-D3 observations and passed applicable format/prose checks. The opening report is the frozen pre-microscope record. Its subsequent review, scoped receipt and this checkpoint record actual local provider completion. The approved plan and final full/risk qualification debt remain open, with no AS_BUILT or SPRINT_TRACKER delivery entry yet.
+
+The released-source baseline retains76/79 required flat passes,5/5linear and both407 protocols passing, plus all15finite Issue446 observations. Three required flat misses, the full original39failed/214passed catalogue and every failed receipt remain recorded. This supplies no final numerical, memory or native qualification. F-X295 through F-X308 remain pending, unclaimed and undesigned. Their recommended keep/split/later dispositions await the parked capacity decision and their own approved designs. Existing approved initial work may proceed after this actual opening checkpoint.

@@ -133,7 +133,7 @@ Expected unchanged. No baseline movement is authorized. Later product changes re
 - [x] Reconcile missing historical helper/raw custody without inventing recovery.
 - [x] Approve all eleven initial contracts and this fixed D0-D3 execution boundary before runtime work.
 - [x] Actually execute D0-D3 and record the ranked worklist, confidence and dependent readiness without passing unmet criteria.
-- [ ] Independent microscope, scoped gate and genuine provider completion.
+- [x] Independent microscope, scoped gate and genuine provider completion.
 
 ## Open questions
 
