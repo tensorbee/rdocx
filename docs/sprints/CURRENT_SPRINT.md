@@ -28,7 +28,7 @@
 | F-X288 | Repair seven native ordinary furniture-frame differences | L | pending | - |
 | F-X289 | Requalify historical native kerning and right-edge coverage | L | pending | - |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | L | pending | - |
-| F-X291 | Preserve whole-word runs in word-granularity comparison | M | in-progress | codex |
+| F-X291 | Preserve whole-word runs in word-granularity comparison | M | done | - |
 | F-X292 | Move complete comment-thread anchors with their root | L | pending | - |
 | F-X293 | Align grid-span and cell-merge empty-cell handling | M | pending | - |
 | F-X294 | Repair default and sparse comparison throughput regression | L | pending | - |
@@ -96,3 +96,9 @@ These are scope decisions. Feature designs still require semantic closure before
 F-X284's authenticated local report gate passed and its reviewed source was integrated at `f04357ffc52b0b1e8b1383316f29f49741f0a4e2`. The independent microscope has zero defects and zero smells. Scoped verification consumed the actual D0-D3 observations and passed applicable format/prose checks. The opening report is the frozen pre-microscope record. Its subsequent review, scoped receipt and this checkpoint record actual local provider completion. The approved plan and final full/risk qualification debt remain open, with no AS_BUILT or SPRINT_TRACKER delivery entry yet.
 
 The released-source baseline retains76/79 required flat passes,5/5linear and both407 protocols passing, plus all15finite Issue446 observations. Three required flat misses, the full original39failed/214passed catalogue and every failed receipt remain recorded. This supplies no final numerical, memory or native qualification. F-X295 through F-X308 remain pending, unclaimed and undesigned. Their recommended keep/split/later dispositions await the parked capacity decision and their own approved designs. Existing approved initial work may proceed after this actual opening checkpoint.
+
+## Word-emission local provider checkpoint, 2026-11-09
+
+F-X291's reviewed source is integrated at `d0420652b6c8358f61e05c45a8f514fc436d2aa8`. Its actual local provider gate passed with two genuine predecessor shape failures, eleven unique Native, eighteen installed Python and one CLI passing cases, current scoped checks and a zero-defect/zero-smell independent microscope. The exact indexed twelve/fifteen200paragraph factory retains400revision records,600accepted public runs and800physical XML runs, with complete accept/reject destinations. Supplementary earlier200fixtures and failed test premises remain separate. The ordinary wheel retains its actual build-source hash with explicit applicability for excluded test-only changes.
+
+This is local implementation completion before the F294 dependency, with the design still approved and final full/risk/schema/native/typing/packaging and alternating exact200 timing/output qualification pending. No elapsed improvement or final numerical pass is claimed. AS_BUILT and SPRINT_TRACKER wait for final acceptance. Issue446 remains open for the complete F291/F292/F293/F294 union. F-X295 through F-X308 remain pending under the parked capacity/design decision.

@@ -182,7 +182,7 @@ The intentional change is compact tracked-comparison run/text segmentation on th
 - [x] Implement only guarded ordinary Word emission grouping and same-source text-range union in existing helpers/callers.
 - [x] Preserve full current raw/typed/projection/source/field validators and public errors/atomicity.
 - [x] Actual local Native, installed Python and CLI proofs, zero-finding microscope and scoped gate.
-- [ ] Actual integrated local provider checkpoint before F294 claim, pending final riders explicit.
+- [x] Actual integrated local provider checkpoint before F294 claim, pending final riders explicit.
 - [ ] Authenticated ordinary baseline/current observations and final affected risk/full union once.
 - [ ] Issue446 stays open until F291/F292/F293/F294 actual criteria pass.
 
