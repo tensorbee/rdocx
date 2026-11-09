@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 333 | 300 | 3 | 26 |
-| **Total** | **664** | **582** | **3** | **75** |
+| X, Cross-cutting | 333 | 300 | 4 | 25 |
+| **Total** | **664** | **582** | **4** | **74** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -871,7 +871,7 @@ HLD14 contract before adopting contributor changes.
 | F-X289 | Requalify historical native kerning and right-edge coverage | S96.1 | L | pending |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | S96.1 | L | pending |
 | F-X291 | Preserve whole-word runs in word-granularity comparison | S96.1 | M | done |
-| F-X292 | Move complete comment-thread anchors with their root | S96.1 | L | pending |
+| F-X292 | Move complete comment-thread anchors with their root | S96.1 | L | in-progress |
 | F-X293 | Align grid-span and cell-merge empty-cell handling | S96.1 | M | in-progress |
 | F-X294 | Repair default and sparse comparison throughput regression | S96.1 | L | pending |
 | F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | S96.1 | M | pending |
