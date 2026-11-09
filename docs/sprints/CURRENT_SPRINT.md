@@ -21,7 +21,7 @@
 
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
-| F-X284 | Review performance and memory and rank optimization work | M | pending | - |
+| F-X284 | Review performance and memory and rank optimization work | M | in-progress | codex |
 | F-X285 | Complete carried numerical performance targets | L | pending | - |
 | F-X286 | Qualify and reduce memory footprint and retained history | L | pending | - |
 | F-X287 | Repair note comparison after Word-save normalization | L | pending | - |
