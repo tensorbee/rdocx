@@ -1,8 +1,8 @@
 //! Table — a block-level container for rows and cells of content.
 
-use rdocx_oxml::borders::CT_BorderEdge;
+use rdocx_oxml::borders::{CT_BorderEdge, CT_PBdr, CT_TabStop, CT_Tabs};
 use rdocx_oxml::drawing::AnchorAlignH;
-use rdocx_oxml::properties::CT_Shd;
+use rdocx_oxml::properties::{CT_PPr, CT_RPr, CT_Shd};
 use rdocx_oxml::shared::ST_Jc;
 pub use rdocx_oxml::table::VMerge;
 use rdocx_oxml::table::{
@@ -674,10 +674,350 @@ pub(crate) fn validate_table_topology(table: &CT_Tbl) -> Result<()> {
     Ok(())
 }
 
-fn cell_is_discardable_for_grid_edit(cell: &CT_Tc) -> bool {
+// This is the completed merge content rule. The comparator never edits source.
+fn lone_merge_paragraph_is_empty(paragraph: &CT_P) -> bool {
+    let mut payload = paragraph.clone();
+    payload.properties = None;
+    payload
+        .extra_xml
+        .retain(|(position, raw)| !CT_P::raw_is_root_attributes(*position, raw));
+    payload == CT_P::new()
+}
+
+// Only direct, source-free ordinary property values can be discarded by span
+// growth. Exhaustive patterns force classification when these models grow.
+fn ordinary_grid_shading(value: &CT_Shd) -> Option<CT_Shd> {
+    let CT_Shd {
+        val,
+        color,
+        fill,
+        theme_color,
+        theme_tint,
+        theme_shade,
+        theme_fill,
+        theme_fill_tint,
+        theme_fill_shade,
+        extra_attributes: _,
+    } = value;
+    let ordinary = CT_Shd {
+        val: val.clone(),
+        color: color.clone(),
+        fill: fill.clone(),
+        theme_color: theme_color.clone(),
+        theme_tint: *theme_tint,
+        theme_shade: *theme_shade,
+        theme_fill: theme_fill.clone(),
+        theme_fill_tint: *theme_fill_tint,
+        theme_fill_shade: *theme_fill_shade,
+        extra_attributes: Vec::new(),
+    };
+    (value == &ordinary).then_some(ordinary)
+}
+
+fn ordinary_grid_border(value: &CT_BorderEdge) -> Option<CT_BorderEdge> {
+    let CT_BorderEdge {
+        val,
+        sz,
+        space,
+        color,
+        extra_attributes: _,
+        source_xml: _,
+    } = value;
+    let ordinary = CT_BorderEdge {
+        val: *val,
+        sz: *sz,
+        space: *space,
+        color: color.clone(),
+        extra_attributes: Vec::new(),
+        source_xml: None,
+    };
+    (value == &ordinary).then_some(ordinary)
+}
+
+fn ordinary_grid_paragraph_borders(value: &CT_PBdr) -> Option<CT_PBdr> {
+    let CT_PBdr {
+        top,
+        bottom,
+        left,
+        right,
+        between,
+        bar,
+    } = value;
+    let ordinary = CT_PBdr {
+        top: top.as_ref().and_then(ordinary_grid_border),
+        bottom: bottom.as_ref().and_then(ordinary_grid_border),
+        left: left.as_ref().and_then(ordinary_grid_border),
+        right: right.as_ref().and_then(ordinary_grid_border),
+        between: between.as_ref().and_then(ordinary_grid_border),
+        bar: bar.as_ref().and_then(ordinary_grid_border),
+    };
+    (value == &ordinary).then_some(ordinary)
+}
+
+fn ordinary_grid_tabs(value: &CT_Tabs) -> Option<CT_Tabs> {
+    let CT_Tabs { tabs } = value;
+    let mut ordinary = Vec::with_capacity(tabs.len());
+    for stop in tabs {
+        let CT_TabStop {
+            val,
+            pos,
+            leader,
+            source_occurrence,
+        } = stop;
+        // CT_TabStop equality deliberately ignores this physical source token.
+        if source_occurrence.is_some() {
+            return None;
+        }
+        ordinary.push(CT_TabStop {
+            val: *val,
+            pos: *pos,
+            leader: *leader,
+            source_occurrence: None,
+        });
+    }
+    Some(CT_Tabs { tabs: ordinary })
+}
+
+fn ordinary_grid_mark_properties(value: &CT_RPr) -> Option<CT_RPr> {
+    let CT_RPr {
+        style_id: _,
+        font_ascii,
+        font_hansi,
+        font_east_asia,
+        font_cs,
+        font_ascii_theme,
+        font_hansi_theme,
+        font_east_asia_theme,
+        font_cs_theme,
+        font_hint,
+        font_extra_attributes: _,
+        bold,
+        bold_cs,
+        italic,
+        italic_cs,
+        underline,
+        strike,
+        dstrike,
+        sz,
+        sz_cs,
+        color,
+        color_theme,
+        color_theme_tint,
+        color_theme_shade,
+        color_extra_attributes: _,
+        highlight,
+        caps,
+        small_caps,
+        vert_align,
+        spacing,
+        width_scale,
+        position,
+        shading,
+        vanish,
+        outline,
+        shadow,
+        emboss,
+        imprint,
+        no_proof,
+        snap_to_grid,
+        web_hidden,
+        kern,
+        effect,
+        border,
+        fit_text: _,
+        complex_script,
+        emphasis_mark,
+        east_asian_layout: _,
+        spec_vanish: _,
+        office_math: _,
+        rtl,
+        language,
+        language_east_asia,
+        language_bidi,
+        language_extra_attributes: _,
+        revision_markers: _,
+        change: _,
+        revision_xml: _,
+        revision_xml_positions: _,
+    } = value;
+    let ordinary = CT_RPr {
+        font_ascii: font_ascii.clone(),
+        font_hansi: font_hansi.clone(),
+        font_east_asia: font_east_asia.clone(),
+        font_cs: font_cs.clone(),
+        font_ascii_theme: font_ascii_theme.clone(),
+        font_hansi_theme: font_hansi_theme.clone(),
+        font_east_asia_theme: font_east_asia_theme.clone(),
+        font_cs_theme: font_cs_theme.clone(),
+        font_hint: font_hint.clone(),
+        bold: *bold,
+        bold_cs: *bold_cs,
+        italic: *italic,
+        italic_cs: *italic_cs,
+        underline: *underline,
+        strike: *strike,
+        dstrike: *dstrike,
+        sz: *sz,
+        sz_cs: *sz_cs,
+        color: color.clone(),
+        color_theme: color_theme.clone(),
+        color_theme_tint: *color_theme_tint,
+        color_theme_shade: *color_theme_shade,
+        highlight: *highlight,
+        caps: *caps,
+        small_caps: *small_caps,
+        vert_align: vert_align.clone(),
+        spacing: *spacing,
+        width_scale: *width_scale,
+        position: *position,
+        shading: shading
+            .as_deref()
+            .and_then(ordinary_grid_shading)
+            .map(Box::new),
+        vanish: *vanish,
+        outline: *outline,
+        shadow: *shadow,
+        emboss: *emboss,
+        imprint: *imprint,
+        no_proof: *no_proof,
+        snap_to_grid: *snap_to_grid,
+        web_hidden: *web_hidden,
+        kern: *kern,
+        effect: effect.clone(),
+        border: border
+            .as_deref()
+            .and_then(ordinary_grid_border)
+            .map(Box::new),
+        complex_script: *complex_script,
+        emphasis_mark: emphasis_mark.clone(),
+        rtl: *rtl,
+        language: language.clone(),
+        language_east_asia: language_east_asia.clone(),
+        language_bidi: language_bidi.clone(),
+        ..Default::default()
+    };
+    (value == &ordinary).then_some(ordinary)
+}
+
+fn ordinary_grid_paragraph_properties(value: &CT_PPr) -> bool {
+    let CT_PPr {
+        style_id: _,
+        jc,
+        space_before,
+        space_after,
+        line_spacing,
+        line_rule,
+        before_autospacing,
+        after_autospacing,
+        ind_left,
+        ind_right,
+        ind_start,
+        ind_end,
+        ind_first_line,
+        ind_hanging,
+        keep_next,
+        keep_lines,
+        page_break_before,
+        widow_control,
+        suppress_auto_hyphens,
+        kinsoku,
+        word_wrap,
+        overflow_punct,
+        top_line_punct,
+        auto_space_de,
+        auto_space_dn,
+        snap_to_grid,
+        bidi,
+        frame: _,
+        suppress_line_numbers,
+        adjust_right_ind,
+        contextual_spacing,
+        mirror_indents,
+        suppress_overlap,
+        text_direction,
+        text_alignment,
+        textbox_tight_wrap,
+        div_id: _,
+        cnf_style: _,
+        outline_lvl: _,
+        borders,
+        tabs,
+        shading,
+        rpr,
+        num_ilvl: _,
+        num_ilvl_raw: _,
+        num_id: _,
+        num_id_raw: _,
+        num_pr_extra_attributes: _,
+        num_pr_extra_xml: _,
+        sect_pr: _,
+        numbering_revision: _,
+        numbering_revision_xml: _,
+        numbering_revision_xml_positions: _,
+        numbering_revision_position: _,
+        change: _,
+        revision_xml: _,
+        revision_xml_positions: _,
+    } = value;
+    let ordinary = CT_PPr {
+        jc: *jc,
+        space_before: *space_before,
+        space_after: *space_after,
+        line_spacing: *line_spacing,
+        line_rule: line_rule.clone(),
+        before_autospacing: *before_autospacing,
+        after_autospacing: *after_autospacing,
+        ind_left: *ind_left,
+        ind_right: *ind_right,
+        ind_start: *ind_start,
+        ind_end: *ind_end,
+        ind_first_line: *ind_first_line,
+        ind_hanging: *ind_hanging,
+        keep_next: *keep_next,
+        keep_lines: *keep_lines,
+        page_break_before: *page_break_before,
+        widow_control: *widow_control,
+        suppress_auto_hyphens: *suppress_auto_hyphens,
+        kinsoku: *kinsoku,
+        word_wrap: *word_wrap,
+        overflow_punct: *overflow_punct,
+        top_line_punct: *top_line_punct,
+        auto_space_de: *auto_space_de,
+        auto_space_dn: *auto_space_dn,
+        snap_to_grid: *snap_to_grid,
+        bidi: *bidi,
+        suppress_line_numbers: *suppress_line_numbers,
+        adjust_right_ind: *adjust_right_ind,
+        contextual_spacing: *contextual_spacing,
+        mirror_indents: *mirror_indents,
+        suppress_overlap: *suppress_overlap,
+        text_direction: text_direction.clone(),
+        text_alignment: text_alignment.clone(),
+        textbox_tight_wrap: textbox_tight_wrap.clone(),
+        borders: borders
+            .as_deref()
+            .and_then(ordinary_grid_paragraph_borders)
+            .map(Box::new),
+        tabs: tabs.as_ref().and_then(ordinary_grid_tabs),
+        shading: shading
+            .as_deref()
+            .and_then(ordinary_grid_shading)
+            .map(Box::new),
+        rpr: rpr.as_ref().and_then(ordinary_grid_mark_properties),
+        ..Default::default()
+    };
+    value == &ordinary
+}
+
+fn cell_is_discardable_for_grid_edit(cell: &CT_Tc, allow_paragraph_properties: bool) -> bool {
     let empty_content = matches!(
         cell.content.as_slice(),
-        [CellContent::Paragraph(paragraph)] if paragraph == &CT_P::new()
+        [CellContent::Paragraph(paragraph)] if if allow_paragraph_properties {
+            paragraph.properties.as_ref().is_none_or(ordinary_grid_paragraph_properties)
+                && lone_merge_paragraph_is_empty(paragraph)
+        } else {
+            paragraph == &CT_P::new()
+        }
     );
     let width_only = cell.properties.as_ref().is_none_or(|properties| {
         properties.grid_span.is_none()
@@ -1211,14 +1551,7 @@ impl<'a> Table<'a> {
         for (offset, (first, last)) in selected.iter().enumerate() {
             for cell in &candidate.rows[top + offset].cells[*first..=*last] {
                 let lone_empty = match cell.content.as_slice() {
-                    [CellContent::Paragraph(paragraph)] => {
-                        let mut payload = paragraph.clone();
-                        payload.properties = None;
-                        payload.extra_xml.retain(|(position, raw)| {
-                            !CT_P::raw_is_root_attributes(*position, raw)
-                        });
-                        payload == CT_P::new()
-                    }
+                    [CellContent::Paragraph(paragraph)] => lone_merge_paragraph_is_empty(paragraph),
                     _ => false,
                 };
                 if !lone_empty {
@@ -1872,7 +2205,7 @@ impl<'a> Table<'a> {
                 let cell = row.cells.first().ok_or_else(|| {
                     Error::Other("table row has no leading cell to omit".to_owned())
                 })?;
-                if !cell_is_discardable_for_grid_edit(cell) {
+                if !cell_is_discardable_for_grid_edit(cell, false) {
                     return Err(Error::Other(
                         "table row cannot omit a nonempty leading cell".to_owned(),
                     ));
@@ -1890,7 +2223,7 @@ impl<'a> Table<'a> {
                 let cell = row.cells.last().ok_or_else(|| {
                     Error::Other("table row has no trailing cell to omit".to_owned())
                 })?;
-                if !cell_is_discardable_for_grid_edit(cell) {
+                if !cell_is_discardable_for_grid_edit(cell, false) {
                     return Err(Error::Other(
                         "table row cannot omit a nonempty trailing cell".to_owned(),
                     ));
@@ -1970,7 +2303,7 @@ impl<'a> Table<'a> {
                 let next = row.cells.get(cell_index + 1).ok_or_else(|| {
                     Error::Other("horizontal merge exceeds the row grid".to_owned())
                 })?;
-                if !cell_is_discardable_for_grid_edit(next) {
+                if !cell_is_discardable_for_grid_edit(next, true) {
                     return Err(Error::Other(
                         "horizontal merge cannot consume a nonempty cell".to_owned(),
                     ));
@@ -3619,6 +3952,354 @@ mod tests {
             panic!("paragraph fixture")
         };
         *paragraph
+    }
+
+    fn fx293_formatted_source(combined: bool) -> crate::Document {
+        let mut document = crate::Document::new();
+        let mut table = document.add_table(1, 3);
+        table.set_style("TableGrid");
+        table
+            .cell(0, 0)
+            .unwrap()
+            .set_text(if combined { " Total" } else { "Total" });
+        table.cell(0, 2).unwrap().set_text("untouched");
+        table
+            .cell(0, 0)
+            .unwrap()
+            .paragraph_mut(0)
+            .unwrap()
+            .set_alignment(crate::paragraph::Alignment::Center);
+        let mut cell = table.cell(0, 1).unwrap();
+        let mut paragraph = cell.paragraph_mut(0).unwrap();
+        paragraph.set_alignment(crate::paragraph::Alignment::Right);
+        if combined {
+            paragraph.set_space_before(Length::twips(120));
+            paragraph.set_indent_left(Length::twips(240));
+            paragraph.set_keep_with_next(true);
+            paragraph.set_right_to_left(true);
+            paragraph.mark().set_bold(true);
+        }
+        document
+    }
+
+    fn fx293_compare_public_span_and_merge(combined: bool) {
+        let mut source = fx293_formatted_source(combined);
+        let bytes = source.to_bytes().unwrap();
+        let mut merged = crate::Document::from_bytes(&bytes).unwrap();
+        let before = merged.table(0).unwrap().inner.clone();
+        let [CellContent::Paragraph(empty)] = before.rows[0].cells[1].content.as_slice() else {
+            panic!("one paragraph")
+        };
+        assert!(empty.runs.is_empty());
+        assert_eq!(empty.properties.as_ref().unwrap().jc, Some(ST_Jc::Right));
+        if combined {
+            let properties = empty.properties.as_ref().unwrap();
+            assert_eq!(properties.space_before, Some(oxml_core::units::Twips(120)));
+            assert_eq!(properties.ind_left, Some(oxml_core::units::Twips(240)));
+            assert_eq!(properties.keep_next, Some(true));
+            assert_eq!(properties.bidi, Some(true));
+            assert_eq!(properties.rpr.as_ref().unwrap().bold, Some(true));
+        }
+        assert_eq!(
+            merged
+                .table_mut(0)
+                .unwrap()
+                .merge_cells((0, 0), (0, 1))
+                .unwrap(),
+            (0, 0)
+        );
+        let expected = merged.table(0).unwrap().inner.clone();
+        assert_eq!(expected.rows[0].cells.len(), 2);
+        assert_eq!(
+            expected.rows[0].cells[0].content,
+            before.rows[0].cells[0].content
+        );
+        assert_eq!(expected.rows[0].cells[1], before.rows[0].cells[2]);
+        let expected_width = before.grid.as_ref().unwrap().columns[..2]
+            .iter()
+            .map(|c| c.width.0)
+            .sum::<i32>();
+        assert_eq!(
+            expected.rows[0].cells[0].properties.as_ref().unwrap().width,
+            Some(CT_TblWidth::dxa(expected_width))
+        );
+        let reopened_merge = crate::Document::from_bytes(&merged.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            reopened_merge.table(0).unwrap().cell(0, 0).unwrap().text(),
+            if combined { " Total" } else { "Total" }
+        );
+        eprintln!("F293 same-byte merge and zero-run formatting setup PASS combined={combined}");
+        let mut spanned = crate::Document::from_bytes(&bytes).unwrap();
+        let result = spanned
+            .table_mut(0)
+            .unwrap()
+            .set_cell_grid_span_checked(0, 0, Some(2));
+        if let Err(error) = &result {
+            assert_eq!(
+                error.to_string(),
+                "horizontal merge cannot consume a nonempty cell"
+            );
+            assert_eq!(spanned.to_bytes().unwrap(), bytes);
+        }
+        assert!(
+            result.is_ok(),
+            "formatted-only public span must agree with successful same-byte merge: {result:?}"
+        );
+        assert_eq!(spanned.table(0).unwrap().inner, &expected);
+        let saved = spanned.to_bytes().unwrap();
+        let reopened = crate::Document::from_bytes(&saved).unwrap();
+        assert_eq!(
+            reopened.table(0).unwrap().inner,
+            reopened_merge.table(0).unwrap().inner
+        );
+        assert_eq!(source.to_bytes().unwrap(), bytes);
+    }
+
+    #[test]
+    fn fx293_grid_span_accepts_the_reported_right_aligned_empty_cell() {
+        fx293_compare_public_span_and_merge(false);
+    }
+
+    #[test]
+    fn fx293_grid_span_accepts_combined_direct_format_without_trimming_origin() {
+        fx293_compare_public_span_and_merge(true);
+    }
+
+    #[test]
+    fn fx293_partial_consumption_and_both_omissions_remain_atomic() {
+        let mut source = fx293_formatted_source(true);
+        source
+            .table_mut(0)
+            .unwrap()
+            .cell(0, 2)
+            .unwrap()
+            .set_text(" ");
+        let before = source.to_bytes().unwrap();
+        let model = source.table(0).unwrap().inner.clone();
+        let error = source
+            .table_mut(0)
+            .unwrap()
+            .set_cell_grid_span_checked(0, 0, Some(3))
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "horizontal merge cannot consume a nonempty cell"
+        );
+        assert_eq!(source.table(0).unwrap().inner, &model);
+        assert_eq!(source.to_bytes().unwrap(), before);
+        for leading in [true, false] {
+            let mut source = crate::Document::new();
+            let mut table = source.add_table(1, 3);
+            let edge = if leading { 0 } else { 2 };
+            table
+                .cell(0, edge)
+                .unwrap()
+                .paragraph_mut(0)
+                .unwrap()
+                .set_alignment(crate::paragraph::Alignment::Right);
+            let model = table.inner.clone();
+            let error = table
+                .set_row_grid_omissions(0, leading.then_some(1), (!leading).then_some(1))
+                .unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                if leading {
+                    "table row cannot omit a nonempty leading cell"
+                } else {
+                    "table row cannot omit a nonempty trailing cell"
+                }
+            );
+            assert_eq!(*table.inner, model);
+        }
+    }
+
+    #[test]
+    fn fx293_grid_span_keeps_semantic_opaque_and_nontext_payloads() {
+        let fragments = [
+            r#"<w:pPr><w:numPr><w:numId w:val="7"/></w:numPr></w:pPr>"#,
+            r#"<w:pPr><w:pStyle w:val="Normal"/></w:pPr>"#,
+            r#"<w:pPr><w:pPrChange w:id="1" w:author="A"><w:pPr/></w:pPrChange></w:pPr>"#,
+            r#"<w:pPr><x:keep xmlns:x="urn:opaque" flag="unchanged"/></w:pPr>"#,
+            r#"<w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr>"#,
+            r#"<w:pPr><w:pBdr><w:top w:val="single"/></w:pBdr></w:pPr>"#,
+            r#"<w:r><w:rPr><w:b/></w:rPr></w:r>"#,
+            r#"<w:r><w:t xml:space="preserve"> </w:t></w:r>"#,
+            r#"<w:r><w:tab/><w:br/><w:fldChar w:fldCharType="begin"/></w:r>"#,
+            r#"<w:bookmarkStart w:id="1" w:name="kept"/><w:bookmarkEnd w:id="1"/>"#,
+            r#"<w:commentRangeStart w:id="1"/><w:commentRangeEnd w:id="1"/>"#,
+            r#"<w:r><w:footnoteReference w:id="1"/></w:r>"#,
+            r#"<w:ins w:id="1" w:author="A"><w:r><w:t>kept</w:t></w:r></w:ins>"#,
+            r#"<w:sdt><w:sdtPr/><w:sdtContent/></w:sdt>"#,
+            r#"<m:oMath><m:r><m:t>x</m:t></m:r></m:oMath>"#,
+            r#"<x:keep xmlns:x="urn:opaque" flag="unchanged"/>"#,
+        ];
+        let mut contents = fragments
+            .iter()
+            .map(|fragment| {
+                vec![CellContent::Paragraph(issue432_paragraph(&format!(
+                    "<w:p>{fragment}</w:p>"
+                )))]
+            })
+            .collect::<Vec<_>>();
+        contents.push(vec![
+            CellContent::Paragraph(CT_P::new()),
+            CellContent::Paragraph(CT_P::new()),
+        ]);
+        contents.push(vec![
+            CellContent::Table(CT_Tbl::new()),
+            CellContent::Paragraph(CT_P::new()),
+        ]);
+        for content in contents {
+            let mut document = crate::Document::new();
+            let mut table = document.add_table(1, 3);
+            table.cell(0, 0).unwrap().set_text("Total");
+            table.inner.rows[0].cells[1].content = content;
+            let before = table.inner.clone();
+            let error = table.set_cell_grid_span_checked(0, 0, Some(2)).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                "horizontal merge cannot consume a nonempty cell"
+            );
+            assert_eq!(*table.inner, before);
+        }
+        // The provider's broader pPr-only semantics deliberately remain broader.
+        let mut document = crate::Document::new();
+        let mut table = document.add_table(1, 2);
+        table.cell(0, 0).unwrap().set_text("Total");
+        table.inner.rows[0].cells[1].content = vec![CellContent::Paragraph(issue432_paragraph(
+            &format!("<w:p>{}</w:p>", fragments[0]),
+        ))];
+        table.merge_cells((0, 0), (0, 1)).unwrap();
+        assert_eq!(table.cell(0, 0).unwrap().text(), "Total");
+        assert_eq!(table.cell(0, 0).unwrap().paragraph_count(), 1);
+    }
+
+    #[test]
+    fn fx293_grid_span_qualifies_typed_nested_values_but_not_source_tokens() {
+        use oxml_core::Twips;
+        use rdocx_oxml::shared::{ST_Border, ST_TabJc};
+        for populated in [false, true] {
+            let mut properties = CT_PPr::default();
+            let edge = CT_BorderEdge::new(ST_Border::Single);
+            properties.shading = Some(Box::new(CT_Shd::default()));
+            properties.borders = Some(Box::new(CT_PBdr::default()));
+            properties.tabs = Some(CT_Tabs { tabs: Vec::new() });
+            properties.rpr = Some(CT_RPr {
+                shading: Some(Box::new(CT_Shd::default())),
+                border: Some(Box::new(edge.clone())),
+                ..Default::default()
+            });
+            if populated {
+                properties.borders.as_mut().unwrap().top = Some(edge);
+                properties
+                    .tabs
+                    .as_mut()
+                    .unwrap()
+                    .tabs
+                    .push(CT_TabStop::new(ST_TabJc::Left, Twips(720)));
+            }
+            let mut document = crate::Document::new();
+            let mut table = document.add_table(1, 3);
+            table.cell(0, 0).unwrap().set_text(" Total");
+            let origin = table.inner.rows[0].cells[0].clone();
+            let mut paragraph = issue432_paragraph(r#"<w:p w:rsidR="12345678"/>"#);
+            paragraph.properties = Some(properties.clone());
+            table.inner.rows[0].cells[1].content = vec![CellContent::Paragraph(paragraph)];
+            table.set_cell_grid_span_checked(0, 0, Some(2)).unwrap();
+            assert_eq!(table.inner.rows[0].cells[0].content, origin.content);
+            for excluded in [
+                "tab-token",
+                "border-source",
+                "border-extra",
+                "shading-extra",
+                "mark-style",
+                "mark-opaque",
+            ] {
+                let mut properties = properties.clone();
+                match excluded {
+                    "tab-token" => {
+                        let mut stop = CT_TabStop::new(ST_TabJc::Left, Twips(720));
+                        let ordinary = stop.clone();
+                        stop.source_occurrence = Some(0);
+                        assert_eq!(stop, ordinary, "provenance omitted by semantic Eq");
+                        properties.tabs = Some(CT_Tabs { tabs: vec![stop] });
+                    }
+                    "border-source" => {
+                        properties
+                            .rpr
+                            .as_mut()
+                            .unwrap()
+                            .border
+                            .as_mut()
+                            .unwrap()
+                            .source_xml = Some(b"<w:bdr/>".to_vec())
+                    }
+                    "border-extra" => properties
+                        .rpr
+                        .as_mut()
+                        .unwrap()
+                        .border
+                        .as_mut()
+                        .unwrap()
+                        .extra_attributes
+                        .push(("x:flag".into(), "kept".into())),
+                    "shading-extra" => properties
+                        .shading
+                        .as_mut()
+                        .unwrap()
+                        .extra_attributes
+                        .push(("x:flag".into(), "kept".into())),
+                    "mark-style" => {
+                        properties.rpr.as_mut().unwrap().style_id =
+                            Some("DefaultParagraphFont".into())
+                    }
+                    "mark-opaque" => properties
+                        .rpr
+                        .as_mut()
+                        .unwrap()
+                        .revision_xml
+                        .push(b"<x:keep/>".to_vec()),
+                    _ => unreachable!(),
+                }
+                let mut document = crate::Document::new();
+                let mut table = document.add_table(1, 3);
+                table.inner.rows[0].cells[1].content = vec![CellContent::Paragraph(CT_P {
+                    properties: Some(properties),
+                    ..CT_P::new()
+                })];
+                let before = table.inner.clone();
+                assert_eq!(
+                    table
+                        .set_cell_grid_span_checked(0, 0, Some(2))
+                        .unwrap_err()
+                        .to_string(),
+                    "horizontal merge cannot consume a nonempty cell",
+                    "{excluded}"
+                );
+                assert_eq!(*table.inner, before, "{excluded}");
+            }
+        }
+        for metadata in ["shading", "raw-cell", "raw-properties"] {
+            let mut document = crate::Document::new();
+            let mut table = document.add_table(1, 3);
+            let cell = &mut table.inner.rows[0].cells[1];
+            match metadata {
+                "shading" => {
+                    cell.properties.get_or_insert_with(CT_TcPr::default).shading =
+                        Some(CT_Shd::default())
+                }
+                "raw-cell" => cell.extra_xml.push((0, b"<x:keep/>".to_vec())),
+                "raw-properties" => cell
+                    .properties
+                    .get_or_insert_with(CT_TcPr::default)
+                    .extra_xml
+                    .push((0, b"<x:keep/>".to_vec())),
+                _ => unreachable!(),
+            }
+            let before = table.inner.clone();
+            assert!(table.set_cell_grid_span_checked(0, 0, Some(2)).is_err());
+            assert_eq!(*table.inner, before);
+        }
     }
 
     #[test]

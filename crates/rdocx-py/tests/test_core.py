@@ -16713,6 +16713,201 @@ def test_issue432_merge_removes_only_empty_cell_paragraphs(vertical):
     assert [p.text for p in reopened.tables[0].cell(0, 0).paragraphs] == ["Total"]
 
 
+
+@pytest.mark.parametrize("combined", [False, True])
+def test_fx293_grid_span_matches_same_source_merge_and_preserves_owners(combined):
+    import rdocx
+    from xml.etree import ElementTree as etree
+
+    document = rdocx.Document()
+    table = document.add_table(1, 3)
+    table.style = "Table Grid"
+    table.cell(0, 0).text = " Total" if combined else "Total"
+    table.cell(0, 2).text = "untouched"
+    table.cell(0, 0).paragraphs[0].alignment = 1
+    empty = table.cell(0, 1).paragraphs[0]
+    empty.alignment = 2
+    if combined:
+        empty.replace_xml('<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:pPr><w:keepNext/><w:bidi/><w:spacing w:before="120"/><w:ind w:left="240"/><w:jc w:val="right"/><w:rPr><w:b/><w:bCs/></w:rPr></w:pPr></w:p>')
+    before = document.to_bytes()
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    with zipfile.ZipFile(io.BytesIO(before)) as archive:
+        original = etree.fromstring(archive.read("word/document.xml"))
+    cells = original.findall(".//w:tbl/w:tr/w:tc", ns)
+    assert len(cells[1].findall("w:p", ns)) == 1
+    assert not cells[1].findall("w:p/w:r", ns)
+    assert [e.get("{" + ns["w"] + "}val") for e in cells[1].findall("w:p/w:pPr/w:jc", ns)] == ["right"]
+    if combined:
+        assert cells[1].findall("w:p/w:pPr/w:rPr/w:b", ns)
+        assert [e.get("{" + ns["w"] + "}before") for e in cells[1].findall("w:p/w:pPr/w:spacing", ns)] == ["120"]
+        assert [e.get("{" + ns["w"] + "}left") for e in cells[1].findall("w:p/w:pPr/w:ind", ns)] == ["240"]
+        assert cells[1].findall("w:p/w:pPr/w:keepNext", ns)
+        assert cells[1].findall("w:p/w:pPr/w:bidi", ns)
+    merged = rdocx.Document.from_bytes(before)
+    merged.tables[0].cell(0, 0).merge(merged.tables[0].cell(0, 1))
+    expected = " Total" if combined else "Total"
+    assert [p.text for p in merged.tables[0].cell(0, 0).paragraphs] == [expected]
+    assert rdocx.Document.from_bytes(merged.to_bytes()).tables[0].cell(0, 0).text == expected
+    candidate = rdocx.Document.from_bytes(before)
+    clone = rdocx.Document.from_bytes(before)
+    held = candidate.tables[0].cell(0, 1)
+    result = candidate.tables[0].set_cell_grid_span(0, 0, 2)
+    assert result is None
+    with pytest.raises(rdocx.StaleElementError, match="Table.set_cell_grid_span"):
+        _ = held.text
+    fresh = candidate.tables[0]
+    assert len(fresh.rows[0].cells) == 2
+    assert [p.text for p in fresh.cell(0, 0).paragraphs] == [expected]
+    assert fresh.cell(0, 1).text == "untouched"
+    with zipfile.ZipFile(io.BytesIO(candidate.to_bytes())) as a, zipfile.ZipFile(io.BytesIO(merged.to_bytes())) as b:
+        assert len(a.namelist()) == len(set(a.namelist()))
+        assert len(b.namelist()) == len(set(b.namelist()))
+        assert set(a.namelist()) == set(b.namelist())
+        assert all(a.read(name) == b.read(name) for name in a.namelist() if name != "word/document.xml")
+        span_xml, merge_xml = a.read("word/document.xml"), b.read("word/document.xml")
+        # Merge's existing physical-fragment route closes these root bindings.
+        # Accept only the exact redundant declarations, not arbitrary XML drift.
+        expected_bindings = {
+            "mc": "http://schemas.openxmlformats.org/markup-compatibility/2006",
+            "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+            "w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+            "wp": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+        }
+        for xml in [span_xml, merge_xml]:
+            bindings = {}
+            for event, value in etree.iterparse(io.BytesIO(xml), events=["start-ns", "start"]):
+                if event == "start":
+                    break
+                bindings[value[0]] = value[1]
+            assert bindings == expected_bindings
+        closed_table = ("<w:tbl" + "".join(f' xmlns:{key}="{value}"' for key, value in sorted(expected_bindings.items())) + ">").encode()
+        assert span_xml.count(b"<w:tbl>") == merge_xml.count(closed_table) == 1
+        assert merge_xml.replace(closed_table, b"<w:tbl>", 1) == span_xml
+        def expanded(element):
+            return (element.tag, sorted(element.attrib.items()), element.text, element.tail, [expanded(child) for child in element])
+        assert expanded(etree.fromstring(span_xml)) == expanded(etree.fromstring(merge_xml))
+    assert rdocx.Document.from_bytes(candidate.to_bytes()).tables[0].cell(0, 0).text == expected
+    assert clone.to_bytes() == before
+
+
+@pytest.mark.parametrize("kind", ["whitespace", "empty-run", "two-paragraphs", "numbering", "style", "opaque", "tabs-capsule", "mark-style", "cell-shading", "cell-opaque"])
+def test_fx293_grid_span_refusal_preserves_bytes_and_live_owners(kind):
+    import rdocx
+
+    document = rdocx.Document()
+    table = document.add_table(1, 3)
+    table.cell(0, 0).text = "Total"
+    cell = table.cell(0, 1)
+    prefix = '<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    fragments = {
+        "whitespace": '<w:r><w:t xml:space="preserve"> </w:t></w:r>',
+        "empty-run": '<w:r><w:rPr><w:b/></w:rPr></w:r>',
+        "numbering": '<w:pPr><w:numPr><w:numId w:val="0"/></w:numPr></w:pPr>',
+        "style": '<w:pPr><w:pStyle w:val="Normal"/></w:pPr>',
+        "opaque": '<w:pPr><x:keep xmlns:x="urn:opaque" flag="unchanged"/></w:pPr>',
+        "tabs-capsule": '<w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr>',
+        "mark-style": '<w:pPr><w:rPr><w:rStyle w:val="DefaultParagraphFont"/></w:rPr></w:pPr>',
+    }
+    if kind in fragments:
+        cell.paragraphs[0].replace_xml(prefix + fragments[kind] + '</w:p>')
+    elif kind == "two-paragraphs":
+        cell.add_paragraph("")
+    elif kind == "cell-shading":
+        cell.shading = "FFFFFF"
+    else:
+        cell.element.replace_xml('<w:tc xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:tcPr><x:keep xmlns:x="urn:opaque" flag="unchanged"/></w:tcPr><w:p/></w:tc>')
+    table = document.tables[0]
+    held = table.cell(0, 1)
+    held_text = held.text
+    held_xml = held.element.xml
+    before = document.to_bytes()
+    clone = rdocx.Document.from_bytes(before)
+    with pytest.raises(rdocx.RdocxError, match="horizontal merge cannot consume a nonempty cell"):
+        table.set_cell_grid_span(0, 0, 2)
+    assert document.to_bytes() == before
+    assert held.text == held_text and held.element.xml == held_xml
+    assert len(table.rows[0].cells) == 3
+    assert clone.to_bytes() == before
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert reopened.tables[0].cell(0, 1).element.xml == held_xml
+
+
+def test_fx293_partial_span_refusal_and_same_count_edit_keep_scopes():
+    import rdocx
+
+    document = rdocx.Document()
+    table = document.add_table(1, 3)
+    table.cell(0, 0).text = "Total"
+    table.cell(0, 1).paragraphs[0].alignment = 2
+    table.cell(0, 2).text = " "
+    held = table.cell(0, 1)
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match="horizontal merge cannot consume a nonempty cell"):
+        table.set_cell_grid_span(0, 0, 3)
+    assert document.to_bytes() == before
+    assert held.text == "" and held.paragraphs[0].alignment == 2
+    assert len(table.rows[0].cells) == 3
+    table.set_cell_grid_span(0, 0, 1)
+    assert held.text == ""
+    assert table.cell(0, 0).text == "Total" and table.cell(0, 2).text == " "
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert len(reopened.tables[0].rows[0].cells) == 3
+    assert reopened.tables[0].cell(0, 1).paragraphs[0].alignment == 2
+
+
+@pytest.mark.parametrize("owner", ["nested", "footer", "control"])
+def test_fx293_grid_span_uses_the_selected_physical_table(owner):
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_table(1, 3).cell(0, 0).text = "same-shaped sibling"
+    if owner == "nested":
+        table = document.add_table(1, 1).cell(0, 0).add_table(1, 3)
+    elif owner == "footer":
+        table = document.section(0).footer.add_table(1, 3)
+    else:
+        table = document.add_table(1, 3)
+    table.cell(0, 0).text = "Total"
+    table.cell(0, 1).paragraphs[0].alignment = 2
+    table.cell(0, 2).text = "physical neighbor"
+    if owner == "control":
+        def wrap(name, data):
+            if name != "word/document.xml":
+                return data
+            matches = list(re.finditer(rb"<w:tbl(?:>|\s).*?</w:tbl>", data, re.S))
+            assert len(matches) == 2
+            selected = matches[1]
+            wrapper = b'<w:sdt><w:sdtPr><w:tag w:val="selected-table"/><w:id w:val="293"/></w:sdtPr><w:sdtContent>' + selected.group() + b'</w:sdtContent></w:sdt>'
+            return data[:selected.start()] + wrapper + data[selected.end():]
+        document = _rewrite_package(document, wrap)
+    def selected(doc):
+        if owner == "nested":
+            return doc.tables[1].cell(0, 0).tables[0]
+        if owner == "footer":
+            return doc.section(0).footer.tables[0]
+        return doc.tables[1]
+    source = document.to_bytes()
+    document = rdocx.Document.from_bytes(source)
+    table = selected(document)
+    assert table.cell(0, 0).text == "Total"
+    assert table.cell(0, 1).paragraphs[0].alignment == 2
+    sibling_xml = document.tables[0].element.xml
+    held = table.cell(0, 1)
+    table.set_cell_grid_span(0, 0, 2)
+    with pytest.raises(rdocx.StaleElementError, match="Table.set_cell_grid_span"):
+        _ = held.text
+    fresh = selected(document)
+    assert len(fresh.rows[0].cells) == 2
+    assert [p.text for p in fresh.cell(0, 0).paragraphs] == ["Total"]
+    assert fresh.cell(0, 1).text == "physical neighbor"
+    assert document.tables[0].element.xml == sibling_xml
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert selected(reopened).cell(0, 0).text == "Total"
+    assert len(selected(reopened).rows[0].cells) == 2
+    assert reopened.tables[0].element.xml == sibling_xml
+    if owner == "control":
+        assert 'selected-table' in _package_part(reopened, "word/document.xml")
+
 @pytest.mark.parametrize("operation", ["row", "before", "after"])
 def test_issue432_new_cells_inherit_paragraph_formatting(operation):
     from rdocx import Document

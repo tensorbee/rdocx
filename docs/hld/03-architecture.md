@@ -780,6 +780,16 @@ paragraph properties and mark formatting, with direct last-run formatting as
 the fallback for an absent mark. List, section and paragraph revision ownership
 are excluded. New split-cell paragraphs retain their separate default format.
 
+Horizontal span growth shares the lone-paragraph payload comparison with
+merge, then applies its narrower ordinary-format property guard. That guard
+classifies every current paragraph and paragraph-mark field explicitly and
+reconstructs qualified nested formatting without source tokens. Indirect
+styles, numbering, sections, revisions and opaque property capsules do not
+qualify. The surviving paragraph is never stripped or normalized. Width-only
+consumed cell metadata remains required. Leading and trailing row omissions
+retain the exact-default paragraph rule, and merge retains its broader
+historical properties-only rule.
+
 `CT_PPr` types the complete authored paragraph-property set. Text frame
 placement, line-number suppression, document-grid right indentation, contextual
 spacing, mirrored indentation, frame overlap suppression, text flow, vertical

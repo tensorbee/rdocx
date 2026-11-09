@@ -248,11 +248,12 @@ existing sample semantics. Stop and explain any sample delta before adoption.
 
 ## Implementation checklist
 
-- [ ] Close exact additional pPr admission domain and all three helper callers.
-- [ ] Preserve completed Cell.merge behavior and strict row omissions.
-- [ ] Record actual public setter predecessor RED and authenticated successor GREEN.
-- [ ] Prove opaque/semantic payload refusal, physical ownership and COW publication.
-- [ ] Update listed HLD before independent scoped review and final union.
+- [x] Close exact additional pPr admission domain and all three helper callers.
+- [x] Preserve completed Cell.merge behavior and strict row omissions.
+- [x] Record actual public setter predecessor RED and authenticated successor GREEN.
+- [x] Prove opaque/semantic payload refusal, physical ownership and COW publication.
+- [x] Update all four listed HLD files before the actual clean independent implementation review.
+- [ ] Execute final affected schema/order, complete installed runtime/typing, hash/pixel and inherited integrated risk union before final acceptance.
 
 ## Open questions
 
@@ -459,3 +460,21 @@ additional source proof and is not claimed by this amendment.
 ## Initial contract approval, 2026-11-09
 
 Codex completed the canonical semantic contract closure and approved the concrete source repair and its exact local/final obligations. Both user scope decisions are preserved. Existing callable consumers, imported states, payload/owner/lifetime boundaries, acceptance criteria, local/final evidence, actual dependency status, risk routing and definitive initial HLD impact were reconciled against released M. Historical preparation wording describes its earlier stage and does not override this approval. Approval supplies no execution, actual provider completion or final acceptance. Any production repair outside the precise approved scope requires a revised closed and reviewed contract before product edits. The actual opening F-X284 checkpoint still precedes product implementation.
+
+## Local implementation checkpoint, 2026-11-09
+
+This section records the later actual execution stage. Earlier preparation-only, draft, unclaimed and unperformed statements describe their historical stage. Status remains approved and F293 remains in-progress, without provider or delivery completion. The canonical F293 plan and workflow commands were unchanged at current11f94112 before this worker-local checkpoint. Unrelated F288 plan/review changes are not overwritten.
+
+The actual claim Base is `c6e71aa89c43155460444fc3e93cefebfb91461c`. The six reviewed source/test/HLD identities are frozen in `/private/tmp/rdocx-s961-f293-implementation-1/FINAL_BOUNDARY.json`. Actual independent `.claude/reviews/F-X293-grid-microscope-pass-1.md` reports0defects,0smells,0nits, SHA256 `87aaa5277f028e3bf655dbaa961dfe7a621a3f8d5766b4bffbcf85c3335ee1b9`. No reviewed product/test/HLD file changed after that freeze. All57/59 fields and the nested registry match, both strict omission callers and the historical broader merge remain distinct.
+
+Genuine Native2RED and installed Python2RED follow successful same-byte merge/reopen and zero-run/property setup before the exact old span refusal. Earlier fixture compile and missing-dependency failures remain separate. Fixed source has9unique Native passes,1existing public topology integration pass, affected Native/binding check0 and strict NativeClippy0. The initial prototype compile101 remains retained. Actual format-check0, HLDprose0, adapters0 and diff0 apply to unchanged source.
+
+The ordinary releasewheel producer/install/import and complete RECORD/payload admission pass. Wheel SHA256 `0dfc607f16da35fb8510f534f397e1ee347be382dbfb3fbb519a0b9ccd608a6e`, installed native `abb642fe21b19743e0033869e716837315ac9003bb97e8bb30152464eeed4a4a`. No private overlay, stale predecessor successor credit, CLI or elapsed/native-Word claim is used.
+
+Installed local evidence is19unchanged passing cases plus2corrected passing cases under the same fixed artifact. The original21-case command remains failed19/2. Both successful setters originally failed an extra blanket raw XML equality against merge. Actual capture proves only four redundant table-root namespace declarations, equal to root bindings, differ. Root approved the precise test-only lexical comparison, exact other-member bytes, expanded-tree and original clone/reopen suffix. Only that parametrized function changed and only its2cases reran. All source/opaque refusal, partial/same-count, nested/footer/control and existing merge/scope cases retain their actual outcomes.
+
+Actual old-artifact merge-only opens of both exact captured inputs preserve the original merge/getter/save/reopen/save history. Both complete ZIP and member bytes equal current merge outputs. No declaration difference is waived or attributed to a product repair. Public physical edit and Conservative/property/TableGrid publication policies remain unchanged.
+
+Feature-bound `/verify --scoped F-X293` consumes these applicable actual observations and the real clean review. Current metadata prose checks explicitly include this plan and the untracked review. Evidence and current checks are in `.claude/scratch/F-X293-scoped-verification.json`. Preparation uses only `sprint-final-acceptance`.
+
+Final affected schema/order SDK, complete installed3.9/3.12 and typing,49hashes/seven deterministic pixels, WASM/docs/archive/hosted and inherited risk applicability remain pending at `/verify --full` and `/sprint-review S96.1`. This story creates no new mandatory Word UI campaign. No performance/RSS/source-budget, broad imported-property, status/capacity, provider or Issue446closure claim follows. Issue446 still requires the full F291/F292/F293/F294 union.

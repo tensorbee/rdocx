@@ -4530,6 +4530,19 @@ Text watermark opacity coverage includes exact named refusals for zero, one and 
 
 ## Word document-operation parity controls
 
+Grid-span regressions use the same frozen bytes for successful merge and the
+public span setter. Exact right-alignment and combined spacing/indent/keep/RTL/
+paragraph-mark fixtures require one origin paragraph, zero consumed runs,
+unchanged leading text and neighbor, exact width/span and fresh reopen.
+Distinct controls retain semantic and opaque properties, imported border/tab
+capsules, tab provenance omitted by semantic equality, and nontext/multiple
+paragraph content. A partially consumed candidate followed by whitespace must
+refuse atomically. Both leading and trailing omission callers stay strict.
+Installed public controls observe held/fresh scopes, same-count edits and
+actual direct, nested, related and controlled physical table selection.
+These local regressions do not replace final schema/order, complete installed
+runtime/typing or deterministic hash/pixel qualification.
+
 Reply traversal controls count actual accepted-path builder calls. Successful
 public reply and complete saved/reopened values precede the direct-run work
 assertion. Empty control and revision vectors require zero builder calls, while

@@ -1578,6 +1578,17 @@ tables. Topology-changing operations clone the complete table, reconcile only
 untouched empty cells, validate positive grid widths, exact row coverage, and
 immediately adjacent vertical merge ranges, then replace the live table.
 
+A horizontal span can consume a single content-empty paragraph with qualified
+direct ordinary formatting and recognized paragraph root attributes. Runs,
+markers, fields, controls, drawings, nested tables and multiple paragraphs
+remain content. The property guard preserves source boundaries: border XML or
+extra attributes, tab occurrence tokens and retained property capsules remain
+outside that finite admission, including imported ordinary border/tab capsules.
+Typed authored nested values are reconstructed explicitly. Semantic equality
+alone cannot erase a tab's physical occurrence. The source paragraph is only
+compared, never rewritten to gain eligibility. Row omissions remain strict,
+and successful output retains the existing grid, width and child-order writer.
+
 Existing direct table rows clone and remove through a staged `Document`
 mutation. A clone retains the complete row, cell, nested-content, relationship,
 and raw XML model, then freshens bookmark, content-control, and drawing

@@ -638,6 +638,17 @@ cells advances the revision once, because later cell indexes move, while a
 vertical merge keeps live handles valid. `Cell.grid_span` reads the span with
 the python-docx default of 1 and `Cell.vertical_merge` reads the merge state.
 
+Grid-span growth accepts a sole empty paragraph with direct ordinary alignment,
+spacing, indentation, keep/direction or qualified paragraph-mark formatting.
+It preserves the origin text and formatting, including leading whitespace.
+Semantic references, opaque/source-capsule properties, nontext payload and
+multiple paragraphs still refuse consumption. The consumed cell must retain
+width-only metadata. This narrower admission does not change `Cell.merge`'s
+existing broader properties-only comparison or the strict Native row-omission
+rule. Count-changing spans keep Conservative publication, same-count edits
+keep property adoption, and merge keeps its TableGrid returned-owner policy.
+A refusal publishes neither candidate content nor new owner revisions.
+
 `Paragraph.text` is writable, in body and table-cell paragraphs, through the
 native `Paragraph::set_text`, which follows the python-docx setter. The
 paragraph keeps its properties and the attributes of `w:p`, while its runs,
