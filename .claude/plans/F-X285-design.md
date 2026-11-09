@@ -5,7 +5,7 @@
 **Size**: L
 **Depends on**: F-X284
 
-This canonical draft is not an approved open-ended optimization lease. The initial work package is qualification-first: artifact identity, exact recorder/context preparation, semantic preflight and the complete original numerical protocols. It grants no production optimization lease. A measured repair requires a precise revised/reviewed contract before source changes. F284 actual provider completion remains necessary before claim.
+The approved initial work package was qualification-first. This approved revision adds only the bounded borrowed direct-run reply traversal specified below, after independent design review pass2 and Codex technical contract approval. All original numerical protocols and the separate registered stories remain unchanged. F284's actual provider checkpoint is complete at0bbe2c955d04afa4eb85e59e5809bc7dc09b1e69. The ordinary exclusive claim/start lifecycle still precedes source edits.
 
 ## Problem
 
@@ -49,7 +49,7 @@ Final qualification runs once on the actual integrated final ordinary source. Pr
 
 ## Dependency readiness
 
-F-X284 remains pending until its actual D0-D3 report/observation gate, clean independent microscope, applicable scoped evidence and integrated provider checkpoint pass.
+F-X284's actual D0-D3 local report gate, clean independent microscope and scoped evidence passed. Source integrationf04357ffc52b0b1e8b1383316f29f49741f0a4e2 and provider checkpoint0bbe2c955d04afa4eb85e59e5809bc7dc09b1e69 precede this revision. Final sprint qualification remains separate.
 
 All eleven plans must describe and approve their bounded initial work before implementation. F-X284 then executes its authenticated released-source review and genuine local provider gate. F-X285 and F-X286 may claim only after that actual checkpoint. F-X294 may claim only after actual F-X284 and F-X291 checkpoints. Design approval does not complete a provider or authorize an unspecified production optimization. Qualification or diagnosis-only initial work is an explicit executable contract. A production repair not specified by that contract requires a precise plan revision, contract closure, independent review and approval before that repair starts. Its implementation waits for the same real dependencies and exclusive source lease. Final numerical, memory and native obligations remain unchanged. Failed results stay failed and cannot complete a repair story through preparation alone.
 
@@ -94,7 +94,8 @@ If a later production repair is approved, its precise revised plan must name the
 
 ## HLD impact
 
-None for the initial qualification-only scope. It changes neither product intent nor ownership/API policy. A later production repair must revise this section to a definitive file list and state the current-intent changes before approval. No speculative four-file worklist is operative.
+- `docs/hld/03-architecture.md`, Shared Word document operations, the reply reference traversal borrows actual direct runs only after complete source preparation and only when both typed control and revision vectors are empty. All other paragraphs retain recursive accepted-path traversal.
+- `docs/hld/12-testing-strategy.md`, Word document-operation parity controls, the actual path-builder call discriminator, direct-versus-recursive reference agreement and unchanged source/refusal/publication controls. Every original numerical protocol remains required.
 
 ## Risk routing
 
@@ -131,11 +132,84 @@ Adopted as draft by Codex during the user-requested `/run-sprint` on2026-11-09. 
 
 Issue446 is included by explicit user direction. F-X291 owns word-output coalescing, F-X292 owns complete comment-thread movement, F-X293 owns properties-only grid-span emptiness and F-X294 owns the separate default/sparse comparison slowdown. They do not replace or relax this story's original acceptance. Coordinate shared comparison/comment/table sources, existing integration carriers and shared HLD sections exclusively. All eleven current designs must close before implementation. No existing worker, status or source Base is reset.
 
-## Operative qualification-first work package
+## Retained qualification work package
 
-The Approach, Test plan, HLD impact and checklist above define the single operative initial scope. They authorize artifact/recorder/context and functional-preflight preparation plus complete original final qualification, after actual F-X284 completion. No production optimization is selected or authorized. Later source repair needs a precise revised/reviewed approved contract. Every original final acceptance row and failed/unperformed observation remains unchanged. Qualification preparation or an adverse diagnostic cannot complete the feature.
+The original qualification package remains binding. The approved R1 amendment below adds exactly one production mechanism. It supplies no unspecified optimization lease and adopts no F-X295 through F-X308 implementation scope. Every original final acceptance row and failed/unperformed observation remains unchanged. Qualification preparation, structural work reduction or an adverse diagnostic cannot complete the feature.
 
 
 ## Initial contract approval, 2026-11-09
 
 Codex completed the canonical semantic contract closure and approved the finite initial scope specified above. Both user scope decisions are preserved. Existing callable consumers, imported states, payload/owner/lifetime boundaries, acceptance criteria, local/final evidence, actual dependency status, risk routing and definitive initial HLD impact were reconciled against released M. Historical preparation wording describes its earlier stage and does not override this approval. Approval supplies no execution, actual provider completion or final acceptance. Any production repair outside the precise approved scope requires a revised closed and reviewed contract before product edits. The actual opening F-X284 checkpoint still precedes product implementation.
+
+## Approved R1, borrow direct runs during reply reference qualification
+
+This section has Codex technical approval following the actual zero-finding independent design review pass2. It supersedes only the initial prohibition on this exact production mechanism. The initial qualification text above continues to govern every original protocol, failure and final gate. No production source or test has been changed for R1. No latency benefit, allocation size, final target pass or completed repair is claimed.
+
+The actual F284 baseline has a reply miss at8.970792/21.539833ms against18.456188ms. Source-only packets1/2/3 are retained under `.claude/scratch/S96.1-design-inputs/performance/reply-readiness-1`, `reply-readiness-2` and `reply-readiness-3`. Packet3 report SHA256 is `c5247993a63758bb867b3ee305d5c5158fdf1063aabf42a4416a6e9f220f0b33`. Its inspected product source equals released M. This is a source proof, not causal profiling.
+
+### Exact mechanism and source boundary
+
+Change only `CommentAnchorRead::reply_boundary` in existing `crates/rdocx/src/comments.rs`. Keep complete graph/marker inventory, every paragraph value read, namespace replay, projection, cardinality/story/order checks and outer same-story paragraph iteration unchanged. Use the actual immutable dereferenced CT_P, never an XML marker index, cached fingerprint or text signature.
+
+If and only if both `paragraph.content_controls.is_empty()` and `paragraph.revisions.is_empty()`, iterate `paragraph.runs.iter().enumerate()`. Otherwise execute the existing `accepted_run_paths` plus `accepted_run` loop unchanged. Share the existing reference-check body through one local closure with concrete arguments `index: usize` and `run: &CT_R`, returning the existing `Result<()>`. No public API, iterator abstraction, trait, generic parameter, module, feature or product file is added.
+
+The shared body preserves its exact order: test actual CommentReference ID, reject duplicate/wrong location/wrong accepted ordinal, call `reply_reference_has_only_metadata` only for the same selected run, then record the same location and `run_index=index+1`. Empty input still reaches the existing missing-reference error. The read and all model loans still drop before ID reservation, anchor mutation and publication. No comments, relationships, paragraph IDs, styles, scopes, callbacks or source budgets are omitted.
+
+The proof is specific. In `rdocx-oxml/src/text.rs:17268`, empty control and revision vectors leave only Wrapper boundary owners, which builder17928 ignores. Every real run then emits exactly one terminal Run(i) at17932, and resolver18603 returns that same unchanged vector entry. Hyperlink/ruby projected runs are the same vector entries. Empty, duplicate and out-of-range raw boundaries do not alter that sequence. Nonempty typed vectors always retain the old loop, even for malformed or invisible placements. The consumer retains only StoryRunPosition location/ordinal, not an AcceptedRunPath, so no path constructor or public OXML change is needed.
+
+Removing path generation also removes its discarded raw-wrapper boolean probes. Their local Reader/prefix errors become false and have no Source registry, allowance, callback or recoverable result. Disclose those removed probes separately from mandatory source reader work. Do not claim identical transient allocation/OOM traces or fewer charged Source reads.
+
+The rejected raw marker-index filter remains rejected. Raw NsReader URI comparison and typed decoded namespace classification can differ. Every typed paragraph and reference stays visited, including an admitted encoded-URI duplicate or its original earlier refusal. No marker-scanner repair, eligibility expansion, guard removal or source-credit renewal belongs to R1.
+
+### Callable consumers and stable public behavior
+
+Native remains `reply_to(&mut self, parent_id: i32, author: &str, text: &str) -> Result<i32>`, with existing dated and initials variants delegating to `reply_to_with_initials(&mut self, parent_id: i32, author: &str, initials: Option<&str>, text: &str, date: Option<&str>) -> Result<i32>`. Python remains `reply_to(parent_id, *, author, text, date=None, initials=None) -> int`, through binding document.rs16757. CLI `comment_reply` at commands.rs1716 calls that same Native entry, then publishes the complete document. No signature, defaults, conversion, ID bounds, timestamp policy, units, invalid-input precedence, return value or mutation/publication contract changes.
+
+All Native entry points retain their own staging boundary. Python retains its candidate clone, Conservative preparation, commit and install. CLI retains actual open/publish/error behavior. Optional absent versus empty initials, multiline text, parent linking, complete occupied IDs, stale/held/fresh owners and saved/reopened graph are unchanged. This adds no new projection or imported XML policy.
+
+### Additional acceptance and discriminating evidence
+
+| ID | Input/state | Required result and wrong mechanism rejected | Local evidence | Final debt |
+|---|---|---|---|---|
+| A285-7 | Real successful reply with eligible zero/one/many-run source paragraphs, plus actual parent reference | Same complete reply/anchor/IDs/parts and ordered run/reference outcome. No accepted-path builder call for each eligible paragraph | Genuine ordinary predecessor work RED and candidate GREEN. Test instrumentation counts actual builder invocations at their call site, not allocations, entry markers or charged reader bytes | Original full public reply timing/history remains required |
+| A285-8 | Actual nested controls and accepted/rejected/absent revisions, including nonempty vectors at unvisited boundaries | Existing recursive path loop and ordinal/reference results preserved. Reject a direct-vector shortcut applied to every paragraph | Existing supported control/cell/header reply carriers and a distinct fallback-positive work/control case | Relevant integrated source/native union |
+| A285-9 | Duplicate, wrong-position/story, missing and nonmetadata reference. Alias/encoded namespace, raw wrapper and unrelated malformed source | Same first actual refusal and immediate-input bytes/models/held state. Every paragraph is still source-admitted and every actual typed reference is inspected | Existing source/refusal controls plus a source-derived namespace discriminator with actual earlier refusal retained if unadmitted. Never credit refusal as successful admission | Existing original Source/resource and final schema/native riders remain |
+| A285-10 | Native, fresh installed Python and CLI reply with stable author/date/initials and repeated roots | Same IDs, reply/parent text/graph, date, range, complete save/reopen and held/fresh policy | Focused existing public consumers, source-bound ordinary artifact, no native-only timing substitution | All original79/5/407/437/445/F276 gates still apply |
+
+The deterministic mechanism assertion is zero actual path-builder invocations in the exact eligible branch, not zero total reply work or a new time/RSS budget. Retain positive old builder work and noneligible fallback work. Compare the same semantic input before work assertions. If removing this branch still passes the claimed work test, the test does not qualify R1.
+
+Use existing Native comments.rs tests only, with proposed cases `fx285_reply_direct_runs_keep_reference_and_avoid_path_builders` and `fx285_reply_recursive_and_namespace_refusals_keep_original_guards`. Reuse `fx268_reply_parent_read_uses_one_all_paragraph_factory_pass`, `fx268_reply_refreshed_owner_keeps_complete_discovery_errors`, `fx268_reply_reference_count_and_nonmetadata_payload_still_refuse`, `issue434_reply_multiparagraph_and_header_owner`, `issue434_reply_cell_owner_and_aliased_producer_source` and the exact reference/namespace controls by affected source applicability. Preserve the original full factory and history for final performance rather than substituting these bounded local fixtures.
+
+Installed Python uses existing test_core.py reply/held/namespace carriers, including `test_fx268_warm_reply_value_reads_follow_live_neighbor_edits` and `test_issue434_reply_reference_admission_preserves_formatted_alias_and_metadata`. The CLI existing `comment_add_and_reply_write_the_given_rfc3339_date` carrier proves its unchanged delegation/publication. Select exact affected cases before execution, preserve collection membership, use canonical8MiB Native test threads, and batch shared binaries. No new test file/binary or public diagnostic API is authorized.
+
+#### One shared source and state for A285-10
+
+Separate existing carriers are retention controls, not proof of three-consumer agreement. For the required local composition check, prepare S0 once through an authenticated installed ordinary Python subject using this existing public factory:
+
+```python
+document = rdocx.Document()
+document.add_paragraph("thirty")
+root = document.add_comment_on_text("thirty", author="Ada", text="root")
+assert root == 0
+s0 = document.to_bytes()
+```
+
+Freeze those actual S0 bytes and hash in a private qualification manifest. Do not recreate semantic lookalikes separately in each consumer. Native, installed Python and CLI each receive that same byte subject, independently open it, and make no preliminary edits or held-view reads in the principal success lane. Native uses `Document::from_bytes` and the existing public reply entry. Python uses `Document.from_bytes`. CLI opens the same pinned file through `comment reply`. Existing Native comments.rs, Python test_core.py and CLI integration.rs carriers may receive the pinned subject through private test configuration. This adds no product API, workspace crate, helper module or test binary. A gate run without the common subject or any one consumer's actual result remains incomplete, even if ordinary independent carrier tests pass.
+
+All three success calls use parent0, author `Ben`, initials `B`, text containing the actual newline `one\ntwo`, and date `2026-09-29T10:45:00Z`. CLI uses its existing `--id 0 --author Ben --initials B --text` newline argument, `--date` and separate `--output` destination. Native passes `Some("B")` and `Some(date)` to reply_to_with_initials. Python passes the same explicit keyword values. Verify S0 hashes before/after every consumer and record each actual source/artifact/command identity.
+
+Require the same returned reply ID1 and parent0, reply paragraph texts `["one", "two"]`, initials/date/author, anchor `thirty`, unchanged root metadata and exact six-event marker order already asserted by the existing public range carrier: start0,start1,end0,reference0,end1,reference1. Compare the complete output package member names and uncompressed member bytes across the three consumers, then compare fresh reopen comment graph, text, anchors and metadata. Retain compressed ZIP hashes without substituting those for member or public projection checks. Any predecessor consumer difference is recorded and reconciled explicitly, never hidden by XML normalization or independent passing factories.
+
+The common refusal lane independently reopens the same S0 with the same valid author/text/initials/date, changing only parent to999, which S0 does not contain. Native must return its existing Other error `comment id 999 does not exist`, Python must raise existing `rdocx.RdocxError` with that message, and CLI must exit1 with that same underlying message through its existing error formatting. Native/Python serialized receiver bytes after refusal equal their own pre-call bytes. CLI input S0 remains unchanged and a preexisting output sentinel remains exact. No output publication follows that failure. These outcomes compare the same source and argument error, not unrelated refusal fixtures.
+
+Python held/fresh behavior is a separate explicit state companion: reopen S0, obtain held paragraph/run views, then perform the same success or refusal. Success stales the old views and fresh/reopened projections match the principal Python output. Refusal preserves held text and receiver bytes. CLI destination publication is its intentional file-system companion. Neither companion is a timed preflight or a substitute for the fresh common-source lane. Retain all actual results and configured consumer membership beside A285-10 evidence.
+
+Fixed source/test files are Native comments.rs, existing test_core.py and existing CLI integration.rs only if its focused reply assertion needs extension. Do not edit binding implementation, OXML traversal, document.rs, the raw marker scanner or Source guards. Test-only counters are local to the existing Native owner, do not ship in ordinary artifacts and are labeled builder-call counts. Actual reader attempts/bytes remain separately observed through existing applicable controls. Source changes outside this list require a reviewed revision.
+
+### Risk, dependency and review closure
+
+Matched risks are performance/build/artifact/source identity, shared Native/Python/CLI consumers, cached read ownership and first-error/source preservation. No new parser, XML placement, numeric conversion, API, cache or source allowance is selected. Preserve the existing full/risk/native/typing/archive/hosted/WASM union by actual applicability. HLD03/12 changes above precede the actual source freeze. Hash/pixel output is expected unchanged, with no baseline rewrite.
+
+F284 is actually complete as a local provider, and its integrated source is an ancestor of the future claim. F285's only formal dependency remains F284. The new registration changes no edge, and this amendment changes no other story's ownership. F291 currently owns test_core.py, CLI integration.rs and HLD03/12, so no R1 source claim begins until that exclusive lease is released after its integration. F286's private four-file preparation is source-disjoint, but its HLD work remains deferred. Its final-composition proof must include the eventual ordinary source, not promote earlier private results.
+
+Independent design review pass2 has zero defects and zero smells. Codex completed technical contract closure and approved R1 on2026-11-09. The ordinary exclusive claim/start lifecycle still precedes source edits. There is no unanswered user policy choice: the mechanism preserves the existing public/output/source/resource contracts. Its source proof is closed, while actual compilation, work RED/GREEN, output/error/ownership controls and elapsed benefit remain unperformed. A passing local source repair can prepare integration as reviewed, but F285 stays incomplete until every original numerical acceptance actually passes on final integrated source.
