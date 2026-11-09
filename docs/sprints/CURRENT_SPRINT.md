@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the current three M and eight L sizes are provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
+**Sizing**: the 25 registered stories comprise one S, ten M, thirteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -32,8 +32,24 @@
 | F-X292 | Move complete comment-thread anchors with their root | L | pending | - |
 | F-X293 | Align grid-span and cell-merge empty-cell handling | M | pending | - |
 | F-X294 | Repair default and sparse comparison throughput regression | L | pending | - |
+| F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | M | pending | - |
+| F-X296 | Linearize cell paragraph location and keyed package lookups | M | pending | - |
+| F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | L | pending | - |
+| F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | pending | - |
+| F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | pending | - |
+| F-X300 | Reuse bundled fonts and index shaping and layout caches | M | pending | - |
+| F-X301 | Share media and caller-font bytes through layout, export and output | L | pending | - |
+| F-X302 | Prefilter and single-pass text replacement | M | pending | - |
+| F-X303 | Reduce package open copies and XML capture allocations | M | pending | - |
+| F-X304 | Release the GIL for open, save and structural edits | S | pending | - |
+| F-X305 | Render and export pages in parallel behind a feature | M | pending | - |
+| F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L | pending | - |
+| F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | pending | - |
+| F-X308 | Reduce binary size and tune build profiles | L | pending | - |
 
 ## Sequencing note
+
+F-X295 through F-X308 register the 2026-11-09 static performance review at the user's request. They are pending, unclaimed and undesigned, and each depends on F-X284, whose authenticated ranking decides their order, merges, splits or archival before any claim. They change no F-X285, F-X286, F-X291 or F-X294 obligation and create no timing, memory or completion credit. Story definitions are in `docs/hld/14-development-backlog.md`, S96.1 static performance review registration. They do not alter the eleven approved designs, the D0-D3 opening package or the dependency edges below.
 
 Run F-X284 first against the released source and artifacts and retained failed or unqualified observations. F-X285 and F-X286 depend on that review. It must rank bottlenecks and memory costs and define bounded, reproducible candidate work before implementation. Preserve the original 79 flat checks, five linear checks, Issue 407 protocols, Issue 437/445 requirements and unfinished full seven-route Markdown export benchmark retained in the F-X276 design. Historical results and reconstructed recipes do not qualify a new artifact.
 

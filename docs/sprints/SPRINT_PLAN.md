@@ -3545,6 +3545,20 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X292 | Move complete comment-thread anchors with their root | L |
 | F-X293 | Align grid-span and cell-merge empty-cell handling | M |
 | F-X294 | Repair default and sparse comparison throughput regression | L |
+| F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | M |
+| F-X296 | Linearize cell paragraph location and keyed package lookups | M |
+| F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | L |
+| F-X298 | Share Word models copy-on-write and splice the owner inventory | XL |
+| F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L |
+| F-X300 | Reuse bundled fonts and index shaping and layout caches | M |
+| F-X301 | Share media and caller-font bytes through layout, export and output | L |
+| F-X302 | Prefilter and single-pass text replacement | M |
+| F-X303 | Reduce package open copies and XML capture allocations | M |
+| F-X304 | Release the GIL for open, save and structural edits | S |
+| F-X305 | Render and export pages in parallel behind a feature | M |
+| F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L |
+| F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M |
+| F-X308 | Reduce binary size and tune build profiles | L |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -3582,6 +3596,10 @@ The same intake includes Issue446 comment6739409618, whose four dense/sparse run
 
 All five selected issues have full remaining acceptance owners. New intake alone supplies no public reply, status change, code, passing reproduction or feature completion. Issue446 requires the union of its four repair owners. Original body and new comment bytes, public record identities, request receipts and local source pins are retained under `.claude/scratch/S96.1-github-intake-20261109-2`.
 
+
+### S96.1 static performance review registration
+
+F-X295 through F-X308 register the 2026-11-09 static performance review at the user's request. They are pending, unclaimed and undesigned, and each depends on F-X284, whose authenticated ranking decides their order, merges, splits or archival before any claim. They change no F-X285, F-X286, F-X291 or F-X294 obligation and create no timing, memory or completion credit. Story definitions are in `docs/hld/14-development-backlog.md`, S96.1 static performance review registration. Output-neutral stories keep the hash harness unchanged. F-X306 and F-X307 each need a declared and reviewed harness delta. The sprint now lists 25 stories, well above the usual 3 to 7, so F-X284 should also recommend which registered stories move to a later sprint.
 
 ### Approved S96.1 scope decisions
 

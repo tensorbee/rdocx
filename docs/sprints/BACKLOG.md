@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 319 | 298 | 1 | 16 |
-| **Total** | **650** | **580** | **1** | **65** |
+| X, Cross-cutting | 333 | 298 | 1 | 30 |
+| **Total** | **664** | **580** | **1** | **79** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -870,14 +870,28 @@ HLD14 contract before adopting contributor changes.
 | F-X288 | Repair seven native ordinary furniture-frame differences | S96.1 | L | pending |
 | F-X289 | Requalify historical native kerning and right-edge coverage | S96.1 | L | pending |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | S96.1 | L | pending |
-
 | F-X291 | Preserve whole-word runs in word-granularity comparison | S96.1 | M | pending |
 | F-X292 | Move complete comment-thread anchors with their root | S96.1 | L | pending |
 | F-X293 | Align grid-span and cell-merge empty-cell handling | S96.1 | M | pending |
-
 | F-X294 | Repair default and sparse comparison throughput regression | S96.1 | L | pending |
+| F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | S96.1 | M | pending |
+| F-X296 | Linearize cell paragraph location and keyed package lookups | S96.1 | M | pending |
+| F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | S96.1 | L | pending |
+| F-X298 | Share Word models copy-on-write and splice the owner inventory | S96.1 | XL | pending |
+| F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | S96.1 | L | pending |
+| F-X300 | Reuse bundled fonts and index shaping and layout caches | S96.1 | M | pending |
+| F-X301 | Share media and caller-font bytes through layout, export and output | S96.1 | L | pending |
+| F-X302 | Prefilter and single-pass text replacement | S96.1 | M | pending |
+| F-X303 | Reduce package open copies and XML capture allocations | S96.1 | M | pending |
+| F-X304 | Release the GIL for open, save and structural edits | S96.1 | S | pending |
+| F-X305 | Render and export pages in parallel behind a feature | S96.1 | M | pending |
+| F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | S96.1 | L | pending |
+| F-X307 | Store compressed media and raw-copy unchanged ZIP entries | S96.1 | M | pending |
+| F-X308 | Reduce binary size and tune build profiles | S96.1 | L | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
+
+F-X295 through F-X308 register the 2026-11-09 static performance review at the user's request. They are pending, unclaimed and undesigned, and each depends on F-X284, whose authenticated ranking decides their order, merges, splits or archival before any claim. They change no F-X285, F-X286, F-X291 or F-X294 obligation and create no timing, memory or completion credit. Story definitions are in `docs/hld/14-development-backlog.md`, S96.1 static performance review registration.
 
 Issue430 remains part of the existing F-X272 completion contract. Its complete
 footnote topology, ignored-story consistency, lifecycle and paragraph alignment

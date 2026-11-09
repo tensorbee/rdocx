@@ -9166,3 +9166,147 @@ Cover the public Native and installed Python setters, saved/reopened XML, curren
 Own Issue446 comment6739409618. Preserve all four reported rows:400changed of400paragraphs and100changed of1000paragraphs, each at run and word granularity on ordinary macOS arm64 wheels. The reported run outputs keep the same XML size across0.16.4and0.17.0, so fixing per-character output in F-X291 cannot alone qualify this separate regression. Retain the exact public compare boundary, fresh source/edited setup, output semantics and explicit default-versus-run agreement. Original reporter times and sizes stay attributed history, not a universal latency budget or an observation at repaired source.
 
 Use F-X284's authenticated ranking and actual F-X291 provider completion before implementation. Specify a bounded producer mechanism, genuine deterministic work sensitivity control and predeclared baseline/current timing method before claiming the story. Preserve newly required comparison/field/source/revision postconditions instead of bypassing validation to imitate an older implementation. Measure actual ordinary baseline and repaired artifacts with all setup outside the clock, retain unfavorable samples, and distinguish output assembly from shared preparation and default-run costs. Any remaining unexplained regression or unmet contract stays open, without favorable unchanged-artifact retries or invented absolute thresholds. Keep existing F-X285 original numerical protocols independent and unchanged. Issue446 case1 requires this story as well as F-X291. No implementation, timing pass, provider completion or issue closure follows from registration.
+
+### S96.1 static performance review registration, 2026-11-09
+
+The user asked on 2026-11-09 to register the recommendations of a static, read-only performance review of `3c3a89d6` as S96.1 backlog items. The review names each cost with its source location, a proposed mechanism and the invariants to keep. It ran nothing and measured nothing, so it is design input to F-X284, not a baseline, a bottleneck ranking or a timing claim. F-X295 through F-X308 below are pending, unclaimed and undesigned. Each depends on F-X284, whose authenticated ranking decides order, merges, splits or archival before any claim. None changes the F-X285 original numerical protocols, the F-X286 memory contract, the F-X291 or F-X294 ownership of Issue446, or any API, output, Source/resource or ownership contract. Output-neutral stories keep the hash harness unchanged. F-X306 and F-X307 are the only stories expected to move output, and each needs its own declared harness delta. Comparison mechanisms from the same review (memoized namespace parents, shared run sources, lazy run capture, Myers alignment with prefix and suffix trimming) are candidate inputs to F-X294 and F-X291, not a new story.
+
+### F-X295, Gate per-call work budgets and scaling ratios in tracked tests
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X284
+**Test gate**: tracked Native work-budget tests plus a tracked growth-ratio suite run against an ordinary release artifact.
+**Spec reference**: 12-testing-strategy.md Styles and cell edit performance contract, 15-build-and-toolchain.md CI job matrix, and 03-architecture.md Shared styles and cell edits.
+
+The Word and PowerPoint scaling catalogues and the Issue378, 389, 398, 403, 407, 437, 445 and 446 reproductions live under gitignored `.claude/scratch/`, so no ordinary pull request runs them and growth regressions have shipped in 0.16.0, 0.16.1 and 0.17.0. Promote the existing private staging counters (`note_staging_work` and the F-X268 counters) into always-available test counters for whole-document clones, full main-part serializations, full owner inventories, part re-parses and ZIP writes. Assert per-API budgets for named public calls, for example zero whole-document clones and zero full serializations for a cell paragraph setter. Track the growth-ratio scripts in an existing test location and run them in CI against a release build with generous small-versus-large ratios. Counters are the primary gate because they are deterministic. Timing ratios are secondary and never replace the F-X285 original protocols.
+
+### F-X296, Linearize cell paragraph location and keyed package lookups
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X284
+**Test gate**: regression plus F-X295 work budgets.
+**Spec reference**: 03-architecture.md Shared Word document operations, and 04-opc-and-packaging.md The package and Checked Word operation source ownership.
+
+`Document::cell_paragraph_story_location` clones the document, serializes the whole body and calls `modeled_main_cell_route` for each preceding cell owner, each of which scans the whole XML twice more, so a cell paragraph lookup costs cell position times document size. The linear `modeled_main_cell_routes` already serves a sibling route. Use it once, reuse serialized blocks, and drop the clone used only for identity. `Paragraph.add_run`, `add_hyperlink` and `add_equation` in a cell reach the same route, sometimes twice per call. `deterministic_part_key` scans every part name on every `get_part`, `contains_part`, `set_part` and `remove_part`. Add an exact-match fast path and an identity index after proving its tie-break unreachable for read packages. `Relationships::get_by_id` is linear and `allocate_id` is quadratic over repeated additions. Index them. Preserve every `ContentLocation`, owner index, fingerprint and error order, keeping the old routes as debug oracles.
+
+### F-X297, Publish Word edits without save-twice proofs or re-parse change detection
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: F-X284, F-X295
+**Test gate**: regression plus F-X295 work budgets.
+**Spec reference**: 03-architecture.md Owned publication and causal paths, and 10-bindings-spec.md Python Word document operations.
+
+`Document::saves_as` stages and saves both packages and rereads them to decide whether an edit changed anything. Four binding publishers use it, and `set_page_border` compares a candidate with itself to prove it saves. Each staging also re-parses settings, webSettings, comments, commentsExtended and custom properties to detect change, and parses every header and footer when the Hyperlink style is absent. Decide no-op from the edited delta plus per-part dirty state, prove savability by serializing only changed blocks and parts, and reuse the `StylesPartCache` style proof for the other related parts. Keep `WordPieces` across a non-committing `install_inner` instead of resetting them, after confirming the reset rationale. Preserve that byte-identical edits do not retire handles, that an unsavable candidate is refused before install, and that unchanged parts keep producer bytes.
+
+### F-X298, Share Word models copy-on-write and splice the owner inventory
+
+**Sprint**: S96.1
+**Size**: XL
+**Depends on**: F-X284, F-X295, F-X297
+**Test gate**: regression plus F-X295 work budgets and F-X286 memory comparison.
+**Spec reference**: 03-architecture.md Owned publication and causal paths and Shared Word document operations, and 10-bindings-spec.md Python Word document operations.
+
+`clone_for_staging` deep-clones the body, numbering, footnotes, comments, commentsExtended, glossary, settings, theme, font table and identifier sets, and `Run.text` does it three times per call. The opening model, the staged block scans and the Python pieces each hold another model copy. Extend the proven `Arc<CT_Styles>` pattern to body blocks and those parts with `Arc::make_mut`, compare blocks by pointer before deep equality, and share one `Arc` across the opening model, block scans and pieces. Replace whole `prepare_word_revision` inventory and index rebuilds with a splice over the changed block range, and use the existing index lookup instead of a linear owner position. Keep `assert_word_pieces_rebuild` as the debug oracle. Expected to split into a model child and an inventory child before claim. Preserve candidate isolation, atomic refusal, held-handle semantics and unchanged bytes.
+
+### F-X299, Share PowerPoint package metadata copy-on-write and bound structural commits
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: F-X284, F-X295
+**Test gate**: regression plus F-X295 work budgets.
+**Spec reference**: 03-architecture.md PowerPoint checked XML ownership, 04-opc-and-packaging.md Checked PowerPoint XML transactions, and 10-bindings-spec.md Live PowerPoint masters and layouts.
+
+Part bytes are already shared, but a `Presentation` clone deep-copies part names, relationships, content-type overrides, the media store and themes, and a Python `add_picture` clones three times. Hold the package, media store and themes behind `Arc` with `Arc::make_mut`, and stage `ShapesMut::add_picture` onto the caller's candidate. Structural commits rerun staging, full graph validation, a media rescan and a field-identity scan of every XML part. Validate only changed graph entries and share the field identities. `replace_text` and `replace_all` serialize every slide and then save twice. Serialize only changed records. Cache next part ordinal and slide id for `add_slide`, address live owners by stable slide identity instead of ordinal, and return master references instead of cloning `CT_SlideMaster` per geometry query. Keep the existing debug whole-deck checks as oracles.
+
+### F-X300, Reuse bundled fonts and index shaping and layout caches
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X284
+**Test gate**: regression with the hash harness unchanged.
+**Spec reference**: 15-build-and-toolchain.md Deterministic rendering, and 08-rendering-spec.md Performance and Native Office font consumption.
+
+Every deterministic `FontManager`, including the Python PDF default, wasm, `measure_content` and per-slide timeline rendering, copies all 9.1 MB of bundled faces and has fontdb parse them again. Build the bundled database once per process and register static slices without copying, keeping database order and face identifiers. The shaping memo scans up to 2048 entries per lookup after allocating its key, and the paragraph cache scans up to 4096. Index both while keeping eviction order. `split_text_subsegment` counts characters from the start of the run for every word chunk, which is quadratic in run length. Carry a running offset. Skip ICU word segmentation when a segment holds no SA character. Replace the per-block XML serialization used as a restart cache identity with block identity. Every change must leave layout, PDF and raster bytes unchanged.
+
+### F-X301, Share media and caller-font bytes through layout, export and output
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: F-X284
+**Test gate**: regression with the hash harness unchanged, plus F-X286 memory comparison.
+**Spec reference**: 08-rendering-spec.md The PDF backend and The rasteriser, 04-opc-and-packaging.md Presentation semantic export resources, and 10-bindings-spec.md Python API shape.
+
+Image bytes are copied into the layout input, again into the retained engine context, again for revision layout, and once per placement, so a header logo on 200 pages becomes 200 copies. The registry re-sorts and rehashes every image per layout. Caller fonts are held five times and byte-compared twice per relayout. PDF, raster, HTML and PowerPoint Markdown/HTML export decode, hash or encode each occurrence again, and PowerPoint export uses a bitwise CRC and computes SHA-256 even for inline output. Share bytes by `Arc`, compare by pointer before bytes, cache the media registry in the engine, and memoize decode, hash and encoding results per media identity. `ImageData.data` and `PositionedElement::Image` are public, so their type change needs an explicit API decision before design approval. Media identifiers and output bytes stay unchanged.
+
+### F-X302, Prefilter and single-pass text replacement
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X284
+**Test gate**: regression plus F-X295 work budgets.
+**Spec reference**: 03-architecture.md Shared Word document operations, and 10-bindings-spec.md Python Word document operations.
+
+Placeholder replacement admits and clones every paragraph for every pattern even when the paragraph cannot match, and rebuilds the paragraph text and character map after every match. Batch replacement always flushes, copies each text-bearing part and re-parses the whole document when anything changed. Prefilter paragraphs by their text with one multi-pattern pass, collect all matches in one pass and apply them from the end, and stage only changed parts. Preserve match order, counts, formatting attribution, revision behavior and atomic refusal.
+
+### F-X303, Reduce package open copies and XML capture allocations
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X284
+**Test gate**: regression with the hash harness unchanged.
+**Spec reference**: 04-opc-and-packaging.md The package and Producer read and writer authority.
+
+Package open copies every part into its shared buffer while the raw map is still alive, doubling peak memory, and reads entries without reserving their declared size. Move each buffer instead of copying it. Raw XML capture converts every borrowed event into an owned event before writing into an unsized buffer. Write borrowed events and pre-size. Attribute helpers return an owned string for every attribute. Return borrowed text where no unescaping is needed. Drop or rebuild `serialization_proof` lazily once block bytes prove the main part. Unchanged parts keep exact bytes and validation order.
+
+### F-X304, Release the GIL for open, save and structural edits
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X284
+**Test gate**: regression with a threaded binding control.
+**Spec reference**: 10-bindings-spec.md The PyO3 lifetime problem and Python API shape.
+
+rpptx-py holds the GIL through open, `from_bytes`, save and `to_bytes`, and rdocx-py holds it through open, while rdocx-py already releases it for save and rendering. Detach around those calls and long structural edits. Document that a concurrent mutable borrow from another thread raises instead of blocking. Preserve error types, error order and callback invocation.
+
+### F-X305, Render and export pages in parallel behind a feature
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X284
+**Test gate**: regression with the hash harness unchanged and the feature on and off.
+**Spec reference**: 08-rendering-spec.md The PDF backend and The rasteriser, and 15-build-and-toolchain.md Feature flags.
+
+Nothing in the workspace renders in parallel. PDF content streams and deflate, per-font subsetting, image decode, raster pages and PowerPoint slides are independent once layout is complete. Add a `parallel` feature, off for wasm32, whose named consumers are the CLIs and Python wheels, and collect results in order so output is byte-identical with the feature on or off. Layout and pagination stay sequential.
+
+### F-X306, Dedup PDF images and renumber fonts for a reusable deterministic engine
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: F-X284, F-X300
+**Test gate**: regression with a declared and reviewed hash-harness delta.
+**Spec reference**: 08-rendering-spec.md The PDF backend, 15-build-and-toolchain.md Deterministic rendering, and 12-testing-strategy.md The hash harness.
+
+Deterministic layout builds a fresh engine per call because PDF font resource names come from font identifiers that would otherwise depend on edit history, so the shaping and paragraph caches never serve the Python default. Renumber fonts densely in layout order at PDF emission, then retain one deterministic engine per document. The PDF writer also emits one image object per occurrence and inflates and re-deflates PNG data. Emit one object per media identity, and pass PNG and JPEG data through where their encoding allows. Both change PDF bytes, so record one reviewed baseline delta and keep it separate from neutral stories.
+
+### F-X307, Store compressed media and raw-copy unchanged ZIP entries
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X284
+**Test gate**: regression with a declared and reviewed hash-harness delta.
+**Spec reference**: 04-opc-and-packaging.md ZIP identity and container metadata, and 12-testing-strategy.md The hash harness.
+
+Save recompresses every entry at the default level, including JPEG, PNG and video that do not compress further. Keep each read entry's compressed bytes and checksum and copy unchanged entries raw, and store already-compressed media types without deflate. This changes output archive bytes, so the delta is declared and reviewed, and part contents stay byte-identical.
+
+### F-X308, Reduce binary size and tune build profiles
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: F-X284
+**Test gate**: artifact size receipts plus regression with the hash harness unchanged.
+**Spec reference**: 15-build-and-toolchain.md Feature flags, Packaging, Dependency policy, and Embedded font inputs and consumer recipes.
+
+All 32 bundled faces are embedded uncompressed in every CLI, wheel and wasm module. Store them compressed and inflate lazily per face. `rdocx` has no rendering feature, so wasm links layout, PDF, HTML, `scraper` and `regex`, and `rpptx` ties `scraper` to its default template. Add features whose named consumers are the wasm crates. Link ICU word segmentation without the CJ dictionary after Thai, Lao, Khmer and Myanmar fixtures prove identical boundaries. Add a CLI profile with `panic = "abort"`, a size-oriented wasm profile measured against render speed, `mimalloc` for the musl CLIs as their named consumer, and one `miniz_oxide` version. Consider profile-guided optimization only after the algorithmic stories land.
