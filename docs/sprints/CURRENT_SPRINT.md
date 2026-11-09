@@ -28,7 +28,7 @@
 | F-X288 | Repair seven native ordinary furniture-frame differences | L | pending | - |
 | F-X289 | Requalify historical native kerning and right-edge coverage | L | pending | - |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | L | pending | - |
-| F-X291 | Preserve whole-word runs in word-granularity comparison | M | pending | - |
+| F-X291 | Preserve whole-word runs in word-granularity comparison | M | in-progress | codex |
 | F-X292 | Move complete comment-thread anchors with their root | L | pending | - |
 | F-X293 | Align grid-span and cell-merge empty-cell handling | M | pending | - |
 | F-X294 | Repair default and sparse comparison throughput regression | L | pending | - |
