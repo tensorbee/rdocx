@@ -9077,7 +9077,7 @@ Own unfinished F-X268A7/Q18/Q22qualification and the review-ranked memory work. 
 **Test gate**: differential
 **Spec reference**: 03-architecture.md comparison custody, 10-bindings-spec.md normal-footnote comparison and resolution, and 12-testing-strategy.md explicit release exceptions and native evidence.
 
-Pending design and unclaimed. Resolve the user-approved carry for note-plus-body-text and mixed-author Word-save note histories while preserving the original45A/14G acceptance requirements and all unaffected supported note behavior. Restore successful current-source resolution and unrelated comparison for the authenticated native middle save. Restore mixed-author destination and open-marker lifetime behavior through both author orders, accept/reject choices and reopens, including the successful first-author action that retires markers while another author remains pending. Each failed action must remain atomic relative to its immediate prior state. Do not hide earlier successful changes by calling the whole sequence unchanged.
+Pending design and unclaimed. Resolve the user-approved carry for note-plus-body-text and mixed-author Word-save note histories while preserving the original45A/14G acceptance requirements and all unaffected supported note behavior. Qualify newly produced durable-custody comparisons through actual native middle saves. Preserve safe resolution and unrelated comparison for legacy saves where the required proof exists. Under user-approved Q-S961-02, only destructive operations lacking necessary legacy owner/baseline proof may retain atomic refusal, and their original failed evidence remains unchanged. Restore mixed-author destination and open-marker lifetime behavior through both author orders, accept/reject choices and reopens, including the successful first-author action that retires markers while another author remains pending. Each failed action must remain atomic relative to its immediate prior state. Do not hide earlier successful changes by calling the whole sequence unchanged.
 
 Use the retained RC3 middle and mixed native/runtime packets as failing inputs, not a passed baseline. Keep exact source/output hashes, native version, selector outcomes, held handles, cache/package/relationship/part inventories and original errors. Include a different invariant discriminator during design. No guard relaxation, adjacency-based lost-owner inference, skipped reader, API narrowing or success through deleting native markers is approved. Preserve the exact independent Q-A430-28 unproved exception. Issue430 remains open until the carried requirements are actually qualified. No new plan, claim, source implementation, review-cap reset or completion follows from registration.
 
@@ -9105,7 +9105,7 @@ Use the retained anchor-eight, remaining24 and footer-and-row source-triage pack
 
 Pending design and unclaimed. Own only the approved qualification carry for50historical native right-edge measurement instances, not50named files. Recover the per-instance source, text/owner occurrence, font profile and native/library artifact joins where possible. Do not invent historical ZIP/PDF custody or identify the current55recipes or five K1 threshold inputs as the original set without proof. Preserve original tests, historical failures, absent observations, fresh reported-case checks and the unchanged0.5pt metric.
 
-Restore the original every-original same-font qualification obligation or obtain an explicit reviewed finite replacement contract where original mapping remains unrecoverable. Record honest source/artifact identities, affected A1/A3/A4/A7/A8 consumer applicability and a different invariant discriminator before qualification. No arbitrary50-case campaign, new API, font substitution, source offset, kerning-policy change, tolerance relaxation or blanket native waiver is approved. Existing current failures and original public/operation checks remain separate gates. Use the sealed f273-original50-recovery-1 packet as custody analysis, not passed native equivalence. The normal lifecycle remains pending, with no provider-status, count, review-cap or completion reset.
+Use the user-approved Q-S961-01 replacement: the45named fresh sources in the F-X289 design with their exact per-case applicability and unchanged metrics. Historical50-instance equivalence remains permanently unproved and disclosed. Record honest source/artifact identities, affected A1/A3/A4/A7/A8 consumer applicability and a different invariant discriminator before qualification. No arbitrary50-case campaign, new API, font substitution, source offset, kerning-policy change, tolerance relaxation or blanket native waiver is approved. Existing current failures and original public/operation checks remain separate gates. Use the sealed f273-original50-recovery-1 packet as custody analysis, not passed native equivalence. The normal lifecycle remains pending, with no provider-status, count, review-cap or completion reset.
 
 ### F-X290, Repair measured legacy Word kerning and line-number edge differences
 
@@ -9118,3 +9118,51 @@ Restore the original every-original same-font qualification obligation or obtain
 F-X290 is pending design and unclaimed in S96.1. It owns only the user-approved three measured legacy Word compatibility kerning/superscript cases and one measured line-number edge. The legacy cases are k1-threshold-1, k1-threshold-3 and k1-threshold-4 under the original mode12/default-compatibility profile, with maxima3.715936pt,3.715936pt and4.946208pt. The fourth case is label3bottom in native-line-style-enabled-explicit-defaults at0.511225pt against0.5pt. Preserve every failed outcome and the unchanged0.5pt metric. The single mode15direct-enabled control passes, but does not qualify all threshold/superscript variants. Historical50instance recovery remains separately owned by F-X289. No other current failure, source policy, native/runtime/release gate, provider status, completion count or review cap changes.
 
 Restore affected native behavior or explicitly close its source-supported compatibility contract through the normal approved design before implementation. Preserve exact mode12/mode15 source distinctions, source nominal sizes and qualified physical glyph/metric identities. Include threshold inheritance/direct override, nominal superscript decision, generated-number tuple and a genuinely different invariant. Do not apply font/offset/spacing adjustments merely to fit the reference. Keep old failures and all input/producer/Word-version joins. No historical50instance equivalence, new API, source-model scope, tolerance relaxation or broad native waiver follows. Normal claim, implementation, independent review and fresh affected qualification remain pending, with no completion credit or cap reset.
+
+### F-X291, Preserve whole-word runs in word-granularity comparison
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X272, F-X279
+**Test gate**: regression
+**Spec reference**: 03-architecture.md comparison ownership and attributed text, 10-bindings-spec.md comparison granularity and revision projections, and 12-testing-strategy.md actual build and performance evidence.
+
+Own Issue446 case1 on released Word0.17.0. Restore whole-word or compatible text-stretch output instead of one run or text element per character. Preserve the exact one-word replacement and200-paragraph reproductions, the400 revision records in the latter, accepted/rejected destinations, effective formatting, text and revision ownership, and supported run/character granularities. Existing equivalent split-run comparison and protected-owner refusal contracts stay intact. Coalescing must not cross fields, markers, drawings, opaque XML or incompatible attributed owners. Identify the actual fragment and serialization invariant before patching, and include a different discriminator with mixed formatting and a protected boundary.
+
+Measure the reported compare/public-output boundary on identified baseline and repaired ordinary artifacts with input construction outside the clock. Preserve the reporter's0.65s/6.85s and245/517KiB observations as reported history, not current measurements or new absolute budgets. Record current elapsed time, complete XML bytes, run/text-element counts and exact semantic destinations. Keep all existing numerical performance criteria separate and unchanged. Registration creates no implementation, passed reproduction, source claim or closure. Issue446 can close only after all three case obligations and the separate F-X294 performance follow-up are qualified.
+
+### F-X292, Move complete comment-thread anchors with their root
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: F-X279
+**Test gate**: differential
+**Spec reference**: 03-architecture.md comment graph and physical ownership, 04-opc-and-packaging.md source-preserving marker publication, 10-bindings-spec.md comment thread movement and live handles, and 12-testing-strategy.md native evidence.
+
+Own Issue446 case2. Moving an existing root thread through move_comment_to_text, move_comment or the CLI comment move route must relocate every supported ranged descendant's range and reference coherently with the root. Removing the old text afterward must not silently discard replies whose thread moved. Preserve root/reply identities, author/text/initials, resolved and parent metadata, actual crossing-marker order, unrelated comments and exact source neighbors. Legacy rangeless replies remain supported under their existing graph policy. A reply passed as an independently movable root keeps its documented refusal. Do not infer a thread from numeric adjacency or re-create replies with new IDs as the repair.
+
+Design the complete descendant and physical-anchor inventory, destination grammar and all-or-nothing candidate publication before implementation. Cover nested replies, same-story and supported cross-story destinations, held/fresh and save/reopen behavior, and a different invariant with an unrelated overlapping thread. Existing unsupported or inconsistent graphs must refuse without source, package, cache or owner changes. Keep generic comment removal and revision-resolution boundaries intact. Final native Word open/save/reopen and SDK evidence must bind actual moved thread bytes, alongside Native/Python/CLI agreement. This is pending repair scope, not a newly passed native result or unrestricted graph-editing permission.
+
+### F-X293, Align grid-span and cell-merge empty-cell handling
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X277c
+**Test gate**: regression
+**Spec reference**: 03-architecture.md checked table ownership, 04-opc-and-packaging.md preserved cell XML and child order, 10-bindings-spec.md table grid edits and cell merge, and 12-testing-strategy.md physical-owner and atomicity controls.
+
+Own Issue446 case3, the remaining Issue432 case4 follow-up. set_cell_grid_span must accept the exact consumed cell whose sole empty paragraph carries alignment/properties when Cell.merge accepts that same input. Preserve target text Total and the single surviving paragraph. Reconcile the actual semantic empty-cell classifier used by both routes instead of deleting paragraph properties or catching an error. Do not broaden empty classification to text, fields, drawings, note/comment markers, revisions, unsupported wrappers or opaque payloads without an explicit supported contract.
+
+Cover the public Native and installed Python setters, saved/reopened XML, current grid and merge topology, nested/direct physical cell selection, held-owner invalidation and unchanged-on-refusal publication. Use different nonempty and source-preservation controls beside the properties-only positive. Keep bounds/error order and existing Cell.merge behavior. Use existing regression carriers, with schema order and SDK checks in the final affected union. No new API, source module, output baseline, completion credit or Issue446 closure follows from registration.
+
+### F-X294, Repair default and sparse comparison throughput regression
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: F-X284, F-X291
+**Test gate**: regression
+**Spec reference**: 03-architecture.md comparison preparation and Source ownership, 10-bindings-spec.md public comparison consumers, and 12-testing-strategy.md bounded work and identified artifact measurements.
+
+Own Issue446 comment6739409618. Preserve all four reported rows:400changed of400paragraphs and100changed of1000paragraphs, each at run and word granularity on ordinary macOS arm64 wheels. The reported run outputs keep the same XML size across0.16.4and0.17.0, so fixing per-character output in F-X291 cannot alone qualify this separate regression. Retain the exact public compare boundary, fresh source/edited setup, output semantics and explicit default-versus-run agreement. Original reporter times and sizes stay attributed history, not a universal latency budget or an observation at repaired source.
+
+Use F-X284's authenticated ranking and actual F-X291 provider completion before implementation. Specify a bounded producer mechanism, genuine deterministic work sensitivity control and predeclared baseline/current timing method before claiming the story. Preserve newly required comparison/field/source/revision postconditions instead of bypassing validation to imitate an older implementation. Measure actual ordinary baseline and repaired artifacts with all setup outside the clock, retain unfavorable samples, and distinguish output assembly from shared preparation and default-run costs. Any remaining unexplained regression or unmet contract stays open, without favorable unchanged-artifact retries or invented absolute thresholds. Keep existing F-X285 original numerical protocols independent and unchanged. Issue446 case1 requires this story as well as F-X291. No implementation, timing pass, provider completion or issue closure follows from registration.

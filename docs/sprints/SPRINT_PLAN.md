@@ -3530,7 +3530,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 
 #### Sprint S96.1, Optimization Sprint
 
-**Goal**: review actual performance and memory first, then implement the highest-value measured improvements and repair the separately carried Word-save note-comparison gaps and seven ordinary furniture-frame differences, resolve the separately carried historical native right-edge qualification, and repair the four measured legacy Word/line-number differences. Preserve existing API, output, Source/resource and ownership contracts. No implementation starts before the opening review and approved designs. F-X287, F-X288, F-X289 and F-X290 remain pending their own designs. Estimates and any delivery split follow review, with no invented completion date or new RSS ceiling.
+**Goal**: review actual performance and memory first, then implement the highest-value measured improvements and repair the separately carried Word-save note-comparison gaps and seven ordinary furniture-frame differences, resolve the separately carried historical native right-edge qualification, and repair the four measured legacy Word/line-number differences. Address every selected open GitHub issue and PR, including the Issue446 word-output, complete-thread movement, grid-span and default/sparse comparison regressions. Preserve existing API, output, Source/resource and ownership contracts. No implementation starts before the opening review and approved designs. All repair stories require approved designs before claims. Estimates and any delivery split follow review, with no invented completion date or new RSS ceiling.
 
 | F-ID | Title | Size |
 |------|-------|------|
@@ -3541,8 +3541,12 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X288 | Repair seven native ordinary furniture-frame differences | L |
 | F-X289 | Requalify historical native kerning and right-edge coverage | L |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | L |
+| F-X291 | Preserve whole-word runs in word-granularity comparison | M |
+| F-X292 | Move complete comment-thread anchors with their root | L |
+| F-X293 | Align grid-span and cell-merge empty-cell handling | M |
+| F-X294 | Repair default and sparse comparison throughput regression | L |
 
-Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Keep Issues377,437and445open as appropriate to their remaining scope.
+Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
 F-X287 owns only the user-approved note-plus-body-text and mixed-author Word-save carry. Restore affected original45A/14G outcomes, retain failed/refused and successful partial-marker-loss observations, and leave Issue430 open until qualified. Q-A430-28 stays separate. F-X287 is pending design and coordinates exclusive Word source ownership with optimization work. It creates no current completion credit or broad native waiver.
 
@@ -3551,6 +3555,43 @@ F-X288 owns only the user-approved seven-case ordinary header/footer frame carry
 F-X289 is pending design and unclaimed in S96.1. It owns only the user-approved historical native kerning/right-edge qualification limit: fresh checks do not prove equivalence to all50older measurement instances. These are not50named files. Original tests, failed/absent measurements, the0.5pt metric and fresh reported-case checks remain intact. Recover/authenticate the original logical instance map or explicitly review a replacement finite qualification contract before closing that debt. No other current failure, source policy, public reproduction, A8 operation union or native/runtime/release gate is waived. Other approved carries and all existing statuses/caps remain separate.
 
 F-X290 is pending design and unclaimed in S96.1. It owns only the user-approved three measured legacy Word compatibility kerning/superscript cases and one measured line-number edge. The legacy cases are k1-threshold-1, k1-threshold-3 and k1-threshold-4 under the original mode12/default-compatibility profile, with maxima3.715936pt,3.715936pt and4.946208pt. The fourth case is label3bottom in native-line-style-enabled-explicit-defaults at0.511225pt against0.5pt. Preserve every failed outcome and the unchanged0.5pt metric. The single mode15direct-enabled control passes, but does not qualify all threshold/superscript variants. Historical50instance recovery remains separately owned by F-X289. No other current failure, source policy, native/runtime/release gate, provider status, completion count or review cap changes.
+
+### S96.1 expanded GitHub scope
+
+The user explicitly directs all open issues and PRs into this sprint except264,281and377, with381 parked in S97. Intake on2026-11-09 finds one new Issue446 with three independent cases and no open PR. F-X291 owns word-comparison fragment coalescing, F-X292 owns complete comment-thread movement, and F-X293 owns the properties-only empty-cell grid-span follow-up. Issues424/430/437/445 retain their existing owners and full remaining acceptance. Contributor timings and donor outcomes are not new accepted evidence.
+
+This is an explicit capacity exception expanding seven pending stories to eleven, with three provisionalM and eight provisionalL sizes. There is no validated developer-day aggregate or promised completion date. F-X284 opening review remains first. All eleven designs must close before implementation, and its actual completion still gates F-X285/F-X286. Keep comparison/comment/table source, existing test carriers, shared HLD sections, hash baseline and native UI exclusive where they overlap. Plan conflict-free waves after source-level design closure, then qualify the final integrated result once. The two prior material design questions are answered by the user, as recorded in the operative decisions below. No new gate waiver, completed F-ID, worker claim or S96 history change follows.
+
+The same intake includes Issue446 comment6739409618, whose four dense/sparse run/word timing rows have a separate pending owner F-X294. Default-run output size is unchanged, so this regression is not presumed fixed by F-X291 coalescing. F-X294 depends on completed F-X284 and F-X291. All four Issue446 repair owners must satisfy their accepted contract before closure, with no new absolute budget inferred from reported times.
+
+### Complete live-record acceptance map
+
+| GitHub record or criterion | Current owner | Delivery decision |
+|---|---|---|
+| Issue424 remaining seven ordinary-frame failures | F-X288 | Include, retain exact native/source/font criteria |
+| Issue430 remaining two Word-save families | F-X287 | Include, preserve45A/14G and separate Q-A430-28 |
+| Issue437 numerical styles/cell costs and unfinished memory evidence | F-X285/F-X286 after F-X284 | Include all original cold/warm inputs and original thresholds |
+| Issue445 cell-setter and open/replace/save requirements | F-X285/F-X286 after F-X284 | Include all separate setter results, same-build CLI ratio and ownership controls |
+| Issue446 case1 whole-word output and200-paragraph reproduction | F-X291 | Include output shape, text/format,400records and destination correctness |
+| Issue446 comment6739409618, four dense/sparse run/word timing rows | F-X294 after F-X284/F-X291 | Include as a distinct regression, not implicitly satisfied by coalescing |
+| Issue446 case2 moving root and every supported descendant anchor | F-X292 | Include all named APIs, replies surviving old-text removal, graph and atomicity |
+| Issue446 case3 properties-only empty cell under grid span | F-X293 | Include parity with Cell.merge, physical ownership and nonempty/opaque refusal |
+| Issues264,281and377 | None in S96.1 | Excluded by explicit user direction, stay open |
+| Issue381 | F-X242/F-X243/F-X244 in S97 | Parked, unchanged future scope and no current delivery claim |
+| Open contributed PRs | None in current snapshot | Explicit paginated PR query returned zero, refresh before later integration/closure |
+
+All five selected issues have full remaining acceptance owners. New intake alone supplies no public reply, status change, code, passing reproduction or feature completion. Issue446 requires the union of its four repair owners. Original body and new comment bytes, public record identities, request receipts and local source pins are retained under `.claude/scratch/S96.1-github-intake-20261109-2`.
+
+
+### Approved S96.1 scope decisions
+
+The user explicitly selected the recommended approach for both on2026-11-09: “go ahead with receommended approach for both”.
+
+Q-S961-01 is answered. Use the named45fresh-source contract in F-X289:34F273sources, fiveK1sources, five furniture/rotated sources and the exactA8source. Freeze physical occurrence/font/consumer applicability before qualification. Retain each original per-case criterion and applicable0.5pt bound. Existing F-X288/F-X290 failures still require repair. Permanently disclose that equivalence to the historical50measurements remains unproved. This approves replacement coverage, not a passed test or recovered historical identity.
+
+Q-S961-02 is answered. Repair newly produced comparisons with durable versioned custody, subject to actual Word-save, positive physical binding, source, SDK and public-consumer qualification. Legacy naming or file age alone never causes refusal. Safe legacy read/list/no-op, accept and unrelated comparison remain required when their existing checks succeed. Retain atomic refusal only for destructive legacy operations whose necessary owner or baseline proof is absent. This explicitly amends the demand that every already-saved legacy failure resolve successfully. Preserve every old failed receipt, immediate-input atomicity, original45A/14G obligations except this narrow approved legacy disposition, and the independent Q-A430-28 exception. No candidate format, heuristic or implementation is approved by this scope answer.
+
+These are scope decisions. Feature designs still require semantic closure before approval, claims and implementation. No completed provider or historical release record is reset.
 
 #### Sprint S97, Fillable PDF forms
 

@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 315 | 298 | 0 | 13 |
-| **Total** | **646** | **580** | **0** | **62** |
+| X, Cross-cutting | 319 | 298 | 0 | 17 |
+| **Total** | **650** | **580** | **0** | **66** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -871,6 +871,12 @@ HLD14 contract before adopting contributor changes.
 | F-X289 | Requalify historical native kerning and right-edge coverage | S96.1 | L | pending |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | S96.1 | L | pending |
 
+| F-X291 | Preserve whole-word runs in word-granularity comparison | S96.1 | M | pending |
+| F-X292 | Move complete comment-thread anchors with their root | S96.1 | L | pending |
+| F-X293 | Align grid-span and cell-merge empty-cell handling | S96.1 | M | pending |
+
+| F-X294 | Repair default and sparse comparison throughput regression | S96.1 | L | pending |
+
 <!-- AUTOGEN:backlog-MX END -->
 
 Issue430 remains part of the existing F-X272 completion contract. Its complete
@@ -975,3 +981,17 @@ The operative F273/F275 sections retain the exact approval and original obligati
 F-X290 is pending design and unclaimed in S96.1. It owns only the user-approved three measured legacy Word compatibility kerning/superscript cases and one measured line-number edge. The legacy cases are k1-threshold-1, k1-threshold-3 and k1-threshold-4 under the original mode12/default-compatibility profile, with maxima3.715936pt,3.715936pt and4.946208pt. The fourth case is label3bottom in native-line-style-enabled-explicit-defaults at0.511225pt against0.5pt. Preserve every failed outcome and the unchanged0.5pt metric. The single mode15direct-enabled control passes, but does not qualify all threshold/superscript variants. Historical50instance recovery remains separately owned by F-X289. No other current failure, source policy, native/runtime/release gate, provider status, completion count or review cap changes.
 
 Exact case/evidence boundaries are retained in the existing F273/F275 plans. This registration creates no new plan file, claim, completed status or delivery credit.
+
+## S96.1 all-open-record scope
+
+The user explicitly included every open GitHub issue and PR in S96.1 on2026-11-09 except Issues264,281and377. Issue381 remains parked in S97 with F-X242/F-X243/F-X244. The authenticated intake currently selects Issues424,430,437,445and446 and finds no open PR. Existing owners remain F-X288,F-X287andF-X285/F-X286. Issue446 cases1,2and3 map separately to pending F-X291,F-X292andF-X293. All three cases are required for its eventual closure. F-X294 separately owns the four default/sparse comparison throughput rows in comment6739409618. Case1 requires both F-X291 and F-X294, without treating word-fragment coalescing as a default-run speed repair. All existing failed/unqualified observations, unresolved design decisions and ordinary lifecycle gates remain intact. This is scope registration without delivery credit.
+
+## Approved S96.1 scope decisions
+
+The user explicitly selected the recommended approach for both on2026-11-09: “go ahead with receommended approach for both”.
+
+Q-S961-01 is answered. Use the named45fresh-source contract in F-X289:34F273sources, fiveK1sources, five furniture/rotated sources and the exactA8source. Freeze physical occurrence/font/consumer applicability before qualification. Retain each original per-case criterion and applicable0.5pt bound. Existing F-X288/F-X290 failures still require repair. Permanently disclose that equivalence to the historical50measurements remains unproved. This approves replacement coverage, not a passed test or recovered historical identity.
+
+Q-S961-02 is answered. Repair newly produced comparisons with durable versioned custody, subject to actual Word-save, positive physical binding, source, SDK and public-consumer qualification. Legacy naming or file age alone never causes refusal. Safe legacy read/list/no-op, accept and unrelated comparison remain required when their existing checks succeed. Retain atomic refusal only for destructive legacy operations whose necessary owner or baseline proof is absent. This explicitly amends the demand that every already-saved legacy failure resolve successfully. Preserve every old failed receipt, immediate-input atomicity, original45A/14G obligations except this narrow approved legacy disposition, and the independent Q-A430-28 exception. No candidate format, heuristic or implementation is approved by this scope answer.
+
+These are scope decisions. Feature designs still require semantic closure before approval, claims and implementation. No completed provider or historical release record is reset.

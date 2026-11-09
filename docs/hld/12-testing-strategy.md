@@ -12,6 +12,10 @@ F-X290 is pending design and unclaimed in S96.1. It owns only the user-approved 
 
 This four-case carry is a release exception, not repaired native acceptance. Retain the mode12 failures, exact saved-line source and metric proofs. The normal design/claim/review lifecycle and all unaffected gates remain required. F-X289 missing historical instance custody is a separate obligation.
 
+Q-S961-01 is answered. Use the named45fresh-source contract in F-X289:34F273sources, fiveK1sources, five furniture/rotated sources and the exactA8source. Freeze physical occurrence/font/consumer applicability before qualification. Retain each original per-case criterion and applicable0.5pt bound. Existing F-X288/F-X290 failures still require repair. Permanently disclose that equivalence to the historical50measurements remains unproved. This approves replacement coverage, not a passed test or recovered historical identity.
+
+Q-S961-02 is answered. Repair newly produced comparisons with durable versioned custody, subject to actual Word-save, positive physical binding, source, SDK and public-consumer qualification. Legacy naming or file age alone never causes refusal. Safe legacy read/list/no-op, accept and unrelated comparison remain required when their existing checks succeed. Retain atomic refusal only for destructive legacy operations whose necessary owner or baseline proof is absent. This explicitly amends the demand that every already-saved legacy failure resolve successfully. Preserve every old failed receipt, immediate-input atomicity, original45A/14G obligations except this narrow approved legacy disposition, and the independent Q-A430-28 exception. No candidate format, heuristic or implementation is approved by this scope answer.
+
 ## Styles and cell edit performance contract
 
 The styles regression records actual parse and serialization work after an
