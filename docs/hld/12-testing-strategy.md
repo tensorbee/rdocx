@@ -4530,6 +4530,17 @@ Text watermark opacity coverage includes exact named refusals for zero, one and 
 
 ## Word document-operation parity controls
 
+Reply traversal controls count actual accepted-path builder calls. Successful
+public reply and complete saved/reopened values precede the direct-run work
+assertion. Empty control and revision vectors require zero builder calls, while
+recursive control and revision inputs retain positive builder work. Qualified
+namespace, malformed-source, reference-payload, first-error and atomic refusal
+controls remain independent. Native, installed Python and CLI compare one
+frozen input and identical reply arguments, complete package members and
+reopened graph. Separate held-view and output-sentinel controls preserve each
+consumer's publication policy. These local observations do not replace the
+original performance protocols or final source/native qualification.
+
 Conservative publication controls count actual route matching while retaining candidate validation and stale-handle assertions. Picture inventory controls at 250 and 1000 paragraphs count source-prefix namespace bytes and verify media and dimensions. Scope batching retains paragraph-local declarations and the original error fallback. Comment movement retains the located inventory's physical reference span and complete uniqueness check. These controls do not replace the five public linear timings or the native lookup-work rider.
 
 Masked-query controls combine a retained W15 owner and a modeled header relationship, require fixed warm child-write and namespace qualification work at 25 and 100 paragraphs, and compare complete output against the whole reference. Separate controls cover an opaque occurrence sharing a modeled relationship ID, changed head bindings, malformed tails, crossing spans and field fallback. Successful full-writer fallbacks count the body children actually written, rather than hiding that work behind a zero parse count.

@@ -24,6 +24,8 @@ use crate::{ContentLocation, Document, Error, Result};
 thread_local! {
     static COMMENT_PARENT_READ_ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static COMMENT_PARENT_READ_COUNTS: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
+    // Actual completed accepted_run_paths calls, classified by the input vectors.
+    static COMMENT_REPLY_PATH_BUILDERS: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
 }
 
 #[cfg(test)]
@@ -3259,13 +3261,12 @@ impl CommentAnchorRead {
             if location.story() != &story {
                 continue;
             }
-            for (index, path) in paragraph.accepted_run_paths().iter().enumerate() {
-                let run = paragraph.accepted_run(path).ok_or_else(no_range)?;
+            let mut inspect_reference = |index: usize, run: &CT_R| -> Result<()> {
                 if !run.content.iter().any(|content| match content {
                     RunContent::CommentReference { id, .. } => *id == parent_id,
                     _ => false,
                 }) {
-                    continue;
+                    return Ok(());
                 }
                 if reference.is_some()
                     || location != &parent.end.location
@@ -3280,6 +3281,27 @@ impl CommentAnchorRead {
                     location: location.clone(),
                     run_index: index + 1,
                 });
+                Ok(())
+            };
+            if paragraph.content_controls.is_empty() && paragraph.revisions.is_empty() {
+                for (index, run) in paragraph.runs.iter().enumerate() {
+                    inspect_reference(index, run)?;
+                }
+            } else {
+                let paths = paragraph.accepted_run_paths();
+                #[cfg(test)]
+                COMMENT_REPLY_PATH_BUILDERS.with(|counts| {
+                    if let Some(mut value) = counts.get() {
+                        let recursive = !paragraph.content_controls.is_empty()
+                            || !paragraph.revisions.is_empty();
+                        value[usize::from(recursive)] += 1;
+                        counts.set(Some(value));
+                    }
+                });
+                for (index, path) in paths.iter().enumerate() {
+                    let run = paragraph.accepted_run(path).ok_or_else(no_range)?;
+                    inspect_reference(index, run)?;
+                }
             }
         }
         let end = reference.ok_or_else(no_range)?;
@@ -6725,6 +6747,207 @@ mod tests {
         ] {
             let invalid = xml.replace(marker, invalid);
             assert!(Document::omit_comment_markers(invalid.as_bytes()).is_err());
+        }
+    }
+
+    #[test]
+    fn fx285_reply_direct_runs_keep_reference_and_avoid_path_builders() {
+        for run_count in [0, 1, 9] {
+            let mut document = Document::new();
+            document.add_paragraph("thirty");
+            let root = document
+                .add_comment_on_text("thirty", 0, "Ada", None, "root", None)
+                .unwrap();
+            let mut neighbor = CT_P::new();
+            for _ in 0..run_count {
+                neighbor.add_run("neighbor");
+            }
+            *document.add_paragraph("").inner = neighbor;
+            COMMENT_REPLY_PATH_BUILDERS.with(|counts| counts.set(Some([0; 2])));
+            let reply = document
+                .reply_to_with_initials(
+                    root,
+                    "Ben",
+                    Some("B"),
+                    "one\ntwo",
+                    Some("2026-09-29T10:45:00Z"),
+                )
+                .unwrap();
+            let work = COMMENT_REPLY_PATH_BUILDERS.with(|counts| counts.replace(None).unwrap());
+            assert_eq!((root, reply), (0, 1));
+            let part = document.doc_part_name.clone();
+            assert_eq!(
+                issue434_reply_markers(&mut document, &part),
+                [(0, 0), (0, 1), (1, 0), (2, 0), (1, 1), (2, 1)]
+            );
+            let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+            let comments = reopened.comments();
+            assert_eq!(comments.len(), 2);
+            assert_eq!(comments[1].parent_id(), Some(root));
+            assert_eq!(comments[1].text(), "one\ntwo");
+            assert_eq!(comments[1].initials(), Some("B"));
+            assert_eq!(comments[1].date(), Some("2026-09-29T10:45:00Z"));
+            assert_eq!(
+                comments[1].anchor_text().unwrap().as_deref(),
+                Some("thirty")
+            );
+            assert_eq!(
+                reopened.paragraphs()[1].text(),
+                "neighbor".repeat(run_count)
+            );
+            // Old-source RED: the actual completed builder calls are positive,
+            // after successful public reply, exact range and reopen semantics.
+            assert_eq!(
+                work[0], 0,
+                "eligible paragraph builder calls, runs={run_count}: {work:?}"
+            );
+            assert_eq!(work[1], 0);
+        }
+        if let Some(input) = std::env::var_os("RDOCX_FX285_SHARED_INPUT") {
+            let output = std::env::var_os("RDOCX_FX285_NATIVE_OUTPUT")
+                .expect("shared-source qualification requires the Native output path");
+            let source = std::fs::read(&input).unwrap();
+            let mut document = Document::from_bytes(&source).unwrap();
+            let reply = document
+                .reply_to_with_initials(
+                    0,
+                    "Ben",
+                    Some("B"),
+                    "one\ntwo",
+                    Some("2026-09-29T10:45:00Z"),
+                )
+                .unwrap();
+            assert_eq!(reply, 1);
+            let bytes = document.to_bytes().unwrap();
+            let reopened = Document::from_bytes(&bytes).unwrap();
+            let comments = reopened.comments();
+            assert_eq!(comments.len(), 2);
+            assert_eq!(
+                (comments[0].id(), comments[0].author(), comments[0].text()),
+                (0, Some("Ada"), "root".to_owned())
+            );
+            assert_eq!(
+                (
+                    comments[1].id(),
+                    comments[1].parent_id(),
+                    comments[1].author(),
+                    comments[1].initials(),
+                    comments[1].date(),
+                    comments[1].text()
+                ),
+                (
+                    1,
+                    Some(0),
+                    Some("Ben"),
+                    Some("B"),
+                    Some("2026-09-29T10:45:00Z"),
+                    "one\ntwo".to_owned()
+                )
+            );
+            assert_eq!(
+                comments[1].anchor_text().unwrap().as_deref(),
+                Some("thirty")
+            );
+            let part = document.doc_part_name.clone();
+            assert_eq!(
+                issue434_reply_markers(&mut document, &part),
+                [(0, 0), (0, 1), (1, 0), (2, 0), (1, 1), (2, 1)]
+            );
+            std::fs::write(output, &bytes).unwrap();
+            let mut refused = Document::from_bytes(&source).unwrap();
+            let before = refused.to_bytes().unwrap();
+            let error = refused
+                .reply_to_with_initials(
+                    999,
+                    "Ben",
+                    Some("B"),
+                    "one\ntwo",
+                    Some("2026-09-29T10:45:00Z"),
+                )
+                .unwrap_err();
+            assert!(
+                matches!(&error, Error::Other(message) if message == "comment id 999 does not exist")
+            );
+            assert_eq!(refused.to_bytes().unwrap(), before);
+            assert_eq!(std::fs::read(input).unwrap(), source);
+        }
+    }
+
+    #[test]
+    fn fx285_reply_recursive_and_namespace_refusals_keep_original_guards() {
+        let mut document = Document::new();
+        document.add_paragraph("thirty");
+        let root = document
+            .add_comment_on_text("thirty", 0, "Ada", None, "root", None)
+            .unwrap();
+        let word = rdocx_oxml::namespace::W_NS;
+        let control = format!(
+            r#"<w:p xmlns:w="{word}"><w:sdt><w:sdtPr/><w:sdtContent><w:sdt><w:sdtPr/><w:sdtContent><w:r><w:t>controlled neighbor</w:t></w:r></w:sdtContent></w:sdt></w:sdtContent></w:sdt></w:p>"#
+        );
+        *document.add_paragraph("").inner = CT_P::from_xml_fragment(control.as_bytes()).unwrap();
+        for (offset, kind) in ["ins", "del", "moveTo", "moveFrom"].into_iter().enumerate() {
+            let id = 77 + offset;
+            let leaf = if matches!(kind, "del" | "moveFrom") {
+                "delText"
+            } else {
+                "t"
+            };
+            let xml = format!(
+                r#"<w:p xmlns:w="{word}"><w:{kind} w:id="{id}" w:author="Reviewer"><w:r><w:{leaf}>revision neighbor</w:{leaf}></w:r></w:{kind}></w:p>"#
+            );
+            *document.add_paragraph("").inner = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+        }
+        COMMENT_REPLY_PATH_BUILDERS.with(|counts| counts.set(Some([0; 2])));
+        let reply = document.reply_to(root, "Ben", "reply").unwrap();
+        let work = COMMENT_REPLY_PATH_BUILDERS.with(|counts| counts.replace(None).unwrap());
+        assert_eq!(
+            document.comment_anchor_text(reply).unwrap().as_deref(),
+            Some("thirty")
+        );
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(reopened.comments()[1].parent_id(), Some(root));
+        assert!(
+            work[1] >= 5,
+            "actual recursive builder calls must remain positive: {work:?}"
+        );
+        let before = document.to_bytes().unwrap();
+        let error = document
+            .reply_to_with_initials(999, "Ben", None, "reply", Some("not a date"))
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .starts_with("invalid RFC 3339 comment timestamp:")
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+
+        // A source-derived encoded-URI duplicate. Its exact earlier admission
+        // or range refusal is retained; it is not a positive admission claim.
+        let mut seed = Document::new();
+        seed.add_paragraph("thirty");
+        seed.add_paragraph("neighbor");
+        seed.add_comment_on_text("thirty", 0, "Ada", None, "root", None)
+            .unwrap();
+        seed.flush_to_package().unwrap();
+        let part = seed.doc_part_name.clone();
+        let xml = String::from_utf8(seed.package.get_part(&part).unwrap().to_vec()).unwrap();
+        let duplicate = r#"<w:r><q:commentReference xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/200&#54;/main" q:id="0"/></w:r>"#;
+        let xml = xml.replacen(
+            "<w:t>neighbor</w:t>",
+            &format!("<w:t>neighbor</w:t></w:r>{duplicate}<w:r>"),
+            1,
+        );
+        seed.package.set_part(&part, xml.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        seed.package.write_to(&mut bytes).unwrap();
+        match Document::from_bytes(bytes.get_ref()) {
+            Ok(mut candidate) => {
+                let before = candidate.to_bytes().unwrap();
+                let error = candidate.reply_to(0, "Ben", "reply").unwrap_err();
+                eprintln!("FX285_ENCODED_DUPLICATE reply refusal: {error}");
+                assert_eq!(candidate.to_bytes().unwrap(), before);
+            }
+            Err(error) => eprintln!("FX285_ENCODED_DUPLICATE earlier admission refusal: {error}"),
         }
     }
 }

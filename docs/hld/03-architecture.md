@@ -2852,6 +2852,14 @@ clone occurs on the qualified path.
 
 ## Shared Word document operations
 
+Reply reference qualification retains the complete source, comment graph and
+paragraph read. A paragraph with no typed controls or revisions exposes its
+actual run vector in the same accepted ordinal order, so this scan borrows
+those runs directly. Any nonempty control or revision vector retains recursive
+accepted-path traversal. Both branches use the same reference cardinality,
+position and metadata checks. No raw marker index selects paragraphs or grants
+source authority. The read expires before identifier reservation and mutation.
+
 Word source admission owns operation-local constructor occurrences alongside
 capture and weighted-owner facts. Complete-input readers derive their initial
 scope from declarations. Consumed legacy readers and inherited fragments keep

@@ -17864,3 +17864,64 @@ def test_issue446_word_text_atom_fallback_keeps_public_resolution():
         assert reopened.revisions == ()
         assert reopened.paragraphs[0].text == expected
     assert edited.to_bytes() == edited_before
+
+
+def test_fx285_reply_shared_source_and_held_publication():
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+    import rdocx
+
+    shared = os.environ.get("RDOCX_FX285_SHARED_INPUT")
+    if shared:
+        source = Path(shared).read_bytes()
+        assert os.environ.get("RDOCX_FX285_PYTHON_OUTPUT"), "shared qualification needs Python output"
+    else:
+        seed = rdocx.Document()
+        seed.add_paragraph("thirty")
+        assert seed.add_comment_on_text("thirty", author="Ada", text="root") == 0
+        source = seed.to_bytes()
+    # Principal lane deliberately has no held views or extra reads before reply.
+    document = rdocx.Document.from_bytes(source)
+    reply = document.reply_to(0, author="Ben", initials="B", text="one\ntwo", date="2026-09-29T10:45:00Z")
+    assert reply == 1
+    pending = document.to_bytes()
+    for current in [document, rdocx.Document.from_bytes(pending)]:
+        root, child = current.comments
+        assert (root.id, root.author, root.initials, root.date, root.text, root.parent_id) == (0, "Ada", None, None, "root", None)
+        assert (child.id, child.parent_id, child.author, child.initials, child.date, child.text, child.anchor_text) == (1, 0, "Ben", "B", "2026-09-29T10:45:00Z", "one\ntwo", "thirty")
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    with zipfile.ZipFile(io.BytesIO(pending)) as package:
+        main = ET.fromstring(package.read("word/document.xml"))
+        comments = ET.fromstring(package.read("word/comments.xml"))
+    families = {f"{{{w}}}commentRangeStart": 0, f"{{{w}}}commentRangeEnd": 1, f"{{{w}}}commentReference": 2}
+    assert [(families[node.tag], int(node.get(f"{{{w}}}id"))) for node in main.iter() if node.tag in families] == [(0, 0), (0, 1), (1, 0), (2, 0), (1, 1), (2, 1)]
+    child = next(node for node in comments if node.get(f"{{{w}}}id") == "1")
+    assert ["".join(node.itertext()) for node in child.findall(f"{{{w}}}p")] == ["one", "two"]
+    if shared:
+        Path(os.environ["RDOCX_FX285_PYTHON_OUTPUT"]).write_bytes(pending)
+        assert Path(shared).read_bytes() == source
+    refused = rdocx.Document.from_bytes(source)
+    before = refused.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match=r"^comment id 999 does not exist$"):
+        refused.reply_to(999, author="Ben", initials="B", text="one\ntwo", date="2026-09-29T10:45:00Z")
+    assert refused.to_bytes() == before
+    # Explicit separate owner-state companion, never used as the fresh lane.
+    for valid in [False, True]:
+        companion = rdocx.Document.from_bytes(source)
+        held = companion.paragraphs[0]
+        run = held.runs[0]
+        before = companion.to_bytes()
+        if valid:
+            assert companion.reply_to(0, author="Ben", initials="B", text="one\ntwo", date="2026-09-29T10:45:00Z") == 1
+            with pytest.raises(rdocx.StaleElementError, match="Document.reply_to"):
+                _ = held.text
+            with pytest.raises(rdocx.StaleElementError, match="Document.reply_to"):
+                _ = run.text
+            assert companion.paragraphs[0].text == "thirty"
+            with zipfile.ZipFile(io.BytesIO(companion.to_bytes())) as actual, zipfile.ZipFile(io.BytesIO(pending)) as expected:
+                assert {n: actual.read(n) for n in actual.namelist()} == {n: expected.read(n) for n in expected.namelist()}
+        else:
+            with pytest.raises(rdocx.RdocxError, match=r"^comment id 999 does not exist$"):
+                companion.reply_to(999, author="Ben", initials="B", text="one\ntwo", date="2026-09-29T10:45:00Z")
+            assert held.text == run.text == "thirty"
+            assert companion.to_bytes() == before

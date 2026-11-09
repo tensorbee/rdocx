@@ -109,13 +109,14 @@ Expected unchanged. Any intentional output change is outside this optimization p
 
 ## Implementation checklist
 
-- [ ] Approve all eleven bounded initial designs and retain actual provider dependencies.
-- [ ] Complete actual F-X284 provider checkpoint before this claim.
-- [ ] Authenticate original fixtures, recorders, source contexts and ordinary artifact subjects with truthful producer/profile/import identity.
-- [ ] Complete semantic/setup/refusal and any changed-transport admission controls, scoped evidence and independent review.
-- [ ] Preserve every original protocol, failed outcome and Issue437/445open state until actual criteria pass.
+- [x] Approve all eleven bounded initial designs and retain actual provider dependencies.
+- [x] Complete actual F-X284 provider checkpoint before this claim.
+- [x] Authenticate the R1 common S0 and ordinary local wheel/installed/native/debug CLI subjects with truthful producer/profile/import identity.
+- [ ] Authenticate the complete original numerical fixtures, recorders, final source contexts and ordinary final artifact subjects before final qualification.
+- [x] Complete R1 local semantic/setup/refusal and changed-collector admission controls, scoped evidence and actual independent review. Final numerical transport and full-union admission remain pending.
+- [x] Preserve every original protocol, failed outcome and Issue437/445open state. This obligation continues until actual criteria pass.
 - [ ] Execute complete final-source numerical/risk union once.
-- [ ] If a measured production repair is needed, revise and review its exact mechanism/files/tests/HLD before source work. Do not complete this feature from preparation.
+- [x] Revise and independently review the exact R1 mechanism/files/tests/HLD before source work. Any further production repair requires another reviewed revision. Do not complete this feature from preparation.
 
 ## Open questions
 
@@ -213,3 +214,17 @@ Matched risks are performance/build/artifact/source identity, shared Native/Pyth
 F284 is actually complete as a local provider, and its integrated source is an ancestor of the future claim. F285's only formal dependency remains F284. The new registration changes no edge, and this amendment changes no other story's ownership. F291 currently owns test_core.py, CLI integration.rs and HLD03/12, so no R1 source claim begins until that exclusive lease is released after its integration. F286's private four-file preparation is source-disjoint, but its HLD work remains deferred. Its final-composition proof must include the eventual ordinary source, not promote earlier private results.
 
 Independent design review pass2 has zero defects and zero smells. Codex completed technical contract closure and approved R1 on2026-11-09. The ordinary exclusive claim/start lifecycle still precedes source edits. There is no unanswered user policy choice: the mechanism preserves the existing public/output/source/resource contracts. Its source proof is closed, while actual compilation, work RED/GREEN, output/error/ownership controls and elapsed benefit remain unperformed. A passing local source repair can prepare integration as reviewed, but F285 stays incomplete until every original numerical acceptance actually passes on final integrated source.
+
+## R1 local execution checkpoint, 2026-11-09
+
+This section records the later actual implementation stage. Earlier design-stage statements about unperformed source work, an unclaimed worker or unreleased F291 source lease describe their historical stage. They do not override this checkpoint. Status remains approved and F-X285 remains in-progress.
+
+The claim Base is `cfb65b22390890161eb94f2714e64af25f2581e4`. The five R1 source/test/HLD files are frozen at the exact hashes in `/private/tmp/rdocx-s961-f285-implementation-1/FINAL_BOUNDARY.json`. Only comments.rs changes product behavior. Both approved HLD impact files are implemented. Actual independent microscope `.claude/reviews/F-X285-reply-microscope-pass-1.md` reports0defects,0smells,0nits, SHA256 `d190529027cc20dfba79d39dcb0917b71c75daa5da70130f6f7a598fbe1bf2e2`.
+
+The genuine predecessor child101 follows successful semantic/reopen assertions and fails the intended eligible builder count, actual[2,0]. Recursive fallback remains positive. The predecessor binary hash and raw failure survive, but its binary bytes were not retained before shared target reuse. Fixed source has15unique Native passes at8MiB, affected all-target/all-feature check0 and strict Clippy0. The original observer wrapper1 remains recorded separately from Native child0. Six collector controls validate consumption of the same complete actual run without rerunning it.
+
+The actual ordinary release wheel build/install/isolated import pass, complete wheel and installed RECORD/payload identities validate, and the ordinary debug CLI qualifies only local functional behavior. Shared S0 SHA256 `4ed1b0a6c34e0d57fd059508f249fccfea01f7df7e8a7db890c3ba0760280a69` was prepared once with the authenticated earlier ordinary F291 producer. Actual configured Native1, installed Python21 and CLI2 checks pass. Native1 is already among the15unique Native cases. All three complete output member sets and bytes, graph, multiline reply, metadata, anchors and reopen outcomes agree. Common unknown-parent refusal and separate held/sentinel companions pass. No native Word, Linux or elapsed benefit is inferred.
+
+Actual `/verify --scoped F-X285` consumes those unchanged observations and the clean peer review, with current metadata format/prose/adapter/diff checks recorded in `.claude/scratch/F-X285-scoped-verification.json`. The review is checked explicitly even while untracked. This supplies local preparation only, using `sprint-final-acceptance`. No original numerical criterion is completed by builder work reduction.
+
+Original79flat,5linear,both407,Issue437/445 and the full seven-route F276 protocol remain binding and pending on final integrated ordinary source. `/verify --full`, `/sprint-review S96.1`, applicable Source/resource/ownership, native/schema, installed/typing, hash/pixel, WASM, documentation, archive and hosted riders remain pending under their existing contracts. No baseline, threshold, source budget, status, dependency, capacity or final acceptance is changed.

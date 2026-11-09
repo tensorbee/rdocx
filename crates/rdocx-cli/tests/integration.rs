@@ -9191,3 +9191,114 @@ fn issue434_compare_equal_splits_and_word_revision_text() {
     assert_eq!(fs::read(&compact_original).unwrap(), original_bytes);
     assert_eq!(fs::read(&compact_edited).unwrap(), edited_bytes);
 }
+
+#[test]
+fn fx285_reply_shared_source_keeps_atomic_publication() {
+    let temp = TempWorkspace::new("fx285-reply");
+    let input = if let Some(path) = std::env::var_os("RDOCX_FX285_SHARED_INPUT") {
+        PathBuf::from(path)
+    } else {
+        let path = temp.path.join("source.docx");
+        let mut document = Document::new();
+        document.add_paragraph("thirty");
+        assert_eq!(
+            document
+                .add_comment_on_text("thirty", 0, "Ada", None, "root", None)
+                .unwrap(),
+            0
+        );
+        document.save(&path).unwrap();
+        path
+    };
+    let shared = std::env::var_os("RDOCX_FX285_SHARED_INPUT").is_some();
+    let output = if shared {
+        PathBuf::from(
+            std::env::var_os("RDOCX_FX285_CLI_OUTPUT")
+                .expect("shared qualification needs CLI output"),
+        )
+    } else {
+        temp.path.join("reply.docx")
+    };
+    let source = fs::read(&input).unwrap();
+    let result = cli(&[
+        "comment",
+        "reply",
+        path_text(&input),
+        "--id",
+        "0",
+        "--author",
+        "Ben",
+        "--initials",
+        "B",
+        "--text",
+        "one\ntwo",
+        "--date",
+        "2026-09-29T10:45:00Z",
+        "--output",
+        path_text(&output),
+        "--json",
+    ]);
+    assert_success(&result, "shared-source reply");
+    let record: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(record["comment_id"], 1);
+    assert_eq!(record["parent_id"], 0);
+    let document = Document::open(&output).unwrap();
+    let comments = document.comments();
+    assert_eq!(comments.len(), 2);
+    assert_eq!(
+        (comments[0].id(), comments[0].author(), comments[0].text()),
+        (0, Some("Ada"), "root".to_owned())
+    );
+    assert_eq!(
+        (
+            comments[1].id(),
+            comments[1].parent_id(),
+            comments[1].author(),
+            comments[1].initials(),
+            comments[1].date(),
+            comments[1].text()
+        ),
+        (
+            1,
+            Some(0),
+            Some("Ben"),
+            Some("B"),
+            Some("2026-09-29T10:45:00Z"),
+            "one\ntwo".to_owned()
+        )
+    );
+    assert_eq!(
+        comments[1].anchor_text().unwrap().as_deref(),
+        Some("thirty")
+    );
+    let sentinel_path = temp.path.join("refused.docx");
+    fs::write(&sentinel_path, b"existing output sentinel").unwrap();
+    let rejected = cli(&[
+        "comment",
+        "reply",
+        path_text(&input),
+        "--id",
+        "999",
+        "--author",
+        "Ben",
+        "--initials",
+        "B",
+        "--text",
+        "one\ntwo",
+        "--date",
+        "2026-09-29T10:45:00Z",
+        "--output",
+        path_text(&sentinel_path),
+    ]);
+    assert_eq!(rejected.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8(rejected.stderr).unwrap(),
+        "Error: comment id 999 does not exist\n"
+    );
+    assert!(rejected.stdout.is_empty());
+    assert_eq!(
+        fs::read(sentinel_path).unwrap(),
+        b"existing output sentinel"
+    );
+    assert_eq!(fs::read(input).unwrap(), source);
+}
