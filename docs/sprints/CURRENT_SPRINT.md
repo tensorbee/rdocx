@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 25 registered stories comprise one S, ten M, thirteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
+**Sizing**: the 26 registered stories comprise one S, eleven M, thirteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -46,8 +46,11 @@
 | F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L | pending | - |
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | pending | - |
 | F-X308 | Reduce binary size and tune build profiles | L | pending | - |
+| F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M | pending | - |
 
 ## Sequencing note
+
+Issue447 is newly registered as F-X309, a separate pending correctness repair. Its exact public reproduction and source/offset/unknown-XML boundaries need a closed approved design before claim. It does not alter the eleven original contracts or the14static performance registrations. Preserve exclusive scanner/document/HLD ownership and the original final qualification union.
 
 F-X295 through F-X308 register the 2026-11-09 static performance review at the user's request. They are pending, unclaimed and undesigned, and each depends on F-X284, whose authenticated ranking decides their order, merges, splits or archival before any claim. They change no F-X285, F-X286, F-X291 or F-X294 obligation and create no timing, memory or completion credit. Story definitions are in `docs/hld/14-development-backlog.md`, S96.1 static performance review registration. They do not alter the eleven approved designs, the D0-D3 opening package or the dependency edges below.
 
@@ -58,6 +61,8 @@ F-X287 depends on completed F-X272a. F-X288, F-X289 and F-X290 depend on complet
 Coordinate exclusive Word source and native UI ownership. Separate claimed worktrees may run in parallel only where their resources do not overlap. Use one final integrated qualification. S97 AcroForms and later sprint numbers stay unchanged, and the remaining M24 gate is not closed here.
 
 ## Definition of done for this sprint
+
+- Resolve the source-qualified Issue447 BOM failure through F-X309 with actual public regression, preserved raw parts and physical offsets, unchanged refusal/resource rules and affected integrated qualification. Registration supplies no pass.
 
 - Finish the authenticated F-X284 review and ranked worklist, then approve bounded designs before optimization implementation. Keep elapsed timings, structural work, allocations, retained capacity, current/peak RSS and ownership history separate.
 - Qualify F-X285 against every original carried numerical protocol and actual consumer, preserving raw observations, failed outcomes, cold/warm boundaries, clocks, aggregation and thresholds. Do not retry unchanged artifacts for favorable values or skip Source readers.

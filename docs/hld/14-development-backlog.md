@@ -9310,3 +9310,19 @@ Save recompresses every entry at the default level, including JPEG, PNG and vide
 **Spec reference**: 15-build-and-toolchain.md Feature flags, Packaging, Dependency policy, and Embedded font inputs and consumer recipes.
 
 All 32 bundled faces are embedded uncompressed in every CLI, wheel and wasm module. Store them compressed and inflate lazily per face. `rdocx` has no rendering feature, so wasm links layout, PDF, HTML, `scraper` and `regex`, and `rpptx` ties `scraper` to its default template. Add features whose named consumers are the wasm crates. Link ICU word segmentation without the CJ dictionary after Thai, Lao, Khmer and Myanmar fixtures prove identical boundaries. Add a CLI profile with `panic = "abort"`, a size-oriented wasm profile measured against render speed, `mimalloc` for the musl CLIs as their named consumer, and one `miniz_oxide` version. Consider profile-guided optimization only after the algorithmic stories land.
+
+### F-X309, Preserve UTF-8 BOM story-part parsing and physical offsets
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X284
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md checked Word source ownership and preserved XML, 10-bindings-spec.md Python document opening and story consumers, and 12-testing-strategy.md Word document-operation parity controls.
+
+[Issue447](https://github.com/tensorbee/rdocx/issues/447) reports that a leading UTF-8 BOM in word/header1.xml makes Document.from_bytes and Document.open fail with story item scan failed. The captured body SHA256 is60c4573bf2dd0fc68e3e2766af1a0fb65a763597ea7d1ec5968fda8fba80e1b4. The exact six-part public reproduction and reported version/platform claims are retained under `.claude/scratch/S96.1-github-intake-20261109-4`. They are reporter observations, not current local execution.
+
+XML1.0 Fifth Edition [section4.3.3](https://www.w3.org/TR/xml/#charencoding) permits a leading UTF-8 encoding signature and excludes it from markup and character data. Repair the actual scanner/offset boundary without stripping every package part or changing source authority. Inventory affected header/footer/note/comment consumers before design, preserve already accepted main/rels/content-type routes and distinguish a leading signature from meaningful interior U+FEFF text. Do not claim the reporter's suspected other-part failures without source and execution proof.
+
+Keep the unreduced Python open/from_bytes and Markdown reproduction, Native and CLI applicability, with/without declaration and BOM, qualified/non-ASCII/opaque payload and a different affected-story discriminator. Preserve exact untouched part bytes, physical owner/range fingerprints, source-relative slicing and save/reopen. Invalid XML still refuses under existing checks. Do not mask parse errors, add reader/resource allowances or normalize opaque source to gain admission. Use existing carriers, actual predecessor RED/fixed GREEN and independent review, followed by affected integrated schema/consumer/hash riders. No new API, file/module, fallback exemption or encoding expansion is selected by registration.
+
+This is pending correctness intake under the user's all-open-record direction. It changes no original S96.1 design, performance protocol, F-X295 through F-X308 disposition or completion credit. It needs its own closed approved design and an exclusive source lease before claim.

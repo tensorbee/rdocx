@@ -3559,6 +3559,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L |
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M |
 | F-X308 | Reduce binary size and tune build profiles | L |
+| F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -3596,6 +3597,12 @@ The same intake includes Issue446 comment6739409618, whose four dense/sparse run
 
 All five selected issues have full remaining acceptance owners. New intake alone supplies no public reply, status change, code, passing reproduction or feature completion. Issue446 requires the union of its four repair owners. Original body and new comment bytes, public record identities, request receipts and local source pins are retained under `.claude/scratch/S96.1-github-intake-20261109-2`.
 
+
+### S96.1 Issue447 correctness intake
+
+The read-only refresh at `.claude/scratch/S96.1-github-intake-20261109-4` found new [Issue447](https://github.com/tensorbee/rdocx/issues/447), updated2026-11-09T23:51:46Z, body SHA25660c4573bf2dd0fc68e3e2766af1a0fb65a763597ea7d1ec5968fda8fba80e1b4, and no open PR. Existing selected issue identities are unchanged. F-X309 owns its reported header BOM failure and the source-qualified shared-consumer/physical-offset controls. It is pending, unclaimed and undesigned. The user's all-open-record scope includes it, while Issues264/281/377 remain excluded and381 stays in S97. No external action, passing reproduction or repair credit follows.
+
+This separate intake raises the current registered list from25to26. It does not change the original11approved designs or14static-review registrations, ranking, dependencies or capacity recommendation. F-X309 needs its own closed approved design and source lease. All prior numerical/memory/native and issue-closure gates remain intact.
 
 ### S96.1 static performance review registration
 
