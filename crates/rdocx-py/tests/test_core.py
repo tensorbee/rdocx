@@ -17761,3 +17761,106 @@ def test_issue434_coalesced_held_container_preserves_equal_partitions(owner, gra
             with pytest.raises(rdocx.RdocxError, match=r"body/.*existing tracked revision"):
                 original.compare(edited, "Reviewer", "2026-11-06T10:00:00Z", granularity=granularity, ignore_formatting=ignore_formatting)
             assert original.to_bytes() == before and held.text == run.text == "observer"
+
+
+@pytest.mark.parametrize("paragraph_count", [1, 200])
+def test_issue446_word_compare_compact_payload_and_resolution(paragraph_count):
+    import xml.etree.ElementTree as ET
+    import rdocx
+
+    original = rdocx.Document()
+    edited = rdocx.Document()
+    original_texts, edited_texts = [], []
+    for i in range(paragraph_count):
+        if paragraph_count == 200:
+            left = f"Paragraph {i}: the bearing at pier {i} moved about twelve millimetres since the last survey."
+            right = f"Paragraph {i}: the bearing at pier {i} moved about fifteen millimetres since the last survey."
+        else:
+            left, right = "Pay within thirty days.", "Pay within sixty days."
+        original.add_paragraph(left)
+        edited.add_paragraph(right)
+        original_texts.append(left)
+        edited_texts.append(right)
+    if paragraph_count == 200:
+        original = rdocx.Document.from_bytes(original.to_bytes())
+        author, date, deleted, inserted = "R", "2026-11-09T00:00:00Z", "twelve", "fifteen"
+        edited_before = None
+    else:
+        author, date, deleted, inserted = "Ada", "2026-11-09T10:00:00Z", "thirty", "sixty"
+        edited_before = edited.to_bytes()
+    held = original.paragraphs[0] if paragraph_count == 1 else None
+    held_edited = edited.paragraphs[0] if paragraph_count == 1 else None
+    assert original.compare(edited, author, date, granularity="word") == ()
+    if held is not None:
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held.text
+    assert [(revision.kind, revision.text) for revision in original.revisions] == [
+        ("deletion", deleted), ("insertion", inserted)
+    ] * paragraph_count
+    assert all(revision.author == author and revision.timestamp == date for revision in original.revisions)
+    assert edited.revisions == ()
+    if held_edited is not None:
+        assert held_edited.text == edited_texts[0]
+    assert [p.text for p in edited.paragraphs] == edited_texts
+    if edited_before is not None:
+        assert edited.to_bytes() == edited_before
+    pending = original.to_bytes()
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    with zipfile.ZipFile(io.BytesIO(pending)) as package:
+        main = ET.fromstring(package.read("word/document.xml"))
+    paragraphs = main.findall("w:body/w:p", ns)
+    assert len(paragraphs) == paragraph_count
+    # Public runs are the accepted projection, excluding the deletion run.
+    assert sum(len(p.runs) for p in original.paragraphs) == 3 * paragraph_count
+    for i, paragraph in enumerate(paragraphs):
+        assert len(paragraph.findall(".//w:r", ns)) == 4
+        assert len(paragraph.findall(".//w:t", ns)) == 3
+        assert len(paragraph.findall(".//w:delText", ns)) == 1
+        assert len(paragraph.findall("w:del", ns)) == len(paragraph.findall("w:ins", ns)) == 1
+        prefix, suffix = (f"Paragraph {i}: the bearing at pier {i} moved about ", " millimetres since the last survey.") if paragraph_count == 200 else ("Pay within ", " days.")
+        assert [leaf.text for leaf in paragraph.iter() if leaf.tag in {
+            f"{{{ns['w']}}}t", f"{{{ns['w']}}}delText"
+        }] == [prefix, deleted, inserted, suffix]
+    for accept, expected in [(True, edited_texts), (False, original_texts)]:
+        resolved = rdocx.Document.from_bytes(pending)
+        if accept:
+            resolved.accept_all()
+        else:
+            resolved.reject_all()
+        reopened = rdocx.Document.from_bytes(resolved.to_bytes())
+        assert reopened.revisions == ()
+        assert [paragraph.text for paragraph in reopened.paragraphs] == expected
+
+
+def test_issue446_word_text_atom_fallback_keeps_public_resolution():
+    import xml.etree.ElementTree as ET
+    import rdocx
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    def document(payload):
+        seed = rdocx.Document()
+        xml = f'<w:document xmlns:w="{w}"><w:body><w:p><w:r>{payload}</w:r></w:p></w:body></w:document>'.encode()
+        return _fx261_replace_part(seed, "word/document.xml", lambda _: xml)
+
+    original = document("<w:t>cut</w:t>")
+    edited = document("<w:tab/>")
+    edited_before = edited.to_bytes()
+    # A plain text group paired with an atomic tab selects the existing Word
+    # fallback. There is no empty Text unit or second owner in either input.
+    assert original.compare(edited, "Ada", "2026-11-09T10:00:00Z", granularity="word") == ()
+    pending = original.to_bytes()
+    assert [revision.kind for revision in original.revisions] == ["deletion", "insertion"]
+    with zipfile.ZipFile(io.BytesIO(pending)) as package:
+        main = ET.fromstring(package.read("word/document.xml"))
+    assert [leaf.text for leaf in main.iter(f"{{{w}}}delText")] == ["cut"]
+    assert len(list(main.iter(f"{{{w}}}tab"))) == 1
+    for accept, expected in [(True, "\t"), (False, "cut")]:
+        resolved = rdocx.Document.from_bytes(pending)
+        if accept:
+            resolved.accept_all()
+        else:
+            resolved.reject_all()
+        reopened = rdocx.Document.from_bytes(resolved.to_bytes())
+        assert reopened.revisions == ()
+        assert reopened.paragraphs[0].text == expected
+    assert edited.to_bytes() == edited_before

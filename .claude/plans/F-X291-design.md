@@ -176,12 +176,12 @@ The intentional change is compact tracked-comparison run/text segmentation on th
 
 ## Implementation checklist
 
-- [ ] Root adopts canonical draft with concrete source/pin/protocol rows, no dangling temporary companion dependency.
-- [ ] Approve all current sprint designs, confirm completed providers and exclusive source ownership.
-- [ ] Add genuine old-source shape RED and distinct source/format/protected-boundary RED discriminator.
-- [ ] Implement only guarded ordinary Word emission grouping and same-source text-range union in existing helpers/callers.
-- [ ] Preserve full current raw/typed/projection/source/field validators and public errors/atomicity.
-- [ ] Actual local Native, installed Python and CLI proofs, zero-finding microscope and scoped gate.
+- [x] Root adopts canonical draft with concrete source/pin/protocol rows, no dangling temporary companion dependency.
+- [x] Approve all current sprint designs, confirm completed providers and exclusive source ownership.
+- [x] Add genuine old-source shape RED and distinct source/format/protected-boundary RED discriminator.
+- [x] Implement only guarded ordinary Word emission grouping and same-source text-range union in existing helpers/callers.
+- [x] Preserve full current raw/typed/projection/source/field validators and public errors/atomicity.
+- [x] Actual local Native, installed Python and CLI proofs, zero-finding microscope and scoped gate.
 - [ ] Actual integrated local provider checkpoint before F294 claim, pending final riders explicit.
 - [ ] Authenticated ordinary baseline/current observations and final affected risk/full union once.
 - [ ] Issue446 stays open until F291/F292/F293/F294 actual criteria pass.
@@ -190,9 +190,9 @@ The intentional change is compact tracked-comparison run/text segmentation on th
 
 | ID | Affected criteria | Decision/readiness | Status |
 |---|---|---|---|
-| none new | All F291 | Public API, existing granularity and attribution contracts are already specified. Same-source text intervals are the bounded supported mechanism | Root technical approval and normal review remain pending, no new user policy question |
+| none new | All F291 | Public API, existing granularity and attribution contracts are already specified. Same-source text intervals are the bounded supported mechanism | Initial approval and clean local microscope recorded. Integration and final qualification pending, no new user policy question |
 
-Actual compiler/source lifetime correctness, old-source failures, repaired behavior, native/schema applicability and timing remain unexecuted. The plan does not mark factual engineering readiness or a measured claim as answered by prose.
+The initial design left execution unclaimed. Actual local source, regression, artifact and microscope observations are now recorded below. Final native/schema applicability and timing remain pending, with no measured claim inferred from prose.
 
 ## Canonical adoption and current scope
 
@@ -201,3 +201,11 @@ Adopted by Codex as a draft on2026-11-09 under the user's all-open-issue directi
 ## Initial contract approval, 2026-11-09
 
 Codex completed the canonical semantic contract closure and approved the concrete source repair and its exact local/final obligations. Both user scope decisions are preserved. Existing callable consumers, imported states, payload/owner/lifetime boundaries, acceptance criteria, local/final evidence, actual dependency status, risk routing and definitive initial HLD impact were reconciled against released M. Historical preparation wording describes its earlier stage and does not override this approval. Approval supplies no execution, actual provider completion or final acceptance. Any production repair outside the precise approved scope requires a revised closed and reviewed contract before product edits. The actual opening F-X284 checkpoint still precedes product implementation.
+
+## Local implementation checkpoint, 2026-11-09
+
+The reviewed six-path implementation and HLD03/10/12 worklist passed the actual independent word-emission microscope pass1 with0defects/0smells/0nitpicks. `/verify --scoped F-X291` consumed eleven unique Native, eighteen installed Python and one CLI passing observations, the two genuine8MiB predecessor shape REDs, current all-target/all-feature check/strict Clippy and cheap checks. Exact A291-2 uses the pinned200paragraph twelve/fifteen factory, original byte-open, R/midnight and no original clock. Earlier200thirty/sixty observations remain supplementary.
+
+The existing F-X291 progress record and retained implementation packet bind raw outcomes and source/artifact applicability. Later Native changes are confined to excluded cfg(test) items, and Python test/HLD annotations do not change the ordinary product. The wheel keeps its actual build-source hash, not the final whole Rust file hash. Failed attempts and corrected premises remain retained.
+
+This is sprint-final-acceptance preparation. Plan status stays approved. Actual provider integration before F294, three alternating released/current exact200 observations, final integrated ordinary artifact/full/risk checks and relevant schema/native/runtime/typing/WASM/hash/pixel/package/hosted riders remain pending. Issue446 stays open for its complete F291/F292/F293/F294 union. No numerical pass, source credit, baseline rewrite or blanket native compatibility is supplied by the local checkpoint.

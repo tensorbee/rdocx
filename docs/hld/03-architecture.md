@@ -1483,6 +1483,16 @@ granularity. Word alignment follows logical words across those plain runs while
 retaining each scalar's actual source owner. A changed word beside a split
 unchanged word produces only that word's deletion and insertion. Actual edits
 at run and character granularity retain their existing policies.
+Ordinary Word comparison retains that scalar alignment while compacting its
+emission partition. A stretch has one action, shell segment, physical source
+run-owner pair, exact run properties, typed text ordinal and contiguous explicit
+Unicode scalar selections on each participating side. Ignored units, raw
+children, drawings and non-text atoms remain cuts. Joining a text selection
+retains the actual source space policy, adding preservation only for a new
+whitespace edge. It does not combine temporary scalar space flags. Actual
+source selectors and the existing publication and partition validators remain
+authoritative. Whole Word fallback and control or paired-leaf publication keep
+their existing emission policy.
 The protected-owner exception requires actual equal typed content and formatting
 under every caller ignore policy, including zero-width formatting facts. It also
 requires the existing source-residual equality. Only physical run partitions may

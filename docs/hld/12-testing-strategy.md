@@ -1204,6 +1204,25 @@ rejected, saved, and reopened views. The legacy/default compatibility test
 keeps `Document::compare` byte-identical to default options. No sample invokes
 comparison, so the 49-entry hash harness remains unchanged.
 
+The Issue446 Word emission regression uses the exact one-word substitution
+`Pay within thirty days.` to `Pay within sixty days.` and the reporter's exact
+200paragraph factory with numbered bearing surveys and twelve/fifteen changes.
+The factory byte-opens the original and uses author R with the specified date.
+It requires two revisions per paragraph, exact deletion and insertion texts,
+four XML runs with three ordinary text leaves and one deleted-text leaf per
+simple paragraph. The public accepted projection has three runs per paragraph.
+Edited input remains unchanged, and both resolution directions survive save
+and reopen. Native, installed Python and CLI consumers exercise the same public
+operation. Actual source-derived controls distinguish typed ordinals, scalar
+gaps, shell segments, source space flags, explicit empty properties and protected
+atoms. False compaction routes retain Run, Character, control and projection
+policies. Final output observations use three alternating released/current
+ordinary pairs with fixture construction outside the clock, the entire public
+comparison inside it and semantic checks afterward. The reporter's timings and
+archive sizes are historical observations, not new absolute thresholds. Default
+run and dense/sparse throughput are the separate F-X294 contract. Original
+F268/437/445 and F276 numerical protocols remain unchanged.
+
 The Word contribution regression gate checks caller-font PDF fallback, whole
 paragraph comparison with hyperlinks, bookmarks, and rebuilt TOCs, exporter
 visibility through block and inline controls, namespace and border retention,

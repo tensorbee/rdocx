@@ -14258,10 +14258,12 @@ fn compare_granular_paragraph(
     );
     let mut grouped = coalesced_granular_alignment(
         &aligned,
+        &segments,
         &original_units,
         &edited_units,
         &original_signatures,
         &edited_signatures,
+        coalesced_words,
     );
     if coalesced_words && metadata.options.ignore_formatting {
         grouped = grouped
@@ -14375,14 +14377,18 @@ fn compare_granular_paragraph(
         let left = merge_unit_runs(
             &original_units,
             &left_indices,
+            &original.runs,
             &mut left_raw,
             &mut left_typed,
+            coalesced_words,
         )?;
         let right = merge_unit_runs(
             &edited_units,
             &right_indices,
+            &edited.runs,
             &mut right_raw,
             &mut right_typed,
+            coalesced_words,
         )?;
         let left_source = left_indices
             .first()
@@ -15556,10 +15562,12 @@ fn retain_projection_separators(
 
 fn coalesced_granular_alignment(
     aligned: &[(Option<usize>, Option<usize>)],
+    segments: &[usize],
     original_units: &[AttributedRunUnit],
     edited_units: &[AttributedRunUnit],
     original_signatures: &[String],
     edited_signatures: &[String],
+    compact_word_text: bool,
 ) -> Vec<(GranularAction, Range<usize>)> {
     let mut groups = Vec::new();
     let mut start = 0usize;
@@ -15579,7 +15587,8 @@ fn coalesced_granular_alignment(
         if matches!(
             action,
             GranularAction::Replace | GranularAction::Delete | GranularAction::Insert
-        ) {
+        ) || (compact_word_text && action == GranularAction::Equal)
+        {
             while end < aligned.len()
                 && granular_action(
                     aligned[end],
@@ -15592,6 +15601,22 @@ fn coalesced_granular_alignment(
                     aligned[end].0.map(|index| original_units[index].owner),
                     aligned[end].1.map(|index| edited_units[index].owner),
                 ) == owners
+                && (!compact_word_text
+                    || (segments[end] == segments[start]
+                        && [
+                            (aligned[end - 1].0, aligned[end].0, original_units),
+                            (aligned[end - 1].1, aligned[end].1, edited_units),
+                        ]
+                        .into_iter()
+                        .all(|(previous, next, units)| {
+                            match (previous, next) {
+                                (Some(previous), Some(next)) => {
+                                    contiguous_plain_text_units(&units[previous], &units[next])
+                                }
+                                (None, None) => true,
+                                _ => false,
+                            }
+                        })))
             {
                 end += 1;
             }
@@ -15600,6 +15625,32 @@ fn coalesced_granular_alignment(
         start = end;
     }
     groups
+}
+
+/// Only an explicit adjacent scalar interval of the same physical text slot
+/// can be compacted. Equal values never establish source ownership.
+fn contiguous_plain_text_units(previous: &AttributedRunUnit, next: &AttributedRunUnit) -> bool {
+    if previous.owner != next.owner
+        || previous.run.properties != next.run.properties
+        || !previous.raw_sources.is_empty()
+        || !next.raw_sources.is_empty()
+        || !previous.run.extra_xml.is_empty()
+        || !next.run.extra_xml.is_empty()
+        || unit_plain_text(previous).is_none()
+        || unit_plain_text(next).is_none()
+    {
+        return false;
+    }
+    match (
+        previous.typed_sources.as_slice(),
+        next.typed_sources.as_slice(),
+    ) {
+        ([Some(left)], [Some(right)]) if left.ordinal == right.ordinal => {
+            matches!((left.scalars, right.scalars), (Some((start, end)), Some((next_start, next_end)))
+                if start < end && end == next_start && next_start < next_end)
+        }
+        _ => false,
+    }
 }
 
 /// The text of a unit that holds nothing but text, which grouping may move
@@ -15817,8 +15868,10 @@ fn grouped_text_alignment(
 fn merge_unit_runs(
     units: &[AttributedRunUnit],
     indices: &[usize],
+    source_runs: &[CT_R],
     raw_sources: &mut Vec<(usize, usize, usize)>,
     typed_sources: &mut Vec<Option<TypedSourceSelection>>,
+    compact_word_text: bool,
 ) -> Result<Option<CT_R>> {
     let Some(first) = indices.first().and_then(|index| units.get(*index)) else {
         return Ok(None);
@@ -15827,7 +15880,7 @@ fn merge_unit_runs(
     raw_sources.extend_from_slice(&first.raw_sources);
     typed_sources.extend_from_slice(&first.typed_sources);
     let property_boundary = usize::from(merged.properties.is_some());
-    for &index in &indices[1..] {
+    for (previous_at, &index) in indices[1..].iter().enumerate() {
         let unit = &units[index];
         if unit.owner != first.owner {
             return Err(Error::Other(
@@ -15835,6 +15888,30 @@ fn merge_unit_runs(
             ));
         }
         let next = &unit.run;
+        if compact_word_text && contiguous_plain_text_units(&units[indices[previous_at]], unit) {
+            let selected = unit.typed_sources[0].unwrap();
+            if let (
+                Some(RunContent::Text(target)),
+                Some(Some(union)),
+                Some(RunContent::Text(source)),
+            ) = (
+                merged.content.last_mut(),
+                typed_sources.last_mut(),
+                source_runs
+                    .get(unit.owner)
+                    .and_then(|run| run.content.get(selected.ordinal)),
+            ) && union.ordinal == selected.ordinal
+                && matches!((union.scalars, selected.scalars), (Some((_, end)), Some((start, _))) if end == start)
+            {
+                let RunContent::Text(fragment) = &next.content[0] else {
+                    unreachable!()
+                };
+                target.text.push_str(&fragment.text);
+                target.preserve_space = source.preserve_space || has_edge_whitespace(&target.text);
+                union.scalars = Some((union.scalars.unwrap().0, selected.scalars.unwrap().1));
+                continue;
+            }
+        }
         let content_offset = merged.content.len();
         merged.content.extend(next.content.iter().cloned());
         typed_sources.extend_from_slice(&unit.typed_sources);
@@ -18667,10 +18744,12 @@ fn compare_control_runs_with_options(
     );
     let mut grouped = coalesced_granular_alignment(
         &aligned,
+        &segments,
         &original_units,
         &edited_units,
         &original_signatures,
         &edited_signatures,
+        false,
     );
     if let Some(pairs) = &projection_pairs {
         retain_projection_separators(
@@ -18722,14 +18801,18 @@ fn compare_control_runs_with_options(
         let left = merge_unit_runs(
             &original_units,
             &left_indices,
+            original,
             &mut left_raw,
             &mut left_typed,
+            false,
         )?;
         let right = merge_unit_runs(
             &edited_units,
             &right_indices,
+            edited,
             &mut right_raw,
             &mut right_typed,
+            false,
         )?;
         let left_source = left_indices.first().and_then(|index| {
             let owner = original_units[*index].owner;
@@ -30197,5 +30280,497 @@ fn coalesced_run_equality_preserves_actual_whitespace_edge_policy() {
             coalesced_paragraph_signature(&left, &attributed),
             coalesced_paragraph_signature(&right, &attributed),
         );
+    }
+}
+
+#[cfg(test)]
+fn issue446_payload_shape(document: &Document) -> (usize, usize, usize) {
+    let xml = document.package.get_part(&document.doc_part_name).unwrap();
+    let mut reader = quick_xml::Reader::from_reader(xml);
+    let mut counts = (0, 0, 0);
+    loop {
+        match reader.read_event().unwrap() {
+            quick_xml::events::Event::Start(tag) | quick_xml::events::Event::Empty(tag) => {
+                match tag.local_name().as_ref() {
+                    b"r" => counts.0 += 1,
+                    b"t" => counts.1 += 1,
+                    b"delText" => counts.2 += 1,
+                    _ => {}
+                }
+            }
+            quick_xml::events::Event::Eof => break,
+            _ => {}
+        }
+    }
+    counts
+}
+
+#[cfg(test)]
+#[test]
+fn issue446_word_emission_coalesces_contiguous_source_text() {
+    for paragraphs in [1, 200] {
+        let texts = (0..paragraphs).map(|index| if paragraphs == 200 {
+            (format!("Paragraph {index}: the bearing at pier {index} moved about twelve millimetres since the last survey."), format!("Paragraph {index}: the bearing at pier {index} moved about fifteen millimetres since the last survey."))
+        } else { ("Pay within thirty days.".into(), "Pay within sixty days.".into()) }).collect::<Vec<_>>();
+        let mut original = Document::new();
+        let mut edited = Document::new();
+        for (left, right) in &texts {
+            original.add_paragraph(left);
+            edited.add_paragraph(right);
+        }
+        if paragraphs == 200 {
+            // Exact reporter lifecycle: o/e construction, byte-open o as out,
+            // then compare e without pre-flushing e or introducing a clock.
+            original = Document::from_bytes(&original.to_bytes().unwrap()).unwrap();
+        }
+        let edited_before = if paragraphs == 1 {
+            Some(edited.to_bytes().unwrap())
+        } else {
+            None
+        };
+        let (author, date, deleted, inserted) = if paragraphs == 200 {
+            ("R", "2026-11-09T00:00:00Z", "twelve", "fifteen")
+        } else {
+            ("Ada", "2026-11-09T10:00:00Z", "thirty", "sixty")
+        };
+        let options = ComparisonOptions {
+            granularity: ComparisonGranularity::Word,
+            ..Default::default()
+        };
+        assert!(
+            original
+                .compare_with_options(&edited, author, date, &options)
+                .unwrap()
+                .is_empty()
+        );
+        let revisions = original.story_revisions().unwrap();
+        assert_eq!(revisions.len(), paragraphs * 2);
+        for pair in revisions.chunks_exact(2) {
+            assert_eq!((pair[0].text(), pair[1].text()), (deleted, inserted));
+            assert_eq!(
+                (pair[0].kind(), pair[1].kind()),
+                (
+                    crate::revision::RevisionKind::Deletion,
+                    crate::revision::RevisionKind::Insertion
+                )
+            );
+            for revision in pair {
+                assert_eq!(revision.author(), author);
+                assert_eq!(revision.timestamp(), Some(date));
+            }
+        }
+        let bytes = original.to_bytes().unwrap();
+        for accept in [false, true] {
+            let mut resolved = Document::from_bytes(&bytes).unwrap();
+            if accept {
+                resolved.accept_all().unwrap();
+            } else {
+                resolved.reject_all().unwrap();
+            }
+            let reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+            assert!(reopened.revisions().is_empty());
+            assert_eq!(reopened.paragraphs().len(), paragraphs);
+            for (paragraph, (left, right)) in reopened.paragraphs().iter().zip(&texts) {
+                assert_eq!(paragraph.text(), if accept { right } else { left }.as_str());
+            }
+        }
+        assert!(edited.revisions().is_empty());
+        assert_eq!(
+            edited
+                .paragraphs()
+                .iter()
+                .map(|p| p.text())
+                .collect::<Vec<_>>(),
+            texts
+                .iter()
+                .map(|(_, right)| right.as_str())
+                .collect::<Vec<_>>()
+        );
+        if let Some(before) = edited_before {
+            assert_eq!(edited.to_bytes().unwrap(), before);
+        }
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(
+            issue446_payload_shape(&reopened),
+            (4 * paragraphs, 3 * paragraphs, paragraphs),
+            "successful Word comparison must emit compact equal and changed source intervals"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn issue446_compaction_keeps_scalar_source_slots_and_protected_cuts() {
+    let fixture = |word: &str| {
+        let mut document = Document::new();
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:producer"><w:body><w:p><w:r><w:t>Pay within {word} days.</w:t></w:r></w:p><w:p><w:r><w:t x:slot="A">Same.</w:t><w:t x:slot="B" xml:space="preserve">Same.</w:t></w:r><w:r><w:rPr/><w:t x:slot="C">Same.</w:t><w:tab/><w:t x:slot="D">Tail.</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        document
+            .package
+            .set_part(&document.doc_part_name, xml.into_bytes());
+        Document::from_package(document.package).unwrap()
+    };
+    let mut baseline = fixture("thirty");
+    let edited = fixture("sixty");
+    let mut shape = None;
+    for granularity in [
+        ComparisonGranularity::Run,
+        ComparisonGranularity::Word,
+        ComparisonGranularity::Character,
+    ] {
+        let mut redline = Document::from_bytes(&baseline.to_bytes().unwrap()).unwrap();
+        let options = ComparisonOptions {
+            granularity,
+            ..Default::default()
+        };
+        assert!(
+            redline
+                .compare_with_options(&edited, "Ada", "2026-11-09T10:00:00Z", &options)
+                .unwrap()
+                .is_empty()
+        );
+        let bytes = redline.to_bytes().unwrap();
+        for accept in [false, true] {
+            let expected = if accept { &edited } else { &baseline };
+            let mut resolved = Document::from_bytes(&bytes).unwrap();
+            if accept {
+                resolved.accept_all().unwrap();
+            } else {
+                resolved.reject_all().unwrap();
+            }
+            let reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+            assert_eq!(
+                reopened
+                    .paragraphs()
+                    .iter()
+                    .map(|p| p.text())
+                    .collect::<Vec<_>>(),
+                expected
+                    .paragraphs()
+                    .iter()
+                    .map(|p| p.text())
+                    .collect::<Vec<_>>()
+            );
+            let expected_xml =
+                std::str::from_utf8(expected.package.get_part(&expected.doc_part_name).unwrap())
+                    .unwrap();
+            let protected = expected_xml
+                .rsplit_once("<w:p>")
+                .unwrap()
+                .1
+                .split_once("</w:p>")
+                .unwrap()
+                .0;
+            let actual_xml =
+                std::str::from_utf8(reopened.package.get_part(&reopened.doc_part_name).unwrap())
+                    .unwrap();
+            assert_eq!(
+                actual_xml
+                    .rsplit_once("<w:p>")
+                    .unwrap()
+                    .1
+                    .split_once("</w:p>")
+                    .unwrap()
+                    .0,
+                protected
+            );
+            let xml = String::from_utf8(
+                reopened
+                    .package
+                    .get_part(&reopened.doc_part_name)
+                    .unwrap()
+                    .to_vec(),
+            )
+            .unwrap();
+            for slot in ["A", "B", "C", "D"] {
+                assert!(xml.contains(&format!("x:slot=\"{slot}\"")));
+            }
+            assert!(xml.contains("<w:tab"));
+            assert!(xml.contains("<w:rPr"));
+        }
+        if granularity == ComparisonGranularity::Word {
+            let reopened = Document::from_bytes(&bytes).unwrap();
+            let revisions = reopened.story_revisions().unwrap();
+            assert_eq!(
+                revisions.iter().map(|r| r.text()).collect::<Vec<_>>(),
+                ["thirty", "sixty"]
+            );
+            shape = Some(issue446_payload_shape(&reopened));
+        }
+    }
+    // Derive the helper's authority from the actual parsed protected source,
+    // not a fabricated selection or a whole-paragraph preservation shortcut.
+    let BodyContent::Paragraph(protected) = &baseline.document.body.content[1] else {
+        unreachable!()
+    };
+    for source in &protected.runs {
+        let sources = std::slice::from_ref(source);
+        let units = attributed_run_units(
+            sources,
+            &ComparisonOptions {
+                granularity: ComparisonGranularity::Character,
+                ..Default::default()
+            },
+        );
+        validate_raw_attribution(sources, &units).unwrap();
+        let mut raw = Vec::new();
+        let mut typed = Vec::new();
+        let merged = merge_unit_runs(
+            &units,
+            &(0..units.len()).collect::<Vec<_>>(),
+            sources,
+            &mut raw,
+            &mut typed,
+            true,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(merged.properties, source.properties);
+        assert!(raw.is_empty());
+        assert_eq!(
+            merged.content, source.content,
+            "actual source ordinals and tab barriers must survive compact scalar emission"
+        );
+        assert_eq!(typed.len(), source.content.len());
+        for (ordinal, (selection, content)) in typed.iter().zip(&source.content).enumerate() {
+            let end = match content {
+                RunContent::Text(text) => Some((0, text.text.chars().count())),
+                _ => None,
+            };
+            assert_eq!(
+                *selection,
+                Some(TypedSourceSelection {
+                    ordinal,
+                    scalars: end
+                })
+            );
+        }
+    }
+    // The earlier unlabelled fixture failure does not identify its mode.
+    // Current Run succeeds. This exact composite Word/Character fixture keeps
+    // its existing postcondition refusal and byte-atomic publication boundary.
+    let retained_fixture = |word: &str| {
+        let mut document = Document::new();
+        document.package.set_part(&document.doc_part_name, format!(r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:producer"><w:body><w:p><w:r><w:t x:slot="A">Pay within {word} days.</w:t><w:t x:slot="B" xml:space="preserve"> Same.</w:t></w:r><w:r><w:rPr/><w:t x:slot="C">Same.</w:t><w:tab/><w:t x:slot="D">Tail.</w:t></w:r></w:p></w:body></w:document>"#).into_bytes());
+        Document::from_package(document.package).unwrap()
+    };
+    for granularity in [
+        ComparisonGranularity::Run,
+        ComparisonGranularity::Word,
+        ComparisonGranularity::Character,
+    ] {
+        let mut original = retained_fixture("thirty");
+        let mut original = Document::from_bytes(&original.to_bytes().unwrap()).unwrap();
+        let edited = retained_fixture("sixty");
+        let before = original.to_bytes().unwrap();
+        let result = original.compare_with_options(
+            &edited,
+            "Ada",
+            "2026-11-09T10:00:00Z",
+            &ComparisonOptions {
+                granularity,
+                ..Default::default()
+            },
+        );
+        match granularity {
+            ComparisonGranularity::Word | ComparisonGranularity::Character => {
+                let error = result.unwrap_err();
+                assert_eq!(
+                    error.to_string(),
+                    "comparison acceptance does not reproduce the edited stories at body story item[0]"
+                );
+                assert_eq!(original.to_bytes().unwrap(), before);
+                assert!(original.revisions().is_empty());
+            }
+            ComparisonGranularity::Run => {
+                assert!(result.unwrap().is_empty());
+                let bytes = original.to_bytes().unwrap();
+                for accept in [false, true] {
+                    let mut resolved = Document::from_bytes(&bytes).unwrap();
+                    if accept {
+                        resolved.accept_all().unwrap();
+                    } else {
+                        resolved.reject_all().unwrap();
+                    }
+                    assert!(resolved.revisions().is_empty());
+                    assert_eq!(
+                        resolved.paragraphs()[0].text(),
+                        format!(
+                            "Pay within {} days. Same.Same.\tTail.",
+                            if accept { "sixty" } else { "thirty" }
+                        )
+                    );
+                }
+            }
+        }
+    }
+    assert_eq!(
+        shape,
+        Some((6, 7, 1)),
+        "compact changed intervals must preserve the unchanged protected paragraph with its distinct A/B/C/D source slots, explicit empty RPr and tab"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn issue446_compaction_uses_source_space_ranges_and_segments() {
+    for (text, preserve) in [
+        ("two words", false),
+        ("ab", true),
+        (" ab ", false),
+        ("a😀b", false),
+        ("", false),
+    ] {
+        let space = if preserve {
+            r#" xml:space="preserve""#
+        } else {
+            ""
+        };
+        let paragraph_xml = format!(
+            r#"<w:p xmlns:w="{W_NS}" xmlns:x="urn:producer"><w:r><w:t x:slot="authority"{space}>{text}</w:t></w:r></w:p>"#
+        );
+        let mut document = Document::new();
+        document.package.set_part(
+            &document.doc_part_name,
+            format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body>{paragraph_xml}</w:body></w:document>"#
+            )
+            .into_bytes(),
+        );
+        let document = Document::from_package(document.package).unwrap();
+        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+            unreachable!()
+        };
+        let spans = modeled_paragraph_run_spans(paragraph, &paragraph_xml).unwrap();
+        let source =
+            RunSource::capture(Some(&paragraph.runs[0]), &paragraph_xml, spans[0].clone()).unwrap();
+        assert_eq!(source.owner, &paragraph.runs[0] as *const CT_R as usize);
+        let units = attributed_run_units(
+            &paragraph.runs,
+            &ComparisonOptions {
+                granularity: ComparisonGranularity::Character,
+                ..Default::default()
+            },
+        );
+        validate_raw_attribution(&paragraph.runs, &units).unwrap();
+        let indices = (0..units.len()).collect::<Vec<_>>();
+        let mut raw = Vec::new();
+        let mut typed = Vec::new();
+        let compact = merge_unit_runs(
+            &units,
+            &indices,
+            &paragraph.runs,
+            &mut raw,
+            &mut typed,
+            true,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            compact.content,
+            [RunContent::Text(CT_Text {
+                text: text.into(),
+                preserve_space: preserve || has_edge_whitespace(text)
+            })]
+        );
+        assert_eq!(
+            typed,
+            [Some(TypedSourceSelection {
+                ordinal: 0,
+                scalars: (units.len() > 1).then_some((0, text.chars().count()))
+            })]
+        );
+        if let Some((start, end)) = typed[0].unwrap().scalars {
+            let leaf = &source.scoped[source.typed_slots[0].clone().unwrap()];
+            let fragment = source_text_fragment(leaf, &source.parent, start..end).unwrap();
+            assert!(fragment.contains(r#"x:slot="authority""#));
+            let Some(RunContent::Text(actual)) =
+                source_content_model(&fragment, &source.parent).unwrap()
+            else {
+                unreachable!()
+            };
+            assert_eq!(actual.text, text);
+            assert_eq!(actual.preserve_space, preserve || has_edge_whitespace(text));
+        }
+        let mut untouched_raw = Vec::new();
+        let mut untouched_typed = Vec::new();
+        let untouched = merge_unit_runs(
+            &units,
+            &indices,
+            &paragraph.runs,
+            &mut untouched_raw,
+            &mut untouched_typed,
+            false,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(untouched.content.len(), units.len());
+        assert_eq!(
+            untouched_typed,
+            units
+                .iter()
+                .flat_map(|unit| unit.typed_sources.iter().copied())
+                .collect::<Vec<_>>()
+        );
+        if units.len() >= 3 {
+            let mut gap_raw = Vec::new();
+            let mut gap_typed = Vec::new();
+            let gap = merge_unit_runs(
+                &units,
+                &[0, 2],
+                &paragraph.runs,
+                &mut gap_raw,
+                &mut gap_typed,
+                true,
+            )
+            .unwrap()
+            .unwrap();
+            assert_eq!(gap.content.len(), 2);
+            assert_eq!(
+                gap_typed,
+                [units[0].typed_sources[0], units[2].typed_sources[0]]
+            );
+            let aligned = indices
+                .iter()
+                .map(|index| (Some(*index), Some(*index)))
+                .collect::<Vec<_>>();
+            let signatures = units
+                .iter()
+                .map(attributed_unit_signature)
+                .collect::<Vec<_>>();
+            let segments = indices
+                .iter()
+                .map(|index| usize::from(*index >= 2))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                coalesced_granular_alignment(
+                    &aligned,
+                    &segments,
+                    &units,
+                    &units,
+                    &signatures,
+                    &signatures,
+                    true
+                ),
+                [
+                    (GranularAction::Equal, 0..2),
+                    (GranularAction::Equal, 2..units.len())
+                ]
+            );
+            assert_eq!(
+                coalesced_granular_alignment(
+                    &aligned,
+                    &segments,
+                    &units,
+                    &units,
+                    &signatures,
+                    &signatures,
+                    false
+                )
+                .len(),
+                units.len()
+            );
+        }
     }
 }

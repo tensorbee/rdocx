@@ -3255,6 +3255,14 @@ comparison output when they save their owned document.
 Equal adjacent plain text with equal run properties gives zero revisions despite
 run splits at every granularity. Structural tokens remain barriers. Word
 substitution emits the changed word without revising a split unchanged neighbor.
+The ordinary Word path emits maximal compatible text stretches while retaining
+the scalar alignment and each actual source owner and typed slot. Both equal
+text and changed-word payloads compact only across adjacent explicit scalar
+ranges with equal physical owners, properties and shell segment. Source text
+attributes and whitespace policy survive through the original publication
+selectors. Protected atoms, paired-leaf/control publication and the actual Word
+fallback remain boundaries. Run and Character output policies, public options,
+revision texts and resolution behavior do not change.
 A graph-only added crossing reply creates one comment-package revision, with no
 body text revision. Selective acceptance retains its range, reference, initials
 and parent link. Rejection restores the original graph. Existing crossing replies

@@ -9136,4 +9136,58 @@ fn issue434_compare_equal_splits_and_word_revision_text() {
             .collect::<Vec<_>>(),
         ["thirty", "sixty"]
     );
+
+    let compact_original = temp.path.join("compact-original.docx");
+    let compact_edited = temp.path.join("compact-edited.docx");
+    let compact_redline = temp.path.join("compact-redline.docx");
+    write_document(&compact_original, &["Pay within thirty days."]);
+    write_document(&compact_edited, &["Pay within sixty days."]);
+    let original_bytes = fs::read(&compact_original).unwrap();
+    let edited_bytes = fs::read(&compact_edited).unwrap();
+    let record = compare_record(
+        &compact_original,
+        &compact_edited,
+        &compact_redline,
+        &["--granularity", "word"],
+    );
+    assert_eq!(record["main_story_revisions"], 2);
+    let xml = package_part_text(&compact_redline, "/word/document.xml");
+    assert_eq!(xml.matches("<w:r>").count(), 4);
+    assert_eq!(xml.matches("<w:t").count(), 3);
+    assert_eq!(xml.matches("<w:delText").count(), 1);
+    let listed = cli(&["revision", "list", path_text(&compact_redline), "--json"]);
+    assert_success(&listed, "compact revision list");
+    let records: Value = serde_json::from_slice(&listed.stdout).unwrap();
+    let records = records
+        .as_array()
+        .or_else(|| records.get("revisions").and_then(Value::as_array))
+        .unwrap();
+    assert_eq!(
+        records
+            .iter()
+            .map(|r| (r["kind"].as_str().unwrap(), r["text"].as_str().unwrap()))
+            .collect::<Vec<_>>(),
+        [("deletion", "thirty"), ("insertion", "sixty")]
+    );
+    for (action, expected) in [
+        ("accept", "Pay within sixty days."),
+        ("reject", "Pay within thirty days."),
+    ] {
+        let output = temp.path.join(format!("compact-{action}.docx"));
+        assert_success(
+            &cli(&[
+                "revision",
+                action,
+                path_text(&compact_redline),
+                "--output",
+                path_text(&output),
+            ]),
+            "compact resolution",
+        );
+        let reopened = Document::open(&output).unwrap();
+        assert!(reopened.revisions().is_empty());
+        assert_eq!(reopened.paragraphs()[0].text(), expected);
+    }
+    assert_eq!(fs::read(&compact_original).unwrap(), original_bytes);
+    assert_eq!(fs::read(&compact_edited).unwrap(), edited_bytes);
 }
