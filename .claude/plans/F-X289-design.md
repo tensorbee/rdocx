@@ -211,8 +211,7 @@ silently part of this qualification story.
 |---|---|---|
 | Q-S961-01 | Select the listed45-source replacement while permanently disclosing historical50 equivalence remains unproved | Answered by the user on2026-11-09: “go ahead with receommended approach for both”. Exact original per-case metrics and applicable0.5pt bounds remain binding. |
 
-This user scope choice is answered. F288/F290 unknown
-mechanisms are factual work, not choices a user should guess.
+Q-S961-01 is answered. The later Q-S961-04 below is parked while the user is away and does not undo that answer or authorize a replacement. F288/F290 unknown mechanisms remain factual work, not choices a user should guess.
 
 ## Frozen source registry and independent obligations
 
@@ -299,3 +298,15 @@ Q-S961-01 is answered. The named45-source branch is the operative coverage contr
 ## Initial contract approval, 2026-11-09
 
 Codex completed the canonical semantic contract closure and approved the exact evidence-only replacement qualification. Both user scope decisions are preserved. Existing callable consumers, imported states, payload/owner/lifetime boundaries, acceptance criteria, local/final evidence, actual dependency status, risk routing and definitive initial HLD impact were reconciled against released M. Historical preparation wording describes its earlier stage and does not override this approval. Approval supplies no execution, actual provider completion or final acceptance. Any production repair outside the precise approved scope requires a revised closed and reviewed contract before product edits. The actual opening F-X284 checkpoint still precedes product implementation.
+
+## Selected TOC custody checkpoint and parked scope decision, 2026-11-10
+
+The bounded source-only investigation `.claude/reviews/F-X289-selected-toc-custody-investigation-pass-1.md`, SHA256b7fad3b1108560551f361c20342e2b9771b8df06fccc83f111be8ff949d5b747, establishes substantive source differences for all four selected273-toc-merge/style inputs versus retained public-route native inputs. They differ in field representation/instruction/cache, physical table and bookmark graph, direct spacing and section geometry. No exact whole-member applicability bridge closes. The old selected library rows have successful command exits but nonqualifying zero-entry/zero-bookmark outcomes. Those remain distinct from the actual public-route native observations. No new producer execution or newly proved product cause is claimed.
+
+The exact selected four remain in the approved45-source roster. Missing selected-input native custody and nonqualifying old library outcomes cannot become success by case names or a changed denominator. Current product qualification remains pending. Root has not substituted sources, narrowed criteria, added a TOC implementation story or treated a historical gap as repaired.
+
+| ID | Actual scope choice and recommendation | Status |
+|---|---|---|
+| Q-S961-04 | Retain the four exact reconstructed TOC inputs and obtain their missing native/operation evidence, with any actual product defect requiring an appropriate repair contract, or explicitly replace only those four roster entries with the corresponding authenticated public-route inputs whose real TOC/native operation custody exists. Recommend the latter for representative merge/style qualification, retaining the old four and all nonqualifying receipts as disclosed separate evidence. The source identities and behavior are different, so this is an explicit roster amendment, not equivalent evidence reuse. Original per-case criteria, applicable0.5pt limits, all other selected41 sources, independent21 obligations and permanent historical50 disclosure remain. | Parked while user away. No answer or roster change inferred. |
+
+This decision blocks positive qualification or substitution for those four rows, not source association for other rows or the independent approved repairs. A replacement answer would still supply no current-product pass. Freeze remains required before new measurements, and final qualification still binds actual source/font/page/occurrence/consumer identities. No automatic new native campaign or favorable retry is authorized by this checkpoint.
