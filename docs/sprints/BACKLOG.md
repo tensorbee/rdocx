@@ -892,7 +892,7 @@ HLD14 contract before adopting contributor changes.
 
 <!-- AUTOGEN:backlog-MX END -->
 
-F-X309 owns new Issue447 UTF-8 BOM story-part failure. Its design is approved and it is in progress in an isolated codex worker. Original numerical/memory/native obligations and the14static-review dispositions remain unchanged. This claim supplies no reproduction, source fix or completion.
+F-X309 owns Issue447 UTF-8 BOM story-part failure. Its approved, reviewed implementation is integrated locally at8ff003d8f68203f7272dd8ecdaa60ea50679c801 with actual scoped Native, installed Python and CLI evidence. It remains in-progress under codex with final composition, schema, package, binding, WASM, hash and sprint gates pending. Original numerical/memory/native obligations and the14static-review dispositions remain unchanged. No Done or issue closure follows from this checkpoint.
 
 F-X295 through F-X308 register the 2026-11-09 static performance review at the user's request. They are pending, unclaimed and undesigned, and each depends on F-X284, whose authenticated ranking decides their order, merges, splits or archival before any claim. They change no F-X285, F-X286, F-X291 or F-X294 obligation and create no timing, memory or completion credit. Story definitions are in `docs/hld/14-development-backlog.md`, S96.1 static performance review registration.
 

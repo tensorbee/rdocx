@@ -50,7 +50,7 @@
 
 ## Sequencing note
 
-Issue447 is newly registered as F-X309, a separate pending correctness repair. Its exact public reproduction and source/offset/unknown-XML boundaries need a closed approved design before claim. It does not alter the eleven original contracts or the14static performance registrations. Preserve exclusive scanner/document/HLD ownership and the original final qualification union.
+Issue447 is owned by F-X309. Its reviewed source checkpoint is integrated locally at8ff003d8f68203f7272dd8ecdaa60ea50679c801 after actual Native10, integration1, installed Python11 and CLI3 plus a distinct fallback branch passed. It remains in-progress with codex ownership until final composition, schema, package, binding, WASM, hash and sprint acceptance. The eleven original contracts and14static performance registrations remain unchanged. The clean worker worktree was removed after evidence preservation, with its branch retained.
 
 F-X295 through F-X308 register the 2026-11-09 static performance review at the user's request. They are pending, unclaimed and undesigned, and each depends on F-X284, whose authenticated ranking decides their order, merges, splits or archival before any claim. They change no F-X285, F-X286, F-X291 or F-X294 obligation and create no timing, memory or completion credit. Story definitions are in `docs/hld/14-development-backlog.md`, S96.1 static performance review registration. They do not alter the eleven approved designs, the D0-D3 opening package or the dependency edges below.
 
