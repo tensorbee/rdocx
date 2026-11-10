@@ -332,8 +332,332 @@ fn word_line_extent(item: &LineItem, fm: &FontManager) -> Option<WordLineExtent>
     Some(WordLineExtent::Text { ascent, descent })
 }
 
+// Optional physical metadata is borrowed from the already selected immutable face.
+pub(crate) fn static_word_face(data: &oxml_layout::FontData) -> Option<ttf_parser::Face<'_>> {
+    if !data.variations.is_empty() || data.synthetic_bold || data.synthetic_italic {
+        return None;
+    }
+    let face = ttf_parser::Face::parse(data.data.as_ref(), data.face_index).ok()?;
+    let raw = face.raw_face();
+    let mut previous = None;
+    for index in 0..raw.table_records.len() {
+        let record = raw.table_records.get(index)?;
+        if previous.is_some_and(|tag| record.tag <= tag) {
+            return None;
+        }
+        previous = Some(record.tag);
+        if [
+            b"fvar", b"gvar", b"avar", b"HVAR", b"VVAR", b"MVAR", b"CFF2", b"STAT",
+        ]
+        .iter()
+        .any(|tag| record.tag == ttf_parser::Tag::from_bytes(tag))
+        {
+            return None;
+        }
+        let start = usize::try_from(record.offset).ok()?;
+        let end = start.checked_add(usize::try_from(record.length).ok()?)?;
+        raw.data.get(start..end)?;
+    }
+    let head = raw.table(ttf_parser::Tag::from_bytes(b"head"))?;
+    if head.get(..4)? != [0, 1, 0, 0]
+        || head.len() < 54
+        || head.get(12..16)? != [0x5f, 0x0f, 0x3c, 0xf5]
+        || u16::from_be_bytes(head.get(18..20)?.try_into().ok()?) != face.units_per_em()
+    {
+        return None;
+    }
+    let hhea = raw.table(ttf_parser::Tag::from_bytes(b"hhea"))?;
+    if hhea.get(..4)? != [0, 1, 0, 0] || hhea.len() < 36 {
+        return None;
+    }
+    let os2 = raw.table(ttf_parser::Tag::from_bytes(b"OS/2"))?;
+    let version = u16::from_be_bytes(os2.get(..2)?.try_into().ok()?);
+    let minimum = match version {
+        1 => 86,
+        2..=4 => 96,
+        5 => 100,
+        _ => return None,
+    };
+    if os2.len() < minimum
+        || face.tables().os2?.use_typographic_metrics()
+        || u32::from_be_bytes(os2.get(78..82)?.try_into().ok()?) & 0x001e0000 != 0
+    {
+        return None;
+    }
+    Some(face)
+}
+
+/// Redistribute one complete uniform ordinary Word paragraph without changing pitch bits.
+pub(crate) fn redistribute_body_lines(lines: &mut [LayoutLine], fm: &FontManager) -> bool {
+    let mut selected = None;
+    for line in lines.iter() {
+        let mut visible = false;
+        for item in &line.items {
+            let segment = match item {
+                LineItem::Text(segment) => segment,
+                LineItem::MultilingualText(segment) => segment.base(),
+                _ => return false,
+            };
+            if !segment.font_size.is_finite()
+                || segment.font_size <= 0.0
+                || segment.baseline_offset != 0.0
+                || segment.hyperlink_url.is_some()
+                || segment.field_kind.is_some()
+                || segment.field_source.is_some()
+                || segment.note.is_some()
+                || segment.note_reference_source.is_some()
+                || segment.ascent + segment.descent <= 0.0
+            {
+                return false;
+            }
+            let key = (segment.font_id, segment.font_size.to_bits());
+            if selected.is_some_and(|previous| previous != key) {
+                return false;
+            }
+            selected = Some(key);
+            visible |= segment
+                .text
+                .chars()
+                .any(|character| !character.is_whitespace());
+        }
+        if !visible {
+            return false;
+        }
+    }
+    let Some((font, size_bits)) = selected else {
+        return false;
+    };
+    let Ok(data) = fm.font_data(font) else {
+        return false;
+    };
+    let Some(face) = static_word_face(&data) else {
+        return false;
+    };
+    let hhea = face.tables().hhea;
+    if hhea.ascender <= 0 || hhea.descender > 0 || hhea.line_gap < 0 {
+        return false;
+    }
+    let Some(descent) = i32::from(hhea.descender).checked_neg() else {
+        return false;
+    };
+    let above = i32::from(hhea.ascender) + i32::from(hhea.line_gap);
+    let Some(total) = above.checked_add(descent).filter(|total| *total > 0) else {
+        return false;
+    };
+    let upm = face.units_per_em();
+    if upm == 0 {
+        return false;
+    }
+    let Ok(old_units) = fm.word_line_metrics(font, f64::from(upm)) else {
+        return false;
+    };
+    let mut old_total = 0i32;
+    for value in [old_units.ascent, old_units.descent, old_units.line_gap] {
+        if !value.is_finite() || value.fract() != 0.0 || value < 0.0 || value > f64::from(i32::MAX)
+        {
+            return false;
+        }
+        let Some(sum) = old_total.checked_add(value as i32) else {
+            return false;
+        };
+        old_total = sum;
+    }
+    if old_units.units_per_em != upm || old_total != total {
+        return false;
+    }
+    let size = f64::from_bits(size_bits);
+    let Ok(old) = fm.word_line_metrics(font, size) else {
+        return false;
+    };
+    let scale = size / f64::from(upm);
+    let (ascent, descent) = (f64::from(above) * scale, f64::from(descent) * scale);
+    if !ascent.is_finite()
+        || !descent.is_finite()
+        || ascent <= 0.0
+        || descent < 0.0
+        || old.ascent + old.line_gap + old.descent < 1.0
+        || lines.iter().any(|line| {
+            !line.height.is_finite()
+                || line.height <= 0.0
+                || line.ascent != old.ascent + old.line_gap
+                || line.descent != old.descent
+        })
+    {
+        return false;
+    }
+    // Every guard precedes every write. Height, gap, width, items and glyphs stay untouched.
+    for line in lines {
+        line.ascent = ascent;
+        line.descent = descent;
+    }
+    true
+}
+
+pub(crate) fn singleton_script_sizes(
+    fm: &FontManager,
+    font: oxml_layout::FontId,
+    nominal: u32,
+    text: &str,
+) -> Option<(f64, f64)> {
+    let data = fm.font_data(font).ok()?;
+    let face = static_word_face(&data)?;
+    if !text.chars().all(|character| {
+        face.glyph_index(character)
+            .is_some_and(|glyph| glyph.0 != 0)
+    }) {
+        return None;
+    }
+    let script = face.superscript_metrics()?;
+    let upm = u64::from(face.units_per_em());
+    if script.x_offset != 0
+        || script.y_size <= 0
+        || script.y_offset <= 0
+        || upm == 0
+        || u64::from(script.y_size as u16) >= upm
+        || u64::from(script.y_offset as u16) >= upm
+    {
+        return None;
+    }
+    let display = u64::from(nominal).checked_mul(u64::from(script.y_size as u16))? / upm;
+    let rise = u64::from(nominal).checked_mul(u64::from(script.y_offset as u16))? / upm;
+    if display == 0 || rise == 0 || display >= u64::from(nominal) || rise >= u64::from(nominal) {
+        return None;
+    }
+    Some((display as f64 / 2.0, rise as f64 / 2.0))
+}
+
+pub(crate) fn restore_singleton_script_mark(
+    lines: &mut [LayoutLine],
+    spacing: LineSpacing,
+    mark: FontMetrics,
+    recipe: (oxml_layout::FontId, f64, f64),
+) -> bool {
+    let above = mark.ascent + mark.line_gap;
+    let natural = above + mark.descent;
+    let height = match spacing {
+        LineSpacing::Single => natural,
+        LineSpacing::Multiple(factor) if factor.is_finite() && factor > 0.0 => {
+            natural + (factor - 1.0) * natural
+        }
+        _ => return false,
+    };
+    if lines.is_empty()
+        || !above.is_finite()
+        || above <= 0.0
+        || !mark.descent.is_finite()
+        || mark.descent < 0.0
+        || !natural.is_finite()
+        || natural < 1.0
+        || !height.is_finite()
+        || height <= 0.0
+        || lines.iter().any(|line| {
+            line.items.is_empty()
+                || line.items.iter().any(|item| {
+                    let base = match item {
+                        LineItem::Text(base) => base,
+                        LineItem::MultilingualText(base) => base.base(),
+                        _ => return true,
+                    };
+                    base.font_id != recipe.0
+                        || base.font_size != recipe.1
+                        || base.baseline_offset != recipe.2
+                        || base.hyperlink_url.is_some()
+                        || base.field_kind.is_some()
+                        || base.field_source.is_some()
+                        || base.note.is_some()
+                        || base.note_reference_source.is_some()
+                })
+        })
+    {
+        return false;
+    }
+    for line in lines {
+        line.ascent = above;
+        line.descent = mark.descent;
+        line.line_gap = 0.0;
+        line.height = height;
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn issue290_script_halfpoint_floor_uses_actual_face_recommendations() {
+        let mut manager = FontManager::new_deterministic().unwrap();
+        let selected = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        let original = manager.font_data(selected).unwrap();
+        let face = ttf_parser::Face::parse(original.data.as_ref(), original.face_index).unwrap();
+        let record = face
+            .raw_face()
+            .table_records
+            .into_iter()
+            .find(|record| record.tag == ttf_parser::Tag::from_bytes(b"OS/2"))
+            .unwrap();
+        let offset = record.offset as usize;
+        let mut observed = Vec::new();
+        for recommendation in [1303u16, 1304] {
+            let mut bytes = original.data.to_vec();
+            bytes[offset + 20..offset + 22].copy_from_slice(&recommendation.to_be_bytes());
+            let mut physical = FontManager::new_with_fonts(vec![("Carlito".into(), bytes.clone())]);
+            let font = physical
+                .resolve_font(Some("Carlito"), false, false)
+                .unwrap();
+            assert_eq!(
+                physical.font_data(font).unwrap().data.as_ref(),
+                bytes.as_slice()
+            );
+            observed.push(
+                singleton_script_sizes(&physical, font, 22, "Counterexample text")
+                    .unwrap()
+                    .0,
+            );
+            assert!(singleton_script_sizes(&physical, font, 0, "Counterexample text").is_none());
+            assert!(singleton_script_sizes(&physical, font, 1, "Counterexample text").is_none());
+        }
+        assert_eq!(observed, [6.5, 7.0]);
+        for (relative, replacement) in [(20, 0i16), (22, 1), (24, -1)] {
+            let mut bytes = original.data.to_vec();
+            bytes[offset + relative..offset + relative + 2]
+                .copy_from_slice(&replacement.to_be_bytes());
+            let mut physical = FontManager::new_with_fonts(vec![("Carlito".into(), bytes)]);
+            let font = physical
+                .resolve_font(Some("Carlito"), false, false)
+                .unwrap();
+            assert!(singleton_script_sizes(&physical, font, 22, "Counterexample text").is_none());
+        }
+    }
+
+    #[test]
+    fn issue290_static_metric_gate_declines_unknown_versions_and_selected_variation() {
+        let mut manager = FontManager::new_deterministic().unwrap();
+        let font = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        let original = manager.font_data(font).unwrap();
+        assert!(static_word_face(&original).is_some());
+        for tag in [b"head", b"hhea", b"OS/2"] {
+            let face =
+                ttf_parser::Face::parse(original.data.as_ref(), original.face_index).unwrap();
+            let record = face
+                .raw_face()
+                .table_records
+                .into_iter()
+                .find(|record| record.tag == ttf_parser::Tag::from_bytes(tag))
+                .unwrap();
+            let mut changed = original.clone();
+            let mut bytes = changed.data.to_vec();
+            bytes[record.offset as usize..record.offset as usize + 2]
+                .copy_from_slice(&99u16.to_be_bytes());
+            changed.data = bytes.into();
+            assert!(static_word_face(&changed).is_none());
+        }
+        let mut changed = original.clone();
+        changed.variations.push((*b"wght", 600.0));
+        assert!(static_word_face(&changed).is_none());
+        let mut changed = original.clone();
+        changed.synthetic_italic = true;
+        assert!(static_word_face(&changed).is_none());
+    }
+
     use super::*;
     use oxml_layout::{Align, LineSpacing, TabAlign, TabLeader, Underline};
 

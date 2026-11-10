@@ -27833,11 +27833,40 @@ impl Document {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let engine = engine.get_or_insert_with(rdocx_layout::engine::Engine::new);
+        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         let layout = Arc::new(layout);
         *cache = Some(Arc::clone(&layout));
         Ok(layout)
+    }
+
+    // Rendering reads exact imported entries without editing or normalizing them.
+    fn word_open_type_pair_permission(&self) -> Option<bool> {
+        const URI: &str = "http://schemas.microsoft.com/office/word";
+        let entries = self.compatibility_settings();
+        let mut modes = entries
+            .iter()
+            .filter(|entry| entry.name == "compatibilityMode" && entry.uri == URI);
+        let mode = match (modes.next(), modes.next()) {
+            (None, None) => "12",
+            (Some(entry), None) if matches!(entry.value.as_str(), "12" | "14" | "15") => {
+                entry.value.as_str()
+            }
+            _ => return None,
+        };
+        let mut switches = entries
+            .iter()
+            .filter(|entry| entry.name == "enableOpenTypeFeatures" && entry.uri == URI);
+        match (switches.next(), switches.next()) {
+            (None, None) => Some(mode == "15"),
+            (Some(entry), None) => match entry.value.as_str() {
+                "true" | "1" => Some(true),
+                "false" | "0" => Some(false),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// Return the bundled-font-only layout, computing it once after mutation.
@@ -27853,7 +27882,9 @@ impl Document {
         let input = self.build_layout_input()?;
         #[cfg(test)]
         record_layout_invocation();
-        let mut layout = rdocx_layout::layout_document_deterministic_with_provenance(&input)?;
+        let mut engine = rdocx_layout::engine::Engine::new_deterministic()?;
+        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         let layout = Arc::new(layout);
         *cache = Some(Arc::clone(&layout));
@@ -27916,13 +27947,16 @@ impl Document {
         #[cfg(test)]
         record_layout_invocation();
         let mut layout = if deterministic {
-            rdocx_layout::layout_document_deterministic_with_provenance(&input)?
+            let mut engine = rdocx_layout::engine::Engine::new_deterministic()?;
+            engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+            rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?
         } else {
             let mut engine = self
                 .normal_layout_engine
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let engine = engine.get_or_insert_with(rdocx_layout::engine::Engine::new);
+            engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
             rdocx_layout::layout_document_with_reusable_engine(engine, &input)?
         };
         annotate_undrawable_images(&mut layout, &input);
@@ -51115,7 +51149,12 @@ impl Document {
                 .normal_layout_engine
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            rdocx_layout::engine::Engine::take_if_compatible(&mut source_engine, &input)
+            rdocx_layout::engine::Engine::take_if_compatible_with_word_pair_permission(
+                &mut source_engine,
+                &input,
+                &[],
+                self.word_open_type_pair_permission(),
+            )
         };
         let Some(transferred) = transferred else {
             return false;
@@ -51147,7 +51186,12 @@ impl Document {
                 .bundled_fallback_layout_engine
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            rdocx_layout::engine::Engine::take_if_compatible(&mut source_engine, &input)
+            rdocx_layout::engine::Engine::take_if_compatible_with_word_pair_permission(
+                &mut source_engine,
+                &input,
+                &[],
+                self.word_open_type_pair_permission(),
+            )
         };
         let Some(transferred) = transferred else {
             return false;
@@ -51180,10 +51224,11 @@ impl Document {
                 .bundled_fallback_layout_engine
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            rdocx_layout::engine::Engine::take_if_compatible_with_caller_aliases(
+            rdocx_layout::engine::Engine::take_if_compatible_with_word_pair_permission(
                 &mut source_engine,
                 &input,
                 &font_aliases,
+                self.word_open_type_pair_permission(),
             )
         };
         let Some(transferred) = transferred else {
@@ -51255,7 +51300,9 @@ impl Document {
                 "content measurement width must be positive".to_owned(),
             ));
         }
-        let (source, item) = self.story_item_source(location)?;
+        // Retain the same checked current-source facts as story_item_source.
+        let (source, owner, layout) = self.story_source_owner_and_layout(&location.story, true)?;
+        let item = Self::story_item_span(source.xml.as_ref(), &owner, layout.as_ref(), location)?;
         if !matches!(item.kind, StoryItemKind::Paragraph | StoryItemKind::Table) {
             return Err(Error::Other(format!(
                 "story item kind {:?} cannot be measured",
@@ -51304,9 +51351,91 @@ impl Document {
             })
             .map(|relationship| relationship.id.as_str());
         let input = self.build_layout_input_with_fonts(&[], options)?;
-        let (height_points, diagnostics) = rdocx_layout::measure_content_deterministic(
+        // Only this concrete reader/writer constructor domain can name the
+        // input owner. The independent wrapped reader above always ran first.
+        let constructor_is_plain = |document: &CT_Document| {
+            let [BodyContent::Paragraph(paragraph)] = document.body.content.as_slice() else {
+                return false;
+            };
+            let CT_P {
+                properties,
+                runs,
+                hyperlinks,
+                comment_ranges,
+                bookmark_markers,
+                extra_xml,
+                content_controls,
+                revisions,
+                equations,
+                rubies,
+            } = paragraph.as_ref();
+            if properties.is_some()
+                || !hyperlinks.is_empty()
+                || !comment_ranges.is_empty()
+                || !bookmark_markers.is_empty()
+                || !extra_xml.is_empty()
+                || !content_controls.is_empty()
+                || !revisions.is_empty()
+                || !equations.is_empty()
+                || !rubies.is_empty()
+            {
+                return false;
+            }
+            let [run] = runs.as_slice() else {
+                return false;
+            };
+            run.extra_xml.is_empty()
+                && run.extra_xml_positions.is_empty()
+                && run.alt_drawings.is_empty()
+                && matches!(run.content.as_slice(), [RunContent::Text(_)])
+                && run.properties.as_ref().is_none_or(|properties| {
+                    properties.change.is_none()
+                        && properties.revision_markers.is_empty()
+                        && properties.revision_xml.is_empty()
+                        && properties.revision_xml_positions.is_empty()
+                })
+        };
+        let actual_owner = if source.part_name == self.doc_part_name
+            && location.story.kind == StoryKind::Body
+            && location.story.owner_index == 0
+            && !location.is_end
+            && item.kind == StoryItemKind::Paragraph
+            && item.direct_owner_child
+            && constructor_is_plain(&self.document)
+            && constructor_is_plain(&input.document)
+        {
+            let (first, second) = match layout.as_ref() {
+                Some(layout) => (
+                    layout
+                        .direct_body_item(source.xml.as_ref(), 0, true)?
+                        .map(|(_, item)| item),
+                    layout
+                        .direct_body_item(source.xml.as_ref(), 1, true)?
+                        .map(|(_, item)| item),
+                ),
+                None => {
+                    let mut direct =
+                        direct_story_content_items(source.xml.as_ref(), &owner)?.into_iter();
+                    (direct.next(), direct.next())
+                }
+            };
+            if second.is_none()
+                && first.is_some_and(|first| {
+                    first.full == item.full && first.kind == item.kind && first.direct_owner_child
+                })
+            {
+                input.document.body.content.first()
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let mut engine = rdocx_layout::engine::Engine::new_deterministic()?;
+        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        let (height_points, diagnostics) = engine.measure_content(
             &input,
-            &content,
+            actual_owner.unwrap_or(&content),
             width.to_pt(),
             related_story_scope,
         )?;
@@ -51337,7 +51466,9 @@ impl Document {
         let input = self.build_layout_input_with_fonts(font_files, options)?;
         #[cfg(test)]
         record_layout_invocation();
-        let mut layout = rdocx_layout::layout_document_with_caller_fonts_and_provenance(&input)?;
+        let mut engine = rdocx_layout::engine::Engine::new_with_caller_fonts();
+        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
     }
@@ -51376,6 +51507,7 @@ impl Document {
             None => engine.insert(rdocx_layout::engine::Engine::new_deterministic()?),
         };
         engine.set_caller_font_aliases(&[]);
+        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
@@ -51417,6 +51549,7 @@ impl Document {
             None => engine.insert(rdocx_layout::engine::Engine::new_deterministic()?),
         };
         engine.set_caller_font_aliases(&font_aliases);
+        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
@@ -51517,7 +51650,9 @@ impl Document {
         let input = self.build_layout_input_with_fonts(font_files, options)?;
         #[cfg(test)]
         record_layout_invocation();
-        let mut layout = rdocx_layout::layout_document_with_provenance(&input)?;
+        let mut engine = rdocx_layout::engine::Engine::new();
+        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
     }
@@ -54983,6 +55118,683 @@ fn annotate_undrawable_images(
 
 #[cfg(test)]
 mod tests {
+    fn issue290_single_body_document(kern: Option<f64>, superscript: bool, mode: &str) -> Document {
+        let mut document =
+            Document::new_with_profile(WordCreationProfile::Minimal(WordPackageClass::Document));
+        document
+            .set_compatibility_setting(
+                "compatibilityMode",
+                "http://schemas.microsoft.com/office/word",
+                mode,
+            )
+            .unwrap();
+        {
+            let mut paragraph = document.add_paragraph("");
+            let mut run = paragraph.add_run("AVATAR To").font("Carlito").size(11.0);
+            run.set_kern_value(kern);
+            if superscript {
+                run.set_superscript();
+            }
+        }
+        assert_eq!(document.document.body.content.len(), 1);
+        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+            panic!("one actual direct paragraph");
+        };
+        assert!(paragraph.properties.is_none());
+        assert_eq!(paragraph.runs.len(), 1);
+        assert!(paragraph.extra_xml.is_empty());
+        assert!(paragraph.revisions.is_empty() && paragraph.content_controls.is_empty());
+        assert!(
+            matches!(paragraph.runs[0].content.as_slice(), [rdocx_oxml::text::RunContent::Text(text)] if text.text.as_str() == "AVATAR To")
+        );
+        assert!(document.compatibility_settings().iter().any(|setting| {
+            setting.name == "compatibilityMode"
+                && setting.uri == "http://schemas.microsoft.com/office/word"
+                && setting.value == mode
+        }));
+        document
+    }
+
+    fn issue290_positioned_text(
+        layout: &rdocx_layout::WordLayoutResult,
+    ) -> Vec<oxml_layout::GlyphRun> {
+        assert_eq!(layout.layout.pages.len(), 1);
+        let mut runs = Vec::new();
+        oxml_layout::walk(
+            &layout.layout.pages[0].elements,
+            &mut |element, transform| {
+                assert_eq!(*transform, oxml_layout::Transform::IDENTITY);
+                match element {
+                    oxml_layout::PositionedElement::Text(run) => runs.push(run.clone()),
+                    oxml_layout::PositionedElement::MultilingualText(run) => {
+                        assert!(run.is_valid());
+                        runs.push(run.legacy_projection());
+                    }
+                    _ => {}
+                }
+            },
+        );
+        assert!(!runs.is_empty());
+        assert_eq!(
+            runs.iter().map(|run| run.text.as_str()).collect::<String>(),
+            "AVATAR To"
+        );
+        for run in &runs {
+            assert!(run.source.is_some());
+            assert!(run.field_kind.is_none() && run.field_source.is_none() && run.note.is_none());
+            assert!(!run.glyph_ids.is_empty());
+            assert_eq!(run.glyph_ids.len(), run.advances.len());
+            assert!(run.advances.iter().all(|advance| advance.is_finite()));
+            let font = layout
+                .layout
+                .fonts
+                .iter()
+                .find(|font| font.id == run.font_id)
+                .unwrap();
+            assert_eq!(
+                font.data.as_ref(),
+                include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf")
+            );
+            assert_eq!(font.face_index, 0);
+            assert!(!font.synthetic_bold && !font.synthetic_italic && font.variations.is_empty());
+        }
+        runs
+    }
+
+    #[test]
+    fn issue290_legacy_pair_permission_preserves_modern_and_nominal_off() {
+        let legacy = issue290_single_body_document(Some(11.0), false, "12");
+        let off = issue290_single_body_document(Some(11.5), false, "12");
+        let modern = issue290_single_body_document(Some(11.0), false, "15");
+        let before = legacy.document.to_xml().unwrap();
+        let legacy_layout = legacy.layout_deterministic().unwrap();
+        let off_layout = off.layout_deterministic().unwrap();
+        let modern_layout = modern.layout_deterministic().unwrap();
+        let collect = |layout: &rdocx_layout::WordLayoutResult| {
+            issue290_positioned_text(layout)
+                .into_iter()
+                .flat_map(|run| run.advances)
+                .collect::<Vec<_>>()
+        };
+        let actual = collect(&legacy_layout);
+        let expected = collect(&off_layout);
+        let enabled = collect(&modern_layout);
+        assert_ne!(
+            enabled, expected,
+            "real nominal on/off shaping must discriminate"
+        );
+        assert_eq!(legacy.document.to_xml().unwrap(), before);
+        let physical = &legacy_layout
+            .layout
+            .fonts
+            .iter()
+            .find(|font| {
+                font.data.as_ref() == include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf")
+            })
+            .unwrap()
+            .data;
+        let face = ttf_parser::Face::parse(physical.as_ref(), 0).unwrap();
+        assert!(
+            face.raw_face()
+                .table(ttf_parser::Tag::from_bytes(b"GPOS"))
+                .is_some()
+        );
+        assert!(
+            face.raw_face()
+                .table(ttf_parser::Tag::from_bytes(b"kern"))
+                .is_none()
+        );
+        eprintln!("F290_PAIR_READY actual={actual:?} nominal_off={expected:?} modern={enabled:?}");
+        assert_eq!(actual, expected, "F290_PAIR_PERMISSION_SEMANTIC");
+        assert_eq!(enabled, collect(&modern.layout_deterministic().unwrap()));
+    }
+
+    #[test]
+    fn issue290_equal_total_body_uses_selected_face_distribution() {
+        let document = issue290_single_body_document(None, false, "12");
+        let before = document.document.to_xml().unwrap();
+        let layout = document.layout_deterministic().unwrap();
+        let runs = issue290_positioned_text(&layout);
+        let font = layout
+            .layout
+            .fonts
+            .iter()
+            .find(|font| font.id == runs[0].font_id)
+            .unwrap();
+        let face = ttf_parser::Face::parse(font.data.as_ref(), font.face_index).unwrap();
+        let hhea = face.tables().hhea;
+        assert_eq!(
+            &face
+                .raw_face()
+                .table(ttf_parser::Tag::from_bytes(b"hhea"))
+                .unwrap()[..4],
+            &[0, 1, 0, 0]
+        );
+        let mut manager = oxml_layout::FontManager::new_deterministic().unwrap();
+        let selected = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        assert_eq!(
+            manager.font_data(selected).unwrap().data.as_ref(),
+            font.data.as_ref()
+        );
+        let old = manager
+            .word_line_metrics(selected, f64::from(face.units_per_em()))
+            .unwrap();
+        let raw_total =
+            i32::from(hhea.ascender) - i32::from(hhea.descender) + i32::from(hhea.line_gap);
+        assert_eq!(
+            old.ascent + old.descent + old.line_gap,
+            f64::from(raw_total)
+        );
+        assert!(hhea.ascender > 0 && hhea.descender < 0 && hhea.line_gap >= 0);
+        assert!(runs.iter().all(|run| run.font_size == 11.0));
+        let top = document
+            .document
+            .body
+            .sect_pr
+            .as_ref()
+            .unwrap()
+            .margin_top
+            .unwrap()
+            .to_pt();
+        let expected = top
+            + f64::from(i32::from(hhea.ascender) + i32::from(hhea.line_gap))
+                * (11.0 / f64::from(face.units_per_em()));
+        assert_eq!(document.document.to_xml().unwrap(), before);
+        eprintln!(
+            "F290_BODY_READY actual_baselines={:?} expected={expected:?} old_units={old:?} raw_total={raw_total}",
+            runs.iter().map(|run| run.origin.y).collect::<Vec<_>>()
+        );
+        assert!(
+            runs.iter()
+                .all(|run| (run.origin.y - expected).abs() < 1e-9),
+            "F290_BODY_DISTRIBUTION_SEMANTIC"
+        );
+    }
+
+    fn issue290_script_observation() -> (f64, f64, f64, f64, f64, f64) {
+        let mut document = issue290_single_body_document(Some(11.5), true, "12");
+        let before = document.document.to_xml().unwrap();
+        let layout = document.layout_deterministic().unwrap();
+        let runs = issue290_positioned_text(&layout);
+        let font = layout
+            .layout
+            .fonts
+            .iter()
+            .find(|font| font.id == runs[0].font_id)
+            .unwrap();
+        let face = ttf_parser::Face::parse(font.data.as_ref(), font.face_index).unwrap();
+        let recommendations = face.superscript_metrics().unwrap();
+        assert!(recommendations.y_size > 0 && recommendations.y_offset > 0);
+        assert_eq!(recommendations.x_offset, 0);
+        let upm = u64::from(face.units_per_em());
+        let display_hp = 22_u64.checked_mul(recommendations.y_size as u64).unwrap() / upm;
+        let rise_hp = 22_u64.checked_mul(recommendations.y_offset as u64).unwrap() / upm;
+        assert!(display_hp > 0 && display_hp < 22 && rise_hp > 0 && rise_hp < 22);
+        let display = display_hp as f64 / 2.0;
+        let rise = rise_hp as f64 / 2.0;
+        let mut manager = oxml_layout::FontManager::new_deterministic().unwrap();
+        let mark_id = manager.resolve_font(Some("Calibri"), false, false).unwrap();
+        let mark = manager.word_line_metrics(mark_id, 11.0).unwrap();
+        assert_eq!(
+            manager.font_data(mark_id).unwrap().data.as_ref(),
+            font.data.as_ref()
+        );
+        let nominal_above = mark.ascent + mark.line_gap;
+        let natural = nominal_above + mark.descent;
+        assert!(nominal_above > 0.0 && natural >= 1.0);
+        let defaults = document.styles.doc_defaults.as_ref().unwrap();
+        assert_eq!(defaults.rpr.as_ref().unwrap().sz.unwrap().0, 22);
+        let ppr = defaults.ppr.as_ref().unwrap();
+        assert_eq!(ppr.line_rule.as_deref(), Some("auto"));
+        let factor = f64::from(ppr.line_spacing.unwrap().0) / 240.0;
+        let expected_height = natural
+            + (factor - 1.0) * natural
+            + ppr.space_before.map_or(0.0, |value| value.to_pt())
+            + ppr.space_after.map_or(0.0, |value| value.to_pt());
+        let top = document
+            .document
+            .body
+            .sect_pr
+            .as_ref()
+            .unwrap()
+            .margin_top
+            .unwrap()
+            .to_pt();
+        let expected_y = top + nominal_above - rise;
+        let location = document.direct_body_item_location(0).unwrap().unwrap();
+        let measured = document
+            .measure_content(&location, Length::inches(6.5), RenderOptions::default())
+            .unwrap();
+        assert_eq!(document.document.to_xml().unwrap(), before);
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let reopened_layout = reopened.layout_deterministic().unwrap();
+        let reopened_runs = issue290_positioned_text(&reopened_layout);
+        assert_eq!(
+            reopened_runs, runs,
+            "real save/reopen must preserve the current setup output"
+        );
+        assert!(
+            runs.iter()
+                .all(|run| run.font_size == runs[0].font_size && run.origin.y == runs[0].origin.y)
+        );
+        eprintln!(
+            "F290_SCRIPT_SETUP display={} baseline={} measured_height={} intended_display={display} intended_rise={rise} intended_baseline={expected_y} intended_height={expected_height} mark={mark:?}",
+            runs[0].font_size, runs[0].origin.y, measured.height_points
+        );
+        (
+            runs[0].font_size,
+            runs[0].origin.y,
+            measured.height_points,
+            display,
+            expected_y,
+            expected_height,
+        )
+    }
+
+    #[test]
+    fn issue290_singleton_script_uses_checked_face_size_and_mark_baseline() {
+        let (size, y, _, expected_size, expected_y, _) = issue290_script_observation();
+        eprintln!("F290_SCRIPT_DISPLAY_READY");
+        assert!(
+            (size - expected_size).abs() < 1e-9 && (y - expected_y).abs() < 1e-9,
+            "F290_SCRIPT_DISPLAY_SEMANTIC"
+        );
+    }
+
+    #[test]
+    fn issue290_singleton_script_measurement_uses_nominal_mark_height() {
+        let (_, _, height, _, _, expected_height) = issue290_script_observation();
+        eprintln!("F290_SCRIPT_HEIGHT_READY");
+        assert!(
+            (height - expected_height).abs() < 1e-9,
+            "F290_SCRIPT_HEIGHT_SEMANTIC"
+        );
+    }
+
+    #[test]
+    fn issue290_imported_permission_tokens_are_conservative_and_preserved() {
+        const URI: &str = "http://schemas.microsoft.com/office/word";
+        let cases = [
+            ("", Some(false)),
+            (
+                r#"<w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="14"/>"#,
+                Some(false),
+            ),
+            (
+                r#"<w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/>"#,
+                Some(true),
+            ),
+            (
+                r#"<w:compatSetting w:name="compatibilityMode" w:uri="foreign" w:val="unknown"/>"#,
+                Some(false),
+            ),
+        ];
+        for (children, expected) in cases {
+            let mut document = issue290_single_body_document(Some(11.0), false, "12");
+            let xml = format!(
+                r#"<w:settings xmlns:w="{WORD_NAMESPACE}"><w:compat>{children}</w:compat></w:settings>"#
+            );
+            document.settings = Some(CT_Settings::from_xml(xml.as_bytes()).unwrap());
+            let before = document.settings.as_ref().unwrap().to_xml().unwrap();
+            assert_eq!(document.word_open_type_pair_permission(), expected);
+            assert_eq!(
+                document.settings.as_ref().unwrap().to_xml().unwrap(),
+                before
+            );
+        }
+        for (mode, switch, expected) in [
+            ("12", "true", Some(true)),
+            ("14", "1", Some(true)),
+            ("15", "false", Some(false)),
+            ("15", "0", Some(false)),
+            ("015", "true", None),
+            (" 15", "true", None),
+            ("16", "false", None),
+            ("15", "TRUE", None),
+            ("15", "on", None),
+        ] {
+            let mut document = issue290_single_body_document(Some(11.0), false, "12");
+            let xml = format!(
+                r#"<w:settings xmlns:w="{WORD_NAMESPACE}"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="{URI}" w:val="{mode}"/><w:compatSetting w:name="enableOpenTypeFeatures" w:uri="{URI}" w:val="{switch}"/></w:compat></w:settings>"#
+            );
+            document.settings = Some(CT_Settings::from_xml(xml.as_bytes()).unwrap());
+            assert_eq!(
+                document.word_open_type_pair_permission(),
+                expected,
+                "{mode}/{switch}"
+            );
+        }
+        for name in ["compatibilityMode", "enableOpenTypeFeatures"] {
+            let mut document = issue290_single_body_document(Some(11.0), false, "12");
+            let value = if name == "compatibilityMode" {
+                "15"
+            } else {
+                "true"
+            };
+            let entry =
+                format!(r#"<w:compatSetting w:name="{name}" w:uri="{URI}" w:val="{value}"/>"#);
+            document.settings = Some(CT_Settings::from_xml(format!(r#"<w:settings xmlns:w="{WORD_NAMESPACE}"><w:compat>{entry}{entry}</w:compat></w:settings>"#).as_bytes()).unwrap());
+            assert_eq!(document.word_open_type_pair_permission(), None);
+        }
+    }
+
+    #[test]
+    fn issue290_permission_edits_preserve_held_layout_and_current_reopen() {
+        let mut document = issue290_single_body_document(Some(11.0), false, "15");
+        let held = document.layout_deterministic().unwrap();
+        let old = issue290_positioned_text(&held);
+        document
+            .set_compatibility_setting(
+                "enableOpenTypeFeatures",
+                "http://schemas.microsoft.com/office/word",
+                "false",
+            )
+            .unwrap();
+        let new = document.layout_deterministic().unwrap();
+        assert!(!Arc::ptr_eq(&held, &new));
+        let current = issue290_positioned_text(&new);
+        assert_ne!(old[0].advances, current[0].advances);
+        assert_eq!(issue290_positioned_text(&held), old);
+        assert!(Arc::ptr_eq(&new, &document.layout_deterministic().unwrap()));
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            issue290_positioned_text(&reopened.layout_deterministic().unwrap()),
+            current
+        );
+    }
+
+    #[test]
+    fn issue290_singleton_measurement_requires_the_actual_input_owner() {
+        let document = issue290_single_body_document(Some(11.5), true, "12");
+        let input = document.build_layout_input().unwrap();
+        let content = &input.document.body.content[0];
+        let clone = content.clone();
+        let mut engine = rdocx_layout::engine::Engine::new_deterministic().unwrap();
+        engine.set_word_open_type_pair_permission(Some(false));
+        let actual = engine
+            .measure_content(&input, content, 468.0, None)
+            .unwrap();
+        let independent = engine.measure_content(&input, &clone, 468.0, None).unwrap();
+        assert_ne!(
+            actual.0, independent.0,
+            "equal values cannot mint direct-body role"
+        );
+        let location = document.direct_body_item_location(0).unwrap().unwrap();
+        let native = document
+            .measure_content(&location, Length::inches(6.5), RenderOptions::default())
+            .unwrap();
+        assert_eq!(actual, (native.height_points, native.diagnostics));
+        let mut with_neighbor = input.clone();
+        with_neighbor
+            .document
+            .body
+            .content
+            .push(BodyContent::Paragraph(Box::new(CT_P::new())));
+        let disabled = engine
+            .measure_content(
+                &with_neighbor,
+                &with_neighbor.document.body.content[0],
+                468.0,
+                None,
+            )
+            .unwrap();
+        assert_eq!(disabled, independent);
+        let mut gridded = input.clone();
+        gridded.document.body.sect_pr.as_mut().unwrap().doc_grid =
+            Some(Box::new(CT_DocGrid::default()));
+        let old_grid = engine
+            .measure_content(
+                &gridded,
+                &gridded.document.body.content[0].clone(),
+                468.0,
+                None,
+            )
+            .unwrap();
+        assert_eq!(
+            engine
+                .measure_content(&gridded, &gridded.document.body.content[0], 468.0, None)
+                .unwrap(),
+            old_grid
+        );
+        assert!(
+            document
+                .measure_content(&location, Length::emu(0), RenderOptions::default())
+                .unwrap_err()
+                .to_string()
+                .contains("width must be positive")
+        );
+    }
+
+    #[test]
+    fn issue290_singleton_different_nominal_and_multiline_measurement_match_full_height() {
+        let mut document = issue290_single_body_document(Some(14.5), true, "12");
+        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+            unreachable!()
+        };
+        paragraph.runs[0].properties.as_mut().unwrap().sz = Some(rdocx_oxml::units::HalfPoint(28));
+        let [RunContent::Text(text)] = paragraph.runs[0].content.as_mut_slice() else {
+            unreachable!()
+        };
+        text.text = "Different ordinary lettering across several narrow lines".into();
+        Arc::make_mut(&mut document.styles)
+            .doc_defaults
+            .as_mut()
+            .unwrap()
+            .rpr
+            .as_mut()
+            .unwrap()
+            .sz = Some(rdocx_oxml::units::HalfPoint(28));
+        document.document.body.sect_pr.as_mut().unwrap().page_width = Some(Twips(4000));
+        let section = document.document.body.sect_pr.as_mut().unwrap();
+        section.margin_left = Some(Twips(720));
+        section.margin_right = Some(Twips(720));
+        let before = document.document.to_xml().unwrap();
+        let width = 128.0;
+        let input = document.build_layout_input().unwrap();
+        let mut engine = rdocx_layout::engine::Engine::new_deterministic().unwrap();
+        engine.set_word_open_type_pair_permission(Some(false));
+        let full = engine.layout(&input).unwrap();
+        let mut sizes = Vec::new();
+        let mut baselines = Vec::new();
+        oxml_layout::walk(&full.pages[0].elements, &mut |element, _| match element {
+            oxml_layout::PositionedElement::Text(run) => {
+                sizes.push(run.font_size);
+                baselines.push(run.origin.y);
+            }
+            oxml_layout::PositionedElement::MultilingualText(run) => {
+                sizes.push(run.font_size);
+                baselines.push(run.origin.y);
+            }
+            _ => {}
+        });
+        baselines.dedup_by(|a, b| *a == *b);
+        assert!(baselines.len() > 1);
+        let mut fm = oxml_layout::FontManager::new_deterministic().unwrap();
+        let font = fm.resolve_font(Some("Carlito"), false, false).unwrap();
+        let data = fm.font_data(font).unwrap();
+        let face = ttf_parser::Face::parse(data.data.as_ref(), data.face_index).unwrap();
+        let expected = (28_u64 * face.superscript_metrics().unwrap().y_size as u64
+            / u64::from(face.units_per_em())) as f64
+            / 2.0;
+        assert!(sizes.iter().all(|size| *size == expected));
+        let owner = document.direct_body_item_location(0).unwrap().unwrap();
+        let measured = document
+            .measure_content(&owner, Length::pt(width), RenderOptions::default())
+            .unwrap();
+        let shared = engine
+            .measure_content(&input, &input.document.body.content[0], width, None)
+            .unwrap();
+        assert_eq!(measured.height_points, shared.0);
+        let mark = fm.word_line_metrics(font, 14.0).unwrap();
+        let natural = mark.ascent + mark.line_gap + mark.descent;
+        let ppr = document
+            .styles
+            .doc_defaults
+            .as_ref()
+            .unwrap()
+            .ppr
+            .as_ref()
+            .unwrap();
+        let factor = f64::from(ppr.line_spacing.unwrap().0) / 240.0;
+        let expected_height = baselines.len() as f64 * (natural + (factor - 1.0) * natural)
+            + ppr.space_before.map_or(0.0, |value| value.to_pt())
+            + ppr.space_after.map_or(0.0, |value| value.to_pt());
+        assert!((measured.height_points - expected_height).abs() < 1e-9);
+        assert_eq!(document.document.to_xml().unwrap(), before);
+    }
+
+    #[test]
+    fn issue290_singleton_measurement_stale_owner_refusal_preserves_current_and_held_state() {
+        let mut document = issue290_single_body_document(Some(11.5), true, "12");
+        let stale = document.direct_body_item_location(0).unwrap().unwrap();
+        let held = document.layout_deterministic().unwrap();
+        let held_runs = issue290_positioned_text(&held);
+        assert!(held_runs.iter().all(|run| run.font_size == 7.0));
+        document.add_paragraph("neighbor");
+        let current = document.layout_deterministic().unwrap();
+        let before_xml = document.document.to_xml().unwrap();
+        let before_parts = document.package.parts.clone();
+        let expected = match document.story_item_source(&stale) {
+            Err(error @ Error::Story(StoryError::Stale { .. })) => error,
+            Err(error) => panic!("stale source produced a different first cause: {error:?}"),
+            Ok(_) => panic!("real structural edit must make the captured source identity stale"),
+        };
+        let actual = document
+            .measure_content(&stale, Length::pt(468.0), RenderOptions::default())
+            .unwrap_err();
+        assert!(matches!(actual, Error::Story(StoryError::Stale { .. })));
+        assert_eq!(actual.to_string(), expected.to_string());
+        assert_eq!(document.document.to_xml().unwrap(), before_xml);
+        assert_eq!(document.package.parts, before_parts);
+        assert!(Arc::ptr_eq(
+            &current,
+            &document.layout_deterministic().unwrap()
+        ));
+        assert_eq!(issue290_positioned_text(&held), held_runs);
+        let current_owner = document.direct_body_item_location(0).unwrap().unwrap();
+        let measured = document
+            .measure_content(&current_owner, Length::pt(468.0), RenderOptions::default())
+            .unwrap();
+        let input = document.build_layout_input().unwrap();
+        let detached = input.document.body.content[0].clone();
+        let mut engine = rdocx_layout::engine::Engine::new_deterministic().unwrap();
+        engine.set_word_open_type_pair_permission(Some(false));
+        assert_eq!(
+            engine
+                .measure_content(&input, &detached, 468.0, None)
+                .unwrap(),
+            (measured.height_points, measured.diagnostics)
+        );
+    }
+
+    #[test]
+    fn issue290_singleton_measurement_keeps_real_fragment_reader_failure_before_bridge() {
+        let mut document = issue290_single_body_document(Some(11.5), true, "12");
+        let held = document.layout_deterministic().unwrap();
+        let held_runs = issue290_positioned_text(&held);
+        assert!(held_runs.iter().all(|run| run.font_size == 7.0));
+        // Internal malformed typed preservation input, not a valid authoring edit.
+        // Native source names/text are readable, but the actual numeric run
+        // property reader must refuse before any physical owner loan.
+        document.document.body.content = vec![BodyContent::RawXml(Box::new(
+            b"<w:p><w:r><w:rPr><w:sz w:val='not-an-integer'/></w:rPr><w:t>AVATAR To</w:t></w:r></w:p>".to_vec(),
+        ))];
+        let location = document.direct_body_item_location(0).unwrap().unwrap();
+        let (source, item) = document.story_item_source(&location).unwrap();
+        assert_eq!(item.kind, StoryItemKind::Paragraph);
+        assert!(item.direct_owner_child);
+        let scope = story_namespace_scope_at(source.xml.as_ref(), item.full.start).unwrap();
+        let fragment =
+            close_content_fragment_namespaces(&source.xml.as_ref()[item.full.clone()], &scope)
+                .unwrap();
+        assert!(std::str::from_utf8(&fragment).is_ok());
+        assert!(
+            fragment
+                .windows(b"not-an-integer".len())
+                .any(|value| value == b"not-an-integer")
+        );
+        let mut wrapped =
+            format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body>"#).into_bytes();
+        wrapped.extend_from_slice(&fragment);
+        wrapped.extend_from_slice(b"</w:body></w:document>");
+        let expected = CT_Document::from_xml(&wrapped).unwrap_err();
+        assert!(
+            matches!(&expected, rdocx_oxml::OxmlError::InvalidValue(message) if message.contains("not-an-integer"))
+        );
+        let expected = Error::from(expected);
+        let before_xml = document.document.to_xml().unwrap();
+        let before_model = document.document.clone();
+        let before_parts = document.package.parts.clone();
+        eprintln!("F290_FRAGMENT_READER_FAILURE_READY {expected:?}");
+        let actual = document
+            .measure_content(&location, Length::pt(468.0), RenderOptions::default())
+            .unwrap_err();
+        assert!(matches!(
+            actual,
+            Error::Oxml(rdocx_oxml::OxmlError::InvalidValue(_))
+        ));
+        assert_eq!(actual.to_string(), expected.to_string());
+        assert_eq!(&*document.document, &*before_model);
+        assert_eq!(document.document.to_xml().unwrap(), before_xml);
+        assert_eq!(document.package.parts, before_parts);
+        assert!(
+            document
+                .deterministic_layout_cache
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(current, &held))
+        );
+        assert_eq!(issue290_positioned_text(&held), held_runs);
+    }
+
+    #[test]
+    fn issue290_singleton_measurement_keeps_current_source_resource_refusal_first() {
+        let mut document = issue290_single_body_document(Some(11.5), true, "12");
+        let location = document.direct_body_item_location(0).unwrap().unwrap();
+        let held = document.layout_deterministic().unwrap();
+        let held_runs = issue290_positioned_text(&held);
+        assert!(held_runs.iter().all(|run| run.font_size == 7.0));
+        // The existing real typed table-depth negative, before any current
+        // source/span selection, is stricter than the now-stale old location.
+        let mut table = CT_Tbl::new();
+        for _ in 1..33 {
+            let mut outer = CT_Tbl::new();
+            let mut row = CT_Row::new();
+            let mut cell = CT_Tc::new();
+            cell.content = vec![CellContent::Table(table)];
+            row.cells = vec![cell];
+            outer.rows = vec![row];
+            table = outer;
+        }
+        document.document.body.content = vec![BodyContent::Table(Box::new(table))];
+        let expected = Error::from(document.document.validate_resource_limits().unwrap_err());
+        let before_model = document.document.clone();
+        let before_parts = document.package.parts.clone();
+        let actual_source = match document.story_item_source(&location) {
+            Err(error) => error,
+            Ok(_) => panic!("current source construction must reject the over-budget model"),
+        };
+        assert_eq!(actual_source.to_string(), expected.to_string());
+        let actual = document
+            .measure_content(&location, Length::pt(468.0), RenderOptions::default())
+            .unwrap_err();
+        assert!(matches!(actual, Error::Oxml(_)));
+        assert_eq!(actual.to_string(), expected.to_string());
+        assert_eq!(&*document.document, &*before_model);
+        assert_eq!(document.package.parts, before_parts);
+        assert!(
+            document
+                .deterministic_layout_cache
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(current, &held))
+        );
+        assert_eq!(issue290_positioned_text(&held), held_runs);
+    }
+
     #[test]
     fn scoped_document_factory_footnotes_keep_actual_read_and_malformed_fallback() {
         for mode in 0..4 {

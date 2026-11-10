@@ -2460,6 +2460,22 @@ and child slots. Font/settings readers resolve actual namespace URIs, accept
 source aliases and distinguish absence from false. Removing a last face retains
 the explicit embed setting until its setter changes it.
 
+## Imported Word pair-permission settings
+
+Rendering reads compatibilityMode and enableOpenTypeFeatures only in the exact
+Microsoft Office Word compatibility URI. A missing mode has the legacy12
+context. Only canonical12,14 and15 tokens are admitted. A valid explicit true/1
+or false/0 switch overrides an admitted mode, with15 otherwise enabled and12/14
+disabled. Duplicate or uncertain relevant entries retain the old rendering
+route, even when another relevant entry is valid. Foreign URI lookalikes have
+no authority. These checks do not canonicalize imported settings XML, create
+settings, change checked setter/removal semantics or relax package admission.
+
+Script measurement retains the actual current story lookup, namespace closure,
+wrapped document reader and one-block/type checks before any input-owner loan.
+The loan describes current writer/model construction only. It adds no Source
+receipt, parser grammar, resource credit or package representation change.
+
 PowerPoint embeds an uncompressed EOT version0x00020001, flags0 envelope in a
 font part referenced by the presentation's qualified font list. Four face
 relationship slots retain schema order. Root embedTrueTypeFonts and

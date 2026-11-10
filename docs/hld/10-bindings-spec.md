@@ -3469,6 +3469,33 @@ locations return an error. The document bytes and normal, deterministic, and
 caller-font cache state remain unchanged. This is an additive pre-1.0 native
 Rust API. Python, WASM, and CLI gain no measurement surface.
 
+## Additive Rust Word shaping configuration
+
+FontManager exposes
+`set_optional_gpos_pair_kerning_permission(&mut self, Option<bool>) -> bool`
+and `optional_gpos_pair_kerning_permission(&self) -> Option<bool>`. Default None
+retains the old request. The setter reports exact change and only changed
+configuration clears shaped work. Physical font-source rebuilds keep this
+permission while resetting existing font identity and memo state.
+
+Engine exposes `set_word_open_type_pair_permission(&mut self, Option<bool>)`
+and hidden
+`take_if_compatible_with_word_pair_permission(&mut Option<Engine>, &LayoutInput, &[(String, String)], Option<bool>) -> Option<Engine>`.
+Old transfer methods request None and refuse a configured donor without taking
+it. Existing substantive `new_with_caller_fonts() -> Engine` and
+`measure_content(&mut self, &LayoutInput, &BodyContent, f64, Option<&str>) -> Result<(f64, Vec<Diagnostic>)>`
+are public hidden methods. There is no new LayoutInput member or public context
+object. Neutral and Presentation default shaping stays unchanged.
+
+Native configures each existing normal, deterministic, caller-font, tracked,
+measurement and transfer path from current exact settings. Public Native,
+Python, CLI and WASM signatures are unchanged. The existing checked measurement
+facade retains all source/type/error operations, then can pass the actual final
+input owner only through the finite current-source constructor proof. The
+hidden Engine method checks physical membership. An independent equal block
+uses the old route. Held results remain immutable and checked setting failures
+preserve bytes and cached state.
+
 Native Word callers author watermarks with `Document::set_text_watermark` and
 `Document::set_image_watermark`. Text uses fixed Word-like defaults of 468 by
 117 points, 315 degree rotation, `D9D9D9`, Calibri, and 50 percent opacity.

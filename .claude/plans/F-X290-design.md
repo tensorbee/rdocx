@@ -221,10 +221,10 @@ baseline rewrite is authorized by these drafts or carried failure registration.
 
 ## Implementation checklist
 
-- [ ] Close precise compatibility/GPOS facts and producer placement.
-- [ ] Separate superscript size/rise from threshold/advance mechanism.
+- [x] Close precise compatibility/GPOS facts and producer placement.
+- [x] Separate superscript size/rise from threshold/advance mechanism.
 - [ ] Explain saved label3 baseline and export bounds without tuning.
-- [ ] Adopt exact behavior and HLD list before any runtime patch.
+- [x] Adopt exact behavior and HLD list before any runtime patch.
 - [ ] Preserve old sources/failures and obtain affected final qualification.
 
 ## Open questions
@@ -678,3 +678,27 @@ Implementation owners: existing Native document.rs and layout engine.rs/convert.
 Additional HLD03/08/12 work covers constructor/source-to-final-input physical authority and cache context, finite script/mark/measurement/no-wrap behavior, and genuine local/final source/font/metric evidence. Preserve the already adopted full HLD03/04/08/10/12 worklist. No HLD14 status, dependency completion, font asset, new API/trait/generic/module/file, source budget, tolerance or baseline update is proposed.
 
 Conclusion: the broader proposal1 bridge/reflow gap has a specific finite no-new-public-surface route under this WHOLE-input singleton/no-other-story/no-obstacle contract. Source constructor and writer dataflow, checked current source identity and live input-element membership jointly establish authority. A failed positive premise or actual body/measurement disagreement remains a failure blocking qualification. It cannot be fixed by offsets, XML normalization, fallback-specific expectations or dropped acceptance.
+
+
+## Reviewed local source checkpoint, 2026-11-10
+
+This is a `sprint-final-acceptance` source checkpoint. The plan remains approved and the story remains in progress. The unchecked saved-label3 explanation and affected final qualification items above remain final acceptance debt. They are not satisfied by the local intended-rule controls. All original A1-A7 criteria, original failed measurements and their unchanged 0.5 pt limits remain operative.
+
+### Local implementation and evidence
+
+- [x] Implement the adopted P1-P7 finite pair-permission surfaces, complete conservative physical request gate and existing producer/transfer callers.
+- [x] Implement the adopted private equal-total body distribution, preserving actual integer total proof, floating height bits, retained keys and structural reflow.
+- [x] Implement the adopted singleton source/physical-owner bridge, checked halfpoint recipe and actual nominal-mark measurement authority with old/default fallbacks.
+- [x] Update exactly HLD03, HLD04, HLD08, HLD10 and HLD12 before scoped verification.
+- [x] Retain the successful existing-API predecessor build and four genuine semantic REDs, all earlier failed attempts, actual applicable 25 unique local PASS cases and final source guards.
+- [x] Obtain actual clean independent Source7 review and affected all-target check, formatting and strict all-target/all-feature Clippy for the changed crates.
+
+The final reviewed product/HLD source is the 11-path Source7 packet `/private/tmp/rdocx-s961-f290-production-preparation-7`, source manifest `847a371d9368c1f7f5202865530d25e992c14fb9714c620e74ac82072913e1d7`. Its six Rust owners and five HLD files remain byte identical at this metadata checkpoint. Local evidence is bound in the existing ignored progress and scoped verification receipt, not promoted to a new final artifact.
+
+The actual predecessor artifact `f0f38b385a8f9159500641711821c7b7b60577b3fbf84c4fb5f2ef6d790d36c4` built and listed successfully before all four intended semantic assertions failed with readiness markers. Later test-observer and fixture corrections preserve those original bodies and expectations. The local GREEN union is seven actual Source3 cases, six Source4 cases, ten Source5 cases and two fresh Source6 Native cases. The actual Source7 review independently joins all 25 names to their original child records and raw hashes. Its two control-flow-equivalent condition collapses do not relabel or rerun their artifacts. Source7 affected check, fmt and strict three-crate Clippy then passed with all guards true. Earlier build, carrier and lint failures remain retained as failed at their own cutoffs.
+
+### Final acceptance remains pending
+
+Original A1-A7 same-source Word, Native, Python and CLI observations, matching physical fonts, actual native coordinates and unchanged numerical thresholds remain pending against the integrated source. This includes the three legacy K1 failures and saved-line label3 edge, distinct modern controls, original superscript display and nominal-mark line extent, actual live/held/fresh edits, save/reopen and default/PPT isolation. No local control proves a Word law or repairs a native comparison by declaration.
+
+Final hash and pixel checks, precise key attribution before any reviewed baseline adoption, whole suites and all applicable corpus, schema, typing, WASM, documentation, packaging and risk riders remain at the final integrated union. The reviewed pair/body/singleton rules may intentionally change qualified Word rendering outputs. No baseline was changed, no unexplained delta is accepted, and the prior body-only exposure report does not automatically cover pair or script changes. No Done status, delivery ledger, provider completion, public release or dependency unblocking follows from this checkpoint.

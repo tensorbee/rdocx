@@ -99,6 +99,34 @@ eligibility, including effective inherited or direct outline9 suppression.
 An unavailable owner is an explicit refusal, not a fabricated suppression fact.
 No additional cascade, flag, counter or per-field source scan is introduced.
 
+## Word shaping permission and physical body context
+
+Native Word resolves document compatibility permission before each actual engine
+consumer or transfer. FontManager owns the exact optional pair permission and
+its shaped-work lifetime. Changing it clears shaping memo entries. The Word
+Engine clears retained and pending paragraph, table, furniture and restart work,
+context and result-local scratch before another read. Identical configuration is
+a no-op. Conditional transfer compares the actual donor permission before taking
+it, as well as the existing complete input, aliases and pending-work guards.
+There is no second policy field, capability cache, epoch or retained font proof.
+
+A private paragraph companion carries ordinary body metric permission into
+reflow. The current body traversal establishes role and horizontal section
+context. The shared producer proves the complete actual uniform-face paragraph
+and redistributes only ascent and descent when integer natural totals agree.
+Paragraph cache keys include this source role. Reflow repeats actual face and
+whole-paragraph checks after generic metric restoration and before band checks.
+Detached and unclassified consumers cannot infer body role from equal text.
+
+The finite singleton script route joins current Source affiliation with the
+known one-paragraph reader/writer constructor and the final layout-input owner.
+Native first performs the independent wrapped fragment reader and existing type
+checks. Only the checked sole direct source span, together with the unchanged
+plain constructor chain, permits borrowing the actual final input element.
+Engine requires physical element membership in that same input. Equal cloned
+blocks retain the independent route. No source read, revision projection or
+resource admission is replaced by this ownership proof.
+
 ## Owned publication and causal paths
 
 Checked Word body insertion shares native namespace replay policy across the four Rust `try_` methods and the existing Python insertion publishers. The guard runs before model, layout or owner revision changes. Its cached answer is invalidated before mutable model access that clears layout, and when the main source changes. A cold proof can clone and replay the body. This is not a constant-time claim.

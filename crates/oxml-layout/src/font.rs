@@ -717,6 +717,429 @@ struct LoadedFont {
     synthetic_italic: bool,
 }
 
+// Optional request admission. These borrowed table readers never alter font acceptance.
+fn optional_pair_u16(data: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_be_bytes(
+        data.get(at..at.checked_add(2)?)?.try_into().ok()?,
+    ))
+}
+
+fn optional_pair_u32(data: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_be_bytes(
+        data.get(at..at.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+
+fn optional_pair_child(data: &[u8], at: usize, minimum: usize) -> Option<&[u8]> {
+    let offset = usize::from(optional_pair_u16(data, at)?);
+    (offset >= minimum).then_some(())?;
+    data.get(offset..)
+}
+
+fn optional_pair_coverage(data: &[u8], glyphs: u16) -> Option<usize> {
+    let count = usize::from(optional_pair_u16(data, 2)?);
+    let mut previous = None;
+    match optional_pair_u16(data, 0)? {
+        1 => {
+            data.get(4..4usize.checked_add(count.checked_mul(2)?)?)?;
+            for index in 0..count {
+                let glyph = optional_pair_u16(data, 4 + index * 2)?;
+                if glyph >= glyphs || previous.is_some_and(|value| glyph <= value) {
+                    return None;
+                }
+                previous = Some(glyph);
+            }
+            Some(count)
+        }
+        2 => {
+            data.get(4..4usize.checked_add(count.checked_mul(6)?)?)?;
+            let mut covered = 0usize;
+            for index in 0..count {
+                let at = 4 + index * 6;
+                let start = optional_pair_u16(data, at)?;
+                let end = optional_pair_u16(data, at + 2)?;
+                if start > end
+                    || end >= glyphs
+                    || previous.is_some_and(|value| start <= value)
+                    || usize::from(optional_pair_u16(data, at + 4)?) != covered
+                {
+                    return None;
+                }
+                covered = covered.checked_add(usize::from(end - start) + 1)?;
+                previous = Some(end);
+            }
+            Some(covered)
+        }
+        _ => None,
+    }
+}
+
+fn optional_pair_classes(data: &[u8], glyphs: u16, classes: u16) -> Option<()> {
+    match optional_pair_u16(data, 0)? {
+        1 => {
+            let start = optional_pair_u16(data, 2)?;
+            let count = usize::from(optional_pair_u16(data, 4)?);
+            if usize::from(start).checked_add(count)? > usize::from(glyphs) {
+                return None;
+            }
+            data.get(6..6usize.checked_add(count.checked_mul(2)?)?)?;
+            for index in 0..count {
+                if optional_pair_u16(data, 6 + index * 2)? >= classes {
+                    return None;
+                }
+            }
+        }
+        2 => {
+            let count = usize::from(optional_pair_u16(data, 2)?);
+            data.get(4..4usize.checked_add(count.checked_mul(6)?)?)?;
+            let mut previous = None;
+            for index in 0..count {
+                let at = 4 + index * 6;
+                let start = optional_pair_u16(data, at)?;
+                let end = optional_pair_u16(data, at + 2)?;
+                if start > end
+                    || end >= glyphs
+                    || previous.is_some_and(|value| start <= value)
+                    || optional_pair_u16(data, at + 4)? >= classes
+                {
+                    return None;
+                }
+                previous = Some(end);
+            }
+        }
+        _ => return None,
+    }
+    Some(())
+}
+
+fn optional_pair_gdef(data: &[u8], glyphs: u16) -> Option<()> {
+    if optional_pair_u32(data, 0)? != 0x0001_0000 {
+        return None;
+    }
+    data.get(..12)?;
+    for (at, limit) in [(4, 5), (10, 256)] {
+        if optional_pair_u16(data, at)? != 0 {
+            optional_pair_classes(optional_pair_child(data, at, 12)?, glyphs, limit)?;
+        }
+    }
+    for (at, caret) in [(6, false), (8, true)] {
+        if optional_pair_u16(data, at)? == 0 {
+            continue;
+        }
+        let list = optional_pair_child(data, at, 12)?;
+        let count = usize::from(optional_pair_u16(list, 2)?);
+        let header = 4usize.checked_add(count.checked_mul(2)?)?;
+        list.get(..header)?;
+        if optional_pair_coverage(optional_pair_child(list, 0, header)?, glyphs)? != count {
+            return None;
+        }
+        for index in 0..count {
+            let record = optional_pair_child(list, 4 + index * 2, header)?;
+            let points = usize::from(optional_pair_u16(record, 0)?);
+            let end = 2usize.checked_add(points.checked_mul(2)?)?;
+            record.get(..end)?;
+            let mut previous = None;
+            for point in 0..points {
+                if caret {
+                    let value = optional_pair_child(record, 2 + point * 2, end)?;
+                    match optional_pair_u16(value, 0)? {
+                        1 | 2 => {
+                            optional_pair_u16(value, 2)?;
+                        }
+                        _ => return None,
+                    }
+                } else {
+                    let value = optional_pair_u16(record, 2 + point * 2)?;
+                    if previous.is_some_and(|old| value <= old) {
+                        return None;
+                    }
+                    previous = Some(value);
+                }
+            }
+        }
+    }
+    Some(())
+}
+
+fn optional_pair_position(data: &[u8], pair: bool, glyphs: u16) -> Option<()> {
+    if pair {
+        if optional_pair_u16(data, 0)? != 2
+            || optional_pair_u16(data, 4)? != 0x0004
+            || optional_pair_u16(data, 6)? != 0
+        {
+            return None;
+        }
+        let first = optional_pair_u16(data, 12)?;
+        let second = optional_pair_u16(data, 14)?;
+        if first == 0 || second == 0 {
+            return None;
+        }
+        let matrix_end = 16usize.checked_add(
+            usize::from(first)
+                .checked_mul(usize::from(second))?
+                .checked_mul(2)?,
+        )?;
+        // Every matrix cell is exactly one signed xAdvance. Bounds prove every value readable.
+        data.get(..matrix_end)?;
+        if optional_pair_coverage(optional_pair_child(data, 2, matrix_end)?, glyphs)? == 0 {
+            return None;
+        }
+        optional_pair_classes(optional_pair_child(data, 8, matrix_end)?, glyphs, first)?;
+        optional_pair_classes(optional_pair_child(data, 10, matrix_end)?, glyphs, second)?;
+    } else {
+        let format = optional_pair_u16(data, 0)?;
+        let values = optional_pair_u16(data, 4)?;
+        if values & !0x000f != 0 {
+            return None;
+        }
+        let width = usize::try_from(values.count_ones()).ok()?.checked_mul(2)?;
+        let (count, header) = match format {
+            1 => (1, 6usize),
+            2 => (usize::from(optional_pair_u16(data, 6)?), 8usize),
+            _ => return None,
+        };
+        let end = header.checked_add(count.checked_mul(width)?)?;
+        data.get(..end)?;
+        let coverage = optional_pair_coverage(optional_pair_child(data, 2, end)?, glyphs)?;
+        if coverage == 0 || (format == 2 && coverage != count) {
+            return None;
+        }
+    }
+    Some(())
+}
+
+fn optional_pair_language(data: &[u8], features: &[bool]) -> Option<bool> {
+    if optional_pair_u16(data, 0)? != 0 || optional_pair_u16(data, 2)? != u16::MAX {
+        return None;
+    }
+    let count = usize::from(optional_pair_u16(data, 4)?);
+    data.get(6..6usize.checked_add(count.checked_mul(2)?)?)?;
+    let mut selected_kern = false;
+    let mut previous = None;
+    for index in 0..count {
+        let feature = optional_pair_u16(data, 6 + index * 2)?;
+        if previous.is_some_and(|old| feature <= old) {
+            return None;
+        }
+        selected_kern |= *features.get(usize::from(feature))?;
+        previous = Some(feature);
+    }
+    Some(selected_kern)
+}
+
+fn optional_pair_layout(data: &[u8], positioning: bool, glyphs: u16) -> Option<bool> {
+    if optional_pair_u32(data, 0)? != 0x0001_0000 {
+        return None;
+    }
+    let scripts = optional_pair_child(data, 4, 10)?;
+    let features = optional_pair_child(data, 6, 10)?;
+    let lookups = optional_pair_child(data, 8, 10)?;
+    let lookup_count = usize::from(optional_pair_u16(lookups, 0)?);
+    let lookup_header = 2usize.checked_add(lookup_count.checked_mul(2)?)?;
+    lookups.get(..lookup_header)?;
+    let feature_count = usize::from(optional_pair_u16(features, 0)?);
+    let feature_header = 2usize.checked_add(feature_count.checked_mul(6)?)?;
+    features.get(..feature_header)?;
+    let mut references = vec![0u8; lookup_count];
+    let mut kern_features = Vec::with_capacity(feature_count);
+    let mut previous = None;
+    for index in 0..feature_count {
+        let at = 2 + index * 6;
+        let tag = optional_pair_u32(features, at)?;
+        if previous.is_some_and(|old| tag < old) {
+            return None;
+        }
+        previous = Some(tag);
+        let kern = tag == u32::from_be_bytes(*b"kern");
+        if !positioning && (kern || tag == u32::from_be_bytes(*b"vkrn")) {
+            return None;
+        }
+        let feature = optional_pair_child(features, at + 4, feature_header)?;
+        if optional_pair_u16(feature, 0)? != 0 {
+            return None;
+        }
+        let count = usize::from(optional_pair_u16(feature, 2)?);
+        feature.get(4..4usize.checked_add(count.checked_mul(2)?)?)?;
+        if kern && count == 0 {
+            return None;
+        }
+        for entry in 0..count {
+            let target = usize::from(optional_pair_u16(feature, 4 + entry * 2)?);
+            *references.get_mut(target)? |= if kern { 1 } else { 2 };
+        }
+        kern_features.push(kern);
+    }
+    let script_count = usize::from(optional_pair_u16(scripts, 0)?);
+    let script_header = 2usize.checked_add(script_count.checked_mul(6)?)?;
+    scripts.get(..script_header)?;
+    let mut latin_kern = false;
+    let mut previous = None;
+    for index in 0..script_count {
+        let at = 2 + index * 6;
+        let tag = optional_pair_u32(scripts, at)?;
+        if previous.is_some_and(|old| tag <= old) {
+            return None;
+        }
+        previous = Some(tag);
+        let script = optional_pair_child(scripts, at + 4, script_header)?;
+        let count = usize::from(optional_pair_u16(script, 2)?);
+        let header = 4usize.checked_add(count.checked_mul(6)?)?;
+        script.get(..header)?;
+        if optional_pair_u16(script, 0)? != 0 {
+            let selected =
+                optional_pair_language(optional_pair_child(script, 0, header)?, &kern_features)?;
+            if tag == u32::from_be_bytes(*b"latn") {
+                latin_kern = selected;
+            }
+        }
+        let mut previous_language = None;
+        for language in 0..count {
+            let at = 4 + language * 6;
+            let tag = optional_pair_u32(script, at)?;
+            if previous_language.is_some_and(|old| tag <= old) {
+                return None;
+            }
+            previous_language = Some(tag);
+            optional_pair_language(optional_pair_child(script, at + 4, header)?, &kern_features)?;
+        }
+    }
+    for (index, reference) in references.into_iter().enumerate() {
+        let lookup = optional_pair_child(lookups, 2 + index * 2, lookup_header)?;
+        let kind = optional_pair_u16(lookup, 0)?;
+        let flags = optional_pair_u16(lookup, 2)?;
+        let count = usize::from(optional_pair_u16(lookup, 4)?);
+        let header = 6usize.checked_add(count.checked_mul(2)?)?;
+        lookup.get(..header)?;
+        if count == 0 || flags & 0x00f0 != 0 || (positioning && flags != 0) || reference == 3 {
+            return None;
+        }
+        for subtable in 0..count {
+            let data = optional_pair_child(lookup, 6 + subtable * 2, header)?;
+            if positioning {
+                if reference == 1 {
+                    let pair = match kind {
+                        2 => data,
+                        9 if optional_pair_u16(data, 0)? == 1
+                            && optional_pair_u16(data, 2)? == 2 =>
+                        {
+                            let offset = usize::try_from(optional_pair_u32(data, 4)?).ok()?;
+                            (offset >= 8).then_some(())?;
+                            data.get(offset..)?
+                        }
+                        _ => return None,
+                    };
+                    optional_pair_position(pair, true, glyphs)?;
+                } else {
+                    if kind != 1 {
+                        return None;
+                    }
+                    optional_pair_position(data, false, glyphs)?;
+                }
+            }
+        }
+    }
+    Some(!positioning || latin_kern)
+}
+
+fn optional_gpos_pair_request_is_supported(
+    font: &LoadedFont,
+    text: &str,
+    buffer: &harfrust::UnicodeBuffer,
+) -> bool {
+    if text.is_empty()
+        || !text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphabetic() || byte == b' ')
+        || !text.bytes().any(|byte| byte.is_ascii_alphabetic())
+        || buffer.direction() != harfrust::Direction::LeftToRight
+        || buffer.script() != harfrust::script::LATIN
+        || buffer.language().is_some()
+        || !font.variations.is_empty()
+        || font.synthetic_bold
+        || font.synthetic_italic
+    {
+        return false;
+    }
+    let Some(face) = ttf_parser::Face::parse(&font.data, font.face_index).ok() else {
+        return false;
+    };
+    let raw = face.raw_face();
+    let mut previous = None;
+    let mut ranges = Vec::with_capacity(usize::from(raw.table_records.len()));
+    for index in 0..raw.table_records.len() {
+        let Some(record) = raw.table_records.get(index) else {
+            return false;
+        };
+        if previous.is_some_and(|tag| record.tag <= tag) {
+            return false;
+        }
+        previous = Some(record.tag);
+        if [
+            b"kern", b"kerx", b"morx", b"mort", b"trak", b"fvar", b"gvar", b"avar", b"HVAR",
+            b"VVAR", b"MVAR", b"STAT", b"CFF2",
+        ]
+        .iter()
+        .any(|tag| record.tag == ttf_parser::Tag::from_bytes(tag))
+        {
+            return false;
+        }
+        let (Ok(start), Ok(length)) = (
+            usize::try_from(record.offset),
+            usize::try_from(record.length),
+        ) else {
+            return false;
+        };
+        let Some(end) = start.checked_add(length) else {
+            return false;
+        };
+        if raw.data.get(start..end).is_none() {
+            return false;
+        }
+        if length != 0 {
+            ranges.push(start..end);
+        }
+    }
+    ranges.sort_unstable_by_key(|range| range.start);
+    if ranges.windows(2).any(|pair| pair[0].end > pair[1].start) {
+        return false;
+    }
+    let glyphs = face.number_of_glyphs();
+    if let Some(gdef) = raw.table(ttf_parser::Tag::from_bytes(b"GDEF"))
+        && optional_pair_gdef(gdef, glyphs).is_none()
+    {
+        return false;
+    }
+    let Some(gpos) = raw.table(ttf_parser::Tag::from_bytes(b"GPOS")) else {
+        return false;
+    };
+    if optional_pair_layout(gpos, true, glyphs) != Some(true) {
+        return false;
+    }
+    if let Some(gsub) = raw.table(ttf_parser::Tag::from_bytes(b"GSUB")) {
+        if optional_pair_layout(gsub, false, glyphs) != Some(true) {
+            return false;
+        }
+        let Some(layout) = face.tables().gsub else {
+            return false;
+        };
+        for index in 0..layout.lookups.len() {
+            let Some(lookup) = layout.lookups.get(index) else {
+                return false;
+            };
+            for subtable in 0..lookup.subtables.len() {
+                if lookup
+                    .subtables
+                    .get::<ttf_parser::gsub::SubstitutionSubtable<'_>>(subtable)
+                    .is_none()
+                {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
 /// Preserve defaults unless a style was explicitly requested. Keep restricted
 /// instances distinct from synthesis rather than claiming an unavailable style.
 fn face_style_adjustment(
@@ -903,6 +1326,8 @@ pub struct FontManager {
     explicit_alias_map: HashMap<String, String>,
     /// Bounded exact-key shaping results.
     shaping_memo: Mutex<ShapingMemo>,
+    /// Explicit request-local optional GPOS pair permission, fixed between memo clears.
+    optional_gpos_pair_kerning_permission: Option<bool>,
     /// Exact resolution events for one cache-candidate paragraph.
     paragraph_font_trace: Option<ParagraphFontTrace>,
     /// Distinct current-layout fonts in first-resolution order.
@@ -1008,6 +1433,26 @@ impl Default for FontManager {
 }
 
 impl FontManager {
+    /// Configure optional GPOS pair kerning for explicit nominal kerning requests.
+    /// Unconfigured and permitted requests retain the existing shaping policy.
+    pub fn set_optional_gpos_pair_kerning_permission(&mut self, permission: Option<bool>) -> bool {
+        if self.optional_gpos_pair_kerning_permission == permission {
+            return false;
+        }
+        self.optional_gpos_pair_kerning_permission = permission;
+        self.shaping_memo.clear_poison();
+        self.shaping_memo
+            .get_mut()
+            .expect("shaping cache poison was cleared")
+            .clear();
+        true
+    }
+
+    /// Return the exact permission associated with this manager's shaping work.
+    pub fn optional_gpos_pair_kerning_permission(&self) -> Option<bool> {
+        self.optional_gpos_pair_kerning_permission
+    }
+
     fn from_base_database(db: fontdb::Database) -> Self {
         Self {
             base_db: db.clone(),
@@ -1028,6 +1473,7 @@ impl FontManager {
             explicit_aliases: Vec::new(),
             explicit_alias_map: HashMap::new(),
             shaping_memo: Mutex::new(ShapingMemo::new()),
+            optional_gpos_pair_kerning_permission: None,
             paragraph_font_trace: None,
             layout_fonts: Vec::new(),
             layout_font_diagnostics: Vec::new(),
@@ -3381,6 +3827,14 @@ impl FontManager {
         let mut buffer = harfrust::UnicodeBuffer::new();
         buffer.push_str(text);
         buffer.guess_segment_properties();
+        let kerning = match (kerning, self.optional_gpos_pair_kerning_permission) {
+            (Some(true), Some(false))
+                if optional_gpos_pair_request_is_supported(font, text, &buffer) =>
+            {
+                Some(false)
+            }
+            _ => kerning,
+        };
         let feature = kerning.map(|enabled| {
             harfrust::Feature::new(harfrust::Tag::new(b"kern"), u32::from(enabled), ..)
         });
@@ -3470,6 +3924,14 @@ impl FontManager {
         if let Some(language) = language.and_then(harfrust::Language::new) {
             buffer.set_language(language);
         }
+        let kerning = match (kerning, self.optional_gpos_pair_kerning_permission) {
+            (Some(true), Some(false))
+                if optional_gpos_pair_request_is_supported(font, text, &buffer) =>
+            {
+                Some(false)
+            }
+            _ => kerning,
+        };
         let mut features = Vec::with_capacity(2);
         if small_caps {
             features.push(harfrust::Feature::new(harfrust::Tag::new(b"smcp"), 1, ..));
@@ -5331,6 +5793,289 @@ for feature in ['smcp=0','smcp=1']:
 
         std::fs::remove_file(first_path).expect("remove first temporary font");
         std::fs::remove_file(second_path).expect("remove second temporary font");
+    }
+
+    #[test]
+    fn issue290_pair_permission_is_exact_and_invalidates_only_changed_work() {
+        let mut manager = FontManager::new_deterministic().unwrap();
+        assert_eq!(manager.optional_gpos_pair_kerning_permission(), None);
+        let font = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        let enabled = manager
+            .shape_text_with_kerning(font, "AVATAR To", 11.0, true)
+            .unwrap();
+        let disabled = manager
+            .shape_text_with_kerning(font, "AVATAR To", 11.0, false)
+            .unwrap();
+        assert_ne!(enabled.advances, disabled.advances);
+        let before = manager.shaping_memo_counts();
+        assert!(!manager.set_optional_gpos_pair_kerning_permission(None));
+        assert_eq!(manager.shaping_memo_counts(), before);
+        assert!(manager.set_optional_gpos_pair_kerning_permission(Some(false)));
+        assert_eq!(manager.shaping_memo_counts(), (0, 0, 0, 0));
+        assert_eq!(
+            manager
+                .shape_text_with_kerning(font, "AVATAR To", 11.0, true)
+                .unwrap()
+                .advances,
+            disabled.advances
+        );
+        let count = manager.shaping_memo_counts();
+        assert!(!manager.set_optional_gpos_pair_kerning_permission(Some(false)));
+        assert_eq!(manager.shaping_memo_counts(), count);
+        assert!(manager.set_optional_gpos_pair_kerning_permission(Some(true)));
+        assert_eq!(
+            manager
+                .shape_text_with_kerning(font, "AVATAR To", 11.0, true)
+                .unwrap()
+                .advances,
+            enabled.advances
+        );
+        assert!(manager.set_optional_gpos_pair_kerning_permission(Some(false)));
+        manager.load_additional_fonts(&[FontFile {
+            family: "Carlito".into(),
+            data: include_bytes!("../fonts/Carlito-Regular.ttf").to_vec(),
+        }]);
+        assert_eq!(manager.optional_gpos_pair_kerning_permission(), Some(false));
+        assert_eq!(manager.shaping_memo_counts(), (0, 0, 0, 0));
+        let replacement = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        assert_eq!(
+            manager
+                .shape_text_with_kerning(replacement, "AVATAR To", 11.0, true)
+                .unwrap()
+                .advances,
+            disabled.advances
+        );
+    }
+
+    #[test]
+    fn issue290_pair_gate_binds_actual_text_and_segment_properties() {
+        let mut manager = FontManager::new_deterministic().unwrap();
+        let id = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        let font = manager.get_font(id).unwrap();
+        for (text, expected) in [
+            ("AVATAR To", true),
+            ("A", true),
+            (" A ", true),
+            ("", false),
+            ("   ", false),
+            ("AVATAR\tTo", false),
+            ("AVATAR Τo", false),
+            ("AVATAR To!", false),
+            ("ÁVATAR To", false),
+        ] {
+            let mut buffer = harfrust::UnicodeBuffer::new();
+            buffer.push_str(text);
+            buffer.guess_segment_properties();
+            assert_eq!(
+                optional_gpos_pair_request_is_supported(font, text, &buffer),
+                expected,
+                "{text:?}"
+            );
+        }
+        let mut initialized = Vec::new();
+        for text in ["AVATAR To", "AVATAR Τo"] {
+            let mut buffer = harfrust::UnicodeBuffer::new();
+            buffer.push_str(text);
+            buffer.guess_segment_properties();
+            assert_eq!(text.chars().count(), 9);
+            assert_eq!(buffer.script(), harfrust::script::LATIN);
+            assert_eq!(buffer.direction(), harfrust::Direction::LeftToRight);
+            assert!(buffer.language().is_none());
+            initialized.push(optional_gpos_pair_request_is_supported(font, text, &buffer));
+        }
+        assert_eq!(initialized, [true, false]);
+        for override_kind in 0..3 {
+            let mut buffer = harfrust::UnicodeBuffer::new();
+            buffer.push_str("AVATAR To");
+            buffer.guess_segment_properties();
+            match override_kind {
+                0 => buffer.set_direction(harfrust::Direction::RightToLeft),
+                1 => buffer.set_script(harfrust::script::GREEK),
+                _ => buffer.set_language("en".parse().unwrap()),
+            }
+            assert!(!optional_gpos_pair_request_is_supported(
+                font,
+                "AVATAR To",
+                &buffer
+            ));
+        }
+        let greek = manager
+            .shape_text_with_kerning(id, "AVATAR Τo", 11.0, true)
+            .unwrap();
+        manager.set_optional_gpos_pair_kerning_permission(Some(false));
+        assert_eq!(
+            manager
+                .shape_text_with_kerning(id, "AVATAR Τo", 11.0, true)
+                .unwrap()
+                .advances,
+            greek.advances
+        );
+        assert_eq!(
+            manager.shape_text(id, "AVATAR To", 11.0).unwrap().advances,
+            {
+                manager.set_optional_gpos_pair_kerning_permission(None);
+                manager.shape_text(id, "AVATAR To", 11.0).unwrap().advances
+            }
+        );
+    }
+
+    // Real borrowed reader input with a complete Latin default kern feature,
+    // one exclusive PairPos2, one class per side and a readable matrix cell.
+    fn issue290_pair_layout(shared: bool) -> Vec<u8> {
+        let mut scripts = vec![
+            0, 1, b'l', b'a', b't', b'n', 0, 8, 0, 4, 0, 0, 0, 0, 255, 255, 0, 1, 0, 0,
+        ];
+        let mut features = if shared {
+            vec![
+                0, 2, b'k', b'e', b'r', b'n', 0, 14, b'x', b'x', b'x', b'x', 0, 20,
+            ]
+        } else {
+            vec![0, 1, b'k', b'e', b'r', b'n', 0, 8]
+        };
+        features.extend([0, 0, 0, 1, 0, 0]);
+        if shared {
+            features.extend([0, 0, 0, 1, 0, 0]);
+        }
+        let lookups = [
+            0, 1, 0, 4, 0, 2, 0, 0, 0, 1, 0, 8, 0, 2, 0, 18, 0, 4, 0, 0, 0, 24, 0, 24, 0, 1, 0, 1,
+            255, 246, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0,
+        ];
+        let feature_at = 10 + scripts.len();
+        let lookup_at = feature_at + features.len();
+        let mut data = vec![0, 1, 0, 0, 0, 10];
+        data.extend((feature_at as u16).to_be_bytes());
+        data.extend((lookup_at as u16).to_be_bytes());
+        data.append(&mut scripts);
+        data.extend(features);
+        data.extend(lookups);
+        data
+    }
+
+    #[test]
+    fn issue290_pair_metadata_rejects_incomplete_or_nonexclusive_programs() {
+        let valid = issue290_pair_layout(false);
+        assert_eq!(optional_pair_layout(&valid, true, 3), Some(true));
+        assert_eq!(
+            optional_pair_layout(&issue290_pair_layout(true), true, 3),
+            None
+        );
+        let lookup = usize::from(optional_pair_u16(&valid, 8).unwrap());
+        let pair = lookup + 12;
+        for (at, value) in [
+            (0, 2),
+            (22, 1),
+            (24, 0),         // version, LookupOrder, required feature
+            (lookup + 6, 1), // lookup flags
+            (pair, 1),
+            (pair + 4, 0x44),
+            (pair + 6, 4), // format, device, value2
+            (pair + 12, 0),
+            (pair + 16, 255), // zero classes, still valid signed matrix differs
+            (pair + 20, 99),
+            (pair + 30, 1),
+        ] {
+            // glyph and class bounds
+            let mut changed = valid.clone();
+            changed[at..at + 2].copy_from_slice(&(value as u16).to_be_bytes());
+            if at == pair + 16 {
+                assert_eq!(optional_pair_layout(&changed, true, 3), Some(true));
+            } else {
+                assert_eq!(optional_pair_layout(&changed, true, 3), None, "offset {at}");
+            }
+        }
+        let mut extension = valid.clone();
+        extension[lookup + 4..lookup + 6].copy_from_slice(&9u16.to_be_bytes());
+        extension.splice(pair..pair, [0, 1, 0, 2, 0, 0, 0, 8]);
+        assert_eq!(optional_pair_layout(&extension, true, 3), Some(true));
+        extension[pair + 2..pair + 4].copy_from_slice(&9u16.to_be_bytes());
+        assert_eq!(
+            optional_pair_layout(&extension, true, 3),
+            None,
+            "extensions cannot chain"
+        );
+        for end in [0, 9, lookup, pair + 17, valid.len() - 1] {
+            assert_eq!(optional_pair_layout(&valid[..end], true, 3), None);
+        }
+        assert_eq!(
+            optional_pair_layout(&valid, false, 3),
+            None,
+            "GSUB kern is never optional positioning authority"
+        );
+        for bytes in [vec![0, 1, 0, 0], vec![0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]] {
+            assert_eq!(optional_pair_gdef(&bytes, 3), None);
+        }
+    }
+
+    #[test]
+    fn issue290_both_real_shapers_preserve_other_features_and_unknown_faces() {
+        let mut manager = FontManager::new_deterministic().unwrap();
+        let font = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        let properties = (TextScript::Latin, None, TextDirection::LeftToRight);
+        for small_caps in [false, true] {
+            let enabled = manager
+                .shape_explicit_with_small_caps(
+                    font,
+                    "Avatar To",
+                    11.0,
+                    properties,
+                    small_caps,
+                    Some(true),
+                )
+                .unwrap();
+            let disabled = manager
+                .shape_explicit_with_small_caps(
+                    font,
+                    "Avatar To",
+                    11.0,
+                    properties,
+                    small_caps,
+                    Some(false),
+                )
+                .unwrap();
+            assert_ne!(enabled.x_advances, disabled.x_advances);
+            manager.set_optional_gpos_pair_kerning_permission(Some(false));
+            let actual = manager
+                .shape_explicit_with_small_caps(
+                    font,
+                    "Avatar To",
+                    11.0,
+                    properties,
+                    small_caps,
+                    Some(true),
+                )
+                .unwrap();
+            assert_eq!(actual.glyph_ids, disabled.glyph_ids);
+            assert_eq!(actual.x_advances, disabled.x_advances);
+            assert_eq!(actual.y_advances, disabled.y_advances);
+            assert_eq!(actual.x_offsets, disabled.x_offsets);
+            assert_eq!(actual.y_offsets, disabled.y_offsets);
+            assert_eq!(actual.clusters, disabled.clusters);
+            manager.set_optional_gpos_pair_kerning_permission(None);
+        }
+        let old = manager
+            .resolve_font(Some("Liberation Sans"), false, false)
+            .unwrap();
+        let face = ttf_parser::Face::parse(&manager.get_font(old).unwrap().data, 0).unwrap();
+        assert!(
+            face.raw_face()
+                .table(ttf_parser::Tag::from_bytes(b"kern"))
+                .is_some()
+        );
+        let on = manager
+            .shape_text_with_kerning(old, "AVATAR To", 11.0, true)
+            .unwrap();
+        let off = manager
+            .shape_text_with_kerning(old, "AVATAR To", 11.0, false)
+            .unwrap();
+        assert_ne!(on.advances, off.advances);
+        manager.set_optional_gpos_pair_kerning_permission(Some(false));
+        assert_eq!(
+            manager
+                .shape_text_with_kerning(old, "AVATAR To", 11.0, true)
+                .unwrap()
+                .advances,
+            on.advances
+        );
     }
 
     #[test]

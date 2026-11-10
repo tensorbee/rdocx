@@ -3048,6 +3048,32 @@ Writer's nonzero Boolean policy. It qualifies the shared enabled domain only.
 Absent, zero, above-size and inherited Word kerning retain separate K1controls
 and actual native Word qualification.
 
+## Finite Word compatibility metric qualification
+
+Separate existing-API semantic regressions from additive API tests. Successful
+actual setup and production execution precede each intended predecessor
+assertion. A failed compile or missing symbol is not semantic RED. Preserve the
+original legacy, mode15, superscript and Word-saved line-edge measurements and
+their exact sources, physical fonts, modes and tools. Local invariants do not
+supply the pending native0.5pt or final integrated public/oracle gates.
+
+The physical gate needs a positive actual Carlito request and the equal-length
+Latin-selected mixed Greek-Tau negative, plus complete metadata bounds,
+required/shared/GSUB-kern/device/version and unknown-route controls. Exercise
+both real shaping owners, nominal off/absent requests, changed/no-op permission,
+font-source reset, conditional transfer and held/fresh/reopened consumers.
+
+Body controls compare integer totals and complete actual paragraph eligibility,
+unchanged line-height bits and glyphs, mixed-line fallback and real reflow.
+Singleton controls inspect actual recommendation quotients, nominal mark extent,
+multiline/different-size and quotient-boundary sensitivity, actual input-owner
+versus equal clone measurement, whole-input exclusions and saved/reopened XML.
+No family/label special case, fixed anchor, normalization or relaxed tolerance
+can satisfy a failure. Deterministic hash/pixel changes require their exact
+reviewed source/face/domain causes and labelled behavior adoption. Native,
+public, schema, Source/resource, typing, package, WASM, memory and performance
+riders remain the final integrated union's obligations.
+
 The bidirectional page also carries an RTL paragraph base, explicit RTL and LTR
 runs, logical start and end indents, and start justification. Unlike the
 five-document trend, these five pages have a hard raw luminance SSIM gate of at

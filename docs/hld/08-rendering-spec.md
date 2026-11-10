@@ -625,8 +625,8 @@ and coverage segmentation, clusters, offsets, and line fitting. Exact Word line
 spacing places rich text on the Word baseline at 0.8 of the largest run em for
 the line.
 
-Every other Word line, on the rich and the Latin-only path alike, is measured
-the way Word measures it. Each run takes the metrics Windows reports for its
+By default, other Word lines on the rich and Latin-only paths use the
+existing Word metric policy. Each run takes the metrics Windows reports for its
 font: the OS/2 `usWinAscent` and `usWinDescent`, plus the external leading, the
 part of the `hhea` line gap the Windows extent does not already cover, which
 Word puts above the ascent. A face that sets `USE_TYPO_METRICS` is measured on
@@ -977,6 +977,60 @@ context through legacy Unicode shaping chunks, wrapping and automatic hyphenatio
 Atomic list labels retain whole-marker shaping and grouping. Structural field markers
 retain their synthetic zero-advance glyphs. Neutral and PowerPoint shaping defaults
 remain separate from the Word producer.
+
+## Finite Word compatibility shaping and body metrics
+
+Document permission is independent of the nominal kern threshold. A false
+permission suppresses an explicit true request only for the actual initialized
+Latin/LTR/no-language buffer containing ASCII letters and spaces with a letter,
+and the actual selected static physical face. Complete checked GPOS/GSUB1.0 and
+supported GDEF1.0 metadata must show an exclusive ordinary Latin kern feature,
+noncontextual PairPos2 xAdvance-only positioning, directly or through one
+Extension9, and only supported unrelated SinglePos programs. Every script,
+language, feature, lookup reference and required-feature sentinel is checked.
+GSUB kern/vkrn, shared lookup programs, devices, unsupported versions, failed
+lazy children, AAT/raw kern and variable domains retain the old request.
+Unrelated substitutions remain the backend's work. Both real shaping owners
+use the exact text they pushed. Unknown metadata adds no new error.
+
+An ordinary horizontal main-body paragraph can redistribute its line extent
+from the existing Word tuple to raw physical hhea ascent plus nonnegative gap,
+and positive descent, only when checked integer natural totals are exactly
+equal. Every line must contain visible text in one actual FontId and positive
+size across the entire paragraph. Script/position on runs or the resolved mark, mixed fonts or sizes,
+objects, fields, notes, links, annotations,
+anchors, frames, exact spacing, borders, content offset and active grids decline.
+The actual static non-CJK, non-typographic face must have supported complete
+head/hhea/OS2 metadata. All guards precede writes. Line height bits, line gap,
+items, glyphs and widths remain unchanged. The public Word metric method keeps
+its existing semantics. Actual body reflow repeats the same full proof.
+
+A narrower singleton script domain requires the whole main input to contain one
+real direct no-pPr paragraph, one ordinary run and one ASCII-letter/space Text,
+with no other body, raw, control, revision, related-story, note, drawing, grid or
+background source. Geometry-only horizontal final sections and finite resolved
+ordinary spacing are admitted. Exhaustive finite run/mark property prototypes
+allow only font slots/themes, sizes, nominal kern and the script declaration.
+The run has effective superscript and a positive explicit nominal halfpoint
+size. Its independently resolved unscripted mark has the same nominal size.
+
+For the actual static selected face, positive bounded OS2 superscript YSize and
+YOffset with zero XOffset yield checked integer halfpoints by floor of nominal
+halfpoints times recommendation divided by units-per-em. Both quotients must be
+positive and smaller than nominal. This is an intended finite engineering rule,
+not a universal Word law. Early fallback shaping and font errors stay in order.
+Only a complete late proof changes display size, rise and actual glyph metrics
+before the mandatory final shaper. Missing optional evidence leaves old values.
+The common line takes the actual nominal mark ascent plus gap and descent, with
+Single natural height or the existing Multiple arithmetic association. There is
+no fixed baseline, fitted offset, grid quantization, font substitution or XML
+size rewrite. Positive wrapping is outside this whole-input domain.
+
+Full body and actual-owner measurement use the same predicate and substantive
+producer. Whole-input role is checked before cache lookup. Added owners or
+obstacles remove permission, while detached value-equal clones stay old. A
+failed positive ownership premise or body/measurement discrepancy blocks
+qualification rather than becoming a successful fallback-specific comparison.
 
 Native parity remains unqualified for three measured legacy compatibility
 kerning/superscript cases, with maximum difference4.946208pt, and one exact

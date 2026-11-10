@@ -5142,6 +5142,13 @@ fn reflow_around_wraps(
             fm,
             reflow.paragraph_mark,
         );
+        if word_paint.is_some_and(|paint| paint.allow_equal_total_body_distribution)
+            && reflow.grid_line_pitch_pt.is_none()
+            && para.borders.is_none()
+            && para.content_offset_top == 0.0
+        {
+            crate::convert::redistribute_body_lines(&mut reflowed, fm);
+        }
         if policy == WrapReflowPolicy::Furniture {
             let actual = line_reservations(para, &reflowed, wraps, top, top_band, geometry, policy);
             // Positive final-band validation: exactly these reservations were
@@ -8468,6 +8475,80 @@ fn distribute_justify_advances(text: &str, advances: &[f64], extra_per_gap: f64)
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn issue290_reflow_rechecks_body_distribution_without_changing_line_pitch() {
+        let input = fx233_input(&format!(
+            r#"<w:p><w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Carlito" w:hAnsi="Carlito"/><w:sz w:val="22"/></w:rPr><w:t>{}</w:t></w:r></w:p>"#,
+            "ordinary flow words ".repeat(30)
+        ));
+        let rdocx_oxml::document::BodyContent::Paragraph(source) = &input.document.body.content[0]
+        else {
+            unreachable!()
+        };
+        let mut fm = FontManager::new_deterministic().unwrap();
+        let paragraph = crate::engine::layout_paragraph(
+            source,
+            468.0,
+            &input.styles,
+            &input,
+            &MediaRegistry::new(&input.images),
+            &mut fm,
+            &mut crate::style_resolver::NumberingState::new(),
+            &mut Vec::new(),
+        )
+        .unwrap();
+        let geometry = PageGeometry::default();
+        let wrap = PlacedWrap {
+            rect: Rect {
+                x: geometry.margin_left,
+                y: geometry.margin_top,
+                width: 120.0,
+                height: 100.0,
+            },
+            wrap: WrapType::Square,
+            dist_top: 0.0,
+            dist_bottom: 0.0,
+            dist_left: 0.0,
+            dist_right: 0.0,
+        };
+        let paint = WordParagraphPaint {
+            allow_equal_total_body_distribution: true,
+            ..Default::default()
+        };
+        let reflow = |facts: &WordParagraphPaint| {
+            reflow_around_wraps(
+                &paragraph,
+                (TextDirection::Auto, Some(facts)),
+                std::slice::from_ref(&wrap),
+                0.0,
+                &geometry,
+                &fm,
+                WrapReflowPolicy::Body,
+            )
+            .unwrap()
+            .unwrap()
+            .paragraph
+        };
+        let unchanged = reflow(&WordParagraphPaint::default());
+        let redistributed = reflow(&paint);
+        assert!(redistributed.lines.len() > paragraph.lines.len());
+        assert_eq!(unchanged.lines.len(), redistributed.lines.len());
+        let mut expected = unchanged.lines.clone();
+        assert!(crate::convert::redistribute_body_lines(&mut expected, &fm));
+        for ((actual, old), expected) in redistributed
+            .lines
+            .iter()
+            .zip(&unchanged.lines)
+            .zip(&expected)
+        {
+            assert_eq!(actual.height.to_bits(), old.height.to_bits());
+            assert_eq!(actual.width.to_bits(), old.width.to_bits());
+            assert_eq!(actual.ascent, expected.ascent);
+            assert_eq!(actual.descent, expected.descent);
+            assert_ne!(actual.ascent, old.ascent);
+        }
+    }
+
     use super::*;
     use crate::block::{ParagraphBlock, ParagraphSemantics};
     use oxml_layout::{LayoutLine, Underline};
