@@ -4,7 +4,7 @@
 
 Zero defects, zero smells and zero nitpicks in the affected Source4 case07 repair and its source applicability. The three Text-only assumptions are corrected together without changing production or weakening the intended positive and negative assertions. This is source review, not a passing successor result.
 
-Author: scope_successor_design_review. This reviewer did not implement the repair. Root granted the sole canonical write lease for this report. No code, test, plan, fixture, scratch, controller, formatting, compiler, product import, runtime, Word or font-tool action was performed by this reviewer. Root's separate controller/admission review is not repeated.
+Implementation author: scope_successor_design_review. Independent reviewer: cell_picture_review. This reviewer did not implement the repair. Root granted the sole canonical write lease for this report. No code, test, plan, fixture, scratch, controller, formatting, compiler, product import, runtime, Word or font-tool action was performed by this reviewer. Root's separate controller/admission review is not repeated.
 
 ## Authentication and applicability
 
