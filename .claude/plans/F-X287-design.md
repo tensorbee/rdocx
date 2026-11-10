@@ -597,3 +597,34 @@ The root-only helper parses the same actual left/right source trees in the state
 Keep every existing root discriminator and the corrected actual r-binding setup. Add direct predicate challenges for expression and multiple-colon components, bound/unbound, Unicode/entity values, local-shadowing and genuinely unused prefix cases. Preserve effective implicit/explicit xml and absent/empty default positives. Exact endpoint bytes and unrelated namespace facts stay fixed. The affected runtime union is the extended root lib case plus the existing public root unrelated compare/append integration case, with a fresh two-artifact producer. Reuse the other42 actual outcomes only after exact source/branch/caller applicability. Refresh earned checks/strict lint, preserve every receipt and perform an independent affected implementation review. No full44 retry is implied.
 
 HLD03/12 describe this precise root proof within the existing five-file impact list. Original45A/14G, Q28, legacy boundaries, two-family Word-save qualification, SDK2019/2021, current installed public artifacts, typing/packages/WASM/hash and final sprint union remain unchanged and pending where not actually qualified. The current owned worker must acknowledge/copy this amended contract before source edits. Existing claim/Base history stays fixed. This amendment grants only that separate implementation phase, not a runtime pass, public handoff or Done transition.
+
+## No-op observation and CLI publication stages, technical clarification
+
+The Read/list/no-op consumer row retains exact source members and actual IDs
+for its named story_revisions, Python revisions and CLI listing queries. A
+zero-selected resolver must preserve its immediate opened receiver, note
+markers and source file. This does not replace the separate existing CLI row:
+a successful count, including zero, follows ordinary save/publication.
+
+For the closed five-member pending-orphan fixture, compare that CLI output
+against an independent no-action Native open and to_bytes_for_path publication
+of the SAME raw input for the SAME output target, prepared before invoking the
+CLI resolver. Keep the actual CLI input unchanged. Guard every original raw
+non-metadata part against that baseline, including exact main and note bytes.
+Compare complete output and baseline part inventories/bytes, content types,
+root relationships and every part relationship through existing observers.
+No revision method may construct the baseline. An arbitrary ignored-member
+list, rewritten actual output or serialization shim is not an oracle.
+
+This reconciles existing observation stages rather than granting a preservation
+exception. Missing default styles are materialized by the unchanged pre-F287
+ordinary serializer, with its override and relationship. The independent
+baseline must account for that exact existing path, not waive further changes.
+Any original raw-part mutation or output delta from the independent complete
+publication baseline remains a failure. Read/list source retention and all
+original45A/14G requirements remain. The failed raw-stage comparison, two
+zero-resolution diagnostic outputs and their limits stay recorded separately.
+No product behavior, API, dependency, resource budget, legacy inference,
+customer hold or final qualification changes. The separate classifier report
+is .claude/reviews/F-X287-cli-noop-classification-pass-1.md. Actual source proof
+and diagnostic facts are not a passing local CLI case.
