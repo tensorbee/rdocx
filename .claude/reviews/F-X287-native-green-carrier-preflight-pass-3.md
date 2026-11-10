@@ -1,0 +1,12 @@
+# F-X287 Native candidate carrier preflight, pass3
+
+**Reviewer**: Codex Root, independent of carrier and implementation author.
+**Verdict**: 0 affected carrier/admission defects, 0 smells, 0 nitpicks. No semantic result is supplied.
+
+Root read the complete v3 controller delta, operative input changes, report and sole fixture patch. All frozen members,240 worker pins,12 fixed external pins and tool/config identities matched. The239 unaffected files are byte-identical to v2. The exact sole Native integration-carrier change iterates the identical32 SHA256 digest bytes and formats each as lowercase two-digit hex. Input bytes, SHA algorithm, actual A path and expected64-character digest794a4c435ca5df8fd0df57b06afc97bad06c57ffebf1114509fd174f9fb91a14 remain unchanged. An initial Root string-comparison expected a single-line replacement and failed on the actual multiline formatting. Correcting that read-only proof established exact source equality to this sole replacement. This was not a product execution or product failure.
+
+V2 actually passed formatting, then its early scoped check exited101 on E0277 because the locked digest Array lacks LowerHex. Outer exit1 and all actual guards are retained. No producer, binary, test or downstream check ran. Root preserved502 files including the actual long-type diagnostic at `.claude/scratch/S96.1-design-inputs/f-x287/native-green-attempt-2`. This setup correction is not semantic RED/GREEN. Production remains byte-identical to v2.
+
+Actual ROOT successor is `/private/tmp/rdocx-s961-f287-implementation-1/run-native-green-v3.py`, SHA256d15f185aaf85bd5e9d5e1a7a63b4ccad83d80ea7b3580d4c8bfb0fed87c6d150. Inputs are1ac291fdc6464d1e7767baed1d3a84d264677a6ee7eab06a991623a6c8385848, frozen manifest7f3e3c4804bfea71ba5fddd456c6cd9169a18746e332b3ca0fe0ec34bdd70aca. Fresh output native-green-3 is absent and syntax parses without execution. Formatter applicability now honestly names238 original exact inputs and the two separately preserved source corrections, with a fresh read-only format check.
+
+Early Native all-targets checking, successful two-artifact producer, exact35+1 collection/runtime and conditional affected binding check/strict Native Clippy remain unchanged. No policy, case, fixture domain, HLD or original acceptance changed. Root may schedule this exact scoped successor. No automatic retry, stale binary, public/native/schema/timing/RSS/full qualification or completion is permitted by this preflight.
