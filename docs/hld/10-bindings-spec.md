@@ -3057,42 +3057,62 @@ types preserve their legacy read result and exact source while changes to their
 owner or reference refuse. New unused definitions refuse, and original unused
 or still referenced definitions remain.
 
-Added and removed definitions carry hidden zero-width standard bookmark pairs.
-The name's token is persistent ownership identity, independent of current
-revision ids. The original and edited part-presence bits belong to the emitting
-transaction. `story_revisions` and CLI revision listing expose every revision
-element separately. Id selectors compare actual current ids, and author and
-date selectors compare each element's metadata. A partial custody-unit selection
-refuses atomically, including when a token happens to equal an unrelated id.
-No selector treats the token as a request to select the unit.
+Added and removed normal definitions carry V1 standard bookmark custody through
+the existing Native, Python and CLI comparison routes. Names persist token,
+actual original/edited part presence, actual definition presence and emitted
+signed owner provenance. B surrounds one reference-only run inside its actual
+revision wrapper, and N is empty in the first actual normal-note paragraph.
+Surviving counterparts must agree. After N loss, positive qualified containment
+can bind the actual current reference to its unique normal definition. The
+provenance id never becomes a current lookup or selector.
 
-For positively admitted custody states, accept restores edited note identities,
-reference inventory, special records and part presence. Reject restores the original destination. Creating a part
-carries the actual edited special inventory, including none. An open creation
-unwinds to absence after its final owned note is rejected unless retained
-unowned content requires the part. Resolved units keep tombstones while another
-unit is pending, and settlement physically retires library markers. An unmatched
-body pair has no surviving note-owner identity and cannot group or select an
-adjacent reference, even inside a revision wrapper. Its ordinary revisions keep
-their ordinary selectors. Exact note-present owner, reference, token, bits and
-pair checks remain mandatory, and a note pair without its body pair refuses.
-Missing note-pair corruption cannot always be distinguished from identical valid
-removed-note histories. Opaque revision-shaped payload does not add listing or
-resolution counts. Genuine admitted textbox and structural revisions still do.
-Reopen
-reads the same persisted units and part-presence votes without chronology or
-process-local history. Imported Word-completed markers stay exact when untouched
-through an unrelated scoped paragraph replacement and comparison, including a
-terminal body pair with no surviving note counterpart. Complete removal of a
-comparison-owned footnotes part also retires its settings references while
-preserving other note policy. Completed markers retire before an affected
-comparison edits their owner or part or adds
-custody. Ignored footnote stories retain original parts and refuse body changes
-that would leave a missing note target. Endnote text comparison remains
-supported, while new endnote topology remains refused. These operations use
-existing held-handle invalidation and leave all live state unchanged on refusal.
+`story_revisions`, Python `revisions` and CLI revision listing continue to expose
+every actual revision element separately. Id selectors use current ids, and
+author and date selectors use each element's metadata. The persistent token is
+never a selector. Partial selection of a positively associated definition unit
+refuses atomically. Actual source/reference inventory, namespace, special,
+unused, opaque and relationship policies remain mandatory.
 
-Word-save interoperability is qualified only for actual admitted marker layouts. A note-plus-body-text Word save can move the body custody pair inside a revision and drop its note counterpart. Such a package can open, list and no-op serialize while Accept All, Reject All and an unrelated comparison refuse atomically. Some mixed-author Word saves refuse rejection of a remaining author's revisions. On a fully pending mixed input, an earlier successful selective action can retire all custody markers while another author's revisions remain pending. A failing action preserves its immediate pre-action state, not the state before earlier successful calls. Successful return or reopen therefore does not prove the unresolved-marker lifetime for these two native families. These are current Word-save limitations carried to pending F-X287, not a blanket restriction on ordinary note authoring, reading or otherwise admitted comparison. Issue430 remains open and Q-A430-28 remains independently unproved.
+Accept restores the edited destination and reject restores the original for
+positively admitted custody. Whole-definition removal requires actual ownership,
+the V1 destination-absent definition bit, complete selection and no remaining
+live reference. Original unused definitions do not acquire new absent-baseline
+proof. An unmatched legacy B or collapsed V1 B without N stays unbound. It does
+not group adjacent revisions or bypass the ordinary retained-note final-mark
+rule. Safe legacy read/list/no-op, Accept and unrelated comparison retain their
+existing checks. Only destructive actions missing necessary proof may refuse
+under Q-S961-02, never because of marker naming or file age alone.
+
+Completed direct-paragraph V1 intervals require zero actual owner/reference
+work and retain N with their definition. Only fully selected actual units may
+normalize from live custody. An unselected live unit preserves its real binding
+or the action refuses relative to its immediate input. When a selected container
+vanishes while other work remains, validated endpoints may move to an existing
+admitted paragraph or become empty main-body metadata. These pairs retain their
+original legacy or V1 fields and never gain an owner from retained N, provenance
+or adjacency. Every valid body-child boundary before final section properties
+remains readable after ordinary append. Namespace closure, order, actual
+collisions and endpoint-only cleanup preserve payload and unrelated bookmarks.
+No public callable or selector is added for metadata roles.
+
+Each real resolution observes actual normal-note and reference-wrapper work
+before and after the staged action. Pending work keeps all open part-presence
+votes, even when a marker has no associated owner. After the last work settles,
+endpoint-only cleanup preserves enclosed references and ordinary markup.
+Imported completed markers stay exact when untouched and retire on the existing
+affected comparison path. Reopen recovers lifetime from source rather than token
+order or session history. Part removal retains the existing exact normal,
+special, unowned, settings and shared-target predicates. Ignored footnote stories
+retain original parts without dangling new references. Endnote text comparison
+remains supported, while endnote topology keeps its refusal.
+
+Callable signatures, result counts, selector conflicts and held-handle policies
+are unchanged. A failed Native/Python action preserves its immediate receiver,
+and a refused CLI action does not publish or overwrite output. Earlier real
+successful actions remain committed. Final new-output Word-save two-family,
+maximum-name, actual public-runtime and SDK qualification remains pending under
+F-X287. Original failed native receipts and the narrow legacy disposition remain
+explicit. Issue430 stays open, and Q-A430-28 remains independently unproved.
 
 Word and character revisions group changed stretches as deletions followed by
 insertions. Whitespace between changes folds, while a non-whitespace anchor

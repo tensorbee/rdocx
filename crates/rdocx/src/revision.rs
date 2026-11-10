@@ -413,6 +413,93 @@ impl NotePublication {
         self.source_hash = Some(hash.finalize().into());
         Ok(())
     }
+    /// Rebase an actual endpoint-only metadata replacement. Publication roots
+    /// may shift or disappear as complete owners, never become guessed slices.
+    pub(crate) fn replace_endpoint_ranges(
+        &mut self,
+        part: &str,
+        source: &[u8],
+        edits: &[(Range<usize>, Vec<u8>)],
+    ) -> Result<()> {
+        if self.part_name != part {
+            return Ok(());
+        }
+        self.validate_source(source)?;
+        let mut previous = 0;
+        for (range, _) in edits {
+            if range.start >= range.end || range.end > source.len() || range.start < previous {
+                return Err(Error::Other(
+                    "note publication endpoint edits overlap or leave their actual source".into(),
+                ));
+            }
+            previous = range.end;
+        }
+        let mut roots = Vec::with_capacity(self.roots.len());
+        for root in &self.roots {
+            let Some(range) = root else {
+                roots.push(None);
+                continue;
+            };
+            if range.start >= range.end || range.end > source.len() {
+                return Err(Error::Other(
+                    "note publication root is outside its actual source".into(),
+                ));
+            }
+            let mut removed = 0usize;
+            let mut inserted = 0usize;
+            let mut discarded = false;
+            for (edit, bytes) in edits {
+                if edit.start <= range.start && edit.end >= range.end {
+                    discarded = true;
+                    break;
+                }
+                if edit.start < range.end && edit.end > range.start {
+                    return Err(Error::Other(
+                        "note publication root partially overlaps a rewritten endpoint".into(),
+                    ));
+                }
+                if edit.end <= range.start {
+                    removed = removed.checked_add(edit.len()).ok_or_else(|| {
+                        Error::Other("publication endpoint shift overflow".into())
+                    })?;
+                    inserted = inserted.checked_add(bytes.len()).ok_or_else(|| {
+                        Error::Other("publication endpoint shift overflow".into())
+                    })?;
+                }
+            }
+            roots.push(if discarded {
+                None
+            } else {
+                let start = range
+                    .start
+                    .checked_sub(removed)
+                    .and_then(|at| at.checked_add(inserted));
+                let end = range
+                    .end
+                    .checked_sub(removed)
+                    .and_then(|at| at.checked_add(inserted));
+                Some(
+                    start
+                        .zip(end)
+                        .map(|(start, end)| start..end)
+                        .ok_or_else(|| {
+                            Error::Other("publication endpoint root shift overflow".into())
+                        })?,
+                )
+            });
+        }
+        let mut hash = Sha256::new();
+        let mut cursor = 0;
+        for (range, bytes) in edits {
+            hash.update(&source[cursor..range.start]);
+            hash.update(bytes);
+            cursor = range.end;
+        }
+        hash.update(&source[cursor..]);
+        self.roots = roots;
+        self.source_hash = Some(hash.finalize().into());
+        Ok(())
+    }
 }
 
 impl Document {
@@ -485,6 +572,7 @@ impl Document {
         let mut candidate = self.clone_for_staging();
         candidate.prepare_staged_package()?;
         let footnote_custody = crate::comparison::validate_footnote_custody(&candidate, &scope)?;
+        let footnote_was_pending = crate::comparison::footnote_work_pending(&candidate)?;
         if let Some(trace) = publication.as_deref_mut() {
             if candidate.footnotes_part_name.as_deref() != Some(trace.part_name.as_str()) {
                 return Err(Error::Other(
@@ -658,6 +746,7 @@ impl Document {
             &mut candidate,
             &footnote_custody,
             matches!(resolution, Resolution::Accept),
+            footnote_was_pending,
             publication.as_deref_mut(),
         )?;
         candidate.reconcile_comment_removal(self)?;
@@ -4714,5 +4803,37 @@ fn fx309_revision_tree_joins_physical_story_ranges_with_bom() {
         eprintln!(
             "FX309 revision bom={bom} stage=original tree bytes story-join and attribute verified"
         );
+    }
+}
+
+#[test]
+fn fx287_note_publication_endpoint_rewrite_preserves_payload_ranges_and_is_atomic() {
+    let part = "/word/footnotes.xml";
+    let source = b"AAfirstBBsecondCC";
+    let mut trace = NotePublication::new(part, 7, &[2..7, 9..15]);
+    trace.source_hash = Some(Sha256::digest(source).into());
+    trace
+        .replace_endpoint_ranges(
+            part,
+            source,
+            &[(0..2, b"AAAA".to_vec()), (7..9, b"B".to_vec())],
+        )
+        .unwrap();
+    assert_eq!(trace.roots, [Some(4..9), Some(10..16)]);
+    let rewritten = b"AAAAfirstBsecondCC";
+    trace.validate_source(rewritten).unwrap();
+    let roots = trace.roots.clone();
+    let hash = trace.source_hash;
+    for (actual, edits) in [
+        (rewritten.as_slice(), vec![(5..6, b"X".to_vec())]),
+        (
+            rewritten.as_slice(),
+            vec![(0..2, Vec::new()), (1..3, Vec::new())],
+        ),
+        (b"WRONGfirstBsecondCC".as_slice(), vec![(0..2, Vec::new())]),
+    ] {
+        assert!(trace.replace_endpoint_ranges(part, actual, &edits).is_err());
+        assert_eq!(trace.roots, roots);
+        assert_eq!(trace.source_hash, hash);
     }
 }

@@ -12,6 +12,7 @@ use rdocx_oxml::content_control::{CT_Sdt, SdtContent};
 use rdocx_oxml::document::{BodyContent, CT_Document};
 use rdocx_oxml::namespace::W_NS;
 use rdocx_oxml::properties::CT_PPr;
+use rdocx_oxml::revision::{CT_Revision, RevisionContent};
 use rdocx_oxml::shared::ST_PageOrientation;
 use rdocx_oxml::table::{CT_Row, CT_Tbl, CT_TblPr, CT_Tc, CT_TrPr, CellContent};
 use rdocx_oxml::text::{
@@ -31,6 +32,15 @@ type SourceBudget = Vec<(Vec<(u8, usize)>, Vec<String>)>;
 type SourceBudgetHole = (Vec<(u8, usize)>, u8, Range<usize>, NamespaceBindings);
 type OriginalBodySource<'a> = (&'a str, &'a [Range<usize>], &'a [(String, String)]);
 type PropertyChildren = Vec<((String, usize), Range<usize>)>;
+// Only source-parsed Empty paragraph-mark revisions enter this component.
+// Occurrence coordinates keep interleaved residual markers and duplicates distinct.
+type GuardPropertyMarkers = Vec<(usize, usize, CT_Revision)>;
+
+#[derive(Clone, Copy)]
+enum SourceBodyProjection {
+    Alignment,
+    Postcondition { ordinary_part: bool },
+}
 
 use oxml_opc::OpcPackage;
 use oxml_opc::relationship::{Relationship, rel_types};
@@ -2534,7 +2544,6 @@ fn reject_cross_story_moves(
                 story.kind,
                 options,
                 marker.as_deref(),
-                normalized_body_with_options,
             )?,
         ));
         edited_by_story.push((
@@ -2546,7 +2555,6 @@ fn reject_cross_story_moves(
                 story.kind,
                 options,
                 marker.as_deref(),
-                normalized_body_with_options,
             )?,
         ));
     }
@@ -4212,6 +4220,7 @@ struct FootnoteReferenceSite {
     part: String,
     id: i32,
     run: Range<usize>,
+    element: Range<usize>,
     paragraph: Range<usize>,
     revision: Option<Range<usize>>,
 }
@@ -4269,6 +4278,7 @@ fn footnote_reference_sites(document: &Document) -> Result<Vec<FootnoteReference
                 part: part.clone(),
                 id,
                 run: run.start..run.end,
+                element: element.start..element.end,
                 paragraph,
                 revision,
             });
@@ -4477,10 +4487,35 @@ struct NoteMarker {
     family: char,
     part: String,
     span: Range<usize>,
+    endpoints: [Range<usize>; 2],
     paragraph: Range<usize>,
     pair_id: i32,
     owner: Option<i32>,
     reference: Option<i32>,
+    topology: Option<NoteTopology>,
+    place: NoteMarkerPlace,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NoteMarkerPlace {
+    Revision,
+    Paragraph,
+    MainBody,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct NoteTopology {
+    original: bool,
+    edited: bool,
+    provenance: i32,
+}
+
+struct NoteMarkerName {
+    token: i32,
+    original: bool,
+    edited: bool,
+    family: char,
+    topology: Option<NoteTopology>,
 }
 
 #[derive(Clone)]
@@ -4492,36 +4527,104 @@ pub(crate) struct FootnoteCustody {
     addition: Option<bool>,
     selected: bool,
     revisions: Vec<crate::revision::RevisionMetadata>,
+    reference_count: usize,
+    body: NoteMarker,
+    note: Option<NoteMarker>,
+    body_source: std::sync::Arc<Vec<u8>>,
 }
 
-fn note_marker_name(name: &str) -> Option<(i32, bool, bool, char)> {
-    let tail = name.strip_prefix("_rdocxCmpNoteF")?;
-    let (digits, bits) = tail.split_once('P')?;
+struct FootnoteOwnerWork {
+    revisions: Vec<crate::revision::RevisionMetadata>,
+    addition: Option<bool>,
+    reference_count: usize,
+}
+
+fn note_marker_name(name: &str) -> Option<NoteMarkerName> {
+    let (tail, versioned) = if let Some(tail) = name.strip_prefix("_rdocxCmpN1F") {
+        (tail, true)
+    } else {
+        (name.strip_prefix("_rdocxCmpNoteF")?, false)
+    };
+    let (digits, tail) = tail.split_once('P')?;
     if digits.is_empty()
         || digits.len() > 9
         || !digits.bytes().all(|b| b.is_ascii_digit())
         || (digits.len() > 1 && digits.starts_with('0'))
-        || bits.len() != 3
     {
         return None;
     }
-    let bytes = bits.as_bytes();
-    if !matches!(bytes[0], b'0' | b'1')
-        || !matches!(bytes[1], b'0' | b'1')
-        || !matches!(bytes[2], b'B' | b'N')
+    let (bits, topology) = if versioned {
+        let bytes = tail.as_bytes();
+        if bytes.len() != 15
+            || bytes[2] != b'D'
+            || bytes[5] != b'O'
+            || !bytes[3..5].iter().all(|byte| matches!(byte, b'0' | b'1'))
+            || !bytes[6..14]
+                .iter()
+                .all(|byte| byte.is_ascii_digit() || matches!(byte, b'A'..=b'F'))
+        {
+            return None;
+        }
+        let provenance =
+            u32::from_str_radix(std::str::from_utf8(&bytes[6..14]).ok()?, 16).ok()? as i32;
+        let original = bytes[3] == b'1';
+        let edited = bytes[4] == b'1';
+        (
+            [bytes[0], bytes[1], bytes[14]],
+            Some(NoteTopology {
+                original,
+                edited,
+                provenance,
+            }),
+        )
+    } else {
+        let bytes = tail.as_bytes();
+        if bytes.len() != 3 {
+            return None;
+        }
+        ([bytes[0], bytes[1], bytes[2]], None)
+    };
+    if !matches!(bits[0], b'0' | b'1')
+        || !matches!(bits[1], b'0' | b'1')
+        || !matches!(bits[2], b'B' | b'N')
     {
         return None;
     }
-    Some((
-        digits.parse().ok()?,
-        bytes[0] == b'1',
-        bytes[1] == b'1',
-        char::from(bytes[2]),
-    ))
+    Some(NoteMarkerName {
+        token: digits.parse().ok()?,
+        original: bits[0] == b'1',
+        edited: bits[1] == b'1',
+        family: char::from(bits[2]),
+        topology,
+    })
 }
 
-fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
-    let note_part = FootnotePart::of(document)?;
+fn note_marker_identity(
+    token: i32,
+    original: bool,
+    edited: bool,
+    family: char,
+    topology: Option<&NoteTopology>,
+) -> String {
+    if let Some(topology) = topology {
+        format!(
+            "_rdocxCmpN1F{token}P{}{}D{}{}O{:08X}{family}",
+            u8::from(original),
+            u8::from(edited),
+            u8::from(topology.original),
+            u8::from(topology.edited),
+            topology.provenance as u32
+        )
+    } else {
+        format!(
+            "_rdocxCmpNoteF{token}P{}{}{family}",
+            u8::from(original),
+            u8::from(edited)
+        )
+    }
+}
+
+fn note_marker_parts(document: &Document) -> Result<Vec<(String, StoryKind)>> {
     let mut parts = vec![(document.doc_part_name.clone(), StoryKind::Body)];
     parts.extend(story_parts(document)?.into_iter().map(|part| {
         let kind = match part.kind {
@@ -4536,6 +4639,12 @@ fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
     }));
     parts.sort_by(|left, right| left.0.cmp(&right.0));
     parts.dedup_by(|left, right| left.0 == right.0);
+    Ok(parts)
+}
+
+fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
+    let note_part = FootnotePart::of(document)?;
+    let parts = note_marker_parts(document)?;
     let mut markers = Vec::new();
     for (part, kind) in parts {
         let source = document
@@ -4565,47 +4674,86 @@ fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
             }
             None
         };
+        let main_bodies = tree.elements[tree.root]
+            .children
+            .iter()
+            .copied()
+            .filter(|&at| {
+                part == document.doc_part_name
+                    && tree.elements[tree.root].word
+                    && tree.elements[tree.root].local == "document"
+                    && tree.elements[at].word
+                    && tree.elements[at].local == "body"
+            })
+            .collect::<Vec<_>>();
+        let root_boundary = |index: usize| {
+            tree.elements[index]
+                .parent
+                .is_some_and(|parent| main_bodies.contains(&parent))
+        };
         let mut names = HashSet::new();
         for (index, node) in tree.elements.iter().enumerate() {
-            if !node.word || node.local != "bookmarkStart" || marker_paragraph(index).is_none() {
+            if !node.word || node.local != "bookmarkStart" {
+                continue;
+            }
+            if marker_paragraph(index).is_none() && !root_boundary(index) {
+                if node.parent == Some(tree.root)
+                    && tree.elements[tree.root].word
+                    && tree
+                        .word_attribute(index, "name")?
+                        .as_deref()
+                        .and_then(note_marker_name)
+                        .is_some()
+                {
+                    return Err(Error::Other(
+                        "custody tombstone has an unsupported story root".into(),
+                    ));
+                }
                 continue;
             }
             let Some(name) = tree.word_attribute(index, "name")? else {
                 continue;
             };
-            let Some((token, original, edited, family)) = note_marker_name(&name) else {
+            let Some(identity) = note_marker_name(&name) else {
                 continue;
             };
+            let NoteMarkerName {
+                token,
+                original,
+                edited,
+                family,
+                topology,
+            } = identity;
+            if topology.as_ref().is_some_and(|value| {
+                value.original == value.edited
+                    || value.original && !original
+                    || value.edited && !edited
+            }) {
+                return Err(Error::Other(
+                    "contradictory versioned custody definition/part bits".into(),
+                ));
+            }
             let Some(parent) = node.parent else {
                 continue;
             };
+            let root = root_boundary(index);
+            if root && (main_bodies.len() != 1 || family != 'B') {
+                return Err(Error::Other(
+                    "custody root tombstone has no unique main body B role".into(),
+                ));
+            }
             let siblings = &tree.elements[parent].children;
             let position = siblings
                 .iter()
                 .position(|child| *child == index)
                 .expect("bookmark child");
-            let Some(&end_index) = siblings.get(position + 1) else {
-                return Err(Error::Other(
-                    "custody bookmark pair has no adjacent end".into(),
-                ));
-            };
-            let end = &tree.elements[end_index];
             let Some(pair_id) = tree
                 .word_attribute(index, "id")?
                 .and_then(|id| id.parse::<i32>().ok())
             else {
                 return Err(Error::Other("custody bookmark pair has no valid id".into()));
             };
-            if !end.word
-                || end.local != "bookmarkEnd"
-                || node.end != end.start
-                || tree.word_attribute(end_index, "id")?.as_deref()
-                    != Some(pair_id.to_string().as_str())
-            {
-                return Err(Error::Other(
-                    "custody bookmark pair has an invalid adjacent end".into(),
-                ));
-            }
+            let pair_text = pair_id.to_string();
             let occurrences = tree
                 .elements
                 .iter()
@@ -4613,19 +4761,164 @@ fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
                 .filter(|(at, e)| {
                     e.word
                         && matches!(e.local.as_str(), "bookmarkStart" | "bookmarkEnd")
-                        && marker_paragraph(*at).is_some()
+                        && (marker_paragraph(*at).is_some() || root_boundary(*at))
                 })
-                .map(|(i, _)| tree.word_attribute(i, "id"))
+                .map(|(at, _)| tree.word_attribute(at, "id"))
                 .collect::<Result<Vec<_>>>()?
                 .iter()
-                .filter(|id| id.as_deref() == Some(pair_id.to_string().as_str()))
+                .filter(|id| id.as_deref() == Some(pair_text.as_str()))
                 .count();
             if occurrences != 2 || !names.insert(name) {
                 return Err(Error::Other(
                     "duplicate custody bookmark name or pair id".into(),
                 ));
             }
-            let p = if tree.elements[parent].word && tree.elements[parent].local == "p" {
+            let end_index = if family == 'B' {
+                let mut found = None;
+                for &at in siblings.iter().skip(position + 1) {
+                    let candidate = &tree.elements[at];
+                    if candidate.word
+                        && candidate.local == "bookmarkEnd"
+                        && tree.word_attribute(at, "id")?.as_deref() == Some(pair_text.as_str())
+                    {
+                        found = Some(at);
+                        break;
+                    }
+                }
+                found
+            } else {
+                siblings.get(position + 1).copied()
+            }
+            .ok_or_else(|| Error::Other("custody bookmark pair has no end in its owner".into()))?;
+            let end = &tree.elements[end_index];
+            if !end.word
+                || end.local != "bookmarkEnd"
+                || tree.word_attribute(end_index, "id")?.as_deref() != Some(pair_text.as_str())
+                || node.start >= end.start
+                || (family == 'N' || root) && node.end != end.start
+            {
+                return Err(Error::Other(
+                    "custody bookmark pair has an invalid end".into(),
+                ));
+            }
+            if !root
+                && [node, end].iter().any(|endpoint| {
+                    !endpoint.children.is_empty()
+                        || !source[endpoint.open_end..endpoint.close_start]
+                            .iter()
+                            .all(u8::is_ascii_whitespace)
+                })
+            {
+                return Err(Error::Other(
+                    "custody endpoint contains unrelated source payload".into(),
+                ));
+            }
+            if root {
+                let body = &tree.elements[parent];
+                let final_section = body
+                    .children
+                    .iter()
+                    .copied()
+                    .rev()
+                    .find(|&at| tree.elements[at].word && tree.elements[at].local == "sectPr");
+                if final_section.is_some_and(|at| end.end > tree.elements[at].start)
+                    || !node.children.is_empty()
+                    || !end.children.is_empty()
+                    || !source[node.open_end..node.close_start]
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                    || !source[end.open_end..end.close_start]
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                {
+                    return Err(Error::Other(
+                        "invalid empty main-body custody tombstone".into(),
+                    ));
+                }
+            }
+            let mut reference = None;
+            if family == 'B' && node.end != end.start {
+                let wrapper = &tree.elements[parent];
+                let between = siblings
+                    .iter()
+                    .copied()
+                    .filter(|&at| {
+                        tree.elements[at].start >= node.end && tree.elements[at].end <= end.start
+                    })
+                    .collect::<Vec<_>>();
+                if !wrapper.word
+                    || !(wrapper.local == "p"
+                        || matches!(wrapper.local.as_str(), "ins" | "del")
+                            && wrapper.revision.is_some())
+                    || between.len() != 1
+                {
+                    return Err(Error::Other(
+                        "versioned custody interval has no single reference revision run".into(),
+                    ));
+                }
+                let run = &tree.elements[between[0]];
+                if !run.word
+                    || run.local != "r"
+                    || !run.modeled
+                    || !source[node.end..run.start]
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                    || !source[run.end..end.start]
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                {
+                    return Err(Error::Other(
+                        "versioned custody interval is not reference-only".into(),
+                    ));
+                }
+                let mut cursor = run.open_end;
+                let mut properties = false;
+                for &at in &run.children {
+                    let child = &tree.elements[at];
+                    if !source[cursor..child.start]
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                    {
+                        return Err(Error::Other(
+                            "versioned custody run contains unrelated source payload".into(),
+                        ));
+                    }
+                    if child.word && child.local == "rPr" && reference.is_none() && !properties {
+                        properties = true;
+                    } else if child.word
+                        && child.local == "footnoteReference"
+                        && reference.is_none()
+                        && child.children.is_empty()
+                        && source[child.open_end..child.close_start]
+                            .iter()
+                            .all(u8::is_ascii_whitespace)
+                    {
+                        reference = tree
+                            .word_attribute(at, "id")?
+                            .and_then(|id| id.parse::<i32>().ok());
+                        if reference.is_none() {
+                            return Err(Error::Other(
+                                "invalid versioned custody reference identity".into(),
+                            ));
+                        }
+                    } else {
+                        return Err(Error::Other(
+                            "versioned custody run contains unrelated children".into(),
+                        ));
+                    }
+                    cursor = child.end;
+                }
+                if reference.is_none()
+                    || !source[cursor..run.close_start]
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                {
+                    return Err(Error::Other(
+                        "versioned custody interval has no unique actual reference".into(),
+                    ));
+                }
+            }
+            let p = if root || tree.elements[parent].word && tree.elements[parent].local == "p" {
                 Some(parent)
             } else {
                 tree.elements[parent].parent.filter(|&at| {
@@ -4639,11 +4932,6 @@ fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
                     "custody pair has no direct paragraph owner".into(),
                 ));
             };
-            if family == 'B' && paragraph != parent {
-                return Err(Error::Other(
-                    "body custody pair is inside a revision".into(),
-                ));
-            }
             let mut owner = None;
             let mut owner_index = None;
             let mut ancestor = Some(paragraph);
@@ -4692,8 +4980,10 @@ fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
             if family == 'B' && owner.is_some() {
                 return Err(Error::Other("body custody pair is in a note owner".into()));
             }
-            let mut reference = None;
-            if family == 'B'
+            if topology.is_none()
+                && !root
+                && reference.is_none()
+                && family == 'B'
                 && let Some(&next) = siblings.get(position + 2)
             {
                 let following = &tree.elements[next];
@@ -4718,11 +5008,51 @@ fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
                 family,
                 part: part.clone(),
                 span: node.start..end.end,
+                endpoints: [node.start..node.end, end.start..end.end],
                 paragraph: tree.elements[paragraph].start..tree.elements[paragraph].end,
                 pair_id,
                 owner,
                 reference,
+                topology,
+                place: if root {
+                    NoteMarkerPlace::MainBody
+                } else if paragraph == parent {
+                    NoteMarkerPlace::Paragraph
+                } else {
+                    NoteMarkerPlace::Revision
+                },
             });
+        }
+    }
+    for (index, marker) in markers
+        .iter()
+        .enumerate()
+        .filter(|(_, marker)| marker.topology.is_some())
+    {
+        if markers.iter().enumerate().any(|(other_index, other)| {
+            index != other_index
+                && marker.part == other.part
+                && marker.span.start < other.span.end
+                && other.span.start < marker.span.end
+        }) {
+            return Err(Error::Other(
+                "overlapping versioned custody intervals".into(),
+            ));
+        }
+    }
+    for marker in markers
+        .iter()
+        .filter(|marker| marker.topology.is_some() && marker.family == 'B')
+    {
+        if markers
+            .iter()
+            .filter(|other| other.family == 'B' && other.token == marker.token)
+            .count()
+            != 1
+        {
+            return Err(Error::Other(
+                "versioned custody token has multiple body markers".into(),
+            ));
         }
     }
     Ok(markers)
@@ -4733,6 +5063,93 @@ fn footnote_custody_reserved_ids(document: &Document) -> Result<HashSet<i32>> {
         .iter()
         .flat_map(|marker| [marker.token, marker.pair_id])
         .collect())
+}
+
+fn footnote_owner_work(
+    document: &Document,
+    part: &FootnotePart,
+    note_tree: &crate::revision::XmlTree<'_>,
+    sites: &[FootnoteReferenceSite],
+    id: i32,
+) -> Result<FootnoteOwnerWork> {
+    let normal = part.normal();
+    let owner = normal
+        .get(&id)
+        .ok_or_else(|| Error::Other("custody is bound to a missing or non-normal note".into()))?;
+    let mut revisions = Vec::new();
+    let mut addition = None;
+    for node in &note_tree.elements {
+        if node.start >= owner.inner.start
+            && node.end <= owner.inner.end
+            && let Some(metadata) = &node.revision
+        {
+            let add = match metadata.kind {
+                crate::revision::RevisionKind::Insertion => true,
+                crate::revision::RevisionKind::Deletion => false,
+                _ => {
+                    return Err(Error::Other(
+                        "custody note has an unsupported revision kind".into(),
+                    ));
+                }
+            };
+            if addition.is_some_and(|value| value != add) {
+                return Err(Error::Other(
+                    "custody note revision directions disagree".into(),
+                ));
+            }
+            addition = Some(add);
+            revisions.push(metadata.clone());
+        }
+    }
+    let mut reference_count = 0;
+    let mut unwrapped = false;
+    for site in sites.iter().filter(|site| site.id == id) {
+        reference_count += 1;
+        let bytes = document
+            .package
+            .get_part(&site.part)
+            .expect("reference part");
+        let tree = crate::revision::XmlTree::parse(bytes)?;
+        let metadata = site
+            .revision
+            .as_ref()
+            .and_then(|range| {
+                tree.elements
+                    .iter()
+                    .find(|node| node.start == range.start && node.end == range.end)
+            })
+            .and_then(|node| node.revision.clone());
+        if let Some(metadata) = metadata {
+            let add = match metadata.kind {
+                crate::revision::RevisionKind::Insertion => true,
+                crate::revision::RevisionKind::Deletion => false,
+                _ => {
+                    return Err(Error::Other(
+                        "custody reference has an unsupported revision kind".into(),
+                    ));
+                }
+            };
+            if addition.is_some_and(|value| value != add) {
+                return Err(Error::Other(
+                    "custody body/note revision directions disagree".into(),
+                ));
+            }
+            addition = Some(add);
+            revisions.push(metadata);
+        } else {
+            unwrapped = true;
+        }
+    }
+    if addition.is_some() && unwrapped {
+        return Err(Error::Other(
+            "pending custody reference lost its revision wrapper".into(),
+        ));
+    }
+    Ok(FootnoteOwnerWork {
+        revisions,
+        addition,
+        reference_count,
+    })
 }
 
 pub(crate) fn validate_footnote_custody(
@@ -4757,11 +5174,16 @@ pub(crate) fn validate_footnote_custody(
                 addition: None,
                 selected: false,
                 revisions: Vec::new(),
+                reference_count: 0,
+                body: marker.clone(),
+                note: None,
+                body_source: document.package.parts[&marker.part].clone(),
             })
             .collect());
     };
     let normal = part.normal();
     let sites = footnote_reference_sites(document)?;
+    validate_footnote_reference_owners(Some(&part), &sites)?;
     let mut note_tree = crate::revision::XmlTree::parse(part.xml.as_bytes())?;
     note_tree.qualify_note_revisions()?;
     let mut units = Vec::new();
@@ -4784,17 +5206,22 @@ pub(crate) fn validate_footnote_custody(
                     "note custody counterpart has no physical note identity".into(),
                 ));
             }
-            if note.original != body.original || note.edited != body.edited {
+            if note.original != body.original
+                || note.edited != body.edited
+                || note.topology != body.topology
+            {
                 return Err(Error::Other("custody part-presence bits disagree".into()));
             }
-            if body.reference != note.owner {
+            if body.reference.is_some() && body.reference != note.owner
+                || body.topology.is_none()
+                    && body.place != NoteMarkerPlace::MainBody
+                    && body.reference != note.owner
+            {
                 return Err(Error::Other(
                     "custody reference and note owner disagree".into(),
                 ));
             }
-            if !used_notes.insert((note.part.clone(), note.span.start))
-                || !owned_definitions.insert(note.owner)
-            {
+            if !used_notes.insert((note.part.clone(), note.span.start)) {
                 return Err(Error::Other(
                     "multiple custody units bind one physical note owner".into(),
                 ));
@@ -4802,78 +5229,70 @@ pub(crate) fn validate_footnote_custody(
         }
         // An unmatched body pair has no surviving note-owner identity. A
         // following run or revision wrapper may belong to an unrelated note.
-        let owner = note.and_then(|note| note.owner);
-        if let Some(owner) = owner
-            && !normal.contains_key(&owner)
+        if body.topology.is_some()
+            && body.reference.is_some()
+            && !sites.iter().any(|site| {
+                Some(site.id) == body.reference
+                    && site.part == body.part
+                    && site.element.start >= body.endpoints[0].end
+                    && site.element.end <= body.endpoints[1].start
+            })
         {
             return Err(Error::Other(
-                "custody is bound to a missing or non-normal note".into(),
+                "versioned custody has no actual admitted reference site".into(),
             ));
         }
-        let mut revisions = Vec::new();
-        let mut addition = None;
-        if let Some(id) = owner {
-            let actual_owner = normal[&id];
-            for node in &note_tree.elements {
-                if node.start >= actual_owner.inner.start
-                    && node.end <= actual_owner.inner.end
-                    && let Some(metadata) = &node.revision
-                {
-                    let add = match metadata.kind {
-                        crate::revision::RevisionKind::Insertion => true,
-                        crate::revision::RevisionKind::Deletion => false,
-                        _ => {
-                            return Err(Error::Other(
-                                "custody note has an unsupported revision kind".into(),
-                            ));
-                        }
-                    };
-                    if addition.is_some_and(|value| value != add) {
-                        return Err(Error::Other(
-                            "custody note revision directions disagree".into(),
-                        ));
-                    }
-                    addition = Some(add);
-                    revisions.push(metadata.clone());
-                }
+        let owner = if body.place == NoteMarkerPlace::MainBody {
+            None
+        } else if body.topology.is_some() {
+            body.reference.or_else(|| note.and_then(|note| note.owner))
+        } else {
+            note.and_then(|note| note.owner)
+        };
+        if let Some(owner) = owner {
+            if !normal.contains_key(&owner) {
+                return Err(Error::Other(
+                    "custody is bound to a missing or non-normal note".into(),
+                ));
             }
-            for site in sites.iter().filter(|site| site.id == id) {
-                let bytes = document
-                    .package
-                    .get_part(&site.part)
-                    .expect("reference part");
-                let tree = crate::revision::XmlTree::parse(bytes)?;
-                let metadata = site
-                    .revision
-                    .as_ref()
-                    .and_then(|range| {
-                        tree.elements
-                            .iter()
-                            .find(|node| node.start == range.start && node.end == range.end)
-                    })
-                    .and_then(|node| node.revision.clone());
-                if let Some(metadata) = metadata {
-                    let add = match metadata.kind {
-                        crate::revision::RevisionKind::Insertion => true,
-                        crate::revision::RevisionKind::Deletion => false,
-                        _ => {
-                            return Err(Error::Other(
-                                "custody reference has an unsupported revision kind".into(),
-                            ));
-                        }
-                    };
-                    if addition.is_some_and(|value| value != add) {
-                        return Err(Error::Other(
-                            "custody body/note revision directions disagree".into(),
-                        ));
-                    }
-                    addition = Some(add);
-                    revisions.push(metadata);
-                } else if addition.is_some() {
-                    return Err(Error::Other(
-                        "pending custody reference lost its revision wrapper".into(),
-                    ));
-                }
+            // Every positive physical binding is unique, including a V1 unit
+            // whose N was lost. Root metadata still has ownerNone.
+            if !owned_definitions.insert(owner) {
+                return Err(Error::Other(
+                    "multiple custody units bind one physical note owner".into(),
+                ));
+            }
+        }
+        let work_owner = owner.or_else(|| note.and_then(|note| note.owner));
+        let work = work_owner
+            .map(|id| footnote_owner_work(document, &part, &note_tree, &sites, id))
+            .transpose()?;
+        let mut revisions = Vec::new();
+        let mut addition = body.topology.as_ref().map(|topology| topology.edited);
+        let mut reference_count = 0;
+        if let Some(work) = work {
+            if body.topology.is_some()
+                && (body.place != NoteMarkerPlace::Revision || body.reference.is_none())
+                && !work.revisions.is_empty()
+            {
+                return Err(Error::Other(
+                    "completed versioned custody retains pending owner/reference work".into(),
+                ));
+            }
+            if body.place == NoteMarkerPlace::MainBody && !work.revisions.is_empty() {
+                return Err(Error::Other(
+                    "root custody metadata has a pending note counterpart".into(),
+                ));
+            }
+            if addition.is_some() && work.addition.is_some() && addition != work.addition {
+                return Err(Error::Other(
+                    "versioned custody definition and revision directions disagree".into(),
+                ));
+            }
+            addition = addition.or(work.addition);
+            if owner.is_some() {
+                revisions = work.revisions;
+                reference_count = work.reference_count;
             }
         }
         let selected = revisions
@@ -4894,6 +5313,10 @@ pub(crate) fn validate_footnote_custody(
             addition,
             selected: selected > 0,
             revisions,
+            reference_count,
+            body: body.clone(),
+            note: note.cloned(),
+            body_source: document.package.parts[&body.part].clone(),
         });
     }
     if markers
@@ -4930,6 +5353,9 @@ pub(crate) fn remove_selected_footnote_definitions(
         .filter(|unit| unit.selected && unit.addition.is_some_and(|addition| addition != accept))
     {
         if let Some(owner) = unit.owner.and_then(|id| normal.get(&id)) {
+            // Related reference stories have not rendered yet. The full live-
+            // reference proof is in settlement after every story renders,
+            // before the staged package can be published.
             count = count
                 .checked_add(
                     tree.elements
@@ -4970,13 +5396,523 @@ pub(crate) fn remove_selected_footnote_definitions(
     Ok(count)
 }
 
+/// Source-determined note work is independent of bookmark association. This
+/// transient fact never assigns an owner to a legacy orphan or a tombstone.
+pub(crate) fn footnote_work_pending(document: &Document) -> Result<bool> {
+    let part = FootnotePart::of(document)?;
+    let note_pending = if let Some(part) = &part {
+        let mut tree = crate::revision::XmlTree::parse(part.xml.as_bytes())?;
+        tree.qualify_note_revisions()?;
+        let normal = part.normal();
+        tree.elements.iter().any(|node| {
+            node.revision.is_some()
+                && normal
+                    .values()
+                    .any(|owner| node.start >= owner.inner.start && node.end <= owner.inner.end)
+        })
+    } else {
+        false
+    };
+    let sites = footnote_reference_sites(document)?;
+    validate_footnote_reference_owners(part.as_ref(), &sites)?;
+    Ok(note_pending || sites.iter().any(|site| site.revision.is_some()))
+}
+
+fn same_note_marker(left: &NoteMarker, right: &NoteMarker) -> bool {
+    left.token == right.token
+        && left.original == right.original
+        && left.edited == right.edited
+        && left.family == right.family
+        && left.part == right.part
+        && left.pair_id == right.pair_id
+        && left.topology == right.topology
+}
+
+fn retained_tombstone_paragraph(
+    source: &[u8],
+    before: &NoteMarker,
+    current: &[u8],
+    admitted: &[Range<usize>],
+) -> Result<Option<Range<usize>>> {
+    // This is a placement preference for owner-unbound metadata, never a note
+    // ownership assertion. Ambiguous/missing source ids keep the first admitted
+    // destination instead of guessing an ordinal after paragraph/container edits.
+    fn identities(source: &[u8]) -> Result<Vec<(Range<usize>, String)>> {
+        let tree = crate::revision::XmlTree::parse(source)?;
+        let mut found = Vec::new();
+        for (index, node) in tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.word && node.modeled && node.local == "p")
+        {
+            let scope = tree
+                .source_scope(index)
+                .into_iter()
+                .collect::<BTreeMap<_, _>>();
+            let mut reader = Reader::from_reader(&source[node.start..node.open_end]);
+            let (Event::Start(start) | Event::Empty(start)) = reader
+                .read_event()
+                .map_err(|error| Error::Other(error.to_string()))?
+            else {
+                continue;
+            };
+            let mut values = Vec::new();
+            for attribute in start.attributes() {
+                let Ok(attribute) = attribute else {
+                    return Ok(Vec::new());
+                };
+                let Ok(key) = std::str::from_utf8(attribute.key.as_ref()) else {
+                    return Ok(Vec::new());
+                };
+                if key.split_once(':').is_some_and(|(prefix, local)| {
+                    local == "paraId"
+                        && scope.get(prefix).is_some_and(|uri| {
+                            uri == "http://schemas.microsoft.com/office/word/2010/wordml"
+                        })
+                }) {
+                    let Ok(value) = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
+                    else {
+                        return Ok(Vec::new());
+                    };
+                    let value = value.into_owned();
+                    if value.len() == 8 && value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                        values.push(value.to_ascii_uppercase());
+                    }
+                }
+            }
+            if values.len() == 1 {
+                found.push((node.start..node.end, values.pop().unwrap()));
+            }
+        }
+        Ok(found)
+    }
+    let old = identities(source)?;
+    let Some((_, identity)) = old.iter().find(|(range, _)| range == &before.paragraph) else {
+        return Ok(None);
+    };
+    if old.iter().filter(|(_, value)| value == identity).count() != 1 {
+        return Ok(None);
+    }
+    let new = identities(current)?;
+    let matches = new
+        .iter()
+        .filter(|(range, value)| value == identity && admitted.contains(range))
+        .collect::<Vec<_>>();
+    Ok((matches.len() == 1).then(|| matches[0].0.clone()))
+}
+
+fn retain_footnote_tombstones(
+    document: &mut Document,
+    units: &[FootnoteCustody],
+    accept: bool,
+    was_pending: bool,
+    pending: bool,
+    mut publication: Option<&mut crate::revision::NotePublication>,
+) -> Result<()> {
+    let markers = note_markers(document)?;
+    let part = FootnotePart::of(document)?;
+    let mut note_tree = part
+        .as_ref()
+        .map(|part| crate::revision::XmlTree::parse(part.xml.as_bytes()))
+        .transpose()?;
+    if let Some(tree) = &mut note_tree {
+        tree.qualify_note_revisions()?;
+    }
+    let sites = footnote_reference_sites(document)?;
+    validate_footnote_reference_owners(part.as_ref(), &sites)?;
+    let work_for = |id| -> Result<Option<FootnoteOwnerWork>> {
+        if let (Some(part), Some(tree)) = (&part, &note_tree)
+            && part.normal().contains_key(&id)
+        {
+            return footnote_owner_work(document, part, tree, &sites, id).map(Some);
+        }
+        Ok(None)
+    };
+    let mut lost = Vec::new();
+    let mut retire = Vec::new();
+    for unit in units {
+        let body = markers
+            .iter()
+            .find(|marker| same_note_marker(marker, &unit.body));
+        let note = unit.note.as_ref().and_then(|before| {
+            markers
+                .iter()
+                .find(|marker| same_note_marker(marker, before))
+        });
+        let work = unit.owner.map(work_for).transpose()?.flatten();
+        if !unit.revisions.is_empty() && !unit.selected {
+            let current = body.ok_or_else(|| {
+                Error::Other("resolution would discard an unselected live footnote interval".into())
+            })?;
+            let work = work.as_ref().ok_or_else(|| {
+                Error::Other("resolution would discard an unselected live footnote owner".into())
+            })?;
+            if current.place == NoteMarkerPlace::MainBody
+                || current.reference != unit.body.reference
+                || current.reference != unit.owner
+                || unit.body.topology.is_some() && current.place != NoteMarkerPlace::Revision
+                || unit.note.is_some() && note.is_none()
+                || work.revisions != unit.revisions
+                || work.reference_count != unit.reference_count
+            {
+                return Err(Error::Other(
+                    "resolution would alter an unselected live footnote binding".into(),
+                ));
+            }
+            continue;
+        }
+        if unit.selected && !unit.revisions.is_empty() {
+            let removes = unit.addition.is_some_and(|addition| addition != accept);
+            if removes {
+                if work.is_some() || sites.iter().any(|site| Some(site.id) == unit.owner) {
+                    return Err(Error::Other(
+                        "selected footnote unit did not reach its absent destination".into(),
+                    ));
+                }
+            } else {
+                let work = work.as_ref().ok_or_else(|| {
+                    Error::Other("selected footnote unit lost its retained definition".into())
+                })?;
+                if !work.revisions.is_empty()
+                    || work.reference_count != unit.reference_count
+                    || unit.note.is_some() && note.is_none()
+                {
+                    return Err(Error::Other(
+                        "selected footnote unit did not reach its completed destination".into(),
+                    ));
+                }
+            }
+        }
+        if !was_pending {
+            // Completed imported metadata is not reopened by unrelated body
+            // work. Retire its own surviving endpoints only when its owner or
+            // physical marker was actually affected.
+            let unchanged = body.is_some()
+                && (unit.note.is_none() || note.is_some())
+                && (unit.owner.is_none()
+                    || work.as_ref().is_some_and(|work| {
+                        work.revisions.is_empty() && work.reference_count == unit.reference_count
+                    }));
+            if !unchanged {
+                retire.extend(body.cloned());
+                retire.extend(note.cloned());
+            }
+        } else if pending && body.is_none() {
+            // Only fully selected units and already completed/unbound metadata
+            // reach here. No unselected live unit can become ownerNone.
+            lost.push(unit);
+        }
+    }
+    // This existing admitted note tree also supplies the raw name census.
+    // Count opaque occurrences without granting them metadata ownership.
+    let mut note_names = HashMap::<String, usize>::new();
+    let census_notes = lost.iter().any(|unit| {
+        unit.note.as_ref().is_some_and(|before| {
+            markers
+                .iter()
+                .any(|current| same_note_marker(current, before))
+        })
+    });
+    if census_notes && let Some(tree) = &note_tree {
+        for (at, _) in tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.word && node.local == "bookmarkStart")
+        {
+            if let Some(name) = tree.word_attribute(at, "name")? {
+                *note_names.entry(name).or_default() += 1;
+            }
+        }
+    }
+    drop(note_tree);
+    drop(part);
+    if !retire.is_empty() {
+        retire_note_marker_endpoints(document, &retire, publication.as_deref_mut())?;
+        for marker in retire
+            .iter()
+            .filter(|marker| census_notes && marker.family == 'N')
+        {
+            let name = note_marker_identity(
+                marker.token,
+                marker.original,
+                marker.edited,
+                'N',
+                marker.topology.as_ref(),
+            );
+            let count = note_names.get(&name).copied().ok_or_else(|| {
+                Error::Other("retired note endpoint is missing from its actual name census".into())
+            })?;
+            if count == 1 {
+                note_names.remove(&name);
+            } else {
+                note_names.insert(name, count - 1);
+            }
+        }
+    }
+    // Only identities of pairs inserted by this call supply the next cursor.
+    // Re-find their current physical end after every source edit. Existing
+    // metadata is neither moved nor assigned a new ordering relationship.
+    let mut relocated_pairs = Vec::<(String, i32, i32)>::new();
+    for unit in lost {
+        let before = &unit.body;
+        let story_parts = note_marker_parts(document)?;
+        let mut destination = None;
+        if let Some((_, kind)) = story_parts.iter().find(|(part, kind)| {
+            part == &before.part && !matches!(kind, StoryKind::Footnote | StoryKind::Endnote)
+        }) && let Some(bytes) = document.package.get_part(&before.part)
+        {
+            let paragraphs = crate::document::admitted_story_paragraph_spans(bytes, *kind)?;
+            let preferred =
+                retained_tombstone_paragraph(&unit.body_source, before, bytes, &paragraphs)?;
+            if let Some(paragraph) = preferred.or_else(|| paragraphs.first().cloned()) {
+                destination = Some((before.part.clone(), paragraph));
+            }
+        }
+        let (part, paragraph) = destination.map_or_else(
+            || (document.doc_part_name.clone(), None),
+            |(part, paragraph)| (part, Some(paragraph)),
+        );
+        let source = document
+            .package
+            .get_part(&part)
+            .ok_or_else(|| Error::Other("pending tombstone destination part is missing".into()))?;
+        let tree = crate::revision::XmlTree::parse(source)?;
+        let current = note_markers(document)?;
+        let mut reserved = word_ids(source)?;
+        reserved.extend(footnote_custody_reserved_ids(document)?);
+        let mut allocator = IdAllocator::new(reserved.clone());
+        let pair_id = if reserved.contains(&before.pair_id) {
+            allocator.allocate()?
+        } else {
+            before.pair_id
+        };
+        let own_note = unit
+            .note
+            .as_ref()
+            .and_then(|old| current.iter().find(|marker| same_note_marker(marker, old)))
+            .cloned();
+        let name = note_marker_identity(
+            before.token,
+            before.original,
+            before.edited,
+            'B',
+            before.topology.as_ref(),
+        );
+        let mut body_names = HashSet::new();
+        for (at, _) in tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.word && node.local == "bookmarkStart")
+        {
+            if let Some(name) = tree.word_attribute(at, "name")? {
+                body_names.insert(name);
+            }
+        }
+        let token_collision = body_names.contains(&name)
+            || current.iter().any(|marker| {
+                marker.token == before.token
+                    && !own_note
+                        .as_ref()
+                        .is_some_and(|own| same_note_marker(marker, own))
+            });
+        let token = if token_collision {
+            // Each rejected distinct token names at least one member of these
+            // finite actual censuses. Count plus one supplies a free candidate,
+            // unless the existing nine-digit allocator exhausts first.
+            let attempts = body_names
+                .len()
+                .checked_add(note_names.len())
+                .and_then(|count| count.checked_add(1))
+                .ok_or_else(|| Error::Other("custody name census count overflowed".into()))?;
+            let mut available = None;
+            for _ in 0..attempts {
+                let candidate = allocator.allocate_note_token()?;
+                let body_name = note_marker_identity(
+                    candidate,
+                    before.original,
+                    before.edited,
+                    'B',
+                    before.topology.as_ref(),
+                );
+                let note_collision = own_note.as_ref().is_some_and(|note| {
+                    note_names.contains_key(&note_marker_identity(
+                        candidate,
+                        note.original,
+                        note.edited,
+                        'N',
+                        note.topology.as_ref(),
+                    ))
+                });
+                if !body_names.contains(&body_name) && !note_collision {
+                    available = Some(candidate);
+                    break;
+                }
+            }
+            available.ok_or_else(|| {
+                Error::Other(
+                    "custody name allocation could not establish a unique actual name".into(),
+                )
+            })?
+        } else {
+            before.token
+        };
+        let endpoints = note_marker_endpoint_xml(&unit.body_source, before, token, pair_id)?;
+        let mut pair = endpoints[0].clone();
+        pair.extend_from_slice(&endpoints[1]);
+        let mut output = source.to_vec();
+        if let Some(paragraph) = paragraph {
+            let index = tree
+                .elements
+                .iter()
+                .position(|node| node.start == paragraph.start && node.end == paragraph.end)
+                .ok_or_else(|| {
+                    Error::Other("tombstone paragraph source identity is missing".into())
+                })?;
+            let owner = &tree.elements[index];
+            if owner.empty {
+                let raw = &source[owner.start..owner.end];
+                let suffix = raw
+                    .len()
+                    .checked_sub(2)
+                    .filter(|&at| &raw[at..] == b"/>")
+                    .ok_or_else(|| {
+                        Error::Other("empty tombstone paragraph has no proved delimiter".into())
+                    })?;
+                let mut expanded = raw[..suffix].to_vec();
+                expanded.push(b'>');
+                expanded.extend_from_slice(&pair);
+                expanded.extend_from_slice(format!("</{}>", owner.name).as_bytes());
+                output.splice(owner.start..owner.end, expanded);
+            } else {
+                let boundary = owner
+                    .children
+                    .iter()
+                    .copied()
+                    .find(|&at| tree.elements[at].word && tree.elements[at].local == "pPr")
+                    .map_or(owner.open_end, |at| tree.elements[at].end);
+                let at = current
+                    .iter()
+                    .filter(|marker| {
+                        marker.part == part
+                            && marker.family == 'B'
+                            && marker.paragraph == paragraph
+                            && relocated_pairs.iter().any(|(part, token, pair)| {
+                                part == &marker.part
+                                    && *token == marker.token
+                                    && *pair == marker.pair_id
+                            })
+                    })
+                    .map(|marker| marker.endpoints[1].end)
+                    .max()
+                    .unwrap_or(boundary);
+                if at < boundary
+                    || at > owner.close_start
+                    || current.iter().any(|marker| {
+                        marker.part == part
+                            && marker.family == 'B'
+                            && marker.endpoints[0].end <= at
+                            && at < marker.endpoints[1].start
+                    })
+                {
+                    return Err(Error::Other(
+                        "tombstone insertion would enter an existing custody interval".into(),
+                    ));
+                }
+                output.splice(at..at, pair);
+            }
+        } else {
+            let root = &tree.elements[tree.root];
+            if !root.word || root.local != "document" {
+                return Err(Error::Other(
+                    "root tombstone destination is not the actual Word document".into(),
+                ));
+            }
+            let bodies = root
+                .children
+                .iter()
+                .copied()
+                .filter(|&at| tree.elements[at].word && tree.elements[at].local == "body")
+                .collect::<Vec<_>>();
+            if bodies.len() != 1 {
+                return Err(Error::Other(
+                    "root tombstone has no unique actual body".into(),
+                ));
+            }
+            let body = &tree.elements[bodies[0]];
+            let at = body
+                .children
+                .iter()
+                .copied()
+                .rev()
+                .find(|&at| tree.elements[at].word && tree.elements[at].local == "sectPr")
+                .map_or(body.close_start, |at| tree.elements[at].start);
+            output.splice(at..at, pair);
+        }
+        drop(tree);
+        if token != before.token
+            && let Some(note) = own_note
+        {
+            let old_name = note_marker_identity(
+                note.token,
+                note.original,
+                note.edited,
+                'N',
+                note.topology.as_ref(),
+            );
+            let count = note_names.get(&old_name).copied().ok_or_else(|| {
+                Error::Other("renamed note endpoint is missing from its actual name census".into())
+            })?;
+            let new_name = note_marker_identity(
+                token,
+                note.original,
+                note.edited,
+                'N',
+                note.topology.as_ref(),
+            );
+            rewrite_note_marker_pair(
+                document,
+                &note,
+                token,
+                note.pair_id,
+                publication.as_deref_mut(),
+            )?;
+            if count == 1 {
+                note_names.remove(&old_name);
+            } else {
+                note_names.insert(old_name, count - 1);
+            }
+            *note_names.entry(new_name).or_default() += 1;
+        }
+        crate::document::set_story_source_xml(document, &part, output)?;
+        relocated_pairs.push((part, token, pair_id));
+    }
+    if pending || !was_pending {
+        validate_footnote_custody(document, &crate::revision::RevisionScope::All)?;
+    }
+    Ok(())
+}
+
 pub(crate) fn settle_footnote_custody(
     document: &mut Document,
     units: &[FootnoteCustody],
     accept: bool,
+    was_pending: bool,
     mut publication: Option<&mut crate::revision::NotePublication>,
 ) -> Result<()> {
-    if !units.iter().any(|unit| !unit.revisions.is_empty()) {
+    let pending = footnote_work_pending(document)?;
+    retain_footnote_tombstones(
+        document,
+        units,
+        accept,
+        was_pending,
+        pending,
+        publication.as_deref_mut(),
+    )?;
+    if !was_pending {
         return Ok(());
     }
     let Some(mut part) = FootnotePart::of(document)? else {
@@ -5011,12 +5947,9 @@ pub(crate) fn settle_footnote_custody(
     }
     crate::document::set_story_source_xml(document, &part.name, part.xml.into_bytes())?;
     let part = FootnotePart::of(document)?.expect("installed notes");
-    let pending = units
-        .iter()
-        .any(|unit| !unit.revisions.is_empty() && !unit.selected);
+    let pending = footnote_work_pending(document)?;
     let unowned = part.unowned_record_count()?;
-    let open = units.iter().any(|unit| !unit.revisions.is_empty());
-    let absent = open
+    let absent = was_pending
         && part.normal().is_empty()
         && unowned == 0
         && (units.iter().any(|unit| !unit.original) || units.iter().any(|unit| !unit.edited));
@@ -5026,21 +5959,34 @@ pub(crate) fn settle_footnote_custody(
             remove_footnotes_part(document, &part.name)?;
         }
     }
+    validate_footnote_custody(document, &crate::revision::RevisionScope::All)?;
     Ok(())
 }
 
 fn retire_note_markers(
     document: &mut Document,
     units: &[FootnoteCustody],
-    mut publication: Option<&mut crate::revision::NotePublication>,
+    publication: Option<&mut crate::revision::NotePublication>,
 ) -> Result<()> {
     let tokens = units.iter().map(|unit| unit.token).collect::<HashSet<_>>();
-    let mut by_part = BTreeMap::<String, Vec<Range<usize>>>::new();
-    for marker in note_markers(document)?
+    let markers = note_markers(document)?
         .into_iter()
         .filter(|marker| tokens.contains(&marker.token))
-    {
-        by_part.entry(marker.part).or_default().push(marker.span);
+        .collect::<Vec<_>>();
+    retire_note_marker_endpoints(document, &markers, publication)
+}
+
+fn retire_note_marker_endpoints(
+    document: &mut Document,
+    markers: &[NoteMarker],
+    mut publication: Option<&mut crate::revision::NotePublication>,
+) -> Result<()> {
+    let mut by_part = BTreeMap::<String, Vec<Range<usize>>>::new();
+    for marker in markers {
+        by_part
+            .entry(marker.part.clone())
+            .or_default()
+            .extend(marker.endpoints.clone());
     }
     for (part, mut spans) in by_part {
         let mut bytes = document
@@ -5224,74 +6170,260 @@ fn remove_footnotes_part(document: &mut Document, name: &str) -> Result<()> {
     Ok(())
 }
 
+fn note_marker_endpoint_xml(
+    source: &[u8],
+    marker: &NoteMarker,
+    token: i32,
+    pair_id: i32,
+) -> Result<[Vec<u8>; 2]> {
+    let tree = crate::revision::XmlTree::parse(source)?;
+    let name = note_marker_identity(
+        token,
+        marker.original,
+        marker.edited,
+        marker.family,
+        marker.topology.as_ref(),
+    );
+    let id = pair_id.to_string();
+    let mut output = [Vec::new(), Vec::new()];
+    for (slot, span) in marker.endpoints.iter().enumerate() {
+        let index = tree
+            .elements
+            .iter()
+            .position(|node| node.start == span.start && node.end == span.end)
+            .ok_or_else(|| Error::Other("custody endpoint source identity is missing".into()))?;
+        let node = &tree.elements[index];
+        let mut raw = source[span.clone()].to_vec();
+        if token != marker.token || pair_id != marker.pair_id {
+            let mut reader = Reader::from_reader(&source[node.start..node.open_end]);
+            let (Event::Start(start) | Event::Empty(start)) = reader
+                .read_event()
+                .map_err(|error| Error::Other(error.to_string()))?
+            else {
+                return Err(Error::Other("custody endpoint opening is missing".into()));
+            };
+            let opening: &[u8] = start.as_ref();
+            let base = opening.as_ptr() as usize;
+            let mut edits = Vec::new();
+            for attribute in start.attributes() {
+                let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                let key = std::str::from_utf8(attribute.key.as_ref()).map_err(utf8_error)?;
+                let scope = tree
+                    .source_scope(index)
+                    .into_iter()
+                    .collect::<BTreeMap<_, _>>();
+                let local = key
+                    .split_once(':')
+                    .filter(|(prefix, _)| scope.get(*prefix).is_some_and(|uri| uri == W_NS))
+                    .map(|(_, local)| local);
+                let value = match local {
+                    Some("id") if pair_id != marker.pair_id => Some(id.as_bytes()),
+                    Some("name") if node.local == "bookmarkStart" && token != marker.token => {
+                        Some(name.as_bytes())
+                    }
+                    _ => None,
+                };
+                if let Some(value) = value {
+                    let pointer = attribute.value.as_ptr() as usize;
+                    let relative = pointer.checked_sub(base).ok_or_else(|| {
+                        Error::Other("unproved custody attribute source offset".into())
+                    })?;
+                    let start_at = relative
+                        .checked_add(1)
+                        .ok_or_else(|| Error::Other("custody attribute offset overflow".into()))?;
+                    let end_at = start_at
+                        .checked_add(attribute.value.len())
+                        .ok_or_else(|| Error::Other("custody attribute offset overflow".into()))?;
+                    if raw.get(start_at..end_at) != Some(attribute.value.as_ref()) {
+                        return Err(Error::Other(
+                            "unproved custody attribute source range".into(),
+                        ));
+                    }
+                    edits.push((start_at..end_at, value.to_vec()));
+                }
+            }
+            edits.sort_by_key(|(range, _)| range.start);
+            for (range, value) in edits.into_iter().rev() {
+                raw.splice(range, value);
+            }
+        }
+        let bindings = tree
+            .source_scope(index)
+            .into_iter()
+            .map(|(prefix, uri)| {
+                (
+                    if prefix.is_empty() {
+                        "xmlns".to_owned()
+                    } else {
+                        format!("xmlns:{prefix}")
+                    },
+                    uri,
+                )
+            })
+            .collect::<NamespaceBindings>();
+        output[slot] =
+            close_note_fragment(std::str::from_utf8(&raw).map_err(utf8_error)?, &bindings)?
+                .into_bytes();
+    }
+    Ok(output)
+}
+
 fn rewrite_note_marker_pair(
     document: &mut Document,
     marker: &NoteMarker,
     token: i32,
     pair_id: i32,
+    publication: Option<&mut crate::revision::NotePublication>,
 ) -> Result<()> {
-    let bytes = document
+    let source = document
         .package
         .get_part(&marker.part)
-        .expect("custody marker part")
-        .to_vec();
-    let tree = crate::revision::XmlTree::parse(&bytes)?;
-    let name = format!(
-        "_rdocxCmpNoteF{token}P{}{}{}",
-        u8::from(marker.original),
-        u8::from(marker.edited),
-        marker.family
-    );
-    let id = pair_id.to_string();
-    let mut edits = Vec::new();
-    for (index, node) in tree
-        .elements
-        .iter()
-        .enumerate()
-        .filter(|(_, node)| node.start >= marker.span.start && node.end <= marker.span.end)
-    {
-        if !node.word || !matches!(node.local.as_str(), "bookmarkStart" | "bookmarkEnd") {
-            continue;
-        }
-        let scope = tree
-            .source_scope(index)
+        .expect("custody marker part");
+    let endpoints = note_marker_endpoint_xml(source, marker, token, pair_id)?;
+    if let Some(trace) = publication {
+        let edits = marker
+            .endpoints
+            .iter()
+            .cloned()
+            .zip(endpoints.iter().cloned())
+            .collect::<Vec<_>>();
+        trace.replace_endpoint_ranges(&marker.part, source, &edits)?;
+    }
+    let mut bytes = source.to_vec();
+    for (span, value) in marker.endpoints.iter().cloned().zip(endpoints).rev() {
+        bytes.splice(span, value);
+    }
+    crate::document::set_story_source_xml(document, &marker.part, bytes)
+}
+
+/// Root identity compares effective QName meanings and conservatively retains
+/// any changed binding whose spelling occurs in an opaque decoded value.
+/// Relocation still closes the complete source scope.
+fn same_note_marker_endpoint_namespaces(
+    left_source: &[u8],
+    left: &NoteMarker,
+    right_source: &[u8],
+    right: &NoteMarker,
+) -> Result<bool> {
+    let left_tree = crate::revision::XmlTree::parse(left_source)?;
+    let right_tree = crate::revision::XmlTree::parse(right_source)?;
+    for (left_span, right_span) in left.endpoints.iter().zip(&right.endpoints) {
+        let mut scopes = [BTreeMap::new(), BTreeMap::new()];
+        for ((tree, span), scope) in [(&left_tree, left_span), (&right_tree, right_span)]
             .into_iter()
-            .collect::<BTreeMap<_, _>>();
-        let mut reader = Reader::from_reader(&bytes[node.start..node.open_end]);
-        let event = reader
-            .read_event()
-            .map_err(|error| Error::Other(error.to_string()))?;
-        let start = match event {
-            Event::Start(start) | Event::Empty(start) => start,
-            _ => unreachable!("marker opening"),
-        };
-        let mut updated = BytesStart::new(node.name.as_str());
-        for attribute in start.attributes() {
-            let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-            let key = std::str::from_utf8(attribute.key.as_ref()).map_err(utf8_error)?;
-            let local = key
-                .split_once(':')
-                .filter(|(prefix, _)| scope.get(*prefix).is_some_and(|uri| uri == W_NS))
-                .map(|(_, local)| local);
-            match local {
-                Some("id") => updated.push_attribute((key, id.as_str())),
-                Some("name") => updated.push_attribute((key, name.as_str())),
-                _ => updated.push_attribute((key.as_bytes(), attribute.value.as_ref())),
+            .zip(&mut scopes)
+        {
+            let index = tree
+                .elements
+                .iter()
+                .position(|node| node.start == span.start && node.end == span.end)
+                .ok_or_else(|| {
+                    Error::Other("root custody endpoint source identity is missing".into())
+                })?;
+            scope.extend(tree.source_scope(index));
+            // source_scope records declarations. Effective XML semantics also
+            // include implicit xml and no-namespace empty default declarations.
+            // Existing mandatory source validation still owns illegal bindings.
+            scope
+                .entry("xml".to_owned())
+                .or_insert_with(|| "http://www.w3.org/XML/1998/namespace".to_owned());
+            if scope.get("").is_some_and(String::is_empty) {
+                scope.remove("");
             }
         }
-        let mut writer = Writer::new(Vec::new());
-        writer.write_event(if node.empty {
-            Event::Empty(updated)
-        } else {
-            Event::Start(updated)
-        })?;
-        edits.push((node.start..node.open_end, writer.into_inner()));
+        // Exact own bytes were checked by the only caller before this helper.
+        // Both endpoint names/attributes therefore have the same lexical QNames.
+        let mut reader = Reader::from_reader(&left_source[left_span.clone()]);
+        let (Event::Start(element) | Event::Empty(element)) = reader
+            .read_event()
+            .map_err(|error| Error::Other(error.to_string()))?
+        else {
+            return Err(Error::Other(
+                "root custody endpoint opening is missing".into(),
+            ));
+        };
+        let name = element.name();
+        let name = std::str::from_utf8(name.as_ref()).map_err(utf8_error)?;
+        let prefix = name.split_once(':').map_or("", |(prefix, _)| prefix);
+        if scopes[0].get(prefix) != scopes[1].get(prefix) {
+            return Ok(false);
+        }
+        for attribute in element.attributes() {
+            let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+            let key = std::str::from_utf8(attribute.key.as_ref()).map_err(utf8_error)?;
+            if key == "xmlns" || key.starts_with("xmlns:") {
+                continue;
+            }
+            let (prefix, local) = key
+                .split_once(':')
+                .map_or((None, key), |(prefix, local)| (Some(prefix), local));
+            if let Some(prefix) = prefix
+                && scopes[0].get(prefix) != scopes[1].get(prefix)
+            {
+                return Ok(false);
+            }
+            if prefix.is_some_and(|prefix| scopes[0].get(prefix).is_some_and(|uri| uri == W_NS))
+                && matches!(local, "id" | "name")
+            {
+                continue;
+            }
+            let value = attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                .map_err(|error| Error::Other(error.to_string()))?;
+            if !value.is_empty() && scopes[0].get("") != scopes[1].get("") {
+                return Ok(false);
+            }
+            // Unknown attributes have no QName-list-only grammar. A substring
+            // superset covers prefixes within operators, axes and entity-decoded
+            // Unicode expressions without allocating every possible name suffix.
+            // Repeated keys in this finite union do not change the predicate.
+            if scopes[0].keys().chain(scopes[1].keys()).any(|prefix| {
+                !prefix.is_empty()
+                    && scopes[0].get(prefix) != scopes[1].get(prefix)
+                    && value.contains(prefix.as_str())
+            }) {
+                return Ok(false);
+            }
+        }
     }
-    let mut updated = bytes;
-    for (range, value) in edits.into_iter().rev() {
-        updated.splice(range, value);
+    Ok(true)
+}
+
+fn same_root_note_metadata(
+    left_document: &Document,
+    left: &NoteMarker,
+    right_document: &Document,
+    right: &NoteMarker,
+) -> Result<bool> {
+    if left.place != NoteMarkerPlace::MainBody
+        || right.place != NoteMarkerPlace::MainBody
+        || !same_note_marker(left, right)
+    {
+        return Ok(false);
     }
-    crate::document::set_story_source_xml(document, &marker.part, updated)
+    let left_source = left_document
+        .package
+        .get_part(&left.part)
+        .ok_or_else(|| Error::Other("root custody metadata source is missing".into()))?;
+    let right_source = right_document
+        .package
+        .get_part(&right.part)
+        .ok_or_else(|| Error::Other("root custody metadata source is missing".into()))?;
+    for (a, b) in left.endpoints.iter().zip(&right.endpoints) {
+        let a = left_source
+            .get(a.clone())
+            .ok_or_else(|| Error::Other("root custody endpoint leaves its actual source".into()))?;
+        let b = right_source
+            .get(b.clone())
+            .ok_or_else(|| Error::Other("root custody endpoint leaves its actual source".into()))?;
+        if a != b {
+            return Ok(false);
+        }
+    }
+    // Equal lexical endpoints must also retain their actual used namespace
+    // meanings. Neither unrelated body bytes nor relative body offsets are
+    // metadata identity. This does not relax paragraph orphan matching.
+    same_note_marker_endpoint_namespaces(left_source, left, right_source, right)
 }
 
 /// Input collisions change only the positively associated bookmark identities.
@@ -5335,6 +6467,25 @@ fn reconcile_footnote_custody_inputs(original: &Document, edited: &mut Document)
             } else {
                 None
             }
+        } else if unit.body.place == NoteMarkerPlace::MainBody {
+            let right_marker = note_markers(edited)?
+                .into_iter()
+                .find(|marker| marker.token == unit.token && marker.family == 'B');
+            let mut matched = None;
+            if let Some(right_marker) = right_marker {
+                for other in left.iter().filter(|other| other.owner.is_none()) {
+                    let left_marker = left_markers
+                        .iter()
+                        .find(|marker| marker.token == other.token && marker.family == 'B');
+                    if let Some(left_marker) = left_marker
+                        && same_root_note_metadata(original, left_marker, edited, &right_marker)?
+                    {
+                        matched = Some(other);
+                        break;
+                    }
+                }
+            }
+            matched
         } else {
             let right_marker = note_markers(edited)?
                 .into_iter()
@@ -5377,8 +6528,13 @@ fn reconcile_footnote_custody_inputs(original: &Document, edited: &mut Document)
                 let right = note_markers(edited)?
                     .into_iter()
                     .find(|marker| marker.token == unit.token && marker.family == family);
-                if let (Some(left), Some(right)) = (left, right) {
-                    rewrite_note_marker_pair(edited, &right, other.token, left.pair_id)?;
+                if let (Some(left), Some(right)) = (left, right)
+                    && (right.token != other.token || right.pair_id != left.pair_id)
+                {
+                    // Both sides have already passed full custody validation.
+                    // Do not namespace-close an unchanged endpoint in place:
+                    // its exact source may belong to a protected revision.
+                    rewrite_note_marker_pair(edited, &right, other.token, left.pair_id, None)?;
                 }
             }
         } else {
@@ -5396,7 +6552,7 @@ fn reconcile_footnote_custody_inputs(original: &Document, edited: &mut Document)
                 let token = ids.allocate_note_token()?;
                 for marker in markers {
                     let pair_id = ids.allocate()?;
-                    rewrite_note_marker_pair(edited, &marker, token, pair_id)?;
+                    rewrite_note_marker_pair(edited, &marker, token, pair_id, None)?;
                 }
             }
         }
@@ -5408,23 +6564,47 @@ fn reconcile_footnote_custody_inputs(original: &Document, edited: &mut Document)
 fn retire_completed_footnote_inputs(original: &mut Document, edited: &mut Document) -> Result<()> {
     let left = FootnotePart::of(original)?;
     let right = FootnotePart::of(edited)?;
-    if left.as_ref().map(|part| &part.xml) == right.as_ref().map(|part| &part.xml) {
+    let mut affected = left.as_ref().map(|part| &part.xml) != right.as_ref().map(|part| &part.xml);
+    if !affected {
+        for document in [&*original, &*edited] {
+            for unit in validate_footnote_custody(document, &crate::revision::RevisionScope::All)? {
+                // A retained N is an actual physical metadata location for
+                // completed-input retirement, never a root unit owner or
+                // permission to remove its definition.
+                if let Some(id) = unit
+                    .owner
+                    .or_else(|| unit.note.as_ref().and_then(|note| note.owner))
+                    && !note_references_have_same_owners(original, edited, id)?
+                {
+                    affected = true;
+                }
+            }
+        }
+    }
+    if !affected {
         return Ok(());
     }
     for document in [original, edited] {
         let units = validate_footnote_custody(document, &crate::revision::RevisionScope::All)?;
-        if !units.iter().any(|unit| !unit.revisions.is_empty()) {
+        if !footnote_work_pending(document)? {
             retire_note_markers(document, &units, None)?;
         }
     }
     Ok(())
 }
 
-fn note_bookmark(token: i32, original: bool, edited: bool, family: char, id: i32) -> String {
-    format!(
-        r#"<w:bookmarkStart xmlns:w="{W_NS}" w:id="{id}" w:name="_rdocxCmpNoteF{token}P{}{}{family}"/><w:bookmarkEnd xmlns:w="{W_NS}" w:id="{id}"/>"#,
-        u8::from(original),
-        u8::from(edited)
+fn note_bookmark(
+    token: i32,
+    original: bool,
+    edited: bool,
+    family: char,
+    topology: &NoteTopology,
+    id: i32,
+) -> (String, String) {
+    let name = note_marker_identity(token, original, edited, family, Some(topology));
+    (
+        format!(r#"<w:bookmarkStart xmlns:w="{W_NS}" w:id="{id}" w:name="{name}"/>"#),
+        format!(r#"<w:bookmarkEnd xmlns:w="{W_NS}" w:id="{id}"/>"#),
     )
 }
 
@@ -5674,8 +6854,25 @@ fn compare_footnote_parts(
                 marked_cell_xml(&envelope, if addition { "ins" } else { "del" }, metadata)?;
             let mut tracked = marked[element_inner_range_any_prefix(&marked, "tc")?].to_owned();
             tracked = close_note_revision_headers(&tracked, &owner.bindings)?;
-            let note_mark = note_bookmark(token, left.is_some(), right.is_some(), 'N', note_id);
-            tracked = insert_note_marker(&tracked, &owner.bindings, &note_mark, addition)?;
+            let topology = NoteTopology {
+                original: !addition,
+                edited: addition,
+                provenance: id,
+            };
+            let (note_start, note_end) = note_bookmark(
+                token,
+                left.is_some(),
+                right.is_some(),
+                'N',
+                &topology,
+                note_id,
+            );
+            tracked = insert_note_marker(
+                &tracked,
+                &owner.bindings,
+                &(note_start + &note_end),
+                addition,
+            )?;
             let mut owner_xml = source.xml[owner.span.clone()].to_owned();
             owner_xml.replace_range(
                 owner.inner.start - owner.span.start..owner.inner.end - owner.span.start,
@@ -5700,7 +6897,14 @@ fn compare_footnote_parts(
             } else {
                 replacements.push((owner.span.clone(), owner_xml));
             }
-            let body_mark = note_bookmark(token, left.is_some(), right.is_some(), 'B', body_id);
+            let body_mark = note_bookmark(
+                token,
+                left.is_some(),
+                right.is_some(),
+                'B',
+                &topology,
+                body_id,
+            );
             bind_note_reference_revisions(candidate, id, addition, &body_mark, metadata)?;
             emitted = true;
         }
@@ -5877,7 +7081,7 @@ fn bind_note_reference_revisions(
     document: &mut Document,
     id: i32,
     addition: bool,
-    marker: &str,
+    marker: &(String, String),
     metadata: &mut Metadata<'_>,
 ) -> Result<()> {
     let sites = footnote_reference_sites(document)?
@@ -5900,7 +7104,7 @@ fn bind_note_reference_revisions(
             .to_owned();
         let tree = crate::revision::XmlTree::parse(source.as_bytes())?;
         let mut edits = BTreeMap::<usize, (Range<usize>, String)>::new();
-        let mut grouped = BTreeMap::<usize, (Range<usize>, Vec<Range<usize>>)>::new();
+        let mut grouped = BTreeMap::<usize, (Range<usize>, Vec<FootnoteReferenceSite>)>::new();
         for site in sites {
             let revision = site
                 .revision
@@ -5925,55 +7129,103 @@ fn bind_note_reference_revisions(
                 .entry(node.start)
                 .or_insert_with(|| (revision, Vec::new()))
                 .1
-                .push(site.run);
+                .push(site);
         }
-        for (at, (revision, mut runs)) in grouped {
+        for (at, (revision, sites)) in grouped {
             let node_index = tree
                 .elements
                 .iter()
                 .position(|node| node.start == at)
                 .expect("grouped revision");
             let node = &tree.elements[node_index];
-            let expected = if addition { "ins" } else { "del" };
-            runs.sort_by_key(|range| range.start);
-            runs.dedup();
             let old_open = &source[node.start..node.open_end];
             let close = &source[node.close_start..node.end];
-            let mut replacement = String::new();
+            let mut runs = BTreeMap::<usize, (Range<usize>, Vec<Range<usize>>)>::new();
+            for site in sites {
+                runs.entry(site.run.start)
+                    .or_insert_with(|| (site.run, Vec::new()))
+                    .1
+                    .push(site.element);
+            }
+            let mut pieces = Vec::<(String, bool)>::new();
             let mut cursor = node.open_end;
-            let mut retained_old_open = false;
-            for run in runs {
-                if cursor < run.start {
-                    if retained_old_open {
-                        let fresh = metadata.ids.allocate()?;
-                        replacement
-                            .push_str(&note_revision_opening(&source, &tree, node_index, fresh)?);
-                    } else {
-                        replacement.push_str(old_open);
-                        retained_old_open = true;
+            for (_, (run_span, mut references)) in runs {
+                if cursor < run_span.start {
+                    pieces.push((source[cursor..run_span.start].to_owned(), false));
+                }
+                let run_index = tree
+                    .elements
+                    .iter()
+                    .position(|element| {
+                        element.start == run_span.start && element.end == run_span.end
+                    })
+                    .expect("actual reference run");
+                let run = &tree.elements[run_index];
+                let properties = run
+                    .children
+                    .iter()
+                    .copied()
+                    .filter(|&at| tree.elements[at].word && tree.elements[at].local == "rPr")
+                    .collect::<Vec<_>>();
+                if properties.len() > 1
+                    || properties
+                        .first()
+                        .is_some_and(|property| run.children.first() != Some(property))
+                {
+                    return Err(Error::Other(
+                        "ambiguous footnote reference run properties".into(),
+                    ));
+                }
+                let properties_end = properties
+                    .first()
+                    .map_or(run.open_end, |&at| tree.elements[at].end);
+                let run_properties = &source[run.open_end..properties_end];
+                let run_open = &source[run.start..run.open_end];
+                let run_close = &source[run.close_start..run.end];
+                let run_piece =
+                    |content: &str| format!("{run_open}{run_properties}{content}{run_close}");
+                references.sort_by_key(|range| range.start);
+                references.dedup();
+                let mut content_at = properties_end;
+                for reference in references {
+                    if reference.start < content_at || reference.end > run.close_start {
+                        return Err(Error::Other(
+                            "overlapping footnote reference source spans".into(),
+                        ));
                     }
-                    replacement.push_str(&source[cursor..run.start]);
-                    replacement.push_str(close);
+                    if content_at < reference.start {
+                        pieces.push((run_piece(&source[content_at..reference.start]), false));
+                    }
+                    pieces.push((run_piece(&source[reference.clone()]), true));
+                    content_at = reference.end;
                 }
-                if first {
-                    replacement.push_str(marker);
-                    first = false;
+                if content_at < run.close_start {
+                    pieces.push((run_piece(&source[content_at..run.close_start]), false));
                 }
-                let reference_id = metadata.ids.allocate()?;
-                replacement.push_str(&format!("<w:{expected} xmlns:w=\"{W_NS}\" w:id=\"{reference_id}\" w:author=\"{}\" w:date=\"{}\">",quick_xml::escape::escape(metadata.author),quick_xml::escape::escape(metadata.timestamp)));
-                replacement.push_str(&source[run.clone()]);
-                replacement.push_str(&format!("</w:{expected}>"));
-                cursor = run.end;
+                cursor = run_span.end;
             }
             if cursor < node.close_start {
-                if retained_old_open {
+                pieces.push((source[cursor..node.close_start].to_owned(), false));
+            }
+            let mut replacement = String::new();
+            let mut retained_old_open = false;
+            for (content, reference) in pieces {
+                if reference || retained_old_open {
                     let fresh = metadata.ids.allocate()?;
                     replacement
                         .push_str(&note_revision_opening(&source, &tree, node_index, fresh)?);
                 } else {
                     replacement.push_str(old_open);
+                    retained_old_open = true;
                 }
-                replacement.push_str(&source[cursor..node.close_start]);
+                if reference && first {
+                    replacement.push_str(&marker.0);
+                }
+                replacement.push_str(&content);
+                if reference && first {
+                    replacement.push_str(&marker.1);
+                    first = false;
+                }
                 replacement.push_str(close);
             }
             edits.insert(at, (revision, replacement));
@@ -7655,6 +8907,7 @@ struct GuardFieldObservation {
 #[derive(Clone, Debug)]
 struct GuardItem {
     content: String,
+    property_markers: GuardPropertyMarkers,
     hosts: Vec<GuardHost>,
     fields: Vec<GuardField>,
     content_metadata: ContentMetadata,
@@ -7664,6 +8917,7 @@ struct GuardItem {
 impl PartialEq for GuardItem {
     fn eq(&self, other: &Self) -> bool {
         self.content == other.content
+            && self.property_markers == other.property_markers
             && self.hosts == other.hosts
             && self.fields == other.fields
             && self.content_metadata == other.content_metadata
@@ -8149,22 +9403,24 @@ fn guard_source_body_at(
     if options.ignore_formatting {
         cleaned = inspection;
     }
-    let projection = if ordinary_part {
-        coalesced_postcondition_body
-    } else {
-        postcondition_body
-    };
-    let content = project_source_body(&cleaned, source, bindings, options, projection)?;
+    let content = project_source_body(
+        &cleaned,
+        source,
+        bindings,
+        options,
+        SourceBodyProjection::Postcondition { ordinary_part },
+    )?;
     Ok(content
         .into_iter()
         .enumerate()
-        .map(|(index, content)| {
+        .map(|(index, (content, property_markers))| {
             let (hosts, fields, content_metadata, field_observations) = identities
                 .get_mut(index)
                 .map(std::mem::take)
                 .unwrap_or_default();
             GuardItem {
                 content,
+                property_markers,
                 hosts,
                 fields,
                 content_metadata,
@@ -8316,7 +9572,6 @@ fn normalized_story_part(
     kind: ComparisonStoryKind,
     options: &ComparisonOptions,
     text_box_marker: Option<&str>,
-    story_projection: fn(&CT_Document, &ComparisonOptions) -> Vec<String>,
 ) -> Result<Vec<String>> {
     let masked;
     let xml = if story_ignored(options, ComparisonStoryKind::TextBox) {
@@ -8347,20 +9602,33 @@ fn normalized_story_part(
             let owner_bindings = root_namespace_bindings(owner_xml, owner_local, &root_bindings)?;
             let mut model = story_document(&owner_xml[inner.clone()], &owner_bindings)?;
             normalize_drawing_relationships(&mut model, document, physical_owner)?;
-            normalized.extend(project_source_body(
-                &model,
-                &owner_xml[inner],
-                &owner_bindings,
-                options,
-                story_projection,
-            )?);
+            normalized.extend(
+                project_source_body(
+                    &model,
+                    &owner_xml[inner],
+                    &owner_bindings,
+                    options,
+                    SourceBodyProjection::Alignment,
+                )?
+                .into_iter()
+                .map(|(content, _)| content),
+            );
         }
         Ok(normalized)
     } else {
         let bindings = root_namespace_bindings(xml, kind.root_local(), &[])?;
         let mut model = story_document(&xml[root.clone()], &bindings)?;
         normalize_drawing_relationships(&mut model, document, physical_owner)?;
-        project_source_body(&model, &xml[root], &bindings, options, story_projection)
+        Ok(project_source_body(
+            &model,
+            &xml[root],
+            &bindings,
+            options,
+            SourceBodyProjection::Alignment,
+        )?
+        .into_iter()
+        .map(|(content, _)| content)
+        .collect())
     }
 }
 
@@ -8486,8 +9754,8 @@ fn project_source_body(
     source: &str,
     bindings: &[(String, String)],
     options: &ComparisonOptions,
-    projection: fn(&CT_Document, &ComparisonOptions) -> Vec<String>,
-) -> Result<Vec<String>> {
+    projection: SourceBodyProjection,
+) -> Result<Vec<(String, GuardPropertyMarkers)>> {
     let spans = story_content_spans(source, bindings)?;
     let mut snapshots = SourceSnapshots {
         properties_only: true,
@@ -8516,14 +9784,37 @@ fn project_source_body(
         }
         index += 1;
     });
-    let mut output = projection(&cleaned, options);
+    // Source snapshots above always use the caller's original policy. Only the
+    // existing ordinary postcondition signature uses scalar text coalescing.
+    let mut output = match projection {
+        SourceBodyProjection::Alignment => normalized_body_with_options(&cleaned, options)
+            .into_iter()
+            .map(|item| (item, Vec::new()))
+            .collect(),
+        SourceBodyProjection::Postcondition { ordinary_part } => {
+            let scalar;
+            let signature_options = if ordinary_part {
+                scalar = ComparisonOptions {
+                    granularity: ComparisonGranularity::Character,
+                    ..options.clone()
+                };
+                &scalar
+            } else {
+                options
+            };
+            postcondition_body(&cleaned, signature_options)
+        }
+    };
     if source_properties.iter().any(Option::is_some) {
-        output.push(format!(
-            "empty-property-source:{:?}",
-            source_properties
-                .iter()
-                .map(|value| value.as_ref().map(|(_, identity)| identity))
-                .collect::<Vec<_>>()
+        output.push((
+            format!(
+                "empty-property-source:{:?}",
+                source_properties
+                    .iter()
+                    .map(|value| value.as_ref().map(|(_, identity)| identity))
+                    .collect::<Vec<_>>()
+            ),
+            Vec::new(),
         ));
     }
     Ok(output)
@@ -21532,23 +22823,18 @@ fn normalized_body(document: &CT_Document) -> Vec<String> {
 /// owns. The signature leaves formatting out because alignment matches changed
 /// paragraphs through it, so without the properties a resolution that loses
 /// a paragraph's alignment or mark formatting would pass.
-fn coalesced_postcondition_body(
+fn postcondition_body(
     document: &CT_Document,
     options: &ComparisonOptions,
-) -> Vec<String> {
-    let scalar = ComparisonOptions {
-        granularity: ComparisonGranularity::Character,
-        ..options.clone()
-    };
-    postcondition_body(document, &scalar)
-}
-
-fn postcondition_body(document: &CT_Document, options: &ComparisonOptions) -> Vec<String> {
-    let mut items = normalized_body_with_options(document, options);
+) -> Vec<(String, GuardPropertyMarkers)> {
+    let mut items = normalized_body_with_options(document, options)
+        .into_iter()
+        .map(|item| (item, Vec::new()))
+        .collect::<Vec<_>>();
     if options.ignore_formatting {
         return items;
     }
-    for (item, content) in items.iter_mut().zip(&document.body.content) {
+    for ((item, markers), content) in items.iter_mut().zip(&document.body.content) {
         let mut properties = Vec::new();
         match content {
             BodyContent::Paragraph(paragraph) => {
@@ -21559,6 +22845,33 @@ fn postcondition_body(document: &CT_Document, options: &ComparisonOptions) -> Ve
                 control_paragraph_properties(control, &mut properties);
             }
             BodyContent::RawXml(_) => {}
+        }
+        for (paragraph_index, properties) in properties.iter_mut().enumerate() {
+            if let Some(mark) = properties
+                .as_mut()
+                .and_then(|properties| properties.rpr.as_mut())
+            {
+                let mut residual = Vec::new();
+                for (marker_index, revision) in std::mem::take(&mut mark.revision_markers)
+                    .into_iter()
+                    .enumerate()
+                {
+                    // These models are freshly parsed from source. The property
+                    // parser's Empty constructor fixes all pending flags false
+                    // and read_context=None. Never use this equality for private
+                    // Field/content-paragraph or nonempty revision state.
+                    if matches!(revision.content(), RevisionContent::Marker)
+                        && revision.content_paragraph().is_none()
+                        && revision.nested_revisions().is_empty()
+                        && revision.retained_xml().ends_with(b"/>")
+                    {
+                        markers.push((paragraph_index, marker_index, revision));
+                    } else {
+                        residual.push(revision);
+                    }
+                }
+                mark.revision_markers = residual;
+            }
         }
         item.push_str(&format!(":{properties:?}"));
     }
@@ -23621,7 +24934,9 @@ mod tests {
                 &source,
                 &bindings,
                 &ComparisonOptions::default(),
-                postcondition_body,
+                super::SourceBodyProjection::Postcondition {
+                    ordinary_part: false,
+                },
             )
             .unwrap()
         };
@@ -23855,6 +25170,288 @@ mod tests {
     }
 
     #[test]
+    fn fx287_empty_property_marker_guard_preserves_namespace_values_and_occurrences() {
+        let marker = r#"<w:ins w:id="7" w:author="Ada" w:date="2026-11-06T10:00:00Z"/>"#;
+        let model = |declarations: &str, marks: &str| {
+            rdocx_oxml::document::CT_Document::from_xml(format!(
+                r#"<w:document xmlns:w="{W_NS}" {declarations}><w:body><w:p><w:pPr><w:rPr>{marks}</w:rPr></w:pPr><w:r><w:t>unchanged</w:t></w:r></w:p></w:body></w:document>"#
+            ).as_bytes()).unwrap()
+        };
+        let left = model(r#"xmlns:q="urn:one" xmlns:z="urn:two""#, marker);
+        let reordered = model(r#"xmlns:z="urn:two" xmlns:q="urn:one""#, marker);
+        let revision =
+            |document: &rdocx_oxml::document::CT_Document| match &document.body.content[0] {
+                BodyContent::Paragraph(paragraph) => paragraph
+                    .properties
+                    .as_ref()
+                    .unwrap()
+                    .rpr
+                    .as_ref()
+                    .unwrap()
+                    .revision_markers[0]
+                    .clone(),
+                _ => panic!("actual parsed paragraph required"),
+            };
+        let a = revision(&left);
+        let b = revision(&reordered);
+        assert_eq!(a.retained_xml(), b.retained_xml());
+        assert_eq!(
+            a, b,
+            "complete namespace entries differ only in parser enumeration order"
+        );
+        assert_ne!(
+            format!("{a:?}"),
+            format!("{b:?}"),
+            "sensitive ordering premise"
+        );
+        let options = ComparisonOptions::default();
+        let expected = postcondition_body(&left, &options);
+        assert_eq!(expected, postcondition_body(&reordered, &options));
+        assert_eq!(expected[0].1.len(), 1);
+        assert_eq!((expected[0].1[0].0, expected[0].1[0].1), (0, 0));
+        for changed in [
+            model(r#"xmlns:q="urn:changed" xmlns:z="urn:two""#, marker),
+            model(
+                r#"xmlns:q="urn:one" xmlns:z="urn:two""#,
+                &format!("{marker}{marker}"),
+            ),
+            model(
+                r#"xmlns:q="urn:one" xmlns:z="urn:two""#,
+                &marker.replace("Ada", "Ben"),
+            ),
+            model(
+                r#"xmlns:q="urn:one" xmlns:z="urn:two""#,
+                &marker.replace("w:id=\"7\"", "w:id=\"8\""),
+            ),
+        ] {
+            assert_ne!(expected, postcondition_body(&changed, &options));
+        }
+        let nonempty = marker.replace("/>", "><w:r><w:t>physical pending</w:t></w:r></w:ins>");
+        let fallback = postcondition_body(&model("", &nonempty), &options);
+        assert!(fallback[0].1.is_empty());
+        assert!(fallback[0].0.contains("physical pending"));
+        assert!(
+            fallback[0].0.contains("accepted_payload_pending"),
+            "nonempty private state remains in the exact Debug residual"
+        );
+        // Exercise actual staged public comparison too. A changed existing
+        // revision is never admitted merely because its marker is extracted.
+        let public = |marks: &str, declarations: &str| {
+            let mut document = Document::new();
+            let body = format!(
+                "<w:p><w:pPr><w:rPr>{marks}</w:rPr></w:pPr><w:r><w:t>unchanged</w:t></w:r></w:p>"
+            );
+            let source = super::replace_body_inner(
+                document.package.get_part(&document.doc_part_name).unwrap(),
+                &body,
+            )
+            .unwrap();
+            let source = source.replacen("<w:document", &format!("<w:document {declarations}"), 1);
+            let part = document.doc_part_name.clone();
+            crate::document::set_story_source_xml(&mut document, &part, source.into_bytes())
+                .unwrap();
+            document
+        };
+        for (marks, binding) in [
+            (marker.replace("Ada", "Ben"), r#"xmlns:q="urn:one""#),
+            (
+                marker.replace("w:id=\"7\"", "w:id=\"8\""),
+                r#"xmlns:q="urn:one""#,
+            ),
+            (marker.to_owned(), r#"xmlns:q="urn:changed""#),
+        ] {
+            let mut original = public(marker, r#"xmlns:q="urn:one""#);
+            let edited = public(&marks, binding);
+            let before = original.to_bytes().unwrap();
+            let error = original
+                .compare(&edited, "Other", "2026-11-06T11:00:00Z")
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("revision")
+                    || error.contains("source")
+                    || error.contains("namespace"),
+                "{error}"
+            );
+            assert_eq!(original.to_bytes().unwrap(), before);
+        }
+    }
+
+    #[test]
+    fn fx287_root_endpoint_identity_tracks_used_and_opaque_value_bindings() {
+        let document = |declarations: &str, attributes: &str| {
+            let mut document = Document::new();
+            let body = format!(
+                r#"<w:bookmarkStart {attributes} w:id="100" w:name="_rdocxCmpN1F30P11D01O00000009B"/><w:bookmarkEnd w:id="100"/><w:p><w:r><w:t>payment</w:t></w:r></w:p>"#
+            );
+            let source = super::replace_body_inner(
+                document.package.get_part(&document.doc_part_name).unwrap(),
+                &body,
+            )
+            .unwrap();
+            let source = source.replacen("<w:document", &format!("<w:document {declarations}"), 1);
+            let part = document.doc_part_name.clone();
+            crate::document::set_story_source_xml(&mut document, &part, source.into_bytes())
+                .unwrap();
+            document
+        };
+        let equal = |left: &Document, right: &Document| {
+            let left_marker = super::note_markers(left)
+                .unwrap()
+                .into_iter()
+                .find(|marker| marker.family == 'B')
+                .unwrap();
+            let right_marker = super::note_markers(right)
+                .unwrap()
+                .into_iter()
+                .find(|marker| marker.family == 'B')
+                .unwrap();
+            super::same_root_note_metadata(left, &left_marker, right, &right_marker).unwrap()
+        };
+        let bare = document("", "");
+        assert!(equal(
+            &bare,
+            &document(
+                r#"xmlns:unused="urn:unused" xmlns="urn:unused-default""#,
+                ""
+            )
+        ));
+        // Own bytes stay identical while an actually used attribute binding changes.
+        let attr = r#"q:flag="123""#;
+        assert!(!equal(
+            &document(r#"xmlns:q="urn:first""#, attr),
+            &document(r#"xmlns:q="urn:second""#, attr)
+        ));
+        let qname = r#"xmlns:e="urn:opaque" e:type="q:Thing""#;
+        assert!(!equal(
+            &document(r#"xmlns:q="urn:first""#, qname),
+            &document(r#"xmlns:q="urn:second""#, qname)
+        ));
+        // Document::new already declares r. Keep that actual unchanged binding
+        // rather than adding a duplicate declaration in this test transport.
+        assert_eq!(
+            super::comparison_root_namespace_scope(
+                bare.package.get_part(&bare.doc_part_name).unwrap()
+            )
+            .unwrap()
+            .get("r")
+            .map(String::as_str),
+            Some(rdocx_oxml::namespace::R_NS)
+        );
+        let prefixes = r#"xmlns:e="urn:opaque" e:prefixes="q r""#;
+        assert!(!equal(
+            &document(r#"xmlns:q="urn:first""#, prefixes),
+            &document(r#"xmlns:q="urn:second""#, prefixes)
+        ));
+        assert!(
+            !equal(
+                &document(r#"xmlns:q="urn:first""#, prefixes),
+                &document("", prefixes)
+            ),
+            "bound versus unbound prefix fact"
+        );
+        assert!(
+            !equal(
+                &document(r#"xmlns="urn:first-default""#, prefixes),
+                &document(r#"xmlns="urn:second-default""#, prefixes)
+            ),
+            "unknown bare names may be default-qualified"
+        );
+        for expression in [
+            "-q:Thing",
+            "foo::q:Thing",
+            "a-q:Thing",
+            "a1.q:Thing",
+            "-&#x71;:Thing",
+            "foo::&#113;:Thing",
+        ] {
+            let attributes = format!(r#"xmlns:e="urn:opaque" e:expr="{expression}""#);
+            assert!(
+                !equal(
+                    &document(r#"xmlns:q="urn:first""#, &attributes),
+                    &document(r#"xmlns:q="urn:second""#, &attributes)
+                ),
+                "{expression}: rebound embedded prefix"
+            );
+            assert!(
+                !equal(
+                    &document(r#"xmlns:q="urn:first""#, &attributes),
+                    &document("", &attributes)
+                ),
+                "{expression}: bound to unbound"
+            );
+            let local = format!(r#"xmlns:q="urn:local" {attributes}"#);
+            assert!(
+                equal(
+                    &document(r#"xmlns:q="urn:first""#, &local),
+                    &document(r#"xmlns:q="urn:second""#, &local)
+                ),
+                "{expression}: local shadowing"
+            );
+            assert!(
+                equal(
+                    &document(r#"xmlns:q="urn:first""#, &attributes),
+                    &document(
+                        r#"xmlns:q="urn:first" xmlns:unused="urn:unused""#,
+                        &attributes
+                    )
+                ),
+                "{expression}: genuinely unused prefix"
+            );
+        }
+        for expression in ["-π:Thing", "foo::-&#x3C0;:Thing"] {
+            let attributes = format!(r#"xmlns:e="urn:opaque" e:expr="{expression}""#);
+            assert!(
+                !equal(
+                    &document(r#"xmlns:π="urn:first""#, &attributes),
+                    &document(r#"xmlns:π="urn:second""#, &attributes)
+                ),
+                "{expression}: decoded Unicode rebinding"
+            );
+            assert!(
+                !equal(
+                    &document(r#"xmlns:π="urn:first""#, &attributes),
+                    &document("", &attributes)
+                ),
+                "{expression}: decoded Unicode bound to unbound"
+            );
+            let local = format!(r#"xmlns:π="urn:local" {attributes}"#);
+            assert!(
+                equal(
+                    &document(r#"xmlns:π="urn:first""#, &local),
+                    &document(r#"xmlns:π="urn:second""#, &local)
+                ),
+                "{expression}: actual Unicode local shadow"
+            );
+        }
+        assert!(
+            equal(
+                &document("", r#"xml:lang="en""#),
+                &document(
+                    r#"xmlns:xml="http://www.w3.org/XML/1998/namespace""#,
+                    r#"xml:lang="en""#
+                )
+            ),
+            "implicit and permitted explicit xml have the same effective meaning"
+        );
+        assert!(
+            equal(
+                &document("", r#"xmlns:e="urn:opaque" e:expr="-q:Thing""#),
+                &document(r#"xmlns="""#, r#"xmlns:e="urn:opaque" e:expr="-q:Thing""#)
+            ),
+            "absent and empty default declarations both mean no namespace"
+        );
+        let shadow = r#"xmlns:e="urn:opaque" xmlns:q="urn:local" e:prefixes="q""#;
+        assert!(
+            equal(
+                &document(r#"xmlns:q="urn:outer-first""#, shadow),
+                &document(r#"xmlns:q="urn:outer-second""#, shadow)
+            ),
+            "actual endpoint-local declaration wins"
+        );
+    }
+
+    #[test]
     fn postcondition_projection_compares_paragraph_properties() {
         let body = |properties: &str| {
             let paragraph = format!("<w:p>{properties}<w:r><w:t>a</w:t></w:r></w:p>");
@@ -24078,7 +25675,13 @@ mod tests {
             format!("<w:sdt><w:sdtPr/><w:sdtContent>{paragraph}</w:sdtContent></w:sdt>"),
         ] {
             let bindings = vec![("xmlns:w".to_owned(), W_NS.to_owned())];
-            let marker = super::note_bookmark(7, false, true, 'N', 81);
+            let topology = super::NoteTopology {
+                original: false,
+                edited: true,
+                provenance: 2,
+            };
+            let (start, end) = super::note_bookmark(7, false, true, 'N', &topology, 81);
+            let marker = start + &end;
             let marked = super::insert_note_marker(&content, &bindings, &marker, true).unwrap();
             assert!(marked.contains(&format!("{marker}<w:r>")));
             assert!(marked.contains("actual"));
@@ -24461,7 +26064,14 @@ mod tests {
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
         };
-        super::bind_note_reference_revisions(&mut document, id, true, "", &mut metadata).unwrap();
+        super::bind_note_reference_revisions(
+            &mut document,
+            id,
+            true,
+            &(String::new(), String::new()),
+            &mut metadata,
+        )
+        .unwrap();
         let xml = document.package.get_part(&part).unwrap();
         let tree = crate::revision::XmlTree::parse(xml).unwrap();
         let revisions = tree
@@ -24562,6 +26172,7 @@ mod tests {
         let actual = (
             vec![super::GuardItem {
                 content: "Drawing(CT_Drawing { huge model })".to_owned(),
+                property_markers: Vec::new(),
                 hosts: Vec::new(),
                 fields: Vec::new(),
                 field_observations: Vec::new(),
@@ -24572,6 +26183,7 @@ mod tests {
         let wanted = (
             vec![super::GuardItem {
                 content: "different".to_owned(),
+                property_markers: Vec::new(),
                 hosts: Vec::new(),
                 fields: Vec::new(),
                 field_observations: Vec::new(),

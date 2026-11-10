@@ -292,15 +292,15 @@ Expected no change to existing49sample keys, subject to actual final check. Newl
 
 ## Implementation checklist
 
-- [ ] Confirm Root adoption of exact revised format contract and authenticated A/B/C evidence. Q-S961-02 is already answered.
-- [ ] Recheck actual dependency/source/claim Base, preserve other sprint writers and original review lineage.
-- [ ] Add actual unused-baseline producer, wrong/collapsed/multi-target/overlapping interval, mixed-run preservation, endpoint-only cleanup, false-pending/leak and generic final-mark controls in existing carriers. Do not claim the hypothetical dual-history witness was admitted.
-- [ ] Prove C1 selected-unit normalization and preserved/refused unselected live binding, completed versus pending interval/N roles, selected paragraph/container loss, namespace-safe endpoint-only relocation, zero/one/many empty main-body tombstones of either exact format before sectPr, append/collision/source/count/atomicity and both reject orders.
-- [ ] If approved, implement selected versioned producer/reader and transient lifetime fix, no public expansion or legacy inference.
-- [ ] Preserve actual original45A/14G and independent Q28 boundary, raw failures and immediate-action atomicity.
-- [ ] Update exactly the adopted HLD impact list before freeze.
-- [ ] Record actual RED/GREEN/scoped evidence and obtain real independent microscope.
-- [ ] Prepare truthful handoff with exact remaining native/SDK/runtime/final riders, no worker ledger totals.
+- [x] Confirm Root adoption of exact revised format contract and authenticated A/B/C evidence. Q-S961-02 is already answered.
+- [x] Recheck actual dependency/source/claim Base, preserve other sprint writers and original review lineage.
+- [x] Add actual unused-baseline producer, wrong/collapsed/multi-target/overlapping interval, mixed-run preservation, endpoint-only cleanup, false-pending/leak and generic final-mark controls in existing carriers. Do not claim the hypothetical dual-history witness was admitted.
+- [x] Prove C1 selected-unit normalization and preserved/refused unselected live binding, completed versus pending interval/N roles, selected paragraph/container loss, namespace-safe endpoint-only relocation, zero/one/many empty main-body tombstones of either exact format before sectPr, append/collision/source/count/atomicity and both reject orders.
+- [x] If approved, implement selected versioned producer/reader and transient lifetime fix, no public expansion or legacy inference.
+- [x] Preserve actual original45A/14G and independent Q28 boundary, raw failures and immediate-action atomicity.
+- [x] Update exactly the adopted HLD impact list before freeze.
+- [x] Record actual RED/GREEN/scoped evidence and obtain real independent microscope.
+- [x] Prepare truthful handoff with exact remaining native/SDK/runtime/final riders, no worker ledger totals.
 - [ ] Only after actual approved final union, reconcile existing delivery/issue/capability records through normal completion.
 
 ## Open questions
@@ -628,3 +628,39 @@ No product behavior, API, dependency, resource budget, legacy inference,
 customer hold or final qualification changes. The separate classifier report
 is .claude/reviews/F-X287-cli-noop-classification-pass-1.md. Actual source proof
 and diagnostic facts are not a passing local CLI case.
+
+## Local integration checkpoint, final acceptance pending
+
+The approved implementation is reviewed for local integration at the unchanged
+claim Base 2dc117a76f24720125e759b9647a9c86ff240a0f. The technical C1, D5 and C2
+contracts and all 59 original crosswalk rows remain unchanged. Preparation-stage
+wording above records its historical stage and does not override this checkpoint.
+Status remains approved, with the feature in progress and final acceptance due.
+
+Actual local evidence composes 44 unique Native regressions from applicable
+v6/v7 observations and the two affected v8 cases, 14 installed Python cases from
+P3's 12 passes plus P4's two corrected cases, and three configured CLI cases from
+P4's two passes plus P5's affected case. P5 also passes the distinct no-env OPC
+forward invocation and strict all-target/all-feature CLI Clippy. Native Clippy,
+Native/binding all-feature check and format checks pass at their stated sources.
+No unchanged case was rerun for paperwork. Earlier compile, fixture, semantic
+and recorder failures remain failed receipts with explicit successor applicability.
+
+Independent source microscope pass5 and applicable carrier/transport/C2 reviews
+report zero defects and zero smells at their exact scopes. The ordinary DEV
+wheel is 3bc8f08c599dcdf10a4fd286cda6419294019d90e4cc5573f82d677596be309d,
+with native b39e29292035633a6d2ba5458bdb32768f0530e9d4be34f3c91de3b8188a5068.
+Its full 4440 build-source/resource map remains historical. Later uncompiled
+carrier and approved-plan metadata changes are separately mapped, not falsely
+equal to that old complete tree. Source, tools, actual imports, RECORD, binaries,
+commands and per-case outcomes are retained in the scoped receipt and progress.
+
+Final integration still requires the approved newly produced two-family Word
+save/reopen campaign, maximum 37-character names, current same-input public
+consumers, SDK3.0.1 Office2019/Office2021 with MaxErrors0, original 45A/14G
+qualification and the separate Q-A430-28 boundary. Whole installed Python3.9/3.12
+typing/stubs, workspace/source/resource and error qualification, package/archive
+and README/docs, WASM, deterministic hash/pixel/oracle corpora, supply-chain
+and applicable hosted/native strict compatibility proof remain in the final
+sprint union. No worker delivery ledger, completed status or issue closure is
+authorized here. Q-S961-02 and all retained legacy failure/hold dispositions stay.

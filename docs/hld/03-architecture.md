@@ -1608,46 +1608,108 @@ remain special. Empty and unknown types keep their legacy read projection, but
 their owner bytes and reference identity must remain unchanged. Classification
 uses each attribute's effective Word namespace, including local prefix shadows.
 
-Added and removed definitions use paired hidden standard bookmarks in the body
-and first note paragraph. Names carry a persistent token and the emitting
-transaction's original and edited part-presence bits. The body pair precedes the
-first actual reference outside its revision wrapper. An added note's pair is
-inside its content insertion. A deleted note's pair stays outside the deletion.
-Tokens and bookmark ids are reserved before allocating new comparison ids.
-A token is identity, independent of every current revision id and token order.
-Listing and id, author and date scopes still operate on revision elements.
-Selection of some, but not all, elements of one definition's custody unit refuses
-atomically. Shared references belong to the same definition unit.
+Added and removed normal definitions use versioned standard bookmark endpoints.
+The canonical name `_rdocxCmpN1F<token>P<po><pe>D<do><de>O<owner8><B|N>`
+records an independent persistent token, actual transaction-local part presence,
+actual before/after normal-definition presence, and eight uppercase hexadecimal
+digits of signed owner provenance. Definition additions emit D01 and removals
+D10. A retained originally unused definition acquires neither assertion. O is
+provenance, never a current-owner lookup. Tokens and pair ids use the existing
+reserved allocators and are unrelated to revision selectors or chronology.
 
-Within the positively admitted custody grammar, resolved units retain zero-width tombstones while any unit remains pending.
-A valid body pair without a note pair has no surviving note-owner identity.
-It stays a tombstone in an open part or completed imported metadata in a settled
-part. A following reference or revision wrapper cannot identify its former owner.
-Collision reconciliation preserves a completed body pair when its token, bits,
-pair id, part and exact source paragraph boundary agree between inputs. This
-does not reconstruct a missing note owner. An unrelated paragraph edit keeps
-that unchanged boundary direct and exact.
-Positively bound units still require exact normal definition and reference
-ownership, matching token and bits, valid pair cardinality and no duplicate
-binding. A note pair without its body pair refuses. Identical bytes can represent
-either a valid removed-note history or missing-note-pair corruption, so complete
-corruption detection is not claimed. Actual revision publication, listing,
-selection and counting use admitted story-owner boundaries. Opaque textbox
-lookalikes remain raw, while genuine textbox structural revisions remain active.
-All open units' bits vote until settlement, including units from earlier
-comparisons and reopened packages. After resolving definitions, the part is
-absent exactly when no normal definition or unowned invalid or opaque record
-remains and an open unit either began without the part or targets its absence.
-Special-only original parts therefore remain when both presence bits are one.
-Creating a part carries the actual edited special inventory, including none.
-Accept restores the edited identities and inventory, and reject restores the
-original. Settlement physically retires library custody pairs. A marker left
-by Word in an already completed part is preserved when untouched and retired
-before editing its owner or part or emitting new custody there. Ignored notes
-retain original bytes and cannot supply a dangling new body reference. Endnote
-topology retains its existing refusal while ordinary text edits remain supported.
+The B endpoints surround exactly one qualified reference-only run inside its
+actual admitted insertion or deletion wrapper. Mixed runs isolate that physical
+reference at its original source position, preserving run properties, attributes,
+namespaces and every other child in order. N remains an empty pair in the first
+actual normal-note paragraph. A surviving N must agree on token, P, D and O.
+After N loss, only a qualified nonempty V1 interval can bind the actual contained
+current reference through the real note relationship to its unique normal owner.
+Current note ids may differ from O. Every positive current-owner binding participates
+in unique physical-definition enforcement, including N-lost V1 intervals. Root
+metadata has no owner and never enters that positive binding set. Missing, reversed, duplicate, overlapping,
+foreign or multi-target intervals cannot acquire ownership. A collapsed B with
+no N has no current owner.
 
-Word-save interoperability is qualified only for actual admitted marker layouts. A note-plus-body-text Word save can move the body custody pair inside a revision and drop its note counterpart. Such a package can open, list and no-op serialize while Accept All, Reject All and an unrelated comparison refuse atomically. Some mixed-author Word saves refuse rejection of a remaining author's revisions. On a fully pending mixed input, an earlier successful selective action can retire all custody markers while another author's revisions remain pending. A failing action preserves its immediate pre-action state, not the state before earlier successful calls. Successful return or reopen therefore does not prove the unresolved-marker lifetime for these two native families. These are current Word-save limitations carried to pending F-X287, not a blanket restriction on ordinary note authoring, reading or otherwise admitted comparison. Issue430 remains open and Q-A430-28 remains independently unproved.
+The legacy reader remains separate. An unmatched legacy B never gains ownership
+from an adjacent reference, author, date, insertion shape or token. Its ordinary
+revisions keep their ordinary selectors. Legacy naming and file age alone do
+not cause refusal. Safe read/list/no-op, Accept and unrelated comparison retain
+their existing source checks. Destructive actions needing absent owner or
+baseline proof refuse atomically under Q-S961-02. The retained final-paragraph
+rule still applies to ordinary edits of a retained note.
+
+Actual current reference sites and qualified normal-note revisions define a
+unit's complete selection. Partial selection refuses before publication. Whole
+definition removal requires positive current ownership, a destination-absent D
+assertion for V1, complete selection and no remaining live reference. Special,
+unused, invalid and opaque records, shared relationships and settings retain
+their existing policies. Explicit normal and omitted type remain normal at all
+signed ids. Opaque textbox lookalikes never supply typed revision authority.
+
+Completed V1 intervals may sit directly under an admitted non-note paragraph
+only after their actual owner and reference revision closure is empty. Their N
+remains while the definition remains. Fully selected validated units alone may
+transition from live custody. An unselected live or N-lost unit must retain its
+actual interval, owner and complete binding or the staged action refuses.
+A selected outer row does not select an inner note unit.
+
+When a completed or selected disappearing unit loses its physical container
+while independent work remains, retain only its validated endpoints. Prefer a
+proven surviving original paragraph, then the first admitted non-note paragraph
+in the same story. No paragraph or definition is fabricated. With no eligible
+paragraph, an empty B pair may be a direct child of the main body before final
+section properties. The reader accepts any such valid child boundary, including
+before later appended paragraphs or tables. The writer inserts before final
+section properties or the body close. Zero, one and multiple independent empty
+pairs remain ordered, nonoverlapping and namespace-closed. Root B retains its
+exact legacy or V1 fields, always has no owner, and never gains one from N, O,
+adjacency or payload history. Actual pair and token collisions remap only owned
+metadata and a surviving matching N. Completed metadata has no destructive
+owner authority. Unknown and opaque names retain existing preservation rules.
+
+Root metadata identity retains exact endpoint bytes, complete persisted identity
+and actual expanded element and attribute meanings. Compare effective scopes,
+including endpoint-local shadowing, implicit xml and absent or empty default
+namespace equivalence. Unprefixed attributes have no default namespace. Unknown
+attribute values remain opaque. A changed nonempty prefix is potentially used
+when its spelling occurs anywhere in the decoded value, including operators,
+multiple colons, Unicode and entity forms. A changed default binding remains
+relevant to any nonempty unknown value. Known qualified Word id/name remain
+exact scalar fields. Only declarations excluded by this conservative proof are
+unused. No expression grammar, new namespace admission or owner inference is
+introduced. Real endpoint relocation still closes the complete source scope.
+
+Comparison postconditions retain source-parsed self-closing empty paragraph-mark
+revision records in a separate occurrence-preserving component. Only that fixed
+constructor domain uses the existing complete namespace multiset equality.
+Other properties and nonempty or private revision content keep their complete
+Debug residual. Source snapshots, Field observations, raw revision payload and
+actual destination guards remain independent.
+
+Open lifetime is independent of marker association. Each resolution observes
+actual admitted normal-note and reference-wrapper work before and after its
+staged action. While work remains, resolved markers retain their part-presence
+votes even beside an unbound legacy unit. When a previously open part actually
+settles, cleanup removes only library endpoints and preserves enclosed payload.
+Unrelated body revisions and opaque or special-note lookalikes do not keep note
+custody pending. Already completed imported markers remain exact when untouched
+and retire on the established affected-owner or part comparison path. No cache
+or process-local history supplies ownership or lifetime.
+
+The part is removed only after settlement leaves no normal definition or unowned
+invalid or opaque record and an open transaction vote supplies original or
+edited absence. Special-only original parts with both presence bits set remain.
+New parts carry the edited special inventory without synthesizing entries.
+Ignored notes retain original bytes and cannot supply a dangling reference.
+Endnote topology keeps its existing refusal.
+
+New-output Word-save qualification remains pending F-X287's actual two families,
+maximum37-character name, current public selectors and SDK2019/2021 evidence.
+Original saved-input failures remain retained under the narrow approved legacy
+disposition. Neither successful internal resolution nor schema validation alone
+proves native interoperability. Issue430 remains open, and Q-A430-28 remains an
+independent exact unproved exception. Every refusal preserves the immediate
+pre-action state, including earlier successful actions in the same sequence.
 
 Inputs may hold existing modeled revisions, such as the redline of an
 earlier comparison. A story owner that holds one, a paragraph, table, or

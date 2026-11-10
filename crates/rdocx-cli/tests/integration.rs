@@ -9605,3 +9605,463 @@ fn fx309_all_story_cli_keeps_valid_bom_related_text() {
     }
     assert_eq!(fs::read(&input).unwrap(), source);
 }
+
+const FX287_WORD: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const FX287_DATE: &str = "2026-11-05T00:00:00Z";
+
+fn fx287_cli_input(case: &str) -> Vec<u8> {
+    if let Ok(directory) = std::env::var("RDOCX_FX287_INPUT_DIR") {
+        // Configured local/final runs use the actual six predecessor ZIPs.
+        // The controller authenticates their complete ZIP/member identities.
+        return fs::read(Path::new(&directory).join(format!("{case}.docx"))).unwrap();
+    }
+    // Self-contained public OPC metadata-serialization derivative. It preserves
+    // the same literal story/relationship content, not the stdlib ZIP identity.
+    let reference = |owner| format!("<w:r><w:footnoteReference w:id=\"{owner}\"/></w:r>");
+    let paragraph = |text, owner: Option<i32>| {
+        format!(
+            "<w:p><w:r><w:t>{text}</w:t></w:r>{}</w:p>",
+            owner.map(reference).unwrap_or_default()
+        )
+    };
+    let owner = |id, text| {
+        format!(
+            "<w:footnote w:id=\"{id}\"><w:p><w:r><w:footnoteRef/><w:t>{text}</w:t></w:r></w:p></w:footnote>"
+        )
+    };
+    let (body, notes) = match case {
+        "addition-original" | "addition-edited" => {
+            let edited = case == "addition-edited";
+            (
+                format!(
+                    "{}{}{}",
+                    paragraph("seller", Some(1)),
+                    if edited {
+                        paragraph("middle seller", Some(2))
+                    } else {
+                        String::new()
+                    },
+                    paragraph("payment", None)
+                ),
+                format!(
+                    "{}{}",
+                    owner(1, "original"),
+                    if edited {
+                        owner(2, "new")
+                    } else {
+                        String::new()
+                    }
+                ),
+            )
+        }
+        "pending-two" | "pending-orphan" => {
+            let (mut body, mut notes) = (
+                format!(
+                    r#"<w:p><w:bookmarkStart w:id="80" w:name="_rdocxCmpNoteF7P01B"/><w:bookmarkEnd w:id="80"/><w:ins w:id="1" w:author="A" w:date="{FX287_DATE}">{}</w:ins></w:p><w:p><w:bookmarkStart w:id="82" w:name="_rdocxCmpNoteF8P11B"/><w:bookmarkEnd w:id="82"/><w:ins w:id="10" w:author="B" w:date="{FX287_DATE}">{}</w:ins></w:p>{}"#,
+                    reference(5),
+                    reference(6),
+                    paragraph("payment", None)
+                ),
+                format!(
+                    r#"<w:footnote w:id="5"><w:p><w:pPr><w:rPr><w:ins w:id="2" w:author="A" w:date="{FX287_DATE}"/></w:rPr></w:pPr><w:ins w:id="3" w:author="A" w:date="{FX287_DATE}"><w:bookmarkStart w:id="81" w:name="_rdocxCmpNoteF7P01N"/><w:bookmarkEnd w:id="81"/><w:r><w:footnoteRef/><w:t>A note</w:t></w:r></w:ins></w:p></w:footnote><w:footnote w:id="6"><w:p><w:pPr><w:rPr><w:ins w:id="11" w:author="B" w:date="{FX287_DATE}"/></w:rPr></w:pPr><w:ins w:id="12" w:author="B" w:date="{FX287_DATE}"><w:r><w:footnoteRef/><w:t>B note</w:t></w:r></w:ins></w:p></w:footnote>"#
+                ),
+            );
+            if case == "pending-orphan" {
+                let first_end = body.find("</w:p>").unwrap() + "</w:p>".len();
+                body.drain(..first_end);
+                body = body.replace("_rdocxCmpNoteF8P11B", "_rdocxCmpNoteF8P01B");
+                let first_end = notes.find("</w:footnote>").unwrap() + "</w:footnote>".len();
+                notes.drain(..first_end);
+            }
+            (body, notes)
+        }
+        _ => panic!("closed CLI fixture case"),
+    };
+    let mut package = OpcPackage::new();
+    package.content_types=oxml_opc::ContentTypes::from_xml(br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"#).unwrap();
+    package.package_rels=oxml_opc::Relationships::from_xml(br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#).unwrap();
+    package.set_part_rels("/word/document.xml",oxml_opc::Relationships::from_xml(br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="noteRel" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"#).unwrap());
+    package.set_part(
+        "/word/document.xml",
+        format!(
+            r#"<w:document xmlns:w="{FX287_WORD}"><w:body>{body}<w:sectPr/></w:body></w:document>"#
+        )
+        .into_bytes(),
+    );
+    package.set_part(
+        "/word/footnotes.xml",
+        format!(r#"<w:footnotes xmlns:w="{FX287_WORD}">{notes}</w:footnotes>"#).into_bytes(),
+    );
+    let mut zip = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut zip).unwrap();
+    zip.into_inner()
+}
+
+fn fx287_cli_settled(path: &Path, owners: &[i32]) {
+    let document = Document::open(path).unwrap();
+    assert!(document.story_revisions().unwrap().is_empty());
+    let mut actual = document
+        .footnotes()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect::<Vec<_>>();
+    actual.sort_unstable();
+    assert_eq!(actual, owners);
+    let package = OpcPackage::open(path).unwrap();
+    for name in ["/word/document.xml", "/word/footnotes.xml"] {
+        if let Some(raw) = package.get_part(name) {
+            let text = std::str::from_utf8(raw).unwrap();
+            assert!(!text.contains("_rdocxCmpNoteF") && !text.contains("_rdocxCmpN1F"));
+        }
+    }
+}
+
+#[test]
+fn fx287_cli_forward_versioned_reference_interval_and_destinations() {
+    let temp = TempWorkspace::new("fx287-forward");
+    let original = fx287_cli_input("addition-original");
+    let edited = fx287_cli_input("addition-edited");
+    let input = temp.path.join("original.docx");
+    let other = temp.path.join("edited.docx");
+    let pending = temp.path.join("pending.docx");
+    fs::write(&input, &original).unwrap();
+    fs::write(&other, &edited).unwrap();
+    let out = cli(&[
+        "compare",
+        path_text(&input),
+        path_text(&other),
+        "--author",
+        "Issue430",
+        "--timestamp",
+        FX287_DATE,
+        "--output",
+        path_text(&pending),
+        "--json",
+    ]);
+    assert_success(&out, "forward compare");
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let count = result["revisions"].as_u64().unwrap();
+    assert!(count > 0);
+    assert_eq!(result["diagnostics"], json!([]));
+    let document = Document::open(&pending).unwrap();
+    assert_eq!(document.story_revisions().unwrap().len(), count as usize);
+    let package = OpcPackage::open(&pending).unwrap();
+    let body = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    let name = body
+        .split("w:name=\"")
+        .skip(1)
+        .filter_map(|tail| tail.split_once('"').map(|(name, _)| name))
+        .filter(|name| name.starts_with("_rdocxCmpN1F") && name.ends_with('B'))
+        .collect::<Vec<_>>();
+    assert_eq!(name.len(), 1);
+    assert!(name[0].ends_with("P11D01O00000002B") && name[0].len() <= 37);
+    let start = body.find(&format!("w:name=\"{}\"", name[0])).unwrap();
+    let payload_start = start + body[start..].find("/>").unwrap() + 2;
+    let rest = &body[payload_start..];
+    let end = rest.find("<w:bookmarkEnd").unwrap();
+    assert_eq!(&rest[..end], "<w:r><w:footnoteReference w:id=\"2\"/></w:r>");
+    let wrapper = body[..start].rfind("<w:ins ").unwrap();
+    assert!(!body[wrapper..start].contains("</w:ins>"));
+    let note = std::str::from_utf8(package.get_part("/word/footnotes.xml").unwrap()).unwrap();
+    assert!(note.contains(&format!("{}N", name[0].strip_suffix('B').unwrap())));
+    for (mode, owners) in [("accept", &[1, 2][..]), ("reject", &[1][..])] {
+        for selector in ["all", "author", "date"] {
+            let output = temp.path.join(format!("{mode}-{selector}.docx"));
+            let mut arguments = vec![
+                "revision",
+                mode,
+                path_text(&pending),
+                "--output",
+                path_text(&output),
+                "--json",
+            ];
+            match selector {
+                "all" => {}
+                "author" => arguments.extend(["--author", "Issue430"]),
+                "date" => arguments.extend(["--start-date", FX287_DATE, "--end-date", FX287_DATE]),
+                _ => unreachable!(),
+            }
+            let out = cli(&arguments);
+            assert_success(&out, mode);
+            assert_eq!(
+                serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+                count
+            );
+            fx287_cli_settled(&output, owners);
+            assert!(Document::open(&output).unwrap().text().contains("payment"));
+        }
+    }
+    assert_eq!(fs::read(&input).unwrap(), original);
+    assert_eq!(fs::read(&other).unwrap(), edited);
+}
+
+#[test]
+fn fx287_cli_independent_pending_work_and_atomic_partial_selection() {
+    let temp = TempWorkspace::new("fx287-lifetime");
+    let raw = fx287_cli_input("pending-two");
+    let source = temp.path.join("source.docx");
+    let after = temp.path.join("after-A.docx");
+    let refused = temp.path.join("refused.docx");
+    fs::write(&source, &raw).unwrap();
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&source),
+        "--author",
+        "A",
+        "--output",
+        path_text(&after),
+        "--json",
+    ]);
+    assert_success(&out, "accept A");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        3
+    );
+    let current = fs::read(&after).unwrap();
+    let document = Document::from_bytes(&current).unwrap();
+    let revisions = document.story_revisions().unwrap();
+    assert_eq!(revisions.len(), 3);
+    assert!(revisions.iter().all(|revision| revision.author() == "B"));
+    let package = OpcPackage::open(&after).unwrap();
+    let body = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(body.contains("_rdocxCmpNoteF7P01B") && body.contains("_rdocxCmpNoteF8P11B"));
+    fs::write(&refused, b"owned sentinel").unwrap();
+    let out = cli(&[
+        "revision",
+        "reject",
+        path_text(&after),
+        "--id",
+        "11",
+        "--output",
+        path_text(&refused),
+        "--json",
+    ]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("cannot remove the final paragraph mark")
+    );
+    assert_eq!(fs::read(&refused).unwrap(), b"owned sentinel");
+    assert_eq!(fs::read(&after).unwrap(), current);
+    let output = temp.path.join("settled.docx");
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&after),
+        "--author",
+        "B",
+        "--output",
+        path_text(&output),
+        "--json",
+    ]);
+    assert_success(&out, "accept B");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        3
+    );
+    fx287_cli_settled(&output, &[5, 6]);
+    assert_eq!(fs::read(&source).unwrap(), raw);
+}
+
+#[test]
+fn fx287_cli_numeric_noop_and_date_preserve_immediate_input() {
+    let temp = TempWorkspace::new("fx287-selectors");
+    let raw = fx287_cli_input("pending-orphan");
+    let source = temp.path.join("orphan.docx");
+    fs::write(&source, &raw).unwrap();
+    let document = Document::open(&source).unwrap();
+    assert_eq!(
+        document
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .map(|item| item.id())
+            .collect::<Vec<_>>(),
+        [10, 11, 12]
+    );
+    let noop = temp.path.join("noop.docx");
+    // The CLI publishes every successful count through this same ordinary
+    // serializer. Establish its no-action domain from the exact raw input,
+    // without invoking a revision method or replacing the actual CLI input.
+    let original_package = OpcPackage::open(&source).unwrap();
+    let mut baseline_document = Document::open(&source).unwrap();
+    let baseline_bytes = baseline_document.to_bytes_for_path(&noop).unwrap();
+    let baseline_path = temp.path.join("native-publication-baseline.docx");
+    fs::write(&baseline_path, &baseline_bytes).unwrap();
+    let baseline_package = OpcPackage::open(&baseline_path).unwrap();
+    for name in original_package.parts.keys() {
+        assert_eq!(
+            baseline_package.get_part(name),
+            original_package.get_part(name),
+            "ordinary publication must retain every original raw payload: {name}"
+        );
+    }
+    assert_eq!(fs::read(&source).unwrap(), raw);
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&source),
+        "--author",
+        "Other",
+        "--output",
+        path_text(&noop),
+        "--json",
+    ]);
+    assert_success(&out, "no-op Other");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        0
+    );
+    let noop_package = OpcPackage::open(&noop).unwrap();
+    assert_eq!(noop_package.parts, baseline_package.parts);
+    assert_eq!(
+        noop_package.content_types.to_xml().unwrap(),
+        baseline_package.content_types.to_xml().unwrap()
+    );
+    assert_eq!(
+        noop_package.package_rels.to_xml().unwrap(),
+        baseline_package.package_rels.to_xml().unwrap()
+    );
+    let mut actual_owners = noop_package.part_rels.keys().collect::<Vec<_>>();
+    let mut baseline_owners = baseline_package.part_rels.keys().collect::<Vec<_>>();
+    actual_owners.sort();
+    baseline_owners.sort();
+    assert_eq!(actual_owners, baseline_owners);
+    for (owner, relationships) in &baseline_package.part_rels {
+        assert_eq!(
+            noop_package.get_part_rels(owner).unwrap().to_xml().unwrap(),
+            relationships.to_xml().unwrap(),
+            "ordinary publication relationships differ at {owner}"
+        );
+    }
+    assert_eq!(fs::read(&source).unwrap(), raw);
+    let first = temp.path.join("after-id.docx");
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&source),
+        "--id",
+        "10",
+        "--output",
+        path_text(&first),
+        "--json",
+    ]);
+    assert_success(&out, "id10 ordinary acceptance");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        1
+    );
+    let first_bytes = fs::read(&first).unwrap();
+    let fresh = Document::open(&first).unwrap();
+    assert_eq!(
+        fresh
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .map(|item| item.id())
+            .collect::<Vec<_>>(),
+        [11, 12]
+    );
+    let sentinel = temp.path.join("refused.docx");
+    fs::write(&sentinel, b"owned sentinel").unwrap();
+    let out = cli(&[
+        "revision",
+        "reject",
+        path_text(&first),
+        "--id",
+        "11",
+        "--output",
+        path_text(&sentinel),
+        "--json",
+    ]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("cannot remove the final paragraph mark")
+    );
+    assert_eq!(fs::read(&sentinel).unwrap(), b"owned sentinel");
+    assert_eq!(fs::read(&first).unwrap(), first_bytes);
+    let final_output = temp.path.join("date-settled.docx");
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&first),
+        "--start-date",
+        FX287_DATE,
+        "--end-date",
+        FX287_DATE,
+        "--output",
+        path_text(&final_output),
+        "--json",
+    ]);
+    assert_success(&out, "date remaining2");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        2
+    );
+    fx287_cli_settled(&final_output, &[6]);
+    assert_eq!(fs::read(&source).unwrap(), raw);
+    // Configured execution consumes the same authenticated Word A bytes as the
+    // Native/Python cases. The no-env legacy fallback is explicitly different.
+    let legacy_raw = if let Ok(path) = std::env::var("RDOCX_FX287_ACTUAL_A") {
+        fs::read(path).unwrap()
+    } else {
+        fx287_cli_input("pending-orphan")
+    };
+    let legacy = temp.path.join("legacy-A.docx");
+    fs::write(&legacy, &legacy_raw).unwrap();
+    let imported = Document::from_bytes(&legacy_raw).unwrap();
+    let prior_count = imported.story_revisions().unwrap().len();
+    assert!(prior_count > 0);
+    let mut owners = imported
+        .footnotes()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect::<Vec<_>>();
+    owners.sort_unstable();
+    let accepted = temp.path.join("legacy-accepted.docx");
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&legacy),
+        "--output",
+        path_text(&accepted),
+        "--json",
+    ]);
+    assert_success(&out, "legacy safe Accept");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        prior_count
+    );
+    fx287_cli_settled(&accepted, &owners);
+    let mut edited = Document::from_bytes(&legacy_raw).unwrap();
+    assert_eq!(edited.replace_text("payment", "updated payment"), 1);
+    let edited_path = temp.path.join("legacy-edited.docx");
+    edited.save(&edited_path).unwrap();
+    let edited_bytes = fs::read(&edited_path).unwrap();
+    let compared = temp.path.join("legacy-compared.docx");
+    let out = cli(&[
+        "compare",
+        path_text(&legacy),
+        path_text(&edited_path),
+        "--author",
+        "Other",
+        "--timestamp",
+        FX287_DATE,
+        "--output",
+        path_text(&compared),
+        "--json",
+    ]);
+    assert_success(&out, "legacy unrelated compare");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["diagnostics"],
+        json!([])
+    );
+    assert!(
+        Document::open(&compared)
+            .unwrap()
+            .text()
+            .contains("updated payment")
+    );
+    assert_eq!(fs::read(&legacy).unwrap(), legacy_raw);
+    assert_eq!(fs::read(&edited_path).unwrap(), edited_bytes);
+}

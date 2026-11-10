@@ -1838,17 +1838,53 @@ and unknown owners preserve legacy reading and exact imported bytes, with any
 owner or reference change refused. Namespace-qualified attributes use the actual
 inherited and local bindings.
 
-Footnote definition custody is persisted by two zero-width standard bookmark
-pairs. Names encode a persistent token and transaction-local presence bits.
-Recognition checks actual pair cardinality, effective namespace, adjacent ends,
-owner and reference association, first note paragraph placement and current
-revision wrappers. The note pair is inside an added content insertion and
-outside a deleted content wrapper. Token identity does not depend on current
-revision ids. Pending and resolved tombstones are open while any unit in the
-part remains pending. Completed imported markers are excluded from open votes,
-preserved when untouched and retired before an affected comparison emits new
-custody. Save and reopen rediscover these states from bytes without a custom
-part or in-memory history.
+Normal-definition topology custody uses qualified standard bookmark endpoints.
+V1 names carry token, actual original/edited part and definition presence, and
+signed owner provenance. The B pair encloses one reference-only run inside its
+actual revision wrapper, retaining properties and opaque run attributes. The N
+pair is empty in the first actual normal-note paragraph. Recognition retains
+actual pair cardinality, source scopes, admitted owner paths and full current
+reference closure. Known endpoint elements cannot contain unrelated interior
+payload. A valid nonempty B interval contains its payload between the endpoints,
+not inside either endpoint. Already equal token and pair identities preserve
+endpoint source bytes exactly during reconciliation. Real identity changes and
+relocation still retain required namespace closure. A missing N permits only the positively contained current
+reference to identify a V1 owner through the discovered relationship. The
+provenance number is never a current target lookup. Legacy orphan markers and
+collapsed unbound intervals do not acquire owner or baseline proof.
+
+Completed direct-paragraph V1 payload is admitted only with no actual pending
+owner/reference work. Retained definitions keep their N endpoints. Selected
+unit closure, not enclosing-container selection, controls role transitions.
+Unselected live binding must survive unchanged or publication refuses atomically.
+Loss of the selected paragraph or container relocates only validated endpoints
+into an actual eligible paragraph or, if none remains, as empty direct main-body
+children. Either strict original format is retained without fabricated fields.
+These body pairs always remain owner-unbound. Reader eligibility covers every
+valid direct-child boundary before final section properties, independently of
+writer insertion immediately before section properties or body close. Multiple
+pairs retain discovery order and nonoverlap. Newly relocated pairs sharing a
+paragraph follow their captured discovery order at a safe existing boundary.
+Existing nodes and endpoint bytes retain their placement and relative order.
+Root metadata reconciliation uses its qualified role, part, full identity and
+exact endpoint bytes and namespace meanings, never the unrelated whole body.
+The paragraph orphan matching guard is unchanged. Later paragraph/table append
+is legal. Namespace closure and real pair/token collision reservation preserve all
+unrelated source bytes. Every reallocated B name is rechecked against the
+already admitted raw name census. A matching N is checked only when it is
+actually renamed, without inventing a counterpart. Candidate attempts are
+bounded by occupied names plus one and the existing token domain. Formats,
+P/D/O fields and unrelated opaque names remain intact. No empty paragraph, normal definition or part is invented.
+
+Pending work is derived independently from actual admitted normal-note and
+reference-wrapper revisions. Markers and part-presence votes remain while this
+work exists, including work with no associated marker owner. Settlement and
+collision rewriting edit only each qualified start/end element, preserving the
+contained payload and unrelated ordinary markup. Completed imported markers
+remain untouched until the established affected comparison path. Save and
+reopen rediscover these states from bytes without a custom part or retained
+process history. Positively decoded known-format inconsistent custody refuses before publication.
+Unknown, incomplete and opaque foreign names retain their existing domain.
 
 Creation reserves the part, relationship and override through existing bundle
 allocation and carries the edited input's exact special inventory. It does not
@@ -1864,8 +1900,8 @@ and placement policy, endnote settings and foreign or unrelated opaque children
 remain. The actual property-owner namespace scope identifies these edges.
 Definition-owned relationships and targets are removed only after checking
 remaining references and package-wide sharing. Unrelated relationships retain
-their ids and order. Settlement retires every library pair, while tombstones
-remain if another unit is pending. A body pair without a note counterpart has
+their ids and order. Settlement retires library endpoints only after actual note work ends, while
+tombstones remain if another admitted note transaction is pending. A body pair without a note counterpart has
 no surviving owner identity. It does not bind an adjacent reference, including
 one in a revision wrapper. It follows the existing tombstone or completed-marker
 lifetime without selecting or deleting unrelated definitions. Positively bound

@@ -37144,7 +37144,8 @@ fn issue430_assert_settled(document: &mut Document, ids: &[i32], present: bool) 
     assert_eq!(issue430_note_xml(document).is_some(), present);
     let package = issue430_package(document);
     for xml in package.parts.values() {
-        assert!(!String::from_utf8_lossy(xml).contains("_rdocxCmpNoteF"));
+        let text = String::from_utf8_lossy(xml);
+        assert!(!text.contains("_rdocxCmpNoteF") && !text.contains("_rdocxCmpN1F"));
     }
     assert!(document.story_revisions().unwrap().is_empty());
     let mut reopened = issue430_roundtrip(document);
@@ -37223,11 +37224,10 @@ fn issue430_comparison_keeps_two_revisions_for_a_footnote_text_edit() {
         .compare(&edited, "Issue430", ISSUE430_DATE)
         .unwrap();
     assert_eq!(original.story_revisions().unwrap().len(), 2);
-    assert!(
-        !issue430_note_xml(&mut original)
-            .unwrap()
-            .contains("_rdocxCmpNoteF")
-    );
+    assert!({
+        let xml = issue430_note_xml(&mut original).unwrap();
+        !xml.contains("_rdocxCmpNoteF") && !xml.contains("_rdocxCmpN1F")
+    });
     let mut rejected = issue430_roundtrip(&mut original);
     rejected.reject_all().unwrap();
     assert_eq!(rejected.footnotes(), vec![(5, "old".to_owned())]);
@@ -37744,7 +37744,7 @@ fn issue430_comparison_part_presence_survives_partial_resolution() {
         assert!(
             issue430_note_xml(&mut pending)
                 .unwrap()
-                .contains("_rdocxCmpNoteF")
+                .contains("_rdocxCmpN1F")
         );
         let mut pending = issue430_roundtrip(&mut pending);
         assert_eq!(pending.reject_revisions_by_author(order[1]).unwrap(), 3);
@@ -38194,16 +38194,27 @@ fn issue430_comparison_reserves_tokens_and_bookmark_ids_without_token_chronology
     assert!(notes.contains("F20P01N"));
     // A controlled Word-style token rebind creates the lower-token imported
     // history discriminator without demanding a different allocator order.
-    let end = notes.find("P11N").unwrap();
-    let start = notes[..end].rfind("_rdocxCmpNoteF").unwrap();
-    let old = &notes[start..end];
-    assert_ne!(old, "_rdocxCmpNoteF20");
+    let new_note = fx287_bookmark_pairs(&notes)
+        .into_iter()
+        .find(|pair| {
+            pair.name.starts_with("_rdocxCmpN1F") && pair.name.ends_with("P11D01O00000006N")
+        })
+        .unwrap()
+        .name;
+    let (_, tail) = new_note
+        .strip_prefix("_rdocxCmpN1F")
+        .unwrap()
+        .split_once('P')
+        .unwrap();
+    let rebound_note = format!("_rdocxCmpN1F0P{tail}");
+    let new_body = format!("{}B", new_note.strip_suffix('N').unwrap());
+    let rebound_body = format!("{}B", rebound_note.strip_suffix('N').unwrap());
     let package = issue430_package(&mut first);
     let body = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
     let mut first = issue430_replace_parts(
         &mut first,
-        Some(body.replace(&format!("{old}P11B"), "_rdocxCmpNoteF0P11B")),
-        Some(notes.replace(&format!("{old}P11N"), "_rdocxCmpNoteF0P11N")),
+        Some(body.replace(&new_body, &rebound_body)),
+        Some(notes.replace(&new_note, &rebound_note)),
     );
     for order in [["A", "B"], ["B", "A"]] {
         let mut copy = issue430_roundtrip(&mut first);
@@ -38256,11 +38267,10 @@ fn issue430_comparison_completed_cycle_and_accept_then_edit_have_no_stale_bits()
     );
     original.compare(&edited, "C", ISSUE430_DATE).unwrap();
     assert_eq!(original.story_revisions().unwrap().len(), 2);
-    assert!(
-        !issue430_note_xml(&mut original)
-            .unwrap()
-            .contains("_rdocxCmpNoteF")
-    );
+    assert!({
+        let xml = issue430_note_xml(&mut original).unwrap();
+        !xml.contains("_rdocxCmpNoteF") && !xml.contains("_rdocxCmpN1F")
+    });
     original.accept_all().unwrap();
     issue430_assert_settled(&mut original, &[5], true);
     let mut original = issue430_roundtrip(&mut original);
@@ -40636,4 +40646,1393 @@ fn fx309_container_neutral_related_bom_sources_keep_exact_public_snapshots() {
         assert_eq!(actual.text(), reopened.text());
         assert_eq!(actual.xml(), reopened.xml());
     }
+}
+
+// F-X287 generated-output checks. This parser is a test witness, not a product
+// imported-custody reader or a grant of Source/owner authority.
+#[derive(Debug)]
+struct Fx287BookmarkPair {
+    name: String,
+    start: std::ops::Range<usize>,
+    end: std::ops::Range<usize>,
+    parent: Option<(bool, String, usize)>,
+}
+
+fn fx287_bookmark_pairs(xml: &str) -> Vec<Fx287BookmarkPair> {
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    let mut reader = quick_xml::reader::NsReader::from_reader(xml.as_bytes());
+    let mut buffer = Vec::new();
+    let mut stack = Vec::<(bool, String, usize)>::new();
+    let mut pending = HashMap::new();
+    let mut pairs = Vec::new();
+    loop {
+        let before = reader.buffer_position() as usize;
+        let (namespace, event) = reader.read_resolved_event_into(&mut buffer).unwrap();
+        let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == ISSUE430_WORD.as_bytes());
+        drop(namespace);
+        let after = reader.buffer_position() as usize;
+        let empty = matches!(event, Event::Empty(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let local = String::from_utf8(element.local_name().as_ref().to_vec()).unwrap();
+                if word && matches!(local.as_str(), "bookmarkStart" | "bookmarkEnd") {
+                    let mut id = None;
+                    let mut name = None;
+                    for attribute in element.attributes() {
+                        let attribute = attribute.unwrap();
+                        let (namespace, key) = reader.resolver().resolve_attribute(attribute.key);
+                        if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == ISSUE430_WORD.as_bytes())
+                        {
+                            let value = attribute
+                                .decoded_and_normalized_value(
+                                    quick_xml::XmlVersion::Implicit1_0,
+                                    reader.decoder(),
+                                )
+                                .unwrap()
+                                .into_owned();
+                            match key.as_ref() {
+                                b"id" => id = Some(value.parse::<i32>().unwrap()),
+                                b"name" => name = Some(value),
+                                _ => {}
+                            }
+                        }
+                    }
+                    let finish = if empty {
+                        after
+                    } else {
+                        reader
+                            .read_to_end_into(element.name(), &mut Vec::new())
+                            .unwrap();
+                        reader.buffer_position() as usize
+                    };
+                    if local == "bookmarkStart"
+                        && name.as_ref().is_some_and(|name| {
+                            name.starts_with("_rdocxCmpN1F") || name.starts_with("_rdocxCmpNoteF")
+                        })
+                    {
+                        assert!(
+                            pending
+                                .insert(
+                                    id.unwrap(),
+                                    (name.unwrap(), before..finish, stack.last().cloned())
+                                )
+                                .is_none()
+                        );
+                    } else if local == "bookmarkEnd"
+                        && let Some((name, start, parent)) = id.and_then(|id| pending.remove(&id))
+                    {
+                        assert_eq!(
+                            parent,
+                            stack.last().cloned(),
+                            "generated custody endpoints share one actual parent"
+                        );
+                        pairs.push(Fx287BookmarkPair {
+                            name,
+                            start,
+                            end: before..finish,
+                            parent,
+                        });
+                    }
+                } else if !empty {
+                    stack.push((word, local, before));
+                }
+            }
+            Event::End(_) => {
+                stack.pop().unwrap();
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buffer.clear();
+    }
+    assert!(pending.is_empty(), "generated custody endpoints are paired");
+    pairs
+}
+
+fn fx287_assert_reference_payload(payload: &str, owner: i32) {
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    let closed = format!("<wrapper xmlns:w=\"{ISSUE430_WORD}\">{payload}</wrapper>");
+    let mut reader = quick_xml::reader::NsReader::from_reader(closed.as_bytes());
+    let mut buffer = Vec::new();
+    let mut depth = 0;
+    let mut runs = 0;
+    let mut references = Vec::new();
+    loop {
+        let (namespace, event) = reader.read_resolved_event_into(&mut buffer).unwrap();
+        let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == ISSUE430_WORD.as_bytes());
+        drop(namespace);
+        let empty = matches!(event, Event::Empty(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let local = element.local_name();
+                if depth == 1 {
+                    assert!(
+                        word && local.as_ref() == b"r",
+                        "one reference run, no unrelated interval payload"
+                    );
+                    runs += 1;
+                } else if depth == 2 {
+                    assert!(
+                        word && matches!(local.as_ref(), b"rPr" | b"footnoteReference"),
+                        "visible/unrelated run children stay outside custody"
+                    );
+                }
+                if word && local.as_ref() == b"footnoteReference" {
+                    assert_eq!(depth, 2);
+                    let mut id = None;
+                    for attribute in element.attributes() {
+                        let attribute = attribute.unwrap();
+                        let (namespace, key) = reader.resolver().resolve_attribute(attribute.key);
+                        if key.as_ref() == b"id"
+                            && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == ISSUE430_WORD.as_bytes())
+                        {
+                            id = Some(
+                                attribute
+                                    .decoded_and_normalized_value(
+                                        quick_xml::XmlVersion::Implicit1_0,
+                                        reader.decoder(),
+                                    )
+                                    .unwrap()
+                                    .parse::<i32>()
+                                    .unwrap(),
+                            );
+                        }
+                    }
+                    references.push(id.unwrap());
+                }
+                if !empty {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                depth -= 1;
+            }
+            Event::Text(text) if depth < 3 => {
+                let bytes: &[u8] = text.as_ref();
+                assert!(bytes.iter().all(u8::is_ascii_whitespace))
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buffer.clear();
+    }
+    assert_eq!(runs, 1);
+    assert_eq!(references, [owner]);
+}
+
+fn fx287_assert_v1_topology(
+    package: &OpcPackage,
+    bits: &str,
+    definition: &str,
+    owner: i32,
+    wrapper: &str,
+) {
+    let body = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    let notes = std::str::from_utf8(package.get_part("/word/footnotes.xml").unwrap()).unwrap();
+    let body_pairs = fx287_bookmark_pairs(body);
+    let bodies = body_pairs
+        .iter()
+        .filter(|pair| pair.name.starts_with("_rdocxCmpN1F") && pair.name.ends_with('B'))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        bodies.len(),
+        1,
+        "FX287 intended RED: successful topology compare must emit one V1 body unit"
+    );
+    let body_pair = bodies[0];
+    let tail = body_pair.name.strip_prefix("_rdocxCmpN1F").unwrap();
+    let (token, rest) = tail.split_once('P').unwrap();
+    assert!(
+        !token.is_empty()
+            && token.len() <= 9
+            && token.bytes().all(|b| b.is_ascii_digit())
+            && (token.len() == 1 || !token.starts_with('0'))
+    );
+    assert!(token.parse::<i32>().unwrap() <= 999_999_999);
+    assert_eq!(rest, format!("{bits}D{definition}O{:08X}B", owner as u32));
+    assert!(
+        body_pair
+            .parent
+            .as_ref()
+            .is_some_and(|(word, local, _)| *word && local == wrapper),
+        "B endpoints are inside the actual reference revision"
+    );
+    let payload = &body[body_pair.start.end..body_pair.end.start];
+    assert!(!payload.is_empty());
+    fx287_assert_reference_payload(payload, owner);
+    let expected = format!("{}N", body_pair.name.strip_suffix('B').unwrap());
+    let note_pairs = fx287_bookmark_pairs(notes);
+    let counterparts = note_pairs
+        .iter()
+        .filter(|pair| pair.name == expected)
+        .collect::<Vec<_>>();
+    assert_eq!(counterparts.len(), 1);
+    assert_eq!(
+        counterparts[0].start.end, counterparts[0].end.start,
+        "N remains an empty marker"
+    );
+}
+
+#[test]
+fn fx287_middle_addition_has_versioned_reference_interval_after_semantic_compare() {
+    let first = issue430_p("seller", Some(1));
+    let payment = issue430_p("payment", None);
+    let mut original = issue430_fixture(
+        &format!("{first}{payment}"),
+        Some(&issue430_owner(1, "original")),
+    );
+    let edited = issue430_fixture(
+        &format!("{first}{}{payment}", issue430_p("middle seller", Some(2))),
+        Some(&format!(
+            "{}{}",
+            issue430_owner(1, "original"),
+            issue430_owner(2, "new")
+        )),
+    );
+    original
+        .compare(&edited, "Issue430", ISSUE430_DATE)
+        .expect("public comparison semantic prelude");
+    let pending = issue430_package(&mut original);
+    assert!(
+        std::str::from_utf8(pending.get_part("/word/document.xml").unwrap())
+            .unwrap()
+            .contains(&payment)
+    );
+    let mut rejected = issue430_roundtrip(&mut original);
+    rejected.reject_all().unwrap();
+    issue430_assert_settled(&mut rejected, &[1], true);
+    let mut accepted = issue430_roundtrip(&mut original);
+    accepted.accept_all().unwrap();
+    issue430_assert_settled(&mut accepted, &[1, 2], true);
+    eprintln!("FX287 addition semantic compare/destinations/payment prelude passed");
+    fx287_assert_v1_topology(&pending, "11", "01", 2, "ins");
+}
+
+#[test]
+fn fx287_sole_removal_has_versioned_definition_absence_proof_after_semantic_compare() {
+    let mut original = issue430_fixture(
+        &issue430_p("seller", Some(5)),
+        Some(&issue430_owner(5, "old")),
+    );
+    let edited = issue430_fixture(&issue430_p("seller", None), None);
+    original
+        .compare(&edited, "Issue430", ISSUE430_DATE)
+        .expect("public removal semantic prelude");
+    let pending = issue430_package(&mut original);
+    let mut rejected = issue430_roundtrip(&mut original);
+    rejected.reject_all().unwrap();
+    issue430_assert_settled(&mut rejected, &[5], true);
+    let mut accepted = issue430_roundtrip(&mut original);
+    accepted.accept_all().unwrap();
+    issue430_assert_settled(&mut accepted, &[], false);
+    eprintln!("FX287 removal semantic compare/both destinations prelude passed");
+    fx287_assert_v1_topology(&pending, "10", "10", 5, "del");
+}
+
+#[test]
+fn fx287_mixed_reference_run_isolated_without_moving_text_or_properties() {
+    let run = r#"<w:r xmlns:x="urn:fx287" x:keep="exact"><w:rPr><w:b/></w:rPr><w:t>seller</w:t>"#;
+    let payment = issue430_p("payment", None);
+    let mut original = issue430_fixture(&format!("<w:p>{run}</w:r></w:p>{payment}"), None);
+    let edited = issue430_fixture(
+        &format!("<w:p>{run}<w:footnoteReference w:id=\"2\"/></w:r></w:p>{payment}"),
+        Some(&issue430_owner(2, "new")),
+    );
+    original
+        .compare(&edited, "Issue430", ISSUE430_DATE)
+        .expect("supported mixed-run public comparison prelude");
+    let pending = issue430_package(&mut original);
+    let raw = std::str::from_utf8(pending.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(
+        raw.contains(&payment)
+            && raw.contains("x:keep=\"exact\"")
+            && raw.contains("urn:fx287")
+            && raw.contains("<w:b/>")
+            && raw.contains("seller")
+    );
+    let mut rejected = issue430_roundtrip(&mut original);
+    rejected.reject_all().unwrap();
+    issue430_assert_settled(&mut rejected, &[], false);
+    let mut accepted = issue430_roundtrip(&mut original);
+    accepted.accept_all().unwrap();
+    issue430_assert_settled(&mut accepted, &[2], true);
+    eprintln!("FX287 mixed-run compare/source properties/destinations prelude passed");
+    fx287_assert_v1_topology(&pending, "01", "01", 2, "ins");
+}
+
+fn fx287_legacy_pending_pair(include_a: bool) -> Document {
+    let a_body = if include_a {
+        format!(
+            r#"<w:p><w:bookmarkStart w:id="80" w:name="_rdocxCmpNoteF7P01B"/><w:bookmarkEnd w:id="80"/><w:ins w:id="1" w:author="A" w:date="{ISSUE430_DATE}">{}</w:ins></w:p>"#,
+            issue430_ref(5)
+        )
+    } else {
+        String::new()
+    };
+    let a_note = if include_a {
+        format!(
+            r#"<w:footnote w:id="5"><w:p><w:pPr><w:rPr><w:ins w:id="2" w:author="A" w:date="{ISSUE430_DATE}"/></w:rPr></w:pPr><w:ins w:id="3" w:author="A" w:date="{ISSUE430_DATE}"><w:bookmarkStart w:id="81" w:name="_rdocxCmpNoteF7P01N"/><w:bookmarkEnd w:id="81"/><w:r><w:footnoteRef/><w:t>A note</w:t></w:r></w:ins></w:p></w:footnote>"#
+        )
+    } else {
+        String::new()
+    };
+    let b_mark = if include_a { "11" } else { "01" };
+    let b_body = format!(
+        r#"<w:p><w:bookmarkStart w:id="82" w:name="_rdocxCmpNoteF8P{b_mark}B"/><w:bookmarkEnd w:id="82"/><w:ins w:id="10" w:author="B" w:date="{ISSUE430_DATE}">{}</w:ins></w:p>"#,
+        issue430_ref(6)
+    );
+    let b_note = format!(
+        r#"<w:footnote w:id="6"><w:p><w:pPr><w:rPr><w:ins w:id="11" w:author="B" w:date="{ISSUE430_DATE}"/></w:rPr></w:pPr><w:ins w:id="12" w:author="B" w:date="{ISSUE430_DATE}"><w:r><w:footnoteRef/><w:t>B note</w:t></w:r></w:ins></w:p></w:footnote>"#
+    );
+    issue430_fixture(
+        &format!("{a_body}{b_body}{}", issue430_p("payment", None)),
+        Some(&format!("{a_note}{b_note}")),
+    )
+}
+
+#[test]
+fn fx287_independent_pending_note_work_keeps_markers_after_other_author_accepts() {
+    let mut document = fx287_legacy_pending_pair(true);
+    let before = document.story_revisions().unwrap();
+    assert_eq!(before.len(), 6);
+    assert_eq!(
+        before
+            .iter()
+            .filter(|revision| revision.author() == "A")
+            .count(),
+        3
+    );
+    assert_eq!(
+        before
+            .iter()
+            .filter(|revision| revision.author() == "B")
+            .count(),
+        3
+    );
+    assert_eq!(
+        document
+            .accept_revisions_by_author("A")
+            .expect("A resolves successfully beside unbound B"),
+        3
+    );
+    let pending = issue430_package(&mut document);
+    assert_eq!(
+        document
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .filter(|revision| revision.author() == "B")
+            .count(),
+        3
+    );
+    assert_eq!(
+        document
+            .footnotes()
+            .iter()
+            .map(|(id, _)| *id)
+            .collect::<Vec<_>>(),
+        [5, 6]
+    );
+    eprintln!("FX287 lifetime real A resolution and B pending prelude passed");
+    let body = std::str::from_utf8(pending.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(
+        body.contains("_rdocxCmpNoteF8P11B"),
+        "FX287 intended RED: orphan B marker survives actual independent B work"
+    );
+    assert!(
+        body.contains("_rdocxCmpNoteF7P01B"),
+        "resolved A creation vote stays until the part actually settles"
+    );
+    let mut reopened = issue430_roundtrip(&mut document);
+    assert!(
+        issue430_package(&mut reopened)
+            .get_part("/word/document.xml")
+            .unwrap()
+            .windows(b"_rdocxCmpNoteF8P11B".len())
+            .any(|bytes| bytes == b"_rdocxCmpNoteF8P11B")
+    );
+}
+
+#[test]
+fn fx287_unbound_last_work_settlement_retires_endpoints_without_owner_inference() {
+    let mut document = fx287_legacy_pending_pair(false);
+    assert_eq!(document.story_revisions().unwrap().len(), 3);
+    assert_eq!(
+        document
+            .accept_revisions_by_author("B")
+            .expect("safe ordinary Accept on unbound B"),
+        3
+    );
+    assert!(document.story_revisions().unwrap().is_empty());
+    assert_eq!(document.footnotes(), [(6, "B note".to_owned())]);
+    eprintln!("FX287 orphan ordinary Accept count/destination prelude passed");
+    let package = issue430_package(&mut document);
+    assert!(
+        !std::str::from_utf8(package.get_part("/word/document.xml").unwrap())
+            .unwrap()
+            .contains("_rdocxCmpNoteF8"),
+        "FX287 intended RED: last actual note work retires marker endpoints"
+    );
+    let mut reopened = issue430_roundtrip(&mut document);
+    assert!(
+        !issue430_note_xml(&mut reopened)
+            .unwrap()
+            .contains("_rdocxCmpNoteF8")
+    );
+}
+
+#[test]
+fn fx287_originally_unused_definition_does_not_gain_absent_baseline_custody() {
+    let notes = issue430_owner(2, "already existed unused");
+    let mut original = issue430_fixture(&issue430_p("seller", None), Some(&notes));
+    let edited = issue430_fixture(&issue430_p("seller", Some(2)), Some(&notes));
+    original
+        .compare(&edited, "Issue430", ISSUE430_DATE)
+        .expect("actual valid unused-definition reference addition prelude");
+    let pending = issue430_package(&mut original);
+    for bytes in pending.parts.values() {
+        assert!(
+            !String::from_utf8_lossy(bytes).contains("_rdocxCmpN1F"),
+            "common actual before/after definition emits no fresh D01 or D11 topology unit"
+        );
+    }
+    let mut rejected = issue430_roundtrip(&mut original);
+    rejected.reject_all().unwrap();
+    assert_eq!(
+        rejected.footnotes(),
+        [(2, "already existed unused".to_owned())]
+    );
+    let rejected_package = issue430_package(&mut rejected);
+    assert_eq!(
+        rejected_package.get_part("/word/footnotes.xml").unwrap(),
+        pending.get_part("/word/footnotes.xml").unwrap()
+    );
+    let mut accepted = issue430_roundtrip(&mut original);
+    accepted.accept_all().unwrap();
+    assert_eq!(
+        accepted.footnotes(),
+        [(2, "already existed unused".to_owned())]
+    );
+}
+
+#[test]
+fn fx287_unbound_partial_selectors_and_last_mark_refusal_are_immediate_atomic() {
+    let mut document = fx287_legacy_pending_pair(false);
+    let before = document.to_bytes().unwrap();
+    let error = document.reject_all().unwrap_err().to_string();
+    assert!(
+        error.contains("cannot remove the final paragraph mark"),
+        "{error}"
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    assert_eq!(
+        document
+            .accept_revision_id(10)
+            .expect("orphan revisions retain ordinary current-id selectors"),
+        1
+    );
+    assert_eq!(document.story_revisions().unwrap().len(), 2);
+    let immediate = document.to_bytes().unwrap();
+    let error = document
+        .reject_revisions_by_author("B")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("cannot remove the final paragraph mark"),
+        "{error}"
+    );
+    assert_eq!(
+        document.to_bytes().unwrap(),
+        immediate,
+        "earlier real successful action remains committed"
+    );
+    assert_eq!(document.footnotes(), [(6, String::new())]);
+    let pending_note = issue430_note_xml(&mut document).unwrap();
+    assert!(pending_note.contains("B note"));
+    assert!(pending_note.contains("w:id=\"11\""));
+    assert!(pending_note.contains("w:id=\"12\""));
+}
+
+fn fx287_v1_parts(name: &str, note_name: Option<&str>, payload: &str) -> (String, String) {
+    let body = format!(
+        r#"<w:p><w:bookmarkStart w:id="90" w:name="ordinary-kept"/><w:ins w:id="1" w:author="A" w:date="{ISSUE430_DATE}"><w:bookmarkStart w:id="80" w:name="{name}"/>{payload}<w:bookmarkEnd w:id="80"/></w:ins><w:bookmarkEnd w:id="90"/></w:p>{}"#,
+        issue430_p("payment", None)
+    );
+    let mark = note_name
+        .map(|name| {
+            format!(r#"<w:bookmarkStart w:id="81" w:name="{name}"/><w:bookmarkEnd w:id="81"/>"#)
+        })
+        .unwrap_or_default();
+    let note = format!(
+        r#"<w:footnote w:id="2"><w:p><w:pPr><w:rPr><w:ins w:id="2" w:author="A" w:date="{ISSUE430_DATE}"/></w:rPr></w:pPr><w:ins w:id="3" w:author="A" w:date="{ISSUE430_DATE}">{mark}<w:r><w:footnoteRef/><w:t>note</w:t></w:r></w:ins></w:p></w:footnote>"#
+    );
+    (body, note)
+}
+
+#[test]
+fn fx287_v1_lost_n_uses_contained_current_id_not_provenance() {
+    for token in ["5", "999999999"] {
+        let name = format!("_rdocxCmpN1F{token}P01D01O80000000B");
+        if token.len() == 9 {
+            assert_eq!(name.len(), 37);
+        }
+        for with_n in [false, true] {
+            let note_name = format!("{}N", name.strip_suffix('B').unwrap());
+            let (body, notes) = fx287_v1_parts(
+                &name,
+                with_n.then_some(note_name.as_str()),
+                &issue430_ref(2),
+            );
+            let source = issue430_fixture(&body, Some(&notes)).to_bytes().unwrap();
+            let mut partial = Document::from_bytes(&source).unwrap();
+            assert_eq!(partial.story_revisions().unwrap().len(), 3);
+            let before = partial.to_bytes().unwrap();
+            assert!(
+                partial
+                    .accept_revision_id(1)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("partial footnote custody")
+            );
+            assert_eq!(partial.to_bytes().unwrap(), before);
+            for accept in [false, true] {
+                let mut document = Document::from_bytes(&source).unwrap();
+                assert_eq!(
+                    if accept {
+                        document.accept_all().unwrap()
+                    } else {
+                        document.reject_all().unwrap()
+                    },
+                    3
+                );
+                issue430_assert_settled(&mut document, if accept { &[2] } else { &[] }, accept);
+                let package = issue430_package(&mut document);
+                let raw =
+                    std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+                assert!(raw.contains("w:name=\"ordinary-kept\"") && raw.contains("w:id=\"90\""));
+                assert_eq!(
+                    raw.matches("footnoteReference").count(),
+                    usize::from(accept)
+                );
+                assert!(raw.contains("payment"));
+            }
+        }
+    }
+}
+
+#[test]
+fn fx287_v1_known_inconsistencies_and_payload_refuse_immediate_atomic() {
+    let name = "_rdocxCmpN1F5P01D01O00000009B";
+    let note = "_rdocxCmpN1F5P01D01O00000009N";
+    let (body, notes) = fx287_v1_parts(name, Some(note), &issue430_ref(2));
+    let mut cases=vec![
+        ("contradictory definition",body.replace("D01","D11"),notes.replace("D01","D11")),
+        ("impossible part",body.replace("P01D01","P00D01"),notes.replace("P01D01","P00D01")),
+        ("wrong N provenance",body.clone(),notes.replace("O00000009N","O00000008N")),
+        ("live collapsed N",body.replace(&issue430_ref(2),""),notes.clone()),
+        ("visible payload",body.replace(&issue430_ref(2),"<w:r><w:t>unrelated</w:t><w:footnoteReference w:id=\"2\"/></w:r>"),notes.clone()),
+        ("two reference runs",body.replace(&issue430_ref(2),&format!("{}{}",issue430_ref(2),issue430_ref(2))),notes.clone()),
+        ("duplicate body name",body.replace("</w:p>",&format!("<w:bookmarkStart w:id=\"83\" w:name=\"{name}\"/><w:bookmarkEnd w:id=\"83\"/></w:p>")),notes.clone()),
+        ("missing end",body.replace("<w:bookmarkEnd w:id=\"80\"/>",""),notes.clone()),
+        ("foreign reference",body.replace("<w:footnoteReference w:id=\"2\"/>","<x:footnoteReference xmlns:x=\"urn:foreign\" w:id=\"2\"/>"),notes.clone()),
+    ];
+    let opaque = r#"<z:payload xmlns:z="urn:opaque" z:keep="endpoint-payload"/>"#;
+    let body_start = format!(r#"<w:bookmarkStart w:id="80" w:name="{name}"/>"#);
+    let note_start = format!(r#"<w:bookmarkStart w:id="81" w:name="{note}"/>"#);
+    cases.push((
+        "body start endpoint interior",
+        body.replace(
+            &body_start,
+            &format!(r#"<w:bookmarkStart w:id="80" w:name="{name}">{opaque}</w:bookmarkStart>"#),
+        ),
+        notes.clone(),
+    ));
+    cases.push((
+        "body end endpoint interior",
+        body.replace(
+            r#"<w:bookmarkEnd w:id="80"/>"#,
+            &format!(r#"<w:bookmarkEnd w:id="80">{opaque}</w:bookmarkEnd>"#),
+        ),
+        notes.clone(),
+    ));
+    cases.push((
+        "note start endpoint interior",
+        body.clone(),
+        notes.replace(
+            &note_start,
+            &format!(r#"<w:bookmarkStart w:id="81" w:name="{note}">{opaque}</w:bookmarkStart>"#),
+        ),
+    ));
+    let overlap_start = "<w:bookmarkStart w:id=\"83\" w:name=\"_rdocxCmpN1F6P01D01O00000009B\"/>";
+    cases.push((
+        "overlap",
+        body.replace(
+            &issue430_ref(2),
+            &format!("{overlap_start}{}", issue430_ref(2)),
+        )
+        .replace(
+            "<w:bookmarkEnd w:id=\"80\"/>",
+            "<w:bookmarkEnd w:id=\"80\"/><w:bookmarkEnd w:id=\"83\"/>",
+        ),
+        notes.clone(),
+    ));
+    for (label, body, notes) in cases {
+        let mut document = issue430_fixture(&body, Some(&notes));
+        let before = document.to_bytes().unwrap();
+        if label.contains("endpoint interior") {
+            assert_eq!(document.story_revisions().unwrap().len(), 3);
+            let package = issue430_package(&mut document);
+            let raw = package
+                .get_part(if label.starts_with("note") {
+                    "/word/footnotes.xml"
+                } else {
+                    "/word/document.xml"
+                })
+                .unwrap();
+            assert!(
+                std::str::from_utf8(raw).unwrap().contains(opaque),
+                "{label}: opaque endpoint payload must first survive opening"
+            );
+            eprintln!("FX287 admitted endpoint-payload prelude: {label}");
+        }
+        assert!(document.accept_all().is_err(), "{label}");
+        assert_eq!(document.to_bytes().unwrap(), before, "{label}");
+    }
+}
+
+#[test]
+fn fx287_v1_collapsed_n_lost_stays_unbound_and_final_mark_guard_stays() {
+    let name = "_rdocxCmpN1F5P01D01O00000009B";
+    let (mut body, notes) = fx287_v1_parts(name, None, "");
+    body = body.replace(
+        "<w:bookmarkEnd w:id=\"80\"/>",
+        &format!("<w:bookmarkEnd w:id=\"80\"/>{}", issue430_ref(2)),
+    );
+    let mut rejected = issue430_fixture(&body, Some(&notes));
+    let before = rejected.to_bytes().unwrap();
+    assert!(
+        rejected
+            .reject_all()
+            .unwrap_err()
+            .to_string()
+            .contains("cannot remove the final paragraph mark")
+    );
+    assert_eq!(rejected.to_bytes().unwrap(), before);
+    let mut accepted = issue430_fixture(&body, Some(&notes));
+    assert_eq!(accepted.accept_all().unwrap(), 3);
+    issue430_assert_settled(&mut accepted, &[2], true);
+    assert_eq!(accepted.footnotes(), [(2, "note".to_owned())]);
+}
+
+#[test]
+fn fx287_alias_interval_and_endpoint_retirement_preserve_run_and_ordinary_markup() {
+    let name = "_rdocxCmpN1F5P01D01O00000009B";
+    let note = "_rdocxCmpN1F5P01D01O00000009N";
+    let run = r#"<q:r xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:opaque" x:keep="a&amp;b"><q:rPr><q:b/></q:rPr><q:footnoteReference q:id="2"/></q:r>"#;
+    let (body, notes) = fx287_v1_parts(name, Some(note), run);
+    let mut document = issue430_fixture(&body, Some(&notes));
+    assert_eq!(document.accept_all().unwrap(), 3);
+    let package = issue430_package(&mut document);
+    let raw = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(
+        raw.contains(run),
+        "reference payload including opaque attributes/properties stays exact"
+    );
+    assert!(
+        raw.contains("<w:bookmarkStart w:id=\"90\" w:name=\"ordinary-kept\"/>")
+            && raw.contains("<w:bookmarkEnd w:id=\"90\"/>")
+    );
+    assert!(!raw.contains("_rdocxCmpN1F"));
+}
+
+fn fx287_two_versioned_units() -> Document {
+    let mut body = String::new();
+    let mut notes = String::new();
+    for (owner, token, bits, rid, pair, author, with_n) in [
+        (5, 7, "01", 1, 80, "A", true),
+        (6, 8, "11", 10, 82, "B", false),
+    ] {
+        let name = format!("_rdocxCmpN1F{token}P{bits}D01O{owner:08X}");
+        body.push_str(&format!(r#"<w:p><w:ins w:id="{rid}" w:author="{author}" w:date="{ISSUE430_DATE}"><w:bookmarkStart w:id="{pair}" w:name="{name}B"/>{}<w:bookmarkEnd w:id="{pair}"/></w:ins></w:p>"#,issue430_ref(owner)));
+        let mark = if with_n {
+            format!(
+                r#"<w:bookmarkStart w:id="{}" w:name="{name}N"/><w:bookmarkEnd w:id="{}"/>"#,
+                pair + 1,
+                pair + 1
+            )
+        } else {
+            String::new()
+        };
+        notes.push_str(&format!(r#"<w:footnote w:id="{owner}"><w:p><w:pPr><w:rPr><w:ins w:id="{}" w:author="{author}" w:date="{ISSUE430_DATE}"/></w:rPr></w:pPr><w:ins w:id="{}" w:author="{author}" w:date="{ISSUE430_DATE}">{mark}<w:r><w:footnoteRef/><w:t>{author} note</w:t></w:r></w:ins></w:p></w:footnote>"#,rid+1,rid+2));
+    }
+    issue430_fixture(&body, Some(&notes))
+}
+
+#[test]
+fn fx287_completed_and_removed_units_keep_both_votes_in_both_author_orders() {
+    for order in [["A", "B"], ["B", "A"]] {
+        for accept_a in [false, true] {
+            for accept_b in [false, true] {
+                let mut document = fx287_two_versioned_units();
+                assert_eq!(document.story_revisions().unwrap().len(), 6);
+                for (step, author) in order.iter().enumerate() {
+                    let accept = if *author == "A" { accept_a } else { accept_b };
+                    assert_eq!(
+                        if accept {
+                            document.accept_revisions_by_author(author).unwrap()
+                        } else {
+                            document.reject_revisions_by_author(author).unwrap()
+                        },
+                        3
+                    );
+                    if step == 0 {
+                        assert_eq!(document.story_revisions().unwrap().len(), 3);
+                        let package = issue430_package(&mut document);
+                        let body =
+                            std::str::from_utf8(package.get_part("/word/document.xml").unwrap())
+                                .unwrap();
+                        let pairs = fx287_bookmark_pairs(body);
+                        assert_eq!(
+                            pairs.iter().filter(|pair| pair.name.ends_with('B')).count(),
+                            2,
+                            "both transaction votes persist after {author}"
+                        );
+                        if *author == "A" && accept {
+                            let notes = std::str::from_utf8(
+                                package.get_part("/word/footnotes.xml").unwrap(),
+                            )
+                            .unwrap();
+                            assert!(
+                                notes.contains("_rdocxCmpN1F7P01D01O00000005N"),
+                                "retained definition keeps its N"
+                            );
+                        }
+                    }
+                    document = issue430_roundtrip(&mut document);
+                }
+                let ids = [(5, accept_a), (6, accept_b)]
+                    .into_iter()
+                    .filter_map(|(id, keep)| keep.then_some(id))
+                    .collect::<Vec<_>>();
+                issue430_assert_settled(&mut document, &ids, !ids.is_empty());
+            }
+        }
+    }
+}
+
+fn fx287_sole_table_parts(versioned: bool, author: &str) -> (String, String) {
+    let name = if versioned {
+        "_rdocxCmpN1F7P11D01O00000005"
+    } else {
+        "_rdocxCmpNoteF7P11"
+    };
+    let start = format!(r#"<w:bookmarkStart w:id="80" w:name="{name}B"/>"#);
+    let end = "<w:bookmarkEnd w:id=\"80\"/>";
+    let reference = if versioned {
+        format!("{start}{}{end}", issue430_ref(5))
+    } else {
+        format!("{start}{end}{}", issue430_ref(5))
+    };
+    let body = format!(
+        r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:trPr><w:ins w:id="20" w:author="A" w:date="{ISSUE430_DATE}"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="1000" w:type="dxa"/></w:tcPr><w:p><w:ins w:id="1" w:author="{author}" w:date="{ISSUE430_DATE}">{reference}</w:ins></w:p></w:tc></w:tr></w:tbl>"#
+    );
+    let note_name = if versioned {
+        "_rdocxCmpN1F7P11D01O00000005N"
+    } else {
+        "_rdocxCmpNoteF7P11N"
+    };
+    let mark = if author == "A" {
+        format!(r#"<w:bookmarkStart w:id="81" w:name="{note_name}"/><w:bookmarkEnd w:id="81"/>"#)
+    } else {
+        String::new()
+    };
+    let notes = format!(
+        r#"<w:footnote w:id="5"><w:p><w:pPr><w:rPr><w:ins w:id="2" w:author="{author}" w:date="{ISSUE430_DATE}"/></w:rPr></w:pPr><w:ins w:id="3" w:author="{author}" w:date="{ISSUE430_DATE}">{mark}<w:r><w:footnoteRef/><w:t>A note</w:t></w:r></w:ins></w:p></w:footnote><w:footnote w:id="6"><w:p><w:r><w:footnoteRef/></w:r><w:ins w:id="10" w:author="B" w:date="{ISSUE430_DATE}"><w:r><w:t>B pending unused note</w:t></w:r></w:ins></w:p></w:footnote>"#
+    );
+    (body, notes)
+}
+
+#[test]
+fn fx287_selected_sole_table_retains_original_format_root_tombstone_and_later_append() {
+    for versioned in [false, true] {
+        let (body, notes) = fx287_sole_table_parts(versioned, "A");
+        let mut document = issue430_fixture(&body, Some(&notes));
+        assert_eq!(document.story_revisions().unwrap().len(), 5);
+        assert_eq!(document.reject_revisions_by_author("A").unwrap(), 4);
+        assert_eq!(document.paragraph_count(), 0);
+        let package = issue430_package(&mut document);
+        let raw = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(!raw.contains("<w:tbl") && !raw.contains("footnoteReference"));
+        let pairs = fx287_bookmark_pairs(raw);
+        assert_eq!(pairs.len(), 1);
+        assert!(
+            pairs[0]
+                .parent
+                .as_ref()
+                .is_some_and(|(word, name, _)| *word && name == "body")
+        );
+        assert_eq!(pairs[0].start.end, pairs[0].end.start);
+        assert_eq!(pairs[0].name.starts_with("_rdocxCmpN1F"), versioned);
+        let marker = &raw[pairs[0].start.start..pairs[0].end.end];
+        let marker = marker.to_owned();
+        assert_eq!(
+            document
+                .story_revisions()
+                .unwrap()
+                .iter()
+                .map(|revision| (revision.id(), revision.author()))
+                .collect::<Vec<_>>(),
+            [(10, "B")]
+        );
+        document = issue430_roundtrip(&mut document);
+        document.add_paragraph("later ordinary paragraph");
+        let _ = document.add_table(1, 1);
+        document = issue430_roundtrip(&mut document);
+        let package = issue430_package(&mut document);
+        let raw = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(raw.contains(&marker));
+        assert_eq!(document.accept_revisions_by_author("B").unwrap(), 1);
+        issue430_assert_settled(&mut document, &[6], true);
+        assert!(document.text().contains("later ordinary paragraph"));
+    }
+}
+
+#[test]
+fn fx287_unselected_n_lost_unit_beneath_selected_row_preserves_or_refuses() {
+    let (body, notes) = fx287_sole_table_parts(true, "B");
+    let input = issue430_fixture(&body, Some(&notes)).to_bytes().unwrap();
+    let mut rejected = Document::from_bytes(&input).unwrap();
+    let before = rejected.to_bytes().unwrap();
+    let error = rejected
+        .reject_revisions_by_author("A")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("unselected") || error.contains("custody"),
+        "{error}"
+    );
+    assert_eq!(rejected.to_bytes().unwrap(), before);
+    let mut accepted = Document::from_bytes(&input).unwrap();
+    assert_eq!(accepted.accept_revisions_by_author("A").unwrap(), 1);
+    assert_eq!(accepted.story_revisions().unwrap().len(), 4);
+    let package = issue430_package(&mut accepted);
+    let raw = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    let pairs = fx287_bookmark_pairs(raw);
+    let pair = pairs.iter().find(|pair| pair.name.ends_with('B')).unwrap();
+    assert!(pair.start.end < pair.end.start);
+    assert!(
+        pair.parent
+            .as_ref()
+            .is_some_and(|(word, name, _)| *word && name == "ins")
+    );
+    assert!(raw.contains("<w:tbl"));
+}
+
+#[test]
+fn fx287_zero_one_many_root_pairs_of_both_formats_remain_unbound_and_settle() {
+    for count in 0..=3 {
+        let mut pairs = String::new();
+        for index in 0..count {
+            let name = if index % 2 == 0 {
+                format!("_rdocxCmpN1F{}P11D01O00000009B", index + 30)
+            } else {
+                format!("_rdocxCmpNoteF{}P11B", index + 30)
+            };
+            pairs.push_str(&format!(
+                r#"<w:bookmarkStart w:id="{}" w:name="{name}"/><w:bookmarkEnd w:id="{}"/>"#,
+                100 + index,
+                100 + index
+            ));
+        }
+        let notes = format!(
+            r#"<w:footnote w:id="6"><w:p><w:r><w:footnoteRef/></w:r><w:ins w:id="10" w:author="B" w:date="{ISSUE430_DATE}"><w:r><w:t>pending</w:t></w:r></w:ins></w:p></w:footnote>"#
+        );
+        let mut document = issue430_fixture(&pairs, Some(&notes));
+        assert_eq!(document.paragraph_count(), 0);
+        assert_eq!(document.story_revisions().unwrap().len(), 1);
+        document = issue430_roundtrip(&mut document);
+        document.add_paragraph("append");
+        assert_eq!(document.accept_revisions_by_author("B").unwrap(), 1);
+        issue430_assert_settled(&mut document, &[6], true);
+        assert_eq!(document.text().trim_end(), "append");
+    }
+}
+
+#[test]
+fn fx287_related_container_loss_closes_namespace_and_resolves_root_collisions() {
+    for completed in [false, true] {
+        let ordinary =
+            r#"<w:bookmarkStart w:id="80" w:name="ordinary-kept"/><w:bookmarkEnd w:id="80"/>"#;
+        let opaque = r#"<x:opaque xmlns:x="urn:opaque"><w:bookmarkStart w:id="100" w:name="_rdocxCmpNoteF7P11B"/><w:bookmarkEnd w:id="100"/><w:bookmarkStart w:id="101" w:name="_rdocxCmpNoteF1P11B"/><w:bookmarkEnd w:id="101"/></x:opaque>"#;
+        let opaque_note = r#"<x:opaque xmlns:x="urn:opaque"><w:bookmarkStart w:id="102" w:name="_rdocxCmpNoteF2P11N"/><w:bookmarkEnd w:id="102"/></x:opaque>"#;
+        let mut seed = issue430_fixture(&format!("{ordinary}{opaque}"), None);
+        seed.set_header("seed");
+        let mut package = issue430_package(&mut seed);
+        let target = package
+            .get_part_rels("/word/document.xml")
+            .unwrap()
+            .items
+            .iter()
+            .find(|rel| rel.rel_type == rel_types::HEADER)
+            .unwrap()
+            .target
+            .clone();
+        let header = OpcPackage::resolve_rel_target("/word/document.xml", &target);
+        let (mut body, mut notes) = fx287_sole_table_parts(false, "A");
+        if completed {
+            // The exact same old-format unit is already complete, while its actual
+            // header row is pending A and independent unused-note B stays pending.
+            body = body
+                .replace(
+                    &format!(r#"<w:ins w:id="1" w:author="A" w:date="{ISSUE430_DATE}">"#),
+                    "",
+                )
+                .replacen("</w:ins>", "", 1);
+            notes = notes
+                .replace(
+                    &format!(r#"<w:ins w:id="2" w:author="A" w:date="{ISSUE430_DATE}"/>"#),
+                    "",
+                )
+                .replace(
+                    &format!(r#"<w:ins w:id="3" w:author="A" w:date="{ISSUE430_DATE}">"#),
+                    "",
+                )
+                .replacen("</w:ins>", "", 1);
+        }
+        notes.push_str(opaque_note);
+        let body = body.replace("w:", "q:").replace(
+            "q:name=\"_rdocxCmpNoteF7P11B\"",
+            "q:name=\"_rdocxCmpNoteF7P11B\" z:keep=\"x&amp;y\"",
+        );
+        package.set_part(&header,format!("\u{feff}<q:hdr xmlns:q=\"{ISSUE430_WORD}\" xmlns:z=\"urn:owned-endpoint\">{body}</q:hdr>").into_bytes());
+        package.set_part(
+            "/word/footnotes.xml",
+            format!("<w:footnotes xmlns:w=\"{ISSUE430_WORD}\">{notes}</w:footnotes>").into_bytes(),
+        );
+        package
+            .get_or_create_part_rels("/word/document.xml")
+            .add(rel_types::FOOTNOTES, "footnotes.xml");
+        package.content_types.add_override(
+            "/word/footnotes.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
+        );
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+        assert_eq!(
+            document.story_revisions().unwrap().len(),
+            if completed { 2 } else { 5 }
+        );
+        let before = issue430_package(&mut document);
+        assert!(
+            std::str::from_utf8(before.get_part("/word/footnotes.xml").unwrap())
+                .unwrap()
+                .contains(opaque_note)
+        );
+        eprintln!(
+            "FX287 related-collision current header/table/note/raw-name prelude: completed={completed}"
+        );
+        assert_eq!(
+            document.reject_revisions_by_author("A").unwrap(),
+            if completed { 1 } else { 4 }
+        );
+        assert_eq!(document.paragraph_count(), 0);
+        let package = issue430_package(&mut document);
+        let raw = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(raw.contains(ordinary) && raw.contains(opaque));
+        let pairs = fx287_bookmark_pairs(raw);
+        let root = pairs
+            .iter()
+            .find(|pair| {
+                pair.parent
+                    .as_ref()
+                    .is_some_and(|(word, name, _)| *word && name == "body")
+                    && pair.name.starts_with("_rdocxCmpNoteF")
+            })
+            .unwrap();
+        assert_ne!(root.name, "_rdocxCmpNoteF7P11B");
+        assert_ne!(
+            root.name, "_rdocxCmpNoteF1P11B",
+            "recheck the allocated name after the first collision"
+        );
+        assert_eq!(raw.matches(&root.name).count(), 1);
+        if completed {
+            assert_ne!(
+                root.name, "_rdocxCmpNoteF2P11B",
+                "the matching renamed N name must also be unoccupied"
+            );
+            let notes =
+                std::str::from_utf8(package.get_part("/word/footnotes.xml").unwrap()).unwrap();
+            assert!(notes.contains(&format!("{}N", root.name.strip_suffix('B').unwrap())));
+            assert!(!notes.contains("_rdocxCmpNoteF7P11N"));
+        }
+        assert!(
+            std::str::from_utf8(package.get_part("/word/footnotes.xml").unwrap())
+                .unwrap()
+                .contains(opaque_note)
+        );
+        assert!(raw[root.start.start..root.end.end].contains("z:keep=\"x&amp;y\""));
+        assert!(raw[root.start.start..root.end.end].contains("xmlns:q="));
+        assert!(!raw[root.start.start..root.end.end].contains("w:id=\"80\""));
+        assert!(!raw[root.start.start..root.end.end].contains("q:id=\"80\""));
+        document = issue430_roundtrip(&mut document);
+        assert_eq!(document.accept_revisions_by_author("B").unwrap(), 1);
+        let package = issue430_package(&mut document);
+        let raw = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(raw.contains(ordinary) && raw.contains(opaque));
+        assert!(!raw.contains("urn:owned-endpoint"));
+        let notes = std::str::from_utf8(package.get_part("/word/footnotes.xml").unwrap()).unwrap();
+        assert!(notes.contains(opaque_note));
+        assert_eq!(
+            document
+                .footnotes()
+                .iter()
+                .map(|(id, _)| *id)
+                .collect::<Vec<_>>(),
+            if completed { vec![5, 6] } else { vec![6] }
+        );
+    }
+}
+
+#[test]
+fn fx287_completed_interval_is_distinct_from_pending_plain_paragraph_payload() {
+    let name = "_rdocxCmpN1F5P01D01O00000009B";
+    let note = "_rdocxCmpN1F5P01D01O00000009N";
+    let (body, notes) = fx287_v1_parts(name, Some(note), &issue430_ref(2));
+    let unwrapped = body
+        .replace(
+            &format!("<w:ins w:id=\"1\" w:author=\"A\" w:date=\"{ISSUE430_DATE}\">"),
+            "",
+        )
+        .replace("</w:ins>", "");
+    let mut invalid = issue430_fixture(&unwrapped, Some(&notes));
+    let before = invalid.to_bytes().unwrap();
+    assert!(
+        invalid
+            .accept_all()
+            .unwrap_err()
+            .to_string()
+            .contains("custody")
+    );
+    assert_eq!(invalid.to_bytes().unwrap(), before);
+    let completed_notes = notes
+        .replace(
+            &format!("<w:ins w:id=\"2\" w:author=\"A\" w:date=\"{ISSUE430_DATE}\"/>"),
+            "",
+        )
+        .replace(
+            &format!("<w:ins w:id=\"3\" w:author=\"A\" w:date=\"{ISSUE430_DATE}\">"),
+            "",
+        )
+        .replace("</w:ins>", "");
+    let mut completed = issue430_fixture(&unwrapped, Some(&completed_notes));
+    assert!(completed.story_revisions().unwrap().is_empty());
+    let before = completed.to_bytes().unwrap();
+    assert_eq!(completed.accept_all().unwrap(), 0);
+    assert_eq!(completed.to_bytes().unwrap(), before);
+    let package = issue430_package(&mut completed);
+    let main = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let edited = issue430_replace_parts(
+        &mut completed,
+        Some(main.replace("payment", "updated payment")),
+        None,
+    );
+    completed.compare(&edited, "Other", ISSUE430_DATE).unwrap();
+    let package = issue430_package(&mut completed);
+    assert!(
+        std::str::from_utf8(package.get_part("/word/document.xml").unwrap())
+            .unwrap()
+            .contains(name)
+    );
+}
+
+#[test]
+fn fx287_known_root_pair_corruption_refuses_without_promoting_unknown_or_opaque_names() {
+    let pair =
+        r#"<w:bookmarkStart w:id="80" w:name="_rdocxCmpNoteF7P11B"/><w:bookmarkEnd w:id="80"/>"#;
+    let notes = format!(
+        r#"<w:footnote w:id="6"><w:p><w:ins w:id="10" w:author="B" w:date="{ISSUE430_DATE}"><w:r><w:t>pending</w:t></w:r></w:ins></w:p></w:footnote>"#
+    );
+    for body in [
+        pair.replace("<w:bookmarkEnd w:id=\"80\"/>", ""),
+        format!("{pair}{pair}"),
+        pair.replace("P11B", "P11N"),
+        pair.replace(
+            "<w:bookmarkEnd",
+            &format!("{}<w:bookmarkEnd", issue430_ref(6)),
+        ),
+        pair.replace(
+            "<w:bookmarkEnd w:id=\"80\"/>",
+            "<w:bookmarkEnd w:id=\"81\"/>",
+        ),
+    ] {
+        let mut document = issue430_fixture(&body, Some(&notes));
+        let before = document.to_bytes().unwrap();
+        assert!(document.accept_all().is_err());
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+    let unknown = pair.replace("_rdocxCmpNoteF7P11B", "_rdocxCmpN1F");
+    let opaque = format!("<x:opaque xmlns:x=\"urn:opaque\">{pair}</x:opaque>");
+    let mut document = issue430_fixture(&format!("{unknown}{opaque}"), Some(&notes));
+    assert_eq!(document.accept_all().unwrap(), 1);
+    let package = issue430_package(&mut document);
+    let raw = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(raw.contains(&unknown) && raw.contains(&opaque));
+}
+
+#[test]
+fn fx287_actual_legacy_nonempty_interval_safe_accept_and_unrelated_compare() {
+    use sha2::{Digest, Sha256};
+    let source = if let Some(path) = std::env::var_os("RDOCX_FX287_ACTUAL_A") {
+        let bytes = std::fs::read(path).unwrap();
+        assert_eq!(
+            Sha256::digest(&bytes)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>(),
+            "794a4c435ca5df8fd0df57b06afc97bad06c57ffebf1114509fd174f9fb91a14"
+        );
+        bytes
+    } else {
+        // Source-derived shape fallback only. The configured local cohort
+        // consumes the exact authenticated retained Word A package above.
+        let (body, notes) = fx287_v1_parts("_rdocxCmpNoteF5P11B", None, &issue430_ref(2));
+        issue430_fixture(&body, Some(&notes)).to_bytes().unwrap()
+    };
+    let mut document = Document::from_bytes(&source).unwrap();
+    let ids = document
+        .footnotes()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect::<Vec<_>>();
+    let revisions = document.story_revisions().unwrap().len();
+    assert!(revisions > 0);
+    let pending = document.to_bytes().unwrap();
+    let package = issue430_package(&mut document);
+    let raw = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    let pairs = fx287_bookmark_pairs(raw);
+    assert!(
+        pairs
+            .iter()
+            .any(|pair| pair.name.starts_with("_rdocxCmpNoteF") && pair.start.end < pair.end.start)
+    );
+    let mut edited = Document::from_bytes(&pending).unwrap();
+    assert_eq!(edited.replace_text("payment", "updated payment"), 1);
+    document.compare(&edited, "Other", ISSUE430_DATE).unwrap();
+    assert!(document.text().contains("updated payment"));
+    let mut document = Document::from_bytes(&pending).unwrap();
+    assert_eq!(document.accept_all().unwrap(), revisions);
+    issue430_assert_settled(&mut document, &ids, true);
+    let package = issue430_package(&mut document);
+    let raw = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    assert_eq!(raw.matches("footnoteReference").count(), ids.len());
+    assert!(raw.contains("payment"));
+}
+
+#[test]
+fn fx287_distinct_intervals_cannot_bind_one_current_owner_with_or_without_n() {
+    for with_n in [false, true] {
+        let name = "_rdocxCmpN1F5P01D01O00000009B";
+        let note = "_rdocxCmpN1F5P01D01O00000009N";
+        let (body, notes) = fx287_v1_parts(name, with_n.then_some(note), &issue430_ref(2));
+        let second = format!(
+            r#"<w:p><w:ins w:id="4" w:author="A" w:date="{ISSUE430_DATE}"><w:bookmarkStart w:id="82" w:name="_rdocxCmpN1F6P01D01O00000009B"/>{}<w:bookmarkEnd w:id="82"/></w:ins></w:p>"#,
+            issue430_ref(2)
+        );
+        let source = issue430_fixture(&format!("{body}{second}"), Some(&notes))
+            .to_bytes()
+            .unwrap();
+        for accept in [false, true] {
+            let mut document = Document::from_bytes(&source).unwrap();
+            assert_eq!(document.story_revisions().unwrap().len(), 4);
+            let package = issue430_package(&mut document);
+            let main =
+                std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+            let pairs = fx287_bookmark_pairs(main);
+            assert_eq!(pairs.len(), 2);
+            assert!(pairs.iter().all(|pair| pair.start.end < pair.end.start));
+            assert_eq!(main.matches("footnoteReference").count(), 2);
+            let before = document.to_bytes().unwrap();
+            eprintln!(
+                "FX287 duplicate-positive-owner open/list/two-valid-interval prelude: N={with_n}, accept={accept}"
+            );
+            let error = if accept {
+                document.accept_all().unwrap_err()
+            } else {
+                document.reject_all().unwrap_err()
+            }
+            .to_string();
+            assert!(
+                error.contains("multiple custody units bind one physical note owner"),
+                "{error}"
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+        }
+    }
+}
+
+#[test]
+fn fx287_root_metadata_survives_unrelated_compare_and_append_by_own_identity() {
+    for versioned in [false, true] {
+        let name = if versioned {
+            "_rdocxCmpN1F30P11D01O00000009B"
+        } else {
+            "_rdocxCmpNoteF30P11B"
+        };
+        let pair = format!(
+            r#"<w:bookmarkStart xmlns:z="urn:root-endpoint" z:keep="a&amp;b" w:id="100" w:name="{name}"/><w:bookmarkEnd w:id="100"/>"#
+        );
+        let notes = format!(
+            r#"<w:footnote w:id="6"><w:p><w:r><w:footnoteRef/></w:r><w:ins w:id="10" w:author="B" w:date="{ISSUE430_DATE}"><w:r><w:t>pending unused</w:t></w:r></w:ins></w:p></w:footnote>"#
+        );
+        let mut document = issue430_fixture(
+            &format!("{pair}{}", issue430_p("payment", None)),
+            Some(&notes),
+        );
+        assert_eq!(document.story_revisions().unwrap().len(), 1);
+        let source = document.to_bytes().unwrap();
+        let mut edited = Document::from_bytes(&source).unwrap();
+        assert_eq!(edited.replace_text("payment", "changed payment"), 1);
+        edited.add_paragraph("appended ordinary paragraph");
+        document.compare(&edited, "Other", ISSUE430_DATE).unwrap();
+        let package = issue430_package(&mut document);
+        let main = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(
+            main.contains(&pair),
+            "root endpoint bytes/namespace/attributes remain exact"
+        );
+        let pairs = fx287_bookmark_pairs(main);
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].name, name);
+        assert!(
+            pairs[0]
+                .parent
+                .as_ref()
+                .is_some_and(|(word, local, _)| *word && local == "body")
+        );
+        document = issue430_roundtrip(&mut document);
+        assert!(document.accept_revisions_by_author("Other").unwrap() > 0);
+        assert_eq!(
+            document
+                .story_revisions()
+                .unwrap()
+                .iter()
+                .map(|revision| revision.id())
+                .collect::<Vec<_>>(),
+            [10]
+        );
+        let package = issue430_package(&mut document);
+        assert!(
+            std::str::from_utf8(package.get_part("/word/document.xml").unwrap())
+                .unwrap()
+                .contains(&pair)
+        );
+        assert_eq!(document.accept_revisions_by_author("B").unwrap(), 1);
+        issue430_assert_settled(&mut document, &[6], true);
+        assert!(
+            document.text().contains("changed payment")
+                && document.text().contains("appended ordinary paragraph")
+        );
+    }
+}
+
+#[test]
+fn fx287_two_lost_units_keep_discovery_order_and_existing_interval_placement() {
+    let existing_name = "_rdocxCmpN1F40P11D01O00000009B";
+    let existing_start = format!(r#"<w:bookmarkStart w:id="90" w:name="{existing_name}"/>"#);
+    let existing_end = r#"<w:bookmarkEnd w:id="90"/>"#;
+    let survivor = format!(
+        r#"<w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:t>left</w:t></w:r>{existing_start}{}{existing_end}<w:r><w:t>tail</w:t></w:r></w:p>"#,
+        issue430_ref(9)
+    );
+    let mut body = survivor.clone();
+    let mut notes = issue430_owner(9, "existing");
+    let expected = [
+        "_rdocxCmpN1F7P11D01O00000005B",
+        "_rdocxCmpN1F8P11D01O00000007B",
+    ];
+    for (owner, token, rid, pair, pmark) in [(5, 7, 1, 80, 20), (7, 8, 4, 82, 21)] {
+        let name = format!("_rdocxCmpN1F{token}P11D01O{owner:08X}");
+        body.push_str(&format!(r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:trPr><w:ins w:id="{pmark}" w:author="A" w:date="{ISSUE430_DATE}"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="1000" w:type="dxa"/></w:tcPr><w:p><w:ins w:id="{rid}" w:author="A" w:date="{ISSUE430_DATE}"><w:bookmarkStart w:id="{pair}" w:name="{name}B"/>{}<w:bookmarkEnd w:id="{pair}"/></w:ins></w:p></w:tc></w:tr></w:tbl>"#,issue430_ref(owner)));
+        notes.push_str(&format!(r#"<w:footnote w:id="{owner}"><w:p><w:pPr><w:rPr><w:ins w:id="{}" w:author="A" w:date="{ISSUE430_DATE}"/></w:rPr></w:pPr><w:ins w:id="{}" w:author="A" w:date="{ISSUE430_DATE}"><w:bookmarkStart w:id="{}" w:name="{name}N"/><w:bookmarkEnd w:id="{}"/><w:r><w:footnoteRef/><w:t>A note</w:t></w:r></w:ins></w:p></w:footnote>"#,rid+1,rid+2,pair+1,pair+1));
+    }
+    notes.push_str(&format!(r#"<w:footnote w:id="6"><w:p><w:r><w:footnoteRef/></w:r><w:ins w:id="10" w:author="B" w:date="{ISSUE430_DATE}"><w:r><w:t>pending unused</w:t></w:r></w:ins></w:p></w:footnote>"#));
+    let mut document = issue430_fixture(&body, Some(&notes));
+    assert_eq!(document.story_revisions().unwrap().len(), 9);
+    assert_eq!(document.paragraph_count(), 1);
+    assert_eq!(document.table_count(), 2);
+    let initial = issue430_package(&mut document);
+    assert!(
+        std::str::from_utf8(initial.get_part("/word/document.xml").unwrap())
+            .unwrap()
+            .contains(&survivor)
+    );
+    eprintln!(
+        "FX287 two-lost open/list9/one-survivor-two-tables/current-existing-interval prelude passed"
+    );
+    assert_eq!(document.reject_revisions_by_author("A").unwrap(), 8);
+    assert_eq!(
+        document.paragraph_count(),
+        1,
+        "the real survivor remains, no paragraph fabricated"
+    );
+    assert_eq!(
+        document
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .map(|revision| revision.id())
+            .collect::<Vec<_>>(),
+        [10]
+    );
+    let package = issue430_package(&mut document);
+    let main = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    let pairs = fx287_bookmark_pairs(main);
+    assert_eq!(pairs.len(), 3);
+    let relocated = pairs
+        .iter()
+        .filter(|pair| expected.contains(&pair.name.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        relocated
+            .iter()
+            .map(|pair| pair.name.as_str())
+            .collect::<Vec<_>>(),
+        expected
+    );
+    let old = pairs
+        .iter()
+        .find(|pair| pair.name == existing_name)
+        .unwrap();
+    assert_eq!(&main[old.start.clone()], existing_start);
+    assert_eq!(&main[old.end.clone()], existing_end);
+    assert!(
+        main.find("<w:t>left</w:t>").unwrap() < old.start.start
+            && old.end.end < main.find("<w:t>tail</w:t>").unwrap()
+    );
+    fx287_assert_reference_payload(&main[old.start.end..old.end.start], 9);
+    for pair in relocated {
+        assert_eq!(pair.start.end, pair.end.start);
+        assert!(
+            pair.end.end <= old.start.start || pair.start.start >= old.end.end,
+            "never insert within the existing interval"
+        );
+        assert_eq!(pair.parent, old.parent);
+    }
+    document = issue430_roundtrip(&mut document);
+    let package = issue430_package(&mut document);
+    let main = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    assert_eq!(
+        fx287_bookmark_pairs(main)
+            .into_iter()
+            .filter(|pair| expected.contains(&pair.name.as_str()))
+            .map(|pair| pair.name)
+            .collect::<Vec<_>>(),
+        expected
+    );
+    assert_eq!(document.accept_revisions_by_author("B").unwrap(), 1);
+    issue430_assert_settled(&mut document, &[9, 6], true);
+    assert_eq!(document.paragraph_count(), 1);
 }

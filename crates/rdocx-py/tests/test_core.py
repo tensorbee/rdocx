@@ -17299,15 +17299,15 @@ def test_issue430_compare_note_creation_survives_reopen_and_reject():
         _ = live.text
     pending = original.to_bytes()
     with zipfile.ZipFile(io.BytesIO(pending)) as archive:
-        assert b"_rdocxCmpNoteF" in archive.read("word/document.xml")
-        assert b"_rdocxCmpNoteF" in archive.read("word/footnotes.xml")
+        assert b"_rdocxCmpN1F" in archive.read("word/document.xml")
+        assert b"_rdocxCmpN1F" in archive.read("word/footnotes.xml")
     for accept in (True, False):
         resolved = rdocx.Document.from_bytes(pending)
         count = resolved.accept_all() if accept else resolved.reject_all()
         assert count > 0
         with zipfile.ZipFile(io.BytesIO(resolved.to_bytes())) as archive:
             assert ("word/footnotes.xml" in archive.namelist()) is accept
-            assert all(b"_rdocxCmpNoteF" not in archive.read(name)
+            assert all(b"_rdocxCmpNoteF" not in archive.read(name) and b"_rdocxCmpN1F" not in archive.read(name)
                        for name in archive.namelist() if name.endswith(".xml"))
         assert any(paragraph.text == "payment" for paragraph in resolved.paragraphs)
 
@@ -17362,7 +17362,7 @@ def test_issue430_normalized_element_ids_require_complete_custody_selection():
     partial.accept_revisions_by_author("Issue430")
     with zipfile.ZipFile(io.BytesIO(partial.to_bytes())) as archive:
         assert b"note" in archive.read("word/footnotes.xml")
-        assert b"_rdocxCmpNoteF" not in archive.read("word/footnotes.xml")
+        assert b"_rdocxCmpNoteF" not in archive.read("word/footnotes.xml") and b"_rdocxCmpN1F" not in archive.read("word/footnotes.xml")
     rejected = rdocx.Document.from_bytes(pending)
     rejected.reject_all()
     with zipfile.ZipFile(io.BytesIO(rejected.to_bytes())) as archive:
@@ -18589,3 +18589,384 @@ def test_fx309_all_related_container_sources_keep_bom_and_opaque_bytes():
         assert parts[name] == members[name]
     reopened = rdocx.Document.from_bytes(saved)
     assert [(item.story.kind, item.text) for item in reopened.story_items if item.kind == "paragraph"] == actual
+
+# F-X287 closed raw factories. These helpers do not infer imported ownership.
+_FX287_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+_FX287_DATE = "2026-11-05T00:00:00Z"
+
+
+def _fx287_package(body, notes):
+    entries = {
+        "[Content_Types].xml": ('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            + ('<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' if notes is not None else '')
+            + '</Types>'),
+        "_rels/.rels": ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            '</Relationships>'),
+        "word/document.xml": f'<w:document xmlns:w="{_FX287_W}"><w:body>{body}<w:sectPr/></w:body></w:document>',
+    }
+    if notes is not None:
+        entries["word/footnotes.xml"] = f'<w:footnotes xmlns:w="{_FX287_W}">{notes}</w:footnotes>'
+        entries["word/_rels/document.xml.rels"] = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="noteRel" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>'
+            '</Relationships>')
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_STORED) as archive:
+        for name, text in sorted(entries.items()):
+            info = zipfile.ZipInfo(name, (2026, 11, 5, 0, 0, 0))
+            info.external_attr = 0o600 << 16
+            archive.writestr(info, text.encode())
+    return stream.getvalue()
+
+
+def _fx287_reference(owner):
+    return f'<w:r><w:footnoteReference w:id="{owner}"/></w:r>'
+
+
+def _fx287_paragraph(text, owner=None):
+    return f'<w:p><w:r><w:t>{text}</w:t></w:r>{_fx287_reference(owner) if owner is not None else ""}</w:p>'
+
+
+def _fx287_owner(owner, text):
+    return f'<w:footnote w:id="{owner}"><w:p><w:r><w:footnoteRef/><w:t>{text}</w:t></w:r></w:p></w:footnote>'
+
+
+def _fx287_factory(case):
+    if case in ("addition-original", "addition-edited"):
+        first, payment = _fx287_paragraph("seller", 1), _fx287_paragraph("payment")
+        edited = case.endswith("edited")
+        return _fx287_package(first + (_fx287_paragraph("middle seller", 2) if edited else "") + payment,
+                              _fx287_owner(1, "original") + (_fx287_owner(2, "new") if edited else ""))
+    if case in ("unused-original", "unused-edited"):
+        return _fx287_package(_fx287_paragraph("seller", 2 if case.endswith("edited") else None),
+                              _fx287_owner(2, "already existed unused"))
+    assert case in ("pending-two", "pending-orphan")
+    include_a = case == "pending-two"
+    a_body = (f'<w:p><w:bookmarkStart w:id="80" w:name="_rdocxCmpNoteF7P01B"/><w:bookmarkEnd w:id="80"/>'
+              f'<w:ins w:id="1" w:author="A" w:date="{_FX287_DATE}">{_fx287_reference(5)}</w:ins></w:p>') if include_a else ''
+    a_note = (f'<w:footnote w:id="5"><w:p><w:pPr><w:rPr><w:ins w:id="2" w:author="A" w:date="{_FX287_DATE}"/></w:rPr></w:pPr>'
+              f'<w:ins w:id="3" w:author="A" w:date="{_FX287_DATE}"><w:bookmarkStart w:id="81" w:name="_rdocxCmpNoteF7P01N"/>'
+              '<w:bookmarkEnd w:id="81"/><w:r><w:footnoteRef/><w:t>A note</w:t></w:r></w:ins></w:p></w:footnote>') if include_a else ''
+    bits = "11" if include_a else "01"
+    b_body = (f'<w:p><w:bookmarkStart w:id="82" w:name="_rdocxCmpNoteF8P{bits}B"/><w:bookmarkEnd w:id="82"/>'
+              f'<w:ins w:id="10" w:author="B" w:date="{_FX287_DATE}">{_fx287_reference(6)}</w:ins></w:p>')
+    b_note = (f'<w:footnote w:id="6"><w:p><w:pPr><w:rPr><w:ins w:id="11" w:author="B" w:date="{_FX287_DATE}"/></w:rPr></w:pPr>'
+              f'<w:ins w:id="12" w:author="B" w:date="{_FX287_DATE}"><w:r><w:footnoteRef/><w:t>B note</w:t></w:r></w:ins></w:p></w:footnote>')
+    return _fx287_package(a_body + b_body + _fx287_paragraph("payment"), a_note + b_note)
+
+
+def _fx287_input(case):
+    directory = os.environ.get("RDOCX_FX287_INPUT_DIR")
+    if directory:
+        from pathlib import Path
+        return (Path(directory) / (case + ".docx")).read_bytes()
+    return _fx287_factory(case)
+
+
+def _fx287_members(raw):
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        names = archive.namelist()
+        assert len(names) == len(set(names))
+        return {name: archive.read(name) for name in names}
+
+
+def _fx287_normal_ids(raw):
+    import xml.etree.ElementTree as ET
+    members = _fx287_members(raw)
+    if "word/footnotes.xml" not in members:
+        return []
+    w = "{" + _FX287_W + "}"
+    return sorted(int(element.attrib[w + "id"]) for element in ET.fromstring(members["word/footnotes.xml"])
+                  if element.tag == w + "footnote" and element.get(w + "type", "normal") == "normal")
+
+
+def _fx287_assert_settled(raw, normal_ids):
+    import xml.etree.ElementTree as ET
+    w = "{" + _FX287_W + "}"
+    assert _fx287_normal_ids(raw) == normal_ids
+    for name, payload in _fx287_members(raw).items():
+        if name not in ("word/document.xml", "word/footnotes.xml"):
+            continue
+        root = ET.fromstring(payload)
+        assert all(node.tag not in (w + "ins", w + "del") for node in root.iter())
+        assert b"_rdocxCmpNoteF" not in payload and b"_rdocxCmpN1F" not in payload
+
+
+def _fx287_assert_addition_v1(raw):
+    import xml.etree.ElementTree as ET
+    members = _fx287_members(raw)
+    w = "{" + _FX287_W + "}"
+    body = ET.fromstring(members["word/document.xml"])
+    parents = {child: parent for parent in body.iter() for child in parent}
+    starts = [node for node in body.iter(w + "bookmarkStart")
+              if node.get(w + "name", "").startswith("_rdocxCmpN1F") and node.get(w + "name", "").endswith("B")]
+    assert len(starts) == 1, "FX287 intended RED: successful comparison emits one V1 body unit"
+    start = starts[0]
+    assert re.fullmatch(r"_rdocxCmpN1F(?:0|[1-9][0-9]{0,8})P11D01O00000002B", start.get(w + "name"))
+    parent = parents[start]
+    assert parent.tag == w + "ins"
+    children = list(parent)
+    end = [node for node in children if node.tag == w + "bookmarkEnd" and node.get(w + "id") == start.get(w + "id")]
+    assert len(end) == 1
+    interval = children[children.index(start) + 1:children.index(end[0])]
+    assert len(interval) == 1 and interval[0].tag == w + "r"
+    run = interval[0]
+    assert all(node.tag in (w + "rPr", w + "footnoteReference") for node in run)
+    refs = [node for node in run if node.tag == w + "footnoteReference"]
+    assert len(refs) == 1 and refs[0].get(w + "id") == "2"
+    notes = ET.fromstring(members["word/footnotes.xml"])
+    note_parents = {child: parent for parent in notes.iter() for child in parent}
+    counterparts = [node for node in notes.iter(w + "bookmarkStart") if node.get(w + "name") == start.get(w + "name")[:-1] + "N"]
+    assert len(counterparts) == 1
+    counterpart = counterparts[0]
+    children = list(note_parents[counterpart])
+    following = children[children.index(counterpart) + 1]
+    assert following.tag == w + "bookmarkEnd" and following.get(w + "id") == counterpart.get(w + "id")
+
+
+def test_fx287_public_middle_compare_has_reference_contained_v1_after_destinations():
+    import rdocx
+    original = rdocx.Document.from_bytes(_fx287_input("addition-original"))
+    edited = rdocx.Document.from_bytes(_fx287_input("addition-edited"))
+    held = original.paragraphs[0]
+    assert held.text == "seller"
+    assert original.compare(edited, "Issue430", _FX287_DATE) == ()
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    pending = original.to_bytes()
+    assert len(original.revisions) > 0
+    for accept, expected in ((True, [1, 2]), (False, [1])):
+        resolved = rdocx.Document.from_bytes(pending)
+        count = resolved.accept_all() if accept else resolved.reject_all()
+        assert count > 0 and resolved.revisions == ()
+        _fx287_assert_settled(resolved.to_bytes(), expected)
+        assert any(paragraph.text == "payment" for paragraph in resolved.paragraphs)
+    print("FX287 public addition semantic compare/destinations/held prelude passed")
+    _fx287_assert_addition_v1(pending)
+
+
+def test_fx287_public_pending_lifetime_includes_unbound_other_author():
+    import rdocx
+    document = rdocx.Document.from_bytes(_fx287_input("pending-two"))
+    snapshots = document.revisions
+    assert len(snapshots) == 6 and sum(item.author == "A" for item in snapshots) == 3
+    assert document.accept_revisions_by_author("A") == 3
+    assert len(document.revisions) == 3 and all(item.author == "B" for item in document.revisions)
+    assert len(snapshots) == 6
+    pending = document.to_bytes()
+    assert _fx287_normal_ids(pending) == [5, 6]
+    print("FX287 public lifetime A accepted/B actual pending/normal owners prelude passed")
+    members = _fx287_members(pending)
+    assert b"_rdocxCmpNoteF8P11B" in members["word/document.xml"], "FX287 intended RED: preserve orphan marker while B work remains"
+    assert b"_rdocxCmpNoteF7P01B" in members["word/document.xml"]
+    assert _fx287_members(rdocx.Document.from_bytes(pending).to_bytes())["word/document.xml"] == members["word/document.xml"]
+
+
+def test_fx287_public_last_unbound_work_retires_without_inferred_owner():
+    import rdocx
+    document = rdocx.Document.from_bytes(_fx287_input("pending-orphan"))
+    assert len(document.revisions) == 3
+    assert document.accept_revisions_by_author("B") == 3
+    assert document.revisions == () and _fx287_normal_ids(document.to_bytes()) == [6]
+    print("FX287 public unbound ordinary Accept count/destination prelude passed")
+    members = _fx287_members(document.to_bytes())
+    assert b"B note" in members["word/footnotes.xml"]
+    assert b"_rdocxCmpNoteF8" not in members["word/document.xml"], "FX287 intended RED: retire endpoints after last actual note work"
+
+
+def test_fx287_public_originally_unused_definition_retains_baseline():
+    import rdocx
+    original = rdocx.Document.from_bytes(_fx287_input("unused-original"))
+    edited = rdocx.Document.from_bytes(_fx287_input("unused-edited"))
+    assert original.compare(edited, "Issue430", _FX287_DATE) == ()
+    pending = original.to_bytes()
+    assert all(b"_rdocxCmpN1F" not in value for value in _fx287_members(pending).values())
+    for accept in (True, False):
+        resolved = rdocx.Document.from_bytes(pending)
+        assert (resolved.accept_all() if accept else resolved.reject_all()) > 0
+        assert resolved.revisions == ()
+        assert _fx287_normal_ids(resolved.to_bytes()) == [2]
+        assert b"already existed unused" in _fx287_members(resolved.to_bytes())["word/footnotes.xml"]
+
+
+def _fx287_versioned_pending(owner=2, token=5, provenance="00000009", with_n=True, shared_id=None):
+    name = f"_rdocxCmpN1F{token}P01D01O{provenance}"
+    body = (f'<w:p><w:bookmarkStart w:id="90" w:name="ordinary-kept"/>'
+            f'<w:ins w:id="1" w:author="A" w:date="{_FX287_DATE}">'
+            f'<w:bookmarkStart w:id="80" w:name="{name}B"/>{_fx287_reference(owner)}'
+            '<w:bookmarkEnd w:id="80"/></w:ins><w:bookmarkEnd w:id="90"/></w:p>'
+            + _fx287_paragraph("payment"))
+    marker = (f'<w:bookmarkStart w:id="81" w:name="{name}N"/><w:bookmarkEnd w:id="81"/>') if with_n else ''
+    notes = (f'<w:footnote w:id="{owner}"><w:p><w:pPr><w:rPr><w:ins w:id="2" w:author="A" w:date="{_FX287_DATE}"/></w:rPr></w:pPr>'
+             f'<w:ins w:id="3" w:author="A" w:date="{_FX287_DATE}">{marker}<w:r><w:footnoteRef/><w:t>note</w:t></w:r></w:ins></w:p></w:footnote>')
+    if shared_id is not None:
+        # This changes actual revision IDs only, never bookmarks/ref/owner IDs.
+        body = re.sub(r'(<w:ins w:id=")[123](")', lambda match: match[1] + str(shared_id) + match[2], body)
+        notes = re.sub(r'(<w:ins w:id=")[123](")', lambda match: match[1] + str(shared_id) + match[2], notes)
+    return _fx287_package(body, notes)
+
+
+@pytest.mark.parametrize("with_n", (False, True))
+def test_fx287_public_v1_current_owner_selectors_atomicity_and_held(with_n):
+    import rdocx
+    source = _fx287_versioned_pending(token=999999999, provenance="80000000", with_n=with_n)
+    document = rdocx.Document.from_bytes(source)
+    revisions = document.revisions
+    assert [(revision.id, revision.author) for revision in revisions] == [(1, "A"), (2, "A"), (3, "A")]
+    held = document.paragraphs[-1]
+    assert held.text == "payment"
+    before = document.to_bytes()
+    assert document.accept_revisions_by_author("Other") == 0
+    assert document.to_bytes() == before and held.text == "payment"
+    with pytest.raises(rdocx.RdocxError, match="partial footnote custody"):
+        document.accept_revision_id(1)
+    assert document.to_bytes() == before and held.text == "payment"
+    with pytest.raises(rdocx.RdocxError):
+        document.reject_revisions_in_date_range(start="not a date", end=_FX287_DATE)
+    assert document.to_bytes() == before and held.text == "payment"
+    assert document.accept_revisions_in_date_range(start=_FX287_DATE, end=_FX287_DATE) == 3
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    assert len(revisions) == 3 and document.revisions == ()
+    _fx287_assert_settled(document.to_bytes(), [2])
+    for mode in ("accept", "reject"):
+        for selector in ("all", "author", "date", "id"):
+            selected_source = _fx287_versioned_pending(token=999999999, provenance="80000000", with_n=with_n, shared_id=17 if selector == "id" else None)
+            fresh = rdocx.Document.from_bytes(selected_source)
+            old_snapshot = fresh.revisions
+            assert len(old_snapshot) == 3
+            if selector == "id":
+                assert [item.id for item in old_snapshot] == [17, 17, 17]
+            live = fresh.paragraphs[-1]
+            assert live.text == "payment"
+            if selector == "all":
+                count = getattr(fresh, f"{mode}_all")()
+            elif selector == "author":
+                count = getattr(fresh, f"{mode}_revisions_by_author")("A")
+            elif selector == "date":
+                count = getattr(fresh, f"{mode}_revisions_in_date_range")(start=_FX287_DATE, end=_FX287_DATE)
+            else:
+                count = getattr(fresh, f"{mode}_revision_id")(17)
+            assert count == 3 and len(old_snapshot) == 3 and fresh.revisions == ()
+            with pytest.raises(rdocx.StaleElementError):
+                _ = live.text
+            raw = fresh.to_bytes()
+            _fx287_assert_settled(raw, [2] if mode == "accept" else [])
+            assert any(paragraph.text == "payment" for paragraph in rdocx.Document.from_bytes(raw).paragraphs)
+            assert b'ordinary-kept' in _fx287_members(raw)["word/document.xml"]
+
+
+def test_fx287_public_authentic_legacy_nonempty_A_safe_operations():
+    import hashlib
+    from pathlib import Path
+    import rdocx
+    path = os.environ.get("RDOCX_FX287_ACTUAL_A")
+    if path:
+        source = Path(path).read_bytes()
+        assert hashlib.sha256(source).hexdigest() == "794a4c435ca5df8fd0df57b06afc97bad06c57ffebf1114509fd174f9fb91a14"
+    else:
+        # Deliberate source-derived legacy shape fallback, not the vendor A ZIP.
+        # The closed ZIP must be rebuilt after changing a member, not raw-patched.
+        members = _fx287_members(_fx287_versioned_pending(with_n=False))
+        members["word/document.xml"] = members["word/document.xml"].replace(b"_rdocxCmpN1F5P01D01O00000009B", b"_rdocxCmpNoteF5P11B")
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as archive:
+            for name, payload in members.items():
+                archive.writestr(name, payload)
+        source = out.getvalue()
+    document = rdocx.Document.from_bytes(source)
+    count = len(document.revisions)
+    assert count > 0
+    before = document.to_bytes()
+    owners = _fx287_normal_ids(before)
+    assert _fx287_members(rdocx.Document.from_bytes(before).to_bytes()) == _fx287_members(before)
+    held = document.paragraphs[-1]
+    assert held.text == "payment"
+    assert document.accept_all() == count
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    _fx287_assert_settled(document.to_bytes(), owners)
+    pending = rdocx.Document.from_bytes(before)
+    edited = rdocx.Document.from_bytes(before)
+    assert edited.try_replace_text("payment", "updated payment") == 1
+    assert pending.compare(edited, "Other", _FX287_DATE) == ()
+    assert any(paragraph.text == "updated payment" for paragraph in pending.paragraphs)
+
+
+def test_fx287_public_root_tombstones_both_formats_zero_many_append_settle():
+    import rdocx
+    import xml.etree.ElementTree as ET
+    w = "{" + _FX287_W + "}"
+    for count in (0, 1, 3):
+        pairs = []
+        for index in range(count):
+            name = f"_rdocxCmpN1F{30+index}P11D01O00000009B" if index % 2 == 0 else f"_rdocxCmpNoteF{30+index}P11B"
+            pairs.append(f'<w:bookmarkStart w:id="{100+index}" w:name="{name}"/><w:bookmarkEnd w:id="{100+index}"/>')
+        notes = f'<w:footnote w:id="6"><w:p><w:r><w:footnoteRef/></w:r><w:ins w:id="10" w:author="B" w:date="{_FX287_DATE}"><w:r><w:t>pending unused</w:t></w:r></w:ins></w:p></w:footnote>'
+        source = _fx287_package("".join(pairs), notes)
+        document = rdocx.Document.from_bytes(source)
+        assert len(document.paragraphs) == 0
+        assert [(revision.id, revision.author) for revision in document.revisions] == [(10, "B")]
+        before = document.to_bytes()
+        assert document.accept_revisions_by_author("Other") == 0 and document.to_bytes() == before
+        document.add_paragraph("append")
+        document.add_table(1, 1)
+        reopened = rdocx.Document.from_bytes(document.to_bytes())
+        root = ET.fromstring(_fx287_members(reopened.to_bytes())["word/document.xml"])
+        body = root.find(w + "body")
+        assert [node.get(w + "name") for node in body if node.tag == w + "bookmarkStart"] == [ET.fromstring(f'<w:body xmlns:w="{_FX287_W}">{pair}</w:body>')[0].get(w+"name") for pair in pairs]
+        assert reopened.accept_revisions_by_author("B") == 1
+        _fx287_assert_settled(reopened.to_bytes(), [6])
+        assert reopened.paragraphs[0].text == "append"
+
+
+def test_fx287_public_known_interval_refusal_is_immediate_and_keeps_held():
+    import rdocx
+    members = _fx287_members(_fx287_versioned_pending())
+    for mutation in (lambda raw: raw.replace(b'D01', b'D11'),
+                     lambda raw: raw.replace(b'<w:footnoteReference w:id="2"/>', b'<w:t>visible</w:t><w:footnoteReference w:id="2"/>'),
+                     lambda raw: raw.replace(b'<w:bookmarkEnd w:id="80"/>', b'')):
+        payloads = dict(members)
+        payloads["word/document.xml"] = mutation(payloads["word/document.xml"])
+        if b'D11' in payloads["word/document.xml"]:
+            payloads["word/footnotes.xml"] = payloads["word/footnotes.xml"].replace(b'D01', b'D11')
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as archive:
+            for name, payload in payloads.items():
+                archive.writestr(name, payload)
+        document = rdocx.Document.from_bytes(out.getvalue())
+        held = document.paragraphs[-1]
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError):
+            document.accept_all()
+        assert document.to_bytes() == before and held.text == "payment"
+
+
+@pytest.mark.parametrize("order", (("A", "B"), ("B", "A")))
+def test_fx287_public_pending_authors_both_orders_keep_immediate_state(order):
+    import rdocx
+    source = _fx287_input("pending-two")
+    document = rdocx.Document.from_bytes(source)
+    snapshots = document.revisions
+    assert len(snapshots) == 6
+    first, last = order
+    assert document.accept_revisions_by_author(first) == 3
+    pending = document.to_bytes()
+    assert len(document.revisions) == 3 and all(item.author == last for item in document.revisions)
+    members = _fx287_members(pending)
+    assert b"_rdocxCmpNoteF7P01B" in members["word/document.xml"]
+    assert b"_rdocxCmpNoteF8P11B" in members["word/document.xml"]
+    fresh = document.paragraphs[-1]
+    assert fresh.text == "payment"
+    assert document.accept_revisions_by_author("Other") == 0
+    assert document.to_bytes() == pending and fresh.text == "payment"
+    with pytest.raises(rdocx.RdocxError):
+        document.reject_revision_id(11 if last == "B" else 2)
+    assert document.to_bytes() == pending and fresh.text == "payment"
+    document = rdocx.Document.from_bytes(pending)
+    assert document.accept_revisions_by_author(last) == 3
+    assert document.revisions == () and len(snapshots) == 6
+    _fx287_assert_settled(document.to_bytes(), [5, 6])
