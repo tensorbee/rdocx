@@ -3521,20 +3521,21 @@ impl CommentAnchorRead {
 }
 
 pub(crate) fn comment_source_markers(xml: &[u8]) -> Result<Vec<CommentSourceMarker>> {
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut markers = Vec::new();
     let mut preceding_run: Option<(usize, usize, Vec<u8>)> = None;
     loop {
-        let start = reader.buffer_position() as usize;
+        let start = source_displacement + reader.buffer_position() as usize;
         match reader
             .read_event_into(&mut buffer)
             .map_err(|error| Error::Other(error.to_string()))?
         {
             Event::Start(element) | Event::Empty(element) => {
                 let preceding = preceding_run.take();
-                let end = reader.buffer_position() as usize;
+                let end = source_displacement + reader.buffer_position() as usize;
                 let (namespace, local) = reader.resolver().resolve_element(element.name());
                 if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes())
                 {
@@ -3583,7 +3584,7 @@ pub(crate) fn comment_source_markers(xml: &[u8]) -> Result<Vec<CommentSourceMark
                                 .read_to_end_into(element.name(), &mut Vec::new())
                                 .map_err(|error| Error::Other(error.to_string()))?;
                         }
-                        let marker_end = reader.buffer_position() as usize;
+                        let marker_end = source_displacement + reader.buffer_position() as usize;
                         let empty_run = preceding.and_then(|(run_start, run_end, name)| {
                             let mut close = b"</".to_vec();
                             close.extend(name);
@@ -3618,19 +3619,20 @@ fn comment_part_entries(
     root: &[u8],
     item: &[u8],
 ) -> Result<Vec<CommentPartEntry>> {
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     let mut depth = 0usize;
     let mut saw_root = false;
     let mut entries = Vec::new();
     loop {
-        let start = reader.buffer_position() as usize;
+        let start = source_displacement + reader.buffer_position() as usize;
         match reader
             .read_event_into(&mut buffer)
             .map_err(|error| Error::Other(error.to_string()))?
         {
             Event::Start(element) | Event::Empty(element) => {
-                let end = reader.buffer_position() as usize;
+                let end = source_displacement + reader.buffer_position() as usize;
                 let empty = xml.get(end.saturating_sub(2)..end) == Some(b"/>");
                 let (resolved, local) = reader.resolver().resolve_element(element.name());
                 let qualified = matches!(resolved, ResolveResult::Bound(Namespace(uri)) if uri == namespace.as_bytes());
@@ -3671,7 +3673,7 @@ fn comment_part_entries(
                     }
                     entries.push(CommentPartEntry {
                         attributes,
-                        span: start..reader.buffer_position() as usize,
+                        span: start..source_displacement + reader.buffer_position() as usize,
                     });
                     buffer.clear();
                     continue;
@@ -8151,5 +8153,74 @@ mod tests {
             }
             Err(error) => eprintln!("FX285_ENCODED_DUPLICATE earlier admission refusal: {error}"),
         }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx309_comment_marker_ranges_use_original_bom_source() {
+    let raw = r#"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:commentRangeStart w:id="7"></w:commentRangeStart><w:r><w:t>π</w:t></w:r><w:commentRangeEnd w:id="7"/><w:r><w:commentReference w:id="7"/></w:r></w:p></w:hdr>"#.as_bytes();
+    for bom in [false, true] {
+        let mut source = if bom {
+            b"\xef\xbb\xbf".to_vec()
+        } else {
+            Vec::new()
+        };
+        source.extend_from_slice(raw);
+        let markers = comment_source_markers(&source).unwrap();
+        assert_eq!(markers.len(), 3);
+        for (marker, expected) in markers.iter().zip([
+            b"<w:commentRangeStart w:id=\"7\"></w:commentRangeStart>".as_slice(),
+            b"<w:commentRangeEnd w:id=\"7\"/>".as_slice(),
+            b"<w:commentReference w:id=\"7\"/>".as_slice(),
+        ]) {
+            let at = source
+                .windows(expected.len())
+                .position(|bytes| bytes == expected)
+                .unwrap();
+            assert_eq!(marker.span, at..at + expected.len());
+            assert_eq!(&source[marker.span.clone()], expected);
+        }
+        assert_eq!(
+            &source[markers[2].empty_run.clone().unwrap()],
+            b"<w:r><w:commentReference w:id=\"7\"/></w:r>"
+        );
+        eprintln!(
+            "FX309 marker bom={bom} stage=all original slices and nonempty read_to_end verified"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx309_comment_entries_use_original_bom_source() {
+    let raw = br#"<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:comment w:id="7" w:author="A"><w:p><w:r><w:t>note</w:t></w:r></w:p></w:comment></w:comments>"#;
+    for bom in [false, true] {
+        let mut source = if bom {
+            b"\xef\xbb\xbf".to_vec()
+        } else {
+            Vec::new()
+        };
+        source.extend_from_slice(raw);
+        let entries = comment_part_entries(
+            &source,
+            rdocx_oxml::namespace::W_NS,
+            b"comments",
+            b"comment",
+        )
+        .unwrap();
+        assert_eq!(entries.len(), 1);
+        let expected = br#"<w:comment w:id="7" w:author="A"><w:p><w:r><w:t>note</w:t></w:r></w:p></w:comment>"#;
+        let at = source
+            .windows(expected.len())
+            .position(|bytes| bytes == expected)
+            .unwrap();
+        assert_eq!(entries[0].span, at..at + expected.len());
+        assert_eq!(&source[entries[0].span.clone()], expected);
+        assert_eq!(
+            entries[0].attributes.get("id").map(String::as_str),
+            Some("7")
+        );
+        eprintln!("FX309 entries bom={bom} stage=original entry and metadata verified");
     }
 }

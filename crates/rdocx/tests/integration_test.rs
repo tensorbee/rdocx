@@ -40573,3 +40573,67 @@ fn issue435_review_d1_authored_shape_extent_is_checked() {
         "{report:?}"
     );
 }
+
+#[test]
+fn fx309_container_neutral_related_bom_sources_keep_exact_public_snapshots() {
+    use std::io::Cursor;
+    let mut seed = container_neutral_story_fixture();
+    let bytes = seed.to_bytes().unwrap();
+    let original = OpcPackage::from_reader(Cursor::new(&bytes)).unwrap();
+    let paths = [
+        "/word/header-story.xml",
+        "/word/footer-story.xml",
+        "/word/footnotes-story.xml",
+        "/word/endnotes-story.xml",
+        "/word/comments-story.xml",
+    ];
+    let expected = seed.story_item_snapshots().unwrap();
+    let mut marked = original.clone();
+    for path in paths {
+        let mut xml = b"\xef\xbb\xbf".to_vec();
+        xml.extend_from_slice(original.get_part(path).unwrap());
+        marked.set_part(path, xml);
+    }
+    let mut zip = Cursor::new(Vec::new());
+    marked.write_to(&mut zip).unwrap();
+    let mut current = Document::from_bytes(&zip.into_inner()).unwrap();
+    let actual = current.story_item_snapshots().unwrap();
+    assert_eq!(actual.len(), expected.len());
+    for (actual, expected) in actual.iter().zip(&expected) {
+        assert_eq!(actual.location(), expected.location());
+        assert_eq!(actual.text(), expected.text());
+        assert_eq!(actual.xml(), expected.xml());
+    }
+    let kinds = current
+        .stories()
+        .unwrap()
+        .into_iter()
+        .map(|story| story.kind())
+        .collect::<Vec<_>>();
+    for kind in [
+        StoryKind::Header,
+        StoryKind::Footer,
+        StoryKind::Footnote,
+        StoryKind::Endnote,
+        StoryKind::Comment,
+    ] {
+        assert!(kinds.contains(&kind));
+    }
+    let saved = current.to_bytes().unwrap();
+    let saved_package = OpcPackage::from_reader(Cursor::new(&saved)).unwrap();
+    for path in paths {
+        assert_eq!(
+            saved_package.get_part(path).unwrap(),
+            marked.get_part(path).unwrap(),
+            "unmodified raw related source {path}"
+        );
+    }
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let reopened = reopened.story_item_snapshots().unwrap();
+    assert_eq!(reopened.len(), actual.len());
+    for (actual, reopened) in actual.iter().zip(&reopened) {
+        assert_eq!(actual.location(), reopened.location());
+        assert_eq!(actual.text(), reopened.text());
+        assert_eq!(actual.xml(), reopened.xml());
+    }
+}

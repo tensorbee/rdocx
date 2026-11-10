@@ -12,7 +12,7 @@ This source-only contract was approved by Root orchestration on2026-11-10 under 
 
 Issue447 reports rdocx0.17.0 Python3.14 on macOSarm64 and Linuxaarch64 refusing a header part with a leading UTF-8 BOM. Its exact body SHA256 is60c4573bf2dd0fc68e3e2766af1a0fb65a763597ea7d1ec5968fda8fba80e1b4 under `.claude/scratch/S96.1-github-intake-20261109-4`. Preserve the entire original build function and its three selection cases. The literal mapping has five ZIP members. Root confirmed that the initial registration's six-part description was a counting mistake, not another missing fixture. Reported outputs/platforms and Word behavior are reporter observations, not current local passes.
 
-The locked quick-xml0.41.0 slice reader removes a leading UTF-8 signature without advancing its logical buffer_position. Current `scan_story_owners_with_special` stores that logical value as a physical original-source span at `crates/rdocx/src/document.rs:19338`. Namespace closure then slices the original source using it at`:15147`. The resulting excerpt can be three bytes early/truncated before `scan_story_items` reports the error at`:20438`. This is source-supported causality, pending actual predecessor execution. Python's eager `from_document` owner inventory at `crates/rdocx-py/src/document.rs:12385` explains why its opening route can fail even when Native package opening alone succeeds.
+The design-time predecessor context is retained here. The locked quick-xml0.41.0 slice reader removes a leading UTF-8 signature without advancing its logical buffer_position. The predecessor `scan_story_owners_with_special` stored that logical value as a physical original-source span at `crates/rdocx/src/document.rs:19338`. Namespace closure then slices the original source using it at`:15147`. The resulting excerpt can be three bytes early/truncated before `scan_story_items` reports the error at`:20438`. This was source-supported causality at design approval. Actual predecessor and fixed observations are now recorded in the local checkpoint below. Python's eager `from_document` owner inventory at `crates/rdocx-py/src/document.rs:12385` explains why its opening route can fail even when Native package opening alone succeeds.
 
 ## Spec reference
 
@@ -143,14 +143,27 @@ Intentional behavior delta is admission and correct source addressing of previou
 
 ## Implementation checklist
 
-- [ ] Revalidate exact issue/source pins, current F284 completion and exclusive source lease after F292/F286 composition.
-- [ ] Retain exact original factory/3 selections and actual Native/installed Python/CLI predecessor outcomes with honest stage attribution.
-- [ ] Inventory actual whole-source versus fragment-relative coordinate assignments in the named seams before editing.
-- [ ] Implement one leading-signature displacement boundary without source rewriting, parser changes or extra readers/allowances.
-- [ ] Preserve related/main/container routes, physical offsets/scopes/fingerprints, non-ASCII/opaque/interior U+FEFF and existing first errors.
-- [ ] Prove the nested checked edit, marker/tree join, held/fresh/reopen and refusal controls without a Cartesian campaign.
-- [ ] Update exact HLD worklist and complete independent microscope/scoped verification with preserved failures.
+- [x] Revalidate exact issue/source pins, current F284 completion and exclusive source lease at the claimed F292-integrated Base. Integrated F286 composition revalidation remains an explicit final item below.
+- [x] Retain exact original factory/3 selections and actual Native/installed Python/CLI predecessor outcomes with honest stage attribution.
+- [x] Inventory actual whole-source versus fragment-relative coordinate assignments in the named seams before editing.
+- [x] Implement one leading-signature displacement boundary without source rewriting, parser changes or extra readers/allowances.
+- [x] Preserve related/main/container routes, physical offsets/scopes/fingerprints, non-ASCII/opaque/interior U+FEFF and existing first errors.
+- [x] Prove the nested checked edit, marker/tree join, held/fresh/reopen and refusal controls without a Cartesian campaign.
+- [x] Update exact HLD worklist and complete independent microscope/scoped verification with preserved failures.
+- [ ] Revalidate the actual final integrated F286/source composition. This is final-source acceptance debt, not a new formal dependency.
 - [ ] Keep final integrated schema/consumer/hash/package/binding gates pending until actual execution and acceptance.
+
+## Local implementation checkpoint
+
+This approved plan is prepared for sprint-final-acceptance, not completed. The immutable worker Base is48ec70944dd707f6d2b100ebce57c17c78e9a7c7 after actual F292 integration and F284 provider completion. F286 remains isolated parallel work, so its later integrated composition is explicitly pending. Earlier design-time pending/unclaimed prose is historical preparation context, not the current local execution state.
+
+Actual predecessor Native7 retained2PASS/5coordinate REDs. Native header opening and text succeeded before its wrong raw slice failed. Installed predecessor Python6 retained4PASS/2header-opening RdocxError failures. CLI6 retained6process exits0 but4semantic passes/2warning-and-header-omission failures. Original three ZIPs and all five literal members remain authenticated without regeneration. Earlier recorder/preflight failures and the later CLI test setup101 are preserved separately.
+
+Fixed ordinary Native10 and existing container integration1 passed once, with affected check, format and Native all-targets/all-features strict Clippy. One fresh ordinary Dev wheel has full wheel/installed RECORD, all10payload and exact import authentication. Installed Python11 passed. Corrected CLI3 passed on one actual successful main/harness producer, plus one same-harness no-env text invocation for the distinct public-OPC metadata derivative. Both scoped integration and all-targets/all-features strict CLI Clippy passed. The derivative preserves raw story/relationship bytes and typed content types, not reporter ZIP or content-type lexical identity. The original configured three inputs remain exact. Independent full source and affected CLI microscopes report0remaining defects and0smells, with actual failed setup and formatter-only source lineage preserved.
+
+The retained original Native240-input and wheel233-input catalogues remain their actual execution records. At the uncompiled CLI test-only repair, all other239 Native-era inputs and the shipping Native/binding/Python carrier/HLD inputs were exact. This subsequent local plan/checklist metadata is a separate uncompiled documentation change. Current applicability enumerates both differences without claiming whole-cohort equality. Applicable Native, wheel and Python observations are consumed without rerunning. Current11source bytes, current240byte-custody references, exact old/new CLI test/formatter deltas, all receipts and complete source/profile/artifact identities are under `/private/tmp/rdocx-s961-f309-implementation-1`, principally final-local-evidence-1. The feature-bound scoped receipt and existing progress record preserve these actual joins.
+
+Final SDK3.0.1 Microsoft365 MaxErrors0 complete errors on predeclared qualifying originals and actual supported outputs, opaque/unmodified member retention, verified published archive/dry-run/size/inventory, optimized installed payload/RECORD/stub/typing, applicable WASM/hash and full/sprint union remain pending on actual integrated source. Intentionally unsupported opaque/invalid controls stay separately declared. No Word/LibreOffice/render, performance or RSS campaign is added. No Done, provider-prefix completion or delivery-ledger credit follows from this local checkpoint.
 
 ## Open questions
 

@@ -18367,3 +18367,225 @@ def test_fx285_reply_shared_source_and_held_publication():
                 companion.reply_to(999, author="Ben", initials="B", text="one\ntwo", date="2026-09-29T10:45:00Z")
             assert held.text == run.text == "thirty"
             assert companion.to_bytes() == before
+
+
+def _fx309_reporter_package(bom_parts=()):
+    import io, zipfile
+
+    W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+    R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+    BOM = b"\xef\xbb\xbf"
+
+    def build(bom_parts=()):
+        parts = {
+            "[Content_Types].xml": '<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>',
+            "_rels/.rels": '<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+            "word/_rels/document.xml.rels": '<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>',
+            "word/header1.xml": f'<?xml version="1.0" encoding="utf-8"?><w:hdr xmlns:w="{W}"><w:p><w:r><w:t>Header text</w:t></w:r></w:p></w:hdr>',
+            "word/document.xml": f'<?xml version="1.0" encoding="utf-8"?><w:document xmlns:w="{W}" xmlns:r="{R}"><w:body><w:p><w:r><w:t>Body text</w:t></w:r></w:p>'
+            '<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/></w:sectPr></w:body></w:document>',
+        }
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for name, xml in parts.items():
+                z.writestr(name, (BOM if name in bom_parts else b"") + xml.encode())
+        return out.getvalue()
+    return build(bom_parts)
+
+
+@pytest.mark.parametrize("label,selection", [
+    ("none", ()), ("main", ("word/document.xml",)),
+    ("header", ("word/header1.xml",)),
+], ids=["none", "main", "header"])
+@pytest.mark.parametrize("opening", ["from_bytes", "open"])
+def test_fx309_original_bom_selections_keep_actual_header(label, selection, opening, tmp_path):
+    import rdocx
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+
+    if os.environ.get("RDOCX_FX309_INPUT_DIR"):
+        source_path = Path(os.environ["RDOCX_FX309_INPUT_DIR"]) / ("original-" + label + ".docx")
+        source = source_path.read_bytes()
+    else:
+        source = _fx309_reporter_package(selection)
+        source_path = tmp_path / ("original-" + label + ".docx")
+        source_path.write_bytes(source)
+    with zipfile.ZipFile(io.BytesIO(source)) as archive:
+        names = archive.namelist()
+        assert len(names) == len(set(names)) == 5
+        assert set(names) == {"[Content_Types].xml", "_rels/.rels", "word/_rels/document.xml.rels", "word/header1.xml", "word/document.xml"}
+        raw_header = archive.read("word/header1.xml")
+    assert raw_header.startswith(b"\xef\xbb\xbf") == (label == "header")
+    print("FX309", label, opening, "stage=opening")
+    document = rdocx.Document.from_bytes(source) if opening == "from_bytes" else rdocx.Document.open(source_path)
+    print("FX309", label, opening, "stage=opened")
+    assert document.to_markdown().strip() == "Body text"
+    stories = document.stories
+    assert isinstance(stories, tuple)
+    headers = [story for story in stories if story.kind == "header" and story.part_name == "/word/header1.xml" and story.owner_index == 0]
+    assert len(headers) == 1
+    items = document.story_items
+    assert isinstance(items, tuple)
+    selected = [item for item in items if item.story.kind == "header" and item.story.part_name == "/word/header1.xml" and item.story.owner_index == 0 and item.kind == "paragraph" and item.index_path == (0,)]
+    assert len(selected) == 1
+    item = selected[0]
+    assert item.text == "Header text"
+    paragraph = item.paragraph
+    assert paragraph is not None and paragraph.text == "Header text"
+    expected = b'<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>Header text</w:t></w:r></w:p>'
+    assert item.xml == expected
+    assert ET.fromstring(item.xml).tag == "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"
+    output = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(output)) as archive:
+        assert archive.read("word/header1.xml") == raw_header
+    reopened = rdocx.Document.from_bytes(output)
+    selected = [item for item in reopened.story_items if item.story.kind == "header" and item.story.part_name == "/word/header1.xml" and item.kind == "paragraph" and item.index_path == (0,)]
+    assert len(selected) == 1 and selected[0].text == "Header text"
+    assert source_path.read_bytes() == source
+    print("FX309", label, opening, "stage=actual_header_namespace_bytes_and_reopen_verified")
+
+
+def _fx309_source_none():
+    from pathlib import Path
+    directory = os.environ.get("RDOCX_FX309_INPUT_DIR")
+    return (Path(directory) / "original-none.docx").read_bytes() if directory else _fx309_reporter_package()
+
+
+def _fx309_members(source):
+    with zipfile.ZipFile(io.BytesIO(source)) as package:
+        assert len(package.namelist()) == len(set(package.namelist()))
+        return {name: package.read(name) for name in package.namelist()}
+
+
+def _fx309_pack(members):
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as package:
+        for name, data in members.items():
+            package.writestr(name, data)
+    return output.getvalue()
+
+
+def test_fx309_nested_header_cell_public_edit_refusal_and_held_policy():
+    import rdocx
+    import xml.etree.ElementTree as ET
+
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    original = "π\ufeff Ω"
+    raw_paragraph = f"<q:p><q:r><q:t>{original}</q:t></q:r></q:p>".encode()
+    opaque = b"<x:keep x:flag='exact'><x:child/></x:keep>"
+    neighbor = b"<q:p><q:r><q:t>neighbor</q:t></q:r></q:p>"
+    raw = f'<q:hdr xmlns:q="{word}" xmlns:x="urn:producer"><q:tbl><q:tr><q:tc>'.encode() + raw_paragraph + opaque + neighbor + b"</q:tc></q:tr></q:tbl></q:hdr>"
+    expected_closed = f'<q:p xmlns:q="{word}" xmlns:x="urn:producer">'.encode() + raw_paragraph[len(b"<q:p>"):]
+    def selected(document):
+        rows = [item for item in document.story_items if item.story.kind == "table_cell" and item.story.part_name == "/word/header1.xml" and item.story.owner_index == 0 and item.kind == "paragraph" and item.index_path == (0,)]
+        assert len(rows) == 1
+        return rows[0]
+    def held_value(handle):
+        try:
+            return ("value", handle.text)
+        except rdocx.StaleElementError as error:
+            return ("StaleElementError", str(error))
+    observations = []
+    for bom in (False, True):
+        members = _fx309_members(_fx309_source_none())
+        members["word/header1.xml"] = (b"\xef\xbb\xbf" if bom else b"") + raw
+        source = _fx309_pack(members)
+        document = rdocx.Document.from_bytes(source)
+        item = selected(document)
+        assert item.text == original and item.xml == expected_closed
+        assert ET.fromstring(item.xml).tag == f"{{{word}}}p"
+        paragraph = item.paragraph
+        assert paragraph is not None and paragraph.text == original
+        held_run = paragraph.runs[0]
+        before = document.to_bytes()
+        before_members = _fx309_members(before)
+        before_revision = selected(document).revision
+        with pytest.raises(rdocx.ReplacementCountError):
+            paragraph.replace_text("absent", "x", expect=1)
+        assert document.to_bytes() == before
+        assert selected(document).revision == before_revision
+        assert paragraph.text == held_run.text == original
+        # Real document-owned setter. Compare its established no-BOM held policy,
+        # never invent a blanket stale or live rule for selected/child handles.
+        paragraph.text = "Changed Ω"
+        after = document.to_bytes()
+        after_members = _fx309_members(after)
+        current = selected(document)
+        assert current.text == current.paragraph.text == "Changed Ω"
+        assert current.revision > before_revision
+        assert set(after_members) == set(before_members)
+        assert {name: data for name, data in after_members.items() if name != "word/header1.xml"} == {name: data for name, data in before_members.items() if name != "word/header1.xml"}
+        header = after_members["word/header1.xml"]
+        assert header.startswith(b"\xef\xbb\xbf") == bom
+        assert opaque in header and neighbor in header
+        # Locate actual target only, then require its original surrounding bytes.
+        root = ET.fromstring(header)
+        assert [node.text for node in root.iter(f"{{{word}}}t")] == ["Changed Ω", "neighbor"]
+        start = header.index(b"<", 3 if bom else 0)
+        assert header[start:].startswith(raw[:raw.index(raw_paragraph)])
+        assert header.endswith(raw[raw.index(raw_paragraph) + len(raw_paragraph):])
+        assert _fx309_members(source) == members  # observing the input never rewrites it
+        held = (held_value(paragraph), held_value(held_run))
+        reopened = rdocx.Document.from_bytes(after)
+        assert selected(reopened).paragraph.text == "Changed Ω"
+        assert _fx309_members(reopened.to_bytes())["word/header1.xml"] == header
+        observations.append((held, current.revision - before_revision, header[3:] if bom else header))
+        print("FX309 cell", bom, "held", held, "revision_delta", current.revision-before_revision)
+    assert observations[0] == observations[1]
+
+
+@pytest.mark.parametrize("part", ["_rels/.rels", "word/_rels/document.xml.rels", "[Content_Types].xml"])
+def test_fx309_relationship_and_content_type_signatures_keep_existing_opening(part):
+    import rdocx
+    members = _fx309_members(_fx309_source_none())
+    members[part] = b"\xef\xbb\xbf" + members[part]
+    source = _fx309_pack(members)
+    document = rdocx.Document.from_bytes(source)
+    assert document.to_markdown().strip() == "Body text"
+    assert any(item.text == "Header text" for item in document.story_items)
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert any(item.text == "Header text" for item in reopened.story_items)
+
+
+def test_fx309_all_related_container_sources_keep_bom_and_opaque_bytes():
+    import rdocx
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    members = _fx309_members(_fx309_source_none())
+    families = [
+        ("footer", "ftr", '<w:p><w:r><w:t>footer</w:t></w:r></w:p>'),
+        ("footnotes", "footnotes", '<w:footnote w:id="-1" w:type="separator"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:id="0" w:type="continuationSeparator"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:t>footnote</w:t></w:r></w:p></w:footnote>'),
+        ("endnotes", "endnotes", '<w:endnote w:id="-1" w:type="separator"><w:p><w:r><w:separator/></w:r></w:p></w:endnote><w:endnote w:id="2"><w:p><w:r><w:t>endnote</w:t></w:r></w:p></w:endnote>'),
+        ("comments", "comments", '<w:comment w:id="2" w:author="Ada"><w:p><w:r><w:t>comment</w:t></w:r></w:p></w:comment>'),
+    ]
+    relationships = []
+    overrides = []
+    for family, root, body in families:
+        name = f"word/{family}-fx309.xml"
+        members[name] = b"\xef\xbb\xbf" + f'<w:{root} xmlns:w="{word}" xmlns:x="urn:producer">{body}<x:keep x:flag="exact"/></w:{root}>'.encode()
+        relationships.append(f'<Relationship Id="fx309{family}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{family}" Target="{family}-fx309.xml"/>'.encode())
+        suffix = "footer+xml" if family == "footer" else family + "+xml"
+        overrides.append(f'<Override PartName="/{name}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.{suffix}"/>'.encode())
+    members["word/_rels/document.xml.rels"] = members["word/_rels/document.xml.rels"].replace(b"</Relationships>", b"".join(relationships) + b"</Relationships>")
+    members["[Content_Types].xml"] = members["[Content_Types].xml"].replace(b"</Types>", b"".join(overrides) + b"</Types>")
+    members["word/document.xml"] = members["word/document.xml"].replace(b"</w:sectPr>", b'<w:footerReference w:type="default" r:id="fx309footer"/></w:sectPr>')
+    members["word/header1.xml"] = b"\xef\xbb\xbf" + members["word/header1.xml"]
+    source = _fx309_pack(members)
+    document = rdocx.Document.from_bytes(source)
+    actual = [(item.story.kind, item.text) for item in document.story_items if item.kind == "paragraph"]
+    for expected in [("header", "Header text"), ("footer", "footer"), ("footnote", "footnote"), ("endnote", "endnote"), ("comment", "comment")]:
+        assert expected in actual
+    assert sum(kind == "footnote" for kind, _ in actual) == 1
+    assert sum(kind == "endnote" for kind, _ in actual) == 1
+    saved = document.to_bytes()
+    parts = _fx309_members(saved)
+    for name in ["word/header1.xml"] + [f"word/{family}-fx309.xml" for family, _, _ in families]:
+        assert parts[name] == members[name]
+    reopened = rdocx.Document.from_bytes(saved)
+    assert [(item.story.kind, item.text) for item in reopened.story_items if item.kind == "paragraph"] == actual

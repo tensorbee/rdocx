@@ -13808,13 +13808,14 @@ fn story_word_prefixes_at(
 
 // Locate the selected reference's actual run without changing raw attributes.
 fn comment_reference_run_span(xml: &[u8], owner: &Range<usize>, id: i32) -> Result<Range<usize>> {
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut stack = Vec::<(bool, Vec<u8>, usize)>::new();
     let mut found = Vec::new();
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (ns, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(error.to_string()))?;
@@ -13882,6 +13883,7 @@ struct CommentMoveEdits {
 
 // All selected reference children of one physical run are partitioned together.
 fn comment_move_source_edits(xml: &[u8], selected: &[Range<usize>]) -> Result<CommentMoveEdits> {
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut stack = Vec::<(bool, Vec<u8>, usize)>::new();
@@ -13889,7 +13891,7 @@ fn comment_move_source_edits(xml: &[u8], selected: &[Range<usize>]) -> Result<Co
     let mut controls = Vec::new();
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (ns, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(error.to_string()))?;
@@ -14184,6 +14186,16 @@ fn pure_empty_google_comment_control(xml: &[u8], scope: &BTreeMap<String, String
     Ok(tag && content)
 }
 
+// quick-xml's slice reader consumes one leading UTF-8 signature without
+// counting it in buffer_position. Source spans still index the original bytes.
+pub(crate) fn story_xml_source_displacement(xml: &[u8]) -> usize {
+    if xml.starts_with(b"\xef\xbb\xbf") {
+        3
+    } else {
+        0
+    }
+}
+
 fn story_element_end(xml: &[u8], start: usize) -> Result<usize> {
     let fragment = xml
         .get(start..)
@@ -14410,10 +14422,11 @@ impl EditedParagraphRoutes {
 }
 
 fn edited_paragraph_ancestor_context(xml: &[u8], offset: usize) -> Result<EditedParagraphContext> {
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = quick_xml::Reader::from_reader(xml);
     let mut ancestors = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         match reader.read_event().map_err(rdocx_oxml::OxmlError::from)? {
             Event::Start(element) | Event::Empty(element) if before == offset => {
                 // Do not inherit the original paragraph's own declarations into
@@ -14849,19 +14862,20 @@ pub(crate) fn story_namespace_scope_at(
 ) -> Result<BTreeMap<String, String>> {
     #[cfg(test)]
     FX237_PREFIX_NAMESPACE_BYTES.set(FX237_PREFIX_NAMESPACE_BYTES.get() + offset.min(xml.len()));
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = quick_xml::Reader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut scopes = vec![BTreeMap::<String, String>::new()];
     let mut changed_frames = Vec::new();
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let a9_event = reader.read_event_into(&mut buffer);
         #[cfg(test)]
         a9_lookup_read(
             "story_namespace_scope_at.events",
             before,
-            reader.buffer_position() as usize,
+            source_displacement + reader.buffer_position() as usize,
         );
         match a9_event
             .map_err(|error| Error::Other(format!("story namespace scope scan failed: {error}")))?
@@ -14916,10 +14930,11 @@ pub(crate) fn story_namespace_ancestors_at(
     let mut found = HashMap::with_capacity(requested.len());
     let mut active = Vec::<Option<usize>>::new();
     let mut decoded_bytes = 0usize;
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = quick_xml::Reader::from_reader(xml);
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let event = reader
             .read_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("field-cache ancestor scan failed: {error}")))?;
@@ -14931,8 +14946,8 @@ pub(crate) fn story_namespace_ancestors_at(
                     found.insert(before, active.iter().flatten().copied().collect());
                 }
                 let empty = xml.get(
-                    (reader.buffer_position() as usize).saturating_sub(2)
-                        ..reader.buffer_position() as usize,
+                    (source_displacement + reader.buffer_position() as usize).saturating_sub(2)
+                        ..source_displacement + reader.buffer_position() as usize,
                 ) == Some(b"/>");
                 if !empty {
                     let mut local = Vec::new();
@@ -14995,19 +15010,20 @@ fn story_namespace_scopes_at(
     }
     #[cfg(test)]
     STORY_NAMESPACE_SCANS.set(STORY_NAMESPACE_SCANS.get() + 1);
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = quick_xml::Reader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut scopes = vec![BTreeMap::<String, String>::new()];
     let mut changed_frames = Vec::new();
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let a9_event = reader.read_event_into(&mut buffer);
         #[cfg(test)]
         a9_lookup_read(
             "story_namespace_scopes_at.events",
             before,
-            reader.buffer_position() as usize,
+            source_displacement + reader.buffer_position() as usize,
         );
         match a9_event
             .map_err(|error| Error::Other(format!("story namespace scope scan failed: {error}")))?
@@ -17725,6 +17741,7 @@ struct StoryRunShell {
 }
 
 fn story_run_shell(xml: &[u8], start: usize) -> Result<StoryRunShell> {
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut active = false;
@@ -17732,11 +17749,11 @@ fn story_run_shell(xml: &[u8], start: usize) -> Result<StoryRunShell> {
     let mut open_end = None;
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (_, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("story run shell scan failed: {error}")))?;
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         if !active {
             if before != start {
                 if matches!(event, Event::Eof) {
@@ -17780,19 +17797,20 @@ fn story_run_shell(xml: &[u8], start: usize) -> Result<StoryRunShell> {
 fn complex_story_field_runs(xml: &[u8], item: &StoryItemSpan) -> Result<Vec<u8>> {
     let first = story_run_shell(xml, item.scan.start)?;
     let mut last_start = item.scan.start;
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut depth = 0usize;
     let mut active = false;
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("complex story run scan failed: {error}")))?;
         let is_word_namespace = word_element(&namespace);
         drop(namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         if !active {
             if before != item.scan.start {
                 if matches!(event, Event::Eof) {
@@ -17989,12 +18007,13 @@ struct PairedTextBoxCopy {
 
 fn scoped_alternate_text_box_copies(xml: &[u8]) -> Result<Vec<PairedTextBoxCopy>> {
     let empty_word_prefixes = Arc::new(Vec::new());
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     let mut stack = Vec::<XmlElementFrame>::new();
     let mut copies = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let event = reader
             .read_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("alternate text-box scan failed: {error}")))?;
@@ -18025,7 +18044,7 @@ fn scoped_alternate_text_box_copies(xml: &[u8]) -> Result<Vec<PairedTextBoxCopy>
                     && admit_story_sdt_content_slot(&mut stack, namespace, local, empty);
                 if modeled && namespace == StoryNamespace::Word && local == b"txbxContent" {
                     let end = if empty {
-                        reader.buffer_position() as usize
+                        source_displacement + reader.buffer_position() as usize
                     } else {
                         story_element_end(xml, before)?
                     };
@@ -18092,6 +18111,7 @@ fn paired_text_box_projection(
     range: Range<usize>,
     mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
 ) -> Result<PairedTextBoxProjection> {
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     let mut stack = Vec::<XmlElementFrame>::new();
@@ -18101,11 +18121,11 @@ fn paired_text_box_projection(
     let mut slots = Vec::new();
     let mut active = false;
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let event = reader
             .read_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("paired text-box projection failed: {error}")))?;
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         if !active {
             if before != range.start {
                 if matches!(event, Event::Eof) {
@@ -19389,13 +19409,14 @@ pub(crate) fn scan_story_owners_with_special(
     let empty_word_prefixes = Arc::new(Vec::new());
     #[cfg(test)]
     STORY_OWNER_SCANS.set(STORY_OWNER_SCANS.get() + 1);
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut stack: Vec<XmlElementFrame> = Vec::new();
     let mut owners = Vec::new();
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
             Ok(event) => event,
             Err(error) => {
@@ -19403,7 +19424,7 @@ pub(crate) fn scan_story_owners_with_special(
                 a9_lookup_read(
                     "scan_story_owners_with_special.events",
                     before,
-                    reader.buffer_position() as usize,
+                    source_displacement + reader.buffer_position() as usize,
                 );
                 return Err(Error::Other(format!("story XML scan failed: {error}")));
             }
@@ -19411,7 +19432,7 @@ pub(crate) fn scan_story_owners_with_special(
         let namespace_kind = story_namespace(&namespace);
         let is_word_namespace = namespace_kind == StoryNamespace::Word;
         drop(namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         #[cfg(test)]
         a9_lookup_read("scan_story_owners_with_special.events", before, after);
         match event {
@@ -19621,10 +19642,11 @@ fn bind_text_box_source_owners(
 ) -> Result<()> {
     let owners = scan_story_owners(xml, root_kind)?;
     let mut anchors = Vec::new();
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("text-box owner scan failed: {error}")))?;
@@ -20298,6 +20320,7 @@ fn typed_complex_fields_keep_physical_revision_parent_context() {
 
 fn scan_story_control_paragraphs(xml: &[u8], control: &StoryItemSpan) -> Result<Vec<Range<usize>>> {
     let empty_word_prefixes = Arc::new(Vec::new());
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut stack = Vec::<XmlElementFrame>::new();
@@ -20305,7 +20328,7 @@ fn scan_story_control_paragraphs(xml: &[u8], control: &StoryItemSpan) -> Result<
     let mut active = false;
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
             Ok(event) => event,
             Err(error) => {
@@ -20313,7 +20336,7 @@ fn scan_story_control_paragraphs(xml: &[u8], control: &StoryItemSpan) -> Result<
                 a9_lookup_read(
                     "scan_story_control_paragraphs.events",
                     before,
-                    reader.buffer_position() as usize,
+                    source_displacement + reader.buffer_position() as usize,
                 );
                 return Err(Error::Other(format!(
                     "control paragraph scan failed: {error}"
@@ -20321,7 +20344,7 @@ fn scan_story_control_paragraphs(xml: &[u8], control: &StoryItemSpan) -> Result<
             }
         };
         let namespace = story_namespace(&namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         #[cfg(test)]
         a9_lookup_read("scan_story_control_paragraphs.events", before, after);
         if !active {
@@ -20459,6 +20482,7 @@ fn scan_story_items(
         counts[1] += xml.len();
         FX211_PROFILE.set(counts);
     }
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut stack: Vec<XmlElementFrame> = Vec::new();
@@ -20471,7 +20495,7 @@ fn scan_story_items(
     let mut ancestor_prefixes = Arc::new(Vec::new());
     let mut ancestor_frames: Vec<Arc<Vec<String>>> = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
             Ok(event) => event,
             Err(error) => {
@@ -20479,7 +20503,7 @@ fn scan_story_items(
                 a9_lookup_read(
                     "scan_story_items.events",
                     before,
-                    reader.buffer_position() as usize,
+                    source_displacement + reader.buffer_position() as usize,
                 );
                 return Err(Error::Other(format!("story item scan failed: {error}")));
             }
@@ -20487,7 +20511,7 @@ fn scan_story_items(
         let namespace_kind = story_namespace(&namespace);
         let is_word_namespace = namespace_kind == StoryNamespace::Word;
         drop(namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         #[cfg(test)]
         a9_lookup_read("scan_story_items.events", before, after);
         if !active {
@@ -21251,17 +21275,18 @@ struct BookmarkMarkerSpan {
 
 fn bookmark_marker_spans(xml: &[u8]) -> Result<Vec<BookmarkMarkerSpan>> {
     let empty_word_prefixes = Arc::new(Vec::new());
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     let mut stack = Vec::<XmlElementFrame>::new();
     let mut markers = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("bookmark scan failed: {error}")))?;
         let namespace = story_namespace(&namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         match event {
             Event::Start(ref element) | Event::Empty(ref element) => {
                 let local = story_frame_local_name(element.local_name().as_ref());
@@ -21552,6 +21577,7 @@ fn story_item_text(
         counts[7] += xml.len();
         FX211_PROFILE.set(counts);
     }
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut in_text = 0usize;
@@ -21563,7 +21589,7 @@ fn story_item_text(
     let mut complex_results = Vec::new();
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
             Ok(event) => event,
             Err(error) => {
@@ -21571,7 +21597,7 @@ fn story_item_text(
                 a9_lookup_read(
                     "story_item_text.events",
                     before,
-                    reader.buffer_position() as usize,
+                    source_displacement + reader.buffer_position() as usize,
                 );
                 return Err(Error::Other(format!("story text scan failed: {error}")));
             }
@@ -21579,7 +21605,7 @@ fn story_item_text(
         let namespace_kind = story_namespace(&namespace);
         let is_word_namespace = namespace_kind == StoryNamespace::Word;
         drop(namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         #[cfg(test)]
         a9_lookup_read("story_item_text.events", before, after);
         if !active {
@@ -21963,6 +21989,7 @@ fn story_text_start(element: &BytesStart<'_>, preserve_space: bool) -> Result<Ve
 
 fn replace_story_item_text(source: &[u8], item: &StoryItemSpan, value: &str) -> Result<Vec<u8>> {
     let empty_word_prefixes = Arc::new(Vec::new());
+    let source_displacement = story_xml_source_displacement(source);
     let mut reader = NsReader::from_reader(source);
     reader.config_mut().trim_text(false);
     let mut text_depth = 0usize;
@@ -21981,14 +22008,14 @@ fn replace_story_item_text(source: &[u8], item: &StoryItemSpan, value: &str) -> 
     let mut active = false;
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("story text mutation scan failed: {error}")))?;
         let namespace_kind = story_namespace(&namespace);
         let is_word_namespace = namespace_kind == StoryNamespace::Word;
         drop(namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         if !active {
             if before != item.scan.start {
                 if matches!(event, Event::Eof) {
@@ -22483,18 +22510,19 @@ fn story_text_preserves_space(value: &str) -> bool {
 }
 
 fn hyperlink_has_visible_content(source: &[u8], range: Range<usize>) -> Result<bool> {
+    let source_displacement = story_xml_source_displacement(source);
     let mut reader = NsReader::from_reader(source);
     reader.config_mut().trim_text(false);
     let mut word_text_depth = 0usize;
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("hyperlink content scan failed: {error}")))?;
         let is_word = word_element(&namespace);
         drop(namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         if after <= range.start {
             buffer.clear();
             continue;
@@ -22543,18 +22571,19 @@ fn story_hyperlinks(source: &[u8], item_range: Range<usize>) -> Result<Vec<(Rang
     source
         .get(item_range.clone())
         .ok_or_else(|| Error::Other("story item range is outside updated XML".to_owned()))?;
+    let source_displacement = story_xml_source_displacement(source);
     let mut reader = NsReader::from_reader(source);
     reader.config_mut().trim_text(false);
     let mut ranges = Vec::new();
     let mut buffer = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("empty hyperlink scan failed: {error}")))?;
         let is_word = word_element(&namespace);
         drop(namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         if after <= item_range.start {
             buffer.clear();
             continue;
@@ -32188,6 +32217,7 @@ impl Document {
             }
             false
         };
+        let source_displacement = story_xml_source_displacement(xml);
         let mut reader = NsReader::from_reader(xml);
         reader.config_mut().trim_text(false);
         let mut ranges = Vec::new();
@@ -32195,7 +32225,7 @@ impl Document {
         let mut stack = Vec::<(bool, Vec<u8>, usize)>::new();
         let mut buffer = Vec::new();
         loop {
-            let before = reader.buffer_position() as usize;
+            let before = source_displacement + reader.buffer_position() as usize;
             let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
                 Ok(event) => event,
                 Err(error) => {
@@ -32203,14 +32233,14 @@ impl Document {
                     a9_lookup_read(
                         "story_range_marker_spans.events",
                         before,
-                        reader.buffer_position() as usize,
+                        source_displacement + reader.buffer_position() as usize,
                     );
                     return Err(Error::Other(format!("range removal scan failed: {error}")));
                 }
             };
             let is_word = word_element(&namespace);
             drop(namespace);
-            let after = reader.buffer_position() as usize;
+            let after = source_displacement + reader.buffer_position() as usize;
             #[cfg(test)]
             a9_lookup_read("story_range_marker_spans.events", before, after);
             let hidden = stack
@@ -36676,10 +36706,11 @@ impl Document {
                 .map(|item| (item.0.start, item))
                 .collect::<HashMap<_, _>>();
             let mut tables = Vec::with_capacity(by_start.len());
+            let source_displacement = story_xml_source_displacement(source.xml.as_ref());
             let mut reader = quick_xml::Reader::from_reader(source.xml.as_ref());
             let mut buffer = Vec::new();
             loop {
-                let before = reader.buffer_position() as usize;
+                let before = source_displacement + reader.buffer_position() as usize;
                 match reader.read_event_into(&mut buffer).map_err(|error| {
                     Error::Other(format!("table source order scan failed: {error}"))
                 })? {
@@ -36850,16 +36881,17 @@ impl Document {
             .map(|item| (item.0.start, item))
             .collect::<HashMap<_, _>>();
         let mut tables = Vec::with_capacity(by_start.len());
+        let source_displacement = story_xml_source_displacement(source.xml.as_ref());
         let mut reader = quick_xml::Reader::from_reader(source.xml.as_ref());
         let mut buffer = Vec::new();
         loop {
-            let before = reader.buffer_position() as usize;
+            let before = source_displacement + reader.buffer_position() as usize;
             let a9_event = reader.read_event_into(&mut buffer);
             #[cfg(test)]
             a9_lookup_read(
                 "story_table_cells_from_inventory.events",
                 before,
-                reader.buffer_position() as usize,
+                source_displacement + reader.buffer_position() as usize,
             );
             match a9_event
                 .map_err(|error| Error::Other(format!("table source order scan failed: {error}")))?
@@ -94785,5 +94817,506 @@ fn issue434_insert_document_keeps_effective_font() {
                 28
             }))
         );
+    }
+}
+
+#[cfg(test)]
+fn fx309_original_parts() -> [(&'static str, &'static str); 5] {
+    [
+        (
+            "[Content_Types].xml",
+            r#"<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>"#,
+        ),
+        (
+            "_rels/.rels",
+            r#"<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#,
+        ),
+        (
+            "word/_rels/document.xml.rels",
+            r#"<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>"#,
+        ),
+        (
+            "word/header1.xml",
+            r#"<?xml version="1.0" encoding="utf-8"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Header text</w:t></w:r></w:p></w:hdr>"#,
+        ),
+        (
+            "word/document.xml",
+            r#"<?xml version="1.0" encoding="utf-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>Body text</w:t></w:r></w:p><w:sectPr><w:headerReference w:type="default" r:id="rIdH"/></w:sectPr></w:body></w:document>"#,
+        ),
+    ]
+}
+
+#[cfg(test)]
+fn fx309_original_input(case: usize) -> Vec<u8> {
+    use std::io::{Cursor, Read, Write};
+    let names = [
+        "original-none.docx",
+        "original-main.docx",
+        "original-header.docx",
+    ];
+    let input = if let Ok(directory) = std::env::var("RDOCX_FX309_INPUT_DIR") {
+        std::fs::read(std::path::Path::new(&directory).join(names[case]))
+            .expect("frozen original factory input")
+    } else {
+        // The exact original five-member mapping keeps the full suite self-contained.
+        let mut output = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, xml) in fx309_original_parts() {
+            output
+                .start_file(
+                    name,
+                    zip::write::SimpleFileOptions::default()
+                        .compression_method(zip::CompressionMethod::Stored),
+                )
+                .unwrap();
+            if (case == 1 && name == "word/document.xml")
+                || (case == 2 && name == "word/header1.xml")
+            {
+                output.write_all(b"\xef\xbb\xbf").unwrap();
+            }
+            output.write_all(xml.as_bytes()).unwrap();
+        }
+        output.finish().unwrap().into_inner()
+    };
+    let mut archive = zip::ZipArchive::new(Cursor::new(&input)).unwrap();
+    assert_eq!(archive.len(), 5);
+    for (name, xml) in fx309_original_parts() {
+        let mut raw = Vec::new();
+        archive
+            .by_name(name)
+            .unwrap()
+            .read_to_end(&mut raw)
+            .unwrap();
+        let mut expected = Vec::new();
+        if (case == 1 && name == "word/document.xml") || (case == 2 && name == "word/header1.xml") {
+            expected.extend_from_slice(b"\xef\xbb\xbf");
+        }
+        expected.extend_from_slice(xml.as_bytes());
+        assert_eq!(raw, expected, "unreduced original member {name}");
+    }
+    input
+}
+
+#[cfg(test)]
+fn fx309_check_original_selection(case: usize) {
+    let input = fx309_original_input(case);
+    eprintln!("FX309 case={case} stage=fixture exact5 verified");
+    let mut document = Document::from_bytes(&input).expect("Native package opening");
+    eprintln!("FX309 case={case} stage=from_bytes succeeded");
+    assert_eq!(document.to_markdown().trim(), "Body text");
+    let before = document
+        .package
+        .get_part("/word/header1.xml")
+        .unwrap()
+        .to_vec();
+    let stories = document.stories().expect("actual Native story discovery");
+    eprintln!("FX309 case={case} stage=stories succeeded");
+    let header = stories
+        .iter()
+        .find(|s| {
+            s.kind() == StoryKind::Header
+                && s.part_name() == "/word/header1.xml"
+                && s.owner_index() == 0
+        })
+        .expect("actual header owner");
+    let items = document
+        .story_items(header)
+        .expect("actual Native header items");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].kind(), StoryItemKind::Paragraph);
+    assert_eq!(items[0].location().index_path(), &[0]);
+    assert_eq!(items[0].text().unwrap().as_deref(), Some("Header text"));
+    assert_eq!(
+        items[0].xml().unwrap().as_ref(),
+        b"<w:p><w:r><w:t>Header text</w:t></w:r></w:p>"
+    );
+    let raw = document.story_item_snapshots().unwrap();
+    let paragraph = raw
+        .iter()
+        .find(|item| item.location().story().kind() == StoryKind::Header)
+        .unwrap();
+    assert_eq!(
+        paragraph.xml(),
+        b"<w:p><w:r><w:t>Header text</w:t></w:r></w:p>"
+    );
+    let standalone = document.standalone_story_item_snapshots().unwrap();
+    let paragraph = standalone
+        .iter()
+        .find(|item| item.location().story().kind() == StoryKind::Header)
+        .unwrap();
+    assert_eq!(paragraph.xml(), b"<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:r><w:t>Header text</w:t></w:r></w:p>");
+    assert_eq!(
+        document.package.get_part("/word/header1.xml").unwrap(),
+        before
+    );
+    if let Ok(directory) = std::env::var("RDOCX_FX309_INPUT_DIR") {
+        let path = std::path::Path::new(&directory).join(
+            [
+                "original-none.docx",
+                "original-main.docx",
+                "original-header.docx",
+            ][case],
+        );
+        let opened = Document::open(&path).unwrap();
+        assert!(
+            opened
+                .story_item_snapshots()
+                .unwrap()
+                .iter()
+                .any(|item| item.location().story().kind() == StoryKind::Header
+                    && item.text() == Some("Header text"))
+        );
+        assert_eq!(std::fs::read(path).unwrap(), input);
+    }
+    let bytes = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&bytes).unwrap();
+    assert_eq!(
+        reopened.package.get_part("/word/header1.xml").unwrap(),
+        before
+    );
+    assert!(
+        reopened
+            .story_item_snapshots()
+            .unwrap()
+            .iter()
+            .any(|item| item.location().story().kind() == StoryKind::Header
+                && item.text() == Some("Header text"))
+    );
+    eprintln!("FX309 case={case} stage=raw standalone reopen verified");
+}
+
+#[cfg(test)]
+#[test]
+fn fx309_original_no_bom_keeps_header_source() {
+    fx309_check_original_selection(0);
+}
+#[cfg(test)]
+#[test]
+fn fx309_original_main_bom_keeps_header_source() {
+    fx309_check_original_selection(1);
+}
+#[cfg(test)]
+#[test]
+fn fx309_original_header_bom_keeps_header_source() {
+    fx309_check_original_selection(2);
+}
+
+#[cfg(test)]
+#[test]
+fn fx309_nested_multibyte_owner_offsets_index_original_source() {
+    let raw = br#"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:a="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:producer"><x:keep x:flag="exact">OPAQUE</x:keep><w:sdt><w:sdtContent><a:p><a:r><a:t>TEXT</a:t></a:r></a:p></w:sdtContent></w:sdt><w:tbl><w:tr><w:tc><a:p><a:r><a:t>cell</a:t></a:r></a:p></w:tc></w:tr></w:tbl></w:hdr>"#;
+    let raw = String::from_utf8(raw.to_vec())
+        .unwrap()
+        .replace("TEXT", "π\u{feff} Ω")
+        .into_bytes();
+    for bom in [false, true] {
+        let mut xml = if bom {
+            b"\xef\xbb\xbf".to_vec()
+        } else {
+            Vec::new()
+        };
+        xml.extend_from_slice(&raw);
+        let owners = scan_story_owners(&xml, StoryKind::Header).unwrap();
+        let owner = owners.iter().find(|o| o.kind == StoryKind::Header).unwrap();
+        eprintln!("FX309 physical bom={bom} stage=owners returned");
+        let expected_start = if bom { 3 } else { 0 };
+        assert_eq!(
+            owner.full,
+            expected_start..xml.len(),
+            "physical root start before first event"
+        );
+        assert_eq!(&xml[owner.full.clone()], raw);
+        let expected_fingerprint = raw.iter().fold(0xcbf29ce484222325_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
+        });
+        assert_eq!(owner.fingerprint, expected_fingerprint);
+        let scope = story_namespace_scope_at(&xml, expected_start).unwrap();
+        let items = scan_story_items_with_scope(&xml, owner, &scope, None).unwrap();
+        let control = items
+            .iter()
+            .find(|i| i.kind == StoryItemKind::ContentControl)
+            .unwrap();
+        let control_scope = story_namespace_scope_at(&xml, control.full.start).unwrap();
+        let paragraphs =
+            scan_story_control_paragraphs_with_scope(&xml, control, &control_scope).unwrap();
+        assert_eq!(paragraphs.len(), 1);
+        let expected = "<a:p><a:r><a:t>π\u{feff} Ω</a:t></a:r></a:p>".as_bytes();
+        let start = xml
+            .windows(expected.len())
+            .position(|bytes| bytes == expected)
+            .unwrap();
+        assert_eq!(paragraphs[0], start..start + expected.len());
+        assert_eq!(&xml[paragraphs[0].clone()], expected);
+        assert_eq!(
+            story_namespace_scope_at(&xml, start)
+                .unwrap()
+                .get("a")
+                .map(String::as_str),
+            Some(WORD_NAMESPACE)
+        );
+        assert!(
+            story_namespace_ancestors_at(&xml, &[start])
+                .unwrap()
+                .1
+                .contains_key(&start)
+        );
+        assert!(
+            story_namespace_scopes_at(&xml, [start])
+                .unwrap()
+                .contains_key(&start)
+        );
+        let cell = owners
+            .iter()
+            .find(|o| o.kind == StoryKind::TableCell)
+            .unwrap();
+        assert!(xml[cell.full.clone()].starts_with(b"<w:tc>"));
+        assert!(xml[cell.full.clone()].ends_with(b"</w:tc>"));
+        eprintln!(
+            "FX309 physical bom={bom} stage=exact original offsets namespaces fingerprint verified"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx309_related_table_cell_checked_edit_preserves_source_and_refusals() {
+    use std::io::Cursor;
+    let paragraph = "<q:p><q:r><q:t>π\u{feff} Ω</q:t></q:r></q:p>";
+    let neighbor = b"<q:p><q:r><q:t>neighbor</q:t></q:r></q:p>";
+    let opaque = b"<x:keep x:flag='exact'><x:child/></x:keep>";
+    for bom in [false, true] {
+        let mut package = OpcPackage::from_reader(Cursor::new(fx309_original_input(0))).unwrap();
+        let mut header = if bom {
+            b"\xef\xbb\xbf".to_vec()
+        } else {
+            Vec::new()
+        };
+        header.extend_from_slice(format!("<q:hdr xmlns:q=\"{WORD_NAMESPACE}\" xmlns:x=\"urn:producer\"><q:tbl><q:tr><q:tc>{paragraph}{}<q:p><q:r><q:t>neighbor</q:t></q:r></q:p></q:tc></q:tr></q:tbl></q:hdr>", std::str::from_utf8(opaque).unwrap()).as_bytes());
+        package.set_part("/word/header1.xml", header.clone());
+        let mut bytes = Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut document = Document::from_bytes(&bytes.into_inner()).unwrap();
+        let cells = document.story_table_cell_snapshots().unwrap();
+        assert_eq!(cells.len(), 1);
+        let snapshots = document.story_item_snapshots().unwrap();
+        let selected = snapshots
+            .iter()
+            .find(|item| {
+                item.location().story().part_name() == "/word/header1.xml"
+                    && item.location().story().kind() == StoryKind::TableCell
+                    && item.location().index_path() == [0]
+                    && item.location().item_kind() == StoryItemKind::Paragraph
+            })
+            .unwrap();
+        assert_eq!(selected.xml(), paragraph.as_bytes());
+        assert_eq!(selected.text(), Some("π\u{feff} Ω"));
+        let location = selected.location().clone();
+        let before = document.to_bytes().unwrap();
+        // A real checked-kind refusal precedes source publication.
+        assert!(
+            document
+                .replace_story_content(
+                    &location,
+                    ContentFragment::table(CT_Tbl::default()).unwrap()
+                )
+                .is_err()
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+        assert_eq!(
+            document
+                .story_range_paragraph_snapshot(&location)
+                .unwrap()
+                .text(),
+            Some("π\u{feff} Ω")
+        );
+        let replacement = CT_P::from_xml_fragment(
+            format!("<w:p xmlns:w=\"{WORD_NAMESPACE}\"><w:r><w:t>Changed Ω</w:t></w:r></w:p>")
+                .as_bytes(),
+        )
+        .unwrap();
+        let before_members = OpcPackage::from_reader(Cursor::new(&before)).unwrap();
+        document
+            .replace_story_content(&location, ContentFragment::paragraph(replacement).unwrap())
+            .unwrap();
+        let after = document.to_bytes().unwrap();
+        let after_members = OpcPackage::from_reader(Cursor::new(&after)).unwrap();
+        for (name, bytes) in &before_members.parts {
+            if name != "/word/header1.xml" {
+                assert_eq!(
+                    after_members.get_part(name).unwrap(),
+                    bytes.as_slice(),
+                    "unselected member {name}"
+                );
+            }
+        }
+        assert_eq!(before_members.parts.len(), after_members.parts.len());
+        let current = document.story_item_snapshots().unwrap();
+        let selected_after = current
+            .iter()
+            .find(|item| {
+                item.location().story().part_name() == "/word/header1.xml"
+                    && item.location().story().kind() == StoryKind::TableCell
+                    && item.location().index_path() == [0]
+                    && item.location().item_kind() == StoryItemKind::Paragraph
+            })
+            .unwrap();
+        assert_eq!(selected_after.text(), Some("Changed Ω"));
+        let raw_after = after_members.get_part("/word/header1.xml").unwrap();
+        let start = header
+            .windows(paragraph.len())
+            .position(|part| part == paragraph.as_bytes())
+            .unwrap();
+        let mut expected = header[..start].to_vec();
+        expected.extend_from_slice(selected_after.xml());
+        expected.extend_from_slice(&header[start + paragraph.len()..]);
+        assert_eq!(
+            raw_after, expected,
+            "only the selected physical paragraph is replaced"
+        );
+        assert!(raw_after.windows(opaque.len()).any(|part| part == opaque));
+        assert!(
+            raw_after
+                .windows(neighbor.len())
+                .any(|part| part == neighbor)
+        );
+        assert_eq!(raw_after.starts_with(b"\xef\xbb\xbf"), bom);
+        let refused_before = document.to_bytes().unwrap();
+        assert!(
+            document.story_range_paragraph_snapshot(&location).is_err(),
+            "old owner fingerprint must not retarget"
+        );
+        assert_eq!(document.to_bytes().unwrap(), refused_before);
+        let reopened = Document::from_bytes(&after).unwrap();
+        assert_eq!(
+            reopened.package.get_part("/word/header1.xml").unwrap(),
+            raw_after
+        );
+        assert!(
+            reopened
+                .story_item_snapshots()
+                .unwrap()
+                .iter()
+                .any(|item| item.text() == Some("Changed Ω"))
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx309_signature_edges_malformed_and_package_limits_keep_existing_policy() {
+    let w = WORD_NAMESPACE;
+    // Only one leading signature is displaced. A second signature is data,
+    // never stripped by a preprocessing loop. Interior text remains data too.
+    let raw = format!(
+        "<w:hdr xmlns:w=\"{w}\"><w:p><w:r><w:t>left\u{feff}right</w:t></w:r></w:p></w:hdr>"
+    );
+    let mut twice = b"\xef\xbb\xbf\xef\xbb\xbf".to_vec();
+    twice.extend_from_slice(raw.as_bytes());
+    assert_eq!(story_xml_source_displacement(&twice), 3);
+    let owners = scan_story_owners(&twice, StoryKind::Header).unwrap();
+    let header = owners
+        .iter()
+        .find(|owner| owner.kind == StoryKind::Header)
+        .unwrap();
+    assert_eq!(
+        header.full.start, 6,
+        "the second signature is a separate text event"
+    );
+    assert_eq!(&twice[header.full.clone()], raw.as_bytes());
+    let scope = story_namespace_scope_at(&twice, header.full.start).unwrap();
+    let items = scan_story_items_with_scope(&twice, header, &scope, None).unwrap();
+    assert_eq!(
+        story_item_text_with_scope(&twice, &items[0], &scope, &items)
+            .unwrap()
+            .as_deref(),
+        Some("left\u{feff}right")
+    );
+    let unclosed = format!("<w:hdr xmlns:w='{w}'><w:p>");
+    let mut marked_unclosed = b"\xef\xbb\xbf".to_vec();
+    marked_unclosed.extend_from_slice(unclosed.as_bytes());
+    // EOF completion is characterized, not upgraded to a new parser refusal.
+    let describe = |source: &[u8], shift: usize| {
+        scan_story_owners(source, StoryKind::Header)
+            .map(|owners| {
+                owners
+                    .into_iter()
+                    .map(|owner| {
+                        (
+                            owner.kind,
+                            owner.owner_index,
+                            owner.fingerprint,
+                            owner.full.start - shift..owner.full.end - shift,
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .map_err(|error| error.to_string())
+    };
+    assert_eq!(
+        describe(unclosed.as_bytes(), 0),
+        describe(&marked_unclosed, 3)
+    );
+    let mismatched = format!("<w:hdr xmlns:w='{w}'><w:p></w:hdr>");
+    let plain_error = scan_story_owners(mismatched.as_bytes(), StoryKind::Header)
+        .err()
+        .expect("existing mismatched-close refusal")
+        .to_string();
+    let mut marked_mismatched = b"\xef\xbb\xbf".to_vec();
+    marked_mismatched.extend_from_slice(mismatched.as_bytes());
+    assert_eq!(
+        scan_story_owners(&marked_mismatched, StoryKind::Header)
+            .err()
+            .expect("same mismatched-close refusal with signature")
+            .to_string(),
+        plain_error
+    );
+    for input in [
+        fx309_original_input(0),
+        fx309_original_input(1),
+        fx309_original_input(2),
+    ] {
+        let refused = Document::from_bytes_with_limits(
+            &input,
+            PackageReadLimits {
+                max_entries: 4,
+                ..PackageReadLimits::UNBOUNDED
+            },
+        );
+        assert!(
+            refused.is_err(),
+            "five-member package keeps the established entry limit"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx309_normal_and_special_note_scanner_keeps_optional_ownership() {
+    for (kind, root, item) in [
+        (StoryKind::Footnote, "footnotes", "footnote"),
+        (StoryKind::Endnote, "endnotes", "endnote"),
+    ] {
+        let raw = format!(
+            "<w:{root} xmlns:w=\"{WORD_NAMESPACE}\"><w:{item} w:id=\"-1\" w:type=\"separator\"><w:p><w:r><w:separator/></w:r></w:p></w:{item}><w:{item} w:id=\"0\" w:type=\"continuationSeparator\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:{item}><w:{item} w:id=\"2\"><w:p><w:r><w:t>normal</w:t></w:r></w:p></w:{item}></w:{root}>"
+        );
+        let mut bom = b"\xef\xbb\xbf".to_vec();
+        bom.extend_from_slice(raw.as_bytes());
+        for include_special in [false, true] {
+            let plain =
+                scan_story_owners_with_special(raw.as_bytes(), kind, include_special).unwrap();
+            let marked = scan_story_owners_with_special(&bom, kind, include_special).unwrap();
+            assert_eq!(plain.len(), if include_special { 3 } else { 1 });
+            assert_eq!(plain.len(), marked.len());
+            for (plain, marked) in plain.iter().zip(&marked) {
+                assert_eq!(
+                    (plain.kind, plain.owner_index, plain.fingerprint),
+                    (marked.kind, marked.owner_index, marked.fingerprint)
+                );
+                assert_eq!(marked.full, plain.full.start + 3..plain.full.end + 3);
+                assert_eq!(
+                    &bom[marked.full.clone()],
+                    &raw.as_bytes()[plain.full.clone()]
+                );
+            }
+        }
     }
 }

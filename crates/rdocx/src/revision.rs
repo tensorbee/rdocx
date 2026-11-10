@@ -2243,6 +2243,7 @@ impl<'a> XmlTree<'a> {
     }
 
     fn parse_in_scope(source: &'a [u8], inherited: &NamespaceScope) -> Result<Self> {
+        let source_displacement = crate::document::story_xml_source_displacement(source);
         let mut reader = Reader::from_reader(source);
         reader.config_mut().trim_text(false);
         let mut elements: Vec<XmlElement> = Vec::new();
@@ -2252,9 +2253,9 @@ impl<'a> XmlTree<'a> {
         let mut buffer = Vec::new();
 
         loop {
-            let before = reader.buffer_position() as usize;
+            let before = source_displacement + reader.buffer_position() as usize;
             let event = reader.read_event_into(&mut buffer).map_err(xml_error)?;
-            let after = reader.buffer_position() as usize;
+            let after = source_displacement + reader.buffer_position() as usize;
             match event {
                 Event::Start(start) => {
                     let (scope, declarations) =
@@ -4675,4 +4676,43 @@ fn issue430_note_publication_removal_transport_preserves_ranges_and_classifies_d
     );
     assert_eq!(trace.roots, roots);
     assert_eq!(trace.source_hash, hash);
+}
+
+#[cfg(test)]
+#[test]
+fn fx309_revision_tree_joins_physical_story_ranges_with_bom() {
+    let raw = r#"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:ins w:id="7" w:author="A"><w:r><w:t>π</w:t></w:r></w:ins></w:p></w:hdr>"#.as_bytes();
+    for bom in [false, true] {
+        let mut source = if bom {
+            b"\xef\xbb\xbf".to_vec()
+        } else {
+            Vec::new()
+        };
+        source.extend_from_slice(raw);
+        let tree = XmlTree::parse(&source).unwrap();
+        let root = &tree.elements[tree.root];
+        assert_eq!(root.start, if bom { 3 } else { 0 });
+        assert_eq!(root.end, source.len());
+        assert_eq!(&source[root.start..root.end], raw);
+        let admitted = tree
+            .admitted_story_elements(crate::StoryKind::Header)
+            .unwrap();
+        assert!(admitted[tree.root]);
+        let (index, insertion) = tree
+            .elements
+            .iter()
+            .enumerate()
+            .find(|(_, n)| n.word && n.local == "ins")
+            .unwrap();
+        assert!(admitted[index]);
+        assert!(source[insertion.start..insertion.end].starts_with(b"<w:ins "));
+        assert!(source[insertion.start..insertion.end].ends_with(b"</w:ins>"));
+        assert_eq!(
+            tree.word_attribute(index, "id").unwrap().as_deref(),
+            Some("7")
+        );
+        eprintln!(
+            "FX309 revision bom={bom} stage=original tree bytes story-join and attribute verified"
+        );
+    }
 }

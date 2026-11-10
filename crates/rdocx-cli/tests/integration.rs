@@ -9393,3 +9393,215 @@ fn fx285_reply_shared_source_keeps_atomic_publication() {
     );
     assert_eq!(fs::read(input).unwrap(), source);
 }
+
+fn fx309_original_parts() -> [(&'static str, &'static str); 5] {
+    [
+        (
+            "[Content_Types].xml",
+            r#"<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>"#,
+        ),
+        (
+            "_rels/.rels",
+            r#"<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#,
+        ),
+        (
+            "word/_rels/document.xml.rels",
+            r#"<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>"#,
+        ),
+        (
+            "word/header1.xml",
+            r#"<?xml version="1.0" encoding="utf-8"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Header text</w:t></w:r></w:p></w:hdr>"#,
+        ),
+        (
+            "word/document.xml",
+            r#"<?xml version="1.0" encoding="utf-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>Body text</w:t></w:r></w:p><w:sectPr><w:headerReference w:type="default" r:id="rIdH"/></w:sectPr></w:body></w:document>"#,
+        ),
+    ]
+}
+
+fn fx309_original_input(case: usize) -> Vec<u8> {
+    use std::io::Cursor;
+    let names = [
+        "original-none.docx",
+        "original-main.docx",
+        "original-header.docx",
+    ];
+    let input = if let Ok(directory) = std::env::var("RDOCX_FX309_INPUT_DIR") {
+        // Local/final configured qualification consumes the frozen exact reporter
+        // packages. Their complete five-member bytes are authenticated externally.
+        std::fs::read(std::path::Path::new(&directory).join(names[case]))
+            .expect("frozen original factory input")
+    } else {
+        // Self-contained transport derivative, not reporter ZIP byte identity.
+        // Public OPC models serialize equivalent content types. The two story
+        // parts and parsed relationship sources retain the literal original bytes.
+        let mut package = OpcPackage::new();
+        for (name, xml) in fx309_original_parts() {
+            let mut raw = Vec::new();
+            if (case == 1 && name == "word/document.xml")
+                || (case == 2 && name == "word/header1.xml")
+            {
+                raw.extend_from_slice(b"\xef\xbb\xbf");
+            }
+            raw.extend_from_slice(xml.as_bytes());
+            match name {
+                "[Content_Types].xml" => {
+                    package.content_types = oxml_opc::ContentTypes::from_xml(&raw).unwrap()
+                }
+                "_rels/.rels" => {
+                    package.package_rels = oxml_opc::Relationships::from_xml(&raw).unwrap()
+                }
+                "word/_rels/document.xml.rels" => package.set_part_rels(
+                    "/word/document.xml",
+                    oxml_opc::Relationships::from_xml(&raw).unwrap(),
+                ),
+                _ => package.set_part(&format!("/{name}"), raw),
+            }
+        }
+        let mut output = Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        output.into_inner()
+    };
+    let package = OpcPackage::from_reader(Cursor::new(&input)).unwrap();
+    assert_eq!(package.parts.len(), 2);
+    assert!(
+        package.contains_part("/word/document.xml") && package.contains_part("/word/header1.xml")
+    );
+    assert_eq!(package.part_rels.len(), 1);
+    assert!(package.get_part_rels("/word/document.xml").is_some());
+    // One content-types entry, root .rels, document .rels and exactly two parts.
+    // Metadata model equality is deliberate. No raw CT-source accessor is public.
+    for (name, xml) in fx309_original_parts() {
+        let mut expected = Vec::new();
+        if (case == 1 && name == "word/document.xml") || (case == 2 && name == "word/header1.xml") {
+            expected.extend_from_slice(b"\xef\xbb\xbf");
+        }
+        expected.extend_from_slice(xml.as_bytes());
+        match name {
+            "[Content_Types].xml" => assert_eq!(
+                package.content_types,
+                oxml_opc::ContentTypes::from_xml(&expected).unwrap()
+            ),
+            "_rels/.rels" => assert_eq!(package.package_rels.to_xml().unwrap(), expected),
+            "word/_rels/document.xml.rels" => assert_eq!(
+                package
+                    .get_part_rels("/word/document.xml")
+                    .unwrap()
+                    .to_xml()
+                    .unwrap(),
+                expected
+            ),
+            _ => assert_eq!(package.get_part(&format!("/{name}")).unwrap(), expected),
+        }
+    }
+    input
+}
+
+#[test]
+fn fx309_original_three_bom_selections_keep_cli_text_header() {
+    let temp = TempWorkspace::new("fx309-text");
+    for case in 0..3 {
+        let source = fx309_original_input(case);
+        let input = temp.path.join(format!("original-{case}.docx"));
+        fs::write(&input, &source).unwrap();
+        let output = cli(&["text", input.to_str().unwrap()]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let body = String::from_utf8(output.stdout).unwrap();
+        assert!(body.contains("Body text") && body.contains("Header text"));
+        assert!(
+            output.stderr.is_empty(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(fs::read(&input).unwrap(), source);
+    }
+}
+
+#[test]
+fn fx309_original_three_bom_selections_keep_cli_markdown_header() {
+    let temp = TempWorkspace::new("fx309-markdown");
+    for case in 0..3 {
+        let source = fx309_original_input(case);
+        let input = temp.path.join(format!("original-{case}.docx"));
+        let destination = temp.path.join(format!("original-{case}.md"));
+        fs::write(&input, &source).unwrap();
+        let output = cli(&[
+            "convert",
+            input.to_str().unwrap(),
+            "--to",
+            "md",
+            "-o",
+            destination.to_str().unwrap(),
+        ]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let body = fs::read_to_string(&destination).unwrap();
+        assert!(body.contains("Body text") && body.contains("Header text"));
+        assert!(
+            output.stderr.is_empty(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(fs::read(&input).unwrap(), source);
+    }
+}
+
+#[test]
+fn fx309_all_story_cli_keeps_valid_bom_related_text() {
+    let temp = TempWorkspace::new("fx309-all-stories");
+    let input = temp.path.join("all-stories.docx");
+    write_every_story_fixture(&input);
+    let mut package = OpcPackage::open(&input).unwrap();
+    let names = package
+        .parts
+        .keys()
+        .filter(|name| {
+            name.starts_with("/word/")
+                && name.ends_with(".xml")
+                && (name.contains("header")
+                    || name.contains("footer")
+                    || name.contains("footnotes")
+                    || name.contains("endnotes"))
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    assert!(!names.is_empty());
+    for name in names {
+        let mut source = b"\xef\xbb\xbf".to_vec();
+        source.extend_from_slice(package.get_part(&name).unwrap());
+        package.set_part(&name, source);
+    }
+    let mut zip = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut zip).unwrap();
+    let source = zip.into_inner();
+    fs::write(&input, &source).unwrap();
+    let output = cli(&["text", input.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8(output.stdout).unwrap();
+    for expected in [
+        "Body NEEDLE",
+        "Header NEEDLE",
+        "Footer NEEDLE",
+        "Footnote NEEDLE",
+        "Endnote NEEDLE",
+    ] {
+        assert!(text.contains(expected), "missing {expected}: {text}");
+    }
+    assert_eq!(fs::read(&input).unwrap(), source);
+}
