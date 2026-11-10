@@ -5194,9 +5194,11 @@ def test_comment_moves_refuse_unknown_reply_and_invalid_ranges_atomically():
     assert document.comments[0].anchor_text == "TARGET TARGET"
     with pytest.raises(rdocx.StaleElementError):
         held.text
+    assert document.comments[1].anchor_text == "TARGET TARGET", "range move must include existing reply"
     document.move_comment_to_text(identity, "TARGET", occurrence=1)
     assert document.comments == metadata
     assert document.comments[0].anchor_text == "TARGET"
+    assert document.comments[1].anchor_text == "TARGET"
     before = document.to_bytes()
     current = document.comments[0].anchor
     for selected in [999, reply]:
@@ -5212,6 +5214,251 @@ def test_comment_moves_refuse_unknown_reply_and_invalid_ranges_atomically():
     reopened = rdocx.Document.from_bytes(before)
     assert reopened.comments == metadata
     assert reopened.comments[0].anchor_text == "TARGET"
+    assert reopened.comments[1].anchor_text == "TARGET"
+
+
+
+def test_issue446_move_root_thread_then_remove_old_source():
+    import rdocx
+
+    # Exact reporter setup and operation order, including source deletion.
+    doc = rdocx.Document()
+    doc.add_paragraph("Keep the bearing positions here.")
+    doc.add_paragraph("The bearing at pier 2 moved about 12 mm.")
+    cid = doc.add_comment_on_text("about 12 mm", author="R", text="Which reference?")
+    rid = doc.reply_to(cid, author="A", text="The 2019 survey marks.")
+    doc.move_comment_to_text(cid, "bearing positions")
+    print([(c.id, c.anchor_text) for c in doc.comments])
+    doc.remove_content(doc.find_content_index(doc.paragraphs[1]))
+    print([c.id for c in doc.comments])
+    assert [c.id for c in doc.comments] == [cid, rid], "source deletion must preserve the complete moved thread"
+    assert [c.anchor_text for c in doc.comments] == ["bearing positions", "bearing positions"]
+    assert doc.comments[1].parent_id == cid
+    assert [(c.author, c.text) for c in doc.comments] == [("R", "Which reference?"), ("A", "The 2019 survey marks.")]
+    reopened = rdocx.Document.from_bytes(doc.to_bytes())
+    assert [c.id for c in reopened.comments] == [cid, rid]
+    assert [c.anchor_text for c in reopened.comments] == ["bearing positions", "bearing positions"]
+
+
+def test_fx292_shared_input_moves_complete_thread_and_preserves_publication(tmp_path):
+    import rdocx
+    from pathlib import Path
+
+    if os.environ.get("RDOCX_FX292_SHARED_INPUT"):
+        source_path = Path(os.environ["RDOCX_FX292_SHARED_INPUT"])
+        source = source_path.read_bytes()
+    else:
+        seed = rdocx.Document()
+        seed.add_paragraph("Keep the bearing positions here.")
+        seed.add_paragraph("The bearing at pier 2 moved about 12 mm.")
+        root = seed.add_comment_on_text("about 12 mm", author="R", text="Which reference?")
+        assert seed.reply_to(root, author="A", text="The 2019 survey marks.") == 1
+        source = seed.to_bytes()
+    document = rdocx.Document.from_bytes(source)
+    assert [(c.id, c.parent_id, c.anchor_text) for c in document.comments] == [(0, None, "about 12 mm"), (1, 0, "about 12 mm")]
+    with zipfile.ZipFile(io.BytesIO(source)) as archive:
+        original_definitions = {name: archive.read(name) for name in archive.namelist() if "comments" in name.lower()}
+    before = document.to_bytes()
+    held = document.paragraphs[1]
+    for bad in [999, 1]:
+        with pytest.raises(rdocx.RdocxError):
+            document.move_comment_to_text(bad, "bearing positions")
+        assert document.to_bytes() == before
+        assert held.text == "The bearing at pier 2 moved about 12 mm."
+    document.move_comment_to_text(0, "bearing positions")
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    assert document.comments[0].anchor_text == "bearing positions"
+    assert document.comments[1].anchor_text == "bearing positions", "shared-input reply must follow root"
+    output = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(output)) as archive:
+        assert {name: archive.read(name) for name in original_definitions} == original_definitions
+    if os.environ.get("RDOCX_FX292_PYTHON_OUTPUT"):
+        Path(os.environ["RDOCX_FX292_PYTHON_OUTPUT"]).write_bytes(output)
+    reopened = rdocx.Document.from_bytes(output)
+    assert [(c.id, c.parent_id, c.anchor_text) for c in reopened.comments] == [(0, None, "bearing positions"), (1, 0, "bearing positions")]
+    reopened.remove_content(reopened.find_content_index(reopened.paragraphs[1]))
+    assert [c.id for c in reopened.comments] == [0, 1]
+    assert document.reply_to(1, author="Cy", text="post-move reply") == 2
+    assert document.comments[-1].anchor_text == "bearing positions"
+    document.resolve_comment(0)
+    document.remove_comment(0)
+    assert document.comments == ()
+    if os.environ.get("RDOCX_FX292_SHARED_INPUT"):
+        assert source_path.read_bytes() == source
+
+
+@pytest.mark.parametrize("kind", ["body", "table_cell", "header", "footer"])
+def test_fx292_range_destinations_keep_held_publication(kind):
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("SOURCE")
+    document.add_paragraph("BODY TARGET")
+    document.add_table(1, 1).cell(0, 0).text = "CELL TARGET"
+    document.set_header("HEADER TARGET")
+    document.set_footer("FOOTER TARGET")
+    root = document.add_comment_on_text("SOURCE", author="Ada", initials="A", text="root")
+    assert document.reply_to(root, author="Ben", text="reply") == 1
+    expected = {"body": "BODY TARGET", "table_cell": "CELL TARGET",
+        "header": "HEADER TARGET", "footer": "FOOTER TARGET"}[kind]
+    item = next(item for item in document.story_items
+        if item.story.kind == kind and item.kind == "paragraph" and item.text == expected)
+    bounds = rdocx.StoryRunRange(
+        start=rdocx.StoryRunPosition(item=item, run_index=0),
+        end=rdocx.StoryRunPosition(item=item, run_index=1))
+    metadata = document.comments
+    held = document.paragraphs[0]
+    document.move_comment(root, bounds)
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    assert document.comments == metadata
+    assert [(comment.id, comment.parent_id, comment.anchor_text) for comment in document.comments] == [
+        (0, None, expected), (1, 0, expected)]
+    assert document.comments[0].anchor.start.item.story.kind == kind
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert reopened.comments == metadata
+    assert [comment.anchor_text for comment in reopened.comments] == [expected, expected]
+    assert reopened.paragraphs[0].text == "SOURCE"
+    reopened.remove_content(reopened.find_content_index(reopened.paragraphs[0]))
+    assert [comment.id for comment in reopened.comments] == [0, 1]
+
+
+@pytest.mark.parametrize("shape", [0, 1, 2, 3])
+def test_fx292_imported_descendant_shapes_keep_graph_and_destination(shape):
+    import rdocx
+    import xml.etree.ElementTree as ET
+
+    seed = rdocx.Document()
+    seed.add_paragraph("ROOT")
+    root_id = seed.add_comment_on_text("ROOT", author="Ada", initials="A",
+        text="root", date="2026-11-09T00:00:00Z")
+    assert seed.reply_to(root_id, author="Ben", initials="", text="one\ntwo") == 1
+    original = seed.to_bytes()
+    start = '<w:commentRangeStart w:id="1"/>' if shape >= 2 else ''
+    end = '<w:commentRangeEnd w:id="1"/>' if shape >= 2 else ''
+    reference = '<w:r><w:rPr><w:b/></w:rPr><w:commentReference w:id="1"/></w:r>' if shape in [1, 3] else ''
+    body = (f'<w:p>{start}<w:r><w:t>CHILD</w:t></w:r>{end}{reference}</w:p>'
+        '<w:p><w:commentRangeStart w:id="0"/><w:r><w:t>ROOT</w:t></w:r>'
+        '<w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p>'
+        '<w:p><w:r><w:t>DEST</w:t></w:r></w:p>')
+    with zipfile.ZipFile(io.BytesIO(original)) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    xml = members['word/document.xml'].decode()
+    first = xml.index('<w:body>') + len('<w:body>')
+    last = xml.index('</w:body>')
+    section_start = xml.find('<w:sectPr', first, last)
+    section = xml[section_start:last] if section_start >= 0 else ''
+    members['word/document.xml'] = (xml[:first] + body + section + xml[last:]).encode()
+    imported = io.BytesIO()
+    with zipfile.ZipFile(imported, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    document = rdocx.Document.from_bytes(imported.getvalue())
+    expected_count = [(0, 0, 0), (0, 0, 1), (1, 1, 0), (1, 1, 1)][shape]
+    word = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    def counts(data):
+        root = ET.fromstring(data)
+        return tuple(sum(node.get(word+'id') == '1' for node in root.iter(word+name))
+            for name in ['commentRangeStart', 'commentRangeEnd', 'commentReference'])
+    assert counts(members['word/document.xml']) == expected_count
+    assert document.comments[1].parent_id == root_id
+    if shape >= 2:
+        assert document.comments[1].anchor_text == "CHILD"
+    metadata = document.comments
+    held = document.paragraphs[0]
+    document.move_comment_to_text(root_id, "DEST")
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    assert document.comments == metadata
+    assert document.comments[0].anchor_text == "DEST"
+    assert document.comments[1].anchor_text == ("DEST" if shape >= 2 else "" if shape == 1 else None)
+    output = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(output)) as archive:
+        assert counts(archive.read('word/document.xml')) == expected_count
+        for name, data in members.items():
+            if 'comments' in name.lower():
+                assert archive.read(name) == data
+    reopened = rdocx.Document.from_bytes(output)
+    assert reopened.comments == metadata
+    assert reopened.comments[1].parent_id == root_id
+    assert reopened.comments[1].anchor_text == document.comments[1].anchor_text
+    assert reopened.paragraphs[0].text == "CHILD"
+    reopened.remove_content(reopened.find_content_index(reopened.paragraphs[0]))
+    assert [comment.id for comment in reopened.comments] == [0, 1]
+
+
+@pytest.mark.parametrize("prefix", [
+    '<w:sym w:font="Wingdings" w:char="F0B7"/>',
+    '<w:noBreakHyphen/>',
+    '<w:commentReference w:id="2"/>',
+    '',
+])
+def test_fx292_physical_terminal_prefix_and_coherent_noop(prefix):
+    import rdocx
+    import xml.etree.ElementTree as ET
+
+    seed = rdocx.Document()
+    seed.add_paragraph("SOURCE")
+    root = seed.add_comment_on_text("SOURCE", author="R", text="root")
+    assert seed.reply_to(root, author="A", text="reply") == 1
+    unrelated = 'commentReference' in prefix
+    if unrelated:
+        assert seed.add_comment_on_text("SOURCE", author="Other", text="unrelated") == 2
+    original = seed.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(original)) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    xml = members['word/document.xml'].decode()
+    first = xml.index('<w:body>') + len('<w:body>')
+    last = xml.index('</w:body>')
+    section_at = xml.find('<w:sectPr', first, last)
+    section = xml[section_at:last] if section_at >= 0 else ''
+    extra_start = '<w:commentRangeStart w:id="2"/>' if unrelated else ''
+    extra_end = '<w:commentRangeEnd w:id="2"/>' if unrelated else ''
+    body = ('<w:p><w:commentRangeStart w:id="0"/><w:commentRangeStart w:id="1"/>'
+        + extra_start + '<w:r><w:t>SOURCE</w:t></w:r>'
+        '<w:commentRangeEnd w:id="0"/><w:commentRangeEnd w:id="1"/>'
+        + extra_end + '<w:r>' + prefix
+        + '<w:commentReference w:id="0"/><w:commentReference w:id="1"/></w:r></w:p>')
+    members['word/document.xml'] = (xml[:first] + body + section + xml[last:]).encode()
+    imported = io.BytesIO()
+    with zipfile.ZipFile(imported, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    document = rdocx.Document.from_bytes(imported.getvalue())
+    count = 3 if unrelated else 2
+    assert [(c.id, c.parent_id, c.anchor_text) for c in document.comments] == [
+        (0, None, 'SOURCE'), (1, 0, 'SOURCE')] + ([(2, None, 'SOURCE')] if unrelated else [])
+    target = document.comments[0].anchor
+    assert (target.start.run_index, target.end.run_index) == (0, 1)
+    before = document.to_bytes()
+    held_paragraph = document.paragraphs[0]
+    held_run = held_paragraph.runs[0]
+    document.move_comment(0, target)
+    output = document.to_bytes()
+    # The binding retains Conservative publication even for a Native no-op.
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held_paragraph.text
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held_run.text
+    if not prefix:
+        assert output == before
+    assert document.paragraphs[0].text.startswith('SOURCE')
+    word = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    with zipfile.ZipFile(io.BytesIO(output)) as archive:
+        root_xml = ET.fromstring(archive.read('word/document.xml'))
+        for name, data in members.items():
+            if name != 'word/document.xml':
+                assert archive.read(name) == data
+    order = [(node.tag.removeprefix(word), node.get(word+'id')) for node in root_xml.iter()
+        if node.tag in [word+'sym', word+'noBreakHyphen', word+'commentReference']]
+    suffix = [('commentReference', '2')] if unrelated else [
+        ('sym' if 'w:sym' in prefix else 'noBreakHyphen', None)] if prefix else []
+    assert order == [('commentReference', '0'), ('commentReference', '1')] + suffix
+    reopened = rdocx.Document.from_bytes(output)
+    assert len(reopened.comments) == count
+    assert [c.anchor_text for c in reopened.comments] == ['SOURCE'] * count
+    assert reopened.comments[1].parent_id == 0
 
 
 def test_scoped_replacement_count_guards_are_atomic():

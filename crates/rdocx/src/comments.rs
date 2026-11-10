@@ -861,35 +861,138 @@ impl Document {
         Ok(true)
     }
 
-    /// Move a checked pair to a new range in one story owner.
-    /// Move one existing root comment without changing its thread identity.
-    /// Unknown IDs, replies, incomplete anchors and unsupported destinations
-    /// are refused without publishing any change.
+    /// Move a complete existing root thread to one checked story range.
+    /// Unknown IDs, replies and unsupported sources or destinations refuse
+    /// without publishing a partial move.
     pub fn move_comment(&mut self, id: i32, range: StoryRunRange) -> Result<()> {
         let selected = self.checked_movable_comment(id)?;
-        if self.comment_anchor(id)?.as_ref() == Some(&range) {
+        self.move_comment_thread_to_range(id, &selected, &range, true)
+    }
+
+    fn move_comment_thread_to_range(
+        &mut self,
+        id: i32,
+        selected: &StoryRangeRef,
+        range: &StoryRunRange,
+        allow_noop: bool,
+    ) -> Result<()> {
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package()?;
+        let thread = candidate.prepare_comment_thread_move(id, selected)?;
+        if allow_noop && thread.coherent(id, range)? {
             self.story_range_paragraph_snapshot(&range.start.location)?;
             if range.end.location != range.start.location {
                 self.story_range_paragraph_snapshot(&range.end.location)?;
             }
             return Ok(());
         }
-        self.move_story_range(&selected, range)
+        let expected = candidate.move_comment_story_range(&thread.source, range, id)?;
+        thread.validate(&mut candidate, id, &expected)?;
+        let reopened = candidate.prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
     }
 
-    /// Move an existing root comment onto a literal main-story occurrence.
+    fn prepare_comment_thread_move(
+        &self,
+        id: i32,
+        selected: &StoryRangeRef,
+    ) -> Result<CommentThreadMove> {
+        let read = CommentAnchorRead::from_prepared(self, Some(id))?;
+        let ids = read.ownership.descendants(id);
+        // Root first preserves its existing projection errors. Every selected
+        // descendant is then checked against this same immutable prepared read.
+        read.project(id)?;
+        for &member in read
+            .ownership
+            .parents
+            .keys()
+            .filter(|member| **member != id && ids.contains(member))
+        {
+            if let (Some(range), _) = read.project(member)?
+                && range.start.location.story() != range.end.location.story()
+            {
+                return Err(Error::Other(format!(
+                    "comment {member} range runs across story owners and cannot be moved"
+                )));
+            }
+        }
+        let definitions = read
+            .ownership
+            .entries
+            .keys()
+            .map(|part| {
+                self.package
+                    .get_part(part)
+                    .map(|bytes| (part.clone(), bytes.to_vec()))
+                    .ok_or_else(|| Error::Other("comment definitions part disappeared".into()))
+            })
+            .collect::<Result<BTreeMap<_, _>>>()?;
+        let mut source_order = read
+            .paragraphs
+            .iter()
+            .map(|paragraph| (paragraph.4.0, paragraph.0.story().part_name().to_owned()))
+            .collect::<BTreeMap<_, _>>()
+            .into_values()
+            .collect::<Vec<_>>();
+        let mut seen = HashSet::new();
+        source_order.retain(|part| seen.insert(part.clone()));
+        let mut axes = Vec::new();
+        // Scan every actual accepted run, including marker-negative paragraphs.
+        // This also retains typed namespace/reference mismatch refusals.
+        for (location, paragraph, _, _, _, offset) in &read.paragraphs {
+            #[cfg(test)]
+            crate::document::a9_lookup_candidate("move_comment_story_range.candidate.2");
+            for (index, path) in paragraph.accepted_run_paths().iter().enumerate() {
+                #[cfg(test)]
+                crate::document::a9_lookup_candidate("move_comment_story_range.reference_run");
+                let run = paragraph.accepted_run(path).ok_or_else(|| {
+                    Error::Other("comment reference accepted run path is invalid".into())
+                })?;
+                for content in &run.content {
+                    #[cfg(test)]
+                    crate::document::a9_lookup_candidate("move_comment_story_range.candidate.3");
+                    let RunContent::CommentReference { id, .. } = content else {
+                        continue;
+                    };
+                    if !ids.contains(id) {
+                        continue;
+                    }
+                    axes.push(crate::document::CommentMoveAxis {
+                        id: *id,
+                        part: location.story().part_name().to_owned(),
+                        paragraph: *offset,
+                        index,
+                    });
+                }
+            }
+        }
+        let source = self.prepare_comment_move_source(
+            selected,
+            &ids,
+            &read.ownership.markers,
+            &source_order,
+            &axes,
+        )?;
+        Ok(CommentThreadMove {
+            read,
+            ids,
+            source,
+            definitions,
+        })
+    }
+
+    /// Move an existing root thread onto a literal main-story occurrence.
     /// Search and run splitting follow [`Self::add_comment_on_text`].
     pub fn move_comment_to_text(&mut self, id: i32, anchor: &str, occurrence: usize) -> Result<()> {
         let selected = self.checked_movable_comment(id)?;
         let mut candidate = self.clone_for_staging();
-        // The move reads the main part as its source authority, which an
-        // in-place edit such as `add_comment` leaves behind the typed body.
         candidate.flush_to_package()?;
-        let reference = candidate.remove_comment_source_for_move(&selected)?;
+        let thread = candidate.prepare_comment_thread_move(id, &selected)?;
+        candidate.remove_comment_source_for_move(&thread.source, id)?;
         candidate.anchor_existing_comment_on_text(id, anchor, occurrence)?;
-        candidate.restore_comment_reference_run(id, reference)?;
-        candidate.flush_to_package()?;
-        candidate.comment_ownership_at(&candidate.doc_part_name)?;
+        candidate.restore_comment_reference_run(id, &thread.source)?;
+        thread.validate(&mut candidate, id, anchor)?;
         let reopened = candidate.prepare_and_reopen_staged()?;
         self.commit_staged_mutation(reopened);
         Ok(())
@@ -958,16 +1061,7 @@ impl Document {
             if &checked != selected {
                 return Err(Error::Other("selected comment range is stale".into()));
             }
-            let mut candidate = self.clone_for_staging();
-            // As in `move_comment_to_text`, bring the main part up to date.
-            candidate.flush_to_package()?;
-            candidate.move_comment_story_range(selected, &range, *id)?;
-            candidate.flush_to_package()?;
-            candidate.comment_ownership_at(&candidate.doc_part_name)?;
-            candidate.checked_movable_comment(*id)?;
-            let reopened = candidate.prepare_and_reopen_staged()?;
-            self.commit_staged_mutation(reopened);
-            return Ok(());
+            return self.move_comment_thread_to_range(*id, selected, &range, false);
         }
         if !self.story_ranges()?.contains(selected) {
             return Err(Error::Other("selected story range is stale".to_owned()));
@@ -3066,6 +3160,123 @@ impl CommentOwnership {
     }
 }
 
+struct CommentThreadMove {
+    read: CommentAnchorRead,
+    ids: HashSet<i32>,
+    source: crate::document::CommentMoveSource,
+    definitions: BTreeMap<String, Vec<u8>>,
+}
+
+impl CommentThreadMove {
+    fn normalized_position(&self, position: &StoryRunPosition) -> Result<(ContentLocation, usize)> {
+        let paragraph = self
+            .read
+            .paragraphs
+            .iter()
+            .find(|paragraph| paragraph.0 == position.location)
+            .ok_or_else(|| {
+                Error::Other("comment move position has no prepared paragraph".into())
+            })?;
+        let removed = self
+            .source
+            .runs
+            .iter()
+            .filter(|run| {
+                run.removed
+                    && run.part == position.location.story().part_name()
+                    && run.paragraph == paragraph.5
+                    && run.index < position.run_index
+            })
+            .map(|run| run.index)
+            .collect::<HashSet<_>>()
+            .len();
+        Ok((
+            position.location.clone(),
+            position
+                .run_index
+                .checked_sub(removed)
+                .ok_or_else(|| Error::Other("comment move run boundary underflow".into()))?,
+        ))
+    }
+
+    fn coherent(&self, id: i32, target: &StoryRunRange) -> Result<bool> {
+        let (root, text) = self.read.project(id)?;
+        if root.as_ref() != Some(target) {
+            return Ok(false);
+        }
+        let first = self.normalized_position(&target.start)?;
+        let last = self.normalized_position(&target.end)?;
+        for &member in self
+            .read
+            .ownership
+            .parents
+            .keys()
+            .filter(|member| self.ids.contains(member))
+        {
+            let (range, shown) = self.read.project(member)?;
+            if let Some(range) = range
+                && (shown != text
+                    || self.normalized_position(&range.start)? != first
+                    || self.normalized_position(&range.end)? != last)
+            {
+                return Ok(false);
+            }
+            for run in self.source.runs.iter().filter(|run| run.id == member) {
+                if !run.boundary {
+                    return Ok(false);
+                }
+                let paragraph = self
+                    .read
+                    .paragraphs
+                    .iter()
+                    .find(|paragraph| {
+                        paragraph.0.story().part_name() == run.part && paragraph.5 == run.paragraph
+                    })
+                    .ok_or_else(|| {
+                        Error::Other("comment reference has no prepared paragraph".into())
+                    })?;
+                let position = StoryRunPosition {
+                    location: paragraph.0.clone(),
+                    run_index: run.index,
+                };
+                if self.normalized_position(&position)? != last {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    fn validate(self, candidate: &mut Document, id: i32, expected: &str) -> Result<()> {
+        candidate.flush_to_package()?;
+        for (part, bytes) in &self.definitions {
+            if candidate.package.get_part(part) != Some(bytes.as_slice()) {
+                return Err(Error::Other(
+                    "comment move changed thread definitions or companions".into(),
+                ));
+            }
+        }
+        let selected = candidate.checked_movable_comment(id)?;
+        let actual = candidate.prepare_comment_thread_move(id, &selected)?;
+        if actual.read.ownership.parents != self.read.ownership.parents
+            || actual.read.counts != self.read.counts
+        {
+            return Err(Error::Other(
+                "comment move changed thread ownership or marker cardinality".into(),
+            ));
+        }
+        let (range, text) = actual.read.project(id)?;
+        let range =
+            range.ok_or_else(|| Error::Other("comment move lost the selected range".into()))?;
+        if text.as_deref() != Some(expected) || !actual.coherent(id, &range)? {
+            return Err(Error::Other(
+                "comment move did not place the complete thread at its destination".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 // One actual prepared-source read shared by anchor projection and reply checks.
 #[allow(clippy::type_complexity)] // Preserve the existing physical paragraph read tuple.
 struct CommentAnchorRead {
@@ -4851,6 +5062,988 @@ mod tests {
             .collect()
     }
 
+    fn fx292_definition_bytes(document: &mut Document) -> BTreeMap<String, Vec<u8>> {
+        document.flush_to_package().unwrap();
+        document
+            .package
+            .parts
+            .keys()
+            .filter(|name| name.to_ascii_lowercase().contains("comments"))
+            .map(|name| {
+                (
+                    name.clone(),
+                    document.package.get_part(name).unwrap().to_vec(),
+                )
+            })
+            .collect()
+    }
+
+    fn fx292_reporter_seed() -> Document {
+        let mut document = Document::new();
+        document.add_paragraph("Keep the bearing positions here.");
+        document.add_paragraph("The bearing at pier 2 moved about 12 mm.");
+        let root = document
+            .add_comment_on_text("about 12 mm", 0, "R", None, "Which reference?", None)
+            .unwrap();
+        let reply = document
+            .reply_to(root, "A", "The 2019 survey marks.")
+            .unwrap();
+        assert_eq!((root, reply), (0, 1));
+        document
+    }
+
+    #[test]
+    fn fx292_issue446_thread_move_then_delete_old_source() {
+        // Exact reporter operation order, without a byte-open substitute.
+        let mut document = fx292_reporter_seed();
+        document
+            .move_comment_to_text(0, "bearing positions", 0)
+            .unwrap();
+        let anchors = [0, 1].map(|id| (id, document.comment_anchor_text(id).unwrap()));
+        assert_eq!(anchors[0].1.as_deref(), Some("bearing positions"));
+        eprintln!("F292 reporter root move succeeds, anchors={anchors:?}");
+        assert!(document.remove_content(1));
+        let ids = document
+            .comments()
+            .iter()
+            .map(|comment| comment.id())
+            .collect::<Vec<_>>();
+        eprintln!("F292 reporter source deletion succeeds, remaining={ids:?}");
+        assert_eq!(
+            ids,
+            vec![0, 1],
+            "removing old source must preserve the complete moved thread"
+        );
+        for id in [0, 1] {
+            assert_eq!(
+                document.comment_anchor_text(id).unwrap().as_deref(),
+                Some("bearing positions")
+            );
+        }
+        assert_eq!(document.comments()[1].parent_id(), Some(0));
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(reopened.comments().len(), 2);
+        assert_eq!(
+            reopened.comment_anchor_text(1).unwrap().as_deref(),
+            Some("bearing positions")
+        );
+    }
+
+    fn fx292_import_body(
+        mut seed: Document,
+        body: &str,
+        sparse: bool,
+        root_declarations: &str,
+    ) -> Document {
+        seed.flush_to_package().unwrap();
+        let name = seed.doc_part_name.clone();
+        let xml = String::from_utf8(seed.package.get_part(&name).unwrap().to_vec()).unwrap();
+        let start = xml.find("<w:body>").unwrap() + "<w:body>".len();
+        let end = xml.rfind("</w:body>").unwrap();
+        let section = xml[start..end]
+            .find("<w:sectPr")
+            .map(|at| &xml[start + at..end])
+            .unwrap_or("");
+        let source = format!("{}{body}{section}{}", &xml[..start], &xml[end..]);
+        let source = if root_declarations.is_empty() {
+            source
+        } else {
+            assert_eq!(source.matches("<w:document ").count(), 1);
+            source.replacen(
+                "<w:document ",
+                &format!("<w:document {root_declarations} "),
+                1,
+            )
+        };
+        seed.package.set_part(&name, source.into_bytes());
+        if sparse {
+            let names = seed
+                .package
+                .parts
+                .keys()
+                .filter(|name| {
+                    **name == seed.doc_part_name || name.to_ascii_lowercase().contains("comments")
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            for name in names {
+                let mut xml =
+                    String::from_utf8(seed.package.get_part(&name).unwrap().to_vec()).unwrap();
+                for (old, new) in [(0, 10), (1, 40), (2, 70), (3, 90)] {
+                    xml = xml.replace(&format!("w:id=\"{old}\""), &format!("w:id=\"{new}\""));
+                }
+                seed.package.set_part(&name, xml.into_bytes());
+            }
+        }
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        seed.package.write_to(&mut bytes).unwrap();
+        Document::from_bytes(&bytes.into_inner()).unwrap()
+    }
+
+    fn fx292_imported_shape(shape: usize) -> Document {
+        let mut seed = Document::new();
+        seed.add_paragraph("ROOT");
+        let root = seed
+            .add_comment_on_text(
+                "ROOT",
+                0,
+                "Ada",
+                Some("A"),
+                "root",
+                Some("2026-11-09T00:00:00Z"),
+            )
+            .unwrap();
+        assert_eq!(
+            seed.reply_to_with_initials(root, "Ben", Some(""), "reply", None)
+                .unwrap(),
+            1
+        );
+        let start = if shape >= 2 {
+            "<w:commentRangeStart w:id=\"1\"/>"
+        } else {
+            ""
+        };
+        let end = if shape >= 2 {
+            "<w:commentRangeEnd w:id=\"1\"/>"
+        } else {
+            ""
+        };
+        let reference = if shape == 1 || shape == 3 {
+            "<w:r><w:rPr><w:b/></w:rPr><w:commentReference w:id=\"1\"/></w:r>"
+        } else {
+            ""
+        };
+        let body = format!(
+            "<w:p>{start}<w:r><w:t>CHILD</w:t></w:r>{end}{reference}</w:p><w:p><w:commentRangeStart w:id=\"0\"/><w:r><w:t>ROOT</w:t></w:r><w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r></w:p><w:p><w:r><w:t>DEST</w:t></w:r></w:p>"
+        );
+        fx292_import_body(seed, &body, false, "")
+    }
+
+    fn fx292_check_imported_shape(shape: usize) {
+        let mut document = fx292_imported_shape(shape);
+        let original = fx292_definition_bytes(&mut document);
+        assert_eq!(
+            document.comment_anchor_text(0).unwrap().as_deref(),
+            Some("ROOT")
+        );
+        let expected_count = [[0, 0, 0], [0, 0, 1], [1, 1, 0], [1, 1, 1]][shape];
+        let owned = document
+            .comment_ownership_at(&document.doc_part_name)
+            .unwrap();
+        assert_eq!(
+            CommentOwnership::marker_counts(&owned.markers)
+                .get(&1)
+                .copied()
+                .unwrap_or_default(),
+            expected_count
+        );
+        assert_eq!(document.comments()[1].parent_id(), Some(0));
+        if shape >= 2 {
+            assert_eq!(
+                document.comment_anchor_text(1).unwrap().as_deref(),
+                Some("CHILD")
+            );
+        }
+        let before = issue434_reply_markers(&mut document, "/word/document.xml");
+        let starts = before.iter().copied().filter(|(family, _)| *family == 0);
+        let terminal = before.iter().copied().filter(|(family, _)| *family != 0);
+        let expected_events = starts.chain(terminal).collect::<Vec<_>>();
+        eprintln!("F292 imported shape{shape} accepted, counts={expected_count:?}");
+        document.move_comment_to_text(0, "DEST", 0).unwrap();
+        assert_eq!(
+            document.comment_anchor_text(0).unwrap().as_deref(),
+            Some("DEST")
+        );
+        assert_eq!(fx292_definition_bytes(&mut document), original);
+        let main = String::from_utf8(
+            document
+                .package
+                .get_part("/word/document.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        if shape >= 2 {
+            assert_eq!(
+                document.comment_anchor_text(1).unwrap().as_deref(),
+                Some("DEST"),
+                "independently ranged child wholly before root must use exact destination"
+            );
+        } else {
+            assert!(document.comment_anchor(1).unwrap().is_none());
+            if shape == 1 {
+                let dest = main.find("DEST").unwrap();
+                let reference = comment_source_markers(main.as_bytes())
+                    .unwrap()
+                    .into_iter()
+                    .find(|marker| marker.id == 1 && marker.family == 2)
+                    .unwrap();
+                assert!(
+                    reference.span.start > dest,
+                    "reference-only child must transport its existing reference to destination"
+                );
+            }
+        }
+        let owned = document
+            .comment_ownership_at(&document.doc_part_name)
+            .unwrap();
+        assert_eq!(
+            CommentOwnership::marker_counts(&owned.markers)
+                .get(&1)
+                .copied()
+                .unwrap_or_default(),
+            expected_count
+        );
+        assert_eq!(
+            issue434_reply_markers(&mut document, "/word/document.xml"),
+            expected_events
+        );
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(reopened.comments().len(), 2);
+        if shape >= 2 {
+            assert_eq!(
+                reopened.comment_anchor_text(1).unwrap().as_deref(),
+                Some("DEST")
+            );
+        }
+    }
+
+    #[test]
+    fn fx292_markerless_child_stays_markerless() {
+        fx292_check_imported_shape(0);
+    }
+    #[test]
+    fn fx292_reference_only_child_moves_without_invented_range() {
+        fx292_check_imported_shape(1);
+    }
+    #[test]
+    fn fx292_pair_only_child_before_root_moves_without_invented_reference() {
+        fx292_check_imported_shape(2);
+    }
+    #[test]
+    fn fx292_full_child_wholly_before_root_keeps_boundary_group_order() {
+        fx292_check_imported_shape(3);
+    }
+
+    #[test]
+    fn fx292_direct_story_move_selects_transitive_sparse_graph_only() {
+        let mut seed = Document::new();
+        seed.add_paragraph("SOURCE");
+        seed.add_paragraph("TARGET");
+        let root = seed
+            .add_comment_on_text("SOURCE", 0, "Ada", Some("A"), "root", None)
+            .unwrap();
+        let child = seed.reply_to(root, "Ben", "child").unwrap();
+        seed.reply_to(child, "Cy", "grandchild").unwrap();
+        seed.add_comment_on_text("SOURCE", 0, "Other", None, "unrelated", None)
+            .unwrap();
+        seed.flush_to_package().unwrap();
+        let main = String::from_utf8(
+            seed.package
+                .get_part("/word/document.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        let body = main
+            .split("<w:body>")
+            .nth(1)
+            .unwrap()
+            .split("<w:sectPr")
+            .next()
+            .unwrap()
+            .split("</w:body>")
+            .next()
+            .unwrap()
+            .to_owned();
+        let mut document = fx292_import_body(seed, &body, true, "");
+        let metadata = fx292_definition_bytes(&mut document);
+        for id in [10, 40, 70, 90] {
+            assert_eq!(
+                document.comment_anchor_text(id).unwrap().as_deref(),
+                Some("SOURCE")
+            );
+        }
+        assert_eq!(
+            document
+                .comments()
+                .iter()
+                .find(|c| c.id() == 70)
+                .unwrap()
+                .parent_id(),
+            Some(40)
+        );
+        let events = issue434_reply_markers(&mut document, "/word/document.xml")
+            .into_iter()
+            .filter(|(_, id)| [10, 40, 70].contains(id))
+            .collect::<Vec<_>>();
+        let expected = events
+            .iter()
+            .copied()
+            .filter(|(f, _)| *f == 0)
+            .chain(events.iter().copied().filter(|(f, _)| *f != 0))
+            .collect::<Vec<_>>();
+        let selected = document.checked_movable_comment(10).unwrap();
+        let location = document.paragraph_story_location(1).unwrap().unwrap();
+        let target = StoryRunRange {
+            start: StoryRunPosition {
+                location: location.clone(),
+                run_index: 0,
+            },
+            end: StoryRunPosition {
+                location,
+                run_index: 1,
+            },
+        };
+        document.move_story_range(&selected, target).unwrap();
+        assert_eq!(
+            document.comment_anchor_text(10).unwrap().as_deref(),
+            Some("TARGET")
+        );
+        assert_eq!(fx292_definition_bytes(&mut document), metadata);
+        eprintln!("F292 direct story move root succeeds, full sparse parent graph retained");
+        for id in [40, 70] {
+            assert_eq!(
+                document.comment_anchor_text(id).unwrap().as_deref(),
+                Some("TARGET"),
+                "transitive sparse descendant {id} must move"
+            );
+        }
+        assert_eq!(
+            document.comment_anchor_text(90).unwrap().as_deref(),
+            Some("SOURCE")
+        );
+        let actual = issue434_reply_markers(&mut document, "/word/document.xml")
+            .into_iter()
+            .filter(|(_, id)| [10, 40, 70].contains(id))
+            .collect::<Vec<_>>();
+        assert_eq!(actual, expected);
+        assert!(
+            document.story_ranges().is_err(),
+            "generic crossing pairing remains strict"
+        );
+    }
+
+    #[test]
+    fn fx292_root_equal_destination_does_not_skip_incoherent_child() {
+        let mut document = fx292_imported_shape(3);
+        let root = document.comment_anchor(0).unwrap().unwrap();
+        let metadata = fx292_definition_bytes(&mut document);
+        document.move_comment(0, root).unwrap();
+        assert_eq!(
+            document.comment_anchor_text(0).unwrap().as_deref(),
+            Some("ROOT")
+        );
+        assert_eq!(
+            document.comment_anchor_text(1).unwrap().as_deref(),
+            Some("ROOT"),
+            "root equality cannot leave imported child on different old text"
+        );
+        assert_eq!(fx292_definition_bytes(&mut document), metadata);
+        let coherent = document.comment_anchor(0).unwrap().unwrap();
+        let before = document.to_bytes().unwrap();
+        document.move_comment(0, coherent).unwrap();
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+
+    #[test]
+    fn fx292_physical_prefixes_prevent_false_coherent_noop() {
+        for prefix in [
+            r#"<w:sym w:font="Wingdings" w:char="F0B7"/>"#,
+            r#"<w:noBreakHyphen/>"#,
+            r#"<w:commentReference w:id="2"/>"#,
+        ] {
+            let mut seed = fx292_destination_seed();
+            let unrelated = prefix.contains("commentReference");
+            let (start, end) = if unrelated {
+                assert_eq!(
+                    seed.add_comment_on_text("SOURCE", 0, "Other", None, "unrelated", None)
+                        .unwrap(),
+                    2
+                );
+                (
+                    r#"<w:commentRangeStart w:id="2"/>"#,
+                    r#"<w:commentRangeEnd w:id="2"/>"#,
+                )
+            } else {
+                ("", "")
+            };
+            let body = format!(
+                r#"<w:p><w:commentRangeStart w:id="0"/><w:commentRangeStart w:id="1"/>{start}<w:r><w:t>SOURCE</w:t></w:r><w:commentRangeEnd w:id="0"/><w:commentRangeEnd w:id="1"/>{end}<w:r>{prefix}<w:commentReference w:id="0"/><w:commentReference w:id="1"/></w:r></w:p>"#
+            );
+            let mut document = fx292_import_body(seed, &body, false, "");
+            for id in 0..if unrelated { 3 } else { 2 } {
+                assert_eq!(
+                    document.comment_anchor_text(id).unwrap().as_deref(),
+                    Some("SOURCE")
+                );
+            }
+            let target = document.comment_anchor(0).unwrap().unwrap();
+            assert_eq!((target.start.run_index, target.end.run_index), (0, 1));
+            let definitions = fx292_definition_bytes(&mut document);
+            let before = String::from_utf8(
+                document
+                    .package
+                    .get_part(&document.doc_part_name)
+                    .unwrap()
+                    .to_vec(),
+            )
+            .unwrap();
+            assert!(
+                before.find(prefix).unwrap()
+                    < before.find(r#"<w:commentReference w:id="0""#).unwrap()
+            );
+            eprintln!("F292 physical-prefix prelude admitted: {prefix}");
+            document.move_comment(0, target).unwrap();
+            let after = String::from_utf8(
+                document
+                    .package
+                    .get_part(&document.doc_part_name)
+                    .unwrap()
+                    .to_vec(),
+            )
+            .unwrap();
+            let root = after.find(r#"<w:commentReference w:id="0""#).unwrap();
+            let child = after.find(r#"<w:commentReference w:id="1""#).unwrap();
+            let payload = after.find(prefix).unwrap();
+            assert!(
+                root < child && child < payload,
+                "selected terminal group must precede retained physical prefix {prefix}"
+            );
+            assert_eq!(after.matches(prefix).count(), 1);
+            assert_eq!(fx292_definition_bytes(&mut document), definitions);
+            let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+            for id in 0..if unrelated { 3 } else { 2 } {
+                assert_eq!(
+                    reopened.comment_anchor_text(id).unwrap().as_deref(),
+                    Some("SOURCE")
+                );
+            }
+            assert_eq!(
+                reopened
+                    .comments()
+                    .iter()
+                    .find(|c| c.id() == 1)
+                    .unwrap()
+                    .parent_id(),
+                Some(0)
+            );
+        }
+    }
+
+    #[test]
+    fn fx292_pure_selected_reference_prefix_keeps_coherent_noop() {
+        let body = r#"<w:p><w:commentRangeStart w:id="0"/><w:commentRangeStart w:id="1"/><w:r><w:t>SOURCE</w:t></w:r><w:commentRangeEnd w:id="0"/><w:commentRangeEnd w:id="1"/><w:r><w:rPr><w:b/></w:rPr><w:commentReference w:id="0"/><w:commentReference w:id="1"/></w:r></w:p>"#;
+        let mut document = fx292_import_body(fx292_destination_seed(), body, false, "");
+        let target = document.comment_anchor(0).unwrap().unwrap();
+        assert_eq!(
+            document.comment_anchor_text(1).unwrap().as_deref(),
+            Some("SOURCE")
+        );
+        let before = document.to_bytes().unwrap();
+        document.move_comment(0, target).unwrap();
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+
+    #[test]
+    fn fx292_shared_reference_run_moves_selected_atoms_once() {
+        let mut seed = Document::new();
+        seed.add_paragraph("SOURCE");
+        let root = seed
+            .add_comment_on_text("SOURCE", 0, "Ada", None, "root", None)
+            .unwrap();
+        seed.reply_to(root, "Ben", "reply").unwrap();
+        seed.add_comment_on_text("SOURCE", 0, "Other", None, "unrelated", None)
+            .unwrap();
+        let body = r#"<w:p><w:commentRangeStart w:id="0"/><w:commentRangeStart w:id="1"/><w:commentRangeStart w:id="2"/><w:r><w:t>SOURCE</w:t></w:r><w:commentRangeEnd w:id="0"/><w:commentRangeEnd w:id="1"/><w:commentRangeEnd w:id="2"/><q:r x:flag="retained"><q:rPr><q:b/></q:rPr><q:commentReference q:id="0"/><q:commentReference q:id="1"/><q:commentReference q:id="2"/><q:t xml:space="preserve"> kept </q:t><x:keep x:flag="unchanged"/></q:r></w:p><w:p><w:r><w:t>TARGET</w:t></w:r></w:p>"#;
+        let mut document = fx292_import_body(
+            seed,
+            body,
+            false,
+            r#"xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:producer""#,
+        );
+        let metadata = fx292_definition_bytes(&mut document);
+        for id in [0, 1, 2] {
+            assert_eq!(
+                document.comment_anchor_text(id).unwrap().as_deref(),
+                Some("SOURCE")
+            );
+        }
+        eprintln!("F292 aliased shared reference run accepted before move");
+        document.move_comment_to_text(0, "TARGET", 0).unwrap();
+        assert_eq!(
+            document.comment_anchor_text(0).unwrap().as_deref(),
+            Some("TARGET")
+        );
+        assert_eq!(
+            document.comment_anchor_text(1).unwrap().as_deref(),
+            Some("TARGET"),
+            "selected shared-run child must move exactly once"
+        );
+        assert_eq!(
+            document.comment_anchor_text(2).unwrap().as_deref(),
+            Some("SOURCE")
+        );
+        assert_eq!(fx292_definition_bytes(&mut document), metadata);
+        let main = document.package.get_part("/word/document.xml").unwrap();
+        assert!(String::from_utf8_lossy(main).contains("kept"));
+        assert!(String::from_utf8_lossy(main).contains("urn:producer"));
+        let counts = CommentOwnership::marker_counts(
+            &comment_source_markers(main)
+                .map(|m| BTreeMap::from([("/word/document.xml".to_owned(), m)]))
+                .unwrap(),
+        );
+        for id in [0, 1, 2] {
+            assert_eq!(counts[&id], [1, 1, 1]);
+        }
+    }
+
+    #[test]
+    fn fx292_noop_refuses_unprojectable_selected_child_atomically() {
+        let mut document = fx292_imported_shape(3);
+        document.flush_to_package().unwrap();
+        let main = String::from_utf8(
+            document
+                .package
+                .get_part("/word/document.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        let body = main
+            .split("<w:body>")
+            .nth(1)
+            .unwrap()
+            .split("<w:sectPr")
+            .next()
+            .unwrap()
+            .split("</w:body>")
+            .next()
+            .unwrap();
+        let first_end = body.find("</w:p>").unwrap();
+        let first = &body[..first_end + "</w:p>".len()];
+        let opening = first.find('>').unwrap() + 1;
+        let wrapped = format!(
+            "{}<w:customXml>{}</w:customXml></w:p>",
+            &first[..opening],
+            &first[opening..first.len() - "</w:p>".len()]
+        );
+        let replaced = body.replacen(first, &wrapped, 1);
+        let mut document = fx292_import_body(document, &replaced, false, "");
+        assert!(
+            document.comment_anchor_text(1).is_err(),
+            "fixture child must lack faithful accepted-run projection"
+        );
+        let current = document.comment_anchor(0).unwrap().unwrap();
+        let before = document.to_bytes().unwrap();
+        let result = document.move_comment(0, current);
+        assert!(
+            result.is_err(),
+            "complete no-op closure must reject an unprojectable selected child"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+
+    #[test]
+    fn fx292_shared_input_preserves_thread_metadata_and_source_deletion() {
+        let source = if let Some(path) = std::env::var_os("RDOCX_FX292_SHARED_INPUT") {
+            fs::read(path).unwrap()
+        } else {
+            fx292_reporter_seed().to_bytes().unwrap()
+        };
+        let mut document = Document::from_bytes(&source).unwrap();
+        assert_eq!(
+            document.comment_anchor_text(1).unwrap().as_deref(),
+            Some("about 12 mm")
+        );
+        let metadata = fx292_definition_bytes(&mut document);
+        document
+            .move_comment_to_text(0, "bearing positions", 0)
+            .unwrap();
+        assert_eq!(
+            document.comment_anchor_text(0).unwrap().as_deref(),
+            Some("bearing positions")
+        );
+        assert_eq!(fx292_definition_bytes(&mut document), metadata);
+        assert_eq!(
+            document.comment_anchor_text(1).unwrap().as_deref(),
+            Some("bearing positions"),
+            "same frozen input requires complete selected closure"
+        );
+        let bytes = document.to_bytes().unwrap();
+        if let Some(path) = std::env::var_os("RDOCX_FX292_NATIVE_OUTPUT") {
+            fs::write(path, &bytes).unwrap();
+        }
+        let mut reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(
+            reopened.comment_anchor_text(1).unwrap().as_deref(),
+            Some("bearing positions")
+        );
+        let next = document.reply_to(1, "Cy", "post-move reply").unwrap();
+        assert_eq!(next, 2, "move must not consume comment IDs");
+        assert_eq!(
+            document.comment_anchor_text(next).unwrap().as_deref(),
+            Some("bearing positions")
+        );
+        document.resolve_comment(0, true).unwrap();
+        assert!(document.try_remove_content(1).unwrap());
+        assert_eq!(
+            document
+                .comments()
+                .iter()
+                .map(|c| c.id())
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
+        assert!(document.remove_comment(0).unwrap());
+        assert!(document.comments().is_empty());
+        assert!(reopened.try_remove_content(1).unwrap());
+        assert_eq!(
+            reopened
+                .comments()
+                .iter()
+                .map(|c| c.id())
+                .collect::<Vec<_>>(),
+            vec![0, 1]
+        );
+        assert_eq!(reopened.comments()[1].parent_id(), Some(0));
+    }
+
+    #[test]
+    fn fx292_unicode_second_literal_rebases_both_thread_anchors() {
+        let mut document = Document::new();
+        document.add_paragraph("π TARGET old π TARGET");
+        let root = document
+            .add_comment_on_text("old", 0, "Ada", None, "root", None)
+            .unwrap();
+        let child = document.reply_to(root, "Ben", "reply").unwrap();
+        let original = fx292_definition_bytes(&mut document);
+        assert_eq!(
+            document.comment_anchor_text(child).unwrap().as_deref(),
+            Some("old")
+        );
+        document.move_comment_to_text(root, "π TARGET", 1).unwrap();
+        assert_eq!(
+            document.comment_anchor_text(root).unwrap().as_deref(),
+            Some("π TARGET")
+        );
+        assert_eq!(fx292_definition_bytes(&mut document), original);
+        eprintln!("F292 Unicode occurrence1 root move succeeds");
+        assert_eq!(
+            document.comment_anchor_text(child).unwrap().as_deref(),
+            Some("π TARGET"),
+            "UTF-8 second occurrence must rebase the whole thread"
+        );
+        assert_eq!(
+            document.paragraph(0).unwrap().text(),
+            "π TARGET old π TARGET"
+        );
+    }
+
+    fn fx292_destination_seed() -> Document {
+        let mut document = Document::new();
+        document.add_paragraph("SOURCE");
+        let root = document
+            .add_comment_on_text(
+                "SOURCE",
+                0,
+                "Ada",
+                Some("A"),
+                "root",
+                Some("2026-11-09T00:00:00Z"),
+            )
+            .unwrap();
+        assert_eq!(
+            document
+                .reply_to_with_initials(root, "Ben", Some(""), "one\ntwo", None)
+                .unwrap(),
+            1
+        );
+        document
+    }
+
+    fn fx292_exact_run_range(document: &Document, needle: &str) -> StoryRunRange {
+        let mut found = None;
+        for (location, raw) in document.story_range_paragraphs().unwrap() {
+            let paragraph = CT_P::from_xml_fragment(&raw).unwrap();
+            for (index, path) in paragraph.accepted_run_paths().iter().enumerate() {
+                if paragraph.accepted_run(path).unwrap().text() == needle {
+                    assert!(found.is_none(), "unique target run required");
+                    found = Some(StoryRunRange {
+                        start: StoryRunPosition {
+                            location: location.clone(),
+                            run_index: index,
+                        },
+                        end: StoryRunPosition {
+                            location: location.clone(),
+                            run_index: index + 1,
+                        },
+                    });
+                }
+            }
+        }
+        found.expect("actual supported accepted target run")
+    }
+
+    fn fx292_move_to_unique_target(document: &mut Document, target: StoryRunRange, expected: &str) {
+        let definitions = fx292_definition_bytes(document);
+        document.move_comment(0, target).unwrap();
+        assert_eq!(
+            document.comment_anchor_text(0).unwrap().as_deref(),
+            Some(expected)
+        );
+        assert_eq!(fx292_definition_bytes(document), definitions);
+        assert_eq!(
+            document.comment_anchor_text(1).unwrap().as_deref(),
+            Some(expected),
+            "complete thread must follow this admitted destination"
+        );
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            reopened.comment_anchor_text(1).unwrap().as_deref(),
+            Some(expected)
+        );
+        assert_eq!(reopened.comments()[1].parent_id(), Some(0));
+    }
+
+    #[test]
+    fn fx292_moves_complete_thread_to_table_cell() {
+        let mut document = fx292_destination_seed();
+        document
+            .add_table(1, 1)
+            .row(0)
+            .unwrap()
+            .cell(0)
+            .unwrap()
+            .set_text("CELL TARGET");
+        let target = fx292_exact_run_range(&document, "CELL TARGET");
+        assert_eq!(
+            target.start.location.story().kind(),
+            crate::StoryKind::TableCell
+        );
+        fx292_move_to_unique_target(&mut document, target, "CELL TARGET");
+    }
+
+    #[test]
+    fn fx292_moves_complete_thread_to_header_owner() {
+        let mut document = fx292_destination_seed();
+        document.set_header("HEADER TARGET");
+        let target = fx292_exact_run_range(&document, "HEADER TARGET");
+        assert_eq!(
+            target.start.location.story().kind(),
+            crate::StoryKind::Header
+        );
+        fx292_move_to_unique_target(&mut document, target, "HEADER TARGET");
+        assert!(document.try_remove_content(0).unwrap());
+        assert_eq!(document.comments().len(), 2);
+        assert_eq!(
+            document.comment_anchor_text(1).unwrap().as_deref(),
+            Some("HEADER TARGET")
+        );
+    }
+
+    fn fx292_control_destination(nested: bool) -> Document {
+        let mut seed = fx292_destination_seed();
+        seed.flush_to_package().unwrap();
+        let source =
+            String::from_utf8(seed.package.get_part(&seed.doc_part_name).unwrap().to_vec())
+                .unwrap();
+        let start = source.find("<w:body>").unwrap() + "<w:body>".len();
+        let end = source[start..]
+            .find("<w:sectPr")
+            .map(|at| start + at)
+            .unwrap_or_else(|| source.find("</w:body>").unwrap());
+        let target = if nested {
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="outer"/></w:sdtPr><w:sdtContent><w:r><w:t>prefix</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="inner"/></w:sdtPr><w:sdtContent><w:r><w:t>left</w:t></w:r><w:r><w:t>CONTROL TARGET</w:t></w:r><w:r><w:t>right</w:t></w:r></w:sdtContent></w:sdt><w:r><w:t>suffix</w:t></w:r></w:sdtContent></w:sdt><keep:opaque xmlns:keep="urn:producer" keep:flag="unchanged"/></w:p>"#
+        } else {
+            r#"<w:sdt><w:sdtPr><w:tag w:val="block"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>CONTROL TARGET</w:t></w:r><keep:opaque xmlns:keep="urn:producer" keep:flag="unchanged"/></w:p></w:sdtContent></w:sdt>"#
+        };
+        let body = format!("{}{target}", &source[start..end]);
+        fx292_import_body(seed, &body, false, "")
+    }
+
+    #[test]
+    fn fx292_moves_complete_thread_to_block_control() {
+        let mut document = fx292_control_destination(false);
+        let target = fx292_exact_run_range(&document, "CONTROL TARGET");
+        fx292_move_to_unique_target(&mut document, target, "CONTROL TARGET");
+        let main = String::from_utf8(
+            document
+                .package
+                .get_part(&document.doc_part_name)
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(main.contains(r#"<keep:opaque xmlns:keep="urn:producer" keep:flag="unchanged"/>"#));
+    }
+
+    #[test]
+    fn fx292_moves_complete_thread_inside_nested_inline_control() {
+        let mut document = fx292_control_destination(true);
+        let target = fx292_exact_run_range(&document, "CONTROL TARGET");
+        fx292_move_to_unique_target(&mut document, target, "CONTROL TARGET");
+        let main = String::from_utf8(
+            document
+                .package
+                .get_part(&document.doc_part_name)
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(main.contains(r#"<keep:opaque xmlns:keep="urn:producer" keep:flag="unchanged"/>"#));
+    }
+
+    #[test]
+    fn fx292_moves_complete_thread_to_multiple_paragraphs() {
+        let mut document = fx292_destination_seed();
+        document.add_paragraph("FIRST TARGET");
+        document.add_paragraph("LAST TARGET");
+        let first = fx292_exact_run_range(&document, "FIRST TARGET");
+        let last = fx292_exact_run_range(&document, "LAST TARGET");
+        let target = StoryRunRange {
+            start: first.start,
+            end: last.end,
+        };
+        fx292_move_to_unique_target(&mut document, target, "FIRST TARGET\nLAST TARGET");
+        assert!(document.try_remove_content(0).unwrap());
+        assert_eq!(document.comments().len(), 2);
+    }
+
+    fn fx292_same_paragraph_target(after: bool) {
+        let mut document = Document::new();
+        document.add_paragraph("BEFORE SOURCE AFTER");
+        let root = document
+            .add_comment_on_text("SOURCE", 0, "Ada", None, "root", None)
+            .unwrap();
+        assert_eq!(document.reply_to(root, "Ben", "reply").unwrap(), 1);
+        let text = if after { " AFTER" } else { "BEFORE " };
+        let target = fx292_exact_run_range(&document, text);
+        fx292_move_to_unique_target(&mut document, target, text);
+        assert_eq!(document.paragraphs()[0].text(), "BEFORE SOURCE AFTER");
+    }
+
+    #[test]
+    fn fx292_range_after_removed_reference_runs_rebases_once() {
+        fx292_same_paragraph_target(true);
+    }
+    #[test]
+    fn fx292_range_before_removed_reference_runs_keeps_boundary() {
+        fx292_same_paragraph_target(false);
+    }
+
+    #[test]
+    fn fx292_refusal_matrix_keeps_first_errors_and_atomic_source() {
+        let mut document = fx292_destination_seed();
+        document.add_paragraph("TARGET");
+        document.set_header("HEADER");
+        let target = fx292_exact_run_range(&document, "TARGET");
+        let header = fx292_exact_run_range(&document, "HEADER");
+        let mut out_of_range = target.clone();
+        out_of_range.start.run_index = usize::MAX;
+        out_of_range.end.run_index = usize::MAX;
+        let before = document.to_bytes().unwrap();
+        let parts = document.package.parts.clone();
+        let body = document.document.clone();
+        let styles = std::sync::Arc::clone(&document.styles);
+        let next = document.identifiers.clone().reserve_comment_id().unwrap();
+        for (id, range, expected) in [
+            (999, out_of_range.clone(), "unknown comment 999"),
+            (
+                1,
+                out_of_range.clone(),
+                "comment 1 is a reply, not a movable root",
+            ),
+        ] {
+            assert_eq!(
+                document.move_comment(id, range).unwrap_err().to_string(),
+                expected
+            );
+        }
+        assert!(document.move_comment(0, out_of_range).is_err());
+        assert!(
+            document
+                .move_comment(
+                    0,
+                    StoryRunRange {
+                        start: target.start.clone(),
+                        end: header.end
+                    }
+                )
+                .is_err()
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+        assert_eq!(document.package.parts, parts);
+        assert_eq!(document.document, body);
+        assert!(std::sync::Arc::ptr_eq(&document.styles, &styles));
+        assert_eq!(
+            document.identifiers.clone().reserve_comment_id().unwrap(),
+            next
+        );
+        let stale = document.checked_movable_comment(0).unwrap();
+        document.add_paragraph("change the current source");
+        let before = document.to_bytes().unwrap();
+        let current = fx292_exact_run_range(&document, "TARGET");
+        assert_eq!(
+            document
+                .move_story_range(&stale, current)
+                .unwrap_err()
+                .to_string(),
+            "selected comment range is stale"
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+
+    #[test]
+    fn fx292_local_reference_alias_payload_and_unrelated_source_survive() {
+        let mut seed = fx292_destination_seed();
+        assert_eq!(
+            seed.add_comment_on_text("SOURCE", 0, "Other", None, "unrelated", None)
+                .unwrap(),
+            2
+        );
+        let body = r#"<w:p><w:commentRangeStart w:id="0"/><w:commentRangeStart w:id="1"/><w:commentRangeStart w:id="2"/><w:r><w:t>SOURCE</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:rPr><w:b/></w:rPr><q:commentReference xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:producer" q:id="0" x:keep="root"/></w:r><w:commentRangeEnd w:id="1"/><w:r><w:rPr><w:i/></w:rPr><q:commentReference xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:producer" q:id="1" x:keep="child"/></w:r><w:commentRangeEnd w:id="2"/><w:r><w:commentReference w:id="2"/></w:r><keep:opaque xmlns:keep="urn:producer" keep:flag="unchanged"/></w:p><w:p><w:r><w:t>TARGET</w:t></w:r></w:p>"#;
+        let mut document = fx292_import_body(seed, body, false, "");
+        for id in [0, 1, 2] {
+            assert_eq!(
+                document.comment_anchor_text(id).unwrap().as_deref(),
+                Some("SOURCE")
+            );
+        }
+        let definitions = fx292_definition_bytes(&mut document);
+        document.move_comment_to_text(0, "TARGET", 0).unwrap();
+        for id in [0, 1] {
+            assert_eq!(
+                document.comment_anchor_text(id).unwrap().as_deref(),
+                Some("TARGET")
+            );
+        }
+        assert_eq!(
+            document.comment_anchor_text(2).unwrap().as_deref(),
+            Some("SOURCE")
+        );
+        assert_eq!(fx292_definition_bytes(&mut document), definitions);
+        let xml = String::from_utf8(
+            document
+                .package
+                .get_part(&document.doc_part_name)
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(xml.contains(r#"x:keep="root""#) && xml.contains(r#"x:keep="child""#));
+        assert!(xml.contains(r#"<keep:opaque xmlns:keep="urn:producer" keep:flag="unchanged"/>"#));
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            reopened.comment_anchor_text(1).unwrap().as_deref(),
+            Some("TARGET")
+        );
+        assert_eq!(
+            reopened.comment_anchor_text(2).unwrap().as_deref(),
+            Some("SOURCE")
+        );
+    }
+
     #[test]
     fn issue434_root_moves_keep_crossing_replies_and_generic_pairing_strict() {
         for reply_count in [1, 3] {
@@ -4891,10 +6084,19 @@ mod tests {
                 document.comment_anchor_text(root).unwrap().as_deref(),
                 Some("TARGET TARGET")
             );
+            assert_eq!(
+                document.package.get_part(&comments_part).unwrap(),
+                original_comments
+            );
+            assert_eq!(
+                document.package.get_part(&extended_part).unwrap(),
+                original_extended
+            );
+            eprintln!("F292 range root move and immutable definitions succeed");
             for reply in &replies {
                 assert_eq!(
                     document.comment_anchor_text(*reply).unwrap().as_deref(),
-                    Some("SOURCE")
+                    Some("TARGET TARGET")
                 );
             }
             document.move_comment_to_text(root, "TARGET", 1).unwrap();
@@ -4932,7 +6134,7 @@ mod tests {
             for reply in replies {
                 assert_eq!(
                     reopened.comment_anchor_text(reply).unwrap().as_deref(),
-                    Some("SOURCE")
+                    Some("TARGET")
                 );
             }
         }

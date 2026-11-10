@@ -146,15 +146,16 @@ Expected rendering baselines remain unchanged because comment markers are not vi
 
 ## Implementation checklist
 
-- [ ] Revalidate M/intake, actual provider completion and eventual claim source.
-- [ ] Implement exact selected-destination semantics for all four accepted descendant cardinalities, including noncoextensive imported ranges.
-- [ ] Freeze full parent closure, physical marker inventory and actual destination before source edits.
-- [ ] Implement one staged shared relocation in existing comments.rs/document.rs paths, including direct move_story_range comment consumer.
-- [ ] Preserve all accepted descendant cardinalities, references, destination-boundary ordering and authored crossing order, namespace authority and opaque neighbors.
-- [ ] Replace stale root-only regression expectation with actual prior RED/current GREEN evidence, retaining strict generic pairing controls.
-- [ ] Prove exact reporter case plus nested/unrelated/legacy/shared-run/atomicity discriminators through existing test carriers.
-- [ ] Update exact HLD impact list and retain historical F279/provider/review evidence unchanged.
+- [x] Revalidate M/intake, actual provider completion and eventual claim source.
+- [x] Implement exact selected-destination semantics for all four accepted descendant cardinalities, including noncoextensive imported ranges.
+- [x] Freeze full parent closure, physical marker inventory and actual destination before source edits.
+- [x] Implement one staged shared relocation in existing comments.rs/document.rs paths, including direct move_story_range comment consumer.
+- [x] Preserve all accepted descendant cardinalities, references, destination-boundary ordering and authored crossing order, namespace authority and opaque neighbors.
+- [x] Replace stale root-only regression expectation with actual prior RED/current GREEN evidence, retaining strict generic pairing controls.
+- [x] Prove exact reporter case plus nested/unrelated/legacy/shared-run/atomicity discriminators through existing test carriers.
+- [x] Update exact HLD impact list and retain historical F279/provider/review evidence unchanged.
 - [ ] Complete scoped workflow, then actual consolidated differential/native/SDK and full sprint gates without premature completion claims.
+
 
 ## Open questions
 
@@ -177,3 +178,15 @@ The independent semantic advisory at `.claude/scratch/S96.1-design-inputs/design
 ## Initial contract approval, 2026-11-09
 
 Codex completed the canonical semantic contract closure and approved the concrete source repair and its exact local/final obligations. Both user scope decisions are preserved. Existing callable consumers, imported states, payload/owner/lifetime boundaries, acceptance criteria, local/final evidence, actual dependency status, risk routing and definitive initial HLD impact were reconciled against released M. Historical preparation wording describes its earlier stage and does not override this approval. Approval supplies no execution, actual provider completion or final acceptance. Any production repair outside the precise approved scope requires a revised closed and reviewed contract before product edits. The actual opening F-X284 checkpoint still precedes product implementation.
+
+## Local implementation checkpoint, 2026-11-10
+
+The approved contract and Status remain approved. Local implementation items above are complete. The final mixed scoped/native/full item remains unticked because final acceptance has not run. Earlier draft and preparation wording is historical, not the current execution state.
+
+Actual predecessor evidence retains ten Native semantic REDs, three installed Python semantic REDs and two CLI semantic REDs. The second CLI result is the explicitly reviewed direct companion on the successful old CLI producer, not a claimed run of the corrected Rust harness. The initial shared local-namespace fixture admission failure, CLI output-sentinel setup failure, compiler failures and initial Clippy failure remain recorded separately. A later ordinary DEV candidate exposed a real symbol-prefix no-op failure, which was corrected under A292-6/A292-7 without changing reader admission or the complete all-paragraph reference scan.
+
+Current local evidence consists of eleven affected Native passes, including the two new physical-boundary cases and nine earlier controls, plus the explicit fourteen unchanged-path prior observations. It is not a fresh twenty-five-test run. Affected Native and binding checks, strict Native Clippy and formatting pass on the reviewed source. Fresh ordinary DEV wheel and complete installed RECORD, payload and actual import admission qualify fifteen installed Python passes. Two current CLI tests and scoped strict integration Clippy pass. The same frozen S0 produces identical twelve-member packages and marker, parent and metadata graphs across Native, Python and CLI. The current Native output was sealed at actual execution, without backdating the older late admission. Independent microscope pass1 reports zero defects, smells and nits.
+
+Local observations and exact source, artifact, command, profile, result and failure custody are in `.claude/scratch/F-X292-scoped-verify.json` and the preserved implementation packet. The DEV wheel enables debug assertions and supplies functional evidence only. Public signatures, source budgets, destination rules, legacy shapes and D292-1 remain unchanged. The HLD worklist is implemented. Canonical F309 registration and other later append-only records must be preserved during integration.
+
+Final debt remains A292-8 actual pinned Word open, Save As and reopen on the exact current qualifying thread bytes, imported representatives and complete SDK validation with all errors retained, including Word-saved bytes. Final integrated optimized ordinary artifacts, complete installed Python3.9 and3.12 suites, typing and stubs, hash and pixel corpora, archive and packaging checks, applicable WASM, security and supply chain, hosted CI, and the approved full regression and differential union remain pending. Original numerical/performance and memory obligations keep their existing owners and protocols. No final native/schema parity, rendering baseline, Issue446 closure, provider completion, Done status or delivery-ledger credit follows from this local checkpoint.

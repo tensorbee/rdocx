@@ -2696,9 +2696,27 @@ mixed-run neighbors in source order. Destination paragraph identity and run
 boundaries rebase after removal. Only newly empty pure Google marker controls
 are pruned. `move_comment_to_text` shares the existing recursive literal finder
 and splitter without allocating a temporary thread.
-Root moves select that comment's qualified markers with their original source
-ordinals, preserving crossing reply anchors. Generic paired-range operations
-retain their strict nesting checks.
+Root movement selects the complete transitive parent graph from qualified
+companion identities. One prepared all-paragraph read validates every selected
+range and reference before source changes. Markerless descendants remain
+markerless, reference-only descendants keep their existing point, and paired
+descendants without references gain none. Every selected ranged descendant
+covers the exact destination, including an imported range that previously
+covered different text. Starts preserve physical source order at the start
+boundary. Ends and references preserve one terminal group's physical order,
+including their interleaving and authored parent-reference inclusion.
+A shared physical reference run is partitioned once. Selected atoms retain
+properties, raw attributes and namespace authority, while unselected references,
+text and opaque children remain at source. Canonical fingerprints and offsets
+remain the coordinate axis, with actual package atoms captured separately.
+Complete closure validation precedes a coherent native no-op. The no-op proof
+uses the actual physical run prefix. Only properties, whitespace and earlier
+selected reference atoms may precede a selected terminal atom. Symbols,
+drawings, fields, note markers, special characters, unrelated references and
+opaque children prevent that shortcut even when their projected text is empty.
+Definition and companion bytes, the full parent graph and physical counts are
+rechecked before one staged publication. Generic paired-range operations retain
+their strict nesting checks.
 Rich comment query restores main-part namespace context once through the existing strict declaration replay. Paired XML events prove that names, non-namespace attributes and payload remain identical, yielding exact physical boundary correspondence. The mapped canonical and restored story-owner inventories must be bijective in physical spans, kind and owner index before canonical paragraph paths receive actual namespace scopes. Additional or reinterpreted owners refuse instead of redirecting a query. The existing checked paragraph span traversal serves both discovery and projection, with paragraph scopes inventoried in a bounded pass. Canonical locations, fingerprints and accepted run indices remain authoritative. Imported paragraph and block-local alias fields retain rich A7B, source-byte purity and usable move/reopen endpoints. Comment destination anchoring replays retained declarations before replacing package authority, while other anchor kinds keep their existing path. Redundant declaration replay is omitted only for a unique exact owner whose complete non-namespace event payload and local declarations match, with identical resolved element and attribute namespace facts throughout that owner. Redundant child declarations on a transported reference do not require global replay to reinterpret its shape. This owner-local proof permits unrelated modeled source normalization. Needed declarations still use the unchanged strict replay. The private pre-removal endpoint probe validates the caller's exact accepted endpoints without publishing destination namespace context, while the real Comment destination always preserves that authority before replacing source. Same-owner modeled alias plus local raw-field fixtures that already fail initial save remain outside this correction. Supported controls include separate unrelated root-bound modeled aliases and normalized properties in the same package.
 `StoryRunPosition` and `StoryRunRange` add checked `ContentLocation` ownership
 for body and table-cell paragraphs without changing `RunPosition`. A body

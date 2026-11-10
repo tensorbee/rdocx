@@ -2465,7 +2465,19 @@ revision exactly once after successful package publication. Refusals retain
 bytes and revisions. `rdocx comment move <file> <id> --text <anchor>
 --occurrence <n>` uses the existing required output, JSON and atomic save
 conventions. Unknown ids, replies, stale destinations and unsupported source
-ownership produce checked errors.
+ownership produce checked errors. Movement follows the complete qualified
+transitive parent graph, preserving every ID and metadata value. All ranged
+descendants receive the exact selected destination. Markerless descendants stay
+markerless, reference-only descendants move only their reference, and pair-only
+descendants gain no reference. Source-relative order is preserved within the
+start group and within the terminal end/reference group. Imported ranges may
+normalize their old positions across these two groups. Unrelated overlapping
+threads and mixed reference-run payload remain at source. Deleting the old
+source afterward cannot remove the moved replies. Native coherent no-op
+validation covers the whole closure. Python still uses the existing
+Conservative successful-publication policy, with held views unchanged on
+refusal and stale after successful publication. No reply becomes an
+independently movable root.
 Native `reply_to_with_initials(parent_id, author, initials, text, date)` adds
 optional initials without changing existing reply signatures. Python
 `reply_to(parent_id, *, author, text, date=None, initials=None)` and CLI

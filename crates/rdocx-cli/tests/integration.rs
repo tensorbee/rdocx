@@ -5256,11 +5256,102 @@ fn comment_move_outputs_reopen_with_unchanged_thread() {
         reopened.comment_anchor_text(id).unwrap().as_deref(),
         Some("TARGET")
     );
+    assert_eq!(
+        reopened.comment_anchor_text(id + 1).unwrap().as_deref(),
+        Some("TARGET"),
+        "CLI must move the existing reply with its root"
+    );
     assert_eq!(reopened.comments().len(), 2);
     assert_eq!(reopened.comments()[0].id(), id);
     assert_eq!(reopened.comments()[0].resolved(), Some(true));
     assert_eq!(reopened.comments()[1].parent_id(), Some(id));
     assert_eq!(fs::read(&input).unwrap(), before);
+}
+
+#[test]
+fn fx292_shared_reporter_move_survives_original_source_deletion() {
+    let workspace = TempWorkspace::new("fx292-thread-move");
+    let input = workspace.path.join("input.docx");
+    let output = workspace.path.join("output.docx");
+    let source = if let Some(path) = std::env::var_os("RDOCX_FX292_SHARED_INPUT") {
+        fs::read(path).unwrap()
+    } else {
+        let mut document = Document::new();
+        document.add_paragraph("Keep the bearing positions here.");
+        document.add_paragraph("The bearing at pier 2 moved about 12 mm.");
+        let root = document
+            .add_comment_on_text("about 12 mm", 0, "R", None, "Which reference?", None)
+            .unwrap();
+        assert_eq!(
+            document
+                .reply_to(root, "A", "The 2019 survey marks.")
+                .unwrap(),
+            1
+        );
+        document.to_bytes().unwrap()
+    };
+    fs::write(&input, &source).unwrap();
+    fs::write(&output, b"unchanged output sentinel").unwrap();
+    let bad = cli(&[
+        "comment",
+        "move",
+        path_text(&input),
+        "999",
+        "--text",
+        "bearing positions",
+        "-o",
+        path_text(&output),
+    ]);
+    assert!(!bad.status.success());
+    assert_eq!(
+        std::str::from_utf8(&bad.stderr).unwrap().trim(),
+        "Error: unknown comment 999"
+    );
+    assert_eq!(fs::read(&output).unwrap(), b"unchanged output sentinel");
+    assert_eq!(fs::read(&input).unwrap(), source);
+    // The positive publication uses a fresh target after the refusal proof.
+    fs::remove_file(&output).unwrap();
+    let result = cli(&[
+        "comment",
+        "move",
+        path_text(&input),
+        "0",
+        "--text",
+        "bearing positions",
+        "-o",
+        path_text(&output),
+        "--json",
+    ]);
+    assert_success(&result, "move complete shared reporter thread");
+    assert_eq!(fs::read(&input).unwrap(), source);
+    let bytes = fs::read(&output).unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    assert_eq!(
+        reopened.comment_anchor_text(0).unwrap().as_deref(),
+        Some("bearing positions")
+    );
+    eprintln!(
+        "F292 CLI root move and immutable input succeed, child={:?}",
+        reopened.comment_anchor_text(1)
+    );
+    assert_eq!(
+        reopened.comment_anchor_text(1).unwrap().as_deref(),
+        Some("bearing positions"),
+        "CLI shared-input child must follow root"
+    );
+    if let Some(path) = std::env::var_os("RDOCX_FX292_CLI_OUTPUT") {
+        fs::write(path, &bytes).unwrap();
+    }
+    assert!(reopened.try_remove_content(1).unwrap());
+    assert_eq!(
+        reopened
+            .comments()
+            .iter()
+            .map(|c| c.id())
+            .collect::<Vec<_>>(),
+        vec![0, 1]
+    );
+    assert_eq!(reopened.comments()[1].parent_id(), Some(0));
 }
 
 #[test]

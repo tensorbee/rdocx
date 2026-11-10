@@ -13874,15 +13874,18 @@ fn comment_reference_run_span(xml: &[u8], owner: &Range<usize>, id: i32) -> Resu
     Ok(found.remove(0))
 }
 
-#[allow(clippy::type_complexity)] // Concrete edit spans, reference bytes and original run span.
-fn comment_move_source_edits(
-    xml: &[u8],
-    selected: &[Range<usize>],
-) -> Result<(Vec<Range<usize>>, Vec<u8>, Range<usize>)> {
+struct CommentMoveEdits {
+    spans: Vec<Range<usize>>,
+    references: BTreeMap<usize, (Vec<u8>, bool)>,
+    runs: Vec<Range<usize>>,
+}
+
+// All selected reference children of one physical run are partitioned together.
+fn comment_move_source_edits(xml: &[u8], selected: &[Range<usize>]) -> Result<CommentMoveEdits> {
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut stack = Vec::<(bool, Vec<u8>, usize)>::new();
-    let mut reference = None;
+    let mut runs = BTreeMap::<(usize, usize), Vec<Range<usize>>>::new();
     let mut controls = Vec::new();
     let mut buffer = Vec::new();
     loop {
@@ -13894,7 +13897,7 @@ fn comment_move_source_edits(
         drop(ns);
         match &event {
             Event::Start(element) | Event::Empty(element) => {
-                if selected.iter().any(|span| span.start == before) {
+                if let Some(selected) = selected.iter().find(|span| span.start == before) {
                     for (_, _, start) in stack
                         .iter()
                         .filter(|(word, name, _)| *word && name == b"sdt")
@@ -13905,22 +13908,19 @@ fn comment_move_source_edits(
                         }
                     }
                     if word && element.local_name().as_ref() == b"commentReference" {
-                        let start = stack
-                            .iter()
-                            .rev()
-                            .find(|(word, name, _)| *word && name == b"r")
-                            .map(|(_, _, start)| *start)
-                            .ok_or_else(|| {
-                                Error::Other("comment reference has no source run".into())
-                            })?;
-                        if reference
-                            .replace(start..story_element_end(xml, start)?)
-                            .is_some()
-                        {
+                        let Some((true, name, start)) = stack.last() else {
+                            return Err(Error::Other("comment reference has no source run".into()));
+                        };
+                        if name != b"r" {
                             return Err(Error::Other(
-                                "comment move has duplicate reference runs".into(),
+                                "comment reference is not a uniquely separable direct run child"
+                                    .into(),
                             ));
                         }
+                        let end = story_element_end(xml, *start)?;
+                        runs.entry((*start, end))
+                            .or_default()
+                            .push(selected.clone());
                     }
                 }
                 if matches!(event, Event::Start(_)) {
@@ -13935,106 +13935,118 @@ fn comment_move_source_edits(
         }
         buffer.clear();
     }
-    let reference_span = reference
-        .ok_or_else(|| Error::Other("comment move has no selected reference run".into()))?;
-    let scope = story_namespace_scope_at(xml, reference_span.start)?;
-    let reference = close_content_fragment_namespaces(&xml[reference_span.clone()], &scope)?;
-    // Only the selected direct reference and run properties travel. Other
-    // children retain their exact source sequence, even when visible text and
-    // opaque producer payload share this run with the reference.
-    let selected_reference = selected
-        .iter()
-        .find(|span| reference_span.contains(&span.start))
-        .ok_or_else(|| Error::Other("comment move reference source was not selected".into()))?;
-    let mut original_reader = quick_xml::Reader::from_reader(&xml[reference_span.clone()]);
-    original_reader
-        .read_event()
-        .map_err(|error| Error::Other(error.to_string()))?;
-    let original_open_end = original_reader.buffer_position() as usize;
-    let mut reader = NsReader::from_reader(reference.as_slice());
-    let mut depth = 0usize;
-    let mut reference_found = false;
-    let mut open_end = 0usize;
-    let mut close_start = 0usize;
-    let mut kept = Vec::new();
-    let mut mixed = false;
-    let mut properties_count = 0usize;
-    loop {
-        let before = reader.buffer_position() as usize;
-        let (ns, event) = reader
-            .read_resolved_event_into(&mut buffer)
-            .map_err(|error| Error::Other(error.to_string()))?;
-        let word = word_element(&ns);
-        drop(ns);
-        let after = reader.buffer_position() as usize;
-        match &event {
-            Event::Start(element) | Event::Empty(element) => {
-                if depth == 0 {
-                    open_end = after;
-                }
-                if depth == 1 {
-                    let end = if matches!(event, Event::Empty(_)) {
-                        after
-                    } else {
-                        story_element_end(&reference, before)?
-                    };
-                    let is_selected = before
-                        == selected_reference.start - reference_span.start + open_end
-                            - original_open_end;
-                    if is_selected && word && element.local_name().as_ref() == b"commentReference" {
-                        if reference_found {
-                            return Err(Error::Other("comment reference run is ambiguous".into()));
-                        }
-                        reference_found = true;
-                        kept.push(before..end);
-                    } else if word && element.local_name().as_ref() == b"rPr" {
-                        properties_count += 1;
-                        kept.push(before..end);
-                    } else {
-                        mixed = true;
-                    }
-                }
-                if matches!(event, Event::Start(_)) {
-                    depth += 1;
-                }
-            }
-            Event::End(_) => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    close_start = before;
-                }
-            }
-            Event::Text(text) if depth == 1 && !text.iter().all(u8::is_ascii_whitespace) => {
-                mixed = true;
-            }
-            Event::Comment(_) | Event::PI(_) if depth == 1 => {
-                mixed = true;
-            }
-            Event::Eof => break,
-            _ => {}
-        }
-        buffer.clear();
-    }
-    if !reference_found || properties_count > 1 || close_start == 0 {
-        return Err(Error::Other(
-            "comment reference is not a uniquely separable direct run child".into(),
-        ));
-    }
-    let mut transport = reference[..open_end].to_vec();
-    for span in kept {
-        transport.extend_from_slice(&reference[span]);
-    }
-    transport.extend_from_slice(&reference[close_start..]);
     let mut edits = selected
         .iter()
-        .filter(|span| !reference_span.contains(&span.start))
+        .filter(|span| {
+            !runs
+                .keys()
+                .any(|(start, end)| *start <= span.start && span.end <= *end)
+        })
         .cloned()
         .collect::<Vec<_>>();
-    edits.push(if mixed {
-        selected_reference.clone()
-    } else {
-        reference_span.clone()
-    });
+    let mut references = BTreeMap::new();
+    let mut run_spans = Vec::new();
+    for ((start, end), selected_references) in runs {
+        let span = start..end;
+        let scope = story_namespace_scope_at(xml, start)?;
+        let closed = close_content_fragment_namespaces(&xml[span.clone()], &scope)?;
+        let mut original_reader = quick_xml::Reader::from_reader(&xml[span.clone()]);
+        original_reader
+            .read_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let original_open_end = original_reader.buffer_position() as usize;
+        let mut reader = NsReader::from_reader(closed.as_slice());
+        let mut depth = 0usize;
+        let mut open_end = 0usize;
+        let mut close_start = 0usize;
+        let mut properties = Vec::new();
+        let mut children = Vec::new();
+        let mut mixed = false;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let (ns, event) = reader
+                .read_resolved_event_into(&mut buffer)
+                .map_err(|error| Error::Other(error.to_string()))?;
+            let word = word_element(&ns);
+            drop(ns);
+            let after = reader.buffer_position() as usize;
+            match &event {
+                Event::Start(element) | Event::Empty(element) => {
+                    if depth == 0 {
+                        open_end = after;
+                    }
+                    if depth == 1 {
+                        let child_end = if matches!(event, Event::Empty(_)) {
+                            after
+                        } else {
+                            story_element_end(&closed, before)?
+                        };
+                        let original_at = before + original_open_end + start - open_end;
+                        if let Some(reference) = selected_references
+                            .iter()
+                            .find(|reference| reference.start == original_at)
+                        {
+                            if !word || element.local_name().as_ref() != b"commentReference" {
+                                return Err(Error::Other("comment reference is not a uniquely separable direct run child".into()));
+                            }
+                            // Only properties and earlier selected references may precede
+                            // a selected terminal atom at this accepted-run boundary.
+                            // Projected text cannot classify physical payload.
+                            children.push((reference.start, before..child_end, !mixed));
+                        } else if word && element.local_name().as_ref() == b"rPr" {
+                            properties.push(before..child_end);
+                        } else {
+                            mixed = true;
+                        }
+                    }
+                    if matches!(event, Event::Start(_)) {
+                        depth += 1;
+                    }
+                }
+                Event::End(_) => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        close_start = before;
+                    }
+                }
+                Event::Text(text) if depth == 1 && !text.iter().all(u8::is_ascii_whitespace) => {
+                    mixed = true;
+                }
+                Event::Comment(_) | Event::PI(_) | Event::CData(_) | Event::GeneralRef(_)
+                    if depth == 1 =>
+                {
+                    mixed = true;
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        if children.len() != selected_references.len() || properties.len() > 1 || close_start == 0 {
+            return Err(Error::Other(
+                "comment reference is not a uniquely separable direct run child".into(),
+            ));
+        }
+        for (at, child, boundary) in children {
+            let mut transport = closed[..open_end].to_vec();
+            for property in &properties {
+                transport.extend_from_slice(&closed[property.clone()]);
+            }
+            transport.extend_from_slice(&closed[child]);
+            transport.extend_from_slice(&closed[close_start..]);
+            if references.insert(at, (transport, boundary)).is_some() {
+                return Err(Error::Other(
+                    "comment move has duplicate reference runs".into(),
+                ));
+            }
+        }
+        if mixed {
+            edits.extend(selected_references);
+        } else {
+            edits.push(span.clone());
+        }
+        run_spans.push(span);
+    }
     controls.sort_by_key(|span| std::cmp::Reverse(span.start));
     for control in controls {
         let mut fragment = xml[control.clone()].to_vec();
@@ -14059,7 +14071,41 @@ fn comment_move_source_edits(
     if edits.windows(2).any(|pair| pair[0].end > pair[1].start) {
         return Err(Error::Other("comment move edits overlap".into()));
     }
-    Ok((edits, transport, reference_span))
+    Ok(CommentMoveEdits {
+        spans: edits,
+        references,
+        runs: run_spans,
+    })
+}
+
+struct CommentMovePart {
+    name: String,
+    xml: Vec<u8>,
+    edits: Vec<Range<usize>>,
+}
+
+pub(crate) struct CommentMoveAxis {
+    pub(crate) id: i32,
+    pub(crate) part: String,
+    pub(crate) paragraph: usize,
+    pub(crate) index: usize,
+}
+
+pub(crate) struct CommentMoveRun {
+    pub(crate) id: i32,
+    pub(crate) part: String,
+    pub(crate) paragraph: usize,
+    pub(crate) index: usize,
+    pub(crate) removed: bool,
+    pub(crate) boundary: bool,
+}
+
+pub(crate) struct CommentMoveSource {
+    parts: Vec<CommentMovePart>,
+    starts: Vec<u8>,
+    terminal: Vec<u8>,
+    ids: Vec<i32>,
+    pub(crate) runs: Vec<CommentMoveRun>,
 }
 
 fn pure_empty_google_comment_control(xml: &[u8], scope: &BTreeMap<String, String>) -> Result<bool> {
@@ -31572,123 +31618,211 @@ impl Document {
         }
         let updated = match anchor {
             RangeAnchor::Comment(id) if !endpoint_probe => {
-                self.comment_move_source_with_namespaces(&part_name, updated, id, false)?
+                self.comment_move_source_with_namespaces(&part_name, updated, id, &[])?
             }
             _ => updated,
         };
         set_story_source_xml(self, &part_name, updated)
     }
 
-    /// Stage a comment move using physical source edits, then bind the surviving
-    /// destination paragraphs and accepted run boundaries to their new owners.
-    pub(crate) fn move_comment_story_range(
-        &mut self,
+    pub(crate) fn prepare_comment_move_source(
+        &self,
         entry: &crate::comments::StoryRangeRef,
-        target: &StoryRunRange,
+        ids: &HashSet<i32>,
+        markers: &BTreeMap<String, Vec<crate::comments::CommentSourceMarker>>,
+        source_order: &[String],
+        axes: &[CommentMoveAxis],
+    ) -> Result<CommentMoveSource> {
+        let (_, _, root_markers) = self.story_range_marker_spans(entry, true)?;
+        if root_markers.len() != 3 {
+            return Err(Error::Other(
+                "comment move has no selected reference run".into(),
+            ));
+        }
+        let (sources, _) = self.story_range_paragraph_sources()?;
+        let mut result = CommentMoveSource {
+            parts: Vec::new(),
+            starts: Vec::new(),
+            terminal: Vec::new(),
+            ids: ids.iter().copied().collect(),
+            runs: Vec::new(),
+        };
+        for part in source_order {
+            #[cfg(test)]
+            a9_lookup_candidate("move_comment_story_range.source_part");
+            let selected = markers
+                .get(part)
+                .into_iter()
+                .flatten()
+                .filter(|marker| ids.contains(&marker.id))
+                .collect::<Vec<_>>();
+            if selected.is_empty() {
+                continue;
+            }
+            let original = self
+                .package
+                .get_part(part)
+                .ok_or_else(|| Error::Other("comment move source part is missing".into()))?;
+            let original_spans = selected
+                .iter()
+                .map(|marker| marker.span.clone())
+                .collect::<Vec<_>>();
+            let captured = comment_move_source_edits(original, &original_spans)?;
+            // Coordinates and fingerprints keep the established canonical axis.
+            // The transported atoms retain the actual package source authority.
+            let xml = sources
+                .iter()
+                .find(|source| source.part_name == *part)
+                .ok_or_else(|| Error::Other("comment move source has no checked story".into()))?
+                .xml
+                .as_ref()
+                .to_vec();
+            let canonical = crate::comments::comment_source_markers(&xml)?
+                .into_iter()
+                .filter(|marker| ids.contains(&marker.id))
+                .collect::<Vec<_>>();
+            let original_counts = selected.iter().fold(BTreeMap::new(), |mut counts, marker| {
+                *counts.entry((marker.id, marker.family)).or_insert(0usize) += 1;
+                counts
+            });
+            let canonical_counts = canonical
+                .iter()
+                .fold(BTreeMap::new(), |mut counts, marker| {
+                    *counts.entry((marker.id, marker.family)).or_insert(0usize) += 1;
+                    counts
+                });
+            if canonical_counts != original_counts {
+                return Err(Error::Other(
+                    "comment move source changes qualified marker identity".into(),
+                ));
+            }
+            let spans = canonical
+                .iter()
+                .map(|marker| marker.span.clone())
+                .collect::<Vec<_>>();
+            let edits = comment_move_source_edits(&xml, &spans)?;
+            for marker in selected {
+                let atom = if marker.family == 2 {
+                    captured
+                        .references
+                        .get(&marker.span.start)
+                        .map(|(atom, _)| atom.clone())
+                        .ok_or_else(|| {
+                            Error::Other("comment move has no selected reference run".into())
+                        })?
+                } else {
+                    close_content_fragment_namespaces(
+                        &original[marker.span.clone()],
+                        &story_namespace_scope_at(original, marker.span.start)?,
+                    )?
+                };
+                if marker.family == 0 {
+                    result.starts.extend(atom);
+                } else {
+                    result.terminal.extend(atom);
+                }
+                if marker.family != 2 {
+                    continue;
+                }
+                let canonical_marker = canonical
+                    .iter()
+                    .find(|found| found.id == marker.id && found.family == 2)
+                    .ok_or_else(|| {
+                        Error::Other("comment reference has no canonical source".into())
+                    })?;
+                let run_span = edits
+                    .runs
+                    .iter()
+                    .find(|span| span.contains(&canonical_marker.span.start))
+                    .ok_or_else(|| Error::Other("comment reference has no source run".into()))?;
+                let matching = axes
+                    .iter()
+                    .filter(|run| run.id == marker.id)
+                    .collect::<Vec<_>>();
+                let [axis] = matching.as_slice() else {
+                    return Err(Error::Other(
+                        "comment reference has no unique accepted run boundary".into(),
+                    ));
+                };
+                if axis.part != *part || axis.paragraph > run_span.start {
+                    return Err(Error::Other(
+                        "comment reference is outside the supported accepted run axis".into(),
+                    ));
+                }
+                let (paragraph, index) = (axis.paragraph, axis.index);
+                let boundary = captured.references[&marker.span.start].1;
+                result.runs.push(CommentMoveRun {
+                    id: marker.id,
+                    part: part.clone(),
+                    paragraph,
+                    index,
+                    boundary,
+                    removed: edits
+                        .spans
+                        .iter()
+                        .any(|span| span.start <= run_span.start && run_span.end <= span.end),
+                });
+            }
+            result.parts.push(CommentMovePart {
+                name: part.clone(),
+                xml,
+                edits: edits.spans,
+            });
+        }
+        for (part, markers) in markers {
+            if markers.iter().any(|marker| ids.contains(&marker.id)) && !source_order.contains(part)
+            {
+                return Err(Error::Other(
+                    "comment source is outside the supported accepted run axis".into(),
+                ));
+            }
+        }
+        if result.runs.len() != axes.len() {
+            return Err(Error::Other(
+                "comment reference source differs from the accepted run axis".into(),
+            ));
+        }
+        Ok(result)
+    }
+
+    pub(crate) fn remove_comment_source_for_move(
+        &mut self,
+        source: &CommentMoveSource,
         id: i32,
     ) -> Result<()> {
-        // Validate both endpoints before any source is removed. The probe never
-        // publishes its synthesized reference or changes the requested axis.
+        for part in &source.parts {
+            let mut updated = part.xml.clone();
+            for span in part.edits.iter().rev() {
+                #[cfg(test)]
+                a9_lookup_candidate("move_comment_story_range.candidate.6");
+                updated.drain(span.clone());
+            }
+            let updated =
+                self.comment_move_source_with_namespaces(&part.name, updated, id, &source.ids)?;
+            set_story_source_xml(self, &part.name, updated)?;
+        }
+        Ok(())
+    }
+
+    /// Rebase both actual endpoints after the complete nonoverlapping removal.
+    pub(crate) fn move_comment_story_range(
+        &mut self,
+        source: &CommentMoveSource,
+        target: &StoryRunRange,
+        id: i32,
+    ) -> Result<String> {
         let mut probe = self.clone_for_staging();
         probe.anchor_story_range(target, RangeAnchor::Comment(id), "comment", true)?;
         let endpoints = [&target.start, &target.end]
             .map(|position| {
+                #[cfg(test)]
+                a9_lookup_candidate("move_comment_story_range.candidate.1");
                 let (source, paragraph) = self.story_range_paragraph_source(&position.location)?;
                 Ok((source.part_name.clone(), paragraph.full.start))
             })
             .into_iter()
-            .inspect(|_| {
-                #[cfg(test)]
-                a9_lookup_candidate("move_comment_story_range.candidate.1");
-            })
             .collect::<Result<Vec<_>>>()?;
-        let (part_name, xml, selected) = self.story_range_marker_spans(entry, true)?;
-        let (edits, reference, reference_span) = comment_move_source_edits(&xml, &selected)?;
-        let mut reference_axis = None;
-        let (_, paragraphs) = self.story_range_paragraph_sources()?;
-        for (_, _, span, location, raw) in paragraphs {
-            if location.story != entry.range().start.location.story {
-                continue;
-            }
-            // This inventory already owns the checked physical span and
-            // closed XML. Resolving every location again repeats owner scans.
-            if !span.contains(&reference_span.start) {
-                continue;
-            }
-            let paragraph_model = CT_P::from_xml_fragment(&raw)?;
-            let indices = paragraph_model
-                .accepted_run_paths()
-                .iter()
-                .inspect(|_| {
-                    #[cfg(test)]
-                    a9_lookup_candidate("move_comment_story_range.candidate.2");
-                })
-                .enumerate()
-                .filter_map(|(index, path)| {
-                    paragraph_model
-                        .accepted_run(path)
-                        .filter(|run| {
-                            run.content
-                                .iter()
-                                .inspect(|_| {
-                                    #[cfg(test)]
-                                    a9_lookup_candidate("move_comment_story_range.candidate.3");
-                                })
-                                .any(|content| {
-                                    matches!(content,
-                        RunContent::CommentReference { id: found, .. } if *found == id)
-                                })
-                        })
-                        .map(|_| index)
-                })
-                .collect::<Vec<_>>();
-            if indices.len() != 1 || reference_axis.is_some() {
-                return Err(Error::Other(
-                    "comment reference has no unique accepted run boundary".into(),
-                ));
-            }
-            reference_axis = Some((span.start, indices[0]));
-        }
-        let (reference_paragraph, reference_index) = reference_axis.ok_or_else(|| {
-            Error::Other("comment reference is outside the supported accepted run axis".into())
-        })?;
-        let map_offset = |offset: usize| -> Result<usize> {
-            if edits
-                .iter()
-                .inspect(|_| {
-                    #[cfg(test)]
-                    a9_lookup_candidate("move_comment_story_range.candidate.4");
-                })
-                .any(|span| span.contains(&offset))
-            {
-                return Err(Error::Other(
-                    "comment move destination is inside a removed marker-only owner".into(),
-                ));
-            }
-            Ok(offset
-                - edits
-                    .iter()
-                    .inspect(|_| {
-                        #[cfg(test)]
-                        a9_lookup_candidate("move_comment_story_range.candidate.5");
-                    })
-                    .filter(|span| span.end <= offset)
-                    .map(|span| span.len())
-                    .sum::<usize>())
-        };
-        let mut updated = xml;
-        for span in edits
-            .iter()
-            .inspect(|_| {
-                #[cfg(test)]
-                a9_lookup_candidate("move_comment_story_range.candidate.6");
-            })
-            .rev()
-        {
-            updated.drain(span.clone());
-        }
-        let updated = self.comment_move_source_with_namespaces(&part_name, updated, id, true)?;
-        set_story_source_xml(self, &part_name, updated)?;
+        self.remove_comment_source_for_move(source, id)?;
         let stories = self.stories()?;
         let rebase = |position: &StoryRunPosition,
                       endpoint: &(String, usize)|
@@ -31696,58 +31830,72 @@ impl Document {
             let original = position.location.story();
             let story = stories
                 .iter()
-                .inspect(|_| {
+                .find(|story| {
                     #[cfg(test)]
                     a9_lookup_candidate("move_comment_story_range.candidate.7");
-                })
-                .find(|story| {
                     story.kind == original.kind
                         && story.part_name == original.part_name
                         && story.owner_index == original.owner_index
                 })
                 .ok_or_else(|| Error::Other("comment move destination story disappeared".into()))?;
-            let expected = if endpoint.0 == part_name {
-                map_offset(endpoint.1)?
-            } else {
-                endpoint.1
-            };
-            let (source, owner) = self.story_source_and_owner(story)?;
-            let qualified =
-                story_range_paragraph_spans(source.xml.as_ref(), &[(story.clone(), owner.clone())])
-                    .ok()
-                    .filter(|spans| spans.len() == 1)
-                    .and_then(|mut spans| spans.pop());
+            let edits = source
+                .parts
+                .iter()
+                .find(|part| part.name == endpoint.0)
+                .map(|part| part.edits.as_slice())
+                .unwrap_or_default();
+            if edits
+                .iter()
+                .inspect(|_| {
+                    #[cfg(test)]
+                    a9_lookup_candidate("move_comment_story_range.candidate.4");
+                })
+                .any(|span| span.contains(&endpoint.1))
+            {
+                return Err(Error::Other(
+                    "comment move destination is inside a removed marker-only owner".into(),
+                ));
+            }
+            let expected = endpoint.1
+                - edits
+                    .iter()
+                    .inspect(|_| {
+                        #[cfg(test)]
+                        a9_lookup_candidate("move_comment_story_range.candidate.5");
+                    })
+                    .filter(|span| span.end <= endpoint.1)
+                    .map(|span| span.len())
+                    .sum::<usize>();
+            let (current, owner) = self.story_source_and_owner(story)?;
+            let qualified = story_range_paragraph_spans(
+                current.xml.as_ref(),
+                &[(story.clone(), owner.clone())],
+            )
+            .ok()
+            .filter(|spans| spans.len() == 1)
+            .and_then(|mut spans| spans.pop());
             let mut found = None;
             if let Some(paragraphs) = qualified {
                 for (location, span) in paragraphs {
                     #[cfg(test)]
                     a9_lookup_candidate("move_comment_story_range.rebase_candidate");
-                    if span.start == expected {
-                        if found.is_some() {
-                            return Err(Error::Other("ambiguous comment move destination".into()));
-                        }
-                        found = Some(location.index_path);
+                    if span.start == expected && found.replace(location.index_path).is_some() {
+                        return Err(Error::Other("ambiguous comment move destination".into()));
                     }
                 }
             } else {
-                // Preserve the original lookup and its early error ordering.
-                for (index, item) in scan_story_items(source.xml.as_ref(), &owner, None)?
+                // Keep the established fallback and its early error ordering.
+                for (index, item) in scan_story_items(current.xml.as_ref(), &owner, None)?
                     .iter()
-                    .inspect(|_| {
-                        #[cfg(test)]
-                        a9_lookup_candidate("move_comment_story_range.candidate.8");
-                    })
                     .enumerate()
                 {
+                    #[cfg(test)]
+                    a9_lookup_candidate("move_comment_story_range.candidate.8");
                     let paths = match item.kind {
                         StoryItemKind::Paragraph => vec![(vec![index], item.full.start)],
                         StoryItemKind::ContentControl => {
-                            scan_story_control_paragraphs(source.xml.as_ref(), item)?
+                            scan_story_control_paragraphs(current.xml.as_ref(), item)?
                                 .iter()
-                                .inspect(|_| {
-                                    #[cfg(test)]
-                                    a9_lookup_candidate("move_comment_story_range.candidate.9");
-                                })
                                 .enumerate()
                                 .map(|(child, span)| (vec![index, child], span.start))
                                 .collect()
@@ -31755,13 +31903,8 @@ impl Document {
                         _ => Vec::new(),
                     };
                     for (path, offset) in paths {
-                        if offset == expected {
-                            if found.is_some() {
-                                return Err(Error::Other(
-                                    "ambiguous comment move destination".into(),
-                                ));
-                            }
-                            found = Some(path);
+                        if offset == expected && found.replace(path).is_some() {
+                            return Err(Error::Other("ambiguous comment move destination".into()));
                         }
                     }
                 }
@@ -31769,21 +31912,28 @@ impl Document {
             let path = found.ok_or_else(|| {
                 Error::Other("comment move destination paragraph disappeared".into())
             })?;
-            let removed_before_boundary = endpoint.0 == part_name
-                && endpoint.1 == reference_paragraph
-                && position.run_index > reference_index
-                && edits
-                    .iter()
-                    .inspect(|_| {
-                        #[cfg(test)]
-                        a9_lookup_candidate("move_comment_story_range.candidate.10");
-                    })
-                    .any(|span| {
-                        span.start <= reference_span.start && reference_span.end <= span.end
-                    });
+            let removed = source
+                .runs
+                .iter()
+                .inspect(|_| {
+                    #[cfg(test)]
+                    a9_lookup_candidate("move_comment_story_range.candidate.10");
+                })
+                .filter(|run| {
+                    run.removed
+                        && run.part == endpoint.0
+                        && run.paragraph == endpoint.1
+                        && run.index < position.run_index
+                })
+                .map(|run| run.index)
+                .collect::<HashSet<_>>()
+                .len();
             Ok(StoryRunPosition {
                 location: ContentLocation::new(story.clone(), StoryItemKind::Paragraph, path),
-                run_index: position.run_index - usize::from(removed_before_boundary),
+                run_index: position
+                    .run_index
+                    .checked_sub(removed)
+                    .ok_or_else(|| Error::Other("comment move run boundary underflow".into()))?,
             })
         };
         let rebound = StoryRunRange {
@@ -31791,46 +31941,56 @@ impl Document {
             end: rebase(&target.end, &endpoints[1])?,
         };
         self.anchor_story_range(&rebound, RangeAnchor::Comment(id), "comment", false)?;
-        // Replace only the uniquely synthesized selected reference run. The
-        // original run carries its namespace closure, formatting and raw attrs.
-        self.restore_comment_reference_run(id, reference)
+        let expected = self
+            .comment_anchor_text(id)?
+            .ok_or_else(|| Error::Other("comment move lost the destination skeleton".into()))?;
+        self.restore_comment_reference_run(id, source)?;
+        Ok(expected)
     }
 
-    pub(crate) fn remove_comment_source_for_move(
-        &mut self,
-        entry: &crate::comments::StoryRangeRef,
-    ) -> Result<Vec<u8>> {
-        let (part, xml, selected) = self.story_range_marker_spans(entry, true)?;
-        let (edits, reference, _) = comment_move_source_edits(&xml, &selected)?;
-        let mut updated = xml;
-        for span in edits.iter().rev() {
-            updated.drain(span.clone());
-        }
-        let updated = self.comment_move_source_with_namespaces(
-            &part,
-            updated,
-            match entry.kind() {
-                crate::comments::StoryRangeKind::Comment { id } => *id,
-                _ => return Err(Error::Other("expected comment move source".into())),
-            },
-            true,
-        )?;
-        set_story_source_xml(self, &part, updated)?;
-        Ok(reference)
-    }
-
+    /// Replace the checked skeleton slots separately, retaining their owners.
     pub(crate) fn restore_comment_reference_run(
         &mut self,
         id: i32,
-        reference: Vec<u8>,
+        transport: &CommentMoveSource,
     ) -> Result<()> {
         let selected = self.checked_movable_comment(id)?;
         let (source, owner) = self.story_source_and_owner(selected.range().end.location.story())?;
         let part = source.part_name.clone();
-        let span = comment_reference_run_span(source.xml.as_ref(), &owner.full, id)?;
+        let reference = comment_reference_run_span(source.xml.as_ref(), &owner.full, id)?;
+        let markers = crate::comments::comment_source_markers(source.xml.as_ref())?
+            .into_iter()
+            .filter(|marker| marker.id == id)
+            .collect::<Vec<_>>();
+        let start = markers
+            .iter()
+            .find(|marker| marker.family == 0)
+            .ok_or_else(|| Error::Other("comment move has no generated start".into()))?;
+        let end = markers
+            .iter()
+            .find(|marker| marker.family == 1)
+            .ok_or_else(|| Error::Other("comment move has no generated end".into()))?;
+        if markers.len() != 3 {
+            return Err(Error::Other(
+                "comment move generated markers are ambiguous".into(),
+            ));
+        }
+        let mut edits = vec![
+            (start.span.clone(), transport.starts.as_slice()),
+            (end.span.clone(), transport.terminal.as_slice()),
+            (reference, &[] as &[u8]),
+        ];
+        edits.sort_by_key(|(span, _)| span.start);
+        if edits.windows(2).any(|pair| pair[0].0.end > pair[1].0.start) {
+            return Err(Error::Other(
+                "comment move destination edits overlap".into(),
+            ));
+        }
         let mut xml = source.xml.into_owned();
-        xml.splice(span, reference);
-        let xml = self.comment_move_source_with_namespaces(&part, xml, id, false)?;
+        for (span, bytes) in edits.into_iter().rev() {
+            xml.splice(span, bytes.iter().copied());
+        }
+        let xml = self.comment_move_source_with_namespaces(&part, xml, id, &[])?;
         set_story_source_xml(self, &part, xml)
     }
 
@@ -31842,7 +32002,7 @@ impl Document {
         part: &str,
         xml: Vec<u8>,
         id: i32,
-        source_removal: bool,
+        source_removal: &[i32],
     ) -> Result<Vec<u8>> {
         if part != self.doc_part_name {
             return Ok(xml);
@@ -31855,18 +32015,13 @@ impl Document {
         // Whole transported runs disappear, while mixed source runs keep their
         // declarations and every non-reference child in their original order.
         let mut remaining_source = original.to_vec();
-        if source_removal {
+        if !source_removal.is_empty() {
             let selected = crate::comments::comment_source_markers(original)?
                 .into_iter()
-                .filter(|marker| marker.id == id)
+                .filter(|marker| source_removal.contains(&marker.id))
                 .map(|marker| marker.span)
                 .collect::<Vec<_>>();
-            if selected.len() != 3 {
-                return Err(Error::Other(
-                    "comment move original source lacks one qualified pair and reference".into(),
-                ));
-            }
-            let (edits, _, _) = comment_move_source_edits(original, &selected)?;
+            let edits = comment_move_source_edits(original, &selected)?.spans;
             for span in edits.into_iter().rev() {
                 remaining_source.drain(span);
             }
@@ -32592,7 +32747,7 @@ impl Document {
             &self.doc_part_name,
             self.document.to_xml()?,
             id,
-            false,
+            &[],
         )?;
         let part = self.doc_part_name.clone();
         set_story_source_xml(self, &part, xml)?;

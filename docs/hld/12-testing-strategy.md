@@ -4399,17 +4399,44 @@ Word, or full verify gate. Issue 289 is covered by block-control paragraph endpo
 
 ### Checked Word comment moves
 
-Existing native entrypoints pin thread and companion continuity, same-paragraph
-accepted-boundary rebasing, cross-story placement, block-control destinations
-and exact mixed-reference source retention. Google marker wrappers prune only
-when their raw skeleton contains no unrelated payload. Namespace aliases and
-foreign lookalikes remain distinct. Incomplete, duplicate, reversed, point,
-orphan, reply, unknown and stale sources refuse without publication. Oxml
-carrier tests cover paired and empty references, qualified attributes, multiple
-references, property insertion, typed replacement, removal, splitting and
-segment serialization. Python runtime and typing cover revision invalidation
-and text occurrence errors. CLI outputs reopen with the same thread identity.
-These source-built checks do not claim a native Word rendering oracle.
+The exact Issue446 case2 keeps the reporter's live-model operation order,
+including deletion of the original paragraph. A separate frozen byte-open
+subject joins actual Native, installed Python and CLI outputs by full member
+bytes, parent graph, metadata, anchors and lifecycle. A new successful artifact
+and current source identity are required for successor credit. A predecessor
+fixture or admission error is retained separately from an intended assertion
+failure.
+
+Existing native carriers cover sparse transitive descendants and unrelated
+overlap, independently ranged children wholly before the root, both physical
+destination-boundary groups, all four accepted imported descendant marker
+shapes and complete no-op validation. Destination controls cover body, table,
+block and nested inline controls, related-story ownership, multiple paragraphs,
+and rebasing before and after removed zero-text reference runs. Shared-run
+controls prove one partition with selected and unselected references, retained
+properties, actual admitted local aliases and opaque payload. Foreign
+lookalikes remain distinct. Physical-prefix controls put a symbol, special
+character or unrelated reference before a selected terminal group. The group
+must relocate to the exact accepted-run boundary while the prefix remains. A
+pure selected-reference group with properties retains coherent no-op behavior.
+Binding controls retain Conservative publication and stale held owners even
+when Native takes that no-op. Selected roots require a complete range/reference.
+Imported markerless, reference-only and pair-only descendants retain their
+shapes. Duplicate, unmatched, reversed, cyclic, unprojectable, reply-as-root,
+unknown and stale selected sources refuse without publication. Refusal controls
+retain source, model, package, next-ID state and held-owner behavior.
+
+Oxml carrier tests retain paired and empty references, qualified attributes,
+multiple references, property insertion, typed replacement, removal, splitting
+and segment serialization. Installed Python covers actual current artifact,
+held/fresh views, metadata equality, save/reopen and source deletion. CLI retains
+its input and refused output sentinel, then uses a fresh positive output target.
+The actual CLI executable and harness are separate authenticated artifacts.
+These source-built controls do not supply native Word or schema qualification.
+Final bounded Word open/save/reopen and SDK full-error receipts bind the exact
+moved nested-thread and imported representative bytes, including actual
+Word-saved packages. Their execution and custody stay explicit in delivery
+records, with no inferred native result from a self round-trip.
 
 
 ### Checked Word scoped literal replacement

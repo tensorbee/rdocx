@@ -1798,7 +1798,18 @@ survive typed removal or replacement. Numeric identity alone does not make an
 independent raw element a typed carrier. Unordered raw references remain
 verbatim, while plain id-only Word aliases retain canonical serialization. Literal comment matching qualifies Word markers and text in the actual staged main-part source, including ancestor-local table, cell, paragraph and control scopes. Complete-source namespace validation refuses unresolved element or attribute prefixes even outside the selected range. Comment moves replay existing qualified nested-owner declarations before replacing their main source and before the literal safeguard. Only the uniquely proved selected owner may refresh its private logical snapshot after authorized marker changes, with its exact raw namespace markers and namespace facts preserved. Ambiguous owners refuse, while all unselected owners retain strict replay. Source removal derives retained owners from the original package after the same qualified selected-marker edits, so transported whole runs disappear while mixed runs retain their declarations and non-reference source sequence. The captured reference remains namespace-closed for restoration. This preserves raw alias fields without changing the story fingerprint axis. Rich anchor projection consumes the namespace-closed original paragraph source and preserves those bindings through its private endpoint-fidelity probe. Tabs and breaks remain zero width only for the literal matching safeguard, while the rich reader retains their display characters.
 Mixed reference runs retain neighboring
-raw children, comments and processing instructions in source order.
+raw children, comments and processing instructions in source order. Complete
+thread movement freezes actual qualified atoms separately from canonical edit
+coordinates. The canonical and original selected marker multisets must agree.
+All selected references of a physical run are partitioned together, so a whole
+run or newly empty pure marker control is removed once. A mixed run retains its
+unselected children. Each transported reference keeps its original properties
+and source closure. Destination start and terminal slots come from the existing
+checked paragraph or recursive control placement. Separate edits replace those
+slots without deleting an assumed contiguous interval or inventing a common
+parent across endpoints. The full graph and unchanged definition and companion
+parts are checked again after actual placement. Namespace ambiguity still
+refuses rather than granting a new reader or serializer allowance.
 
 Tracked-revision resolution is also staged above the package boundary. The
 facade resolves selected revision placements in the main document, headers,
