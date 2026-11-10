@@ -15461,6 +15461,10 @@ fn layout_header_footer_variant_uncached(
                 if let Some(direct) = &paragraph.properties {
                     properties.merge_from(direct);
                 }
+                let frame_exact_line_height = match convert::line_spacing(&properties) {
+                    oxml_layout::LineSpacing::Exact(height) => Some(height),
+                    _ => None,
+                };
                 let frame = properties
                     .frame
                     .filter(|frame| frame.drop_cap.as_deref().is_none_or(|kind| kind == "none"));
@@ -15488,6 +15492,7 @@ fn layout_header_footer_variant_uncached(
                 directions.push(paginator::HeaderFooterBlockSemantics {
                     paint: Arc::new(paint),
                     direction,
+                    frame_exact_line_height,
                     placement: frame.map_or(paginator::HeaderFooterPlacement::Flow, |properties| {
                         paginator::HeaderFooterPlacement::Frame {
                             properties,
@@ -32820,6 +32825,563 @@ mod tests {
         format!(
             r#"<w:r><w:drawing><wp:anchor behindDoc="{behind}"><wp:positionH relativeFrom="page"><wp:posOffset>1016000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="{relative}"><wp:posOffset>{offset}</wp:posOffset></wp:positionV><wp:extent cx="127000" cy="127000"/><wp:wrapNone/><wp:docPr id="1" name="Frame anchor"/><a:graphic><a:graphicData><wps:wsp><wps:spPr><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="{color}"/></a:solidFill></wps:spPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#
         )
+    }
+
+    fn issue288_exact_frame_input(
+        footer: bool,
+        width: i32,
+        height: i32,
+        line: i32,
+        y: i32,
+        extra: &str,
+    ) -> LayoutInput {
+        let anchor = if footer { "text" } else { "margin" };
+        let run = |text: &str| {
+            format!(
+                r#"<w:r><w:rPr><w:rFonts w:ascii="Liberation Sans" w:hAnsi="Liberation Sans"/><w:sz w:val="22"/></w:rPr><w:t>{text}</w:t></w:r>"#
+            )
+        };
+        let story = format!(
+            r#"<w:p><w:pPr><w:framePr w:w="{width}" w:h="{height}" w:hRule="exact" w:x="0" w:y="{y}" w:hAnchor="text" w:vAnchor="{anchor}" {extra}/><w:spacing w:before="0" w:after="0" w:line="{line}" w:lineRule="exact"/></w:pPr>{}</w:p><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr>{}</w:p>"#,
+            run("FRAME_TARGET"),
+            run("FLOW_TARGET")
+        );
+        issue424_furniture_input(
+            if footer { "" } else { &story },
+            if footer { &story } else { "" },
+        )
+    }
+
+    // Existing-API semantic controls: these exact bodies also compile against
+    // the unchanged predecessor. Metadata/classifier tests are separate.
+    #[test]
+    fn issue288_exact_frame_line_height_changes_paint_without_font_changes() {
+        let mut positions = Vec::new();
+        let mut painted_sizes = Vec::new();
+        for line in [240, 360] {
+            let input = issue288_exact_frame_input(false, 2880, 400, line, 2000, "");
+            let before = format!("{input:?}");
+            let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+            assert_eq!(output.layout.pages.len(), 1);
+            let frame = issue424_positioned_text(&output, "FRAME_TARGET");
+            assert_eq!(frame.len(), 1);
+            assert_eq!(issue424_positioned_text(&output, "FLOW_TARGET").len(), 1);
+            let mut size = Vec::new();
+            oxml_layout::walk(
+                &output.layout.pages[0].elements,
+                &mut |element, _| match element {
+                    PositionedElement::Text(run) if run.text == "FRAME_TARGET" => {
+                        size.push(run.font_size)
+                    }
+                    PositionedElement::MultilingualText(run)
+                        if run.logical_text == "FRAME_TARGET" =>
+                    {
+                        size.push(run.font_size)
+                    }
+                    _ => {}
+                },
+            );
+            assert_eq!(size, vec![11.0]);
+            painted_sizes.push(size);
+            positions.push(frame[0]);
+            assert_eq!(format!("{input:?}"), before);
+        }
+        assert_eq!(painted_sizes[0], painted_sizes[1]);
+        eprintln!("F288_SEMANTIC_READY exact_height layouts=2 inventories_preserved=true");
+        assert!(
+            (positions[1].1 - positions[0].1 - 4.8).abs() < 1e-8,
+            "authored exact-height response, not raw font ascent: {positions:?}"
+        );
+    }
+
+    #[test]
+    fn issue288_footer_uses_one_visible_rect_and_actual_width_for_following_flow() {
+        let mut failures = Vec::new();
+        for (width, y) in [(2880, 0), (4320, 0), (2880, 2000), (4320, 2000)] {
+            let input = issue288_exact_frame_input(true, width, 400, 240, y, "");
+            let before = format!("{input:?}");
+            let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+            assert_eq!(output.layout.pages.len(), 1);
+            let frame = issue424_positioned_text(&output, "FRAME_TARGET");
+            let flow = issue424_positioned_text(&output, "FLOW_TARGET");
+            assert_eq!((frame.len(), flow.len()), (1, 1));
+            assert_eq!(issue424_positioned_text(&output, "BODY_MARK").len(), 1);
+            if !(frame[0].1 > 0.0 && frame[0].1 < 792.0)
+                || (flow[0].0 - 72.0 - f64::from(width) / 20.0).abs() > 1e-8
+            {
+                failures.push((width, y, frame, flow));
+            }
+            assert_eq!(format!("{input:?}"), before);
+        }
+        eprintln!("F288_SEMANTIC_READY footer_width layouts=4 inventories_preserved=true");
+        assert!(
+            failures.is_empty(),
+            "same visible geometry must reserve its real width: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn issue288_header_and_footer_declared_height_have_distinct_placement_response() {
+        let mut outcomes = Vec::new();
+        for footer in [false, true] {
+            let mut baselines = Vec::new();
+            let mut flows = Vec::new();
+            for height in [400, 600] {
+                let input = issue288_exact_frame_input(footer, 4320, height, 360, 2000, "");
+                let before = format!("{input:?}");
+                let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                assert_eq!(output.layout.pages.len(), 1);
+                let frame = issue424_positioned_text(&output, "FRAME_TARGET");
+                let flow = issue424_positioned_text(&output, "FLOW_TARGET");
+                assert_eq!((frame.len(), flow.len()), (1, 1));
+                baselines.push(frame[0].1);
+                flows.push(flow[0]);
+                assert_eq!(format!("{input:?}"), before);
+            }
+            assert_eq!(flows[0], flows[1]);
+            outcomes.push((footer, baselines[1] - baselines[0]));
+        }
+        eprintln!("F288_SEMANTIC_READY declared_height layouts=4 inventories_preserved=true");
+        assert!(
+            outcomes
+                .iter()
+                .all(|(footer, delta)| (*delta - if *footer { -10.0 } else { 0.0 }).abs() < 1e-8),
+            "declared source-height geometry, not a measured residual: {outcomes:?}"
+        );
+    }
+
+    fn issue288_actual_frame_content(
+        input: &LayoutInput,
+        footer: bool,
+    ) -> (HeaderFooterVariantContent, PageGeometry) {
+        let geometry = sect_pr_to_geometry(input.document.body.sect_pr.as_ref().unwrap());
+        let (kind, id, part) = if footer {
+            (HeaderFooterStoryKind::Footer, "F", &input.footers["F"])
+        } else {
+            (HeaderFooterStoryKind::Header, "H", &input.headers["H"])
+        };
+        let mut fm = FontManager::new_deterministic().unwrap();
+        let content = layout_header_footer_variant_uncached(
+            kind,
+            id,
+            part,
+            input,
+            &input.styles,
+            &MediaRegistry::new(&input.images),
+            &mut fm,
+            &mut NumberingState::new(),
+            &mut Vec::new(),
+            None,
+            false,
+            geometry.text_measure(),
+            geometry.clone(),
+        )
+        .unwrap();
+        (content, geometry)
+    }
+
+    #[test]
+    fn issue288_real_reader_anchor_lock_collision_keeps_present_values_on_old_path() {
+        let mut fallback = Vec::new();
+        for (attribute, expected) in [
+            ("", None),
+            (r#"w:anchorLock="false""#, Some(false)),
+            (r#"w:anchorLock="future""#, Some(false)),
+            (r#"w:anchorLock="true""#, Some(true)),
+        ] {
+            let input = issue288_exact_frame_input(true, 2880, 400, 240, 2000, attribute);
+            let before = format!("{input:?}");
+            let (content, geometry) = issue288_actual_frame_content(&input, true);
+            let paginator::HeaderFooterPlacement::Frame {
+                properties,
+                paragraphs,
+            } = &content.directions[0].placement
+            else {
+                panic!("real frame");
+            };
+            assert_eq!(properties.anchor_lock, expected);
+            let qualified = paginator::ordinary_exact_frame(
+                properties,
+                &content.blocks[..*paragraphs],
+                &content.directions[..*paragraphs],
+                &geometry,
+            );
+            assert_eq!(qualified, expected.is_none());
+            let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+            let frame = issue424_positioned_text(&output, "FRAME_TARGET");
+            let flow = issue424_positioned_text(&output, "FLOW_TARGET");
+            assert_eq!((frame.len(), flow.len()), (1, 1));
+            if expected.is_some() {
+                assert!(frame[0].1 > 792.0, "present value retains raw placement");
+                assert_eq!(flow[0].0, 72.0);
+                fallback.push((frame, flow));
+            } else {
+                assert!(frame[0].1 < 792.0);
+                assert_eq!(flow[0].0, 216.0);
+            }
+            assert_eq!(format!("{input:?}"), before);
+        }
+        assert!(fallback.windows(2).all(|pair| pair[0] == pair[1]));
+    }
+
+    #[test]
+    fn issue288_original_anchor_shapes_have_actual_positive_group_metadata() {
+        let mut count = 0;
+        for footer in [false, true] {
+            for anchor in [None, Some("margin"), Some("page"), Some("text")] {
+                if !footer && anchor == Some("text") {
+                    continue;
+                }
+                let mut input = issue288_exact_frame_input(footer, 2880, 400, 240, 2000, "");
+                let (id, story) = if footer {
+                    (
+                        "F",
+                        WordStory::Footer {
+                            relationship_id: "F".into(),
+                        },
+                    )
+                } else {
+                    (
+                        "H",
+                        WordStory::Header {
+                            relationship_id: "H".into(),
+                        },
+                    )
+                };
+                let part = if footer {
+                    input.footers.get_mut(id).unwrap()
+                } else {
+                    input.headers.get_mut(id).unwrap()
+                };
+                part.paragraphs[0]
+                    .properties
+                    .as_mut()
+                    .unwrap()
+                    .frame
+                    .as_mut()
+                    .unwrap()
+                    .v_anchor = anchor.map(str::to_owned);
+                let BodyContent::Paragraph(paragraph) =
+                    &mut input.story_bodies.get_mut(&story).unwrap().content[0]
+                else {
+                    panic!("paragraph");
+                };
+                paragraph
+                    .properties
+                    .as_mut()
+                    .unwrap()
+                    .frame
+                    .as_mut()
+                    .unwrap()
+                    .v_anchor = anchor.map(str::to_owned);
+                let before = format!("{input:?}");
+                let (content, geometry) = issue288_actual_frame_content(&input, footer);
+                let paginator::HeaderFooterPlacement::Frame {
+                    properties,
+                    paragraphs,
+                } = &content.directions[0].placement
+                else {
+                    panic!("real frame");
+                };
+                assert_eq!(*paragraphs, 1);
+                assert_eq!(content.directions[0].frame_exact_line_height, Some(12.0));
+                assert!(
+                    properties
+                        .extra_attributes
+                        .iter()
+                        .all(|(name, _)| name == "xmlns" || name.starts_with("xmlns:"))
+                );
+                assert!(
+                    paginator::ordinary_exact_frame(
+                        properties,
+                        &content.blocks[..1],
+                        &content.directions[..1],
+                        &geometry
+                    ),
+                    "footer={footer}, anchor={anchor:?}"
+                );
+                assert!(
+                    content.directions[0].retained_bytes()
+                        >= std::mem::size_of::<paginator::HeaderFooterBlockSemantics>()
+                );
+                let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                assert_eq!(issue424_positioned_text(&output, "FRAME_TARGET").len(), 1);
+                assert_eq!(issue424_positioned_text(&output, "FLOW_TARGET").len(), 1);
+                assert_eq!(format!("{input:?}"), before);
+                count += 1;
+            }
+        }
+        assert_eq!(count, 7);
+        eprintln!(
+            "F288_PRIVATE_LAYOUT_SIZES semantics={} baseline_policy={} baseline_align={}",
+            std::mem::size_of::<paginator::HeaderFooterBlockSemantics>(),
+            std::mem::size_of::<crate::block::ParagraphPaintBaseline<'_>>(),
+            std::mem::align_of::<crate::block::ParagraphPaintBaseline<'_>>()
+        );
+    }
+
+    #[test]
+    fn issue288_complete_group_rejects_unsupported_properties_and_content() {
+        let input = issue288_exact_frame_input(false, 2880, 400, 240, 2000, "");
+        let (content, geometry) = issue288_actual_frame_content(&input, false);
+        let paginator::HeaderFooterPlacement::Frame { properties, .. } =
+            &content.directions[0].placement
+        else {
+            panic!("frame");
+        };
+        assert!(paginator::ordinary_exact_frame(
+            properties,
+            &content.blocks[..1],
+            &content.directions[..1],
+            &geometry
+        ));
+        let mut around = properties.as_ref().clone();
+        around.wrap = Some("around".into());
+        around
+            .extra_attributes
+            .push(("xmlns:proof".into(), "urn:proof".into()));
+        assert!(paginator::ordinary_exact_frame(
+            &around,
+            &content.blocks[..1],
+            &content.directions[..1],
+            &geometry
+        ));
+        for case in [
+            "width",
+            "height",
+            "rule",
+            "oversized",
+            "negative",
+            "align",
+            "space",
+            "wrap",
+            "unknown",
+            "extra",
+            "line",
+            "mixed",
+            "empty",
+            "border",
+            "offset",
+            "gap",
+            "nan",
+            "baseline",
+            "field",
+            "note",
+            "hyperlink",
+            "tab",
+            "image",
+            "group",
+            "figure",
+            "anchor",
+        ] {
+            let mut properties = properties.as_ref().clone();
+            let mut blocks = content.blocks[..1].to_vec();
+            let mut facts = content.directions[..1].to_vec();
+            let segment = match &blocks[0].lines[0].items[0] {
+                oxml_layout::LineItem::Text(value) | oxml_layout::LineItem::Marker(value) => {
+                    value.clone()
+                }
+                oxml_layout::LineItem::MultilingualText(value) => value.base().clone(),
+                _ => panic!("actual text"),
+            };
+            blocks[0].lines[0].items[0] = oxml_layout::LineItem::Text(segment);
+            match case {
+                "width" => properties.w = None,
+                "height" => properties.h = Some(rdocx_oxml::Twips(0)),
+                "rule" => properties.h_rule = Some("auto".into()),
+                "oversized" => properties.h = Some(rdocx_oxml::Twips(16000)),
+                "negative" => properties.y = Some(rdocx_oxml::Twips(-1)),
+                "align" => properties.y_align = Some("top".into()),
+                "space" => properties.h_space = Some(rdocx_oxml::Twips(1)),
+                "wrap" => properties.wrap = Some("notBeside".into()),
+                "unknown" => properties.h_anchor = Some("future".into()),
+                "extra" => properties
+                    .extra_attributes
+                    .push(("x:future".into(), "v".into())),
+                "line" => facts[0].frame_exact_line_height = None,
+                "mixed" => {
+                    blocks.push(blocks[0].clone());
+                    facts.push(facts[0].clone());
+                    facts[1].frame_exact_line_height = None;
+                }
+                "empty" => blocks[0].lines[0].items.clear(),
+                "border" => blocks[0].borders = Some(Default::default()),
+                "offset" => blocks[0].content_offset_top = 1.0,
+                "gap" => facts[0].flow_gap = -1.0,
+                "nan" => blocks[0].lines[0].height = f64::NAN,
+                "tab" => {
+                    blocks[0].lines[0].items[0] = oxml_layout::LineItem::Tab {
+                        width: 1.0,
+                        leader: None,
+                        align: oxml_layout::TabAlign::Left,
+                        gap: 1.0,
+                    }
+                }
+                "image" => {
+                    blocks[0].lines[0].items[0] = oxml_layout::LineItem::Image {
+                        width: 1.0,
+                        height: 1.0,
+                        media_id: oxml_layout::MediaId(1),
+                    }
+                }
+                "group" => {
+                    blocks[0].lines[0].items[0] = oxml_layout::LineItem::Group {
+                        width: 1.0,
+                        height: 1.0,
+                        baseline: None,
+                        group: oxml_layout::GroupElement {
+                            transform: oxml_layout::Transform::IDENTITY,
+                            clip: None,
+                            opacity: 1.0,
+                            effects: Vec::new(),
+                            children: Vec::new(),
+                        },
+                    }
+                }
+                "figure" => {
+                    blocks[0].lines[0].items[0] = oxml_layout::LineItem::Figure {
+                        item: Box::new(blocks[0].lines[0].items[0].clone()),
+                        alternate_text: "figure".into(),
+                        structure_id: None,
+                    }
+                }
+                "anchor" => Arc::make_mut(&mut facts[0].paint)
+                    .anchors
+                    .push(crate::block::WordAnchorPaint::Image),
+                _ => {
+                    let oxml_layout::LineItem::Text(segment) = &mut blocks[0].lines[0].items[0]
+                    else {
+                        panic!("text");
+                    };
+                    match case {
+                        "baseline" => segment.baseline_offset = 1.0,
+                        "field" => segment.field_kind = Some(oxml_layout::FieldKind::Page),
+                        "note" => {
+                            segment.note = Some(oxml_layout::NoteRef {
+                                stream: oxml_layout::NoteStream::Footnote,
+                                id: 1,
+                            })
+                        }
+                        "hyperlink" => segment.hyperlink_url = Some("https://example.com".into()),
+                        _ => unreachable!(),
+                    }
+                }
+            }
+            assert!(
+                !paginator::ordinary_exact_frame(&properties, &blocks, &facts, &geometry),
+                "{case}"
+            );
+        }
+        // A complete multi-paragraph group checks each paragraph's own height.
+        let mut blocks = content.blocks[..1].to_vec();
+        let mut facts = content.directions[..1].to_vec();
+        blocks.push(blocks[0].clone());
+        facts.push(facts[0].clone());
+        let mut properties = properties.as_ref().clone();
+        properties.h = Some(rdocx_oxml::Twips(600));
+        facts[1].frame_exact_line_height = Some(18.0);
+        blocks[1].lines[0].height = 18.0;
+        assert!(paginator::ordinary_exact_frame(
+            &properties,
+            &blocks,
+            &facts,
+            &geometry
+        ));
+        properties.h = Some(rdocx_oxml::Twips(400));
+        assert!(!paginator::ordinary_exact_frame(
+            &properties,
+            &blocks,
+            &facts,
+            &geometry
+        ));
+    }
+
+    #[test]
+    fn issue288_same_owner_frame_edits_match_held_cold_and_reparsed_story() {
+        for footer in [false, true] {
+            let mut input = issue288_exact_frame_input(footer, 2880, 400, 240, 2000, "");
+            let mut engine = Engine::new_deterministic().unwrap();
+            let held = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+            let held_frame = issue424_positioned_text(&held, "FRAME_TARGET");
+            for (line, height) in [(360, 400), (360, 600), (240, 400)] {
+                let (id, story) = if footer {
+                    (
+                        "F",
+                        WordStory::Footer {
+                            relationship_id: "F".into(),
+                        },
+                    )
+                } else {
+                    (
+                        "H",
+                        WordStory::Header {
+                            relationship_id: "H".into(),
+                        },
+                    )
+                };
+                let part = if footer {
+                    input.footers.get_mut(id).unwrap()
+                } else {
+                    input.headers.get_mut(id).unwrap()
+                };
+                let properties = part.paragraphs[0].properties.as_mut().unwrap();
+                properties.line_spacing = Some(rdocx_oxml::Twips(line));
+                properties.frame.as_mut().unwrap().h = Some(rdocx_oxml::Twips(height));
+                let BodyContent::Paragraph(paragraph) =
+                    &mut input.story_bodies.get_mut(&story).unwrap().content[0]
+                else {
+                    panic!("paragraph");
+                };
+                paragraph.properties = part.paragraphs[0].properties.clone();
+                let owner = &part.paragraphs[0] as *const CT_P;
+                let before = format!("{input:?}");
+                let warm =
+                    crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+                let cold = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                assert_eq!(
+                    format!("{:?}", warm.layout.pages),
+                    format!("{:?}", cold.layout.pages)
+                );
+                assert_eq!(issue424_positioned_text(&held, "FRAME_TARGET"), held_frame);
+                let mut reopened = input.clone();
+                let part = if footer {
+                    &input.footers[id]
+                } else {
+                    &input.headers[id]
+                };
+                assert_eq!(&part.paragraphs[0] as *const CT_P, owner);
+                let bytes = if footer {
+                    part.to_xml_footer().unwrap()
+                } else {
+                    part.to_xml_header().unwrap()
+                };
+                let parsed = rdocx_oxml::header_footer::CT_HdrFtr::from_xml(&bytes).unwrap();
+                if footer {
+                    reopened.footers.insert(id.into(), parsed);
+                } else {
+                    reopened.headers.insert(id.into(), parsed);
+                }
+                let mut document = CT_Document::new();
+                document.body = input.story_bodies[&story].clone();
+                reopened.story_bodies.insert(
+                    story,
+                    CT_Document::from_xml(&document.to_xml().unwrap())
+                        .unwrap()
+                        .body,
+                );
+                let reopened =
+                    crate::layout_document_deterministic_with_provenance(&reopened).unwrap();
+                assert_eq!(
+                    issue424_positioned_text(&warm, "FRAME_TARGET"),
+                    issue424_positioned_text(&reopened, "FRAME_TARGET")
+                );
+                assert_eq!(
+                    issue424_positioned_text(&warm, "FLOW_TARGET"),
+                    issue424_positioned_text(&reopened, "FLOW_TARGET")
+                );
+                assert_eq!(format!("{input:?}"), before);
+            }
+        }
     }
 
     #[test]

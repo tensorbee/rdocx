@@ -185,10 +185,10 @@ unaffected49/seven inputs and no mixed mechanical/behavior commit.
 
 ## Implementation checklist
 
-- [ ] Close footer placement/own-story rule from facts, not a guessed constant.
-- [ ] Close the six small metric mechanism or retain explicit unresolved scope.
-- [ ] Adopt one narrow contract and different invariant before source patch.
-- [ ] Update listed HLD before scoped review, preserve original failed receipts.
+- [x] Close footer placement/own-story rule from facts, not a guessed constant.
+- [x] Close the six small metric mechanism or retain explicit unresolved scope.
+- [x] Adopt one narrow contract and different invariant before source patch.
+- [x] Update listed HLD before scoped review, preserve original failed receipts.
 - [ ] Run final affected native/consumer/hash union once after integration.
 
 ## Open questions
@@ -363,3 +363,13 @@ Reuse existing Rust engine/paginator test carriers and helpers, no new tests bin
 - Positive D admission must be demonstrated for actual emitted metadata/items of every required source shape, including namespace-declaration extra_attributes. Inline Image/Group/Figure/Tab, fields/notes/hyperlinks/baseline shifts, borders/anchors, empty lines, mixed nonexact groups, unknown attributes, alignment, absent/zero/nonexact/oversized dimensions and negative offsets exercise real old fallback. Use available existing carriers. No new Word or fact variant is licensed by this proposal.
 
 Scoped build/check/Clippy/tests and independent microscope follow actual reviewed implementation. Expected output changes are isolated and labelled before any harness adoption. Full suites, affected actual native/source-preserving installed public lifecycle and hash/raster/resource gates run once on the composed final artifact. Passing a local baseline/own-story test does not complete F288.
+
+## Reviewed local source checkpoint, final acceptance pending
+
+The checked implementation items above record the explicitly adopted finite D/R1/R2/R3 engineering policy and its actual scoped source proof. They do not claim recovery of a universal Word baseline/origin law or passing the original seven native metrics. Status stays approved, delivery stays in-progress, and the final native/consumer/hash item remains unticked. This is the canonical workflow's sprint-final-acceptance preparation, not provider-prefix completion or dependency unblocking.
+
+Actual immutable Base066b2932 source plus three existing-API controls built successfully and each reached its required post-layout marker before the intended semantic101. The Source3 candidate check passed and its identified libtest artifactd97361c478e0802c3e2c3b7b7325110ce542977766be8fd9adfcc247ca76cc77 passed21unique exact controls. Source4 differs only by the required formatter line wrap, with exact full-file inverse, production/test-token identity and unchanged rosters. Actual Source4 formatting and strict rdocx-layout all-target/all-feature Clippy passed. The full independent Cell microscope1 and its actual affected Root passes2/3/4 supply the clean final static source lineage. Source1 findings, Source2 test-only check101, Source3 fmt1 and all raw outcomes remain preserved. No old build is relabeled a new Source4 execution.
+
+Actual proof is retained in rendering/f288-production-source3-green21-fmt1 under S96.1 design inputs, plus production-implementation-4 Source4 proof/ROOT_SOURCE4_FMT_1/ROOT_SOURCE4_LINT_1 and candidate-lint-1 raw receipts. The handoff names the exact manifests, paths and review lineage. The same controller/recorder code legitimately reuses the actual stdlib postguard control0, not a product result. No local native, SDK, public installed or final harness execution is inferred.
+
+Final A1-A6 still require the original seven same-source0.5pt native edge/visibility/flow outcomes, authenticated nominal physical fonts, affected public Native/Python/CLI and held/fresh/save/reopen/selected-variant behavior, final schema where applicable, source/refusal/resource/lifetime and deterministic hash/pixel/integrated union. Preserve the unexplained-0.08 response residual and actual old failed comparisons. Intended changed behavior is confined to admitted exact-frame paint baselines, explicit-text footer containment and same-rectangle own-story/body reservations. Exact final affected hash keys must be identified/reviewed before any baseline adoption. No baseline file is changed or passed by this checkpoint. F285/F286 composition, memory/history/calibration and remaining sprint riders stay independent and pending.

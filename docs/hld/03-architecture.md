@@ -21,6 +21,14 @@ Word typed readers can borrow declaration-free inherited namespace slices during
 
 Native story scanner frames store exact p, r, rPr and t names as static byte views and own every other selected name. Resolver-selected and event-local selection remain with their original consumers, including eager Empty projections. Namespace, owner, Field and SDT classification and actual source validation remain independent of name storage. No frame borrows an event buffer or grants Source authority.
 
+## Ordinary furniture geometry
+
+The Word layout producer stores each furniture paragraph's style-resolved exact line height beside its existing shaped blocks and private paint facts. A complete finite group predicate admits fixed-height ordinary horizontal text frames only after checking all frame properties, each shaped paragraph and actual private field/annotation facts. Namespace declarations remain preserved metadata. Every present anchor lock, unsupported attribute, alignment, content kind or unavailable fact retains the existing path.
+
+Ordinary exact-frame paint uses its authored height directly through a concrete private paint authority. Rotated body paint retains its distinct face-metric authority. Neither mutates the shaped font size, raw line metrics, authored offsets or source XML. A qualified explicit-text footer's positive bottom overflow uses its declared fixed-height rectangle and physical page height. That single prepared rectangle supplies paint, body clearance and its square own-story reservation. The existing bounded stable-state/reflow solver owns origin changes and refuses repeated or unproved states before publication. Other frame, drawing, body and drop-cap policies remain separate.
+
+The private scalar is carried and accounted with existing cached furniture content. Existing source, style, font and notes freshness gates remain authoritative. The mechanism's local controls and original seven-case native qualification are distinct evidence obligations.
+
 ## Shared styles and cell edits
 
 The Word facade holds `CT_Styles` in an `Arc`. A private cache binds the exact

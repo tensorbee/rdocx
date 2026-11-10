@@ -1641,11 +1641,25 @@ impl SharedLayoutBlock {
     }
 }
 
+/// Actual private paint authorities. Ordinary frames depend on authored exact
+/// height, while rotated body text also requires the existing face metric.
+#[derive(Clone, Copy)]
+pub(crate) enum ParagraphPaintBaseline<'a> {
+    RotatedExact {
+        height: f64,
+        central: bool,
+        fm: &'a oxml_layout::FontManager,
+    },
+    OrdinaryFrameExact {
+        height: f64,
+    },
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct ParagraphView<'a> {
     pub line_start: usize,
     pub paint: Option<&'a WordParagraphPaint>,
-    pub baseline_policy: Option<(f64, bool, &'a oxml_layout::FontManager)>,
+    pub baseline_policy: Option<ParagraphPaintBaseline<'a>>,
     pub line_gaps: &'a [f64],
     pub border_group_before: bool,
     pub block: &'a ParagraphBlock,

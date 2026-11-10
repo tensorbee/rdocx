@@ -5,9 +5,9 @@
 
 use crate::block::{
     AnchoredContent, AnchoredDrawing, CellBlockSemantics, FieldPaintOwner, LayoutBlock,
-    LayoutBlockLike, PaintLayers, PaintPolicies, PaintedElements, ParagraphBlock, ParagraphView,
-    RowSemantics, ShapePreset, SharedLayoutBlock, TableView, WordAnchorPaint, WordParagraphPaint,
-    WordRowPaint,
+    LayoutBlockLike, PaintLayers, PaintPolicies, PaintedElements, ParagraphBlock,
+    ParagraphPaintBaseline, ParagraphView, RowSemantics, ShapePreset, SharedLayoutBlock, TableView,
+    WordAnchorPaint, WordParagraphPaint, WordRowPaint,
 };
 use crate::table::{CellBlock, FloatingTable, TableRow};
 use std::collections::HashMap;
@@ -317,6 +317,7 @@ pub(crate) struct HeaderFooterBlockSemantics {
     pub direction: oxml_layout::TextDirection,
     pub border_gap: f64,
     pub flow_gap: f64,
+    pub frame_exact_line_height: Option<f64>,
     pub placement: HeaderFooterPlacement,
 }
 
@@ -433,7 +434,7 @@ struct PreparedFurniture {
     starts: Vec<f64>,
     placements: Vec<Option<Rect>>,
     wraps: Vec<PlacedWrap>,
-    // Paragraph frames wrap main body, not ordinary flow in their own story.
+    // Qualified text-footer frames also use this same rectangle in own-story wraps.
     body_frame_wraps: Vec<PlacedWrap>,
 }
 
@@ -466,6 +467,7 @@ fn locate_furniture(
     paints: Option<Vec<Option<Arc<WordParagraphPaint>>>>,
     facts: Option<&[HeaderFooterBlockSemantics]>,
     geometry: &PageGeometry,
+    footer: bool,
     origin: f64,
 ) -> PreparedFurniture {
     let paints = paints.unwrap_or_else(|| {
@@ -500,15 +502,30 @@ fn locate_furniture(
                             .find(|facts| matches!(facts.placement, HeaderFooterPlacement::Flow))
                     })
                     .map_or(0.0, |facts| facts.flow_gap);
-                let rect = frame_rect(
+                let mut rect = frame_rect(
                     properties,
                     &blocks[index..end],
                     frame_facts,
                     geometry,
                     y + anchor_gap,
                 );
+                let qualified =
+                    ordinary_exact_frame(properties, &blocks[index..end], frame_facts, geometry);
+                if qualified
+                    && footer
+                    && properties.v_anchor.as_deref() == Some("text")
+                    && properties.y.is_some_and(|value| value.0 > 0)
+                    && [rect.x, rect.y, rect.width, rect.height]
+                        .into_iter()
+                        .all(f64::is_finite)
+                    && rect.x >= 0.0
+                    && rect.x + rect.width <= geometry.page_width
+                    && rect.y + rect.height > geometry.page_height
+                {
+                    rect.y = rect.y.min(geometry.page_height - rect.height);
+                }
                 placements[index] = Some(rect);
-                body_frame_wraps.push(PlacedWrap {
+                let placed = PlacedWrap {
                     rect,
                     wrap: if matches!(properties.wrap.as_deref(), Some("none" | "notBeside")) {
                         WrapType::TopAndBottom
@@ -519,7 +536,11 @@ fn locate_furniture(
                     dist_bottom: properties.v_space.map_or(0.0, |value| value.to_pt()),
                     dist_left: properties.h_space.map_or(0.0, |value| value.to_pt()),
                     dist_right: properties.h_space.map_or(0.0, |value| value.to_pt()),
-                });
+                };
+                body_frame_wraps.push(placed);
+                if qualified && footer && properties.v_anchor.as_deref() == Some("text") {
+                    wraps.push(placed);
+                }
                 continue;
             }
             Some(HeaderFooterPlacement::FrameContinuation) => continue,
@@ -626,6 +647,7 @@ fn prepare_furniture(
         None,
         facts,
         geometry,
+        footer,
         origin,
     );
     // The legacy public interface carries no private source placement metadata.
@@ -647,6 +669,7 @@ fn prepare_furniture(
             Some(previous.paints.clone()),
             facts,
             geometry,
+            footer,
             origin,
         )
         .wraps;
@@ -688,7 +711,15 @@ fn prepare_furniture(
             y += blocks[index].content_height() + before_lines[index].iter().sum::<f64>();
             after = source.space_after;
         }
-        let current = locate_furniture(blocks, before_lines, Some(paints), facts, geometry, origin);
+        let current = locate_furniture(
+            blocks,
+            before_lines,
+            Some(paints),
+            facts,
+            geometry,
+            footer,
+            origin,
+        );
         let state = current.state();
         // This validates both the offered obstacles and the footer origin at
         // the actual resulting line/placement state, not just equal heights.
@@ -5162,7 +5193,11 @@ fn paginate_paragraph<B: LayoutBlockLike>(
         baseline_policy: para
             .semantics
             .and_then(|semantics| semantics.tb_rl_exact_baseline)
-            .map(|(height, central)| (height, central, pager.fm)),
+            .map(|(height, central)| ParagraphPaintBaseline::RotatedExact {
+                height,
+                central,
+                fm: pager.fm,
+            }),
         ..para
     };
     let space_before = pager.space_before(para.space_before);
@@ -5661,14 +5696,23 @@ fn render_para_split(
     }
 }
 
-/// A rotated exact line keeps its raw advance and font metrics. This private
-/// paint baseline has separate line-height and actual face-metric authorities.
+/// Exact paint authorities leave raw advances and line/font metrics unchanged.
+/// Ordinary frame height and rotated text-face metrics remain separate policies.
 /// Decorations and occupied container bands still use the restored line box.
 fn paragraph_line_baseline(
     line: &LayoutLine,
-    policy: Option<(f64, bool, &FontManager)>,
+    policy: Option<ParagraphPaintBaseline<'_>>,
 ) -> Option<f64> {
-    let (height, central, fm) = policy?;
+    let (height, central, fm) = match policy? {
+        ParagraphPaintBaseline::OrdinaryFrameExact { height } => {
+            return (height.is_finite() && height > 0.0).then_some(0.8 * height);
+        }
+        ParagraphPaintBaseline::RotatedExact {
+            height,
+            central,
+            fm,
+        } => (height, central, fm),
+    };
     if !height.is_finite() || height <= 0.0 {
         return None;
     }
@@ -7002,6 +7046,165 @@ fn render_change_bar_at(
     });
 }
 
+/// The same priced group height supplies frame sizing and finite qualification.
+fn frame_content_height(blocks: &[ParagraphBlock], facts: &[HeaderFooterBlockSemantics]) -> f64 {
+    blocks
+        .iter()
+        .zip(facts)
+        .map(|(block, facts)| facts.flow_gap + block.content_height())
+        .sum::<f64>()
+        + blocks.last().map_or(0.0, |block| block.space_after)
+}
+
+/// Complete finite admission for ordinary exact-text furniture frames. This
+/// observes existing shaped values only, never granting reader/source authority.
+pub(super) fn ordinary_exact_frame(
+    properties: &rdocx_oxml::CT_FramePr,
+    blocks: &[ParagraphBlock],
+    facts: &[HeaderFooterBlockSemantics],
+    geometry: &PageGeometry,
+) -> bool {
+    let rdocx_oxml::CT_FramePr {
+        drop_cap,
+        lines,
+        w,
+        h,
+        v_space,
+        h_space,
+        wrap,
+        h_anchor,
+        v_anchor,
+        x,
+        x_align,
+        y,
+        y_align,
+        h_rule,
+        anchor_lock,
+        extra_attributes,
+    } = properties;
+    let (Some(width), Some(height), Some(x), Some(y)) = (*w, *h, *x, *y) else {
+        return false;
+    };
+    let width = width.to_pt();
+    let height = height.to_pt();
+    if drop_cap.as_deref().is_some_and(|value| value != "none")
+        || lines.is_some()
+        || anchor_lock.is_some()
+        || h_rule.as_deref() != Some("exact")
+        || !matches!(wrap.as_deref(), None | Some("around"))
+        || !matches!(h_anchor.as_deref(), None | Some("text" | "margin" | "page"))
+        || !matches!(v_anchor.as_deref(), None | Some("text" | "margin" | "page"))
+        || x_align.is_some()
+        || y_align.is_some()
+        || x.0 < 0
+        || y.0 < 0
+        || v_space.is_some_and(|value| value.0 != 0)
+        || h_space.is_some_and(|value| value.0 != 0)
+        || extra_attributes
+            .iter()
+            .any(|(name, _)| name != "xmlns" && !name.starts_with("xmlns:"))
+        || ![width, height, geometry.page_width, geometry.page_height]
+            .into_iter()
+            .all(|value| value.is_finite() && value > 0.0)
+        || width > geometry.page_width
+        || height > geometry.page_height
+        || blocks.is_empty()
+        || blocks.len() != facts.len()
+    {
+        return false;
+    }
+    for (block, facts) in blocks.iter().zip(facts) {
+        let Some(exact) = facts
+            .frame_exact_line_height
+            .filter(|height| height.is_finite() && *height > 0.0)
+        else {
+            return false;
+        };
+        if block.lines.is_empty()
+            || block.borders.is_some()
+            || !block.anchored.is_empty()
+            || block.content_offset_top != 0.0
+            || !facts.paint.anchors.is_empty()
+            || !facts.paint.rows.is_empty()
+            || !facts.paint.field_occurrences.is_empty()
+            || !facts.paint.input_annotations.is_empty()
+            || !facts.paint.line_annotations.is_empty()
+            || ![
+                facts.flow_gap,
+                block.space_before,
+                block.space_after,
+                block.content_height(),
+            ]
+            .into_iter()
+            .all(|value| value.is_finite() && value >= 0.0)
+        {
+            return false;
+        }
+        for line in &block.lines {
+            if line.height != exact
+                || ![
+                    line.width,
+                    line.ascent,
+                    line.descent,
+                    line.line_gap,
+                    line.indent_left,
+                    line.available_width,
+                ]
+                .into_iter()
+                .all(f64::is_finite)
+            {
+                return false;
+            }
+            let mut text = false;
+            for item in &line.items {
+                let segment = match item {
+                    LineItem::Text(segment) | LineItem::Marker(segment) => segment,
+                    LineItem::MultilingualText(segment) => {
+                        if !segment
+                            .x_advances()
+                            .iter()
+                            .chain(segment.y_advances())
+                            .chain(segment.x_offsets())
+                            .chain(segment.y_offsets())
+                            .all(|value| value.is_finite())
+                        {
+                            return false;
+                        }
+                        segment.base()
+                    }
+                    _ => return false,
+                };
+                text |= !segment.text.is_empty();
+                if !segment.font_size.is_finite()
+                    || segment.font_size <= 0.0
+                    || ![
+                        segment.width,
+                        segment.ascent,
+                        segment.descent,
+                        segment.line_gap,
+                    ]
+                    .into_iter()
+                    .all(f64::is_finite)
+                    || !segment.advances.iter().all(|value| value.is_finite())
+                    || segment.baseline_offset != 0.0
+                    || segment.field_kind.is_some()
+                    || segment.field_source.is_some()
+                    || segment.note.is_some()
+                    || segment.note_reference_source.is_some()
+                    || segment.hyperlink_url.is_some()
+                {
+                    return false;
+                }
+            }
+            if !text {
+                return false;
+            }
+        }
+    }
+    let content_height = frame_content_height(blocks, facts);
+    content_height.is_finite() && content_height <= height
+}
+
 fn frame_rect(
     properties: &rdocx_oxml::CT_FramePr,
     blocks: &[ParagraphBlock],
@@ -7020,12 +7223,7 @@ fn frame_rect(
                 .fold(0.0, f64::max)
         })
         .max(0.0);
-    let content_height = blocks
-        .iter()
-        .zip(facts)
-        .map(|(block, facts)| facts.flow_gap + block.content_height())
-        .sum::<f64>()
-        + blocks.last().map_or(0.0, |block| block.space_after);
+    let content_height = frame_content_height(blocks, facts);
     let declared = properties.h.map_or(0.0, |value| value.to_pt());
     // MS-OE376 2.1.48(e-h): Word's defaults differ from ECMA here.
     // Imported attributes stay untouched. Zero height always means automatic.
@@ -7079,6 +7277,7 @@ fn frame_rect(
 
 #[allow(clippy::too_many_arguments)]
 fn render_frame_blocks(
+    properties: &rdocx_oxml::CT_FramePr,
     blocks: &[ParagraphBlock],
     facts: &[HeaderFooterBlockSemantics],
     rect: Rect,
@@ -7087,6 +7286,7 @@ fn render_frame_blocks(
     media: &HashMap<MediaId, ImageData>,
 ) -> oxml_layout::Result<PaintLayers> {
     let mut layers = PaintLayers::default();
+    let exact_frame = ordinary_exact_frame(properties, blocks, facts, geometry);
     let frame = PageGeometry {
         margin_left: rect.x,
         margin_right: geometry.page_width - rect.x - rect.width,
@@ -7130,7 +7330,10 @@ fn render_frame_blocks(
             ParagraphView {
                 line_start: 0,
                 paint: Some(&facts.paint),
-                baseline_policy: None,
+                baseline_policy: exact_frame
+                    .then_some(facts.frame_exact_line_height)
+                    .flatten()
+                    .map(|height| ParagraphPaintBaseline::OrdinaryFrameExact { height }),
                 line_gaps: &[],
                 border_group_before: false,
                 block: paragraph,
@@ -7190,11 +7393,15 @@ fn render_hf_blocks(
         let y = prepared.starts[index];
         if let Some(facts) = facts {
             match &facts.placement {
-                HeaderFooterPlacement::Frame { paragraphs, .. } => {
+                HeaderFooterPlacement::Frame {
+                    properties,
+                    paragraphs,
+                } => {
                     let end = index + paragraphs;
                     let frame_facts =
                         &directions.expect("frame facts accompany blocks")[index..end];
                     layers.append(&mut render_frame_blocks(
+                        properties,
                         &blocks[index..end],
                         frame_facts,
                         prepared.placements[index].expect("prepared frame"),
@@ -11560,7 +11767,11 @@ mod tests {
                     ParagraphView {
                         line_start: 0,
                         paint: None,
-                        baseline_policy: Some((12.0, true, &fm)),
+                        baseline_policy: Some(ParagraphPaintBaseline::RotatedExact {
+                            height: 12.0,
+                            central: true,
+                            fm: &fm,
+                        }),
                         line_gaps: &reflow.before_lines,
                         border_group_before: false,
                         block: &reflow.paragraph,
@@ -11724,7 +11935,11 @@ mod tests {
                     ParagraphView {
                         line_start: 0,
                         paint: None,
-                        baseline_policy: Some((12.0, true, &fm)),
+                        baseline_policy: Some(ParagraphPaintBaseline::RotatedExact {
+                            height: 12.0,
+                            central: true,
+                            fm: &fm,
+                        }),
                         line_gaps: &[],
                         border_group_before: false,
                         block: &grouped,
@@ -11781,7 +11996,14 @@ mod tests {
                 },
             }];
             let mut graphic_paints = Vec::new();
-            for policy in [None, Some((12.0, true, &fm))] {
+            for policy in [
+                None,
+                Some(ParagraphPaintBaseline::RotatedExact {
+                    height: 12.0,
+                    central: true,
+                    fm: &fm,
+                }),
+            ] {
                 let mut painted = Vec::new();
                 painted.extend(
                     render_paragraph_lines(

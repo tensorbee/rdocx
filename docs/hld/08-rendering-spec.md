@@ -2103,7 +2103,7 @@ physical table settles once against prior tables in story order. Its whole
 settled rectangle supplies every row, wrap reservation and paint position.
 Floating ownership and table-only overlap follow ECMA-376 17.4.56 and 17.4.57.
 Drawings and ordinary frames do not enter the table-only overlap relation.
-Same-story ordinary header/footer flow ignores paragraph-frame obstacles.
+Same-story ordinary header/footer flow retains its existing paragraph-frame obstacle policy except for the finite exact-text footer domain below.
 Tables and drawings retain their own wrapping policy. Selected prepared frame
 rectangles reserve actual intersecting main-body bands through the existing
 body wrap policy. Paint and body obstacles share one physical rectangle on
@@ -2124,15 +2124,21 @@ and zero height is automatic. Explicit values remain authoritative. Imported
 attributes are unchanged. Drop and margin drop-cap modes keep the existing
 unsupported fallback and do not enter ordinary positioned frame layout.
 
-Native Word parity is not qualified for seven observed ordinary furniture-frame
-cases. The margin, omitted and page vertical-anchor controls in both header and
-footer have a0.551202pt maximum measured edge difference, exceeding the
-unchanged0.5pt criterion. In the explicit-text-anchor footer control, the
-library frame lies outside the page and following ordinary footer text stays
-144pt left of Word's position. Same-story flow ignoring frame obstacles is the
-current mechanism, with that observed failure rather than a general Word
-compatibility guarantee. Authored offsets and nominal11pt/16pt source fonts
-remain authoritative. Pending S96.1 F-X288 owns the user-approved seven-case
+Ordinary horizontal furniture frames have a finite exact-text policy. The complete group requires explicit positive fixed width/height and exact height rule, nonnegative explicit offsets, supported anchor tokens, no alignment, anchor lock or nonzero wrap distances, and absent/around square wrapping. Only namespace declarations may remain as extra attributes. Every paragraph must retain its own finite positive style-resolved exact height, actual lines of that height, finite ordinary text and no field, note, hyperlink, baseline shift, border, anchored object or private field/annotation occurrence. The complete priced group must fit the declared height. Unknown or unavailable state and every present anchor lock retain the old path, including explicit false and unknown lexical values that the typed reader maps to the same false value.
+
+Within that domain, paint uses0.8 times each paragraph's authored exact height without changing font size, glyph metrics, advances or line boxes. Rotated body paint retains its existing separate policy. A qualified footer with explicit text anchor and positive authored y selects min(raw_y,page_height-declared_height) only for positive bottom overflow of a finite horizontally contained rectangle. Header, other anchors, aligned, nonexact, oversized, negative and unsupported cases retain prior placement. This is a bounded intended geometric policy, not a universal Word-origin or export-quantization law.
+
+The same final rectangle is stored for paint and main-body clearance. Qualified text footers also offer that exact square obstacle to own-story flow for both fitting and overflowing placements. Existing real reflow recomputes origin, paragraph bands and reservations, accepting only the existing stable state or retaining the32-candidate repeated-state refusal. Frame content itself is not flow height. There is no paint-only displacement or second rectangle.
+
+Native Word parity remains unqualified for seven observed ordinary furniture-frame
+cases. Retained predecessor margin, omitted and page vertical-anchor controls
+in both header and footer have a0.551202pt maximum measured edge difference,
+exceeding the unchanged0.5pt criterion. The retained explicit-text-anchor footer
+comparison has off-page library frame paint and ordinary footer text144pt left
+of Word's position. The finite intended repair above remains subject to the original same-source
+metrics and lifecycle gates. Earlier own-story-ignore failures remain actual
+failed evidence, rather than a general Word compatibility guarantee. Authored offsets and nominal11pt/16pt source fonts
+remain authoritative. In-progress S96.1 F-X288 owns the user-approved seven-case
 release carry, and Issue424 remains open. This boundary does not extend to
 body frames or drop caps, alter the original failed measurements, or waive
 other native/schema qualification. Row-split differences are separate.
