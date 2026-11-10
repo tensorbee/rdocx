@@ -24,7 +24,7 @@
 | F-X284 | Review performance and memory and rank optimization work | M | done | - |
 | F-X285 | Complete carried numerical performance targets | L | in-progress | codex |
 | F-X286 | Qualify and reduce memory footprint and retained history | L | in-progress | codex |
-| F-X287 | Repair note comparison after Word-save normalization | L | pending | - |
+| F-X287 | Repair note comparison after Word-save normalization | L | in-progress | codex |
 | F-X288 | Repair seven native ordinary furniture-frame differences | L | pending | - |
 | F-X289 | Requalify historical native kerning and right-edge coverage | L | pending | - |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | L | pending | - |
