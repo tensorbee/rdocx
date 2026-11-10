@@ -46,7 +46,7 @@
 | F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L | pending | - |
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | pending | - |
 | F-X308 | Reduce binary size and tune build profiles | L | pending | - |
-| F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M | pending | - |
+| F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M | in-progress | codex |
 
 ## Sequencing note
 

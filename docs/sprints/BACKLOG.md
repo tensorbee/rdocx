@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 334 | 300 | 4 | 26 |
-| **Total** | **665** | **582** | **4** | **75** |
+| X, Cross-cutting | 334 | 300 | 5 | 25 |
+| **Total** | **665** | **582** | **5** | **74** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -888,11 +888,11 @@ HLD14 contract before adopting contributor changes.
 | F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | S96.1 | L | pending |
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | S96.1 | M | pending |
 | F-X308 | Reduce binary size and tune build profiles | S96.1 | L | pending |
-| F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | S96.1 | M | pending |
+| F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | S96.1 | M | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 
-F-X309 separately registers new Issue447 UTF-8 BOM story-part failure. It is pending, undesigned and unclaimed. Original numerical/memory/native obligations and the14static-review dispositions remain unchanged. Registration is not a reproduction, source fix or completion.
+F-X309 owns new Issue447 UTF-8 BOM story-part failure. Its design is approved and it is in progress in an isolated codex worker. Original numerical/memory/native obligations and the14static-review dispositions remain unchanged. This claim supplies no reproduction, source fix or completion.
 
 F-X295 through F-X308 register the 2026-11-09 static performance review at the user's request. They are pending, unclaimed and undesigned, and each depends on F-X284, whose authenticated ranking decides their order, merges, splits or archival before any claim. They change no F-X285, F-X286, F-X291 or F-X294 obligation and create no timing, memory or completion credit. Story definitions are in `docs/hld/14-development-backlog.md`, S96.1 static performance review registration.
 
