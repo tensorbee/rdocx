@@ -193,12 +193,12 @@ retained producer, and a new app version needs its own explicit applicability.
 
 ## HLD impact
 
-The initial fact-only checkpoint changed no HLD. For the independently reviewed finite pair-permission and equal-total body-distribution production stages adopted below, implement exactly these files before scoped completion:
+The initial fact-only checkpoint changed no HLD. For the independently reviewed finite pair-permission, equal-total body-distribution and singleton-script production stages adopted below, implement exactly these files before scoped completion:
 
-- `docs/hld/03-architecture.md`: Word-to-neutral configuration ownership, immutable shaped-work lifetime, exact reuse/transfer and private body/reflow/cache authority.
+- `docs/hld/03-architecture.md`: Word-to-neutral configuration ownership, immutable shaped-work lifetime, exact reuse/transfer and private body/reflow/cache authority and constructor-derived singleton measurement ownership.
 - `docs/hld/04-opc-and-packaging.md`: imported settings preservation, checked set/remove and unchanged refusal/package contracts.
-- `docs/hld/08-rendering-spec.md`: nominal threshold versus document permission, finite settings/request/font domain, uncertainty fallback, finite equal-total body distribution with old/default boundaries and the separate unresolved script law.
-- `docs/hld/10-bindings-spec.md`: exact additive Rust surfaces and defaults, unchanged LayoutInput and Native/Python/CLI signatures, errors and held results.
+- `docs/hld/08-rendering-spec.md`: nominal threshold versus document permission, finite settings/request/font domain, uncertainty fallback, finite equal-total body distribution and singleton script/nominal-mark policy with explicit old/default and no-positive-wrap boundaries.
+- `docs/hld/10-bindings-spec.md`: exact additive Rust surfaces and defaults, unchanged LayoutInput and Native/Python/CLI signatures, actual-owner measurement context, errors and held results.
 - `docs/hld/12-testing-strategy.md`: stage-local proof versus original final debt, unchanged pitch and original metric controls, authenticated artifact/font/native provenance, exact hash/pixel attribution and permanent historical coverage limit.
 
 No HLD14 or HLD15 change is selected. The initial None scope remains preserved in the pre-adoption plan and actual historical receipts.
@@ -554,3 +554,127 @@ Root may independently review/adopt this finite body stage if its intended polic
 For this body stage, the exact additional HLD worklist is03 architecture/private body/reflow/cache authority,08 finite source-field distribution and old/default boundaries, and12 original metric/evidence/debt. The already adopted permission stage's04/10 work remains in the full F290 worklist and is not removed. No new public API/parser/dependency/font asset is selected by this additional stage. No HLD is edited now.
 
 Risk routing remains layout/line metrics, compatibility imported fields, cached read facts, multiple consumers and actual external-oracle applicability. Local actual functional RED/GREEN, affected checks/strict Clippy, ordinary artifact-bound installed public observations and independent microscope are required after adoption/claim. Final actual source/font/native metrics, deterministic hash/pixels, typing/packages/WASM/resource/memory/performance composition and sprint union remain once over the integrated result. No baseline update or execution permission comes from this report.
+
+## Singleton script-stage adoption, 2026-11-10
+
+Root adopts the finite singleton script rule in candidate2 SHA256985b3c999f97d92a30ac6bffc10a979e9f768d2eb308e2eae3cc727ede888a81 after actual independent Root contract pass1 reports zero defects and smells. All six packet members and14 current source pins matched. The source-only packet and its earlier preparation guard failure remain preserved. Original A1-A7, the P1-P7 pair stage and equal-total body stage are unchanged. This is a precise intended engineering policy and callable measurement bridge, not a proved Word law, rendered result or completed feature.
+
+The exact S1-S6 domain, constructor/current-writer proof, actual checked source span and live final-input element membership below are operative. Counts, equal values, raw fingerprints or a clone alone never grant body authority. Native retains the independent actual fragment reader and existing error ordering first. Full layout and actual-owner measurement use the same admitted whole input and substantive paragraph producer. Unknown/excluded inputs retain the complete old route. A failed positive consistency premise stays a qualification blocker, not a fallback-specific success. No new Source credit, budget, public surface or parser grammar is selected.
+
+Adopt the stated no-positive-wrap restriction. No new speculative reflow/paint policy field is authorized. If an admitted modified block can actually reach a production rebreak, stop for a closed reflow amendment before extending this stage. Keep original source properties, nominal kerning-before-scaling, checked integer halfpoint arithmetic and independent actual nominal mark authority. No offsets, font-name condition, residual fitting or metric relaxation are authorized.
+
+The existing exact HLD03/04/08/10/12 list remains definitive. In addition to03/08/12 below, HLD10 must state the concrete actual-owner versus independent-block behavior of the existing hidden measurement facade/promoted method and Native's checked source-location bridge, while preserving all public signatures. This is consumer semantics within the existing file list, not a new API. All final original-source native/font/public/schema/resource/typing/package/WASM/hash/pixel/memory/performance obligations remain. The body-only hash exposure does not authorize pair/script deltas. No baseline update, claim, source lease or execution follows without the ordinary workflow and actual evidence.
+
+The reproduced author rule follows. Its original unadopted/proposed wording records lineage and is superseded only by this adoption. Future execution and completion remain conditional on actual gates.
+
+## S1. One source domain, shared by actual body and measurement consumers
+
+Define one substantive private Engine predicate in existing engine.rs, consumed by the actual body producer and Engine::measure_content. It recognizes the real sole direct CT_P inside the supplied LayoutInput. It is not a public field, configuration, namespace policy, source receipt or retained cache. Actual body and measurement must use this same whole-input domain, not different leaf-only approximations.
+
+Require all of:
+
+1. document.body.content has exactly one BodyContent::Paragraph. No table/control/raw/other body entry exists. Exhaustively inspect CT_P at rdocx-oxml/text.rs:17196: properties None, runs contains exactly one real direct run, every hyperlink/comment/bookmark/raw/control/revision/equation/ruby vector empty. Count is only one constraint, never ownership authority by itself.
+2. Exhaustive CT_R at text.rs:9642 has exactly one RunContent::Text, with extra_xml, extra_xml_positions and alt_drawings empty. Text contains only ASCII letters and U+0020, begins and ends with a letter and is nonempty. No specific string, length, font name or case ID is tested. Fields, markers, notes, breaks, tabs, objects and wrappers cannot enter.
+3. Final body sectPr is None, using existing default_letter, or contains only ordinary page geometry. Permit positive page_width/page_height, orientation, nonnegative usable margins/gutter/header/footer distances. All other actual CT_SectPr fields at document.rs:10459 are None/empty, including columns, page/line numbering, break policy, vertical alignment, text_direction, doc_grid, refs, notes, page borders, paper source, title page, revision/change and raw carriers. This whitelist is exhaustively destructured. The only paragraph has no pPr/sectPr, so actual main_story_item_sections at engine.rs:176 necessarily chooses the same final/default horizontal ungridded section.
+4. Headers, footers and story_bodies are empty, footnotes/endnotes absent, images/charts empty, automatic_hyphenation false and document background/background_extra_xml/root_attributes absent/empty. Extra namespaces cannot rebind Word names or carry unknown semantic attributes. Paragraph/run/property roots have no foreign carriers. This removes every other current semantic-revision and obstacle producer, not merely revisions in the selected paragraph.
+5. Actual resolved PPr may differ from CT_PPr::default only in space_before, space_after, line_spacing and line_rule. Spacing before/after is nonnegative. line_rule is None or auto, and actual converted spacing is Single or finite positive Multiple. All current fields at paragraph_properties.rs:308 through449 outside that explicit whitelist are default/absent/empty, including mark rpr, numbering/carriers/revisions, directions/grid/frame/borders/tabs/outline/indents/breaks/keeps/shading and raw content. Future nondefault fields must decline. Physically authored paragraph pPr remains None.
+6. Actual direct/effective run RPr and independently resolved mark RPr meet S3. The run is superscript and the nominal mark is not scripted/positioned. Whole ordinary body and detached public measurement cannot silently disagree about this permission.
+
+All nonbody and public low-level layout_paragraph wrappers explicitly pass the old private policy. Related_scope None alone never certifies body role. No supported semantic revision survives S1. Therefore prepared_semantic_layout_input retains all actual admission/read/projection work but stays Cow::Borrowed for a positive input. If an actual candidate unexpectedly requires Cow::Owned, that positive premise fails and qualification stops. Do not relocate an old pointer through an independently cloned root.
+
+## S2. Constructor-proven Native physical bridge
+
+The unchanged Engine measurement arguments already contain &LayoutInput and &BodyContent at engine.rs:4267. Existing source test engine.rs:27110 passes an actual input.document.body.content element. P1-P7 already adopts the substantive Engine measurement promotion and configuration. This stage adds no further public function, argument, LayoutInput member, sentinel or policy toggle.
+
+Document::measure_content at document.rs:51247 must keep all current operations and their order: positive width, checked current story source/item, namespace closure, actual wrapped CT_Document reader, exactly-one-block/type checks, related relationship selection, then actual build_layout_input_with_fonts. The independently parsed content stays available as the full old fallback. Do not substitute a staged model for that reader or skip its errors.
+
+The positive Native owner mapping combines actual current Source affiliation with actual known constructors:
+
+- story_item_source at32385 reads through story_source_owner_and_layout at30947, spanned_story_sources at30796 and main_part_with_body_spans at28819. That source is CURRENT writer output, not arbitrary package raw bytes. serialized_main_part_in at28707 validates resources and either requalifies its retained writer against current self.document at28722 or actually serializes that same model/content at28746. No stale opening token or equal byte buffer mints a new source role.
+- Require the requested actual owner is the current main part Body owner0, nonend, actual Paragraph and direct_owner_child. Use existing direct_body_item_location(0) at33073 or its same-source scan implementation to establish that its actual selected full span/part/kind is the requested current span, and no second direct content child exists except final sectPr. Do not use index_path[0] as a typed index. A conventional fingerprint0 Body StoryId is accepted only after the existing checked lookup resolves its real owner and the actual span matches. Raw ContentLocation equality would incorrectly reject that valid existing API form and is not the proposed test.
+- Simultaneously require the current model has S1's one ordinary typed paragraph and no opaque/control/revision alternatives. CT_Body's real reader pushes one Box<CT_P> for its actual Word paragraph branch at rdocx-oxml/document.rs:13404. Controls/unknowns make distinct enum entries at13510 onward. Its current span writer at13989 writes that actual modeled owner. With no raw/alternate branch, there is exactly one concrete reader/writer constructor chain from THIS current owner to THIS checked source child. No inference from count or matching text alone is involved.
+- build_layout_input clones that SAME self.document at document.rs:52257, performs header inheritance/drawing binding and semantic projection, then moves that clone into LayoutInput.document at52475. In S1 there are no refs, drawings, revisions or paragraph section properties for these transformations to replace/reorder. prepare_semantic_body_projection at52308/19781 traverses the plain leaf without changing its body slot. Therefore the final input's sole paragraph is precisely the actual constructor-derived clone of the checked current source owner.
+- Borrow actual &input.document.body.content[0] only after this proof. Engine compares the incoming enum reference by std::ptr::eq with the actual element of THAT SAME input, then applies S1/S3. No structural CT_P/Table/document equality, address normalization, source text hash or retained pointer is used. Cloned standalone values, note/table/control descendants and another input's owner cannot become positive.
+
+Retain the already acquired source/owner/layout when doing this proof. The existing story_item_source is just the two underlying current-source and span operations, so measurement may use those same operations directly to retain their facts without changing their order. Reuse current scan data for direct-child identity where available. Existing whole-scan fallback stays authoritative if the block scan is unavailable. No reader or budget is restarted under new credit. No optional error may replace an earlier required error.
+
+This mapping is total for an admitted ordinary current Document under S1: the real known current writer emits the single known owner, checked source selection names it, and final-input construction does not transform it. A contrary actual source/owner/type premise is NOT permission to use old measurement while full layout changes height. Preserve it as an actual failed premise and stop the stage's qualification. Outside S1 both consumers stay old. This necessary positive consistency assertion is a test/invariant obligation, not an allowed false success, generic output normalization or newly waived source.
+
+## S3. Concrete run/mark/font eligibility and intended halfpoint rule
+
+Resolve run properties through existing cascade/direct merge at engine.rs:11929. Use an exhaustive finite CT_RPr prototype at run_properties.rs:438: permit only ordinary font family/theme slots, sz/sz_cs, kern and vert_align. Actual source style_id and font_hint are absent. Every other current field is None/empty, including all bold/italic, color/decorations/caps, languages/scripts/directions, spacing/width/position, hidden/effects/borders/fitText/shading, foreign attributes and revision/change/raw carriers. Future nondefault members decline. On the run require effective superscript and actual positive nominal sz. On the mark allow the same font/size/kern fields but require vert_align and position absent, and actual positive effective sz equal to that run nominal sz. Do not accept a fallback11 as size proof.
+
+The actual nominal mark is equation_rpr resolved from Normal/docDefaults at engine.rs:12826, independent of the run's superscript. Resolve its actual physical font and existing Word tuple at12995. It may differ from the script's physical face. No face substitution, name equality or script-font-as-mark shortcut is proposed. Require finite nonnegative mark metrics, positive ascent and natural extent >=1. Missing optional mark metrics leaves every old value unchanged.
+
+Use the script FontId already selected by the ordinary resolver at12038. FontManager::font_data at font.rs:3521 provides actual bytes/index/variation/synthesis. Require static/nonsynthetic/no variations or variable tables, supported complete OS/2 version1..5 with trustworthy codepages and non-CJK classification, valid unitsPerEm, complete actual ASCII glyph coverage and usable actual recommendation fields. Unknown/malformed optional facts retain old behavior, not a new parser error or allowance. No second family resolution.
+
+Require zero recommended horizontal offset and positive superYSize/superYOffset both below one em. For nominal HalfPoint integer N, use checked widened products and integer division:
+
+    display_hp = (N * superYSize) / unitsPerEm
+    rise_hp = (N * superYOffset) / unitsPerEm
+
+Both quotients must be positive and below N before conversion by division by2. This is an intended downward-halfpoint engineering rule, NOT proof of Word's render rounding. Retained Carlito22*1331/2048 and22*976/2048 give14/10halfpoints, intending7pt/5pt. No fitted intercept, .24grid, offset, font-name branch or threshold change is selected. Public FontManager metrics and original source halfpoints remain unchanged.
+
+## S4. Atomic display sizing and actual nominal-mark line authority
+
+Keep early ordinary0.58/0.33, initial face resolution, provisional real shaping and every mandatory source/font error in existing order. Nominal kern is decided before display scaling, including actual P1-P7 permission. Do not rewrite sz, kern, text or any source XML.
+
+At the late existing boundary after real paragraph_mark at12995 and before final shape_word_multilingual_items at13066, prove all S1-S3 and exactly one genuine ordinary InlineItem::Text producer, WordInputOrigin::Text, no annotation/structural/field/private occurrence. Obtain real same-FontId new-size shared metrics before any mutation. Missing optional proof preserves the full provisional old route.
+
+Only after all guards succeed set that base Text segment's actual display size, rise, shared ascent/descent/gap to those checked values. Keep nominal kern and existing source/origin. The existing final shaper still executes on exact text, replacing glyphs/advances/width at font.rs:3207. Legacy final shaping preserves base metrics at3210, so a display-only field change is wrong. The finite ASCII/one-font/no-language/no-effects domain prevents a different source face or generated object from entering. A real final-shaper error stays a real atomic error. Do not retry it with reset budgets or publish a half-new recipe.
+
+After the real line break and ordinary source/annotation checks, run today's restore_word_line_heights first, then a separate source-qualified nominal-mark restoration before block/cache publication. Validate the WHOLE result before writes. For each actual resulting line, use the actual mark tuple:
+
+    A = mark.ascent + mark.line_gap
+    D = mark.descent
+    L = A + D
+    line.ascent = A
+    line.descent = D
+    line.line_gap = 0
+    Single height = L
+    Multiple height = L + (factor - 1) * L
+
+This preserves the existing spacing arithmetic association at convert.rs:188, not L*factor reassociation. No fixed82.8 body anchor is installed. Actual paginator baseline minus the actual new rise positions glyphs, while actual paragraph spacing/margins remain. This changes height, so actual-owner measurement MUST use this identical substantive producer/restoration. The adopted equal-total body stage excludes superscript and cannot redistribute this mark again. No global mark merging or generic metric replacement.
+
+An existing-file convert.rs helper is substantive and private. It can change only this finite paragraph's all-line extents/height, preserving source/items/glyphs/advances/width. Unknown or invalid whole-result proof cannot partially modify early lines. A failed mandatory final shape or source check does not turn into an old-route retry.
+
+## S5. Cache and structural reflow boundary
+
+Compute the identical whole-input role before BOTH body cache paths and inside actual-owner measurement. Add it to actual ParagraphCacheKey comparison/construction at engine.rs:6438/6500. A paragraph fingerprint or cached clone does not prove the document still has only that owner. Keep all actual style/font/section/input context and adopted P1-P7 configuration invalidation. No new cache family, source key, AST shadow, policy epoch or identity token.
+
+This narrower stage has NO positive wrapping/furniture reflow domain. S1 removes every current obstacle producer: no drawing/alternate drawing in its only run, no other body/table/control, no related furniture/notes, no background or section page-border policy. The real document_has_wrapping_drawing at engine.rs:14186 is false from actual source structure. The sole paragraph has no anchor, pager page/nearby wraps cannot originate, and reflow_around_wraps has no intersecting wrap. Ordinary narrow-width line breaking and multipage pagination still use the new mark rule and are not furniture reflow.
+
+Therefore this first stage does not need a new public ParagraphReflow field or speculative private WordParagraphPaint script flag. The existing internal recipe already carries the real nominal paragraph_mark. No modified block may be reused under a changed input that introduces a wrap producer. Adding a drawing/header/footer/second block/grid fails the source permission BEFORE cache lookup and uses the entire old script route. Held prior results remain immutable. Existing restart/paragraph contexts must also refuse transferring that changed role.
+
+If implementation reveals a reachable production rebreak of a positive modified block, STOP this candidate and obtain an explicit reflow amendment before production work/qualification. Do not run generic restore on an already resized script with a lost nominal-mark authority, create an unreviewed metadata field or disable the real wrap machinery. Broader script-plus-furniture support is outside this initial structural domain, not silently supported. Local tests must prove real positive no-obstacle structure and real old-route reflow after an actual source edit, not fake a zero counter.
+
+## Exact private caller and retained-size worklist
+
+The proposed source permission is an explicit bool on existing private substantive calls, not inferred from source_node or P1-P7 configuration. Body traversal computes it from S1 and its actual para membership, and passes it to layout_body_paragraph at engine.rs:6381. That method carries it through BOTH current construction paths into layout_paragraph_with_source_and_direction and matches/stores it in ParagraphCacheKey. Extend those private signatures and layout_paragraph_with_source_and_table at11347 with one plainly named allow_singleton_script bool. Every nonbody existing caller supplies false. Public layout_paragraph keeps its existing signature and always supplies false. No forwarding-only helper family is introduced.
+
+Engine::measure_content retains its current signature and actual fonts/media/numbering preparation, then computes permission from S1 plus exact incoming BodyContent pointer membership. Its existing layout_paragraph_with_grid call can pass that bool through the same substantive producer. Extend only that private helper's signature. Other existing grid callers pass false. The Native P1-P7-configured existing Engine invocation receives the actual selected input element from S2, while the old independent content fallback remains on the same existing API and cannot pass membership. No additional public promotion is requested by this script stage.
+
+Actual optional font/mark sizing proof stays local to the shared producer until success. No WordParagraphPaint field or ParagraphReflow field is added for this no-wrap domain. The existing paint/source/field/annotation bind and mandatory final shaper remain real. The new cache key's scalar has real inline size/retained-byte implications. Audit paragraph_cache_entry_bytes and existing size_of accounting, record actual final type-size effect and include it in final F286 composition. Do not call a bool zero-cost or infer RSS/calibration/history evidence.
+
+## S6. Minimum discriminators, no execution implied
+
+Use existing engine/font/convert/paginator, Native measurement and integration carriers. No new product file/module/test binary or external Word source/campaign.
+
+- Genuine old-source existing-API layout succeeds for the structural singleton then fails intended size/rise/common-baseline/height assertions. Retained original K1/native failures remain actual historical proof, not new executions. Assert true actual mark/nominal face/kern before changed geometry. A size-only patch or fixed body-anchor patch must fail.
+- Different structural text, nominal size and narrow width producing several actual lines. Same actual-owner Native measurement height/diagnostics versus full block, preserving XML. Existing synthetic font crosses a halfpoint quotient boundary without changing family selection. No label/family/nominal22 special case.
+- Actual current direct checked source location, valid conventional fingerprint0 identity, open/edit/clone/save-reopen, stale location/refusal and malformed reader/resource failures before the bridge. Complete unrelated source/package and immediate-prior state checks.
+- Actual input element versus value-equal standalone clone through unchanged measurement API. Only the actual owner receives permission. Extra empty paragraph, RawXml with multiple physical children, control/table/related/note and another input's equal value remain old. No structural equality admission.
+- Exact/grid/AtLeast, authored empty pPr, nondefault resolved PPr, second run/Text chunk, revision/mark join, cancelled explicit position, subscript, fields/objects/raw, unsupported face/ratio/mark/glyph/version and related semantic projection retain full old output/errors. Full old Field/private-sibling paths execute unchanged.
+- Warm/cold/held results after genuine adding/removing a second paragraph, drawing or furniture. Observe actual role/cache invalidation and excluded old reflow without transferring a positively resized block. No test-only cache clear or flag change as proof.
+
+Local scopes still need actual RED/GREEN, checks/strict Clippy/fmt/prose/adapters and independent microscope after adoption/claim. Final current ordinary artifact-bound public Native/Python/CLI, original0.5pt/native/font/source/schema, held/refusal/resource/typing/packages/WASM/hash/pixel/memory/performance and sprint union stay once over composition. All original K1/modern/saved-line labels2/3/4 and failures remain. No historical50/F288 qualification or carry follows. Optional metadata cloning/parsing and predicates have real unmeasured cost.
+
+## Amendment and definitive HLD impact
+
+After actual independent review and explicit adoption, append this stage to CURRENT plan9da958da. Do not replace or truncate the adopted body/P1-P7 sections, their tests or original A1-A7. Keep the seven original F288/native bindings and current baseline files unchanged. The script rule is a falsifiable intended recommendation/mark policy, not discovery of a unique Word law.
+
+Implementation owners: existing Native document.rs and layout engine.rs/convert.rs with existing tests. This first no-wrap stage needs no block.rs/paginator.rs production field, though their actual cache/reflow/paint consumers and risk controls remain in review. If implementation needs a positive reflow recipe, revise the contract before adding it.
+
+Additional HLD03/08/12 work covers constructor/source-to-final-input physical authority and cache context, finite script/mark/measurement/no-wrap behavior, and genuine local/final source/font/metric evidence. Preserve the already adopted full HLD03/04/08/10/12 worklist. No HLD14 status, dependency completion, font asset, new API/trait/generic/module/file, source budget, tolerance or baseline update is proposed.
+
+Conclusion: the broader proposal1 bridge/reflow gap has a specific finite no-new-public-surface route under this WHOLE-input singleton/no-other-story/no-obstacle contract. Source constructor and writer dataflow, checked current source identity and live input-element membership jointly establish authority. A failed positive premise or actual body/measurement disagreement remains a failure blocking qualification. It cannot be fixed by offsets, XML normalization, fallback-specific expectations or dropped acceptance.
