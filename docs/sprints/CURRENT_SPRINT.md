@@ -33,7 +33,7 @@
 | F-X293 | Align grid-span and cell-merge empty-cell handling | M | in-progress | codex |
 | F-X294 | Repair default and sparse comparison throughput regression | L | in-progress | codex |
 | F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | M | in-progress | codex |
-| F-X296 | Linearize cell paragraph location and keyed package lookups | M | pending | - |
+| F-X296 | Linearize cell paragraph location and keyed package lookups | M | in-progress | codex |
 | F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | L | pending | - |
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | pending | - |
 | F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | pending | - |

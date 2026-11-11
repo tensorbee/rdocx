@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 334 | 300 | 12 | 18 |
-| **Total** | **665** | **582** | **12** | **67** |
+| X, Cross-cutting | 334 | 300 | 13 | 17 |
+| **Total** | **665** | **582** | **13** | **66** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -875,7 +875,7 @@ HLD14 contract before adopting contributor changes.
 | F-X293 | Align grid-span and cell-merge empty-cell handling | S96.1 | M | in-progress |
 | F-X294 | Repair default and sparse comparison throughput regression | S96.1 | L | in-progress |
 | F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | S96.1 | M | in-progress |
-| F-X296 | Linearize cell paragraph location and keyed package lookups | S96.1 | M | pending |
+| F-X296 | Linearize cell paragraph location and keyed package lookups | S96.1 | M | in-progress |
 | F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | S96.1 | L | pending |
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | S96.1 | XL | pending |
 | F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | S96.1 | L | pending |
