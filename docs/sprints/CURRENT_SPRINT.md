@@ -39,7 +39,7 @@
 | F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | pending | - |
 | F-X300 | Reuse bundled fonts and index shaping and layout caches | M | pending | - |
 | F-X301 | Share media and caller-font bytes through layout, export and output | L | pending | - |
-| F-X302 | Prefilter and single-pass text replacement | M | pending | - |
+| F-X302 | Prefilter and single-pass text replacement | M | in-progress | codex |
 | F-X303 | Reduce package open copies and XML capture allocations | M | pending | - |
 | F-X304 | Release the GIL for open, save and structural edits | S | pending | - |
 | F-X305 | Render and export pages in parallel behind a feature | M | pending | - |
