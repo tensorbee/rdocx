@@ -304,7 +304,8 @@ impl CT_FramePr {
 }
 
 /// `CT_PPr` — Paragraph properties.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Default, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 pub struct CT_PPr {
     /// Paragraph style ID (pStyle)
     pub style_id: Option<String>,
@@ -447,6 +448,74 @@ pub struct CT_PPr {
     /// Schema slots and occurrences for retained raw children.
     #[doc(hidden)]
     pub revision_xml_positions: Vec<(u8, usize)>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_PPr {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(6, false, 0, 0);
+        let cloned = Self {
+            style_id: self.style_id.clone(),
+            jc: self.jc,
+            space_before: self.space_before,
+            space_after: self.space_after,
+            line_spacing: self.line_spacing,
+            line_rule: self.line_rule.clone(),
+            before_autospacing: self.before_autospacing,
+            after_autospacing: self.after_autospacing,
+            ind_left: self.ind_left,
+            ind_right: self.ind_right,
+            ind_start: self.ind_start,
+            ind_end: self.ind_end,
+            ind_first_line: self.ind_first_line,
+            ind_hanging: self.ind_hanging,
+            keep_next: self.keep_next,
+            keep_lines: self.keep_lines,
+            page_break_before: self.page_break_before,
+            widow_control: self.widow_control,
+            suppress_auto_hyphens: self.suppress_auto_hyphens,
+            kinsoku: self.kinsoku,
+            word_wrap: self.word_wrap,
+            overflow_punct: self.overflow_punct,
+            top_line_punct: self.top_line_punct,
+            auto_space_de: self.auto_space_de,
+            auto_space_dn: self.auto_space_dn,
+            snap_to_grid: self.snap_to_grid,
+            bidi: self.bidi,
+            frame: self.frame.clone(),
+            suppress_line_numbers: self.suppress_line_numbers,
+            adjust_right_ind: self.adjust_right_ind,
+            contextual_spacing: self.contextual_spacing,
+            mirror_indents: self.mirror_indents,
+            suppress_overlap: self.suppress_overlap,
+            text_direction: self.text_direction.clone(),
+            text_alignment: self.text_alignment.clone(),
+            textbox_tight_wrap: self.textbox_tight_wrap.clone(),
+            div_id: self.div_id,
+            cnf_style: self.cnf_style.clone(),
+            outline_lvl: self.outline_lvl,
+            borders: self.borders.clone(),
+            tabs: self.tabs.clone(),
+            shading: self.shading.clone(),
+            rpr: self.rpr.clone(),
+            num_ilvl: self.num_ilvl,
+            num_ilvl_raw: self.num_ilvl_raw.clone(),
+            num_id: self.num_id,
+            num_id_raw: self.num_id_raw.clone(),
+            num_pr_extra_attributes: self.num_pr_extra_attributes.clone(),
+            num_pr_extra_xml: self.num_pr_extra_xml.clone(),
+            sect_pr: self.sect_pr.clone(),
+            numbering_revision: self.numbering_revision.clone(),
+            numbering_revision_xml: self.numbering_revision_xml.clone(),
+            numbering_revision_xml_positions: self.numbering_revision_xml_positions.clone(),
+            numbering_revision_position: self.numbering_revision_position,
+            change: self.change.clone(),
+            revision_xml: self.revision_xml.clone(),
+            revision_xml_positions: self.revision_xml_positions.clone(),
+        };
+        crate::document::note_model_clone(6, true, 0, 0);
+        cloned
+    }
 }
 
 const PPR_STYLE_SLOT: u8 = 0;

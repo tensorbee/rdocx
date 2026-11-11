@@ -25,6 +25,276 @@ use crate::text::{
 };
 use crate::units::Twips;
 
+// Actual Clone callee units. Counters are inactive outside an explicit window.
+#[cfg(debug_assertions)]
+type ModelCloneObservation = (bool, [[u64; 2]; 8], [u64; 2], bool);
+
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static MODEL_CLONE_OBSERVATION: std::cell::RefCell<ModelCloneObservation> = const {
+        std::cell::RefCell::new((false, [[0; 2]; 8], [0; 2], false))
+    };
+}
+
+/// Start an inactive typed-model clone observation. Nested starts do not reset.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn begin_model_clone_observation() -> bool {
+    MODEL_CLONE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if state.0 {
+            return false;
+        }
+        *state = (true, [[0; 2]; 8], [0; 2], false);
+        true
+    })
+}
+
+/// End observation before getters, correctness inspection or serialization.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn end_model_clone_observation() -> Option<([[u64; 2]; 8], [u64; 2], bool)> {
+    MODEL_CLONE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.0 {
+            return None;
+        }
+        state.0 = false;
+        let unfinished = state.1.iter().any(|row| row[0] != row[1]);
+        Some((state.1, state.2, state.3 || unfinished))
+    })
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn note_model_clone(row: usize, completed: bool, text: usize, raw: usize) {
+    MODEL_CLONE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.0 {
+            return;
+        }
+        let column = usize::from(completed);
+        if let Some(value) = state.1[row][column].checked_add(1) {
+            state.1[row][column] = value;
+        } else {
+            state.3 = true;
+        }
+        if completed {
+            for (slot, amount) in [text, raw].into_iter().enumerate() {
+                if let Some(value) = u64::try_from(amount)
+                    .ok()
+                    .and_then(|amount| state.2[slot].checked_add(amount))
+                {
+                    state.2[slot] = value;
+                } else {
+                    state.3 = true;
+                }
+            }
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+#[derive(Default)]
+struct DocumentWriterObservation {
+    active: bool,
+    generation: u64,
+    rows: [[u64; 4]; 8],
+    invalid: bool,
+}
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static DOCUMENT_WRITER_OBSERVATION: std::cell::RefCell<DocumentWriterObservation> = std::cell::RefCell::new(DocumentWriterObservation::default());
+}
+#[cfg(debug_assertions)]
+pub(crate) fn enter_document_writer(row: usize, extent: usize) -> Option<u64> {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        for column in [0, 3] {
+            if let Some(value) = state.rows[row][column].checked_add(1) {
+                state.rows[row][column] = value;
+            } else {
+                state.invalid = true;
+            }
+        }
+        let _ = extent;
+        Some(state.generation)
+    })
+}
+#[cfg(debug_assertions)]
+pub(crate) fn leave_document_writer(row: usize, generation: Option<u64>, ok: bool) {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active || generation.is_none() {
+            return;
+        }
+        if generation != Some(state.generation) {
+            state.invalid = true;
+            return;
+        }
+        let column = if ok { 1 } else { 2 };
+        if let Some(value) = state.rows[row][column].checked_add(1) {
+            state.rows[row][column] = value;
+        } else {
+            state.invalid = true;
+        }
+        if let Some(value) = state.rows[row][3].checked_sub(1) {
+            state.rows[row][3] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+/// Start one inactive real producer observation without resetting nested work.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn begin_document_writer_observation() -> bool {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if state.active {
+            return false;
+        }
+        let Some(generation) = state.generation.checked_add(1) else {
+            return false;
+        };
+        *state = DocumentWriterObservation {
+            active: true,
+            generation,
+            ..Default::default()
+        };
+        true
+    })
+}
+/// End before inspection. All entered failures and unfinished work stay visible.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn end_document_writer_observation() -> Option<([[u64; 4]; 8], bool)> {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        state.active = false;
+        Some((
+            state.rows,
+            state.invalid || state.rows.iter().any(|row| row[3] != 0),
+        ))
+    })
+}
+
+#[cfg(debug_assertions)]
+#[derive(Default)]
+struct WordPartParseObservation {
+    active: bool,
+    generation: u64,
+    rows: [[u64; 4]; 3],
+    totals: [u64; 3],
+    invalid: bool,
+}
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static WORD_PART_PARSE_OBSERVATION: std::cell::RefCell<WordPartParseObservation> = std::cell::RefCell::new(WordPartParseObservation::default());
+}
+#[cfg(debug_assertions)]
+pub(crate) fn enter_word_part_parse(row: usize, extent: usize) -> Option<u64> {
+    WORD_PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        for column in [0, 3] {
+            if let Some(value) = state.rows[row][column].checked_add(1) {
+                state.rows[row][column] = value;
+            } else {
+                state.invalid = true;
+            }
+        }
+        if let Some(value) = u64::try_from(extent)
+            .ok()
+            .and_then(|extent| state.totals[row].checked_add(extent))
+        {
+            state.totals[row] = value;
+        } else {
+            state.invalid = true;
+        }
+        Some(state.generation)
+    })
+}
+#[cfg(debug_assertions)]
+pub(crate) fn leave_word_part_parse(row: usize, generation: Option<u64>, ok: bool) {
+    WORD_PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active || generation.is_none() {
+            return;
+        }
+        if generation != Some(state.generation) {
+            state.invalid = true;
+            return;
+        }
+        let column = if ok { 1 } else { 2 };
+        if let Some(value) = state.rows[row][column].checked_add(1) {
+            state.rows[row][column] = value;
+        } else {
+            state.invalid = true;
+        }
+        if let Some(value) = state.rows[row][3].checked_sub(1) {
+            state.rows[row][3] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+/// Start one inactive real producer observation without resetting nested work.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn begin_word_part_parse_observation() -> bool {
+    WORD_PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if state.active {
+            return false;
+        }
+        let Some(generation) = state.generation.checked_add(1) else {
+            return false;
+        };
+        *state = WordPartParseObservation {
+            active: true,
+            generation,
+            ..Default::default()
+        };
+        true
+    })
+}
+/// End before inspection. All entered failures and unfinished work stay visible.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn end_word_part_parse_observation() -> Option<([[u64; 4]; 3], [u64; 3], bool)> {
+    WORD_PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        state.active = false;
+        Some((
+            state.rows,
+            state.totals,
+            state.invalid || state.rows.iter().any(|row| row[3] != 0),
+        ))
+    })
+}
+
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static DOCUMENT_WRITER_PAUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// Replace only the caller context. Paused work is still recorded.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn replace_document_writer_observation_paused(paused: bool) -> bool {
+    DOCUMENT_WRITER_PAUSED.with(|state| state.replace(paused))
+}
+
 /// Admission keeps resource refusals distinct from ordinary raw-input failure.
 /// Public parsers retain their existing OxmlError representation.
 #[derive(Debug, thiserror::Error)]
@@ -9867,13 +10137,33 @@ pub(crate) fn admit_word_reader(
 /// Each child is boxed. A direct-body removal then shifts pointers instead of
 /// copying the child value, which is what keeps that removal from growing with
 /// the rest of the body.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 pub enum BodyContent {
     Paragraph(Box<CT_P>),
     Table(Box<CT_Tbl>),
     ContentControl(Box<CT_Sdt>),
     /// Raw XML for unknown elements and controls that cannot be typed safely.
     RawXml(Box<Vec<u8>>),
+}
+
+#[cfg(debug_assertions)]
+impl Clone for BodyContent {
+    fn clone(&self) -> Self {
+        note_model_clone(2, false, 0, 0);
+        let cloned = match self {
+            Self::Paragraph(value) => Self::Paragraph(value.clone()),
+            Self::Table(value) => Self::Table(value.clone()),
+            Self::ContentControl(value) => Self::ContentControl(value.clone()),
+            Self::RawXml(value) => Self::RawXml(value.clone()),
+        };
+        let raw = match self {
+            Self::RawXml(value) => value.len(),
+            _ => 0,
+        };
+        note_model_clone(2, true, 0, raw);
+        cloned
+    }
 }
 
 impl BodyContent {
@@ -13104,12 +13394,26 @@ fn start_tag_attributes(raw: &[u8]) -> Option<(usize, Vec<AttributeSpans>)> {
 }
 
 /// `CT_Body` — The document body containing paragraphs, tables, and section properties.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 #[allow(non_snake_case)]
 pub struct CT_Body {
     /// Mixed content: paragraphs and tables in document order.
     pub content: Vec<BodyContent>,
     pub sect_pr: Option<CT_SectPr>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_Body {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(1, false, 0, 0);
+        let cloned = Self {
+            content: self.content.clone(),
+            sect_pr: self.sect_pr.clone(),
+        };
+        crate::document::note_model_clone(1, true, 0, 0);
+        cloned
+    }
 }
 
 #[allow(non_snake_case)]
@@ -13720,7 +14024,8 @@ struct ScopedDocumentInput {
 }
 
 /// `CT_Document` — The root document element.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 #[allow(non_snake_case)]
 pub struct CT_Document {
     pub body: CT_Body,
@@ -13736,6 +14041,22 @@ pub struct CT_Document {
     /// `mc:Ignorable`, in source order.
     #[doc(hidden)]
     pub root_attributes: Vec<(String, String)>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_Document {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(0, false, 0, 0);
+        let cloned = Self {
+            body: self.body.clone(),
+            extra_namespaces: self.extra_namespaces.clone(),
+            background_xml: self.background_xml.clone(),
+            background_extra_xml: self.background_extra_xml.clone(),
+            root_attributes: self.root_attributes.clone(),
+        };
+        crate::document::note_model_clone(0, true, 0, 0);
+        cloned
+    }
 }
 
 #[allow(non_snake_case)]
@@ -13774,8 +14095,17 @@ impl CT_Document {
 
     /// Parse from XML bytes (the content of word/document.xml).
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
-        let admitted = admit_word_source(xml, &[], None, None)?;
-        Self::from_xml_admitted(xml, admitted, None)
+        #[cfg(debug_assertions)]
+        let observation_row = 0;
+        #[cfg(debug_assertions)]
+        let observation = enter_word_part_parse(observation_row, xml.len());
+        let result = (|| {
+            let admitted = admit_word_source(xml, &[], None, None)?;
+            Self::from_xml_admitted(xml, admitted, None)
+        })();
+        #[cfg(debug_assertions)]
+        leave_word_part_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     fn from_xml_admitted(
@@ -13792,182 +14122,202 @@ impl CT_Document {
         origins: Option<ScopedDocumentInput>,
         mut property_output: Option<&mut Vec<WordOrdinaryFact>>,
     ) -> Result<Self> {
-        if let Some(output) = &mut property_output {
-            output.clear();
-        }
-        let mut pending_properties = Vec::new();
-        let mut control_facts = admitted.controls_for(xml);
-        if let Some(origins) = origins.as_ref() {
-            control_facts = control_facts.with_field_origins(
-                std::sync::Arc::clone(&origins.registry),
-                origins.initial_delivery,
-            );
-        }
-        let mut reader = Reader::from_reader(xml);
-        reader.config_mut().trim_text(false);
-
-        let mut ordinary = origins.as_ref().map(|_| Vec::new());
-        let mut body = None;
-        let mut extra_namespaces = Vec::new();
-        let mut background_xml = None;
-        let mut background_extra_xml = Vec::new();
-        let mut root_attributes = Vec::new();
-        let mut buf = Vec::new();
-        let mut word_prefixes = Vec::new();
-        let mut document_open = false;
-        let mut document_closed = false;
-
-        // Known namespace prefixes that we always emit ourselves
-        let known_ns: &[&[u8]] = &[b"xmlns:w", b"xmlns:r", b"xmlns:mc", b"xmlns"];
-
-        loop {
-            let event_start = reader.buffer_position() as usize;
-            match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(ref e)) => {
-                    let name = e.name();
-                    let prefixes = word_prefixes_at(e, &word_prefixes)?;
-                    if is_word_element(name.as_ref(), b"document", &prefixes) {
-                        if document_open || document_closed {
-                            return Err(OxmlError::UnexpectedElement("w:document".to_owned()));
-                        }
-                        for attr in e.attributes().flatten() {
-                            let key = attr.key.as_ref();
-                            let is_namespace = key.starts_with(b"xmlns:") || key == b"xmlns";
-                            if is_namespace && known_ns.contains(&key) {
-                                continue;
-                            }
-                            let key_str = std::str::from_utf8(key).unwrap_or("").to_string();
-                            let val_str = attr
-                                .decoded_and_normalized_value(XmlVersion::Implicit1_0, e.decoder())?
-                                .into_owned();
-                            if is_namespace {
-                                extra_namespaces.push((key_str, val_str));
-                            } else {
-                                root_attributes.push((key_str, val_str));
-                            }
-                        }
-                        document_open = true;
-                        word_prefixes = prefixes.into_owned();
-                        if let Some(ordinary) = &mut ordinary
-                            && let Some(origin) = reader_input_origin(xml, &reader)
-                        {
-                            ordinary.push(
-                                event_start + origin..reader.buffer_position() as usize + origin,
-                            );
-                        }
-                    } else if !document_open || document_closed {
-                        return Err(OxmlError::UnexpectedElement(
-                            String::from_utf8_lossy(name.as_ref()).into_owned(),
-                        ));
-                    } else if is_word_element(name.as_ref(), b"body", &prefixes) {
-                        if !document_open || document_closed || body.is_some() {
-                            return Err(OxmlError::UnexpectedElement("w:body".to_owned()));
-                        }
-                        let opening = ordinary.as_ref().and_then(|_| {
-                            let origin = reader_input_origin(xml, &reader)?;
-                            Some(event_start + origin..reader.buffer_position() as usize + origin)
-                        });
-                        let owner_bindings = local_namespace_overrides(e, &word_prefixes)?;
-                        let mut reads = origins.as_ref().map(|origins| {
-                            origins.reads.lock().expect("returned Word facts poisoned")
-                        });
-                        body = Some(CT_Body::from_xml_with_read_output(
-                            &mut reader,
-                            &prefixes,
-                            &owner_bindings,
-                            b"body",
-                            Some(&mut control_facts),
-                            property_output.as_ref().map(|_| &mut pending_properties),
-                            reads.as_deref_mut(),
-                        )?);
-                        if let (Some(ordinary), Some(opening)) = (&mut ordinary, opening) {
-                            ordinary.push(opening);
-                        }
-                    } else if is_word_element(name.as_ref(), b"background", &prefixes) {
-                        background_xml = Some(capture_element(&mut reader, e)?);
-                    } else if matches_local_name(name.as_ref(), b"background") {
-                        background_extra_xml.push(capture_element(&mut reader, e)?);
-                    } else {
-                        reader.read_to_end_into(name, &mut Vec::new())?;
-                    }
-                }
-                Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, &word_prefixes)?;
-                    if is_word_element(e.name().as_ref(), b"document", &prefixes)
-                        || !document_open
-                        || document_closed
-                    {
-                        return Err(OxmlError::UnexpectedElement(
-                            String::from_utf8_lossy(e.name().as_ref()).into_owned(),
-                        ));
-                    } else if is_word_element(e.name().as_ref(), b"body", &prefixes) {
-                        if body.is_some() {
-                            return Err(OxmlError::UnexpectedElement("w:body".to_owned()));
-                        }
-                        body = Some(CT_Body::new());
-                        if let Some(ordinary) = &mut ordinary
-                            && let Some(origin) = reader_input_origin(xml, &reader)
-                        {
-                            ordinary.push(
-                                event_start + origin..reader.buffer_position() as usize + origin,
-                            );
-                        }
-                    } else if is_word_element(e.name().as_ref(), b"background", &prefixes) {
-                        background_xml = Some(capture_empty_element(e)?);
-                    } else if matches_local_name(e.name().as_ref(), b"background") {
-                        background_extra_xml.push(capture_empty_element(e)?);
-                    }
-                }
-                Ok(Event::End(ref e))
-                    if is_word_element(e.name().as_ref(), b"document", &word_prefixes) =>
-                {
-                    if !document_open {
-                        return Err(OxmlError::UnexpectedElement("w:document end".to_owned()));
-                    }
-                    document_open = false;
-                    document_closed = true;
-                    if let Some(ordinary) = &mut ordinary
-                        && let Some(origin) = reader_input_origin(xml, &reader)
-                    {
-                        ordinary
-                            .push(event_start + origin..reader.buffer_position() as usize + origin);
-                    }
-                }
-                Ok(Event::Text(ref text)) if !text.as_ref().iter().all(u8::is_ascii_whitespace) => {
-                    return Err(OxmlError::UnexpectedElement(
-                        "text outside w:body".to_owned(),
-                    ));
-                }
-                Ok(Event::Eof) => {
-                    if document_open || !document_closed {
-                        return Err(OxmlError::MissingElement("w:document end".to_owned()));
-                    }
-                    break;
-                }
-                Err(e) => return Err(e.into()),
-                _ => {}
+        #[cfg(debug_assertions)]
+        let observation_row = 1;
+        #[cfg(debug_assertions)]
+        let observation = enter_word_part_parse(observation_row, xml.len());
+        let result = (|| {
+            if let Some(output) = &mut property_output {
+                output.clear();
             }
-            buf.clear();
-        }
+            let mut pending_properties = Vec::new();
+            let mut control_facts = admitted.controls_for(xml);
+            if let Some(origins) = origins.as_ref() {
+                control_facts = control_facts.with_field_origins(
+                    std::sync::Arc::clone(&origins.registry),
+                    origins.initial_delivery,
+                );
+            }
+            let mut reader = Reader::from_reader(xml);
+            reader.config_mut().trim_text(false);
 
-        let document = CT_Document {
-            body: body.ok_or_else(|| OxmlError::MissingElement("w:body".to_owned()))?,
-            extra_namespaces,
-            background_xml,
-            background_extra_xml,
-            root_attributes,
-        };
-        if let (Some(origins), Some(ordinary)) = (origins, ordinary) {
-            origins
-                .publication
-                .lock()
-                .expect("publication coverage poisoned")
-                .add_ordinary_ranges(ordinary);
-        }
-        if let Some(output) = property_output {
-            *output = pending_properties;
-        }
-        Ok(document)
+            let mut ordinary = origins.as_ref().map(|_| Vec::new());
+            let mut body = None;
+            let mut extra_namespaces = Vec::new();
+            let mut background_xml = None;
+            let mut background_extra_xml = Vec::new();
+            let mut root_attributes = Vec::new();
+            let mut buf = Vec::new();
+            let mut word_prefixes = Vec::new();
+            let mut document_open = false;
+            let mut document_closed = false;
+
+            // Known namespace prefixes that we always emit ourselves
+            let known_ns: &[&[u8]] = &[b"xmlns:w", b"xmlns:r", b"xmlns:mc", b"xmlns"];
+
+            loop {
+                let event_start = reader.buffer_position() as usize;
+                match reader.read_event_into(&mut buf) {
+                    Ok(Event::Start(ref e)) => {
+                        let name = e.name();
+                        let prefixes = word_prefixes_at(e, &word_prefixes)?;
+                        if is_word_element(name.as_ref(), b"document", &prefixes) {
+                            if document_open || document_closed {
+                                return Err(OxmlError::UnexpectedElement("w:document".to_owned()));
+                            }
+                            for attr in e.attributes().flatten() {
+                                let key = attr.key.as_ref();
+                                let is_namespace = key.starts_with(b"xmlns:") || key == b"xmlns";
+                                if is_namespace && known_ns.contains(&key) {
+                                    continue;
+                                }
+                                let key_str = std::str::from_utf8(key).unwrap_or("").to_string();
+                                let val_str = attr
+                                    .decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        e.decoder(),
+                                    )?
+                                    .into_owned();
+                                if is_namespace {
+                                    extra_namespaces.push((key_str, val_str));
+                                } else {
+                                    root_attributes.push((key_str, val_str));
+                                }
+                            }
+                            document_open = true;
+                            word_prefixes = prefixes.into_owned();
+                            if let Some(ordinary) = &mut ordinary
+                                && let Some(origin) = reader_input_origin(xml, &reader)
+                            {
+                                ordinary.push(
+                                    event_start + origin
+                                        ..reader.buffer_position() as usize + origin,
+                                );
+                            }
+                        } else if !document_open || document_closed {
+                            return Err(OxmlError::UnexpectedElement(
+                                String::from_utf8_lossy(name.as_ref()).into_owned(),
+                            ));
+                        } else if is_word_element(name.as_ref(), b"body", &prefixes) {
+                            if !document_open || document_closed || body.is_some() {
+                                return Err(OxmlError::UnexpectedElement("w:body".to_owned()));
+                            }
+                            let opening = ordinary.as_ref().and_then(|_| {
+                                let origin = reader_input_origin(xml, &reader)?;
+                                Some(
+                                    event_start + origin
+                                        ..reader.buffer_position() as usize + origin,
+                                )
+                            });
+                            let owner_bindings = local_namespace_overrides(e, &word_prefixes)?;
+                            let mut reads = origins.as_ref().map(|origins| {
+                                origins.reads.lock().expect("returned Word facts poisoned")
+                            });
+                            body = Some(CT_Body::from_xml_with_read_output(
+                                &mut reader,
+                                &prefixes,
+                                &owner_bindings,
+                                b"body",
+                                Some(&mut control_facts),
+                                property_output.as_ref().map(|_| &mut pending_properties),
+                                reads.as_deref_mut(),
+                            )?);
+                            if let (Some(ordinary), Some(opening)) = (&mut ordinary, opening) {
+                                ordinary.push(opening);
+                            }
+                        } else if is_word_element(name.as_ref(), b"background", &prefixes) {
+                            background_xml = Some(capture_element(&mut reader, e)?);
+                        } else if matches_local_name(name.as_ref(), b"background") {
+                            background_extra_xml.push(capture_element(&mut reader, e)?);
+                        } else {
+                            reader.read_to_end_into(name, &mut Vec::new())?;
+                        }
+                    }
+                    Ok(Event::Empty(ref e)) => {
+                        let prefixes = word_prefixes_at(e, &word_prefixes)?;
+                        if is_word_element(e.name().as_ref(), b"document", &prefixes)
+                            || !document_open
+                            || document_closed
+                        {
+                            return Err(OxmlError::UnexpectedElement(
+                                String::from_utf8_lossy(e.name().as_ref()).into_owned(),
+                            ));
+                        } else if is_word_element(e.name().as_ref(), b"body", &prefixes) {
+                            if body.is_some() {
+                                return Err(OxmlError::UnexpectedElement("w:body".to_owned()));
+                            }
+                            body = Some(CT_Body::new());
+                            if let Some(ordinary) = &mut ordinary
+                                && let Some(origin) = reader_input_origin(xml, &reader)
+                            {
+                                ordinary.push(
+                                    event_start + origin
+                                        ..reader.buffer_position() as usize + origin,
+                                );
+                            }
+                        } else if is_word_element(e.name().as_ref(), b"background", &prefixes) {
+                            background_xml = Some(capture_empty_element(e)?);
+                        } else if matches_local_name(e.name().as_ref(), b"background") {
+                            background_extra_xml.push(capture_empty_element(e)?);
+                        }
+                    }
+                    Ok(Event::End(ref e))
+                        if is_word_element(e.name().as_ref(), b"document", &word_prefixes) =>
+                    {
+                        if !document_open {
+                            return Err(OxmlError::UnexpectedElement("w:document end".to_owned()));
+                        }
+                        document_open = false;
+                        document_closed = true;
+                        if let Some(ordinary) = &mut ordinary
+                            && let Some(origin) = reader_input_origin(xml, &reader)
+                        {
+                            ordinary.push(
+                                event_start + origin..reader.buffer_position() as usize + origin,
+                            );
+                        }
+                    }
+                    Ok(Event::Text(ref text))
+                        if !text.as_ref().iter().all(u8::is_ascii_whitespace) =>
+                    {
+                        return Err(OxmlError::UnexpectedElement(
+                            "text outside w:body".to_owned(),
+                        ));
+                    }
+                    Ok(Event::Eof) => {
+                        if document_open || !document_closed {
+                            return Err(OxmlError::MissingElement("w:document end".to_owned()));
+                        }
+                        break;
+                    }
+                    Err(e) => return Err(e.into()),
+                    _ => {}
+                }
+                buf.clear();
+            }
+
+            let document = CT_Document {
+                body: body.ok_or_else(|| OxmlError::MissingElement("w:body".to_owned()))?,
+                extra_namespaces,
+                background_xml,
+                background_extra_xml,
+                root_attributes,
+            };
+            if let (Some(origins), Some(ordinary)) = (origins, ordinary) {
+                origins
+                    .publication
+                    .lock()
+                    .expect("publication coverage poisoned")
+                    .add_ordinary_ranges(ordinary);
+            }
+            if let Some(output) = property_output {
+                *output = pending_properties;
+            }
+            Ok(document)
+        })();
+        #[cfg(debug_assertions)]
+        leave_word_part_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     /// Validate borrowed modeled owners before recursive work.
@@ -14010,33 +14360,43 @@ impl CT_Document {
         mode: PartWrite,
         mut marks: Option<&mut Vec<usize>>,
     ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
-        let mut writer = Writer::new(Vec::new());
-        let mut frame_at = None;
-        self.write_part_contents(
-            &mut writer,
-            mode,
-            &mut |writer| {
-                if mode == PartWrite::Frame {
-                    frame_at = Some(writer.get_ref().len());
-                } else if let Some(marks) = marks.as_deref_mut() {
-                    marks.push(writer.get_ref().len());
-                }
-            },
-            None,
-        )?;
-        if let Some(marks) = marks {
-            marks.push(writer.get_ref().len());
-        }
-        let mut xml = writer.into_inner();
-        if mode == PartWrite::Frame {
-            let at = frame_at.ok_or_else(|| {
-                OxmlError::InvalidValue("frame child boundary was not marked".to_owned())
-            })?;
-            let tail = xml.split_off(at);
-            return Ok((xml, Some(tail)));
-        }
-        declare_w14_on_part_root(&mut xml)?;
-        Ok((xml, None))
+        #[cfg(debug_assertions)]
+        let observation_row = usize::from(mode == PartWrite::Frame) * 2
+            + usize::from(DOCUMENT_WRITER_PAUSED.with(std::cell::Cell::get));
+        #[cfg(debug_assertions)]
+        let observation = enter_document_writer(observation_row, 0);
+        let result = (|| {
+            let mut writer = Writer::new(Vec::new());
+            let mut frame_at = None;
+            self.write_part_contents(
+                &mut writer,
+                mode,
+                &mut |writer| {
+                    if mode == PartWrite::Frame {
+                        frame_at = Some(writer.get_ref().len());
+                    } else if let Some(marks) = marks.as_deref_mut() {
+                        marks.push(writer.get_ref().len());
+                    }
+                },
+                None,
+            )?;
+            if let Some(marks) = marks {
+                marks.push(writer.get_ref().len());
+            }
+            let mut xml = writer.into_inner();
+            if mode == PartWrite::Frame {
+                let at = frame_at.ok_or_else(|| {
+                    OxmlError::InvalidValue("frame child boundary was not marked".to_owned())
+                })?;
+                let tail = xml.split_off(at);
+                return Ok((xml, Some(tail)));
+            }
+            declare_w14_on_part_root(&mut xml)?;
+            Ok((xml, None))
+        })();
+        #[cfg(debug_assertions)]
+        leave_document_writer(observation_row, observation, result.is_ok());
+        result
     }
 
     fn write_part_contents<W: std::io::Write>(
@@ -14046,23 +14406,34 @@ impl CT_Document {
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
     ) -> Result<()> {
-        self.validate_resource_limits()?;
-        let _binding_scope = self.root_binding_scope()?;
-        writer.write_event(Event::Decl(BytesDecl::new(
-            "1.0",
-            Some("UTF-8"),
-            Some("yes"),
-        )))?;
-        writer.write_event(Event::Start(self.root_start()))?;
-        if let Some(bg) = &self.background_xml {
-            writer.get_mut().write_all(bg)?;
-        }
-        for raw in &self.background_extra_xml {
-            writer.get_mut().write_all(raw)?;
-        }
-        self.body.write_marked(writer, mode, mark, work)?;
-        writer.write_event(Event::End(BytesEnd::new("w:document")))?;
-        Ok(())
+        #[cfg(debug_assertions)]
+        let observation_row = 4
+            + usize::from(mode == PartWrite::Frame) * 2
+            + usize::from(DOCUMENT_WRITER_PAUSED.with(std::cell::Cell::get));
+        #[cfg(debug_assertions)]
+        let observation = enter_document_writer(observation_row, 0);
+        let result = (|| {
+            self.validate_resource_limits()?;
+            let _binding_scope = self.root_binding_scope()?;
+            writer.write_event(Event::Decl(BytesDecl::new(
+                "1.0",
+                Some("UTF-8"),
+                Some("yes"),
+            )))?;
+            writer.write_event(Event::Start(self.root_start()))?;
+            if let Some(bg) = &self.background_xml {
+                writer.get_mut().write_all(bg)?;
+            }
+            for raw in &self.background_extra_xml {
+                writer.get_mut().write_all(raw)?;
+            }
+            self.body.write_marked(writer, mode, mark, work)?;
+            writer.write_event(Event::End(BytesEnd::new("w:document")))?;
+            Ok(())
+        })();
+        #[cfg(debug_assertions)]
+        leave_document_writer(observation_row, observation, result.is_ok());
+        result
     }
 
     /// The bytes [`Self::to_xml`] writes before the first body child, through
@@ -33102,5 +33473,137 @@ mod tests {
                 .is_err()
         );
         assert_eq!(operation.field_work.original_input_state_for_test(), before);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_whole_writer_callee_units_are_not_site_markers() {
+        let mut model = super::CT_Document::new();
+        model
+            .body
+            .content
+            .push(super::BodyContent::Paragraph(Box::new(crate::text::CT_P {
+                runs: vec![crate::text::CT_R::new("A&\r\nB")],
+                ..crate::text::CT_P::new()
+            })));
+        let expected = model.to_xml().unwrap();
+        assert!(super::end_document_writer_observation().is_none());
+        for copies in [1, 2, 1] {
+            assert!(super::begin_document_writer_observation());
+            assert!(!super::begin_document_writer_observation());
+            let first = model.to_xml().unwrap();
+            let second = (copies == 2).then(|| model.to_xml().unwrap());
+            let (work, invalid) = super::end_document_writer_observation().unwrap();
+            assert_eq!(first, expected);
+            if let Some(second) = second {
+                assert_eq!(second, expected);
+            }
+            assert!(!invalid);
+            let mut all = [[0; 4]; 8];
+            all[0] = [copies, copies, 0, 0];
+            all[4] = all[0];
+            assert_eq!(work, all);
+            eprintln!("F295_WHOLE_WRITER_SEMANTIC_READY copies={copies}");
+            let predicate = || {
+                assert_eq!(work[0][1], 1);
+                assert_eq!(work[4][1], 1);
+            };
+            if copies == 2 {
+                assert!(std::panic::catch_unwind(predicate).is_err());
+            } else {
+                predicate();
+            }
+        }
+        let expected_frame = model.body_frame_xml().unwrap();
+        let previous = super::replace_document_writer_observation_paused(true);
+        assert!(!previous);
+        assert!(super::begin_document_writer_observation());
+        let actual_frame = model.body_frame_xml();
+        let (work, invalid) = super::end_document_writer_observation().unwrap();
+        super::replace_document_writer_observation_paused(previous);
+        assert_eq!(actual_frame.unwrap(), expected_frame);
+        assert!(!invalid);
+        let mut all = [[0; 4]; 8];
+        all[3] = [1, 1, 0, 0];
+        all[7] = all[3];
+        assert_eq!(work, all, "paused Frame work stays visible and nonadditive");
+
+        let frozen = crate::text::CT_P {
+            runs: vec![crate::text::CT_R::new("A&\r\nB")],
+            ..crate::text::CT_P::new()
+        };
+        let current = frozen.clone();
+        let crate::text::RunContent::Text(frozen_text) = &frozen.runs[0].content[0] else {
+            unreachable!()
+        };
+        let data = serde_json::Value::Null;
+        let mut operation = super::ScopedWordOperation::with_template_word_inputs(
+            Vec::new(),
+            vec![&frozen],
+            Vec::new(),
+            vec![frozen_text],
+            Vec::new(),
+            Vec::new(),
+            &data,
+        )
+        .unwrap();
+        let mut document = super::CT_Document::new();
+        document
+            .body
+            .content
+            .push(super::BodyContent::Paragraph(Box::new(current)));
+        let super::BodyContent::Paragraph(current) = &document.body.content[0] else {
+            unreachable!()
+        };
+        let crate::text::RunContent::Text(current_text) = &current.runs[0].content[0] else {
+            unreachable!()
+        };
+        let expected_source = document.to_xml().unwrap();
+        assert!(super::begin_document_writer_observation());
+        let source = operation
+            .source_model_document(&document, &[(current_text, frozen_text)], &[], &[])
+            .unwrap();
+        let (work, invalid) = super::end_document_writer_observation().unwrap();
+        assert_eq!(source.as_bytes(), expected_source);
+        assert!(!invalid);
+        let mut all = [[0; 4]; 8];
+        all[4] = [1, 1, 0, 0];
+        assert_eq!(
+            work, all,
+            "actual Source core emitter is reached without the outer writer"
+        );
+
+        let mut table = crate::table::CT_Tbl::new();
+        for _ in 1..33 {
+            let mut outer = crate::table::CT_Tbl::new();
+            let mut row = crate::table::CT_Row::new();
+            let mut cell = crate::table::CT_Tc::new();
+            cell.content = vec![crate::table::CellContent::Table(table)];
+            row.cells = vec![cell];
+            outer.rows = vec![row];
+            table = outer;
+        }
+        let mut refused = super::CT_Document::new();
+        refused.body.content = vec![super::BodyContent::Table(Box::new(table))];
+        let expected_error = refused.to_xml().unwrap_err().to_string();
+        assert!(super::begin_document_writer_observation());
+        let error = refused.to_xml().unwrap_err();
+        let (work, invalid) = super::end_document_writer_observation().unwrap();
+        assert_eq!(error.to_string(), expected_error);
+        assert!(!invalid);
+        assert_eq!(work[0], [1, 0, 1, 0]);
+        assert_eq!(work[4], [1, 0, 1, 0]);
+        assert!(super::begin_document_writer_observation());
+        let entered = super::enter_document_writer(0, 0);
+        assert!(entered.is_some());
+        let (_, invalid) = super::end_document_writer_observation().unwrap();
+        assert!(
+            invalid,
+            "labelled synthetic unfinished lifecycle state earns no work credit"
+        );
+        assert!(super::begin_document_writer_observation());
+        let (work, invalid) = super::end_document_writer_observation().unwrap();
+        assert_eq!(work, [[0; 4]; 8]);
+        assert!(!invalid);
     }
 }

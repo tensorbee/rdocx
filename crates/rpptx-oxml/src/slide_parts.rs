@@ -1,3 +1,105 @@
+#[cfg(debug_assertions)]
+#[derive(Default)]
+struct PartParseObservation {
+    active: bool,
+    generation: u64,
+    rows: [[u64; 4]; 6],
+    totals: [u64; 3],
+    invalid: bool,
+}
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static PART_PARSE_OBSERVATION: std::cell::RefCell<PartParseObservation> = std::cell::RefCell::new(PartParseObservation::default());
+}
+#[cfg(debug_assertions)]
+pub(crate) fn enter_part_parse(row: usize, extent: usize) -> Option<u64> {
+    PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        for column in [0, 3] {
+            if let Some(value) = state.rows[row][column].checked_add(1) {
+                state.rows[row][column] = value;
+            } else {
+                state.invalid = true;
+            }
+        }
+        if row < 3 {
+            if let Some(value) = u64::try_from(extent)
+                .ok()
+                .and_then(|extent| state.totals[row].checked_add(extent))
+            {
+                state.totals[row] = value;
+            } else {
+                state.invalid = true;
+            }
+        }
+        Some(state.generation)
+    })
+}
+#[cfg(debug_assertions)]
+pub(crate) fn leave_part_parse(row: usize, generation: Option<u64>, ok: bool) {
+    PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active || generation.is_none() {
+            return;
+        }
+        if generation != Some(state.generation) {
+            state.invalid = true;
+            return;
+        }
+        let column = if ok { 1 } else { 2 };
+        if let Some(value) = state.rows[row][column].checked_add(1) {
+            state.rows[row][column] = value;
+        } else {
+            state.invalid = true;
+        }
+        if let Some(value) = state.rows[row][3].checked_sub(1) {
+            state.rows[row][3] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+/// Start one inactive real producer observation without resetting nested work.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn begin_part_parse_observation() -> bool {
+    PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if state.active {
+            return false;
+        }
+        let Some(generation) = state.generation.checked_add(1) else {
+            return false;
+        };
+        *state = PartParseObservation {
+            active: true,
+            generation,
+            ..Default::default()
+        };
+        true
+    })
+}
+/// End before inspection. All entered failures and unfinished work stay visible.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn end_part_parse_observation() -> Option<([[u64; 4]; 6], [u64; 3], bool)> {
+    PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        state.active = false;
+        Some((
+            state.rows,
+            state.totals,
+            state.invalid || state.rows.iter().any(|row| row[3] != 0),
+        ))
+    })
+}
+
 use std::io::Write;
 
 use oxml_core::OxmlError;
@@ -425,17 +527,26 @@ impl CT_Slide {
     }
 
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
-        let parsed = parse_root(xml, RootKind::Slide)?;
-        Ok(Self {
-            common_slide_data: required(parsed.common_slide_data, "p:cSld")?,
-            color_map_override: parsed.color_map_override,
-            transition: parsed.transition,
-            timing: parsed.timing,
-            show: parsed.show,
-            show_master_shapes: parsed.show_master_shapes,
-            raw_attributes: parsed.raw_attributes,
-            raw_children: parsed.raw_children,
-        })
+        #[cfg(debug_assertions)]
+        let observation_row = 0;
+        #[cfg(debug_assertions)]
+        let observation = enter_part_parse(observation_row, xml.len());
+        let result = (|| {
+            let parsed = parse_root(xml, RootKind::Slide)?;
+            Ok(Self {
+                common_slide_data: required(parsed.common_slide_data, "p:cSld")?,
+                color_map_override: parsed.color_map_override,
+                transition: parsed.transition,
+                timing: parsed.timing,
+                show: parsed.show,
+                show_master_shapes: parsed.show_master_shapes,
+                raw_attributes: parsed.raw_attributes,
+                raw_children: parsed.raw_children,
+            })
+        })();
+        #[cfg(debug_assertions)]
+        leave_part_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     pub fn to_xml(&self) -> Result<Vec<u8>> {
@@ -925,17 +1036,26 @@ fn direct_background_fill_range(
 
 impl CT_SlideLayout {
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
-        let parsed = parse_root(xml, RootKind::Layout)?;
-        Ok(Self {
-            common_slide_data: required(parsed.common_slide_data, "p:cSld")?,
-            color_map_override: parsed.color_map_override,
-            timing: parsed.timing,
-            transition: parsed.transition,
-            show_master_shapes: parsed.show_master_shapes,
-            header_footer: parsed.header_footer,
-            raw_attributes: parsed.raw_attributes,
-            raw_children: parsed.raw_children,
-        })
+        #[cfg(debug_assertions)]
+        let observation_row = 1;
+        #[cfg(debug_assertions)]
+        let observation = enter_part_parse(observation_row, xml.len());
+        let result = (|| {
+            let parsed = parse_root(xml, RootKind::Layout)?;
+            Ok(Self {
+                common_slide_data: required(parsed.common_slide_data, "p:cSld")?,
+                color_map_override: parsed.color_map_override,
+                timing: parsed.timing,
+                transition: parsed.transition,
+                show_master_shapes: parsed.show_master_shapes,
+                header_footer: parsed.header_footer,
+                raw_attributes: parsed.raw_attributes,
+                raw_children: parsed.raw_children,
+            })
+        })();
+        #[cfg(debug_assertions)]
+        leave_part_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     /// Returns the `type` attribute, such as `title` for a title slide layout.
@@ -1004,20 +1124,29 @@ impl CT_SlideMaster {
     }
 
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
-        let parsed = parse_root(xml, RootKind::Master)?;
-        let color_map = required(parsed.color_map, "p:clrMap")?;
-        Ok(Self {
-            common_slide_data: required(parsed.common_slide_data, "p:cSld")?,
-            color_map: color_map.value,
-            transition: parsed.transition,
-            timing: parsed.timing,
-            text_styles: parsed.text_styles.map(|styles| *styles),
-            header_footer: parsed.header_footer,
-            raw_attributes: parsed.raw_attributes,
-            color_map_attributes: color_map.raw_attributes,
-            color_map_children: color_map.raw_children,
-            raw_children: parsed.raw_children,
-        })
+        #[cfg(debug_assertions)]
+        let observation_row = 2;
+        #[cfg(debug_assertions)]
+        let observation = enter_part_parse(observation_row, xml.len());
+        let result = (|| {
+            let parsed = parse_root(xml, RootKind::Master)?;
+            let color_map = required(parsed.color_map, "p:clrMap")?;
+            Ok(Self {
+                common_slide_data: required(parsed.common_slide_data, "p:cSld")?,
+                color_map: color_map.value,
+                transition: parsed.transition,
+                timing: parsed.timing,
+                text_styles: parsed.text_styles.map(|styles| *styles),
+                header_footer: parsed.header_footer,
+                raw_attributes: parsed.raw_attributes,
+                color_map_attributes: color_map.raw_attributes,
+                color_map_children: color_map.raw_children,
+                raw_children: parsed.raw_children,
+            })
+        })();
+        #[cfg(debug_assertions)]
+        leave_part_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     /// Inserts a newly allocated qualified layout ID while retaining the existing raw list and siblings.
@@ -1335,49 +1464,62 @@ impl CT_SlideMaster {
 }
 
 fn parse_root(xml: &[u8], kind: RootKind) -> Result<ParsedRoot> {
-    let mut reader = Reader::from_reader(xml);
-    let mut buffer = Vec::new();
-    loop {
-        match reader.read_event_into(&mut buffer)? {
-            Event::Start(start) => {
-                let namespaces = NamespaceBindings::default().with_start(&start)?;
-                if local_name(start.name().as_ref()) != kind.local_name()
-                    || namespaces.element_uri(start.name().as_ref()) != Some(P_NS)
-                {
-                    return Err(unexpected(&start));
-                }
-                namespaces.reject_writer_conflicts(FIXED_MODEL_PREFIXES)?;
-                let parsed = parse_root_children(&mut reader, &start, &namespaces, kind)?;
-                loop {
-                    match reader.read_event()? {
-                        Event::Eof => return Ok(parsed),
-                        Event::Comment(_) | Event::PI(_) => {}
-                        Event::Text(text) if text.iter().all(u8::is_ascii_whitespace) => {}
-                        _ => {
-                            return Err(OxmlError::InvalidValue(
-                                "trailing presentation part XML content".to_owned(),
-                            ));
+    #[cfg(debug_assertions)]
+    let observation_row = 3 + match kind {
+        RootKind::Slide => 0,
+        RootKind::Layout => 1,
+        RootKind::Master => 2,
+    };
+    #[cfg(debug_assertions)]
+    let observation = enter_part_parse(observation_row, 0);
+    let result = (|| {
+        let mut reader = Reader::from_reader(xml);
+        let mut buffer = Vec::new();
+        loop {
+            match reader.read_event_into(&mut buffer)? {
+                Event::Start(start) => {
+                    let namespaces = NamespaceBindings::default().with_start(&start)?;
+                    if local_name(start.name().as_ref()) != kind.local_name()
+                        || namespaces.element_uri(start.name().as_ref()) != Some(P_NS)
+                    {
+                        return Err(unexpected(&start));
+                    }
+                    namespaces.reject_writer_conflicts(FIXED_MODEL_PREFIXES)?;
+                    let parsed = parse_root_children(&mut reader, &start, &namespaces, kind)?;
+                    loop {
+                        match reader.read_event()? {
+                            Event::Eof => return Ok(parsed),
+                            Event::Comment(_) | Event::PI(_) => {}
+                            Event::Text(text) if text.iter().all(u8::is_ascii_whitespace) => {}
+                            _ => {
+                                return Err(OxmlError::InvalidValue(
+                                    "trailing presentation part XML content".to_owned(),
+                                ));
+                            }
                         }
                     }
                 }
-            }
-            Event::Empty(start) => {
-                let namespaces = NamespaceBindings::default().with_start(&start)?;
-                if local_name(start.name().as_ref()) != kind.local_name()
-                    || namespaces.element_uri(start.name().as_ref()) != Some(P_NS)
-                {
-                    return Err(unexpected(&start));
+                Event::Empty(start) => {
+                    let namespaces = NamespaceBindings::default().with_start(&start)?;
+                    if local_name(start.name().as_ref()) != kind.local_name()
+                        || namespaces.element_uri(start.name().as_ref()) != Some(P_NS)
+                    {
+                        return Err(unexpected(&start));
+                    }
+                    return Err(OxmlError::MissingElement(format!(
+                        "{} requires p:cSld",
+                        kind.tag()
+                    )));
                 }
-                return Err(OxmlError::MissingElement(format!(
-                    "{} requires p:cSld",
-                    kind.tag()
-                )));
+                Event::Eof => return Err(OxmlError::MissingElement(kind.tag().to_owned())),
+                _ => {}
             }
-            Event::Eof => return Err(OxmlError::MissingElement(kind.tag().to_owned())),
-            _ => {}
+            buffer.clear();
         }
-        buffer.clear();
-    }
+    })();
+    #[cfg(debug_assertions)]
+    leave_part_parse(observation_row, observation, result.is_ok());
+    result
 }
 
 fn parse_root_children(

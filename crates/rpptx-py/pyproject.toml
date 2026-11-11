@@ -32,3 +32,8 @@ Changelog = "https://github.com/tensorbee/rdocx/blob/main/CHANGELOG.md"
 python-source = "python"
 module-name = "rpptx._rpptx"
 features = ["extension-module"]
+
+[tool.pytest.ini_options]
+markers = [
+    "f295_final_growth: original ordinary-release catalogue and audit, selected only for the consolidated final campaign",
+]

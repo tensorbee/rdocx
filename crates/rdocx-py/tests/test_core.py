@@ -19045,3 +19045,4062 @@ def test_f302_direct_literal_forward_space_unicode_and_current_consumers(tmp_pat
     output = Path(output_dir) / "python.docx" if output_dir else tmp_path / "python.docx"
     with output.open("xb") as stream:
         stream.write(saved)
+
+
+# F295 original word catalogue. Final growth selector, not LOCAL execution.
+# F295_WORD_CATALOGUE_BEGIN
+import io as _f295_word_builder_io
+
+import random as _f295_word_builder_random
+
+import re as _f295_word_builder_re
+
+import zipfile as _f295_word_builder_zipfile
+
+import docx as _f295_word_builder_docx
+
+from docx.oxml import parse_xml as _f295_word_builder_parse_xml
+
+from docx.oxml.ns import nsdecls as _f295_word_builder_nsdecls, qn as _f295_word_builder_qn
+
+from PIL import Image as _f295_word_builder_Image
+
+_f295_word_builder_W15 = 'http://schemas.microsoft.com/office/word/2012/wordml'
+
+def _f295_word_builder_noise_png(side, seed):
+    """A PNG of random pixels, which does not compress: about 3 * side * side bytes."""
+    noise = _f295_word_builder_random.Random(seed).randbytes(side * side * 3)
+    buffer = _f295_word_builder_io.BytesIO()
+    _f295_word_builder_Image.frombytes('RGB', (side, side), noise).save(buffer, format='PNG')
+    return buffer.getvalue()
+
+def _f295_word_builder_edit_cost_docx(path, paragraphs, picture_side=0, probes=3):
+    """`paragraphs` body paragraphs of 6 runs, each run with the run properties Google Docs writes on every run
+    (the tensorbee/rdocx#407 build), and a 2x2 table after every 10th; with `picture_side`, every 10th paragraph also
+    holds a random-noise PNG of that side in pixels (about 3 bytes a pixel), so that the package grows with the
+    body. Two sections: the first one has a header, which the second one follows. The second one ends with the
+    targets of tests/test_docx_scaling.py, `probes` of each, since making one costs about as much as a timed call:
+    paragraphs "alpha beta k" of two runs (twice as many), paragraphs holding a picture, paragraphs "commented k"
+    with comment k, paragraphs with a tracked insertion of id 901 + k, block content controls tagged probe_k each
+    followed by a paragraph "spot k", a repeating section tagged rows, 2x2 tables with "alpha k" in their first
+    cell, and a last paragraph."""
+    d = _f295_word_builder_docx.Document()
+    for i in range(paragraphs):
+        p = d.add_paragraph()
+        for k in range(6):
+            font = p.add_run(f'run {k} of paragraph {i} ').font
+            font.name, font.size, font.color.rgb = ('Arial', _f295_word_builder_docx.shared.Pt(10), _f295_word_builder_docx.shared.RGBColor(0, 0, 0))
+            font.bold = font.italic = font.small_caps = font.strike = font.underline = False
+        if i % 10 == 9:
+            if picture_side:
+                p.add_run().add_picture(_f295_word_builder_io.BytesIO(_f295_word_builder_noise_png(picture_side, i)), width=_f295_word_builder_docx.shared.Inches(1))
+            table = d.add_table(rows=2, cols=2)
+            for c, cell in enumerate(table._cells):
+                cell.text = f'cell {c} of table {i // 10}'
+    d.sections[0].header.is_linked_to_previous = False
+    d.sections[0].header.paragraphs[0].text = 'header'
+    d.add_section()
+    d.add_paragraph('the second section')
+    for k in range(2 * probes):
+        d.add_paragraph('alpha ').add_run(f'beta {k}')
+    for k in range(probes):
+        d.add_paragraph().add_run().add_picture(_f295_word_builder_io.BytesIO(_f295_word_builder_noise_png(8, 50 + k)), width=_f295_word_builder_docx.shared.Inches(1))
+    for k in range(probes):
+        p = d.add_paragraph(f'commented {k}')
+        d.add_comment(p.runs, text=f'comment {k}', author='Reviewer', initials='RV')
+    for k in range(probes):
+        d.add_paragraph(f'tracked {k} ')._p.append(_f295_word_builder_parse_xml(f'''<w:ins {_f295_word_builder_nsdecls('w')} w:id="{901 + k}" w:author="Editor" w:date="2026-01-01T00:00:00Z"><w:r><w:t>inserted {k}</w:t></w:r></w:ins>'''))
+    for k in range(probes):
+        d.add_paragraph(f'spot {k}')._p.addprevious(_f295_word_builder_parse_xml(f"""<w:sdt {_f295_word_builder_nsdecls('w')}><w:sdtPr><w:tag w:val="probe{k}"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>control {k}</w:t></w:r></w:p></w:sdtContent></w:sdt>"""))
+    d.add_paragraph('after the rows')._p.addprevious(_f295_word_builder_parse_xml(f'''<w:sdt {_f295_word_builder_nsdecls('w')} xmlns:w15="{_f295_word_builder_W15}"><w:sdtPr><w:tag w:val="rows"/><w15:repeatingSection/></w:sdtPr><w:sdtContent><w:sdt><w:sdtPr><w15:repeatingSectionItem/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>row</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt>'''))
+    for k in range(probes):
+        d.add_table(rows=2, cols=2).cell(0, 0).text = f'alpha {k}'
+    d.add_paragraph('end')
+    d.save(path)
+    return _f295_word_builder_lean_template(path)
+
+def _f295_word_builder_lean_template(path):
+    """Drop from a python-docx document the 98 table styles of its template but Table Normal and Table Grid, and its
+    stylesWithEffects part: 750 kB that would weigh more than the body."""
+    with _f295_word_builder_zipfile.ZipFile(path) as z:
+        parts = {name: z.read(name) for name in z.namelist() if name != 'word/stylesWithEffects.xml'}
+    parts['word/styles.xml'] = _f295_word_builder_re.sub('<w:style w:type="table"(?:(?!</w:style>).)*?w:styleId="(?!TableNormal"|TableGrid")[^"]*".*?</w:style>', '', parts['word/styles.xml'].decode(), flags=_f295_word_builder_re.S).encode()
+    for name, pattern in (('word/_rels/document.xml.rels', '<Relationship [^>]*stylesWithEffects[^>]*/>'), ('[Content_Types].xml', '<Override [^>]*stylesWithEffects[^>]*/>')):
+        parts[name] = _f295_word_builder_re.sub(pattern, '', parts[name].decode()).encode()
+    with _f295_word_builder_zipfile.ZipFile(path, 'w', _f295_word_builder_zipfile.ZIP_DEFLATED) as z:
+        for name, data in parts.items():
+            z.writestr(name, data)
+    return path
+
+"docx: every public mutating call of rdocx costs about the same in a document of N paragraphs and in one of 4N, as\nin python-docx, where an edit touches its element and, for a picture or a note, its own part. A call whose cost grows\nwith the document is a strict xfail (tests/gaps.py, docx-edit-cost-grows-with-body), so a fix of some calls of the\nfamily shows up as XPASSes at the next build. `test_every_mutating_call_is_timed` keeps the list complete as the API\ngrows; the reads tensorbee/rdocx#407 names are timed the same way (READS_TIMED).\n\nEach paragraph of the two documents holds 6 runs with the run properties Google Docs writes on every run; every 10th\nparagraph also holds a picture and is followed by a 2x2 table, and the documents have two sections, the first with a\nheader: the body's XML, its tables and the bytes of the package grow fourfold. Making a target costs about as much as\na timed call, so the documents end with targets made in advance (builders.edit_cost_docx), and each timed call opens\nits documents again, so that no call sees the targets another one changed."
+
+import ast as _f295_word_ast
+
+import datetime as _f295_word_datetime
+
+import io as _f295_word_io
+
+import itertools as _f295_word_itertools
+
+import re as _f295_word_re
+
+import time as _f295_word_time
+
+from pathlib import Path as _f295_word_Path
+
+import docx as _f295_word_docx
+
+import pytest as _f295_word_pytest
+
+import rdocx as _f295_word_rdocx
+
+from PIL import ImageFont as _f295_word_ImageFont
+
+from rdocx import WD_ALIGN_PARAGRAPH as _f295_word_WD_ALIGN_PARAGRAPH, WD_CELL_VERTICAL_ALIGNMENT as _f295_word_WD_CELL_VERTICAL_ALIGNMENT, WD_ROW_HEIGHT_RULE as _f295_word_WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT as _f295_word_WD_TABLE_ALIGNMENT, XL_CHART_TYPE as _f295_word_XL_CHART_TYPE, CategoryChartData as _f295_word_CategoryChartData, Inches as _f295_word_Inches, Pt as _f295_word_Pt, RGBColor as _f295_word_RGBColor
+
+_f295_word_N = 25
+
+_f295_word_CALLS = 3
+
+_f295_word_RATIO, _f295_word_FIXED, _f295_word_FLOOR_MS = (2.5, 1.5, 5)
+
+_f295_word_GROWS = 'docx-edit-cost-grows-with-body'
+
+_f295_word_STAMP = '2026-10-01T12:00:00Z'
+
+_f295_word_LICENSE = _f295_word_rdocx.FontEmbeddingLicense(authorized=True, identity='CC0-1.0: Aileron')
+
+_f295_word_FONT = _f295_word_ImageFont.load_default(12).font_bytes
+
+_f295_word_KINDS = ['regular', 'bold', 'italic']
+
+_f295_word_RGB = _f295_word_RGBColor(123, 30, 58)
+
+_f295_word_URL = 'https://example.com/a'
+
+_f295_word_IDS = _f295_word_itertools.count(1)
+
+def _f295_word_document(doc, k):
+    return doc
+
+def _f295_word_last(items, pick):
+    """The last of `items` that pick() accepts: the targets sit at the end of the body."""
+    return next((items[i] for i in range(len(items) - 1, -1, -1) if pick(items[i])))
+
+def _f295_word_para(doc, k):
+    """The paragraph "alpha beta k", of the runs "alpha " and "beta k"."""
+    return _f295_word_last(doc.paragraphs, lambda p: p.text == f'alpha beta {k}')
+
+def _f295_word_run(doc, k):
+    return _f295_word_para(doc, k).runs[0]
+
+def _f295_word_table(doc, k):
+    """A 2x2 table with "alpha k" in its first cell."""
+    return _f295_word_last(doc.tables, lambda t: t.cell(0, 0).text == f'alpha {k}')
+
+def _f295_word_cell(doc, k):
+    return _f295_word_table(doc, k).cell(0, 0)
+
+def _f295_word_row(doc, k):
+    return _f295_word_table(doc, k).rows[0]
+
+def _f295_word_picture(doc, k):
+    """The picture of the k-th of the paragraphs that hold one, after the "alpha beta" ones."""
+    return doc.pictures()[k - _f295_word_CALLS]
+
+def _f295_word_section(doc, k):
+    return doc.section(0)
+
+def _f295_word_footnote(doc, k):
+    return doc.add_footnote(_f295_word_para(doc, k), f'note {k}')
+
+def _f295_word_endnote(doc, k):
+    return doc.add_endnote(_f295_word_para(doc, k), f'note {k}')
+
+def _f295_word_tab_stops(doc, k):
+    stops = _f295_word_para(doc, k).paragraph_format.tab_stops
+    stops.add_tab_stop(_f295_word_Inches(1))
+    return stops
+
+def _f295_word_bordered(doc, k):
+    fmt = _f295_word_para(doc, k).paragraph_format
+    fmt.set_border('bottom', 'single', size=8, color='000000')
+    return fmt
+
+def _f295_word_merged(doc, k):
+    t = _f295_word_table(doc, k)
+    return t.cell(0, 0).merge(t.cell(0, 1))
+
+def _f295_word_index_of(doc, k):
+    return doc.find_content_index(_f295_word_para(doc, k))
+
+def _f295_word_item_of(doc, p):
+    """The body StoryItem of paragraph p."""
+    bi = doc.find_content_index(p)
+    return next((it for it in doc.story_items if it.story.kind == 'body' and it.kind == 'paragraph' and (it.direct_body_index == bi)))
+
+def _f295_word_location_of(doc, p):
+    it = _f295_word_item_of(doc, p)
+    return _f295_word_rdocx.ContentLocation(it.story, it.kind, it.index_path)
+
+def _f295_word_location(doc, k):
+    return _f295_word_location_of(doc, _f295_word_para(doc, k))
+
+def _f295_word_body_story(doc):
+    return next((s for s in doc.stories if s.kind == 'body'))
+
+def _f295_word_run_range(doc, k):
+    bi = _f295_word_index_of(doc, k)
+    return _f295_word_rdocx.RunRange(start=_f295_word_rdocx.RunPosition(body_index=bi, run_index=0), end=_f295_word_rdocx.RunPosition(body_index=bi, run_index=1))
+
+def _f295_word_story_range(doc, k):
+    it = _f295_word_item_of(doc, _f295_word_para(doc, k))
+    return _f295_word_rdocx.StoryRunRange(start=_f295_word_rdocx.StoryRunPosition(item=it, run_index=0), end=_f295_word_rdocx.StoryRunPosition(item=it, run_index=1))
+
+def _f295_word_comment(doc, k):
+    return next((c.id for c in doc.comments if c.text == f'comment {k}'))
+
+def _f295_word_found(doc, pick):
+    it = next((it for it in doc.story_items if pick(it)))
+    return _f295_word_rdocx.ContentLocation(it.story, it.kind, it.index_path)
+
+def _f295_word_tagged(tag):
+    return lambda it: it.kind == 'content_control' and f'<w:tag w:val="{tag}"/>'.encode() in it.xml
+
+def _f295_word_control(doc, k):
+    """The location of the block content control probe_k of the document (edit_cost_docx)."""
+    return _f295_word_found(doc, _f295_word_tagged(f'probe{k}'))
+
+def _f295_word_controls(doc, k):
+    """(the location of the content control probe_k, the location of the paragraph after it)."""
+    return (_f295_word_control(doc, k), _f295_word_found(doc, lambda it: it.kind == 'paragraph' and it.text == f'spot {k}'))
+
+def _f295_word_hyperlink(doc, k):
+    text = f'link {next(_f295_word_IDS)}'
+    _f295_word_para(doc, k).add_hyperlink(text, _f295_word_URL)
+    return next((h for h in doc.hyperlinks if h.text == text))
+
+def _f295_word_revision(doc, k):
+    """The id of the tracked insertion in the paragraph "tracked k"."""
+    return 901 + k
+
+def _f295_word_style(doc, k, kind='paragraph'):
+    return doc.add_style(f'Probe style {next(_f295_word_IDS)}', kind).style_id
+
+def _f295_word_numbering_definition(doc, k):
+    return doc.add_numbering_definition([_f295_word_rdocx.ListLevel(format='decimal', text='%1.')])
+
+def _f295_word_chart_data():
+    data = _f295_word_CategoryChartData()
+    data.categories = ['a', 'b']
+    data.add_series('s', (1, 2))
+    return data
+
+def _f295_word_small_document(k, paragraphs=1):
+    """A document from python-docx's template, as the timed ones: a new rdocx.Document() does not go into those
+    (RdocxError "more than one default")."""
+    other = _f295_word_docx.Document()
+    for i in range(paragraphs):
+        other.add_paragraph(f'inserted {k}.{i}')
+    buffer = _f295_word_io.BytesIO()
+    other.save(buffer)
+    return _f295_word_rdocx.Document.from_bytes(buffer.getvalue())
+
+def _f295_word_fragment(k):
+    other = _f295_word_small_document(k, 2)
+    story = _f295_word_body_story(other)
+    return _f295_word_rdocx.DocumentFragment.from_range(other, _f295_word_rdocx.ContentLocation(story, 'paragraph', [0]), _f295_word_rdocx.ContentLocation(story, 'paragraph', [1]))
+
+def _f295_word_with_xml(target, edit):
+    """(target, its XML edited): for replace_xml."""
+
+    def make(doc, k):
+        obj = target(doc, k)
+        return (obj, edit(obj.xml, k))
+    return make
+
+class _f295_word_FromDoc:
+    """A setter value read from (or made in) the document being timed."""
+
+    def __init__(self, read):
+        self.read = read
+
+def _f295_word_setter(target, attr, value):
+    """`target(...).attr = value` (value[k] for a list) on fresh targets."""
+
+    def setup(doc):
+        resolved = value.read(doc) if isinstance(value, _f295_word_FromDoc) else value
+
+        def ready(k):
+            obj, v = (target(doc, k), resolved[k] if isinstance(resolved, list) else resolved)
+            return lambda: setattr(obj, attr, v)
+        return ready
+    return setup
+
+def _f295_word_toggled(target, attr):
+    """`target(...).attr = not target(...).attr` on fresh targets."""
+
+    def setup(doc):
+
+        def ready(k):
+            obj = target(doc, k)
+            v = not getattr(obj, attr)
+            return lambda: setattr(obj, attr, v)
+        return ready
+    return setup
+
+def _f295_word_method(target, name, *args, **kwargs):
+    """`target(...).name(*args, **kwargs)` on fresh targets; a function argument is called with (doc, k)."""
+
+    def setup(doc):
+
+        def ready(k):
+            obj = target(doc, k)
+            values = [a(doc, k) if callable(a) else a for a in args]
+            named = {key: v(doc, k) if callable(v) else v for key, v in kwargs.items()}
+            return lambda: getattr(obj, name)(*values, **named)
+        return ready
+    return setup
+
+def _f295_word_on_made(make, act):
+    """act(doc, obj) on objects that make(doc, k) creates."""
+
+    def setup(doc):
+
+        def ready(k):
+            obj = make(doc, k)
+            return lambda: act(doc, obj)
+        return ready
+    return setup
+
+def _f295_word_each(setup):
+    """A setup written out: `setup(doc)` makes every target first and returns call(k)."""
+
+    def eager(doc):
+        call = setup(doc)
+        return lambda k: lambda: call(k)
+    return eager
+
+def _f295_word_path(*names):
+    """A target reached from another one by attribute names: path(run, "font", "color")."""
+
+    def make(doc, k):
+        obj = names[0](doc, k)
+        for name in names[1:]:
+            obj = getattr(obj, name)
+        return obj
+    return make
+
+def _f295_word_per_call(*values):
+    """values[k], as a method argument."""
+    return lambda doc, k: values[k]
+
+def _f295_word_fonts_embedded(doc, names, kinds=('regular',)):
+    for name in names:
+        for kind in kinds:
+            doc.embed_font(name, _f295_word_FONT, kind, license=_f295_word_LICENSE)
+
+def _f295_word_bookmarked(doc, k):
+    """The paragraph "alpha beta k", holding the bookmark target_k."""
+    doc.add_bookmark(f'target_{k}', _f295_word_run_range(doc, k))
+    return _f295_word_para(doc, k)
+
+def _f295_word_section_xml(xml, k):
+    return _f295_word_re.sub('w:top="\\d+"', f'w:top="{1500 + 10 * k}"', xml, count=1)
+
+_f295_word_VARIANTS = ['first', 'even', 'default']
+
+_f295_word_VARIANT_PARTS = ['header', 'footer', 'even_page_header']
+
+_f295_word_TIMED = {
+    'Document.set_font': _f295_word_method(_f295_word_document, 'set_font', lambda doc, k: _f295_word_rdocx.FontDefinition(f'Probe {next(_f295_word_IDS)}')),
+    'Document.embed_font': _f295_word_each(lambda doc: lambda k: doc.embed_font('Aileron', _f295_word_FONT, _f295_word_KINDS[k], license=_f295_word_LICENSE)),
+    'Document.remove_embedded_font': _f295_word_each(lambda doc: (_f295_word_fonts_embedded(doc, ['Aileron'], _f295_word_KINDS), lambda k: doc.remove_embedded_font('Aileron', _f295_word_KINDS[k]))[1]),
+    'Document.remove_font': _f295_word_on_made(lambda doc, k: (lambda name: (doc.set_font(_f295_word_rdocx.FontDefinition(name)), name)[1])(f'Gone {k}'), lambda doc, name: doc.remove_font(name)),
+    'Document.embed_true_type_fonts': _f295_word_setter(_f295_word_document, 'embed_true_type_fonts', [True, False, True]),
+    'Document.save_subset_fonts': _f295_word_setter(_f295_word_document, 'save_subset_fonts', [True, False, True]),
+    'Document.embed_system_fonts': _f295_word_setter(_f295_word_document, 'embed_system_fonts', [True, False, True]),
+    'Document.default_font_name': _f295_word_setter(_f295_word_document, 'default_font_name', ['Georgia', 'Verdana', 'Tahoma']),
+    'Document.default_font_size': _f295_word_setter(_f295_word_document, 'default_font_size', [_f295_word_Pt(13), _f295_word_Pt(14), _f295_word_Pt(15)]),
+    'Document.update_fields_on_open': _f295_word_setter(_f295_word_document, 'update_fields_on_open', [True, False, True]),
+    'Document.set_default_paragraph_format': _f295_word_method(_f295_word_document, 'set_default_paragraph_format', space_after=lambda doc, k: _f295_word_Pt(k + 3)),
+    'Document.set_page_color': _f295_word_method(_f295_word_document, 'set_page_color', _f295_word_per_call('FFF2CC', 'E2EFDA', 'DDEBF7')),
+    'Document.set_text_watermark': _f295_word_method(_f295_word_document, 'set_text_watermark', _f295_word_per_call('DRAFT', 'COPY', 'VOID')),
+    'Document.set_image_watermark': _f295_word_method(_f295_word_document, 'set_image_watermark', lambda doc, k: _f295_word_builder_noise_png(8, 600 + k), 'mark.png', _f295_word_Inches(2), _f295_word_Inches(2)),
+    'Document.set_note_policy': _f295_word_method(_f295_word_document, 'set_note_policy', 'footnote', start=lambda doc, k: k + 2),
+    'Document.set_header': _f295_word_method(_f295_word_document, 'set_header', _f295_word_per_call('header 0', 'header 1', 'header 2')),
+    'Document.set_footer': _f295_word_method(_f295_word_document, 'set_footer', _f295_word_per_call('footer 0', 'footer 1', 'footer 2')),
+    'Settings.track_revisions': _f295_word_setter(_f295_word_path(_f295_word_document, 'settings'), 'track_revisions', [True, False, True]),
+    'Settings.odd_and_even_pages_header_footer': _f295_word_setter(_f295_word_path(_f295_word_document, 'settings'), 'odd_and_even_pages_header_footer', [True, False, True]),
+    'Document.add_style': _f295_word_each(lambda doc: lambda k: doc.add_style(f'Probe style {next(_f295_word_IDS)}', bold=True)),
+    'Document.set_style': _f295_word_on_made(_f295_word_style, lambda doc, s: doc.set_style(s, bold=True)),
+    'Document.remove_style': _f295_word_on_made(_f295_word_style, lambda doc, s: doc.remove_style(s)),
+    'Document.set_default_style': _f295_word_on_made(_f295_word_style, lambda doc, s: doc.set_default_style(s)),
+    'Document.add_numbering_definition': _f295_word_each(lambda doc: lambda k: _f295_word_numbering_definition(doc, k)),
+    'Document.add_numbering_instance': _f295_word_on_made(_f295_word_numbering_definition, lambda doc, d: doc.add_numbering_instance(d)),
+    'Document.link_style_to_numbering': _f295_word_on_made(lambda doc, k: (_f295_word_style(doc, k), doc.add_numbering_instance(_f295_word_numbering_definition(doc, k))), lambda doc, made: doc.link_style_to_numbering(made[0], made[1], 0)),
+    'Document.add_bullet_list_item': _f295_word_each(lambda doc: lambda k: doc.add_bullet_list_item(f'item {k}')),
+    'Document.add_numbered_list_item': _f295_word_each(lambda doc: lambda k: doc.add_numbered_list_item(f'item {k}')),
+    'Document.restart_numbering': _f295_word_on_made(lambda doc, k: doc.add_numbered_list_item(f'item {k}'), lambda doc, p: doc.restart_numbering(p, start=3)),
+    'Document.update_section': _f295_word_method(_f295_word_document, 'update_section', 0, margin_top=lambda doc, k: _f295_word_Inches(1 + k / 10)),
+    'Document.insert_section': _f295_word_on_made(lambda doc, k: len(doc.sections), lambda doc, i: doc.insert_section(i)),
+    'Document.remove_section': _f295_word_on_made(lambda doc, k: (doc.insert_section(len(doc.sections)), len(doc.sections) - 1)[1], lambda doc, s: doc.remove_section(s)),
+    'Document.create_section_story': _f295_word_each(lambda doc: lambda k: doc.create_section_story(1, 'footer', _f295_word_VARIANTS[k])),
+    'Document.unlink_section_story': _f295_word_on_made(lambda doc, k: (doc.create_section_story(0, 'footer', _f295_word_VARIANTS[k]), _f295_word_VARIANTS[k])[1], lambda doc, variant: doc.unlink_section_story(1, 'footer', variant)),
+    'Document.link_section_story': _f295_word_on_made(lambda doc, k: doc.create_section_story(0, 'footer', _f295_word_VARIANTS[k]), lambda doc, story: doc.link_section_story(1, 'footer', 'default', story)),
+    'SectionHandle.replace_xml': _f295_word_on_made(_f295_word_with_xml(_f295_word_section, _f295_word_section_xml), lambda doc, made: made[0].replace_xml(made[1])),
+    'SectionHandle.set_text_watermark': _f295_word_method(_f295_word_section, 'set_text_watermark', _f295_word_per_call('DRAFT', 'COPY', 'VOID'), width=_f295_word_Inches(4), height=_f295_word_Inches(1), font_size=_f295_word_Pt(36)),
+    'SectionHandle.set_image_watermark': _f295_word_method(_f295_word_section, 'set_image_watermark', lambda doc, k: _f295_word_builder_noise_png(8, 700 + k), 'mark.png', width=_f295_word_Inches(2), height=_f295_word_Inches(2)),
+    'SectionHandle.remove_watermark': _f295_word_on_made(lambda doc, k: (doc.section(0).set_text_watermark(f'DRAFT {k}', width=_f295_word_Inches(4), height=_f295_word_Inches(1), font_size=_f295_word_Pt(36)), doc.section(0))[1], lambda doc, s: s.remove_watermark()),
+    'SectionHandle.set_page_border': _f295_word_method(_f295_word_section, 'set_page_border', _f295_word_per_call('top', 'left', 'bottom')),
+    'SectionHandle.set_note_policy': _f295_word_method(_f295_word_section, 'set_note_policy', 'footnote', start=lambda doc, k: k + 2),
+    'SectionHandle.different_first_page_header_footer': _f295_word_setter(_f295_word_section, 'different_first_page_header_footer', [True, False, True]),
+    'SectionHandle.orientation': _f295_word_setter(_f295_word_section, 'orientation', ['landscape', 'portrait', 'landscape']),
+    'HeaderFooter.is_linked_to_previous': _f295_word_setter(lambda doc, k: getattr(doc.section(1), _f295_word_VARIANT_PARTS[k]), 'is_linked_to_previous', False),
+    'HeaderFooter.add_paragraph': _f295_word_method(lambda doc, k: doc.section(0).header, 'add_paragraph', 'header text'),
+    'HeaderFooter.add_table': _f295_word_method(lambda doc, k: doc.section(0).header, 'add_table', 1, 1),
+    'Document.add_footnote': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.add_footnote(p, 'note')),
+    'Document.add_endnote': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.add_endnote(p, 'note')),
+    'Document.remove_footnote': _f295_word_on_made(lambda doc, k: _f295_word_footnote(doc, k).id, lambda doc, i: doc.remove_footnote(i)),
+    'Document.remove_endnote': _f295_word_on_made(lambda doc, k: _f295_word_endnote(doc, k).id, lambda doc, i: doc.remove_endnote(i)),
+    'FootnoteEndnote.add_paragraph': _f295_word_method(_f295_word_footnote, 'add_paragraph', 'more'),
+    'FootnoteEndnote.add_table': _f295_word_method(_f295_word_footnote, 'add_table', 1, 1),
+    'FootnoteEndnote.delete': _f295_word_method(_f295_word_footnote, 'delete'),
+    'Document.add_paragraph': _f295_word_each(lambda doc: lambda k: doc.add_paragraph('x')),
+    'Document.add_heading': _f295_word_each(lambda doc: lambda k: doc.add_heading('x', level=1)),
+    'Document.add_page_break': _f295_word_each(lambda doc: lambda k: doc.add_page_break()),
+    'Document.add_table': _f295_word_each(lambda doc: lambda k: doc.add_table(2, 2)),
+    'Document.insert_paragraph': _f295_word_each(lambda doc: lambda k: doc.insert_paragraph(10, 'x')),
+    'Document.insert_table': _f295_word_each(lambda doc: lambda k: doc.insert_table(10, 2, 2)),
+    'Document.remove_content': _f295_word_on_made(_f295_word_index_of, lambda doc, i: doc.remove_content(i)),
+    'Document.remove_content_range': _f295_word_on_made(_f295_word_index_of, lambda doc, i: doc.remove_content_range(i, i + 1)),
+    'Document.pop_content': _f295_word_on_made(_f295_word_index_of, lambda doc, i: doc.pop_content(i)),
+    'Document.insert_content': _f295_word_on_made(lambda doc, k: doc.pop_content(_f295_word_index_of(doc, k)), lambda doc, f: doc.insert_content(10, f)),
+    'Document.clone_content': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.clone_content(p, 10)),
+    'Document.move_content': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.move_content(p, 10)),
+    'Document.insert_document': _f295_word_on_made(lambda doc, k: _f295_word_small_document(k), lambda doc, other: doc.insert_document(other, at=10)),
+    'Document.import_fragment': _f295_word_on_made(lambda doc, k: (_f295_word_rdocx.ContentLocation.end(_f295_word_body_story(doc)), _f295_word_fragment(k)), lambda doc, made: doc.import_fragment(*made)),
+    'Document.insert_html': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.insert_html('<p>inserted</p>', after=p)),
+    'Document.split_run': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.split_run(p, 0, 3)),
+    'Document.add_picture': _f295_word_each(lambda doc: lambda k: doc.add_picture(_f295_word_builder_noise_png(8, 800 + k), 'probe.png', _f295_word_Inches(1), _f295_word_Inches(1))),
+    'Document.replace_image': _f295_word_on_made(lambda doc, k: (_f295_word_picture(doc, k).relationship_id, _f295_word_builder_noise_png(8, 900 + k)), lambda doc, made: doc.replace_image(*made)),
+    'Document.replace_image_for_story': _f295_word_on_made(lambda doc, k: (lambda rid: (_f295_word_body_story(doc), rid, _f295_word_builder_noise_png(8, 1000 + k)))(_f295_word_picture(doc, k).relationship_id), lambda doc, made: doc.replace_image_for_story(*made)),
+    'Document.set_picture_size': _f295_word_on_made(_f295_word_picture, lambda doc, pic: doc.set_picture_size(pic, _f295_word_Inches(2), _f295_word_Inches(2))),
+    'Document.set_picture_sizes_for_relationship': _f295_word_on_made(lambda doc, k: _f295_word_picture(doc, k).relationship_id, lambda doc, rid: doc.set_picture_sizes_for_relationship(rid, _f295_word_Inches(2), _f295_word_Inches(2))),
+    'Document.add_chart': _f295_word_on_made(lambda doc, k: (_f295_word_para(doc, k), _f295_word_chart_data()), lambda doc, made: doc.add_chart(_f295_word_XL_CHART_TYPE.COLUMN_CLUSTERED, made[1], _f295_word_Inches(4), _f295_word_Inches(3), after=made[0])),
+    'Document.set_chart_legend': _f295_word_on_made(lambda doc, k: doc.add_chart(_f295_word_XL_CHART_TYPE.COLUMN_CLUSTERED, _f295_word_chart_data(), _f295_word_Inches(4), _f295_word_Inches(3)), lambda doc, p: doc.set_chart_legend(p, visible=True, position='b')),
+    'Document.add_heading_hyperlink': _f295_word_on_made(lambda doc, k: (_f295_word_para(doc, k), doc.add_heading(f'Heading {k}', level=1)), lambda doc, made: doc.add_heading_hyperlink(*made, 'see')),
+    'Document.add_comment': _f295_word_on_made(_f295_word_run_range, lambda doc, r: doc.add_comment(r, author='Reviewer', text='c', date=_f295_word_STAMP)),
+    'Document.move_comment': _f295_word_on_made(lambda doc, k: (_f295_word_comment(doc, k), _f295_word_story_range(doc, k)), lambda doc, made: doc.move_comment(*made)),
+    'Document.reply_to': _f295_word_on_made(_f295_word_comment, lambda doc, c: doc.reply_to(c, author='Author', text='r', date=_f295_word_STAMP)),
+    'Document.resolve_comment': _f295_word_on_made(_f295_word_comment, lambda doc, c: doc.resolve_comment(c)),
+    'Document.remove_comment': _f295_word_on_made(_f295_word_comment, lambda doc, c: doc.remove_comment(c)),
+    'Document.add_bookmark': _f295_word_on_made(lambda doc, k: (f'probe_{next(_f295_word_IDS)}', _f295_word_run_range(doc, k)), lambda doc, made: doc.add_bookmark(*made)),
+    'Document.accept_revision_id': _f295_word_on_made(_f295_word_revision, lambda doc, rid: doc.accept_revision_id(rid)),
+    'Document.reject_revision_id': _f295_word_on_made(_f295_word_revision, lambda doc, rid: doc.reject_revision_id(rid)),
+    'Document.replace_text_at': _f295_word_on_made(lambda doc, k: _f295_word_item_of(doc, _f295_word_para(doc, k)), lambda doc, it: doc.replace_text_at(it, 'alpha', 'omega')),
+    'Document.set_story_text': _f295_word_on_made(lambda doc, k: _f295_word_item_of(doc, _f295_word_para(doc, k)), lambda doc, it: doc.set_story_text(it, 'omega')),
+    'Document.add_hyperlink_to_story': _f295_word_on_made(lambda doc, k: _f295_word_body_story(doc), lambda doc, story: doc.add_hyperlink_to_story(story, 'link', _f295_word_URL)),
+    'Document.set_hyperlink_url': _f295_word_on_made(_f295_word_hyperlink, lambda doc, h: doc.set_hyperlink_url(h, _f295_word_URL + 'b')),
+    'Document.remove_hyperlink': _f295_word_on_made(_f295_word_hyperlink, lambda doc, h: doc.remove_hyperlink(h)),
+    'Document.insert_content_control': _f295_word_on_made(_f295_word_location, lambda doc, loc: doc.insert_content_control(loc, 'block', 'plain_text', tag='new')),
+    'Document.set_content_control_tag': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_tag(loc, 'renamed')),
+    'Document.set_content_control_alias': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_alias(loc, 'Alias')),
+    'Document.set_content_control_lock': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_lock(loc, 'sdtLocked')),
+    'Document.set_content_control_appearance': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_appearance(loc, 'hidden')),
+    'Document.set_content_control_placeholder': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_placeholder(loc, True)),
+    'Document.set_content_control_type': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_type(loc, _f295_word_rdocx.ContentControlTypePayload.plain_text())),
+    'Document.remove_content_control': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.remove_content_control(loc)),
+    'Document.unwrap_content_control': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.unwrap_content_control(loc)),
+    'Document.move_content_control': _f295_word_on_made(_f295_word_controls, lambda doc, made: doc.move_content_control(*made)),
+    'Document.clone_content_control': _f295_word_on_made(_f295_word_controls, lambda doc, made: doc.clone_content_control(*made)),
+    'Document.repeat_content_control': _f295_word_on_made(lambda doc, k: _f295_word_found(doc, _f295_word_tagged('rows')), lambda doc, loc: doc.repeat_content_control(loc)),
+    'Document.add_custom_xml_store': _f295_word_each(lambda doc: lambda k: doc.add_custom_xml_store(f'<data><v>{k}</v></data>'.encode())),
+    'Document.set_content_control_binding': _f295_word_on_made(lambda doc, k: (lambda store: (_f295_word_control(doc, k), store))(doc.add_custom_xml_store(b'<data><v>x</v></data>')), lambda doc, made: doc.set_content_control_binding(made[0], made[1], '/data/v')),
+    'Paragraph.insert_paragraph_before': _f295_word_method(_f295_word_para, 'insert_paragraph_before', 'x'),
+    'Paragraph.replace_xml': _f295_word_on_made(_f295_word_with_xml(_f295_word_para, lambda xml, k: xml.replace('alpha', 'omega')), lambda doc, made: made[0].replace_xml(made[1])),
+    'Paragraph.add_equation': _f295_word_method(_f295_word_para, 'add_equation', 'x^2', format='latex'),
+    'Paragraph.replace_text': _f295_word_method(_f295_word_para, 'replace_text', 'alpha', 'omega'),
+    'Paragraph.text': _f295_word_setter(_f295_word_para, 'text', 'x'),
+    'Paragraph.alignment': _f295_word_setter(_f295_word_para, 'alignment', _f295_word_WD_ALIGN_PARAGRAPH.CENTER),
+    'Paragraph.add_run': _f295_word_method(_f295_word_para, 'add_run', 'x'),
+    'Paragraph.add_hyperlink': _f295_word_method(_f295_word_para, 'add_hyperlink', 'x', _f295_word_URL),
+    'Paragraph.add_internal_hyperlink': _f295_word_method(_f295_word_bookmarked, 'add_internal_hyperlink', 'x', lambda doc, k: f'target_{k}'),
+    'Paragraph.style': _f295_word_setter(_f295_word_para, 'style', 'Title'),
+    'Paragraph.numbering': _f295_word_setter(_f295_word_para, 'numbering', _f295_word_FromDoc(lambda doc: (doc.add_numbering_instance(_f295_word_numbering_definition(doc, 0)), 0))),
+    'Run.bold': _f295_word_setter(_f295_word_run, 'bold', True),
+    'Run.italic': _f295_word_setter(_f295_word_run, 'italic', True),
+    'Run.underline': _f295_word_setter(_f295_word_run, 'underline', True),
+    'Run.replace_xml': _f295_word_on_made(_f295_word_with_xml(_f295_word_run, lambda xml, k: xml.replace('alpha', 'omega')), lambda doc, made: made[0].replace_xml(made[1])),
+    'Run.text': _f295_word_setter(_f295_word_run, 'text', 'x'),
+    'Run.remove': _f295_word_method(lambda doc, k: _f295_word_para(doc, k).runs[1], 'remove'),
+    'Run.style_id': _f295_word_setter(_f295_word_run, 'style_id', _f295_word_FromDoc(lambda doc: _f295_word_style(doc, 0, 'character'))),
+    'Run.add_tab': _f295_word_method(_f295_word_run, 'add_tab'),
+    'Run.add_break': _f295_word_method(_f295_word_run, 'add_break'),
+    'Run.add_picture': _f295_word_method(_f295_word_run, 'add_picture', lambda doc, k: _f295_word_builder_noise_png(8, 1100 + k), 'probe.png', _f295_word_Inches(1), _f295_word_Inches(1)),
+    'Run.add_field': _f295_word_method(_f295_word_run, 'add_field', 'PAGE', '1'),
+    'ColorFormat.rgb': _f295_word_setter(_f295_word_path(_f295_word_run, 'font', 'color'), 'rgb', _f295_word_RGB),
+    'ColorFormat.theme_color': _f295_word_setter(_f295_word_path(_f295_word_run, 'font', 'color'), 'theme_color', 'accent2'),
+    'Font.highlight_color': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'highlight_color', _f295_word_rdocx.enum.text.WD_COLOR_INDEX.YELLOW),
+    'Font.superscript': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'superscript', True),
+    'Font.subscript': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'subscript', True),
+    'Font.all_caps': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'all_caps', True),
+    'Font.small_caps': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'small_caps', True),
+    'Font.double_strike': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'double_strike', True),
+    'Font.hidden': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'hidden', True),
+    'Font.rtl': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'rtl', True),
+    'Font.language': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'language', 'fr-FR'),
+    'Font.language_east_asia': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'language_east_asia', 'ja-JP'),
+    'Font.language_bidi': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'language_bidi', 'ar-SA'),
+    'Font.name_east_asia': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'name_east_asia', 'MS Gothic'),
+    'Font.name_complex_script': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'name_complex_script', 'Arial'),
+    'Font.character_spacing': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'character_spacing', _f295_word_Pt(1)),
+    'Font.name': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'name', 'Georgia'),
+    'Font.size': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'size', _f295_word_Pt(14)),
+    'Font.color': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'color', _f295_word_RGB),
+    'Font.bold': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'bold', True),
+    'Font.italic': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'italic', True),
+    'Font.underline': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'underline', True),
+    'Font.strike': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'strike', True),
+    'Font.highlight': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'highlight', 'yellow'),
+    'Font.shading': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'shading', _f295_word_RGB),
+    'ParagraphFormat.set_border': _f295_word_method(_f295_word_path(_f295_word_para, 'paragraph_format'), 'set_border', 'bottom', 'single', size=8, color='000000'),
+    'ParagraphFormat.clear_border': _f295_word_method(_f295_word_bordered, 'clear_border', 'bottom'),
+    'ParagraphFormat.clear_borders': _f295_word_method(_f295_word_bordered, 'clear_borders'),
+    'ParagraphFormat.shading': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'shading', _f295_word_RGB),
+    'ParagraphFormat.outline_level': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'outline_level', 1),
+    'ParagraphFormat.rtl': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'rtl', True),
+    'ParagraphFormat.alignment': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'alignment', _f295_word_WD_ALIGN_PARAGRAPH.RIGHT),
+    'ParagraphFormat.space_before': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'space_before', _f295_word_Pt(6)),
+    'ParagraphFormat.space_after': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'space_after', _f295_word_Pt(6)),
+    'ParagraphFormat.left_indent': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'left_indent', _f295_word_Inches(0.5)),
+    'ParagraphFormat.right_indent': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'right_indent', _f295_word_Inches(0.5)),
+    'ParagraphFormat.first_line_indent': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'first_line_indent', _f295_word_Inches(0.2)),
+    'ParagraphFormat.line_spacing': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'line_spacing', 1.5),
+    'ParagraphFormat.keep_with_next': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'keep_with_next', True),
+    'ParagraphFormat.keep_together': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'keep_together', True),
+    'ParagraphFormat.page_break_before': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'page_break_before', True),
+    'ParagraphFormat.widow_control': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'widow_control', False),
+    'TabStops.add_tab_stop': _f295_word_method(_f295_word_path(_f295_word_para, 'paragraph_format', 'tab_stops'), 'add_tab_stop', _f295_word_Inches(1)),
+    'TabStops.__delitem__': _f295_word_method(_f295_word_tab_stops, '__delitem__', 0),
+    'TabStops.clear_all': _f295_word_method(_f295_word_tab_stops, 'clear_all'),
+    'Table.replace_xml': _f295_word_on_made(_f295_word_with_xml(_f295_word_table, lambda xml, k: xml.replace('alpha', 'omega')), lambda doc, made: made[0].replace_xml(made[1])),
+    'Table.style': _f295_word_setter(_f295_word_table, 'style', 'TableGrid'),
+    'Table.indent': _f295_word_setter(_f295_word_table, 'indent', _f295_word_Inches(0.2)),
+    'Table.alignment': _f295_word_setter(_f295_word_table, 'alignment', _f295_word_WD_TABLE_ALIGNMENT.CENTER),
+    'Table.width': _f295_word_setter(_f295_word_table, 'width', _f295_word_Inches(5)),
+    'Table.set_borders': _f295_word_method(_f295_word_table, 'set_borders', 'single', size=8, color='000000'),
+    'Table.set_border': _f295_word_method(_f295_word_table, 'set_border', 'top', 'single', size=8, color='000000'),
+    'Table.set_cell_margins': _f295_word_method(_f295_word_table, 'set_cell_margins', top=_f295_word_Pt(2), right=_f295_word_Pt(2), bottom=_f295_word_Pt(2), left=_f295_word_Pt(2)),
+    'Table.grid_widths': _f295_word_setter(_f295_word_table, 'grid_widths', [[_f295_word_Inches(2), _f295_word_Inches(3)]] * _f295_word_CALLS),
+    'Table.set_column_width': _f295_word_method(_f295_word_table, 'set_column_width', 0, _f295_word_Inches(2)),
+    'Table.set_cell_grid_span': _f295_word_method(_f295_word_table, 'set_cell_grid_span', 0, 0, 2),
+    'Table.set_cell_vertical_merge': _f295_word_method(_f295_word_table, 'set_cell_vertical_merge', 0, 0, 'restart'),
+    'Table.add_row': _f295_word_method(_f295_word_table, 'add_row'),
+    'Table.insert_column': _f295_word_method(_f295_word_table, 'insert_column', 0),
+    'Table.delete_column': _f295_word_method(_f295_word_table, 'delete_column', 0),
+    'Table.autofit': _f295_word_toggled(_f295_word_table, 'autofit'),
+    'Table.first_row': _f295_word_toggled(_f295_word_table, 'first_row'),
+    'Table.last_row': _f295_word_toggled(_f295_word_table, 'last_row'),
+    'Table.first_column': _f295_word_toggled(_f295_word_table, 'first_column'),
+    'Table.last_column': _f295_word_toggled(_f295_word_table, 'last_column'),
+    'Table.banded_rows': _f295_word_toggled(_f295_word_table, 'banded_rows'),
+    'Table.banded_columns': _f295_word_toggled(_f295_word_table, 'banded_columns'),
+    'Table.clone_row': _f295_word_method(_f295_word_table, 'clone_row', 0),
+    'Table.remove_row': _f295_word_method(_f295_word_table, 'remove_row', 0),
+    'Row.height': _f295_word_setter(_f295_word_row, 'height', _f295_word_Inches(0.5)),
+    'Row.height_rule': _f295_word_setter(lambda doc, k: (lambda r: (setattr(r, 'height', _f295_word_Inches(0.5)), r)[1])(_f295_word_row(doc, k)), 'height_rule', _f295_word_WD_ROW_HEIGHT_RULE.EXACTLY),
+    'Row.cant_split': _f295_word_setter(_f295_word_row, 'cant_split', True),
+    'Row.is_header': _f295_word_setter(_f295_word_row, 'is_header', True),
+    'Cell.replace_xml': _f295_word_on_made(_f295_word_with_xml(_f295_word_cell, lambda xml, k: xml.replace('alpha', 'omega')), lambda doc, made: made[0].replace_xml(made[1])),
+    'Cell.add_picture': _f295_word_method(_f295_word_cell, 'add_picture', lambda doc, k: _f295_word_builder_noise_png(8, 1200 + k), 'probe.png', _f295_word_Inches(1), _f295_word_Inches(1)),
+    'Cell.replace_text': _f295_word_method(_f295_word_cell, 'replace_text', 'alpha', 'omega'),
+    'Cell.text': _f295_word_setter(_f295_word_cell, 'text', 'x'),
+    'Cell.add_table': _f295_word_method(_f295_word_cell, 'add_table', 1, 1),
+    'Cell.merge': _f295_word_on_made(lambda doc, k: (lambda t: (t.cell(0, 0), t.cell(0, 1)))(_f295_word_table(doc, k)), lambda doc, cells: cells[0].merge(cells[1])),
+    'Cell.split': _f295_word_method(_f295_word_merged, 'split'),
+    'Cell.add_paragraph': _f295_word_method(_f295_word_cell, 'add_paragraph', 'x'),
+    'Cell.width': _f295_word_setter(_f295_word_cell, 'width', _f295_word_Inches(2)),
+    'Cell.vertical_alignment': _f295_word_setter(_f295_word_cell, 'vertical_alignment', _f295_word_WD_CELL_VERTICAL_ALIGNMENT.CENTER),
+    'Cell.shading': _f295_word_setter(_f295_word_cell, 'shading', _f295_word_RGB),
+    'Cell.set_border': _f295_word_method(_f295_word_cell, 'set_border', 'top', 'single', size=8, color='000000'),
+    'Cell.set_margins': _f295_word_method(_f295_word_cell, 'set_margins', top=_f295_word_Pt(2), right=_f295_word_Pt(2), bottom=_f295_word_Pt(2), left=_f295_word_Pt(2)),
+    'CustomProperties.__setitem__': _f295_word_each(lambda doc: lambda k: doc.custom_properties.__setitem__(f'key{k}', 'value')),
+    'CustomProperties.set': _f295_word_each(lambda doc: lambda k: doc.custom_properties.set(f'key{k}', 'value')),
+    'CustomProperties.__delitem__': _f295_word_each(lambda doc: ([doc.custom_properties.set(f'gone{k}', 'v') for k in range(_f295_word_CALLS)], lambda k: doc.custom_properties.__delitem__(f'gone{k}'))[1]),
+    'CustomProperties.delete': _f295_word_each(lambda doc: ([doc.custom_properties.set(f'gone{k}', 'v') for k in range(_f295_word_CALLS)], lambda k: doc.custom_properties.delete(f'gone{k}'))[1]),
+}
+
+_f295_word_DATES = [_f295_word_datetime.datetime(2026, 10, k + 1, 12, tzinfo=_f295_word_datetime.timezone.utc) for k in range(_f295_word_CALLS)]
+
+_f295_word_CORE = {'created': _f295_word_DATES, 'modified': _f295_word_DATES, 'last_printed': _f295_word_DATES, 'revision': [k + 2 for k in range(_f295_word_CALLS)]}
+
+for _f295_word_name in ('author', 'category', 'comments', 'content_status', 'created', 'identifier', 'keywords', 'language', 'last_modified_by', 'last_printed', 'modified', 'revision', 'subject', 'title', 'version'):
+    _f295_word_TIMED[f'CoreProperties.{_f295_word_name}'] = _f295_word_setter(_f295_word_path(_f295_word_document, 'core_properties'), _f295_word_name, _f295_word_CORE.get(_f295_word_name, [f'{_f295_word_name} {k}' for k in range(_f295_word_CALLS)]))
+
+for _f295_word_name in ('page_width', 'page_height', 'margin_top', 'margin_right', 'margin_bottom', 'margin_left', 'top_margin', 'right_margin', 'bottom_margin', 'left_margin', 'gutter', 'header_distance', 'footer_distance'):
+    _f295_word_TIMED[f'SectionHandle.{_f295_word_name}'] = _f295_word_setter(_f295_word_section, _f295_word_name, [_f295_word_Inches(8 + k / 10) if _f295_word_name.startswith('page') else _f295_word_Inches(0.5 + k / 10) for k in range(_f295_word_CALLS)])
+
+for _f295_word_name in ('company', 'manager', 'template', 'application', 'application_version', 'presentation_format'):
+    _f295_word_TIMED[f'AppProperties.{_f295_word_name}'] = _f295_word_setter(_f295_word_path(_f295_word_document, 'app_properties'), _f295_word_name, [f'{_f295_word_name} {k}' if _f295_word_name != 'application_version' else f'16.{k}000' for k in range(_f295_word_CALLS)])
+
+_f295_word_READS_TIMED = {'Paragraph.xml': _f295_word_on_made(_f295_word_para, lambda doc, p: p.xml), 'ParagraphFormat.line_spacing (read)': _f295_word_on_made(_f295_word_path(_f295_word_para, 'paragraph_format'), lambda doc, fmt: fmt.line_spacing)}
+
+_f295_word_WHOLE_DOCUMENT = {
+    'Document.sign': 'signs every part of the package',
+    'Document.compare': 'compares every story',
+    'Document.accept_all': 'every revision',
+    'Document.reject_all': 'every revision',
+    'Document.accept_revisions_by_author': 'searches every revision',
+    'Document.reject_revisions_by_author': 'searches every revision',
+    'Document.accept_revisions_in_date_range': 'searches every revision',
+    'Document.reject_revisions_in_date_range': 'searches every revision',
+    'Document.try_replace_text': 'searches every story',
+    'Document.replace_all': 'searches every story',
+    'Document.replace_all_regex': 'searches every story',
+    'Document.replace_all_regex_expected': 'searches every story',
+    'Document.add_comment_on_text': 'searches the text',
+    'Document.move_comment_to_text': 'searches the text',
+    'Document.bind_content_controls': 'searches every content control by tag',
+    'Document.fill_content_control_tags': 'searches every content control by tag',
+    'Document.set_content_control_value_by_tag': 'searches every content control by tag',
+    'Document.set_content_control_value_by_alias': 'searches every content control by alias',
+    'Document.set_legacy_form_field_value': "searches every story for the field's name",
+    'Document.update_fields': 'every field',
+    'Document.update_all_fields': 'every field',
+    'Document.update_page_fields': 'lays out every page',
+    'Document.update_layout_backed_fields': 'lays out every page',
+    'Document.rebuild_toc': 'lists every heading',
+    'Document.insert_toc': 'lists every heading',
+}
+
+_f295_word_RAISES = {'Document.add_section', 'Table.add_column', 'Section.left_margin', 'Section.different_first_page_header_footer', 'TabStop.alignment'}
+
+_f295_word_READS = {
+    'Document.verify_signatures',
+    'Document.chart_legend',
+    'Document.text',
+    'Document.text_report',
+    'Document.word_count',
+    'Document.character_count',
+    'Document.page_count',
+    'Document.validate',
+    'Document.section',
+    'Document.save',
+    'Document.image_data',
+    'Document.pictures',
+    'Document.part_names',
+    'Document.part_xml',
+    'Document.legacy_form_fields',
+    'Document.content_controls',
+    'Document.layout',
+    'Document.layout_page',
+    'Document.find_content_index',
+    'Document.find_content_indices',
+    'Paragraph.equations',
+    'ParagraphFormat.border',
+    'Table.cell',
+    'Table.border',
+    'Cell.border',
+    'CustomProperties.items',
+    'CustomProperties.get',
+    'FragmentConflictPolicy.with_style_reuse',
+    'FragmentConflictPolicy.with_numbering_reuse',
+    'FragmentConflictPolicy.with_related_part_reuse',
+}
+
+def _f295_word_mutating_surface():
+    """Class.member for every public method, property setter, __setitem__ and __delitem__ of the rdocx stubs, but the
+    outputs (render*, to_*), READS and RAISES."""
+    tree = _f295_word_ast.parse((_f295_word_Path(_f295_word_rdocx.__file__).parent / '_rdocx.pyi').read_text())
+    surface = set()
+    for node in tree.body:
+        if not isinstance(node, _f295_word_ast.ClassDef):
+            continue
+        for f in node.body:
+            if not isinstance(f, _f295_word_ast.FunctionDef):
+                continue
+            decorators = [_f295_word_ast.unparse(d) for d in f.decorator_list]
+            setter_ = any((d.endswith('.setter') for d in decorators))
+            if f.name in ('__setitem__', '__delitem__') or setter_ or (not f.name.startswith('_') and (not set(decorators) & {'property', 'staticmethod', 'classmethod'}) and (not f.name.startswith(('render', 'to_')))):
+                surface.add(f'{node.name}.{f.name}')
+    return surface - _f295_word_READS - _f295_word_RAISES
+
+def _f295_word_costs_ms(paths, setup):
+    """The fastest of CALLS calls on fresh targets in each of the documents opened from `paths`, or of two calls once
+    each one takes over 50 ms. The documents take turns, so that a change of the machine's load hits all of them."""
+    readies = [setup(_f295_word_rdocx.Document.open(path)) for path in paths]
+    best = [float('inf')] * len(paths)
+    for k in range(_f295_word_CALLS):
+        for i, ready in enumerate(readies):
+            action = ready(k)
+            start = _f295_word_time.perf_counter()
+            action()
+            best[i] = min(best[i], _f295_word_time.perf_counter() - start)
+        if k and min(best) > 0.05:
+            break
+    return [b * 1000 for b in best]
+
+@_f295_word_pytest.fixture(scope='module')
+def _f295_word_documents(tmp_path_factory):
+    folder = tmp_path_factory.mktemp('scaling')
+    return (_f295_word_builder_edit_cost_docx(folder / 'n.docx', _f295_word_N, picture_side=100), _f295_word_builder_edit_cost_docx(folder / '4n.docx', 4 * _f295_word_N, picture_side=100))
+
+_f295_word_GROWING = {
+    'Document.set_font',
+    'Document.embed_font',
+    'Document.remove_embedded_font',
+    'Document.remove_font',
+    'Document.embed_true_type_fonts',
+    'Document.save_subset_fonts',
+    'Document.embed_system_fonts',
+    'Document.set_page_color',
+    'Document.set_text_watermark',
+    'Document.set_image_watermark',
+    'Document.set_note_policy',
+    'Document.set_header',
+    'Document.set_footer',
+    'Settings.odd_and_even_pages_header_footer',
+    'Document.add_numbering_definition',
+    'Document.add_numbering_instance',
+    'Document.link_style_to_numbering',
+    'Document.add_bullet_list_item',
+    'Document.add_numbered_list_item',
+    'Document.restart_numbering',
+    'Document.insert_section',
+    'Document.remove_section',
+    'Document.create_section_story',
+    'Document.unlink_section_story',
+    'Document.link_section_story',
+    'SectionHandle.replace_xml',
+    'SectionHandle.set_text_watermark',
+    'SectionHandle.set_image_watermark',
+    'SectionHandle.remove_watermark',
+    'SectionHandle.set_page_border',
+    'SectionHandle.set_note_policy',
+    'HeaderFooter.is_linked_to_previous',
+    'HeaderFooter.add_paragraph',
+    'HeaderFooter.add_table',
+    'Document.add_footnote',
+    'Document.add_endnote',
+    'Document.remove_footnote',
+    'Document.remove_endnote',
+    'FootnoteEndnote.add_paragraph',
+    'FootnoteEndnote.add_table',
+    'FootnoteEndnote.delete',
+    'Document.add_paragraph',
+    'Document.add_heading',
+    'Document.add_page_break',
+    'Document.add_table',
+    'Document.insert_paragraph',
+    'Document.insert_table',
+    'Document.remove_content',
+    'Document.remove_content_range',
+    'Document.pop_content',
+    'Document.insert_content',
+    'Document.clone_content',
+    'Document.move_content',
+    'Document.insert_document',
+    'Document.import_fragment',
+    'Document.insert_html',
+    'Document.split_run',
+    'Document.add_picture',
+    'Document.replace_image',
+    'Document.replace_image_for_story',
+    'Document.set_picture_size',
+    'Document.set_picture_sizes_for_relationship',
+    'Document.add_chart',
+    'Document.set_chart_legend',
+    'Document.add_heading_hyperlink',
+    'Document.add_comment',
+    'Document.move_comment',
+    'Document.reply_to',
+    'Document.resolve_comment',
+    'Document.remove_comment',
+    'Document.accept_revision_id',
+    'Document.reject_revision_id',
+    'Document.replace_text_at',
+    'Document.set_story_text',
+    'Document.add_hyperlink_to_story',
+    'Document.set_hyperlink_url',
+    'Document.remove_hyperlink',
+    'Document.insert_content_control',
+    'Document.set_content_control_tag',
+    'Document.set_content_control_alias',
+    'Document.set_content_control_lock',
+    'Document.set_content_control_appearance',
+    'Document.set_content_control_placeholder',
+    'Document.set_content_control_type',
+    'Document.remove_content_control',
+    'Document.unwrap_content_control',
+    'Document.move_content_control',
+    'Document.clone_content_control',
+    'Document.repeat_content_control',
+    'Document.add_custom_xml_store',
+    'Document.set_content_control_binding',
+    'Paragraph.insert_paragraph_before',
+    'Paragraph.replace_xml',
+    'Paragraph.add_equation',
+    'Paragraph.replace_text',
+    'Paragraph.text',
+    'Paragraph.add_run',
+    'Paragraph.add_hyperlink',
+    'Paragraph.add_internal_hyperlink',
+    'Run.replace_xml',
+    'Run.text',
+    'Run.remove',
+    'Run.add_picture',
+    'Run.add_field',
+    'Table.replace_xml',
+    'Table.indent',
+    'Table.alignment',
+    'Table.width',
+    'Table.set_borders',
+    'Table.set_border',
+    'Table.set_cell_margins',
+    'Table.grid_widths',
+    'Table.set_column_width',
+    'Table.set_cell_grid_span',
+    'Table.set_cell_vertical_merge',
+    'Table.add_row',
+    'Table.insert_column',
+    'Table.delete_column',
+    'Table.autofit',
+    'Table.first_row',
+    'Table.last_row',
+    'Table.first_column',
+    'Table.last_column',
+    'Table.banded_rows',
+    'Table.banded_columns',
+    'Table.clone_row',
+    'Table.remove_row',
+    'Row.height',
+    'Row.height_rule',
+    'Row.cant_split',
+    'Row.is_header',
+    'Cell.replace_xml',
+    'Cell.add_picture',
+    'Cell.replace_text',
+    'Cell.text',
+    'Cell.add_table',
+    'Cell.merge',
+    'Cell.split',
+    'Cell.add_paragraph',
+    'Cell.width',
+    'Cell.vertical_alignment',
+    'Cell.shading',
+    'Cell.set_border',
+    'Cell.set_margins',
+    'Paragraph.xml',
+}
+
+@_f295_word_pytest.mark.parametrize('name', [_f295_word_pytest.param(name, marks=_f295_word_pytest.mark.gap(_f295_word_GROWS)) if name in _f295_word_GROWING else name for name in _f295_word_TIMED | _f295_word_READS_TIMED])
+@_f295_word_pytest.mark.f295_final_growth
+def test_f295_original_word_scaling(_f295_word_documents, name):
+    small, large = _f295_word_costs_ms(_f295_word_documents, (_f295_word_TIMED | _f295_word_READS_TIMED)[name])
+    bound = (_f295_word_FIXED if name in _f295_word_GROWING else _f295_word_RATIO) * small + _f295_word_FLOOR_MS
+    assert large < bound, f'{name}: {large:.1f} ms at {4 * _f295_word_N} paragraphs, {small:.1f} ms at {_f295_word_N}'
+
+@_f295_word_pytest.mark.f295_final_growth
+def test_f295_original_word_surface_audit():
+    assert sorted(_f295_word_GROWING - set(_f295_word_TIMED) - set(_f295_word_READS_TIMED)) == []
+    timed = {name.split(' (')[0] for name in _f295_word_TIMED}
+    assert sorted(_f295_word_mutating_surface() - timed - set(_f295_word_WHOLE_DOCUMENT)) == []
+    assert sorted((timed | set(_f295_word_WHOLE_DOCUMENT)) - _f295_word_mutating_surface()) == []
+# F295_WORD_CATALOGUE_END
+
+_F295_WORD_CATALOGUE_SOURCE = {'original_driver_sha256': 'cc01fdcfaf1df1722741b37b338f10959e8da86b1ba9c69fbba530ec9cb00ccb',
+ 'original_builder_sha256': '55eff6eb9f97330884aa5939fece2521be64a4b3d1848813023e0aabe61ccca5',
+ 'selected_builder_names': ['Image',
+                            'W15',
+                            'docx',
+                            'edit_cost_docx',
+                            'io',
+                            'lean_template',
+                            'noise_png',
+                            'nsdecls',
+                            'parse_xml',
+                            'random',
+                            're',
+                            'zipfile'],
+ 'fixture_arg_aliases': {'test_call_cost_does_not_grow_with_the_document': {'documents': '_f295_word_documents'}},
+ 'transformed_complete_ast_sha256': '3d2331caae03dcb267a07405417f71b5b468b16f16c8cccf722032349cb16119',
+ 'timing_keys': ['Document.set_font',
+                 'Document.embed_font',
+                 'Document.remove_embedded_font',
+                 'Document.remove_font',
+                 'Document.embed_true_type_fonts',
+                 'Document.save_subset_fonts',
+                 'Document.embed_system_fonts',
+                 'Document.default_font_name',
+                 'Document.default_font_size',
+                 'Document.update_fields_on_open',
+                 'Document.set_default_paragraph_format',
+                 'Document.set_page_color',
+                 'Document.set_text_watermark',
+                 'Document.set_image_watermark',
+                 'Document.set_note_policy',
+                 'Document.set_header',
+                 'Document.set_footer',
+                 'Settings.track_revisions',
+                 'Settings.odd_and_even_pages_header_footer',
+                 'Document.add_style',
+                 'Document.set_style',
+                 'Document.remove_style',
+                 'Document.set_default_style',
+                 'Document.add_numbering_definition',
+                 'Document.add_numbering_instance',
+                 'Document.link_style_to_numbering',
+                 'Document.add_bullet_list_item',
+                 'Document.add_numbered_list_item',
+                 'Document.restart_numbering',
+                 'Document.update_section',
+                 'Document.insert_section',
+                 'Document.remove_section',
+                 'Document.create_section_story',
+                 'Document.unlink_section_story',
+                 'Document.link_section_story',
+                 'SectionHandle.replace_xml',
+                 'SectionHandle.set_text_watermark',
+                 'SectionHandle.set_image_watermark',
+                 'SectionHandle.remove_watermark',
+                 'SectionHandle.set_page_border',
+                 'SectionHandle.set_note_policy',
+                 'SectionHandle.different_first_page_header_footer',
+                 'SectionHandle.orientation',
+                 'HeaderFooter.is_linked_to_previous',
+                 'HeaderFooter.add_paragraph',
+                 'HeaderFooter.add_table',
+                 'Document.add_footnote',
+                 'Document.add_endnote',
+                 'Document.remove_footnote',
+                 'Document.remove_endnote',
+                 'FootnoteEndnote.add_paragraph',
+                 'FootnoteEndnote.add_table',
+                 'FootnoteEndnote.delete',
+                 'Document.add_paragraph',
+                 'Document.add_heading',
+                 'Document.add_page_break',
+                 'Document.add_table',
+                 'Document.insert_paragraph',
+                 'Document.insert_table',
+                 'Document.remove_content',
+                 'Document.remove_content_range',
+                 'Document.pop_content',
+                 'Document.insert_content',
+                 'Document.clone_content',
+                 'Document.move_content',
+                 'Document.insert_document',
+                 'Document.import_fragment',
+                 'Document.insert_html',
+                 'Document.split_run',
+                 'Document.add_picture',
+                 'Document.replace_image',
+                 'Document.replace_image_for_story',
+                 'Document.set_picture_size',
+                 'Document.set_picture_sizes_for_relationship',
+                 'Document.add_chart',
+                 'Document.set_chart_legend',
+                 'Document.add_heading_hyperlink',
+                 'Document.add_comment',
+                 'Document.move_comment',
+                 'Document.reply_to',
+                 'Document.resolve_comment',
+                 'Document.remove_comment',
+                 'Document.add_bookmark',
+                 'Document.accept_revision_id',
+                 'Document.reject_revision_id',
+                 'Document.replace_text_at',
+                 'Document.set_story_text',
+                 'Document.add_hyperlink_to_story',
+                 'Document.set_hyperlink_url',
+                 'Document.remove_hyperlink',
+                 'Document.insert_content_control',
+                 'Document.set_content_control_tag',
+                 'Document.set_content_control_alias',
+                 'Document.set_content_control_lock',
+                 'Document.set_content_control_appearance',
+                 'Document.set_content_control_placeholder',
+                 'Document.set_content_control_type',
+                 'Document.remove_content_control',
+                 'Document.unwrap_content_control',
+                 'Document.move_content_control',
+                 'Document.clone_content_control',
+                 'Document.repeat_content_control',
+                 'Document.add_custom_xml_store',
+                 'Document.set_content_control_binding',
+                 'Paragraph.insert_paragraph_before',
+                 'Paragraph.replace_xml',
+                 'Paragraph.add_equation',
+                 'Paragraph.replace_text',
+                 'Paragraph.text',
+                 'Paragraph.alignment',
+                 'Paragraph.add_run',
+                 'Paragraph.add_hyperlink',
+                 'Paragraph.add_internal_hyperlink',
+                 'Paragraph.style',
+                 'Paragraph.numbering',
+                 'Run.bold',
+                 'Run.italic',
+                 'Run.underline',
+                 'Run.replace_xml',
+                 'Run.text',
+                 'Run.remove',
+                 'Run.style_id',
+                 'Run.add_tab',
+                 'Run.add_break',
+                 'Run.add_picture',
+                 'Run.add_field',
+                 'ColorFormat.rgb',
+                 'ColorFormat.theme_color',
+                 'Font.highlight_color',
+                 'Font.superscript',
+                 'Font.subscript',
+                 'Font.all_caps',
+                 'Font.small_caps',
+                 'Font.double_strike',
+                 'Font.hidden',
+                 'Font.rtl',
+                 'Font.language',
+                 'Font.language_east_asia',
+                 'Font.language_bidi',
+                 'Font.name_east_asia',
+                 'Font.name_complex_script',
+                 'Font.character_spacing',
+                 'Font.name',
+                 'Font.size',
+                 'Font.color',
+                 'Font.bold',
+                 'Font.italic',
+                 'Font.underline',
+                 'Font.strike',
+                 'Font.highlight',
+                 'Font.shading',
+                 'ParagraphFormat.set_border',
+                 'ParagraphFormat.clear_border',
+                 'ParagraphFormat.clear_borders',
+                 'ParagraphFormat.shading',
+                 'ParagraphFormat.outline_level',
+                 'ParagraphFormat.rtl',
+                 'ParagraphFormat.alignment',
+                 'ParagraphFormat.space_before',
+                 'ParagraphFormat.space_after',
+                 'ParagraphFormat.left_indent',
+                 'ParagraphFormat.right_indent',
+                 'ParagraphFormat.first_line_indent',
+                 'ParagraphFormat.line_spacing',
+                 'ParagraphFormat.keep_with_next',
+                 'ParagraphFormat.keep_together',
+                 'ParagraphFormat.page_break_before',
+                 'ParagraphFormat.widow_control',
+                 'TabStops.add_tab_stop',
+                 'TabStops.__delitem__',
+                 'TabStops.clear_all',
+                 'Table.replace_xml',
+                 'Table.style',
+                 'Table.indent',
+                 'Table.alignment',
+                 'Table.width',
+                 'Table.set_borders',
+                 'Table.set_border',
+                 'Table.set_cell_margins',
+                 'Table.grid_widths',
+                 'Table.set_column_width',
+                 'Table.set_cell_grid_span',
+                 'Table.set_cell_vertical_merge',
+                 'Table.add_row',
+                 'Table.insert_column',
+                 'Table.delete_column',
+                 'Table.autofit',
+                 'Table.first_row',
+                 'Table.last_row',
+                 'Table.first_column',
+                 'Table.last_column',
+                 'Table.banded_rows',
+                 'Table.banded_columns',
+                 'Table.clone_row',
+                 'Table.remove_row',
+                 'Row.height',
+                 'Row.height_rule',
+                 'Row.cant_split',
+                 'Row.is_header',
+                 'Cell.replace_xml',
+                 'Cell.add_picture',
+                 'Cell.replace_text',
+                 'Cell.text',
+                 'Cell.add_table',
+                 'Cell.merge',
+                 'Cell.split',
+                 'Cell.add_paragraph',
+                 'Cell.width',
+                 'Cell.vertical_alignment',
+                 'Cell.shading',
+                 'Cell.set_border',
+                 'Cell.set_margins',
+                 'CustomProperties.__setitem__',
+                 'CustomProperties.set',
+                 'CustomProperties.__delitem__',
+                 'CustomProperties.delete',
+                 'CoreProperties.author',
+                 'CoreProperties.category',
+                 'CoreProperties.comments',
+                 'CoreProperties.content_status',
+                 'CoreProperties.created',
+                 'CoreProperties.identifier',
+                 'CoreProperties.keywords',
+                 'CoreProperties.language',
+                 'CoreProperties.last_modified_by',
+                 'CoreProperties.last_printed',
+                 'CoreProperties.modified',
+                 'CoreProperties.revision',
+                 'CoreProperties.subject',
+                 'CoreProperties.title',
+                 'CoreProperties.version',
+                 'SectionHandle.page_width',
+                 'SectionHandle.page_height',
+                 'SectionHandle.margin_top',
+                 'SectionHandle.margin_right',
+                 'SectionHandle.margin_bottom',
+                 'SectionHandle.margin_left',
+                 'SectionHandle.top_margin',
+                 'SectionHandle.right_margin',
+                 'SectionHandle.bottom_margin',
+                 'SectionHandle.left_margin',
+                 'SectionHandle.gutter',
+                 'SectionHandle.header_distance',
+                 'SectionHandle.footer_distance',
+                 'AppProperties.company',
+                 'AppProperties.manager',
+                 'AppProperties.template',
+                 'AppProperties.application',
+                 'AppProperties.application_version',
+                 'AppProperties.presentation_format',
+                 'Paragraph.xml',
+                 'ParagraphFormat.line_spacing (read)'],
+ 'keys_sha256': '6f1e691d772af9a79bde338d267ec6301f38467529b307d6a36a650c3d9892a4',
+ 'final_selector': 'f295_final_growth',
+ 'scope': 'AST/collection/custody locally, original function/numeric final campaign still pending',
+ 'original_rule_by_key': {'Document.set_font': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.embed_font': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_embedded_font': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_font': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.embed_true_type_fonts': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.save_subset_fonts': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.embed_system_fonts': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.default_font_name': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.default_font_size': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.update_fields_on_open': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.set_default_paragraph_format': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.set_page_color': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_text_watermark': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_image_watermark': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_note_policy': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_header': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_footer': 'large_ms < 1.5 * small_ms + 5',
+                          'Settings.track_revisions': 'large_ms < 2.5 * small_ms + 5',
+                          'Settings.odd_and_even_pages_header_footer': 'large_ms < 1.5 * small_ms '
+                                                                       '+ 5',
+                          'Document.add_style': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.set_style': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.remove_style': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.set_default_style': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.add_numbering_definition': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_numbering_instance': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.link_style_to_numbering': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_bullet_list_item': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_numbered_list_item': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.restart_numbering': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.update_section': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.insert_section': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_section': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.create_section_story': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.unlink_section_story': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.link_section_story': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.replace_xml': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.set_text_watermark': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.set_image_watermark': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.remove_watermark': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.set_page_border': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.set_note_policy': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.different_first_page_header_footer': 'large_ms < 2.5 * '
+                                                                              'small_ms + 5',
+                          'SectionHandle.orientation': 'large_ms < 2.5 * small_ms + 5',
+                          'HeaderFooter.is_linked_to_previous': 'large_ms < 1.5 * small_ms + 5',
+                          'HeaderFooter.add_paragraph': 'large_ms < 1.5 * small_ms + 5',
+                          'HeaderFooter.add_table': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_footnote': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_endnote': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_footnote': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_endnote': 'large_ms < 1.5 * small_ms + 5',
+                          'FootnoteEndnote.add_paragraph': 'large_ms < 1.5 * small_ms + 5',
+                          'FootnoteEndnote.add_table': 'large_ms < 1.5 * small_ms + 5',
+                          'FootnoteEndnote.delete': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_paragraph': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_heading': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_page_break': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_table': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_paragraph': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_table': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_content': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_content_range': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.pop_content': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_content': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.clone_content': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.move_content': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_document': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.import_fragment': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_html': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.split_run': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_picture': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.replace_image': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.replace_image_for_story': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_picture_size': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_picture_sizes_for_relationship': 'large_ms < 1.5 * '
+                                                                         'small_ms + 5',
+                          'Document.add_chart': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_chart_legend': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_heading_hyperlink': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_comment': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.move_comment': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.reply_to': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.resolve_comment': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_comment': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_bookmark': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.accept_revision_id': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.reject_revision_id': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.replace_text_at': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_story_text': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_hyperlink_to_story': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_hyperlink_url': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_hyperlink': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_content_control_tag': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_content_control_alias': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_content_control_lock': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_content_control_appearance': 'large_ms < 1.5 * small_ms + '
+                                                                     '5',
+                          'Document.set_content_control_placeholder': 'large_ms < 1.5 * small_ms + '
+                                                                      '5',
+                          'Document.set_content_control_type': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.unwrap_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.move_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.clone_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.repeat_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_custom_xml_store': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_content_control_binding': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.insert_paragraph_before': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.replace_xml': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.add_equation': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.replace_text': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.text': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.alignment': 'large_ms < 2.5 * small_ms + 5',
+                          'Paragraph.add_run': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.add_hyperlink': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.add_internal_hyperlink': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.style': 'large_ms < 2.5 * small_ms + 5',
+                          'Paragraph.numbering': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.bold': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.italic': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.underline': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.replace_xml': 'large_ms < 1.5 * small_ms + 5',
+                          'Run.text': 'large_ms < 1.5 * small_ms + 5',
+                          'Run.remove': 'large_ms < 1.5 * small_ms + 5',
+                          'Run.style_id': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.add_tab': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.add_break': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.add_picture': 'large_ms < 1.5 * small_ms + 5',
+                          'Run.add_field': 'large_ms < 1.5 * small_ms + 5',
+                          'ColorFormat.rgb': 'large_ms < 2.5 * small_ms + 5',
+                          'ColorFormat.theme_color': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.highlight_color': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.superscript': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.subscript': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.all_caps': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.small_caps': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.double_strike': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.hidden': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.rtl': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.language': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.language_east_asia': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.language_bidi': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.name_east_asia': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.name_complex_script': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.character_spacing': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.name': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.size': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.color': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.bold': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.italic': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.underline': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.strike': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.highlight': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.shading': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.set_border': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.clear_border': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.clear_borders': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.shading': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.outline_level': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.rtl': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.alignment': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.space_before': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.space_after': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.left_indent': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.right_indent': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.first_line_indent': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.line_spacing': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.keep_with_next': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.keep_together': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.page_break_before': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.widow_control': 'large_ms < 2.5 * small_ms + 5',
+                          'TabStops.add_tab_stop': 'large_ms < 2.5 * small_ms + 5',
+                          'TabStops.__delitem__': 'large_ms < 2.5 * small_ms + 5',
+                          'TabStops.clear_all': 'large_ms < 2.5 * small_ms + 5',
+                          'Table.replace_xml': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.style': 'large_ms < 2.5 * small_ms + 5',
+                          'Table.indent': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.alignment': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.width': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_borders': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_border': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_cell_margins': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.grid_widths': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_column_width': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_cell_grid_span': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_cell_vertical_merge': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.add_row': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.insert_column': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.delete_column': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.autofit': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.first_row': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.last_row': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.first_column': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.last_column': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.banded_rows': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.banded_columns': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.clone_row': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.remove_row': 'large_ms < 1.5 * small_ms + 5',
+                          'Row.height': 'large_ms < 1.5 * small_ms + 5',
+                          'Row.height_rule': 'large_ms < 1.5 * small_ms + 5',
+                          'Row.cant_split': 'large_ms < 1.5 * small_ms + 5',
+                          'Row.is_header': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.replace_xml': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.add_picture': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.replace_text': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.text': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.add_table': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.merge': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.split': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.add_paragraph': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.width': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.vertical_alignment': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.shading': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.set_border': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.set_margins': 'large_ms < 1.5 * small_ms + 5',
+                          'CustomProperties.__setitem__': 'large_ms < 2.5 * small_ms + 5',
+                          'CustomProperties.set': 'large_ms < 2.5 * small_ms + 5',
+                          'CustomProperties.__delitem__': 'large_ms < 2.5 * small_ms + 5',
+                          'CustomProperties.delete': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.author': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.category': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.comments': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.content_status': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.created': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.identifier': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.keywords': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.language': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.last_modified_by': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.last_printed': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.modified': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.revision': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.subject': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.title': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.version': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.page_width': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.page_height': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.margin_top': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.margin_right': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.margin_bottom': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.margin_left': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.top_margin': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.right_margin': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.bottom_margin': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.left_margin': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.gutter': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.header_distance': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.footer_distance': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.company': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.manager': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.template': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.application': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.application_version': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.presentation_format': 'large_ms < 2.5 * small_ms + 5',
+                          'Paragraph.xml': 'large_ms < 1.5 * small_ms + 5',
+                          'ParagraphFormat.line_spacing (read)': 'large_ms < 2.5 * small_ms + 5'},
+ 'extra_three_reads': ['Run.xml', 'Table.xml', 'Cell.xml'],
+ 'separate_five_linear': ['Cell.replace_text',
+                          'Document.set_picture_size',
+                          'Document.add_picture',
+                          'Document.move_content_control',
+                          'Document.move_comment'],
+ 'groups': {'required-flat76': 76,
+            'historical-nongrowing107': 107,
+            'other-growing69-no-new-flatness': 69},
+ 'historical_outcome': '39FAIL/214PASS including separate audit, not current acceptance'}
+
+
+# Exact original issue authorities, stored as source custody rather than executed during collection.
+_F295_ORIGINAL_ISSUE_CUSTODY = {378: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/issue378-source-intake-1/issue378-original.py',
+                   'sha256': '5623639f0b45d896e8a577c4fbf1b1ccde0931a2f3b8eae857d3315c0daa5eb2',
+                   'source': 'import time\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             '\n'
+                             'def table_document(rows, columns=6):\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_table(rows, columns)\n'
+                             '    start = time.perf_counter()\n'
+                             '    for row in range(rows):\n'
+                             '        for column in range(columns):\n'
+                             '            doc.tables[0].cell(row, column).text = f"r{row} '
+                             'c{column}"\n'
+                             '    fill = time.perf_counter() - start\n'
+                             '    return doc.to_bytes(), fill\n'
+                             '\n'
+                             '\n'
+                             'for rows in (10, 20, 40):\n'
+                             '    data, fill = table_document(rows)\n'
+                             '    start = time.perf_counter()\n'
+                             '    doc = rdocx.Document.from_bytes(data)\n'
+                             '    reopen = time.perf_counter() - start\n'
+                             '    start = time.perf_counter()\n'
+                             '    doc.tables[0].cell(0, 0).text = "edited"\n'
+                             '    edit = time.perf_counter() - start\n'
+                             '    print(f"{rows * 6:3d} cells: fill {fill:7.2f} s, from_bytes '
+                             '{reopen:6.3f} s, one cell edit {edit:6.3f} s")\n',
+                   'kind': 'python'}],
+       'unreduced_subject': 'Original10/20/40rows x6cells, each cell reacquired through '
+                            'doc.tables[0].cell(row,column), text r{row} c{column}; fill then '
+                            'to_bytes, from_bytes then firstcell edit',
+       'original_gate': 'F237samehost0.16.0 baseline;1warmup+5open/edit and3fill samples. Open '
+                        'median<=max(3baseline,10ms), edit<=max(3baseline,30ms). Fill former '
+                        'max(3baseline,500ms) diagnostic ONLY under exact existing exception. No '
+                        'reinstated hardfill cap.',
+       'custody': 'Root actual readonly GitHub GET receipt supplies exact original fence. Reporter '
+                  'M3Max/Py3.14.7 values distinct. Historical baseline/candidate files may be '
+                  'absent and are not claimed recovered here.',
+       'existing_tracked_carriers': ['crates/rdocx-py/tests/test_core.py:9174 '
+                                     'test_fx237_table_open_edit_and_fill_costs',
+                                     'crates/rdocx/src/document.rs:67109 '
+                                     'fx237_table_cell_snapshots_scan_each_source_and_visit_each_cell_once',
+                                     'crates/rdocx-py/src/document.rs:19495 '
+                                     'fx237_revision_route_work_is_linear'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue378',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 389: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S95.3-takeover-evidence/s95.3-opaque-issue389-release.py',
+                   'sha256': '72ec425562a3211d2a828313c82d9bcb90471b3f07ce94a156bafbedba805b62',
+                   'source': '"""The cost of one structural edit grows with the whole package '
+                             '(rpptx shapes, rdocx replace_xml / remove_content).\n'
+                             '\n'
+                             'Builds its own input. Prints the cost per edit in a small and a '
+                             'large package, and FAIL when the large one is more\n'
+                             'than 3x the small one (the edited part is the same size in both). '
+                             'Exits 1 if any case fails.\n'
+                             '"""\n'
+                             '\n'
+                             'import importlib.metadata\n'
+                             'import sys\n'
+                             'import time\n'
+                             '\n'
+                             'import rdocx\n'
+                             'import rpptx\n'
+                             'from rpptx import Inches\n'
+                             'from rpptx.enum.shapes import MSO_SHAPE\n'
+                             '\n'
+                             'RATIO = 3.0\n'
+                             'results = []\n'
+                             '\n'
+                             '\n'
+                             'def per_call(op, n=5):\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(n):\n'
+                             '        op()\n'
+                             '    return (time.perf_counter() - start) / n * 1000\n'
+                             '\n'
+                             '\n'
+                             'def pptx_costs(extra_slides):\n'
+                             '    prs = rpptx.Presentation()\n'
+                             '    for _ in range(extra_slides):\n'
+                             '        slide = prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '        for _ in range(40):\n'
+                             '            slide.shapes.add_textbox(0, 0, Inches(1), Inches(1))\n'
+                             '    slide = prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '    shape = slide.shapes.add_shape(MSO_SHAPE.OVAL, 0, 0, Inches(1), '
+                             'Inches(1))\n'
+                             '    return {\n'
+                             '        "add_textbox": per_call(lambda: slide.shapes.add_textbox(0, '
+                             '0, Inches(1), Inches(1))),\n'
+                             '        "alt_text": per_call(lambda: setattr(shape, "alt_text", '
+                             '"x")),\n'
+                             '        "left": per_call(lambda: setattr(shape, "left", '
+                             'Inches(1))),\n'
+                             '        "fill.solid": per_call(lambda: shape.fill.solid()),\n'
+                             '        "replace_xml": per_call(lambda: '
+                             'shape.element.replace_xml(shape.element.xml)),\n'
+                             '    }\n'
+                             '\n'
+                             '\n'
+                             'def docx_costs(n):\n'
+                             "    x = '<w:p "
+                             'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>x</w:t></w:r></w:p>\'\n'
+                             '    doc = rdocx.Document()\n'
+                             '    for i in range(n):\n'
+                             '        doc.add_paragraph(f"paragraph {i}")\n'
+                             '    p = doc.insert_paragraph(n // 2, "")\n'
+                             '    replace = per_call(lambda: p.replace_xml(x))\n'
+                             '    k = iter(range(n, 0, -1))\n'
+                             '    remove = per_call(lambda: doc.remove_content(next(k)))\n'
+                             '    return {"replace_xml": replace, "remove_content": remove}\n'
+                             '\n'
+                             '\n'
+                             '\n'
+                             'import hashlib, json, pathlib, math\n'
+                             "probe_root=pathlib.Path('/tmp/s95.3-opaque-release-probe').resolve()\n"
+                             'for package in (rdocx, rpptx):\n'
+                             '    '
+                             "extension=__import__(package.__name__+'._'+package.__name__,fromlist=['_'])\n"
+                             '    path=pathlib.Path(extension.__file__).resolve()\n'
+                             '    assert probe_root in path.parents, (path,probe_root)\n'
+                             '    '
+                             "print(json.dumps({'package':package.__name__,'path':str(path),'sha256':hashlib.sha256(path.read_bytes()).hexdigest()}),flush=True)\n"
+                             "print('python',sys.version,flush=True)\n"
+                             '\n'
+                             'records=[]\n'
+                             'for family, measure, sizes in '
+                             "[('rpptx',pptx_costs,(0,40)),('rdocx',docx_costs,(50,800))]:\n"
+                             '    samples=[]\n'
+                             '    for size in sizes:\n'
+                             '        start=time.perf_counter()\n'
+                             '        values=measure(size)\n'
+                             '        elapsed=(time.perf_counter()-start)*1000\n'
+                             '        samples.append(values)\n'
+                             '        '
+                             "print(json.dumps({'family':family,'size':size,'construction_plus_probe_ms':elapsed,'per_call_ms':values}),flush=True)\n"
+                             '    small,large=samples\n'
+                             '    for name in small:\n'
+                             '        ratio=large[name]/small[name]\n'
+                             '        passed=math.isfinite(ratio) and ratio<3.0\n'
+                             '        '
+                             "row={'family':family,'operation':name,'small_ms':small[name],'large_ms':large[name],'ratio':ratio,'passed':passed}\n"
+                             '        records.append(row)\n'
+                             '        print(json.dumps(row),flush=True)\n'
+                             "has_range='remove_content_range' in dir(rdocx.Document)\n"
+                             "print(json.dumps({'range_method_present':has_range,'all_seven_passed':len(records)==7 "
+                             "and all(row['passed'] for row in records)}),flush=True)\n"
+                             "sys.exit(0 if has_range and len(records)==7 and all(row['passed'] "
+                             'for row in records) else 1)\n',
+                   'kind': 'python'}],
+       'unreduced_subject': 'PPT extra0/40slides with40boxes then edited slide; original5calls '
+                            'percall loop for add_textbox/alt_text/left/fill.solid/replace_xml. '
+                            'Word50/800paras, inserted target midpoint, replace_xml and '
+                            'descending-index remove_content5calls.',
+       'original_gate': 'ExactlyfivePPTandtwoWordrelease '
+                        'ratiosmath.isfinite(large/small)andlarge/small<3.0, noadditivefloor; '
+                        'sameoriginalper_call5/clocks andsizesPPT0/40extra,Word50/800. '
+                        'Wordremove_content_rangepresenceauditrequiredseparately. ExistingNative '
+                        'selectedslide/bodyvisit1 remains separatequalifiedfixturecounterevidence.',
+       'custody': 'Retained executed S95.3 wrapper contains original operation cores plus explicit '
+                  'artifact guard/reporter. Not claimed byte-identical GitHub body or current run. '
+                  'Pin complete file, port cores without stale /tmp import path.',
+       'existing_tracked_carriers': ['crates/rpptx-py/tests/test_documented_examples.py:12154 '
+                                     'test_issue389_local_edits_do_not_scale_with_unrelated_package',
+                                     'crates/rpptx/src/lib.rs:44731 '
+                                     'issue389_local_edits_do_not_scale_with_unrelated_package',
+                                     'crates/rdocx/src/document.rs:84413 '
+                                     'issue389_local_edits_do_not_scale_with_unrelated_package',
+                                     'crates/rdocx-py/tests/test_core.py:12572 '
+                                     'test_issue389_tail_removal_retires_held_owners_without_resurrection'],
+       'final_numeric_destination': [{'family': 'rpptx',
+                                      'carrier': 'crates/rpptx-py/tests/test_documented_examples.py',
+                                      'function': 'test_f295_original_issue389_ppt',
+                                      'operation_parameters': ['add_textbox',
+                                                               'alt_text',
+                                                               'left',
+                                                               'fill.solid',
+                                                               'replace_xml'],
+                                      'logical_keys': ['rpptx/add_textbox',
+                                                       'rpptx/alt_text',
+                                                       'rpptx/left',
+                                                       'rpptx/fill.solid',
+                                                       'rpptx/replace_xml'],
+                                      'sizes': [0, 40],
+                                      'size_meaning': 'extra_slides, eachwith40textboxes, '
+                                                      'thenoneactualeditedslide/target',
+                                      'public_clock': 'Originalpptx_costs andper_call(op,n=5) '
+                                                      'unchanged. '
+                                                      'Onestart/endclockaroundthefivecalls, '
+                                                      'averagepercall. '
+                                                      'Factory/layout/targetsetupoutsideper_callclock, '
+                                                      'sourcegetterinsideoriginalreplace_xmllambda.'},
+                                     {'family': 'rdocx',
+                                      'carrier': 'crates/rdocx-py/tests/test_core.py',
+                                      'function': 'test_f295_original_issue389_word',
+                                      'operation_parameters': ['replace_xml', 'remove_content'],
+                                      'logical_keys': ['rdocx/replace_xml', 'rdocx/remove_content'],
+                                      'sizes': [50, 800],
+                                      'size_meaning': 'originalbodyparagraphs '
+                                                      'beforeinsertedmidpointtarget',
+                                      'public_clock': 'Originaldocx_costs andper_call(op,n=5) '
+                                                      'unchanged, exactmidpointparagraphXMLreplace '
+                                                      'anddescendingremoveindices. '
+                                                      'Oneclockaroundfivecalls, averagepercall. '
+                                                      'Noextraoldsourcegettersortimedsetup.'}],
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 398: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S95.3-takeover-evidence/s95.3-opaque-issue398-release.py',
+                   'sha256': 'ede74695f11b567790eadedd907901d97d8fd695359ff4981a4d1af8b0603d24',
+                   'source': '"""Python: getting a paragraph handle costs a time that grows with '
+                             'the document (body), or faster (table cells).\n'
+                             '\n'
+                             'Builds its own input with Document.from_html. Prints the cost of one '
+                             'handle in a small and a large document, and\n'
+                             'FAIL when the large one is more than 3x the small one (the paragraph '
+                             'read is the same in both). Exits 1 if any\n'
+                             'case fails.\n'
+                             '"""\n'
+                             '\n'
+                             'import importlib.metadata\n'
+                             'import sys\n'
+                             'import time\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             'RATIO = 3.0\n'
+                             'WORDS = "alpha beta gamma delta epsilon zeta theta kappa lambda '
+                             'sigma omega river stone cloud field".split()\n'
+                             '\n'
+                             '\n'
+                             'def build(tables, paragraphs_per_table):\n'
+                             '    html, k = [], 0\n'
+                             '    for _ in range(tables):\n'
+                             '        for _ in range(paragraphs_per_table):\n'
+                             '            html.append("<p>" + " ".join(WORDS[(k + j) % len(WORDS)] '
+                             'for j in range(15)) + "</p>")\n'
+                             '            k += 1\n'
+                             '        rows = "".join("<tr>" + "".join(f"<td>cell {r} {c} '
+                             'text</td>" for c in range(3)) + "</tr>" for r in range(4))\n'
+                             '        html.append(f"<table>{rows}</table>")\n'
+                             '    document, _ = rdocx.Document.from_html("".join(html))\n'
+                             '    return document\n'
+                             '\n'
+                             '\n'
+                             'def per_call(op, n=5):\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(n):\n'
+                             '        op()\n'
+                             '    return (time.perf_counter() - start) / n * 1000\n'
+                             '\n'
+                             '\n'
+                             'def costs(document):\n'
+                             '    paragraphs = document.paragraphs\n'
+                             '    last = document.tables[len(document.tables) - 1]\n'
+                             '    row = last.rows[2]\n'
+                             '    cell = row.cells[1]\n'
+                             '    cell_paragraphs = cell.paragraphs\n'
+                             '    return {\n'
+                             '        "doc.paragraphs[-1].text": per_call(lambda: '
+                             'paragraphs[len(paragraphs) - 1].text),\n'
+                             '        "last table: row.cells[1]": per_call(lambda: row.cells[1]),\n'
+                             '        "last table: cell.paragraphs[0].text": per_call(lambda: '
+                             'cell_paragraphs[0].text),\n'
+                             '        "last table: cell.text (reference)": per_call(lambda: '
+                             'cell.text),\n'
+                             '    }\n'
+                             '\n'
+                             '\n'
+                             '\n'
+                             'import pathlib,hashlib,json,math\n'
+                             'import rdocx._rdocx as extension\n'
+                             'path=pathlib.Path(extension.__file__).resolve()\n'
+                             "assert pathlib.Path('/tmp/s95.3-opaque-release-probe').resolve() in "
+                             'path.parents\n'
+                             "print(json.dumps({'path':str(path),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'python':sys.version}),flush=True)\n"
+                             '\n'
+                             'values=[]\n'
+                             'documents=[]\n'
+                             'for size in (2,16):\n'
+                             '    start=time.perf_counter()\n'
+                             '    document=build(size,25)\n'
+                             '    construction_ms=(time.perf_counter()-start)*1000\n'
+                             '    '
+                             "print(json.dumps({'tables':size,'initial_construction_ms':construction_ms}),flush=True)\n"
+                             '    documents.append(document)\n'
+                             '    values.append(costs(document))\n'
+                             'small,large=values\n'
+                             'passed=[]\n'
+                             'for name in small:\n'
+                             '    ratio=large[name]/small[name]\n'
+                             '    ok=math.isfinite(ratio) and ratio<3.0\n'
+                             '    '
+                             "print(json.dumps({'operation':name,'small_ms':small[name],'large_ms':large[name],'ratio':ratio,'passed':ok,'reference_only':name.endswith('(reference)')}),flush=True)\n"
+                             "    if not name.endswith('(reference)'):passed.append(ok)\n"
+                             "for label,document in zip(('small','large'),documents):\n"
+                             '    start=time.perf_counter()\n'
+                             '    texts=[paragraph.text for paragraph in document.paragraphs]\n'
+                             '    for table in document.tables:\n'
+                             '        for row in table.rows:\n'
+                             '            for cell in row.cells:\n'
+                             '                texts.extend(paragraph.text for paragraph in '
+                             'cell.paragraphs)\n'
+                             '    elapsed=(time.perf_counter()-start)*1000\n'
+                             '    expected=len(document.paragraphs)+len(document.tables)*12\n'
+                             '    assert len(texts)==expected,(len(texts),expected)\n'
+                             '    start=time.perf_counter()\n'
+                             '    reference=document.text()\n'
+                             '    native_ms=(time.perf_counter()-start)*1000\n'
+                             '    '
+                             "print(json.dumps({'whole_walk':label,'paragraphs_read':len(texts),'walk_ms':elapsed,'native_text_ms':native_ms,'native_text_characters':len(reference)}),flush=True)\n"
+                             "print(json.dumps({'all_three_passed':len(passed)==3 and "
+                             'all(passed)}),flush=True)\n'
+                             'sys.exit(0 if len(passed)==3 and all(passed) else 1)\n',
+                   'kind': 'python'}],
+       'unreduced_subject': 'from_html exact2/16groups each25bodyparas+4x3table =>50/400paras '
+                            'and2/16tables. Acquire collections/late row/cell outside each '
+                            'original per_call5 loop; three named rows plus separate cell.text '
+                            'reference. Include initialconstruction and fullwalk as separately '
+                            'reported, no hidden warmup.',
+       'original_gate': 'Each3required release ratios<3; reference row is not a fourth '
+                        'requiredratio. First/late reads and preparation identified. Selected '
+                        'visits>0and<=32; equalN/8N; fullwalk<=32*readcount; fallback '
+                        'actually>=paragraphcount.',
+       'custody': 'Retained S95.3 actualwrapper/core source and plan independently pinned, not '
+                  'currentexecution or exact body provenance.',
+       'existing_tracked_carriers': ['crates/rdocx-py/src/document.rs:20154 '
+                                     'issue398_read_handles_visit_only_the_selected_owner_after_open',
+                                     'crates/rdocx-py/tests/test_core.py:12611 '
+                                     'test_issue398_read_indexes_follow_current_owners_after_edits',
+                                     'crates/rdocx-py/tests/test_core.py:12894 '
+                                     'test_issue398_controlled_cell_edit_selects_read_owner'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue398',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 403: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96-final-evidence/pptx403-authority-recovery-20261107/issue403-body.md',
+                   'sha256': '03f2246e3785e12779e91843fe88640a45c032c6069026f98d9dfefb7cd362c2',
+                   'source': 'Follow-up of #389. rpptx 0.14.3 fixed the five calls #389 measured '
+                             '(`add_textbox`, `alt_text`, a position, a solid\n'
+                             'fill on a shape, `replace_xml` on a shape): they now cost the same '
+                             'in a deck of 10 or 80 slides. Timing every public\n'
+                             'mutating call of the Python binding shows that most others still '
+                             'cost a time that grows with the whole deck, and that\n'
+                             'they were as slow before 0.14.3: the release added fast paths call '
+                             'by call. This issue asks for a fix of the shared\n'
+                             'cause, so that the family closes at once.\n'
+                             '\n'
+                             'Measured on rpptx 0.14.3 from conda-forge (osx-arm64, abi3, Python '
+                             '3.13) and on `main` a57be365 built locally (the\n'
+                             'same commit as `rpptx-v0.14.3`; same growth, the local build up to '
+                             '30 % faster), Apple M3 Max.\n'
+                             '\n'
+                             '## Every public mutating call, in a deck of 5 slides and in one of '
+                             '20\n'
+                             '\n'
+                             'Each slide of the two decks holds 25 text boxes, 12 rectangles, a '
+                             '4x4 table, a random-noise PNG of about 1 MB (it does\n'
+                             'not compress) and speaker notes; the decks are built with '
+                             'python-pptx and opened with rpptx. Each call is timed on a\n'
+                             'fresh target on a new slide (the fastest of up to 3 calls). The '
+                             'calls are the methods and property setters of\n'
+                             '`_rpptx.pyi`, minus those that read or write output (`render*`, '
+                             '`to_*`, `save*`, `validate`...) and those that work on\n'
+                             'every slide by design (`replace_text`, `set_header_footer`, '
+                             '`apply_to_all`, `sign`...). A cost independent of the deck\n'
+                             'gives a ratio of 1; 4 means linear in the deck.\n'
+                             '\n'
+                             'The scan is a test of our acceptance suite, '
+                             '[`tests/test_pptx_scaling.py`](https://github.com/hadim/rdocx-skills/blob/3374348a48164f198ef077af46df485d0a1c469d/tests/test_pptx_scaling.py) '
+                             '(decks from\n'
+                             '`edit_cost_pptx` in '
+                             '[`tests/builders.py`](https://github.com/hadim/rdocx-skills/blob/3374348a48164f198ef077af46df485d0a1c469d/tests/builders.py)); '
+                             '`pytest --runxfail tests/test_pptx_scaling.py` prints\n'
+                             'the numbers of each growing call.\n'
+                             '\n'
+                             '| calls | 5 slides (ms) | 20 slides (ms) | ratio |\n'
+                             '|---|---:|---:|---:|\n'
+                             '| 89 constant: `add_textbox`, position and size, `rotation`, '
+                             '`alt_text`, shape fills, lines, colours, shadows, paragraph and font '
+                             'formatting, `Run.text`, text frame margins, column widths, row '
+                             'heights, cell margins and anchors, `Slide.hidden`, `slide_width` | '
+                             '0.0 to 0.1 | 0.0 to 0.1 | 1 |\n'
+                             '| 52 growing with the shapes: adding a shape, picture, table, chart, '
+                             'slide or group, `add_run`, `add_paragraph`, the text setters but '
+                             '`Run.text`, `alt_title`, `name`, crops, connector ends, table and '
+                             'cell edits but fills, `replace_xml` that changes text | 4 to 16 '
+                             '(median 9) | 17 to 80 (median 55) | 3.1 to 7.5 |\n'
+                             '| 98 growing with the package: notes, comments, `shapes.remove`, '
+                             '`slides.remove`, `add_slide_at`, imports, `replace_image`, '
+                             '`insert_picture`, `FillFormat.picture`, table cell fills, `flip_h` / '
+                             '`flip_v`, `align`, `distribute`, connections, click actions, '
+                             '`add_field`, `fit_text`, slide and layout properties, transitions, '
+                             'header and footer, master text styles, theme colours and fonts, '
+                             'core, app and custom properties | 109 to 218 (median 155) | 428 to '
+                             '762 (median 555) | 2.9 to 3.9 |\n'
+                             '| 9 at about twice that: font embedding, `Theme.name`, chart legend '
+                             'and `replace_data` | 333 to 379 | 1219 to 1264 | 3.3 to 3.7 |\n'
+                             '\n'
+                             '<details><summary>The 159 growing calls</summary>\n'
+                             '\n'
+                             '| call | 5 slides (ms) | 20 slides (ms) | ratio |\n'
+                             '|---|---:|---:|---:|\n'
+                             '| `Presentation.embed_true_type_fonts` | 343.9 | 1250.8 | 3.6 |\n'
+                             '| `Presentation.save_subset_fonts` | 193.5 | 719.3 | 3.7 |\n'
+                             '| `Presentation.slide_number_start` | 153.1 | 560.9 | 3.7 |\n'
+                             '| `Presentation.add_comment_author` | 157.8 | 567.7 | 3.6 |\n'
+                             '| `Presentation.embed_font` | 342.6 | 1246.5 | 3.6 |\n'
+                             '| `Presentation.remove_embedded_font` | 342.4 | 1247.4 | 3.6 |\n'
+                             '| `Presentation.remove_font` | 349.8 | 1244.4 | 3.6 |\n'
+                             '| `Presentation.apply_theme` | 191.9 | 643.0 | 3.4 |\n'
+                             '| `SlideLayout.name` | 142.1 | 505.1 | 3.6 |\n'
+                             '| `SlideLayout.show_master_shapes` | 153.6 | 553.5 | 3.6 |\n'
+                             '| `SlideLayout.follow_master_background` | 182.7 | 622.5 | 3.4 |\n'
+                             '| `SlideLayoutCollection.duplicate` | 189.1 | 638.2 | 3.4 |\n'
+                             '| `SlideLayoutCollection.remove` | 194.5 | 685.3 | 3.5 |\n'
+                             '| `Slide.show_master_shapes` | 155.2 | 555.4 | 3.6 |\n'
+                             '| `Slide.notes_text` | 152.4 | 551.1 | 3.6 |\n'
+                             '| `Slide.slide_layout` | 150.9 | 554.3 | 3.7 |\n'
+                             '| `Slide.follow_master_background` | 180.9 | 635.1 | 3.5 |\n'
+                             '| `Slide.try_replace_text` | 8.3 | 59.6 | 7.1 |\n'
+                             '| `Slide.add_comment` | 158.3 | 573.7 | 3.6 |\n'
+                             '| `Slide.reply_to_comment` | 158.0 | 569.6 | 3.6 |\n'
+                             '| `Slide.resolve_comment` | 160.1 | 573.9 | 3.6 |\n'
+                             '| `Slide.remove_comment` | 161.2 | 579.1 | 3.6 |\n'
+                             '| `Slide.move_comment` | 160.6 | 583.5 | 3.6 |\n'
+                             '| `Slide.move_reply` | 162.1 | 572.8 | 3.5 |\n'
+                             '| `Slide.replace_media` | 170.4 | 599.6 | 3.5 |\n'
+                             '| `Slide.remove_media` | 167.1 | 620.4 | 3.7 |\n'
+                             '| `NotesTextFrame.text` | 205.7 | 762.4 | 3.7 |\n'
+                             '| `SlideCollection.add_slide` | 8.7 | 55.1 | 6.4 |\n'
+                             '| `SlideCollection.add_slide_at` | 156.4 | 585.6 | 3.7 |\n'
+                             '| `SlideCollection.import_slide` | 191.2 | 647.7 | 3.4 |\n'
+                             '| `SlideCollection.import_slide_with_diagnostics` | 194.9 | 680.0 | '
+                             '3.5 |\n'
+                             '| `SlideCollection.import_slides` | 195.6 | 672.0 | 3.4 |\n'
+                             '| `SlideCollection.remove` | 167.7 | 601.0 | 3.6 |\n'
+                             '| `SlideCollection.duplicate` | 15.6 | 79.5 | 5.1 |\n'
+                             '| `SlideCollection.move` | 8.7 | 56.8 | 6.5 |\n'
+                             '| `SlideTransition.type` | 164.1 | 612.4 | 3.7 |\n'
+                             '| `SlideTransition.direction` | 166.1 | 604.0 | 3.6 |\n'
+                             '| `SlideTransition.duration` | 167.5 | 595.7 | 3.6 |\n'
+                             '| `SlideTransition.advance_on_click` | 164.3 | 597.6 | 3.6 |\n'
+                             '| `SlideTransition.advance_after` | 162.7 | 603.1 | 3.7 |\n'
+                             '| `HeaderFooter.slide_number` | 199.1 | 687.1 | 3.5 |\n'
+                             '| `HeaderFooter.footer` | 192.5 | 718.2 | 3.7 |\n'
+                             '| `HeaderFooter.date` | 200.7 | 720.8 | 3.6 |\n'
+                             '| `HeaderFooter.date_format` | 197.4 | 708.3 | 3.6 |\n'
+                             '| `FillFormat.solid (slide background)` | 161.6 | 578.2 | 3.6 |\n'
+                             '| `Theme.name` | 340.2 | 1249.1 | 3.7 |\n'
+                             '| `ThemeColors.__setitem__` | 154.3 | 552.9 | 3.6 |\n'
+                             '| `ThemeFontSet.latin` | 155.7 | 554.2 | 3.6 |\n'
+                             '| `ThemeFontSet.east_asian` | 154.8 | 559.0 | 3.6 |\n'
+                             '| `ThemeFontSet.complex_script` | 149.6 | 537.2 | 3.6 |\n'
+                             '| `Font.size (master text style)` | 176.0 | 612.1 | 3.5 |\n'
+                             '| `ShapeCollection.add_shape` | 9.0 | 59.1 | 6.6 |\n'
+                             '| `ShapeCollection.add_connector` | 7.6 | 56.7 | 7.5 |\n'
+                             '| `ShapeCollection.add_group_shape` | 14.4 | 74.9 | 5.2 |\n'
+                             '| `ShapeCollection.add_table` | 14.7 | 74.8 | 5.1 |\n'
+                             '| `ShapeCollection.add_picture` | 13.4 | 79.2 | 5.9 |\n'
+                             '| `ShapeCollection.add_chart` | 10.2 | 57.5 | 5.6 |\n'
+                             '| `ShapeCollection.add_movie` | 156.8 | 567.3 | 3.6 |\n'
+                             '| `ShapeCollection.group` | 14.8 | 72.4 | 4.9 |\n'
+                             '| `ShapeCollection.align` | 200.7 | 740.9 | 3.7 |\n'
+                             '| `ShapeCollection.distribute` | 192.3 | 714.8 | 3.7 |\n'
+                             '| `ShapeCollection.remove` | 162.5 | 587.1 | 3.6 |\n'
+                             '| `ShapeCollection.move` | 9.2 | 58.9 | 6.4 |\n'
+                             '| `Shape.alt_title` | 5.0 | 17.3 | 3.5 |\n'
+                             '| `Shape.decorative` | 5.2 | 18.9 | 3.6 |\n'
+                             '| `Shape.flip_h` | 197.9 | 755.7 | 3.8 |\n'
+                             '| `Shape.flip_v` | 202.0 | 746.9 | 3.7 |\n'
+                             '| `Shape.begin_x` | 11.3 | 40.7 | 3.6 |\n'
+                             '| `Shape.begin_y` | 12.3 | 37.9 | 3.1 |\n'
+                             '| `Shape.end_x` | 12.3 | 41.4 | 3.4 |\n'
+                             '| `Shape.end_y` | 11.7 | 39.7 | 3.4 |\n'
+                             '| `Shape.name` | 3.9 | 19.5 | 5.0 |\n'
+                             '| `Shape.auto_shape_type` | 4.5 | 18.1 | 4.0 |\n'
+                             '| `Shape.theme_effect_index` | 4.7 | 20.2 | 4.3 |\n'
+                             '| `Shape.crop_left` | 6.3 | 19.4 | 3.1 |\n'
+                             '| `Shape.crop_top` | 5.2 | 18.6 | 3.5 |\n'
+                             '| `Shape.crop_right` | 5.3 | 20.5 | 3.9 |\n'
+                             '| `Shape.crop_bottom` | 5.8 | 18.9 | 3.3 |\n'
+                             '| `Shape.text` | 9.5 | 67.8 | 7.2 |\n'
+                             '| `Shape.begin_connect` | 198.5 | 738.0 | 3.7 |\n'
+                             '| `Shape.end_connect` | 198.8 | 741.3 | 3.7 |\n'
+                             '| `Shape.ungroup` | 15.3 | 73.7 | 4.8 |\n'
+                             '| `Shape.remove_style` | 5.6 | 20.7 | 3.7 |\n'
+                             '| `Shape.insert_picture` | 108.6 | 428.4 | 3.9 |\n'
+                             '| `Shape.replace_image` | 155.7 | 530.5 | 3.4 |\n'
+                             '| `AdjustmentCollection.__setitem__` | 6.0 | 20.0 | 3.3 |\n'
+                             '| `ShapeClickAction.target_slide` | 169.0 | 586.1 | 3.5 |\n'
+                             '| `ShapeHyperlink.address` | 169.5 | 588.1 | 3.5 |\n'
+                             '| `Element.replace_xml (shape text)` | 8.8 | 56.0 | 6.3 |\n'
+                             '| `Element.replace_xml (slide)` | 176.5 | 622.0 | 3.5 |\n'
+                             '| `FillFormat.picture` | 151.6 | 543.3 | 3.6 |\n'
+                             '| `FillFormat.solid (table cell)` | 153.3 | 547.9 | 3.6 |\n'
+                             '| `FillFormat.background (table cell)` | 161.2 | 555.6 | 3.4 |\n'
+                             '| `TextFrame.text` | 9.3 | 60.7 | 6.5 |\n'
+                             '| `TextFrame.clear` | 9.5 | 67.8 | 7.1 |\n'
+                             '| `TextFrame.try_replace_text` | 9.0 | 61.0 | 6.8 |\n'
+                             '| `TextFrame.fit_text` | 217.8 | 635.6 | 2.9 |\n'
+                             '| `TextFrame.add_paragraph` | 8.9 | 54.8 | 6.2 |\n'
+                             '| `Paragraph.text` | 7.7 | 57.0 | 7.4 |\n'
+                             '| `Paragraph.add_field` | 180.4 | 626.4 | 3.5 |\n'
+                             '| `Paragraph.add_run` | 9.0 | 58.6 | 6.5 |\n'
+                             '| `Hyperlink.address` | 7.4 | 28.3 | 3.8 |\n'
+                             '| `Hyperlink.target_slide` | 7.4 | 27.5 | 3.7 |\n'
+                             '| `Table.first_row` | 8.8 | 50.2 | 5.7 |\n'
+                             '| `Table.last_row` | 10.0 | 52.0 | 5.2 |\n'
+                             '| `Table.first_col` | 10.2 | 52.6 | 5.1 |\n'
+                             '| `Table.last_col` | 8.7 | 50.0 | 5.8 |\n'
+                             '| `Table.horz_banding` | 10.2 | 51.6 | 5.1 |\n'
+                             '| `Table.vert_banding` | 9.9 | 52.2 | 5.3 |\n'
+                             '| `Table.style_id` | 10.3 | 53.5 | 5.2 |\n'
+                             '| `ColumnCollection.add_column` | 8.2 | 61.0 | 7.4 |\n'
+                             '| `ColumnCollection.remove` | 9.9 | 55.7 | 5.6 |\n'
+                             '| `RowCollection.add_row` | 9.2 | 57.0 | 6.2 |\n'
+                             '| `RowCollection.remove` | 10.0 | 61.0 | 6.1 |\n'
+                             '| `Cell.text` | 11.0 | 64.7 | 5.9 |\n'
+                             '| `Cell.merge` | 11.0 | 64.6 | 5.9 |\n'
+                             '| `Cell.split` | 11.4 | 66.2 | 5.8 |\n'
+                             '| `Chart.has_legend` | 365.8 | 1253.6 | 3.4 |\n'
+                             '| `Chart.legend_position` | 378.5 | 1263.6 | 3.3 |\n'
+                             '| `Chart.legend_overlay` | 342.5 | 1224.0 | 3.6 |\n'
+                             '| `Chart.replace_data` | 332.6 | 1219.1 | 3.7 |\n'
+                             '| `CustomProperties.set` | 149.6 | 513.0 | 3.4 |\n'
+                             '| `CustomProperties.delete` | 150.9 | 517.6 | 3.4 |\n'
+                             '| `CoreProperties.author` | 147.2 | 514.6 | 3.5 |\n'
+                             '| `CoreProperties.category` | 147.8 | 521.0 | 3.5 |\n'
+                             '| `CoreProperties.comments` | 146.4 | 515.7 | 3.5 |\n'
+                             '| `CoreProperties.content_status` | 146.0 | 520.2 | 3.6 |\n'
+                             '| `CoreProperties.created` | 145.4 | 518.1 | 3.6 |\n'
+                             '| `CoreProperties.identifier` | 148.0 | 515.9 | 3.5 |\n'
+                             '| `CoreProperties.keywords` | 145.6 | 518.5 | 3.6 |\n'
+                             '| `CoreProperties.language` | 147.3 | 510.9 | 3.5 |\n'
+                             '| `CoreProperties.last_modified_by` | 149.7 | 504.2 | 3.4 |\n'
+                             '| `CoreProperties.last_printed` | 143.1 | 520.9 | 3.6 |\n'
+                             '| `CoreProperties.modified` | 148.1 | 508.2 | 3.4 |\n'
+                             '| `CoreProperties.revision` | 147.1 | 519.1 | 3.5 |\n'
+                             '| `CoreProperties.subject` | 142.1 | 494.3 | 3.5 |\n'
+                             '| `CoreProperties.title` | 148.1 | 507.2 | 3.4 |\n'
+                             '| `CoreProperties.version` | 147.2 | 512.2 | 3.5 |\n'
+                             '| `AppProperties.template` | 146.3 | 510.0 | 3.5 |\n'
+                             '| `AppProperties.manager` | 147.1 | 513.1 | 3.5 |\n'
+                             '| `AppProperties.company` | 146.7 | 510.8 | 3.5 |\n'
+                             '| `AppProperties.presentation_format` | 142.3 | 504.4 | 3.5 |\n'
+                             '| `AppProperties.application` | 147.7 | 512.2 | 3.5 |\n'
+                             '| `AppProperties.application_version` | 141.1 | 508.6 | 3.6 |\n'
+                             '| `AppProperties.pages` | 148.0 | 511.5 | 3.5 |\n'
+                             '| `AppProperties.words` | 151.4 | 521.3 | 3.4 |\n'
+                             '| `AppProperties.characters` | 144.8 | 517.4 | 3.6 |\n'
+                             '| `AppProperties.lines` | 141.2 | 518.5 | 3.7 |\n'
+                             '| `AppProperties.paragraphs` | 147.3 | 515.6 | 3.5 |\n'
+                             '| `AppProperties.slides` | 148.9 | 514.9 | 3.5 |\n'
+                             '| `AppProperties.notes` | 149.9 | 515.6 | 3.4 |\n'
+                             '| `AppProperties.total_time` | 142.4 | 496.2 | 3.5 |\n'
+                             '| `AppProperties.hidden_slides` | 146.4 | 513.2 | 3.5 |\n'
+                             '| `AppProperties.multimedia_clips` | 145.0 | 511.2 | 3.5 |\n'
+                             '| `AppProperties.characters_with_spaces` | 146.0 | 514.1 | 3.5 |\n'
+                             '| `AppProperties.scale_crop` | 147.9 | 508.6 | 3.4 |\n'
+                             '| `AppProperties.links_up_to_date` | 145.3 | 513.5 | 3.5 |\n'
+                             '| `AppProperties.shared_document` | 145.5 | 512.1 | 3.5 |\n'
+                             '| `AppProperties.hyperlinks_changed` | 145.8 | 518.3 | 3.6 |\n'
+                             '\n'
+                             'Constant (89): `Presentation.slide_width`, '
+                             '`Presentation.slide_height`, `Slide.hidden`, '
+                             '`ShapeCollection.add_textbox`, `Shape.alt_text`, `Shape.left`, '
+                             '`Shape.top`, `Shape.width`, `Shape.height`, `Shape.rotation`, '
+                             '`FillFormat.solid`, `FillFormat.background`, `FillFormat.gradient`, '
+                             '`FillFormat.patterned`, `FillFormat.transparency`, '
+                             '`FillFormat.pattern`, `FillFormat.gradient_angle`, '
+                             '`FillFormat.gradient_path`, `FillFormat.solid (line)`, '
+                             '`FillFormat.solid (cell border)`, `GradientStops.append`, '
+                             '`GradientStops.__delitem__`, `GradientStop.position`, '
+                             '`LineFormat.width`, `LineFormat.dash_style`, `LineFormat.width (cell '
+                             'border)`, `LineEndFormat.type`, `LineEndFormat.width`, '
+                             '`LineEndFormat.length`, `ColorFormat.rgb`, '
+                             '`ColorFormat.theme_color`, `ColorFormat.brightness`, '
+                             '`ColorFormat.rgb (font)`, `ShadowFormat.inherit`, '
+                             '`ShadowFormat.visible`, `ShadowFormat.alpha`, '
+                             '`ShadowFormat.blur_radius`, `ShadowFormat.distance`, '
+                             '`ShadowFormat.direction`, `ShadowFormat.align`, '
+                             '`ShadowFormat.rotate_with_shape`, `TextFrame.auto_size`, '
+                             '`TextFrame.margin_left`, `TextFrame.margin_right`, '
+                             '`TextFrame.margin_top`, `TextFrame.margin_bottom`, '
+                             '`TextFrame.vertical_anchor`, `TextFrame.word_wrap`, '
+                             '`Paragraph.level`, `Paragraph.alignment`, `Paragraph.line_spacing`, '
+                             '`Paragraph.space_before`, `Paragraph.space_after`, '
+                             '`Paragraph.left_indent`, `Paragraph.right_indent`, '
+                             '`Paragraph.first_line_indent`, `Paragraph.bullet`, '
+                             '`Paragraph.bullet_char`, `Paragraph.auto_number`, '
+                             '`Paragraph.auto_number_start`, `Paragraph.bullet_color`, '
+                             '`Paragraph.bullet_size`, `Paragraph.bullet_font`, `Font.bold '
+                             '(paragraph)`, `Run.text`, `Font.name`, `Font.color`, '
+                             '`Font.highlight_color`, `Font.highlight`, `Font.bold`, '
+                             '`Font.italic`, `Font.underline`, `Font.strike`, `Font.all_caps`, '
+                             '`Font.small_caps`, `Font.size`, `Font.baseline`, `Font.spacing`, '
+                             '`Font.language_id`, `Font.language`, `Font.east_asian_name`, '
+                             '`Font.complex_script_name`, `Column.width`, `Row.height`, '
+                             '`Cell.vertical_anchor`, `Cell.margin_left`, `Cell.margin_right`, '
+                             '`Cell.margin_top`, `Cell.margin_bottom`\n'
+                             '\n'
+                             '</details>\n'
+                             '\n'
+                             '## The same calls as one deck grows\n'
+                             '\n'
+                             '`shape_calls.py` below: the #389 build (25 text boxes with an alt '
+                             'text, 12 rectangles with a solid fill) plus a 4x4\n'
+                             'table a slide, grown in one in-memory `Presentation`; at 10, 40 and '
+                             '80 slides, each call is timed 10 times on fresh\n'
+                             'targets of a new slide. `--media` adds a picture of about 270 KB and '
+                             'a notes slide to each slide. Mean ms a call:\n'
+                             '\n'
+                             '```text\n'
+                             'rpptx 0.14.3 - mean ms a call      no picture, no notes       a '
+                             'picture and notes a slide\n'
+                             '                          10 slides  40 slides  80 slides    10 '
+                             'slides  40 slides  80 slides\n'
+                             'build 10 slides (s)             4.0       74.5      305.7          '
+                             '6.6       91.7      348.3\n'
+                             'add_textbox                     0.1        0.1        0.1          '
+                             '0.1        0.1        0.2\n'
+                             'add_shape                      16.1      149.6      536.9         '
+                             '18.8      156.2      532.2\n'
+                             'add_picture                    22.5      170.5      575.0         '
+                             '26.4      183.8      589.9\n'
+                             'text_frame.text                19.7      189.4      685.3         '
+                             '21.5      197.6      692.3\n'
+                             'cell.text_frame.text           19.3      188.7      682.7         '
+                             '22.0      198.8      696.0\n'
+                             'fill.solid                      0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'fore_color.rgb                  0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'fill.background                 0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'line.fill.background            0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'cell.fill.solid               122.0      450.6     1060.8        '
+                             '166.3      637.3     1422.1\n'
+                             'cell.fill.background          123.7      457.0     1077.8        '
+                             '164.8      635.0     1421.3\n'
+                             'alt_text                        0.1        0.1        0.1          '
+                             '0.1        0.1        0.1\n'
+                             'left                            0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'replace_xml (same XML)          0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'replace_xml (new text)         18.7      165.2      585.3         '
+                             '18.9      170.8      591.2\n'
+                             'add_run                        18.6      152.9      536.4         '
+                             '19.4      158.2      536.6\n'
+                             'notes_text_frame              127.1      471.8     1097.2        '
+                             '170.1      652.0     1435.4\n'
+                             'replace_image                 112.6      342.0      665.0        '
+                             '157.7      532.2     1011.6\n'
+                             'shapes.remove                 136.4      504.1     1203.5        '
+                             '185.4      697.6     1565.8\n'
+                             'add_slide                      18.1      153.8      529.9         '
+                             '18.9      158.4      527.1\n'
+                             'slides.remove                 129.2      496.6     1189.6        '
+                             '178.1      693.1     1584.3\n'
+                             '```\n'
+                             '\n'
+                             'Every timed call changes something. `replace_xml` with the XML the '
+                             'shape already has returns at once (0.0 ms),\n'
+                             'one that changes the text still grows. Pictures and notes (about 22 '
+                             'MB at 80 slides) add 340 to 400 ms, at 80 slides,\n'
+                             'to the calls that rewrite the package, and leave the others '
+                             'unchanged.\n'
+                             '\n'
+                             'The build itself grows faster than linearly: the last 10 of 80 '
+                             'slides take 306 s, the first 10 take 4 s.\n'
+                             '\n'
+                             '## Calls whose cost follows the bytes of the package\n'
+                             '\n'
+                             '`package_calls.py` below: decks of N slides, each with one '
+                             'random-noise PNG and 10 text boxes, saved and reopened; mean\n'
+                             'of 5 calls:\n'
+                             '\n'
+                             '```text\n'
+                             'rpptx 0.14.3\n'
+                             'slides  png KB  deck MB  replace_image s  slides.remove s  '
+                             'add_picture s  add_slide s\n'
+                             '    10     271      2.8            0.085            0.067          '
+                             '0.012        0.004\n'
+                             '    40     271     10.9            0.256            0.251          '
+                             '0.029        0.014\n'
+                             '    80     271     21.8            0.487            0.504          '
+                             '0.057        0.036\n'
+                             '    40    1082     43.4            0.752            0.693          '
+                             '0.055        0.018\n'
+                             '```\n'
+                             '\n'
+                             '`replace_image` and `slides.remove` cost about 22 ms per MB of '
+                             'package: at 40 slides, pictures four times larger make\n'
+                             'them three times slower.\n'
+                             '\n'
+                             '## Not regressions\n'
+                             '\n'
+                             'An earlier version of `shape_calls.py` on 0.14.2 and 0.14.3. In it, '
+                             '`replace_xml` passed the XML the shape already\n'
+                             'had, and the cell fill was repeated on the same 4 cells, so that 6 '
+                             'of its 10 calls changed nothing (the table above\n'
+                             'times 10 distinct cells: about 2.5 times these figures):\n'
+                             '\n'
+                             '```text\n'
+                             'mean ms a call            0.14.2 @10  0.14.2 @40  0.14.3 @10  0.14.3 '
+                             '@40\n'
+                             'build 10 slides (s)             35.7       284.5         4.4        '
+                             '75.5\n'
+                             'add_textbox                     22.9       172.2         0.1         '
+                             '0.1\n'
+                             'fill.solid                     117.3       448.9         0.0         '
+                             '0.0\n'
+                             'fill.background                118.3       458.4         0.0         '
+                             '0.0\n'
+                             'alt_text                        98.7       406.0         0.1         '
+                             '0.1\n'
+                             'left                           111.1       460.8         0.0         '
+                             '0.0\n'
+                             'replace_xml                    128.0       511.3         0.0         '
+                             '0.0\n'
+                             'cell.fill.background            47.4       177.4        46.5       '
+                             '167.5\n'
+                             'add_run                         19.5       216.7        18.8       '
+                             '145.4\n'
+                             'notes_text_frame               122.7       510.4       131.0       '
+                             '452.7\n'
+                             'shapes.remove                  127.6       535.2       136.1       '
+                             '480.0\n'
+                             'add_slide                       17.4       187.0        18.1       '
+                             '148.8\n'
+                             '```\n'
+                             '\n'
+                             '## Causes found in the code (a57be365)\n'
+                             '\n'
+                             'Two whole-deck steps, which many calls take both of.\n'
+                             '\n'
+                             '**1. The binding copies the deck and rebuilds the owner inventory of '
+                             'every slide** (the 52 calls that grow with the\n'
+                             'shapes, and the binding side of most of the others). 79 call sites '
+                             'in `crates/rpptx-py/src` do\n'
+                             '`let mut candidate = presentation.inner.clone()`, edit the '
+                             'candidate, then `prepare_owners(&candidate, ...)` and\n'
+                             '`publish_owners`:\n'
+                             '\n'
+                             '- `Presentation::clone()` copies every part: `OpcPackage.parts` is a '
+                             '`HashMap<String, Vec<u8>>`\n'
+                             '  (`crates/oxml-opc/src/package.rs:75`), and `MediaStore` keeps a '
+                             'second copy of each medium\n'
+                             '  (`crates/rpptx/src/lib.rs:2718`);\n'
+                             '- `owner_addresses(candidate)` '
+                             '(`crates/rpptx-py/src/presentation.rs:2774`) walks every shape, text '
+                             'body, paragraph,\n'
+                             '  run and cell of every slide, layout and master;\n'
+                             '- `finish_prepare_owners` (`presentation.rs:3357`) matches each '
+                             'survival proof with a linear search over all owners\n'
+                             '  (`self.owners.iter().find(...)` at 3387, '
+                             '`next.iter().position(...)` just below, `retained.iter().find(...)` '
+                             'for each\n'
+                             '  address at 3534). Most callers pass a proof for every owner of the '
+                             'deck (`unchanged_owners()`, `presentation.rs:4199`,\n'
+                             '  or the variants that remap one slide), so the step is quadratic in '
+                             'the number of owners: `add_slide` and `add_run`\n'
+                             '  go up about 8 times from 10 to 40 slides.\n'
+                             '\n'
+                             'Examples: `Paragraph.add_run` (`text.rs:1049`), '
+                             '`SlideCollection.add_slide` (`slide.rs:1355`), `Slide.notes_slide`\n'
+                             '(`slide.rs:682`), `ShapeCollection.remove` (`shape.rs:2348`), '
+                             '`SlideCollection.remove` (`slide.rs:1532`),\n'
+                             '`write_fill` for every target but a shape (`dml.rs:198`), '
+                             '`replace_xml` unless `prove_local_shape_xml` accepts the\n'
+                             'change (`presentation.rs:2415`, `4012`): a name, alt text or '
+                             'geometry change only.\n'
+                             '\n'
+                             '**2. The native crate commits by rewriting and reparsing the whole '
+                             'package** (the 98 + 9 calls that grow with the\n'
+                             'package). `Presentation::commit_candidate` '
+                             '(`crates/rpptx/src/lib.rs:8468`) and `commit_owned_parts` '
+                             '(`lib.rs:6694`)\n'
+                             'copy the package again and serialize its modelled parts '
+                             '(`staged_package`, 4210), write the whole ZIP with every part\n'
+                             'deflated again, media included (`package.write_to`), then parse it '
+                             'all back (`Self::from_bytes`, which also rescans\n'
+                             'and hashes every medium). 53 call sites use them, after a `let mut '
+                             'staged = self.clone()`: among them `remove_slide` (8487), '
+                             '`remove_shape_at` (11819), `set_notes_text` when\n'
+                             'the slide has no notes yet (8531), `replace_picture_image_at` '
+                             '(11662), `set_fill_at` for any owner but a slide shape\n'
+                             '(11367), `replace_checked_owner_xml` when `assign_local_owner_xml` '
+                             'declines (6175), comments, properties, layouts and\n'
+                             'themes. The ZIP round trip is the 22 ms per MB above. Calls such as '
+                             '`ShapeCollection.remove`, `SlideCollection.remove`,\n'
+                             'a first `notes_slide` and a table cell fill pay both steps, with '
+                             'three copies of the deck.\n'
+                             '\n'
+                             'The fast paths 0.14.3 added (`prepare_local_property`, '
+                             '`prepare_appended_textbox`, `prepare_shape_xml` in the binding;\n'
+                             '`local_shape_fill`, `assign_local_owner_xml` in the crate) show that '
+                             'an edit can stay local; each covers one call.\n'
+                             '\n'
+                             '## Expected\n'
+                             '\n'
+                             'Each call costs a time independent of the rest of the package, as '
+                             'with python-pptx: an edit touches its element and,\n'
+                             'for a picture or a slide, its own part and relationships. A fix of '
+                             'the two steps rather than more fast paths, for\n'
+                             'example:\n'
+                             '\n'
+                             '- index the owners by generation and the proofs by destination, so '
+                             'that `finish_prepare_owners` is linear, and rebuild\n'
+                             '  only the inventory of the slide or part an edit touches;\n'
+                             '- validate a native candidate on the parts it changed, without '
+                             'writing and reading back the whole ZIP, and share the\n'
+                             '  part bytes (`Arc<[u8]>` or similar) so that a candidate copy does '
+                             'not copy the media;\n'
+                             '- a test that times each public mutating call in decks of N and 4N '
+                             'slides and fails when the ratio is far above 1, so\n'
+                             '  that the family stays closed (the scan above is one).\n'
+                             '\n'
+                             '## In a real use\n'
+                             '\n'
+                             'A deck builder (about 80 slides, 1,000 shapes, 50 pictures, 21 MB) '
+                             'ported from python-pptx: building the deck takes\n'
+                             '902 s with rpptx 0.14.3 and 106 s with python-pptx (figure rendering '
+                             'included in both); updating it (52 pictures\n'
+                             'replaced, tables rewritten) takes 89 s with rpptx 0.14.3, 87.5 s of '
+                             'them in `replace_image`, and 1.4 s with python-pptx.\n'
+                             '\n'
+                             '## Reproductions\n'
+                             '\n'
+                             'Both need `rpptx`, `numpy` and `pillow` and write nothing outside a '
+                             'temporary folder.\n'
+                             '`python shape_calls.py 10 40` takes about 3 minutes, the default 10, '
+                             '40 and 80 slides about 30 (40 with `--media`);\n'
+                             '`python package_calls.py` about a minute.\n'
+                             '\n'
+                             '<details><summary>shape_calls.py</summary>\n'
+                             '\n'
+                             '```python\n'
+                             '"""rpptx: per-call cost of shape-level edits as one in-memory deck '
+                             'grows (neutral, synthetic deck).\n'
+                             '\n'
+                             '    python shape_calls.py [--media] [SLIDES ...]   # 10, 40 and 80 '
+                             'slides by default\n'
+                             '\n'
+                             'Without --media, slides of text boxes, autoshapes and a table; with '
+                             'it, also a picture and speaker notes a slide.\n'
+                             '\n'
+                             'The issue 389 build (slides of 25 text boxes with an alt text and 12 '
+                             'autoshapes with a solid fill) plus a 4x4 table a\n'
+                             'slide, grown in one Presentation. With --media each slide also holds '
+                             'a random-noise PNG of about 270 KB (it does not\n'
+                             'compress) and a notes slide. At each size, each call below is timed '
+                             '10 times on a fresh shape, cell or slide,\n'
+                             'and its mean printed, with the time the last 10 slides took to '
+                             'build. Every timed call changes something: the\n'
+                             'same call repeated on an unchanged target returns early and would '
+                             'measure nothing.\n'
+                             '"""\n'
+                             '\n'
+                             'import argparse\n'
+                             'import io\n'
+                             'import time\n'
+                             '\n'
+                             'import numpy as np\n'
+                             'import rpptx\n'
+                             'from PIL import Image\n'
+                             'from rpptx import Inches\n'
+                             'from rpptx.dml.color import RGBColor\n'
+                             'from rpptx.enum.shapes import MSO_SHAPE\n'
+                             '\n'
+                             '\n'
+                             'def png(seed: int, side: int) -> bytes:\n'
+                             '    rng = np.random.default_rng(seed)\n'
+                             '    buffer = io.BytesIO()\n'
+                             '    Image.fromarray(rng.integers(0, 255, (side, side, 3), '
+                             'dtype=np.uint8)).save(buffer, format="PNG")\n'
+                             '    return buffer.getvalue()\n'
+                             '\n'
+                             '\n'
+                             'def add_content(prs, layout, index: int, media: bool) -> None:\n'
+                             '    slide = prs.slides.add_slide(layout)\n'
+                             '    for box_index in range(25):\n'
+                             '        box = slide.shapes.add_textbox(Inches(0.2 + 0.5 * (box_index '
+                             '% 5)), Inches(0.2 + 0.5 * (box_index // 5)), Inches(2), '
+                             'Inches(0.4))\n'
+                             '        box.text_frame.text = f"text {box_index}"\n'
+                             '        box.alt_text = f"tag {box_index}"\n'
+                             '    for shape_index in range(12):\n'
+                             '        shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(4 '
+                             '+ 0.4 * shape_index), Inches(4), Inches(0.3), Inches(0.3))\n'
+                             '        shape.fill.solid()\n'
+                             '        shape.fill.fore_color.rgb = RGBColor(0x1F, 0x3A, 0x5F)\n'
+                             '    table = slide.shapes.add_table(4, 4, Inches(0.5), Inches(5), '
+                             'Inches(6), Inches(1.5)).table\n'
+                             '    for row in range(4):\n'
+                             '        for column in range(4):\n'
+                             '            table.cell(row, column).text_frame.text = '
+                             'f"{row}.{column}"\n'
+                             '    if media:\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(index, 300)), '
+                             'Inches(7), Inches(0.5), Inches(2.5), Inches(2.5))\n'
+                             '        slide.notes_slide.notes_text_frame.text = f"notes {index}"\n'
+                             '\n'
+                             '\n'
+                             'def mean(call, count: int = 10) -> float:\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index in range(count):\n'
+                             '        call(index)\n'
+                             '    return (time.perf_counter() - start) / count * 1000\n'
+                             '\n'
+                             '\n'
+                             'def probe(prs, layout) -> dict[str, float]:\n'
+                             '    slide = prs.slides.add_slide(layout)\n'
+                             '    shapes = [slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1), '
+                             'Inches(1), Inches(1), Inches(1)) for _ in range(10)]\n'
+                             '    for shape in shapes:\n'
+                             '        shape.text_frame.text = "a"\n'
+                             '    boxes = [slide.shapes.add_textbox(Inches(1), Inches(3), '
+                             'Inches(2), Inches(0.4)) for _ in range(10)]\n'
+                             '    table = slide.shapes.add_table(4, 4, Inches(1), Inches(5), '
+                             'Inches(3), Inches(1)).table\n'
+                             '    small = [png(1_000 + index, 32) for index in range(20)]\n'
+                             '    pictures = []\n'
+                             '    fresh = [prs.slides.add_slide(layout) for _ in range(10)]\n'
+                             '    added = []\n'
+                             '    cell = lambda i: table.cell(i // 4, i % 4)  # noqa: E731, ten '
+                             'distinct cells\n'
+                             '    results = {\n'
+                             '        "add_textbox": mean(lambda i: '
+                             'slide.shapes.add_textbox(Inches(5), Inches(5), Inches(1), '
+                             'Inches(0.4))),\n'
+                             '        "add_shape": mean(lambda i: '
+                             'slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(5), Inches(1), '
+                             'Inches(1), Inches(1))),\n'
+                             '        "add_picture": mean(lambda i: '
+                             'pictures.append(slide.shapes.add_picture(io.BytesIO(small[i]), '
+                             'Inches(6), Inches(1)))),\n'
+                             '        "text_frame.text": mean(lambda i: '
+                             'setattr(boxes[i].text_frame, "text", "b")),\n'
+                             '        "cell.text_frame.text": mean(lambda i: '
+                             'setattr(cell(i).text_frame, "text", "b")),\n'
+                             '        "fill.solid": mean(lambda i: shapes[i].fill.solid()),\n'
+                             '        "fore_color.rgb": mean(lambda i: '
+                             'setattr(shapes[i].fill.fore_color, "rgb", RGBColor(0x1F, 0x3A, '
+                             '0x5F))),\n'
+                             '        "fill.background": mean(lambda i: '
+                             'shapes[i].fill.background()),\n'
+                             '        "line.fill.background": mean(lambda i: '
+                             'shapes[i].line.fill.background()),\n'
+                             '        "cell.fill.solid": mean(lambda i: cell(i).fill.solid()),\n'
+                             '        "cell.fill.background": mean(lambda i: '
+                             'cell(i).fill.background()),\n'
+                             '        "alt_text": mean(lambda i: setattr(shapes[i], "alt_text", '
+                             '"x")),\n'
+                             '        "left": mean(lambda i: setattr(shapes[i], "left", '
+                             'Inches(2))),\n'
+                             '        "replace_xml (same XML)": mean(lambda i: '
+                             'shapes[i].element.replace_xml(shapes[i].element.xml)),\n'
+                             '        "replace_xml (new text)": mean(lambda i: '
+                             'shapes[i].element.replace_xml(shapes[i].element.xml.replace(">a<", '
+                             '">c<"))),\n'
+                             '        "add_run": mean(lambda i: '
+                             'boxes[i].text_frame.paragraphs[0].add_run()),\n'
+                             '        "notes_text_frame": mean(lambda i: '
+                             'fresh[i].notes_slide.notes_text_frame),\n'
+                             '        "replace_image": mean(lambda i: '
+                             'pictures[i].replace_image(io.BytesIO(small[10 + i]))),\n'
+                             '        "shapes.remove": mean(lambda i: '
+                             'slide.shapes.remove(shapes[i])),\n'
+                             '        "add_slide": mean(lambda i: '
+                             'added.append(prs.slides.add_slide(layout))),\n'
+                             '        "slides.remove": mean(lambda i: '
+                             'prs.slides.remove(added[i])),\n'
+                             '    }\n'
+                             '    for extra in [slide, *fresh]:\n'
+                             '        prs.slides.remove(extra)\n'
+                             '    return results\n'
+                             '\n'
+                             '\n'
+                             'parser = argparse.ArgumentParser()\n'
+                             'parser.add_argument("--media", action="store_true", help="add a '
+                             'picture and speaker notes to each slide")\n'
+                             'parser.add_argument("slides", nargs="*", type=int, default=[10, 40, '
+                             '80], help="deck sizes to probe")\n'
+                             'args = parser.parse_args()\n'
+                             'sizes = args.slides\n'
+                             '\n'
+                             'version = '
+                             '__import__("importlib.metadata").metadata.version("rpptx")\n'
+                             'print("rpptx", version, "- mean ms a call -", "with a picture and '
+                             'notes a slide" if args.media else "no picture, no notes")\n'
+                             'prs = rpptx.Presentation()\n'
+                             'layout = prs.slide_layouts[6]\n'
+                             'rows = {}\n'
+                             'built = 0\n'
+                             'for target in sizes:\n'
+                             '    start = time.perf_counter()\n'
+                             '    while built < target:\n'
+                             '        add_content(prs, layout, built, args.media)\n'
+                             '        built += 1\n'
+                             '        if built == target - 10:\n'
+                             '            start = time.perf_counter()\n'
+                             '    last_ten = time.perf_counter() - start\n'
+                             '    rows[target] = (last_ten, probe(prs, layout))\n'
+                             '    print(f"{target} slides done", flush=True)\n'
+                             '\n'
+                             'names = list(rows[sizes[0]][1])\n'
+                             'print(f"{\'call\':<24}" + "".join(f"{f\'{n} slides\':>12}" for n in '
+                             'rows))\n'
+                             'print(f"{\'build 10 slides (s)\':<24}" + '
+                             '"".join(f"{rows[n][0]:>12.1f}" for n in rows))\n'
+                             'for name in names:\n'
+                             '    print(f"{name:<24}" + "".join(f"{rows[n][1][name]:>12.1f}" for n '
+                             'in rows))\n'
+                             '```\n'
+                             '\n'
+                             '</details>\n'
+                             '\n'
+                             '<details><summary>package_calls.py</summary>\n'
+                             '\n'
+                             '```python\n'
+                             '"""rpptx: cost of replace_image, slides.remove, add_picture and '
+                             'add_slide as a deck grows (neutral, synthetic deck).\n'
+                             '\n'
+                             '    python package_calls.py\n'
+                             '\n'
+                             'Builds decks of N slides, each with one picture (a random-noise PNG '
+                             'of about SIZE_KB, so it does not compress) and a\n'
+                             'few text boxes, saves and reopens them, then times replace_image on '
+                             '5 pictures, slides.remove on 5 slides, add_picture of 5 pictures and '
+                             'add_slide of 5\n'
+                             'slides.\n'
+                             '"""\n'
+                             '\n'
+                             'import io\n'
+                             'import os\n'
+                             'import tempfile\n'
+                             'import time\n'
+                             '\n'
+                             'import numpy as np\n'
+                             'import rpptx\n'
+                             'from PIL import Image\n'
+                             'from rpptx import Inches\n'
+                             '\n'
+                             '\n'
+                             'def png(seed: int, side: int) -> bytes:\n'
+                             '    rng = np.random.default_rng(seed)\n'
+                             '    buffer = io.BytesIO()\n'
+                             '    Image.fromarray(rng.integers(0, 255, (side, side, 3), '
+                             'dtype=np.uint8)).save(buffer, format="PNG")\n'
+                             '    return buffer.getvalue()\n'
+                             '\n'
+                             '\n'
+                             'def build(path: str, slides: int, side: int) -> None:\n'
+                             '    prs = rpptx.Presentation()\n'
+                             '    layout = prs.slide_layouts[6]\n'
+                             '    for index in range(slides):\n'
+                             '        slide = prs.slides.add_slide(layout)\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(index, side)), '
+                             'Inches(1), Inches(1), Inches(4), Inches(4))\n'
+                             '        for box in range(10):\n'
+                             '            slide.shapes.add_textbox(Inches(5), Inches(0.5 * box), '
+                             'Inches(3), Inches(0.4)).text_frame.text = f"text {box}"\n'
+                             '    prs.save(path)\n'
+                             '\n'
+                             '\n'
+                             'def timed(path: str, side: int) -> tuple[float, float]:\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    pictures = [shape for slide in list(prs.slides)[:5] for shape in '
+                             'slide.shapes if shape.shape_type == '
+                             'rpptx.enum.shapes.MSO_SHAPE_TYPE.PICTURE]\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index, picture in enumerate(pictures):\n'
+                             '        picture.replace_image(io.BytesIO(png(10_000 + index, '
+                             'side)))\n'
+                             '    replace = (time.perf_counter() - start) / len(pictures)\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    start = time.perf_counter()\n'
+                             '    for slide in list(prs.slides)[:5]:\n'
+                             '        prs.slides.remove(slide)\n'
+                             '    remove = (time.perf_counter() - start) / 5\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    slide = prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index in range(5):\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(20_000 + index, '
+                             'side)), Inches(1), Inches(1), Inches(2), Inches(2))\n'
+                             '    add = (time.perf_counter() - start) / 5\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(5):\n'
+                             '        prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '    new_slide = (time.perf_counter() - start) / 5\n'
+                             '    return replace, remove, add, new_slide\n'
+                             '\n'
+                             '\n'
+                             'print("rpptx", '
+                             '__import__("importlib.metadata").metadata.version("rpptx"))\n'
+                             'print(f"{\'slides\':>6} {\'png KB\':>7} {\'deck MB\':>8} '
+                             "{'replace_image s':>16} {'slides.remove s':>16} {'add_picture "
+                             's\':>14} {\'add_slide s\':>12}")\n'
+                             'with tempfile.TemporaryDirectory() as folder:\n'
+                             '    for slides, side in ((10, 300), (40, 300), (80, 300), (40, '
+                             '600)):\n'
+                             '        path = os.path.join(folder, f"deck_{slides}_{side}.pptx")\n'
+                             '        build(path, slides, side)\n'
+                             '        kb = len(png(0, side)) / 1e3\n'
+                             '        replace, remove, add, new_slide = timed(path, side)\n'
+                             '        print(f"{slides:>6} {kb:>7.0f} {os.path.getsize(path) / '
+                             '1e6:>8.1f} {replace:>16.3f} {remove:>16.3f} {add:>14.3f} '
+                             '{new_slide:>12.3f}")\n'
+                             '```\n'
+                             '\n'
+                             '</details>\n',
+                   'kind': 'original issue source fences'},
+                  {'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96-final-evidence/pptx403-authority-recovery-20261107/original-drivers/issue403_shape_calls.py',
+                   'sha256': 'a3291eff0b369f033e2441b8177093ac57a049826049be5932b01b9a30a7487b',
+                   'source': '"""rpptx: per-call cost of shape-level edits as one in-memory deck '
+                             'grows (neutral, synthetic deck).\n'
+                             '\n'
+                             '    python shape_calls.py [--media] [SLIDES ...]   # 10, 40 and 80 '
+                             'slides by default\n'
+                             '\n'
+                             'Without --media, slides of text boxes, autoshapes and a table; with '
+                             'it, also a picture and speaker notes a slide.\n'
+                             '\n'
+                             'The issue 389 build (slides of 25 text boxes with an alt text and 12 '
+                             'autoshapes with a solid fill) plus a 4x4 table a\n'
+                             'slide, grown in one Presentation. With --media each slide also holds '
+                             'a random-noise PNG of about 270 KB (it does not\n'
+                             'compress) and a notes slide. At each size, each call below is timed '
+                             '10 times on a fresh shape, cell or slide,\n'
+                             'and its mean printed, with the time the last 10 slides took to '
+                             'build. Every timed call changes something: the\n'
+                             'same call repeated on an unchanged target returns early and would '
+                             'measure nothing.\n'
+                             '"""\n'
+                             '\n'
+                             'import argparse\n'
+                             'import io\n'
+                             'import time\n'
+                             '\n'
+                             'import numpy as np\n'
+                             'import rpptx\n'
+                             'from PIL import Image\n'
+                             'from rpptx import Inches\n'
+                             'from rpptx.dml.color import RGBColor\n'
+                             'from rpptx.enum.shapes import MSO_SHAPE\n'
+                             '\n'
+                             '\n'
+                             'def png(seed: int, side: int) -> bytes:\n'
+                             '    rng = np.random.default_rng(seed)\n'
+                             '    buffer = io.BytesIO()\n'
+                             '    Image.fromarray(rng.integers(0, 255, (side, side, 3), '
+                             'dtype=np.uint8)).save(buffer, format="PNG")\n'
+                             '    return buffer.getvalue()\n'
+                             '\n'
+                             '\n'
+                             'def add_content(prs, layout, index: int, media: bool) -> None:\n'
+                             '    slide = prs.slides.add_slide(layout)\n'
+                             '    for box_index in range(25):\n'
+                             '        box = slide.shapes.add_textbox(Inches(0.2 + 0.5 * (box_index '
+                             '% 5)), Inches(0.2 + 0.5 * (box_index // 5)), Inches(2), '
+                             'Inches(0.4))\n'
+                             '        box.text_frame.text = f"text {box_index}"\n'
+                             '        box.alt_text = f"tag {box_index}"\n'
+                             '    for shape_index in range(12):\n'
+                             '        shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(4 '
+                             '+ 0.4 * shape_index), Inches(4), Inches(0.3), Inches(0.3))\n'
+                             '        shape.fill.solid()\n'
+                             '        shape.fill.fore_color.rgb = RGBColor(0x1F, 0x3A, 0x5F)\n'
+                             '    table = slide.shapes.add_table(4, 4, Inches(0.5), Inches(5), '
+                             'Inches(6), Inches(1.5)).table\n'
+                             '    for row in range(4):\n'
+                             '        for column in range(4):\n'
+                             '            table.cell(row, column).text_frame.text = '
+                             'f"{row}.{column}"\n'
+                             '    if media:\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(index, 300)), '
+                             'Inches(7), Inches(0.5), Inches(2.5), Inches(2.5))\n'
+                             '        slide.notes_slide.notes_text_frame.text = f"notes {index}"\n'
+                             '\n'
+                             '\n'
+                             'def mean(call, count: int = 10) -> float:\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index in range(count):\n'
+                             '        call(index)\n'
+                             '    return (time.perf_counter() - start) / count * 1000\n'
+                             '\n'
+                             '\n'
+                             'def probe(prs, layout) -> dict[str, float]:\n'
+                             '    slide = prs.slides.add_slide(layout)\n'
+                             '    shapes = [slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1), '
+                             'Inches(1), Inches(1), Inches(1)) for _ in range(10)]\n'
+                             '    for shape in shapes:\n'
+                             '        shape.text_frame.text = "a"\n'
+                             '    boxes = [slide.shapes.add_textbox(Inches(1), Inches(3), '
+                             'Inches(2), Inches(0.4)) for _ in range(10)]\n'
+                             '    table = slide.shapes.add_table(4, 4, Inches(1), Inches(5), '
+                             'Inches(3), Inches(1)).table\n'
+                             '    small = [png(1_000 + index, 32) for index in range(20)]\n'
+                             '    pictures = []\n'
+                             '    fresh = [prs.slides.add_slide(layout) for _ in range(10)]\n'
+                             '    added = []\n'
+                             '    cell = lambda i: table.cell(i // 4, i % 4)  # noqa: E731, ten '
+                             'distinct cells\n'
+                             '    results = {\n'
+                             '        "add_textbox": mean(lambda i: '
+                             'slide.shapes.add_textbox(Inches(5), Inches(5), Inches(1), '
+                             'Inches(0.4))),\n'
+                             '        "add_shape": mean(lambda i: '
+                             'slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(5), Inches(1), '
+                             'Inches(1), Inches(1))),\n'
+                             '        "add_picture": mean(lambda i: '
+                             'pictures.append(slide.shapes.add_picture(io.BytesIO(small[i]), '
+                             'Inches(6), Inches(1)))),\n'
+                             '        "text_frame.text": mean(lambda i: '
+                             'setattr(boxes[i].text_frame, "text", "b")),\n'
+                             '        "cell.text_frame.text": mean(lambda i: '
+                             'setattr(cell(i).text_frame, "text", "b")),\n'
+                             '        "fill.solid": mean(lambda i: shapes[i].fill.solid()),\n'
+                             '        "fore_color.rgb": mean(lambda i: '
+                             'setattr(shapes[i].fill.fore_color, "rgb", RGBColor(0x1F, 0x3A, '
+                             '0x5F))),\n'
+                             '        "fill.background": mean(lambda i: '
+                             'shapes[i].fill.background()),\n'
+                             '        "line.fill.background": mean(lambda i: '
+                             'shapes[i].line.fill.background()),\n'
+                             '        "cell.fill.solid": mean(lambda i: cell(i).fill.solid()),\n'
+                             '        "cell.fill.background": mean(lambda i: '
+                             'cell(i).fill.background()),\n'
+                             '        "alt_text": mean(lambda i: setattr(shapes[i], "alt_text", '
+                             '"x")),\n'
+                             '        "left": mean(lambda i: setattr(shapes[i], "left", '
+                             'Inches(2))),\n'
+                             '        "replace_xml (same XML)": mean(lambda i: '
+                             'shapes[i].element.replace_xml(shapes[i].element.xml)),\n'
+                             '        "replace_xml (new text)": mean(lambda i: '
+                             'shapes[i].element.replace_xml(shapes[i].element.xml.replace(">a<", '
+                             '">c<"))),\n'
+                             '        "add_run": mean(lambda i: '
+                             'boxes[i].text_frame.paragraphs[0].add_run()),\n'
+                             '        "notes_text_frame": mean(lambda i: '
+                             'fresh[i].notes_slide.notes_text_frame),\n'
+                             '        "replace_image": mean(lambda i: '
+                             'pictures[i].replace_image(io.BytesIO(small[10 + i]))),\n'
+                             '        "shapes.remove": mean(lambda i: '
+                             'slide.shapes.remove(shapes[i])),\n'
+                             '        "add_slide": mean(lambda i: '
+                             'added.append(prs.slides.add_slide(layout))),\n'
+                             '        "slides.remove": mean(lambda i: '
+                             'prs.slides.remove(added[i])),\n'
+                             '    }\n'
+                             '    for extra in [slide, *fresh]:\n'
+                             '        prs.slides.remove(extra)\n'
+                             '    return results\n'
+                             '\n'
+                             '\n'
+                             'parser = argparse.ArgumentParser()\n'
+                             'parser.add_argument("--media", action="store_true", help="add a '
+                             'picture and speaker notes to each slide")\n'
+                             'parser.add_argument("slides", nargs="*", type=int, default=[10, 40, '
+                             '80], help="deck sizes to probe")\n'
+                             'args = parser.parse_args()\n'
+                             'sizes = args.slides\n'
+                             '\n'
+                             'version = '
+                             '__import__("importlib.metadata").metadata.version("rpptx")\n'
+                             'print("rpptx", version, "- mean ms a call -", "with a picture and '
+                             'notes a slide" if args.media else "no picture, no notes")\n'
+                             'prs = rpptx.Presentation()\n'
+                             'layout = prs.slide_layouts[6]\n'
+                             'rows = {}\n'
+                             'built = 0\n'
+                             'for target in sizes:\n'
+                             '    start = time.perf_counter()\n'
+                             '    while built < target:\n'
+                             '        add_content(prs, layout, built, args.media)\n'
+                             '        built += 1\n'
+                             '        if built == target - 10:\n'
+                             '            start = time.perf_counter()\n'
+                             '    last_ten = time.perf_counter() - start\n'
+                             '    rows[target] = (last_ten, probe(prs, layout))\n'
+                             '    print(f"{target} slides done", flush=True)\n'
+                             '\n'
+                             'names = list(rows[sizes[0]][1])\n'
+                             'print(f"{\'call\':<24}" + "".join(f"{f\'{n} slides\':>12}" for n in '
+                             'rows))\n'
+                             'print(f"{\'build 10 slides (s)\':<24}" + '
+                             '"".join(f"{rows[n][0]:>12.1f}" for n in rows))\n'
+                             'for name in names:\n'
+                             '    print(f"{name:<24}" + "".join(f"{rows[n][1][name]:>12.1f}" for n '
+                             'in rows))\n',
+                   'kind': 'python'},
+                  {'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96-final-evidence/pptx403-authority-recovery-20261107/original-drivers/issue403_package_calls.py',
+                   'sha256': '6810c7ab9269f86d789ccc3d8b75ffd5baa1999cefbe1ac45d61c31325d35594',
+                   'source': '"""rpptx: cost of replace_image, slides.remove, add_picture and '
+                             'add_slide as a deck grows (neutral, synthetic deck).\n'
+                             '\n'
+                             '    python package_calls.py\n'
+                             '\n'
+                             'Builds decks of N slides, each with one picture (a random-noise PNG '
+                             'of about SIZE_KB, so it does not compress) and a\n'
+                             'few text boxes, saves and reopens them, then times replace_image on '
+                             '5 pictures, slides.remove on 5 slides, add_picture of 5 pictures and '
+                             'add_slide of 5\n'
+                             'slides.\n'
+                             '"""\n'
+                             '\n'
+                             'import io\n'
+                             'import os\n'
+                             'import tempfile\n'
+                             'import time\n'
+                             '\n'
+                             'import numpy as np\n'
+                             'import rpptx\n'
+                             'from PIL import Image\n'
+                             'from rpptx import Inches\n'
+                             '\n'
+                             '\n'
+                             'def png(seed: int, side: int) -> bytes:\n'
+                             '    rng = np.random.default_rng(seed)\n'
+                             '    buffer = io.BytesIO()\n'
+                             '    Image.fromarray(rng.integers(0, 255, (side, side, 3), '
+                             'dtype=np.uint8)).save(buffer, format="PNG")\n'
+                             '    return buffer.getvalue()\n'
+                             '\n'
+                             '\n'
+                             'def build(path: str, slides: int, side: int) -> None:\n'
+                             '    prs = rpptx.Presentation()\n'
+                             '    layout = prs.slide_layouts[6]\n'
+                             '    for index in range(slides):\n'
+                             '        slide = prs.slides.add_slide(layout)\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(index, side)), '
+                             'Inches(1), Inches(1), Inches(4), Inches(4))\n'
+                             '        for box in range(10):\n'
+                             '            slide.shapes.add_textbox(Inches(5), Inches(0.5 * box), '
+                             'Inches(3), Inches(0.4)).text_frame.text = f"text {box}"\n'
+                             '    prs.save(path)\n'
+                             '\n'
+                             '\n'
+                             'def timed(path: str, side: int) -> tuple[float, float]:\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    pictures = [shape for slide in list(prs.slides)[:5] for shape in '
+                             'slide.shapes if shape.shape_type == '
+                             'rpptx.enum.shapes.MSO_SHAPE_TYPE.PICTURE]\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index, picture in enumerate(pictures):\n'
+                             '        picture.replace_image(io.BytesIO(png(10_000 + index, '
+                             'side)))\n'
+                             '    replace = (time.perf_counter() - start) / len(pictures)\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    start = time.perf_counter()\n'
+                             '    for slide in list(prs.slides)[:5]:\n'
+                             '        prs.slides.remove(slide)\n'
+                             '    remove = (time.perf_counter() - start) / 5\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    slide = prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index in range(5):\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(20_000 + index, '
+                             'side)), Inches(1), Inches(1), Inches(2), Inches(2))\n'
+                             '    add = (time.perf_counter() - start) / 5\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(5):\n'
+                             '        prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '    new_slide = (time.perf_counter() - start) / 5\n'
+                             '    return replace, remove, add, new_slide\n'
+                             '\n'
+                             '\n'
+                             'print("rpptx", '
+                             '__import__("importlib.metadata").metadata.version("rpptx"))\n'
+                             'print(f"{\'slides\':>6} {\'png KB\':>7} {\'deck MB\':>8} '
+                             "{'replace_image s':>16} {'slides.remove s':>16} {'add_picture "
+                             's\':>14} {\'add_slide s\':>12}")\n'
+                             'with tempfile.TemporaryDirectory() as folder:\n'
+                             '    for slides, side in ((10, 300), (40, 300), (80, 300), (40, '
+                             '600)):\n'
+                             '        path = os.path.join(folder, f"deck_{slides}_{side}.pptx")\n'
+                             '        build(path, slides, side)\n'
+                             '        kb = len(png(0, side)) / 1e3\n'
+                             '        replace, remove, add, new_slide = timed(path, side)\n'
+                             '        print(f"{slides:>6} {kb:>7.0f} {os.path.getsize(path) / '
+                             '1e6:>8.1f} {replace:>16.3f} {remove:>16.3f} {add:>14.3f} '
+                             '{new_slide:>12.3f}")\n',
+                   'kind': 'python'}],
+       'unreduced_subject': 'Both exact original shape and package scripts. Preserve all original '
+                            'subject sizes/picture pixels/probe setup/reopens and media creation '
+                            'inside original clocks; no toy3/12 fixture substitution.',
+       'original_gate': 'F267: all248catalogue large<2small+5ms at5/20; preserve89nongrowing '
+                        'controls and8whole-deck meaning exclusions. Originalshape10/40/80with '
+                        'andwithoutmedia, mean10; package mean5. Each40/80timededit '
+                        'unit_ms<2*samepayload10baseline_ms+5. Additional10slide600payloadbaseline '
+                        'required for original40slide600case; original40case stays printed. '
+                        'Originalscript arithmetic/PNG-inside-clock remains unchanged.',
+       'custody': 'Actual recovery source pinned. Count fixtures are counterparts, not the '
+                  'unreduced reporter. Exact stdout rows not all hard assertions.',
+       'existing_tracked_carriers': ['crates/rpptx-py/tests/test_documented_examples.py:12188 '
+                                     'test_issue403_shape_edits_do_the_same_inventory_work_at_n_and_4n_slides',
+                                     'crates/rpptx-py/tests/test_documented_examples.py:12240 '
+                                     'test_issue403_package_edits_do_the_same_commit_work_at_n_and_4n_slides',
+                                     'crates/rpptx/src/lib.rs:35431 '
+                                     'issue403_a_clone_shares_records_and_bytes_until_an_edit_copies_one',
+                                     'crates/rpptx/src/lib.rs:36324 '
+                                     'issue403_a_commit_reuses_unchanged_records_and_keeps_edits_made_in_place'],
+       'final_numeric_destination': 'crates/rpptx-py/tests/test_documented_examples.py::test_f295_original_issue403',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 407: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96-final-evidence/performance-authority-recovery-20261107/issue-407-body.md',
+                   'sha256': 'e90e6dad452e4402e9bbeee0d261af376dd01240caf223bb16fdfc3713c9154b',
+                   'source': 'Follow-up of #389 (closed in 0.16.3; #403 is its rpptx counterpart). '
+                             'On main `a57be365` (rdocx 0.16.3), one `Paragraph.xml`, '
+                             '`insert_paragraph` or `remove_content` costs a time in proportion to '
+                             "the bytes of the document's body, whatever the element read or "
+                             "edited. #389's script passes on 0.16.3, but it measures bodies of "
+                             'one-word paragraphs (50 against 800), whose XML stays small. With '
+                             'paragraphs as editors write them, several runs each carrying its run '
+                             'properties (Google Docs writes them in full on every run), the cost '
+                             'of a call grows tenfold when the body does.\n'
+                             '\n'
+                             '| Call | 100 paragraphs (241 kB of `document.xml`) | 1000 paragraphs '
+                             '(2.4 MB) | Expected |\n'
+                             '|---|---|---|---|\n'
+                             '| `Paragraph.xml` of the same paragraph | 12.9 ms | 126.8 ms | a '
+                             'cost in proportion to the paragraph, as #389 expects |\n'
+                             '| `insert_paragraph(10, "x")` | 44.4 ms | 466.5 ms | the same |\n'
+                             '| `remove_content(10)` | 37.4 ms | 394.4 ms | the same |\n'
+                             '\n'
+                             'Reading the XML of every paragraph of such a document is therefore '
+                             'quadratic. `remove_content_range` and `insert_document` (one call '
+                             'for many blocks) are a way out for structural edits; nothing is for '
+                             'reading the XML of many paragraphs.\n'
+                             '\n'
+                             'The script builds its own input (body paragraphs of 6 runs, each '
+                             'with the run properties Google Docs writes), prints the cost per '
+                             'call in a small and a large body (the same paragraph read, the same '
+                             'edit) and prints FAIL when the large one is more than 3 times the '
+                             'small one. It exits 1 while a case fails. Output on main `a57be365`, '
+                             'macOS arm64 (Apple M3 Max), release build:\n'
+                             '\n'
+                             '```text\n'
+                             'rdocx 0.16.3\n'
+                             'document.xml: 241042 and 2410942 bytes (100 and 1000 paragraphs of 6 '
+                             'runs)\n'
+                             'FAIL Paragraph.xml: 12.9 ms with 100 paragraphs, 126.8 ms with 1000\n'
+                             'FAIL insert_paragraph: 44.4 ms with 100 paragraphs, 466.5 ms with '
+                             '1000\n'
+                             'FAIL remove_content: 37.4 ms with 100 paragraphs, 394.4 ms with '
+                             '1000\n'
+                             '```\n'
+                             '\n'
+                             '<details><summary>Repro script (builds its own input, exits 1 while '
+                             'a case fails)</summary>\n'
+                             '\n'
+                             '```python\n'
+                             '"""rdocx: one Paragraph.xml, insert_paragraph or remove_content '
+                             "costs a time that grows with the size of the document's\n"
+                             'XML (its body), not with the element. Builds its own input: body '
+                             'paragraphs whose runs carry the verbose run\n'
+                             'properties Google Docs writes on every run.\n'
+                             '\n'
+                             'Prints the cost per call in a small and a large body (the same '
+                             'paragraph read, the same edit), and FAIL when the large\n'
+                             'one is more than 3 times the small one. Exits 1 if any case fails.\n'
+                             '"""\n'
+                             '\n'
+                             'import importlib.metadata\n'
+                             'import io\n'
+                             'import sys\n'
+                             'import time\n'
+                             'import zipfile\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             'RATIO = 3.0\n'
+                             'RPR = (\n'
+                             '    \'<w:rPr><w:rFonts w:ascii="Arial" w:cs="Arial" '
+                             'w:eastAsia="Arial" w:hAnsi="Arial"/><w:b w:val="0"/>\'\n'
+                             '    \'<w:i w:val="0"/><w:smallCaps w:val="0"/><w:strike '
+                             'w:val="0"/><w:color w:val="000000"/><w:sz w:val="20"/>\'\n'
+                             '    \'<w:szCs w:val="20"/><w:u w:val="none"/><w:shd w:fill="auto" '
+                             'w:val="clear"/><w:vertAlign w:val="baseline"/>\'\n'
+                             '    \'<w:rtl w:val="0"/></w:rPr>\'\n'
+                             ')\n'
+                             '\n'
+                             '\n'
+                             'def build(paragraphs: int) -> rdocx.Document:\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_paragraph("first")\n'
+                             '    z = zipfile.ZipFile(io.BytesIO(doc.to_bytes()))\n'
+                             '    parts = {i.filename: z.read(i.filename) for i in z.infolist()}\n'
+                             '    xml = parts["word/document.xml"].decode()\n'
+                             '    body = "".join(\n'
+                             '        f"<w:p>{\'\'.join(f\'<w:r>{RPR}<w:t '
+                             'xml:space=\\"preserve\\">run {k} of paragraph {i} </w:t></w:r>\' for '
+                             'k in range(6))}</w:p>"\n'
+                             '        for i in range(paragraphs)\n'
+                             '    )\n'
+                             '    at = xml.index("<w:sectPr")\n'
+                             '    parts["word/document.xml"] = (xml[:at] + body + '
+                             'xml[at:]).encode()\n'
+                             '    out = io.BytesIO()\n'
+                             '    with zipfile.ZipFile(out, "w") as archive:\n'
+                             '        for name, data in parts.items():\n'
+                             '            archive.writestr(name, data)\n'
+                             '    return rdocx.Document.from_bytes(out.getvalue())\n'
+                             '\n'
+                             '\n'
+                             'def per_call(op, n=3):\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(n):\n'
+                             '        op()\n'
+                             '    return (time.perf_counter() - start) / n * 1000\n'
+                             '\n'
+                             '\n'
+                             'def costs(doc):\n'
+                             '    p = doc.paragraphs[20]\n'
+                             '    return {\n'
+                             '        "Paragraph.xml": per_call(lambda: p.xml),\n'
+                             '        "insert_paragraph": per_call(lambda: '
+                             'doc.insert_paragraph(10, "x")),\n'
+                             '        "remove_content": per_call(lambda: doc.remove_content(10)),\n'
+                             '    }\n'
+                             '\n'
+                             '\n'
+                             'print("rdocx", importlib.metadata.version("rdocx"))\n'
+                             'small, large = build(100), build(1000)\n'
+                             'sizes = '
+                             '[len(zipfile.ZipFile(io.BytesIO(d.to_bytes())).read("word/document.xml")) '
+                             'for d in (small, large)]\n'
+                             'print(f"document.xml: {sizes[0]} and {sizes[1]} bytes (100 and 1000 '
+                             'paragraphs of 6 runs)")\n'
+                             'a, b = costs(small), costs(large)\n'
+                             'failed = False\n'
+                             'for name in a:\n'
+                             '    bad = b[name] > RATIO * max(a[name], 1.0)\n'
+                             '    failed |= bad\n'
+                             '    print(f"{\'FAIL\' if bad else \'PASS\'} {name}: {a[name]:.1f} ms '
+                             'with 100 paragraphs, {b[name]:.1f} ms with 1000")\n'
+                             'sys.exit(1 if failed else 0)\n'
+                             '```\n'
+                             '\n'
+                             '</details>\n',
+                   'kind': 'original issue source fences'},
+                  {'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96-final-evidence/performance-authority-recovery-20261107/original-drivers/issue407_original.py',
+                   'sha256': '164051552d774912ec12c0ea7958f21f1f3e304f77a25356f83a00790ef4127a',
+                   'source': '"""rdocx: one Paragraph.xml, insert_paragraph or remove_content '
+                             "costs a time that grows with the size of the document's\n"
+                             'XML (its body), not with the element. Builds its own input: body '
+                             'paragraphs whose runs carry the verbose run\n'
+                             'properties Google Docs writes on every run.\n'
+                             '\n'
+                             'Prints the cost per call in a small and a large body (the same '
+                             'paragraph read, the same edit), and FAIL when the large\n'
+                             'one is more than 3 times the small one. Exits 1 if any case fails.\n'
+                             '"""\n'
+                             '\n'
+                             'import importlib.metadata\n'
+                             'import io\n'
+                             'import sys\n'
+                             'import time\n'
+                             'import zipfile\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             'RATIO = 3.0\n'
+                             'RPR = (\n'
+                             '    \'<w:rPr><w:rFonts w:ascii="Arial" w:cs="Arial" '
+                             'w:eastAsia="Arial" w:hAnsi="Arial"/><w:b w:val="0"/>\'\n'
+                             '    \'<w:i w:val="0"/><w:smallCaps w:val="0"/><w:strike '
+                             'w:val="0"/><w:color w:val="000000"/><w:sz w:val="20"/>\'\n'
+                             '    \'<w:szCs w:val="20"/><w:u w:val="none"/><w:shd w:fill="auto" '
+                             'w:val="clear"/><w:vertAlign w:val="baseline"/>\'\n'
+                             '    \'<w:rtl w:val="0"/></w:rPr>\'\n'
+                             ')\n'
+                             '\n'
+                             '\n'
+                             'def build(paragraphs: int) -> rdocx.Document:\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_paragraph("first")\n'
+                             '    z = zipfile.ZipFile(io.BytesIO(doc.to_bytes()))\n'
+                             '    parts = {i.filename: z.read(i.filename) for i in z.infolist()}\n'
+                             '    xml = parts["word/document.xml"].decode()\n'
+                             '    body = "".join(\n'
+                             '        f"<w:p>{\'\'.join(f\'<w:r>{RPR}<w:t '
+                             'xml:space=\\"preserve\\">run {k} of paragraph {i} </w:t></w:r>\' for '
+                             'k in range(6))}</w:p>"\n'
+                             '        for i in range(paragraphs)\n'
+                             '    )\n'
+                             '    at = xml.index("<w:sectPr")\n'
+                             '    parts["word/document.xml"] = (xml[:at] + body + '
+                             'xml[at:]).encode()\n'
+                             '    out = io.BytesIO()\n'
+                             '    with zipfile.ZipFile(out, "w") as archive:\n'
+                             '        for name, data in parts.items():\n'
+                             '            archive.writestr(name, data)\n'
+                             '    return rdocx.Document.from_bytes(out.getvalue())\n'
+                             '\n'
+                             '\n'
+                             'def per_call(op, n=3):\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(n):\n'
+                             '        op()\n'
+                             '    return (time.perf_counter() - start) / n * 1000\n'
+                             '\n'
+                             '\n'
+                             'def costs(doc):\n'
+                             '    p = doc.paragraphs[20]\n'
+                             '    return {\n'
+                             '        "Paragraph.xml": per_call(lambda: p.xml),\n'
+                             '        "insert_paragraph": per_call(lambda: '
+                             'doc.insert_paragraph(10, "x")),\n'
+                             '        "remove_content": per_call(lambda: doc.remove_content(10)),\n'
+                             '    }\n'
+                             '\n'
+                             '\n'
+                             'print("rdocx", importlib.metadata.version("rdocx"))\n'
+                             'small, large = build(100), build(1000)\n'
+                             'sizes = '
+                             '[len(zipfile.ZipFile(io.BytesIO(d.to_bytes())).read("word/document.xml")) '
+                             'for d in (small, large)]\n'
+                             'print(f"document.xml: {sizes[0]} and {sizes[1]} bytes (100 and 1000 '
+                             'paragraphs of 6 runs)")\n'
+                             'a, b = costs(small), costs(large)\n'
+                             'failed = False\n'
+                             'for name in a:\n'
+                             '    bad = b[name] > RATIO * max(a[name], 1.0)\n'
+                             '    failed |= bad\n'
+                             '    print(f"{\'FAIL\' if bad else \'PASS\'} {name}: {a[name]:.1f} ms '
+                             'with 100 paragraphs, {b[name]:.1f} ms with 1000")\n'
+                             'sys.exit(1 if failed else 0)\n',
+                   'kind': 'python'}],
+       'unreduced_subject': 'Original407verbose sixrun RPr at100/1000paragraphs, actualcold '
+                            'insert/remove plus originalcurrent-context histories; '
+                            'catalogue79flat/5linear remain separate, not replaced by simpler1run '
+                            'test.',
+       'original_gate': 'Original primary3calls at100/1000: large<=3*max(small,1ms), eachcost '
+                        'averages3calls, not a minimum. Retainsecondary407singlecall7 median '
+                        'protocol and same<=3*max(small,1ms) rule independently. Catalogue76+3 '
+                        'flat<=1.5small+5ms and5linear<=5small+5ms are separate scopes.',
+       'custody': 'Use actual record_primary407/record_secondary407 history/source, all samples; '
+                  'no new decidingrun now.',
+       'existing_tracked_carriers': ['crates/rdocx-py/tests/test_core.py:15846 '
+                                     'test_fx268_original407_insert_prepares_one_complete_splice_packet',
+                                     'crates/rdocx/src/document.rs:85496 '
+                                     'issue407_direct_body_reads_and_plain_edits_do_not_grow_with_the_body',
+                                     'crates/rdocx/src/document.rs:84853 '
+                                     'staging_reads_only_the_main_part_blocks_an_edit_changes'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue407',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 437: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/static-review4-facts-1/ISSUE437_BODY.md',
+                   'sha256': 'e71a0db893a2d9c4c1c0625630420736ed82775d947cbde5dd45eba3517ff7f4',
+                   'source': 'Found while comparing rdocx and rpptx with other Office libraries on '
+                             'synthetic tasks, all on main 24af95d3 (v0.16.4, rpptx 0.14.4), Linux '
+                             'x86_64. Each case has a script that prints PASS or FAIL.\n'
+                             '\n'
+                             'The output is right in every case. Only the time grows. The checks '
+                             'are on growth (the ratio of two timings on the same machine), not on '
+                             'absolute times, with generous limits.\n'
+                             '\n'
+                             '| Case | What happens | Expected |\n'
+                             '|---|---|---|\n'
+                             '| 1 | `run.text = ...`, `try_replace_text`, `add_row`, `clone_row` '
+                             'and a cell paragraph setter cost 12 to 54 times more when '
+                             '`styles.xml` grows from 6 KB to 419 KB of unused styles | The cost '
+                             'of an edit does not depend on the size of the styles part (at most '
+                             'x3) |\n'
+                             "| 2 | A setter on a table cell's paragraph or run (`alignment`, "
+                             '`style`, `runs[0].font.size`) costs 12 to 17 times more in row 40 '
+                             'than in row 1, and 6 to 8 times more with 2000 body paragraphs after '
+                             'the table. The same setter on a body paragraph costs nothing '
+                             "measurable | The cost does not depend on the cell's place or on the "
+                             'body (at most x3) |\n'
+                             '| 3 | Filling a table one cell at a time costs time in the square of '
+                             'its cells: the time per call is 4.3 times higher at 120 cells than '
+                             'at 30 | A flat time per call (at most x2), so a time linear in the '
+                             'cells |\n'
+                             '\n'
+                             'Taken together this makes building a long document by filling tables '
+                             'slow. A synthetic 198-page report with tables in every chapter takes '
+                             'about 209 s with rdocx, against under 2 s with other Office '
+                             'libraries. By cProfile, 170 s of a 214 s run go to table cells, '
+                             "already with each chapter built in its own document and each table's "
+                             'cell styles written by one `replace_xml`.\n'
+                             '\n'
+                             '## 1. An edit costs time in proportion to styles.xml\n'
+                             '\n'
+                             "With rdocx's own 6 KB `styles.xml`, `run.text = ...`, "
+                             '`try_replace_text`, `table.add_row()` and `table.clone_row()` take '
+                             '0.5 to 4 ms a call. With 2000 unused paragraph styles added to the '
+                             'same document (419 KB), they take 26 to 53 ms, the body being the '
+                             "same. A cell paragraph's `alignment` goes from 3 ms to 116 ms. "
+                             '`add_paragraph` is not affected. Real templates reach that size: a '
+                             'template that defines every built-in style has a styles part of '
+                             'several hundred KB.\n'
+                             '\n'
+                             'From reading the binding, each of these edits clones the whole '
+                             'document (`Document::clone_for_staging`) and publishes the candidate '
+                             'through `prepare_word_revision`, which enumerates every story owner '
+                             'of the candidate (`word_owner_locations`, `story_owner_snapshots`). '
+                             '`Run.text` also calls `Document::saves_as` first, which saves both '
+                             'packages to compare them. One of these steps reads or rewrites the '
+                             'styles part on every call. We did not pin down which one.\n'
+                             '\n'
+                             'Acceptance criterion: each edit costs at most 3 times more with the '
+                             '419 KB styles part than with the 6 KB one.\n'
+                             '\n'
+                             '```python\n'
+                             '"""Case 1: an edit costs time in proportion to styles.xml. The same '
+                             'one-table document is opened with its own\n'
+                             'styles part (6 KB) and with 2000 unused paragraph styles added (419 '
+                             'KB). Each edit should cost about the same in\n'
+                             'both. Builds its own input with rdocx and zipfile."""\n'
+                             'import io, sys, time, zipfile\n'
+                             'import rdocx\n'
+                             '\n'
+                             'LIMIT = 3.0  # allowed ratio between the large and the small styles '
+                             'part\n'
+                             '\n'
+                             '\n'
+                             'def ms(fn, n):\n'
+                             '    t0 = time.perf_counter()\n'
+                             '    for i in range(n):\n'
+                             '        fn(i)\n'
+                             '    return 1000 * (time.perf_counter() - t0) / n\n'
+                             '\n'
+                             '\n'
+                             'def with_styles(data, n):\n'
+                             '    zin, out = zipfile.ZipFile(io.BytesIO(data)), io.BytesIO()\n'
+                             '    extra = "".join(\n'
+                             '        f\'<w:style w:type="paragraph" w:customStyle="1" '
+                             'w:styleId="Extra{i}"><w:name w:val="Extra {i}"/>\'\n'
+                             '        f\'<w:basedOn w:val="Normal"/><w:pPr><w:spacing '
+                             'w:after="{i}"/></w:pPr>\'\n'
+                             '        f\'<w:rPr><w:sz w:val="{20 + i % 10}"/></w:rPr></w:style>\' '
+                             'for i in range(n)).encode()\n'
+                             '    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:\n'
+                             '        for item in zin.infolist():\n'
+                             '            x = zin.read(item.filename)\n'
+                             '            if item.filename == "word/styles.xml":\n'
+                             '                x = x.replace(b"</w:styles>", extra + '
+                             'b"</w:styles>")\n'
+                             '            z.writestr(item, x)\n'
+                             '    return out.getvalue()\n'
+                             '\n'
+                             '\n'
+                             'def document(styles):\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_paragraph("Intro text")\n'
+                             '    table = doc.add_table(3, 6)\n'
+                             '    for r in range(3):\n'
+                             '        for c in range(6):\n'
+                             '            table.cell(r, c).text = f"r{r}c{c}"\n'
+                             '    return rdocx.Document.from_bytes(with_styles(doc.to_bytes(), '
+                             'styles))\n'
+                             '\n'
+                             '\n'
+                             'OPS = {\n'
+                             '    "run.text = ...": lambda d, i: setattr(d.paragraphs[0].runs[0], '
+                             '"text", f"Intro {i}"),\n'
+                             '    "try_replace_text": lambda d, i: d.try_replace_text(f"r0c{i % '
+                             '3}", f"r0c{i % 3}"),\n'
+                             '    "table.add_row()": lambda d, i: d.tables[0].add_row(),\n'
+                             '    "table.clone_row(1)": lambda d, i: d.tables[0].clone_row(1),\n'
+                             '    "cell paragraph alignment": lambda d, i: '
+                             'setattr(d.tables[0].cell(0, 5).paragraphs[0], "alignment", i % 2),\n'
+                             '}\n'
+                             'sizes = '
+                             '[len(zipfile.ZipFile(io.BytesIO(document(n).to_bytes())).read("word/styles.xml")) '
+                             'for n in (0, 2000)]\n'
+                             'print(f"styles.xml: {sizes[0]} bytes, then {sizes[1]} bytes")\n'
+                             'failed = False\n'
+                             'for name, op in OPS.items():\n'
+                             '    small, large = (ms(lambda i: op(d, i), 10) for d in '
+                             '(document(0), document(2000)))\n'
+                             '    ratio = large / small\n'
+                             '    if ratio <= LIMIT:\n'
+                             '        print(f"PASS {name}: {small:.1f} ms, then {large:.1f} ms a '
+                             'call (x{ratio:.1f})")\n'
+                             '    else:\n'
+                             '        failed = True\n'
+                             '        print(f"FAIL {name} grows with styles.xml: got {small:.1f} '
+                             'ms, then {large:.1f} ms a call "\n'
+                             '              f"(x{ratio:.1f}), expected at most x{LIMIT:.0f}")\n'
+                             'sys.exit(1 if failed else 0)\n'
+                             '```\n'
+                             '\n'
+                             'Output on 24af95d3:\n'
+                             '\n'
+                             '```\n'
+                             'styles.xml: 6466 bytes, then 419136 bytes\n'
+                             'FAIL run.text = ... grows with styles.xml: got 1.5 ms, then 52.6 ms '
+                             'a call (x36.0), expected at most x3\n'
+                             'FAIL try_replace_text grows with styles.xml: got 0.5 ms, then 26.6 '
+                             'ms a call (x53.7), expected at most x3\n'
+                             'FAIL table.add_row() grows with styles.xml: got 2.9 ms, then 44.3 ms '
+                             'a call (x15.1), expected at most x3\n'
+                             'FAIL table.clone_row(1) grows with styles.xml: got 3.7 ms, then 46.9 '
+                             'ms a call (x12.6), expected at most x3\n'
+                             'FAIL cell paragraph alignment grows with styles.xml: got 2.9 ms, '
+                             'then 115.8 ms a call (x39.5), expected at most x3\n'
+                             'exit=1\n'
+                             '```\n'
+                             '\n'
+                             "## 2. A setter through a table cell grows with the cell's place and "
+                             'with the body\n'
+                             '\n'
+                             'In a 40 x 6 table, setting `alignment` or `style` on the paragraph '
+                             'of cell (0, 5) takes 11 ms, and on cell (39, 5) 129 ms. '
+                             '`runs[0].font.size` goes from 15 ms to 250 ms. With 2000 body '
+                             'paragraphs after the table, the same `alignment` on cell (0, 5) '
+                             'takes 87 ms. These times are from a quiet run. The output below was '
+                             'measured under heavier load, so its times are about twice as high '
+                             'and the body ratio reads x5.7. The same setter on a body paragraph '
+                             'takes under 0.01 ms. `cell.text` and `cell.vertical_alignment` do '
+                             "not grow with the cell's place but grow with the body.\n"
+                             '\n'
+                             'From reading the code, the cause looks like this. A body paragraph '
+                             'resolves to `ParagraphLocation::Body` and is edited in place through '
+                             '`paragraph_mut`. A cell paragraph resolves to '
+                             '`ParagraphLocation::Cell`, and `ParagraphLocation::edit` calls '
+                             '`Document::cell_paragraph_story_location` on every call. That '
+                             'function clones the document, serializes the whole body with '
+                             '`to_xml`, then walks every table-cell owner of the body in order '
+                             'until it finds the selected cell. For each owner it walks, '
+                             '`modeled_main_cell_route` scans the story owners of the whole body '
+                             "twice more. So one call costs about (cell's place) x (body size). "
+                             '`edit_story_paragraph` then parses the paragraph from its snapshot '
+                             'and writes it back with `replace_story_content`, which clones and '
+                             'flushes the document and reopens the staged package.\n'
+                             '\n'
+                             'Acceptance criterion: each setter costs at most 3 times more on cell '
+                             '(39, 5) than on cell (0, 5), and at most 3 times more with 2000 body '
+                             'paragraphs than without.\n'
+                             '\n'
+                             '```python\n'
+                             '"""Case 2: a setter reached through a table cell\'s paragraph or run '
+                             "costs time in proportion to the cell's place\n"
+                             'in the table and to the body around the table. The same setter on a '
+                             'body paragraph is constant. Builds its own\n'
+                             'input with rdocx: a 40 x 6 table, then 2000 body paragraphs after '
+                             'it."""\n'
+                             'import sys, time\n'
+                             'import rdocx\n'
+                             'from rdocx.shared import Pt\n'
+                             '\n'
+                             'LIMIT = 3.0  # allowed ratio between the two sides of each check\n'
+                             '\n'
+                             '\n'
+                             'def ms(fn, n=3):\n'
+                             '    t0 = time.perf_counter()\n'
+                             '    for i in range(n):\n'
+                             '        fn(i)\n'
+                             '    return 1000 * (time.perf_counter() - t0) / n\n'
+                             '\n'
+                             '\n'
+                             'def document(body):\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_paragraph("Intro text")\n'
+                             '    table = doc.add_table(40, 6)\n'
+                             '    for r in range(40):\n'
+                             '        for c in range(6):\n'
+                             '            table.cell(r, c).text = f"r{r}c{c}"\n'
+                             '    for i in range(body):\n'
+                             '        doc.add_paragraph(f"Body paragraph {i} with a few words.")\n'
+                             '    doc.add_style("TT", based_on="Normal", font_size=Pt(9))\n'
+                             '    return doc\n'
+                             '\n'
+                             '\n'
+                             'SETTERS = {\n'
+                             '    "paragraph.alignment": lambda p, i: setattr(p, "alignment", i % '
+                             '2),\n'
+                             '    "paragraph.style": lambda p, i: setattr(p, "style", "TT" if i % '
+                             '2 else "Normal"),\n'
+                             '    "runs[0].font.size": lambda p, i: setattr(p.runs[0].font, '
+                             '"size", Pt(9 + i % 2)),\n'
+                             '}\n'
+                             'failed = False\n'
+                             '\n'
+                             '\n'
+                             'def check(what, small, large):\n'
+                             '    global failed\n'
+                             '    ratio = large / small\n'
+                             '    if ratio <= LIMIT:\n'
+                             '        print(f"PASS {what}: {small:.1f} ms, then {large:.1f} ms '
+                             '(x{ratio:.1f})")\n'
+                             '    else:\n'
+                             '        failed = True\n'
+                             '        print(f"FAIL {what}: got {small:.1f} ms, then {large:.1f} ms '
+                             '(x{ratio:.1f}), expected at most x{LIMIT:.0f}")\n'
+                             '\n'
+                             '\n'
+                             'doc = document(0)\n'
+                             'body = ms(lambda i: setattr(doc.paragraphs[0], "alignment", i % 2), '
+                             '20)\n'
+                             'print(f"body paragraph alignment: {body:.2f} ms a call")\n'
+                             'for name, setter in SETTERS.items():\n'
+                             '    first = ms(lambda i: setter(doc.tables[0].cell(0, '
+                             '5).paragraphs[0], i))\n'
+                             '    last = ms(lambda i: setter(doc.tables[0].cell(39, '
+                             '5).paragraphs[0], i))\n'
+                             '    check(f"{name} in cell (39, 5) against cell (0, 5)", first, '
+                             'last)\n'
+                             '# One untimed call on each document first, so both sides time warm '
+                             'calls.\n'
+                             'ms(lambda i: setattr(doc.tables[0].cell(0, 5).paragraphs[0], '
+                             '"alignment", i % 2), 1)\n'
+                             'alone = ms(lambda i: setattr(doc.tables[0].cell(0, 5).paragraphs[0], '
+                             '"alignment", i % 2))\n'
+                             'big = document(2000)\n'
+                             'ms(lambda i: setattr(big.tables[0].cell(0, 5).paragraphs[0], '
+                             '"alignment", i % 2), 1)\n'
+                             'around = ms(lambda i: setattr(big.tables[0].cell(0, '
+                             '5).paragraphs[0], "alignment", i % 2))\n'
+                             'check("paragraph.alignment in cell (0, 5) with 2000 body paragraphs '
+                             'against none", alone, around)\n'
+                             'sys.exit(1 if failed else 0)\n'
+                             '```\n'
+                             '\n'
+                             'Output on 24af95d3:\n'
+                             '\n'
+                             '```\n'
+                             'body paragraph alignment: 0.00 ms a call\n'
+                             'FAIL paragraph.alignment in cell (39, 5) against cell (0, 5): got '
+                             '20.4 ms, then 213.8 ms (x10.5), expected at most x3\n'
+                             'FAIL paragraph.style in cell (39, 5) against cell (0, 5): got 20.0 '
+                             'ms, then 213.5 ms (x10.7), expected at most x3\n'
+                             'FAIL runs[0].font.size in cell (39, 5) against cell (0, 5): got 26.4 '
+                             'ms, then 416.8 ms (x15.8), expected at most x3\n'
+                             'FAIL paragraph.alignment in cell (0, 5) with 2000 body paragraphs '
+                             'against none: got 17.0 ms, then 97.1 ms (x5.7), expected at most x3\n'
+                             'exit=1\n'
+                             '```\n'
+                             '\n'
+                             '## 3. Filling a table is quadratic in its cells\n'
+                             '\n'
+                             "Because the cost of a cell setter grows with the cell's place (case "
+                             '2), filling a fresh table cell by cell costs time in the square of '
+                             'its cells. Setting a paragraph style on every cell paragraph takes '
+                             '3.5 ms a call for a 30-cell table and 15.4 ms a call for a 120-cell '
+                             'table: 0.11 s against 1.85 s for the whole table. With body text '
+                             'around the tables, as in a real report, the constant grows too (case '
+                             '2).\n'
+                             '\n'
+                             'Acceptance criterion: the time per call for the 120-cell table is at '
+                             'most 2 times the time per call for the 30-cell table.\n'
+                             '\n'
+                             '```python\n'
+                             '"""Case 3: filling a table cell by cell costs time in the square of '
+                             'its cells. A paragraph style is set on every\n'
+                             'cell paragraph of a fresh table, one call per cell. The time per '
+                             "call should not depend on the table's size.\n"
+                             'Builds its own input with rdocx."""\n'
+                             'import sys, time\n'
+                             'import rdocx\n'
+                             'from rdocx.shared import Pt\n'
+                             '\n'
+                             'LIMIT = 2.0  # allowed ratio of the time per call between the '
+                             '120-cell and the 30-cell table\n'
+                             '\n'
+                             '\n'
+                             'def per_call(rows):\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_paragraph("Intro text")\n'
+                             '    doc.add_table(rows, 6)\n'
+                             '    doc.add_style("TT", based_on="Normal", font_size=Pt(9))\n'
+                             '    cells = [(r, c) for r in range(rows) for c in range(6)]\n'
+                             '    t0 = time.perf_counter()\n'
+                             '    for r, c in cells:\n'
+                             '        doc.tables[0].cell(r, c).paragraphs[0].style = "TT"\n'
+                             '    seconds = time.perf_counter() - t0\n'
+                             '    print(f"{len(cells):3} cells: {1000 * seconds / len(cells):5.1f} '
+                             'ms per call, {seconds:5.2f} s for the table")\n'
+                             '    return seconds / len(cells)\n'
+                             '\n'
+                             '\n'
+                             'small, large = per_call(5), per_call(20)\n'
+                             'ratio = large / small\n'
+                             'if ratio <= LIMIT:\n'
+                             '    print(f"PASS time per call is flat: x{ratio:.1f} from 30 to 120 '
+                             'cells")\n'
+                             '    sys.exit(0)\n'
+                             'print(f"FAIL time per call grows with the table: got x{ratio:.1f} '
+                             'from 30 to 120 cells, expected at most x{LIMIT:.0f}")\n'
+                             'sys.exit(1)\n'
+                             '```\n'
+                             '\n'
+                             'Output on 24af95d3:\n'
+                             '\n'
+                             '```\n'
+                             ' 30 cells:   3.5 ms per call,  0.11 s for the table\n'
+                             '120 cells:  15.4 ms per call,  1.85 s for the table\n'
+                             'FAIL time per call grows with the table: got x4.3 from 30 to 120 '
+                             'cells, expected at most x2\n'
+                             'exit=1\n'
+                             '```\n'
+                             '\n',
+                   'kind': 'original issue source fences'}],
+       'unreduced_subject': 'All3original code fences: styles0/2000unusedstyles '
+                            'actual6466/419136byteparts5ops10calls;40x6first/lastcells3coldcalls;2000paragraph '
+                            'surroundingbody exactly1warmup/3calls;30/120cellfill complete loop.',
+       'original_gate': 'ExactLinuxreleasePy3.12 ratios<=3 styles/body/firstlast, fillpercall<=2; '
+                        'no debugsubstitute. All fences retain factory and clock.',
+       'custody': 'Pin body and each complete Python fence below. Existing Native/Python '
+                  'smallstate controls not unreduced timingproof.',
+       'existing_tracked_carriers': ['crates/rdocx-py/tests/test_core.py:16687 '
+                                     'test_issue437_cell_edits_keep_handles_values_and_avoid_staging',
+                                     'crates/rdocx-py/tests/test_core.py:16748 '
+                                     'test_issue437_control_owned_table_keeps_held_physical_paragraphs',
+                                     'crates/rdocx/src/document.rs:57018 '
+                                     'issue437_styles_open_proof_and_unchanged_flush',
+                                     'crates/rdocx/src/document.rs:56381 '
+                                     'issue437_direct_cell_edit_publishes_once_and_roundtrips'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue437',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 445: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/static-review4-facts-1/ISSUE445_BODY.md',
+                   'sha256': '60e20b2e1ca33a3ff0829d10dea13e973d61278f6c6f769a90503c28e32750c1',
+                   'source': 'Follows #437 and #443. Two Python costs that a benchmark of long '
+                             'generated reports still finds after #443, which made the cell '
+                             'paragraph setters flat but not the cell setters below. Measured on '
+                             '`main` 24af95d3 (v0.16.4) and on hadim/rdocx '
+                             '`integration/open-prs-2026-10-31` b3be9b6d (v0.16.4 plus #427, #428, '
+                             '#438 to #444), release wheels and CLI, Linux x86_64: the same '
+                             'numbers on both.\n'
+                             '\n'
+                             '## Case 1: `Cell.text`, `Cell.vertical_alignment` and `Cell.shading` '
+                             'cost grows with the body\n'
+                             '\n'
+                             'Each call costs 4 to 5 ms in an empty document and grows with the '
+                             'paragraphs of the body, so filling the tables of a long document is '
+                             'quadratic. A 52-page report with 18 tables (about 1,000 cells, each '
+                             'given a text, an alignment and sometimes a fill) takes about 34 s to '
+                             'build, 27 s of it in these setters, against 0.3 s with docx-js for '
+                             'the same content.\n'
+                             '\n'
+                             '```python\n'
+                             '"""Case 1: Cell.text, Cell.vertical_alignment and Cell.shading cost '
+                             'grows with the body.\n'
+                             '\n'
+                             'Builds its own input: a body of N paragraphs, then one 20 x 5 table '
+                             'whose 100 cells are set.\n'
+                             'PASS when each setter costs under 1 ms per call at 2000 paragraphs '
+                             'and at most 1.5 times its empty-body cost\n'
+                             '(plus 0.05 ms, as timings that small are noise).\n'
+                             '"""\n'
+                             'import platform\n'
+                             'from importlib.metadata import version\n'
+                             'import sys\n'
+                             'import time\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             'print(f"rdocx {version(\'rdocx\')}, Python '
+                             '{platform.python_version()}, {platform.system()} '
+                             '{platform.machine()}")\n'
+                             'SETTERS = {\n'
+                             '    "Cell.text": lambda cell: setattr(cell, "text", "12.50"),\n'
+                             '    "Cell.vertical_alignment": lambda cell: setattr(\n'
+                             '        cell, "vertical_alignment", '
+                             'rdocx.WD_CELL_VERTICAL_ALIGNMENT.CENTER\n'
+                             '    ),\n'
+                             '    "Cell.shading": lambda cell: setattr(cell, "shading", '
+                             '"D9E2F3"),\n'
+                             '}\n'
+                             'costs = {name: {} for name in SETTERS}\n'
+                             'for body in (0, 500, 2000):\n'
+                             '    doc = rdocx.Document()\n'
+                             '    for index in range(body):\n'
+                             '        doc.add_paragraph(f"Body paragraph {index} with some text in '
+                             'it to look like a report.")\n'
+                             '    table = doc.add_table(20, 5)\n'
+                             '    cells = [table.cell(row, column) for row in range(20) for column '
+                             'in range(5)]\n'
+                             '    for name, setter in SETTERS.items():\n'
+                             '        started = time.perf_counter()\n'
+                             '        for cell in cells:\n'
+                             '            setter(cell)\n'
+                             '        costs[name][body] = 1000 * (time.perf_counter() - started) / '
+                             'len(cells)\n'
+                             'failed = False\n'
+                             'for name, cost in costs.items():\n'
+                             '    ok = cost[2000] < 1.0 and cost[2000] <= 1.5 * cost[0] + 0.05\n'
+                             '    failed |= not ok\n'
+                             '    print(f"{\'PASS\' if ok else \'FAIL\'} {name}: "\n'
+                             '          + ", ".join(f"{cost[body]:.2f} ms at {body}" for body in '
+                             'cost)\n'
+                             '          + f" paragraphs (x{cost[2000] / cost[0]:.1f})")\n'
+                             'sys.exit(1 if failed else 0)\n'
+                             '```\n'
+                             '\n'
+                             'Output on b3be9b6d (24af95d3 within 15 %):\n'
+                             '\n'
+                             '```\n'
+                             'rdocx 0.16.4, Python 3.15.0, Linux x86_64\n'
+                             'FAIL Cell.text: 4.79 ms at 0, 11.83 ms at 500, 43.17 ms at 2000 '
+                             'paragraphs (x9.0)\n'
+                             'FAIL Cell.vertical_alignment: 4.15 ms at 0, 5.50 ms at 500, 13.23 ms '
+                             'at 2000 paragraphs (x3.2)\n'
+                             'FAIL Cell.shading: 4.80 ms at 0, 6.16 ms at 500, 14.10 ms at 2000 '
+                             'paragraphs (x2.9)\n'
+                             '```\n'
+                             '\n'
+                             'Acceptance: the three lines print PASS.\n'
+                             '\n'
+                             'Where the time goes:\n'
+                             '\n'
+                             '- `vertical_alignment` and `shading` (and `width`, `set_border`, '
+                             '`set_margins`) go through `PyCell::edit`, which clones the whole '
+                             'document, edits the clone and calls `adopt_property_edit`, which '
+                             'assembles the pieces again and rebuilds every owner location. A '
+                             'paragraph property setter edits the paragraph in place since #443.\n'
+                             '- `Cell.text` on a body table calls `Document::try_set_cell_text`, '
+                             'which clones the document a second time, runs '
+                             '`reconcile_comment_removal` (two `flush_to_package`) and '
+                             '`prepare_and_reopen_staged`, before the `CellText` publication. The '
+                             'cell route for that publication comes from `TableLocation::native`, '
+                             'not from the prepared index.\n'
+                             '- Found while measuring: `Paragraph.text` on a cell paragraph takes '
+                             'its `ParagraphText` route from `ParagraphLocation::native`, the '
+                             'checked physical walk, so it costs 160 ms per call at 2000 '
+                             'paragraphs (10 ms for a body paragraph).\n'
+                             '\n'
+                             '## Case 2: `Document.open` + `try_replace_text` + `save` in Python '
+                             'cost about twice `rdocx replace`\n'
+                             '\n'
+                             'Agents use the binding for counted replacements, so this is the cost '
+                             'they pay. On synthetic reports with tables, footnotes, comments and '
+                             'tracked changes the gap is 3 to 4 times: `Document.open` + '
+                             '`try_replace_text` take 0.8 + 1.6 s for 111 replacements in a '
+                             '52-page report (the CLI 0.67 s in all), and 3.6 + 7.8 s for 352 '
+                             'replacements in a 198-page report (the CLI 2.8 s).\n'
+                             '\n'
+                             '```python\n'
+                             '"""Case 2: Document.open + try_replace_text + save in Python costs '
+                             'about twice `rdocx replace`.\n'
+                             '\n'
+                             'Builds its own input: 4000 paragraphs of three runs each, "water" in '
+                             'every fourth one.\n'
+                             'Run with RDOCX_CLI set to the rdocx CLI of the same build.\n'
+                             'PASS when the Python total (open, replace, save) is at most 1.2 '
+                             "times the CLI's time, process start included.\n"
+                             '"""\n'
+                             'import os\n'
+                             'import platform\n'
+                             'from importlib.metadata import version\n'
+                             'import subprocess\n'
+                             'import sys\n'
+                             'import tempfile\n'
+                             'import time\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             'print(f"rdocx {version(\'rdocx\')}, Python '
+                             '{platform.python_version()}, {platform.system()} '
+                             '{platform.machine()}")\n'
+                             'cli = os.environ.get("RDOCX_CLI", "rdocx")\n'
+                             'with tempfile.TemporaryDirectory() as folder:\n'
+                             '    doc = rdocx.Document()\n'
+                             '    for index in range(4000):\n'
+                             '        paragraph = doc.add_paragraph()\n'
+                             '        paragraph.add_run(f"Section {index}: ").font.bold = True\n'
+                             '        paragraph.add_run("the plant treats " + ("water" if index % '
+                             '4 == 0 else "air") + " for the town, ")\n'
+                             '        paragraph.add_run("as the report explains.").font.italic = '
+                             'True\n'
+                             '    source = os.path.join(folder, "in.docx")\n'
+                             '    doc.save(source)\n'
+                             '    python, command = [], []\n'
+                             '    for trial in range(3):\n'
+                             '        t0 = time.perf_counter()\n'
+                             '        doc = rdocx.Document.open(source)\n'
+                             '        t1 = time.perf_counter()\n'
+                             '        count = doc.try_replace_text("water", "WATER")\n'
+                             '        t2 = time.perf_counter()\n'
+                             '        doc.save(os.path.join(folder, f"py{trial}.docx"))\n'
+                             '        t3 = time.perf_counter()\n'
+                             '        python.append((t3 - t0, t1 - t0, t2 - t1, t3 - t2))\n'
+                             '        started = time.perf_counter()\n'
+                             '        subprocess.run([cli, "replace", source, "-p", "water", "-v", '
+                             '"WATER",\n'
+                             '                        "-o", os.path.join(folder, '
+                             'f"cli{trial}.docx")], check=True, capture_output=True)\n'
+                             '        command.append(time.perf_counter() - started)\n'
+                             'total, opened, replaced, saved = min(python)\n'
+                             'best_cli = min(command)\n'
+                             'ok = total <= 1.2 * best_cli\n'
+                             'print(f"{\'PASS\' if ok else \'FAIL\'} {count} replaced: Python open '
+                             '{opened:.2f} s + replace {replaced:.2f} s "\n'
+                             '      f"+ save {saved:.2f} s = {total:.2f} s; CLI {best_cli:.2f} s '
+                             '(x{total / best_cli:.1f})")\n'
+                             'sys.exit(0 if ok else 1)\n'
+                             '```\n'
+                             '\n'
+                             'Output on b3be9b6d (the same on 24af95d3):\n'
+                             '\n'
+                             '```\n'
+                             'rdocx 0.16.4, Python 3.15.0, Linux x86_64\n'
+                             'FAIL 1000 replaced: Python open 0.33 s + replace 0.40 s + save 0.10 '
+                             's = 0.83 s; CLI 0.44 s (x1.9)\n'
+                             '```\n'
+                             '\n'
+                             'Acceptance: the line prints PASS.\n'
+                             '\n'
+                             'Where the time goes, timed in Rust on the same file: '
+                             '`Document::open` 0.10 s, `try_replace_text` 0.21 s, `to_bytes` 0.12 '
+                             's, so 0.43 s, what the CLI takes. The binding adds two passes over '
+                             'every owner of the document:\n'
+                             '\n'
+                             '- `PyDocument::from_document` builds the whole owner inventory when '
+                             'the document opens (`WordPieces::assemble`, the owner snapshots read '
+                             'again from the part XML, one revision scope per owner, '
+                             '`WordOwnerIndexes::prepare`): about 0.29 s.\n'
+                             '- `counted_mutation` clones the document and publishes the '
+                             'replacement through `prepare_word_revision(Conservative)`, which '
+                             'builds that inventory again for the candidate: about 0.28 s beyond '
+                             'the replacement itself.\n'
+                             '\n'
+                             'A script that opens, replaces and saves takes no handle, so neither '
+                             'pass serves it. Building the owner inventory lazily, on the first '
+                             'handle a script takes, would let such a script pay what the CLI '
+                             'pays. That is a change to how `PyDocument` keeps its owners, so it '
+                             'is left to you. #443 does not touch it.\n'
+                             '\n'
+                             '## In #443\n'
+                             '\n'
+                             '#443 (`fix/437-edit-cost-cells-styles`) now also carries case 1:\n'
+                             '\n'
+                             '- `PyCell::edit` sets a body table cell property in place, as a body '
+                             'paragraph property setter does (each of its edits validates before '
+                             "it changes `w:tcPr`). Writing the cell's first `w:tcPr`, which a new "
+                             'cell lacks, moves every item of the cell story by one, so the owners '
+                             'of that story move one item and change route bucket '
+                             '(`move_cell_story_items`), and debug builds check them against a '
+                             'rebuilt inventory. A cell of a table in another story keeps the '
+                             'staged candidate and `adopt_property_edit`.\n'
+                             "- `Cell.text` edits the cell's first paragraph in the candidate as "
+                             "the story-table branch already did, without `try_set_cell_text`'s "
+                             'second clone, comment reconciliation and staged reopen '
+                             '(`Paragraph::set_text` keeps every comment, bookmark and permission '
+                             'anchor), and takes its table route from the owner index.\n'
+                             '- `Paragraph.text` takes its route from `paragraph_route`, as `Run` '
+                             'does since #443.\n'
+                             '\n'
+                             'Case 1 on #443 (local release build without LTO, so a little slower '
+                             'than a release wheel):\n'
+                             '\n'
+                             '```\n'
+                             'rdocx 0.16.4, Python 3.13.16, Linux x86_64\n'
+                             'FAIL Cell.text: 3.46 ms at 0, 5.30 ms at 500, 12.75 ms at 2000 '
+                             'paragraphs (x3.7)\n'
+                             'PASS Cell.vertical_alignment: 0.00 ms at 0, 0.01 ms at 500, 0.02 ms '
+                             'at 2000 paragraphs (x13.4)\n'
+                             'PASS Cell.shading: 0.00 ms at 0, 0.00 ms at 500, 0.01 ms at 2000 '
+                             'paragraphs (x22.2)\n'
+                             '```\n'
+                             '\n'
+                             '`Cell.text` now costs what a body `Paragraph.text` costs in the same '
+                             'document (about 10 ms at 2000 paragraphs), but it still grows with '
+                             'the body: what remains is the revision publication every text setter '
+                             'shares (`clone_for_staging`, `WordPieces::assemble`, the owner '
+                             'indexes). Making it local is the same kind of change as case 2, so '
+                             '`Cell.text` keeps its FAIL until then.\n',
+                   'kind': 'original issue source fences'}],
+       'unreduced_subject': 'Case1body0/500/2000 then20x5table, acquire100cells once, '
+                            'text→verticalalignment→shading, sequential1setter/cell/no warmup. '
+                            'Case2exact4000paras boldprefix/normalmiddle/italicend, '
+                            'everyfourthmiddlewater=>1000changes, Pythonopen+replace+save '
+                            'andCLIprocess.',
+       'original_gate': 'Each2000-body cost<1ms and<=1.5empty+0.05ms;3pairedtrials '
+                        'lexicographicminPython(total,open,replace,save), minCLI; total<=1.2CLI. '
+                        'Linuxsameordinaryreleasepair. Paragraph.text separate no invented '
+                        'timelimit.',
+       'custody': 'Exact two fences preserved. Native/local success cannot replace both original '
+                  'Linux workloads.',
+       'existing_tracked_carriers': ['crates/rdocx-py/tests/test_core.py:16778 '
+                                     'test_fx283_cell_text_keeps_cross_cell_comment_parts_and_current_anchors',
+                                     'crates/rdocx-py/tests/test_core.py private_fx283 embedded '
+                                     'regression carriers (see source index)',
+                                     'crates/rdocx-py/src/document.rs dormant/active authority '
+                                     'inline controls'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue445',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 446: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/preparation-3/ISSUE_446_BODY.md',
+                   'sha256': 'c59b37f750d0b5309af6eef6e811641d6755cb24ef1a949f0d98a31e9c76541b',
+                   'source': 'Found while moving rdocx-skills from 0.16.4 plus #427/#428/#438-#444 '
+                             'onto v0.17.0 (eb980e94). Cases 1 and 2 are regressions from 0.16.4. '
+                             'Case 3 is a leftover of #432 case 4. All scripts are synthetic and '
+                             'run on the v0.17.0 macOS arm64 wheel from the release.\n'
+                             '\n'
+                             '### 1. `compare(..., granularity="word")` splits every changed '
+                             'paragraph into one run per character\n'
+                             '\n'
+                             '```python\n'
+                             'import rdocx, time\n'
+                             'o, e = rdocx.Document(), rdocx.Document()\n'
+                             'for i in range(200):\n'
+                             '    o.add_paragraph(f"Paragraph {i}: the bearing at pier {i} moved '
+                             'about twelve millimetres since the last survey.")\n'
+                             '    e.add_paragraph(f"Paragraph {i}: the bearing at pier {i} moved '
+                             'about fifteen millimetres since the last survey.")\n'
+                             'out = rdocx.Document.from_bytes(o.to_bytes())\n'
+                             't = time.perf_counter(); out.compare(e, "R", "2026-11-09T00:00:00Z", '
+                             'granularity="word"); dt = time.perf_counter() - t\n'
+                             'print(f"{dt:.2f} s, document.xml '
+                             '{len(out.part_xml(\'word/document.xml\')) // 1024} KiB, "\n'
+                             '      f"{sum(len(p.runs) for p in out.paragraphs)} runs, '
+                             '{len(out.revisions)} revisions")\n'
+                             '```\n'
+                             '\n'
+                             '| | compare | document.xml | runs |\n'
+                             '|---|---|---|---|\n'
+                             '| 0.16.4 | 0.65 s | 245 KiB | 6,200 |\n'
+                             '| 0.17.0 | 6.85 s | 517 KiB | 17,180 |\n'
+                             '\n'
+                             'The revisions are the same (400). In 0.17.0 every character of a '
+                             'changed paragraph becomes its own `w:r`, and each deleted or '
+                             'inserted letter becomes its own `w:delText` / `w:t` inside the '
+                             'revision\'s run. For "Pay within thirty days." -> "Pay within sixty '
+                             'days.", 0.16.4 writes 8 runs and `<w:delText>thirty</w:delText>`. '
+                             '0.17.0 writes 18 runs and '
+                             '`<w:delText>t</w:delText><w:delText>h</w:delText>...`. Word shows '
+                             'the same redline. But the file doubles, the compare takes ten times '
+                             'as long, and `p.runs` of a changed paragraph gives one run per '
+                             'character. The `run` granularity is unaffected.\n'
+                             '\n'
+                             'Expected: whole words in runs, as 0.16.4 wrote them, with one '
+                             '`w:delText` per deleted stretch.\n'
+                             '\n'
+                             '### 2. Moving a thread moves the root only; removing the old text '
+                             'then drops the replies\n'
+                             '\n'
+                             "Since 0.17.0 a reply has its own range over its parent's text (#434 "
+                             'case 1). `move_comment_to_text`, `move_comment` and `rdocx comment '
+                             "move` still move only the root's range. A reply cannot be moved on "
+                             'its own (`comment 1 is a reply, not a movable root`), and removing '
+                             'the old text silently removes the replies:\n'
+                             '\n'
+                             '```python\n'
+                             'import rdocx\n'
+                             'doc = rdocx.Document()\n'
+                             'doc.add_paragraph("Keep the bearing positions here.")\n'
+                             'doc.add_paragraph("The bearing at pier 2 moved about 12 mm.")\n'
+                             'cid = doc.add_comment_on_text("about 12 mm", author="R", text="Which '
+                             'reference?")\n'
+                             'rid = doc.reply_to(cid, author="A", text="The 2019 survey marks.")\n'
+                             'doc.move_comment_to_text(cid, "bearing positions")\n'
+                             'print([(c.id, c.anchor_text) for c in doc.comments])  # [(0, '
+                             "'bearing positions'), (1, 'about 12 mm')]\n"
+                             'doc.remove_content(doc.find_content_index(doc.paragraphs[1]))\n'
+                             'print([c.id for c in doc.comments])                    # [0]: the '
+                             'reply is gone\n'
+                             '```\n'
+                             '\n'
+                             'On 0.16.4 the reply had no range, so it followed the root and '
+                             'survived the removal. The stubs say "Move an existing root thread". '
+                             "Expected: the replies' ranges and references move with the root, as "
+                             'when the commented text is moved in Word.\n'
+                             '\n'
+                             '### 3. `set_cell_grid_span` refuses an empty cell whose paragraph '
+                             'carries properties; `Cell.merge` accepts it\n'
+                             '\n'
+                             '```python\n'
+                             'import rdocx\n'
+                             'doc = rdocx.Document()\n'
+                             't = doc.add_table(1, 3, style="Table Grid")\n'
+                             't.cell(0, 0).text = "Total"\n'
+                             't.cell(0, 1).paragraphs[0].alignment = '
+                             'rdocx.WD_ALIGN_PARAGRAPH.RIGHT\n'
+                             'doc.tables[0].set_cell_grid_span(0, 0, 2)  # RdocxError: horizontal '
+                             'merge cannot consume a nonempty cell\n'
+                             '```\n'
+                             '\n'
+                             '`doc.tables[0].cell(0, 0).merge(doc.tables[0].cell(0, 1))` consumes '
+                             'the same cell and leaves `["Total"]` (fixed for #432). The grid-span '
+                             'route still counts the properties-only paragraph as content. The '
+                             'same happens in 0.16.4.\n'
+                             '\n'
+                             'rdocx-skills keeps these as strict expected failures, works around '
+                             'case 2 by removing the replies and adding them again under the moved '
+                             'root, and points case 3 at `Cell.merge`.\n',
+                   'kind': 'original issue source fences'},
+                  {'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/preparation-3/issue446-case-1-original.py',
+                   'sha256': '20f8d5417ee5f937af792bcfbc3add61ad9ee371f36dc97cdf414260a5913370',
+                   'source': 'import rdocx, time\n'
+                             'o, e = rdocx.Document(), rdocx.Document()\n'
+                             'for i in range(200):\n'
+                             '    o.add_paragraph(f"Paragraph {i}: the bearing at pier {i} moved '
+                             'about twelve millimetres since the last survey.")\n'
+                             '    e.add_paragraph(f"Paragraph {i}: the bearing at pier {i} moved '
+                             'about fifteen millimetres since the last survey.")\n'
+                             'out = rdocx.Document.from_bytes(o.to_bytes())\n'
+                             't = time.perf_counter(); out.compare(e, "R", "2026-11-09T00:00:00Z", '
+                             'granularity="word"); dt = time.perf_counter() - t\n'
+                             'print(f"{dt:.2f} s, document.xml '
+                             '{len(out.part_xml(\'word/document.xml\')) // 1024} KiB, "\n'
+                             '      f"{sum(len(p.runs) for p in out.paragraphs)} runs, '
+                             '{len(out.revisions)} revisions")\n',
+                   'kind': 'python'},
+                  {'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/preparation-3/record_issue446.py',
+                   'sha256': 'd2289cc49ffed1255957a8452313ab8aa2bbaf838f1b4cb8cfe8541157e20d0e',
+                   'source': '"""Private F284 exact Issue446 row recorder. Source/control review '
+                             'before product use.\n'
+                             'Fixture preparation is a separate untimed child. Each observation '
+                             'repeats the\n'
+                             "reporter's original construction and one timed full public compare. "
+                             'No warmup.\n'
+                             '"""\n'
+                             'import '
+                             'argparse,ast,copy,hashlib,importlib,json,math,sys,time,traceback\n'
+                             'from pathlib import Path\n'
+                             'import xml.etree.ElementTree as ET\n'
+                             'import zipfile,io\n'
+                             'from qualification_common import '
+                             'identity,specification,new_output,atomic,digest\n'
+                             '\n'
+                             'HERE=Path(__file__).resolve().parent\n'
+                             "ROWS={'body200-word':(200,1,'word'),'dense400-run':(400,1,'run'),'dense400-word':(400,1,'word'),'sparse1000-run':(1000,10,'run'),'sparse1000-word':(1000,10,'word')}\n"
+                             "W='{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'\n"
+                             '\n'
+                             'def require(value,message):\n'
+                             '    if not value:raise ValueError(message)\n'
+                             'def derivative(row):\n'
+                             '    n,stride,granularity=ROWS[row]\n'
+                             '    '
+                             "original=ast.parse((HERE/'issue446-case-1-original.py').read_text())\n"
+                             '    require([type(x).__name__ for x in '
+                             "original.body]==['Import','Assign','For','Assign','Assign','Expr','Assign','Expr'],'original "
+                             "reporter script shape differs')\n"
+                             '    tree=copy.deepcopy(original);loop=tree.body[2]\n'
+                             "    require(ast.unparse(loop.iter)=='range(200)' and "
+                             "len(loop.body)==2,'original paragraph factory differs')\n"
+                             '    loop.iter.args[0]=ast.Constant(n)\n'
+                             '    if stride!=1:\n'
+                             '        '
+                             'orig_text=copy.deepcopy(loop.body[0].value.args[0]);edit_text=loop.body[1].value.args[0]\n'
+                             '        '
+                             "loop.body[1].value.args[0]=ast.IfExp(test=ast.Compare(left=ast.BinOp(left=ast.Name(id='i',ctx=ast.Load()),op=ast.Mod(),right=ast.Constant(stride)),ops=[ast.Eq()],comparators=[ast.Constant(0)]),body=edit_text,orelse=orig_text)\n"
+                             '    compare=tree.body[5].value\n'
+                             '    require(ast.unparse(compare)=="out.compare(e, \'R\', '
+                             '\'2026-11-09T00:00:00Z\', granularity=\'word\')",\'original public '
+                             "compare differs')\n"
+                             '    compare.keywords[0].value=ast.Constant(granularity)\n'
+                             '    # Preserve the sole existing to_bytes call and byte-open. '
+                             'Capture its exact\n'
+                             '    # temporary only long enough to hash it, then delete BEFORE '
+                             'startclock.\n'
+                             '    original_bytes_call=tree.body[3].value.args[0]\n'
+                             '    '
+                             "tree.body[3].value.args[0]=ast.NamedExpr(target=ast.Name(id='_f284_original_bytes',ctx=ast.Store()),value=original_bytes_call)\n"
+                             '    # Capture the original endclock operand without adding a clock '
+                             'call.\n'
+                             '    endclock=tree.body[6].value.left\n'
+                             "    require(ast.unparse(endclock)=='time.perf_counter()', 'original "
+                             "endclock differs')\n"
+                             '    '
+                             "tree.body[6].value.left=ast.NamedExpr(target=ast.Name(id='_f284_end',ctx=ast.Store()),value=endclock)\n"
+                             '    tree=ast.fix_missing_locations(tree)\n'
+                             '    return tree\n'
+                             '\n'
+                             'def construct(product,row):\n'
+                             "    tree=derivative(row);scope={'rdocx':product,'time':time}\n"
+                             '    '
+                             "exec(compile(ast.Module(body=tree.body[1:4],type_ignores=[]),str(HERE/'issue446-case-1-original.py'),'exec'),scope)\n"
+                             '    '
+                             "original_hash=hashlib.sha256(scope.pop('_f284_original_bytes')).hexdigest()\n"
+                             '    return tree,scope,original_hash\n'
+                             '\n'
+                             'def observed_clock(scope):\n'
+                             "    start,end,elapsed=scope['t'],scope['_f284_end'],scope['dt']\n"
+                             '    require(all(type(x) in (int,float) and math.isfinite(x) for x in '
+                             '(start,end,elapsed)) and end>=start and elapsed==end-start,\n'
+                             "            'invalid actual clock values: "
+                             "'+repr((start,end,elapsed)))\n"
+                             '    return '
+                             "{'start_seconds':start,'end_seconds':end,'elapsed_seconds':elapsed}\n"
+                             '\n'
+                             'def package_facts(data):\n'
+                             '    with zipfile.ZipFile(io.BytesIO(data)) as z:\n'
+                             '        '
+                             "names=z.namelist();require(len(names)==len(set(names)),'duplicate "
+                             "output package member')\n"
+                             '        members={n:hashlib.sha256(z.read(n)).hexdigest() for n in '
+                             "names};xml=z.read('word/document.xml')\n"
+                             "    root=ET.fromstring(xml);body=root.find(W+'body');require(body is "
+                             "not None,'missing document body')\n"
+                             "    paragraphs=body.findall(W+'p')\n"
+                             '    return '
+                             "{'sha256':hashlib.sha256(data).hexdigest(),'members':members,'document_xml_sha256':hashlib.sha256(xml).hexdigest(),'document_xml_bytes':len(xml),'paragraphs':len(paragraphs),'physical_runs':len(root.findall('.//'+W+'r')),'text_leaves':len(root.findall('.//'+W+'t')),'deleted_text_leaves':len(root.findall('.//'+W+'delText')),'physical_insertions':len(root.findall('.//'+W+'ins')),'physical_deletions':len(root.findall('.//'+W+'del')),'body_paragraph_texts':[''.join(t.text "
+                             "or '' for t in p.iter(W+'t')) for p in paragraphs]}\n"
+                             '\n'
+                             'def '
+                             'destination_completion(count,expected_count,remaining,reopened_remaining,facts,expected_text):\n'
+                             "    text_matches=facts['body_paragraph_texts']==expected_text\n"
+                             '    complete=(type(count) is int and count==expected_count and '
+                             'remaining==0 and reopened_remaining==0\n'
+                             "              and facts['physical_insertions']==0 and "
+                             "facts['physical_deletions']==0 and text_matches)\n"
+                             '    return '
+                             "{'returned_count':count,'expected_count':expected_count,'remaining_public_revisions':remaining,\n"
+                             '            '
+                             "'reopened_remaining_public_revisions':reopened_remaining,'facts':facts,'body_text_matches':text_matches,'complete':complete}\n"
+                             '\n'
+                             'def main():\n'
+                             '    '
+                             "p=argparse.ArgumentParser(description=__doc__);p.add_argument('--context',required=True);p.add_argument('--row',choices=list(ROWS),required=True);p.add_argument('--trial',type=int,choices=range(3));p.add_argument('--fixture');p.add_argument('--prepare-fixture',action='store_true');p.add_argument('--output',required=True);a=p.parse_args()\n"
+                             '    '
+                             "output=new_output(a.output);report={'kind':'F284-issue446-v1','row':a.row,'trial':a.trial,'preparation_only':a.prepare_fixture,'recording_complete':False,'errors':[],'active_phase':'identity','original_script_sha256':digest(HERE/'issue446-case-1-original.py'),'driver_sha256':digest(__file__),'argv':sys.argv}\n"
+                             '    status=1\n'
+                             '    try:\n'
+                             "        require(a.prepare_fixture != (a.fixture is not None),'choose "
+                             "preparation or observation with frozen fixture')\n"
+                             "        require(a.prepare_fixture or a.trial in range(3),'exact "
+                             "observation trial required')\n"
+                             '        '
+                             "spec=specification();before=identity(a.context,spec);report['identity_before']=before\n"
+                             '        if not '
+                             "a.prepare_fixture:require(before['context']['measurement_conditions']=={'compilation_stopped':True,'serial_session':True},'Root "
+                             "fresh quiet host admission required')\n"
+                             "        require('rdocx' not in sys.modules and 'rdocx._rdocx' not in "
+                             "sys.modules,'fresh product process required')\n"
+                             '        '
+                             "report['active_phase']='product_import';product=importlib.import_module('rdocx')\n"
+                             '        '
+                             "require(Path(product.__file__).resolve()==Path(before['context']['expected_word_module']['path']).resolve(),'source "
+                             "fallback/module import differs')\n"
+                             '        '
+                             "require(identity(a.context,spec,loaded=True)==before,'identity "
+                             "changed during import')\n"
+                             '        '
+                             "report['active_phase']='construct_original_factory';tree,scope,original_hash=construct(product,a.row)\n"
+                             '        '
+                             "n,stride,g=ROWS[a.row];changed=list(range(0,n,stride));report.update(paragraphs=n,changed_indices=changed,granularity=g,granularity_argument='explicit "
+                             'original '
+                             "keyword',factory_AST_sha256=hashlib.sha256(ast.dump(tree,include_attributes=False).encode()).hexdigest(),original_package_sha256=original_hash,expected_revisions=2*len(changed),prior_compare_calls=0)\n"
+                             '        if a.prepare_fixture:\n'
+                             '            '
+                             "report['active_phase']='freeze_separate_fixture';original=scope['o'].to_bytes();edited=scope['e'].to_bytes()\n"
+                             '            '
+                             "require(hashlib.sha256(original).hexdigest()==original_hash,'original "
+                             "fixture serialization changed')\n"
+                             '            for label,data in '
+                             "[('original',original),('edited',edited)]:\n"
+                             '                '
+                             "path=output.parent/(output.stem+'-'+label+'.docx');require(not "
+                             "path.exists(),'new frozen fixture path "
+                             "required');path.write_bytes(data);report[label+'_fixture']={'path':str(path),'sha256':hashlib.sha256(data).hexdigest(),'facts':package_facts(data)}\n"
+                             '        else:\n'
+                             '            '
+                             "fixture_path=Path(a.fixture);f=json.loads(fixture_path.read_text());report['frozen_fixture_receipt']={'path':str(fixture_path.resolve()),'sha256':digest(fixture_path)}\n"
+                             "            require(f['preparation_only'] and "
+                             "f['recording_complete'] and f['row']==a.row,'complete matching "
+                             "independent frozen fixture required')\n"
+                             "            require(f['driver_sha256']==report['driver_sha256'] and "
+                             "f['original_script_sha256']==report['original_script_sha256'] and "
+                             "f['identity_before']['installed_extensions']==before['installed_extensions'] "
+                             'and '
+                             "f['identity_before']['declared_source_inputs']==before['declared_source_inputs'], "
+                             "'fixture producer/observer identity differs')\n"
+                             '            '
+                             "require(f['factory_AST_sha256']==report['factory_AST_sha256'] and "
+                             "f['original_fixture']['sha256']==original_hash,'factory or original "
+                             "input differs from frozen fixture')\n"
+                             "            for key in ['original_fixture','edited_fixture']:\n"
+                             '                '
+                             "require(digest(f[key]['path'])==f[key]['sha256'],'frozen input byte "
+                             "drift')\n"
+                             "            report['active_phase']='public_compare'\n"
+                             '            # Exact original startclock/call/endclock AST nodes, '
+                             'unchanged apart\n'
+                             '            # from the explicit approved row granularity keyword '
+                             'above.\n'
+                             '            '
+                             "exec(compile(ast.Module(body=tree.body[4:7],type_ignores=[]),str(HERE/'issue446-case-1-original.py'),'exec'),scope)\n"
+                             '            report.update(observed_clock(scope))\n'
+                             '            '
+                             "report['active_phase']='post_call_inspection';edited=scope['e'].to_bytes()\n"
+                             '            '
+                             "require(hashlib.sha256(edited).hexdigest()==f['edited_fixture']['sha256'],'actual "
+                             "edited input differs from pre-frozen independent fixture')\n"
+                             '            '
+                             "out=scope['out'];data=out.to_bytes();path=output.parent/(output.stem+'-output.docx');require(not "
+                             "path.exists(),'new output package required');path.write_bytes(data)\n"
+                             '            '
+                             "report['output']={'path':str(path),'facts':package_facts(data)}\n"
+                             "            report['public_run_count']=sum(len(par.runs) for par in "
+                             "out.paragraphs);report['public_revision_count']=len(out.revisions)\n"
+                             '            '
+                             "report['revision_count_matches']=report['public_revision_count']==report['expected_revisions']\n"
+                             "            report['destination_checks']={}\n"
+                             '            for method,expected in '
+                             "[('accept_all',f['edited_fixture']['facts']['body_paragraph_texts']),('reject_all',f['original_fixture']['facts']['body_paragraph_texts'])]:\n"
+                             '                '
+                             'destination=product.Document.from_bytes(data);count=getattr(destination,method)();remaining=len(destination.revisions);settled=destination.to_bytes();facts=package_facts(settled);reopened=product.Document.from_bytes(settled);reopened_remaining=len(reopened.revisions)\n'
+                             '                '
+                             "report['destination_checks'][method]=destination_completion(count,report['expected_revisions'],remaining,reopened_remaining,facts,expected)\n"
+                             '            '
+                             "report['semantic_checks_passed']=report['revision_count_matches'] "
+                             "and all(v['complete'] for v in "
+                             "report['destination_checks'].values())\n"
+                             '        '
+                             "require(identity(a.context,spec,loaded=True)==before,'identity/source/artifact "
+                             "changed during observation')\n"
+                             '        '
+                             "report['active_phase']=None;report['recording_complete']=True;status=0 "
+                             "if a.prepare_fixture or report['semantic_checks_passed'] else 1\n"
+                             '    except BaseException as error:\n'
+                             "        if report['active_phase']=='public_compare' and 'scope' in "
+                             "locals() and 't' in scope:\n"
+                             "            report['failed_start_seconds_repr']=repr(scope['t'])\n"
+                             '        '
+                             "report['errors'].append({'type':type(error).__name__,'message':str(error),'phase':report['active_phase'],'traceback':traceback.format_exc()})\n"
+                             "    report['driver_exitstatus']=status;atomic(output,report);return "
+                             'status\n'
+                             '\n'
+                             "if __name__=='__main__':raise SystemExit(main())\n",
+                   'kind': 'python'}],
+       'unreduced_subject': 'Original200-word+4derivatives400dense run/word and1000sparse every10 '
+                            'run/word,3freshprocesses each, full original publiccompare clock. '
+                            'Independentfrozenfactory and bothAccept/Reject '
+                            'semanticdestinations/reopen. OriginalF291/F294 '
+                            'workload/clocknotcollapsed.',
+       'original_gate': 'F291Equal-output andF294original48pre/24M-final ifrepair protocols '
+                        'independent, all decidingtimingsconsolidated. Counts/profiles maynotclaim '
+                        'finalnumericPASS.',
+       'custody': 'ActualF284frozenfactoryAST/15observations retained; no invalidXML/untimedgetter '
+                  'or sample selection inserted.',
+       'existing_tracked_carriers': ['crates/rdocx-py/tests/test_core.py:18209 '
+                                     'test_issue446_word_compare_compact_payload_and_resolution',
+                                     'crates/rdocx-py/tests/test_core.py:18277 '
+                                     'test_issue446_word_text_atom_fallback_keeps_public_resolution',
+                                     'crates/rdocx/src/comparison.rs existing F291/F294 exact '
+                                     'carriers'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue446',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'}}
+
+@pytest.mark.parametrize("issue", [378, 389, 398, 403, 407, 437, 445, 446])
+def test_f295_original_issue_source_custody_is_complete(issue):
+    import ast
+    import hashlib
+    row = _F295_ORIGINAL_ISSUE_CUSTODY[issue]
+    assert row["unreduced_subject"] and row["original_gate"] and row["custody"]
+    assert row["existing_tracked_carriers"] and row["final_numeric_destination"]
+    assert row["source"]
+    for source in row["source"]:
+        assert hashlib.sha256(source["source"].encode()).hexdigest() == source["sha256"]
+        if source["kind"] == "python":
+            ast.parse(source["source"])
+    # No original workload, timer, factory or product operation is executed here.

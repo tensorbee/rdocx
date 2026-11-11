@@ -29,6 +29,278 @@ from scripts import install_pinned_poppler
 from scripts import sprint_workflow as workflow
 
 
+# The finite F295 LOCAL roster. Catalogue timing selectors remain separate.
+F295_LOCAL_NATIVE = {
+    "rdocx": (
+        "document::tests::body_lookup_work_is_linear_at_250_and_1000",
+        "document::tests::staging_reads_only_the_main_part_blocks_an_edit_changes",
+        "document::tests::fx237_table_cell_snapshots_scan_each_source_and_visit_each_cell_once",
+        "document::tests::issue389_local_edits_do_not_scale_with_unrelated_package",
+        "document::tests::issue437_direct_cell_edit_publishes_once_and_roundtrips",
+        "document::tests::issue437_unqualified_cell_candidate_matches_checked_legacy_policy",
+        "document::tests::issue437_styles_copy_on_write_and_same_bytes_replacement",
+        "document::tests::fx211_selected_run_xml_replaces_checked_existing_owner_atomically",
+        "document::tests::f295_f302_body_replacement_counts_real_paragraph_work",
+        "document::tests::f295_whole_model_clone_counts_actual_typed_copies",
+        "document::tests::f295_scalar_cell_preparation_observes_real_work",
+        "document::tests::f295_real_registry_rescan_exceeds_existing_owner_budget",
+        "document::tests::f295_word_part_parser_units_keep_real_failures",
+    ),
+    "rdocx-oxml": (
+        "placeholder::tests::f295_f302_literal_miss_work_after_admission",
+        "placeholder::tests::f295_f302_literal_forward_hit_payloads",
+        "placeholder::tests::f295_f302_literal_fallback_keeps_old_work",
+        "placeholder::tests::f295_f302_real_extra_map_exceeds_zero_map_allowance",
+        "document::tests::f295_whole_writer_callee_units_are_not_site_markers",
+    ),
+    "rpptx": (
+        "issue389_local_edits_do_not_scale_with_unrelated_package",
+        "write_tests::commit_counters_follow_real_work",
+        "write_tests::f295_presentation_clone_counts_real_callee_work",
+        "write_tests::f295_complete_part_parser_units_keep_real_failures",
+    ),
+    "oxml-opc": (
+        "package::tests::f295_package_clone_counts_real_callee_work",
+        "package::tests::f295_package_work_counts_real_read_write_and_preflight_refusal",
+        "package::tests::f295_metadata_parser_units_keep_real_failures",
+    ),
+}
+F295_LOCAL_BINDING = {"rdocx-py": (
+    "document::issue398_read_handles_visit_only_the_selected_owner_after_open",
+    "document::fx237_revision_route_work_is_linear",
+    "document::fx283_first_properties_relocate_held_paragraphs_and_text_retires_descendants",
+    "document::fx283_empty_cell_birth_and_refused_commit_publish_atomically",
+)}
+F295_LOCAL_INSTALLED = (
+    "test_issue403_shape_edits_do_the_same_inventory_work_at_n_and_4n_slides",
+    "test_issue403_package_edits_do_the_same_commit_work_at_n_and_4n_slides",
+)
+
+
+def f295_validate_selected_outcomes(expected, actual):
+    """Accept exact selected execution rows only, with real child and semantic success."""
+    if len(expected) != len(set(expected)) or len(actual) != len(expected):
+        raise ValueError("F295 selected membership is incomplete or duplicated")
+    names = [row["name"] for row in actual]
+    if len(names) != len(set(names)) or set(names) != set(expected):
+        raise ValueError("F295 selected membership differs")
+    for row in actual:
+        if type(row.get("actual_exit")) is not int or row["actual_exit"] != 0 or row.get("skipped") or not row.get("one_pass_summary"):
+            raise ValueError("F295 required member failed or skipped")
+        for key in ("producer_exit", "producer_pid", "child_pid", "artifact_sha256", "source_sha256", "argv", "stdout_sha256", "stderr_sha256"):
+            if key not in row or row[key] is None:
+                raise ValueError("F295 missing actual producer/member custody")
+        if type(row["producer_exit"]) is not int or row["producer_exit"] != 0 or any(type(row[key]) is not int or row[key] <= 0 for key in ("producer_pid", "child_pid")):
+            raise ValueError("F295 invalid successful producer/member identity")
+        for key in ("artifact_sha256", "source_sha256", "stdout_sha256", "stderr_sha256"):
+            if not re.fullmatch(r"[0-9a-f]{64}", row[key]):
+                raise ValueError("F295 invalid digest")
+        if not isinstance(row["argv"], list) or not row["argv"]:
+            raise ValueError("F295 missing actual argv")
+
+
+def f295_workspace_outcomes(expected, text, custody):
+    """Join real unfiltered workspace PASS outcomes to the selected Native roster."""
+    outcomes = []
+    for name in expected:
+        matches = re.findall(r"^test " + re.escape(name) + r" \.\.\. (ok|FAILED|ignored[^\n]*)$", text, re.MULTILINE)
+        if len(matches) != 1:
+            raise ValueError("F295 workspace required member absent or duplicated")
+        outcomes.append(dict(custody, name=name, skipped=matches[0].startswith("ignored"), one_pass_summary=matches[0] == "ok"))
+    f295_validate_selected_outcomes(expected, outcomes)
+    return outcomes
+
+
+def f295_cargo_members(lane, workspace_argv=None):
+    """Bind Native workspace outcomes and the separate embedded binding controls."""
+    if lane not in ("native", "native-workspace", "binding"):
+        raise ValueError("unknown F295 LOCAL producer")
+    if "FX237_PROFILE_INPUT" in os.environ:
+        raise ValueError("F295 count producer cannot select the optional clock branch")
+    roster = F295_LOCAL_BINDING if lane == "binding" else F295_LOCAL_NATIVE
+    root = workflow.REPO
+    output = Path(os.environ["RUNNER_TEMP"]) / ("f295-" + lane)
+    output.mkdir()
+    rows = []
+    source_files = subprocess.check_output(["git", "ls-files"], cwd=root, text=True).splitlines()
+    source = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in source_files}
+    source_digest = hashlib.sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()
+    def persist_rows():
+        temporary = output / "RESULTS.next"
+        temporary.write_text(json.dumps(rows, indent=2) + "\n")
+        temporary.replace(output / "RESULTS.json")
+    def child(name, argv):
+        stdout, stderr = output / (name + ".stdout"), output / (name + ".stderr")
+        row = {"name": name, "argv": argv, "stdout": str(stdout), "stderr": str(stderr)}
+        with stdout.open("xb") as out, stderr.open("xb") as err:
+            process = subprocess.Popen(argv, cwd=root, stdout=out, stderr=err, start_new_session=True)
+            row["child_pid"] = process.pid
+            try:
+                process.wait()
+            finally:
+                if process.poll() is None:
+                    import signal
+                    try:
+                        os.killpg(process.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        try:
+                            os.killpg(process.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        process.wait()
+                row["actual_exit"] = process.returncode
+                rows.append(row)
+                # Actual wait/paths survive interruption before all enrichment.
+                persist_rows()
+        # The actual completed child is durable before hashes or postguards.
+        row["stdout_sha256"] = hashlib.sha256(stdout.read_bytes()).hexdigest()
+        row["stderr_sha256"] = hashlib.sha256(stderr.read_bytes()).hexdigest()
+        persist_rows()
+        if row["actual_exit"] != 0:
+            raise RuntimeError("F295 child failed: " + name)
+        if any(hashlib.sha256((root / name).read_bytes()).hexdigest() != digest for name, digest in source.items()):
+            raise RuntimeError("F295 producer source changed")
+        return row
+    argv = ["cargo", "test", "--locked", "--all-features", "--lib", "--no-run", "--message-format=json"]
+    # The binding producer deliberately has extension-module OFF.
+    if lane == "binding":
+        argv.remove("--all-features")
+    for crate in roster:
+        argv += ["-p", crate]
+    if lane == "native-workspace":
+        required = ["cargo", "test", "--workspace", "--all-features", "--exclude", "rdocx-py", "--exclude", "rpptx-py", "--message-format=json", "--", "--color", "never"]
+        if workspace_argv != required:
+            raise ValueError("F295 workspace execution changed or filtered")
+        previous = output.parent / "f295-native"
+        if json.loads((previous / "SOURCE.json").read_text()) != source:
+            raise ValueError("F295 Native collection source changed before workspace")
+        prior = json.loads((previous / "ARTIFACTS.json").read_text())
+        if set(prior) != set(roster) or any(hashlib.sha256(Path(value["f295_retained"]["path"]).read_bytes()).hexdigest() != value["f295_retained"]["sha256"] for value in prior.values()):
+            raise ValueError("F295 prior Native collection artifact changed")
+        argv = required
+    elif workspace_argv is not None:
+        raise ValueError("unexpected F295 workspace arguments")
+    build = child("workspace" if lane == "native-workspace" else "build", argv)
+    artifacts = {}
+    for line in Path(build["stdout"]).read_text().splitlines():
+        if not line.startswith("{"):
+            continue
+        item = json.loads(line)
+        if item.get("reason") != "compiler-artifact" or not item.get("executable") or not item["profile"]["test"]:
+            continue
+        crate = Path(item["manifest_path"]).parent.name
+        if crate in roster and Path(item["target"]["src_path"]).resolve() == root / "crates" / crate / "src/lib.rs":
+            if crate in artifacts or not item["profile"]["debug_assertions"] or "extension-module" in item["features"]:
+                raise ValueError("F295 wrong or duplicate test producer")
+            artifacts[crate] = item
+    if set(artifacts) != set(roster):
+        raise ValueError("F295 producer omitted a required crate")
+    outcomes = []
+    for crate, expected in roster.items():
+        artifact = Path(artifacts[crate]["executable"])
+        retained = output / (crate + "-libtest")
+        retained.write_bytes(artifact.read_bytes())
+        artifact_sha = hashlib.sha256(retained.read_bytes()).hexdigest()
+        artifacts[crate]["f295_retained"] = {"path": str(retained), "sha256": artifact_sha}
+        (output / "ARTIFACTS.json").write_text(json.dumps(artifacts, indent=2) + "\n")
+        listed = child(crate + "-list", [str(artifact), "--list"])
+        names = [line[:-6] for line in Path(listed["stdout"]).read_text().splitlines() if line.endswith(": test")]
+        if any(names.count(name) != 1 for name in expected):
+            raise ValueError("F295 exact test member absent or duplicated")
+        if lane == "native-workspace":
+            custody = dict(build, producer_exit=build["actual_exit"], producer_pid=build["child_pid"], artifact_sha256=artifact_sha, source_sha256=source_digest)
+            outcomes.extend(f295_workspace_outcomes(expected, Path(build["stdout"]).read_text(), custody))
+        if lane == "binding":
+            for index, name in enumerate(expected):
+                row = child(crate + "-case-" + str(index), [str(artifact), name, "--exact", "--nocapture"])
+                text = Path(row["stdout"]).read_text()
+                row = dict(row, name=name, producer_exit=build["actual_exit"], producer_pid=build["child_pid"], artifact_sha256=artifact_sha, source_sha256=source_digest, skipped="ignored" in text and "1 ignored" in text, one_pass_summary="1 passed; 0 failed; 0 ignored" in text)
+                outcomes.append(row)
+                f295_validate_selected_outcomes(expected[:index + 1], outcomes)
+                if hashlib.sha256(artifact.read_bytes()).hexdigest() != artifact_sha:
+                    raise ValueError("F295 executed artifact changed")
+    if lane != "native":
+        f295_validate_selected_outcomes([name for members in roster.values() for name in members], outcomes)
+    (output / "SOURCE.json").write_text(json.dumps(source, indent=2) + "\n")
+    (output / "ARTIFACTS.json").write_text(json.dumps(artifacts, indent=2) + "\n")
+    (output / "OUTCOMES.json").write_text(json.dumps(outcomes, indent=2) + "\n")
+
+
+def f295_installed_members(junit):
+    """Inspect the already executed full-suite JUnit, without another product call."""
+    import xml.etree.ElementTree as ET
+    cases = ET.parse(junit).getroot().iter("testcase")
+    selected = [case for case in cases if case.get("name") in F295_LOCAL_INSTALLED]
+    if sorted(case.get("name") for case in selected) != sorted(F295_LOCAL_INSTALLED):
+        raise ValueError("F295 installed selected member absent or duplicated")
+    if any(case.find(tag) is not None for case in selected for tag in ("skipped", "failure", "error")):
+        raise ValueError("F295 installed selected member did not pass")
+
+
+def f295_validate_final_growth_members(expected, rows):
+    """Require complete raw original membership without classifying a numeric pass."""
+    names = [row["nodeid"] for row in rows]
+    if len(names) != len(set(names)) or set(names) != set(expected):
+        raise ValueError("F295 original final growth report is incomplete")
+    for row in rows:
+        if row.get("phase") != "call" or row.get("outcome") not in ("passed", "failed"):
+            raise ValueError("F295 original final call outcome is missing or skipped")
+        if not row.get("source_sha256") or not row.get("artifact_sha256"):
+            raise ValueError("F295 original final source/artifact custody is missing")
+    # Original numeric predicates, cohorts and classification remain authoritative.
+    # A complete report can contain real failures and is not acceptance by itself.
+
+
+
+def f295_catalogue_contract(family, text):
+    """Validate tracked original recipe AST and exact ordered IDs without importing it."""
+    import ast
+    expected = {
+        "word": (252, "6f1e691d772af9a79bde338d267ec6301f38467529b307d6a36a650c3d9892a4", "3d2331caae03dcb267a07405417f71b5b468b16f16c8cccf722032349cb16119"),
+        "ppt": (248, "a0ce5063c5d11ed07fefe49a1f574f9729f82f66b9bed8e324341fd1804de49e", "09b7d8c6a5be5ee7378f9a8176a5d4da43b9deb23dbea57aa6e0f19d2b0d61bd"),
+    }
+    count, key_hash, recipe_hash = expected[family]
+    begin = "# F295_" + family.upper() + "_CATALOGUE_BEGIN\n"
+    end = "# F295_" + family.upper() + "_CATALOGUE_END\n"
+    if text.count(begin) != 1 or text.count(end) != 1:
+        raise ValueError("F295 catalogue source envelope is missing or duplicated")
+    code = text.split(begin, 1)[1].split(end, 1)[0]
+    tree = ast.parse(code)
+    if hashlib.sha256(ast.dump(tree, include_attributes=False).encode()).hexdigest() != recipe_hash:
+        raise ValueError("F295 original recipe/helper/protocol AST changed")
+    prefix = "_f295_" + family + "_"
+    names = (prefix + "TIMED", prefix + "READS_TIMED")
+    keys = []
+    def literal_key(node, values):
+        if isinstance(node, ast.Constant): return node.value
+        if isinstance(node, ast.Name): return values[node.id]
+        if isinstance(node, ast.JoinedStr):
+            return "".join(str(literal_key(value.value, values)) if isinstance(value, ast.FormattedValue) else value.value for value in node.values)
+        raise ValueError("unsupported F295 original key producer")
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict):
+            if any(isinstance(target, ast.Name) and target.id in names for target in node.targets):
+                keys.extend(ast.literal_eval(key) for key in node.value.keys)
+        if isinstance(node, ast.For) and isinstance(node.target, ast.Name):
+            for assignment in node.body:
+                if isinstance(assignment, ast.Assign):
+                    for target in assignment.targets:
+                        if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name) and target.value.id == names[0]:
+                            for value in ast.literal_eval(node.iter):
+                                keys.append(literal_key(target.slice, {node.target.id: value}))
+    if len(keys) != count or len(keys) != len(set(keys)) or hashlib.sha256(json.dumps(keys, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest() != key_hash:
+        raise ValueError("F295 original ordered catalogue IDs changed")
+    for name in ("test_f295_original_" + family + "_scaling", "test_f295_original_" + family + "_surface_audit"):
+        selected = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name]
+        if len(selected) != 1 or not any(isinstance(tag, ast.Attribute) and tag.attr == "f295_final_growth" for tag in selected[0].decorator_list):
+            raise ValueError("F295 final growth/audit selector changed")
+    return keys
+
+
 class SprintWorkflowTests(unittest.TestCase):
 
     def assert_semver_ci_signer_write_scope(self, ci):
@@ -2583,9 +2855,11 @@ class SprintWorkflowTests(unittest.TestCase):
             "Install pinned Poppler 26.01.0",
             "Install pinned LibreOffice 26.2.5.2",
             "Create isolated binding environment",
+            "Run exact F295 embedded Word LOCAL members",
             "Build Python extension",
             "Prepare independent font acceptance inputs",
             "Run full Python binding suite",
+            "Require exact F295 installed PPT LOCAL outcomes",
             "Validate retained compatibility report contracts",
         )
         self.assertEqual(identities, required_order)
@@ -2716,7 +2990,7 @@ class SprintWorkflowTests(unittest.TestCase):
             (
                 'binding_venv="${RUNNER_TEMP}/${{ matrix.package.distribution }}-venv"',
                 'binding_python="$binding_venv/bin/python"',
-                '"$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests"',
+                '"$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests" -m "not f295_final_growth" --junitxml "${RUNNER_TEMP}/${{ matrix.package.distribution }}-binding-tests.xml"',
             ),
         )
         self.assert_no_success_short_circuit(build_lines + test_lines)
@@ -10854,6 +11128,132 @@ Pedro Assumpcao and the rdocx maintainers.
         self.assertLess(job.index(libreoffice), job.index(harness))
         self.assertLess(job.index(poppler), job.index(harness))
         self.assertNotIn("brew install --cask libreoffice", job)
+
+    def assert_f295_provider_ci(self, ci):
+        native = self.yaml_step(self.yaml_block(ci, "  test:"), "Collect exact F295 Native LOCAL members")
+        self.assertIn("f295_cargo_members('native')", native)
+        self.assertNotIn("continue-on-error", native)
+        self.assert_no_success_short_circuit(self.yaml_run_lines(native))
+        workspace = self.yaml_step(self.yaml_block(ci, "  test:"), "Run full workspace suite")
+        self.assertIn("f295_cargo_members('native-workspace', sys.argv[1:])", workspace)
+        self.assertIn("cargo test --workspace --all-features", workspace)
+        self.assertIn("--message-format=json -- --color never", workspace)
+        self.assert_no_success_short_circuit(self.yaml_run_lines(workspace))
+        self.assertLess(ci.index(native), ci.index(workspace))
+        retained = self.yaml_step(self.yaml_block(ci, "  test:"), "Retain F295 Native workspace diagnostics")
+        self.assertIn("if: always()", retained)
+        self.assertIn("actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", retained)
+        self.assertIn("if-no-files-found: warn", retained)
+        self.assertIn("retention-days: 14", retained)
+        for name in ("*.json", "*.stdout", "*.stderr"):
+            self.assertIn("${{ runner.temp }}/f295-native-workspace/" + name, retained)
+        self.assertIn("${{ runner.temp }}/f295-native/*.json", retained)
+        self.assertNotIn("continue-on-error", retained)
+        self.assertLess(ci.index(workspace), ci.index(retained))
+        job = self.yaml_block(ci, "  python-bindings:")
+        binding = self.yaml_step(job, "Run exact F295 embedded Word LOCAL members")
+        self.assertIn("if: matrix.package.distribution == 'rdocx'", binding)
+        self.assertIn("f295_cargo_members('binding')", binding)
+        self.assertIn('RUST_MIN_STACK: "8388608"', binding)
+        self.assertNotIn("continue-on-error", binding)
+        self.assert_no_success_short_circuit(self.yaml_run_lines(binding))
+        self.assertLess(job.index(binding), job.index("- name: Build Python extension"))
+        full = self.yaml_step(job, "Run full Python binding suite")
+        self.assertIn('-m "not f295_final_growth"', full)
+        self.assertIn('--junitxml', full)
+        installed = self.yaml_step(job, "Require exact F295 installed PPT LOCAL outcomes")
+        self.assertIn("if: matrix.package.distribution == 'rpptx'", installed)
+        self.assertEqual(
+            self.yaml_run_lines(installed),
+            (
+                "python3 -c \"from scripts.test_sprint_workflow import f295_installed_members; "
+                "f295_installed_members('${{ runner.temp }}/rpptx-binding-tests.xml')\"",
+            ),
+        )
+        self.assertNotIn("continue-on-error", installed)
+        self.assert_no_success_short_circuit(self.yaml_run_lines(installed))
+        self.assertLess(job.index(full), job.index(installed))
+        for step in (native, binding, full, installed):
+            self.assertNotIn("--runxfail", step, "LOCAL CI does not select final clocks")
+        for family in ("rdocx-py", "rpptx-py"):
+            config = tomllib.loads((workflow.REPO / "crates" / family / "pyproject.toml").read_text())
+            self.assertTrue(any(value.startswith("f295_final_growth:") for value in config["tool"]["pytest"]["ini_options"]["markers"]))
+
+    def test_f295_finite_provider_selection_is_complete_and_fail_closed(self):
+        self.assertEqual(sum(map(len, F295_LOCAL_NATIVE.values())), 25)
+        self.assertEqual(sum(map(len, F295_LOCAL_BINDING.values())), 4)
+        self.assertEqual(len(F295_LOCAL_INSTALLED), 2)
+        expected = [name for names in (*F295_LOCAL_NATIVE.values(), *F295_LOCAL_BINDING.values()) for name in names] + list(F295_LOCAL_INSTALLED)
+        self.assertEqual(len(expected), len(set(expected)))
+        # Labelled synthetic schema fixtures, not observed children or work passes.
+        rows = [dict(name=name, actual_exit=0, skipped=False, one_pass_summary=True, producer_exit=0, producer_pid=1, child_pid=2, artifact_sha256="a" * 64, source_sha256="b" * 64, argv=["synthetic-member", name, "--exact"], stdout_sha256="c" * 64, stderr_sha256="d" * 64, synthetic_unit_only=True) for name in expected]
+        f295_validate_selected_outcomes(expected, rows)
+        for altered in (rows[:-1], rows + [rows[0]], [dict(row, name="missing-member") if index == 0 else row for index, row in enumerate(rows)]):
+            with self.assertRaises(ValueError): f295_validate_selected_outcomes(expected, altered)
+        for key, value in (("actual_exit", 101), ("skipped", True), ("one_pass_summary", False), ("producer_exit", 101), ("producer_pid", None), ("child_pid", None), ("source_sha256", None), ("artifact_sha256", None), ("argv", []), ("stdout_sha256", None), ("stderr_sha256", None)):
+            changed = copy.deepcopy(rows); changed[0][key] = value
+            with self.subTest(field=key), self.assertRaises(ValueError): f295_validate_selected_outcomes(expected, changed)
+        # Labelled source-bound libtest transcript mutations, never actual runtime rows.
+        selected_native = [name for names in F295_LOCAL_NATIVE.values() for name in names]
+        transcript = "".join("test " + name + " ... ok\n" for name in selected_native)
+        f295_workspace_outcomes(selected_native, transcript, rows[0])
+        for changed in (transcript.replace(" ... ok", " ... ignored", 1), transcript.replace(" ... ok", " ... FAILED", 1), "\n".join(transcript.splitlines()[1:]), transcript + transcript.splitlines()[0] + "\n"):
+            with self.subTest(workspace_mutation=changed[:120]), self.assertRaises(ValueError):
+                f295_workspace_outcomes(selected_native, changed, rows[0])
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text()
+        self.assert_f295_provider_ci(ci)
+        retained = self.yaml_step(self.yaml_block(ci, "  test:"), "Retain F295 Native workspace diagnostics")
+        for changed in ("", retained.replace("if: always()", "if: failure()"), retained.replace("f295-native-workspace/*.stdout", "f295-native-workspace/not-stdout"), retained.replace("f295-native-workspace/*.stderr", "f295-native-workspace/not-stderr"), retained.replace("f295-native-workspace/*.json", "f295-native-workspace/not-json")):
+            with self.subTest(retention_mutation=changed), self.assertRaises(AssertionError):
+                self.assert_f295_provider_ci(ci.replace(retained, changed, 1))
+        mutations = (
+            ("Collect exact F295 Native LOCAL members", "Removed F295 Native membership"),
+            ("f295_cargo_members('binding')", "f295_cargo_members('native')"),
+            ('-m "not f295_final_growth"', '-m "f295_final_growth"'),
+            ("f295_installed_members", "print"),
+            ("f295_installed_members('${{ runner.temp }}/rpptx-binding-tests.xml')", "print('${{ runner.temp }}/rpptx-binding-tests.xml')"),
+            ("f295_cargo_members('native-workspace', sys.argv[1:])", "print(sys.argv[1:])"),
+            ("Run exact F295 embedded Word LOCAL members\n", "Run exact F295 embedded Word LOCAL members\n        continue-on-error: true\n"),
+        )
+        for old, new in mutations:
+            self.assertIn(old, ci)
+            with self.subTest(mutation=old), self.assertRaises(AssertionError): self.assert_f295_provider_ci(ci.replace(old, new, 1))
+        original = [dict(nodeid=name, phase="call", outcome="passed", source_sha256="synthetic-source", artifact_sha256="synthetic-artifact") for name in ("word/example", "ppt/example", "word/audit", "ppt/audit")]
+        keys = [row["nodeid"] for row in original]
+        f295_validate_final_growth_members(keys, original)
+        # A complete raw failing outcome stays a failure, not a missing member.
+        failed = copy.deepcopy(original); failed[0]["outcome"] = "failed"
+        f295_validate_final_growth_members(keys, failed)
+        for altered in (original[:-1], original + [original[0]], [dict(row, outcome="skipped") for row in original]):
+            with self.assertRaises(ValueError): f295_validate_final_growth_members(keys, altered)
+
+    def test_f295_catalogue_manifest_preserves_original_rows(self):
+        import ast
+        for family, carrier in (("word", "crates/rdocx-py/tests/test_core.py"), ("ppt", "crates/rpptx-py/tests/test_documented_examples.py")):
+            text = (workflow.REPO / carrier).read_text()
+            keys = f295_catalogue_contract(family, text)
+            self.assertEqual(len(keys), 252 if family == "word" else 248)
+            prefix = "_f295_" + family + "_"
+            for old, new in ((prefix + "CALLS = 3", prefix + "CALLS = 4"), (prefix + "time.perf_counter()", prefix + "time.monotonic()"), ("test_f295_original_" + family + "_surface_audit", "removed_original_audit")):
+                self.assertIn(old, text)
+                with self.subTest(family=family, mutation=old), self.assertRaises(ValueError): f295_catalogue_contract(family, text.replace(old, new, 1))
+        word = (workflow.REPO / "crates/rdocx-py/tests/test_core.py").read_text()
+        tree = ast.parse(word)
+        custody = next(node.value for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == "_F295_ORIGINAL_ISSUE_CUSTODY" for target in node.targets))
+        issues = ast.literal_eval(custody)
+        self.assertEqual(list(issues), [378, 389, 398, 403, 407, 437, 445, 446])
+        for issue, row in issues.items():
+            self.assertTrue(row["original_gate"] and row["unreduced_subject"] and row["existing_tracked_carriers"])
+            for source in row["source"]:
+                self.assertEqual(hashlib.sha256(source["source"].encode()).hexdigest(), source["sha256"])
+                if source["kind"] == "python": ast.parse(source["source"])
+        issue389 = issues[389]["final_numeric_destination"]
+        self.assertEqual([row["family"] for row in issue389], ["rpptx", "rdocx"])
+        self.assertEqual(sum(len(row["logical_keys"]) for row in issue389), 7)
+        self.assertEqual(len({key for row in issue389 for key in row["logical_keys"]}), 7)
+        self.assertIn("F294", issues[446]["original_gate"])
+
+
 
 
 class DocxAuthoringConformanceTests(unittest.TestCase):

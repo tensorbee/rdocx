@@ -1667,10 +1667,24 @@ fn uses_w14_qualified_name(xml: &[u8]) -> bool {
 }
 
 /// `CT_Text` — The text content of a run, with optional xml:space="preserve".
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 pub struct CT_Text {
     pub text: String,
     pub preserve_space: bool,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_Text {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(5, false, 0, 0);
+        let cloned = Self {
+            text: self.text.clone(),
+            preserve_space: self.preserve_space,
+        };
+        crate::document::note_model_clone(5, true, self.text.len(), 0);
+        cloned
+    }
 }
 
 impl CT_Text {
@@ -9637,7 +9651,8 @@ pub enum BreakType {
 }
 
 /// `CT_R` — A run of text with uniform formatting.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 #[allow(non_snake_case)]
 pub struct CT_R {
     pub properties: Option<CT_RPr>,
@@ -9652,6 +9667,22 @@ pub struct CT_R {
     /// Never serialised. The verbatim copy in `extra_xml` is what gets
     /// written, so emitting these as well would duplicate the element.
     pub alt_drawings: Vec<CT_Drawing>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_R {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(4, false, 0, 0);
+        let cloned = Self {
+            properties: self.properties.clone(),
+            content: self.content.clone(),
+            extra_xml: self.extra_xml.clone(),
+            extra_xml_positions: self.extra_xml_positions.clone(),
+            alt_drawings: self.alt_drawings.clone(),
+        };
+        crate::document::note_model_clone(4, true, 0, 0);
+        cloned
+    }
 }
 
 const RAW_LEGACY_HORIZONTAL_RULE_FLAG: usize = 1usize << (usize::BITS - 1);
@@ -17191,7 +17222,8 @@ enum BoundaryItem {
 }
 
 /// `CT_P` — A paragraph element containing runs and properties.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 #[allow(non_snake_case)]
 pub struct CT_P {
     pub properties: Option<CT_PPr>,
@@ -17218,6 +17250,27 @@ pub struct CT_P {
     /// stay inside the annotation, which is what keeps them out of every
     /// text projection.
     pub rubies: Vec<CT_Ruby>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_P {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(3, false, 0, 0);
+        let cloned = Self {
+            properties: self.properties.clone(),
+            runs: self.runs.clone(),
+            hyperlinks: self.hyperlinks.clone(),
+            comment_ranges: self.comment_ranges.clone(),
+            bookmark_markers: self.bookmark_markers.clone(),
+            extra_xml: self.extra_xml.clone(),
+            content_controls: self.content_controls.clone(),
+            revisions: self.revisions.clone(),
+            equations: self.equations.clone(),
+            rubies: self.rubies.clone(),
+        };
+        crate::document::note_model_clone(3, true, 0, 0);
+        cloned
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

@@ -160,71 +160,80 @@ impl Relationships {
 
     /// Parse from XML bytes.
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
-        let mut reader = NsReader::from_reader(xml);
-        reader.config_mut().trim_text(true);
+        #[cfg(debug_assertions)]
+        let observation_row = 1;
+        #[cfg(debug_assertions)]
+        let observation = crate::package::enter_metadata_parse(observation_row, xml.len());
+        let result = (|| {
+            let mut reader = NsReader::from_reader(xml);
+            reader.config_mut().trim_text(true);
 
-        let mut items = Vec::new();
-        let mut ids = HashSet::new();
-        let mut max_id: u32 = 0;
-        let mut buf = Vec::new();
-        let mut depth = 0usize;
-        let mut owned_root = false;
+            let mut items = Vec::new();
+            let mut ids = HashSet::new();
+            let mut max_id: u32 = 0;
+            let mut buf = Vec::new();
+            let mut depth = 0usize;
+            let mut owned_root = false;
 
-        loop {
-            let decoder = reader.decoder();
-            match reader.read_resolved_event_into(&mut buf) {
-                Ok((namespace, Event::Empty(ref e)))
-                    if owned_root
-                        && depth == 1
-                        && matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
-                        && e.local_name().as_ref() == b"Relationship" =>
-                {
-                    let relationship = parse_relationship(e, reader.decoder())?;
-                    if !ids.insert(relationship.id.clone()) {
-                        return Err(OpcError::InvalidRelationship);
+            loop {
+                let decoder = reader.decoder();
+                match reader.read_resolved_event_into(&mut buf) {
+                    Ok((namespace, Event::Empty(ref e)))
+                        if owned_root
+                            && depth == 1
+                            && matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
+                            && e.local_name().as_ref() == b"Relationship" =>
+                    {
+                        let relationship = parse_relationship(e, reader.decoder())?;
+                        if !ids.insert(relationship.id.clone()) {
+                            return Err(OpcError::InvalidRelationship);
+                        }
+                        update_max_relationship_id(&relationship.id, &mut max_id);
+                        items.push(relationship);
                     }
-                    update_max_relationship_id(&relationship.id, &mut max_id);
-                    items.push(relationship);
-                }
-                Ok((namespace, Event::Start(ref e)))
-                    if owned_root
-                        && depth == 1
-                        && matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
-                        && e.local_name().as_ref() == b"Relationship" =>
-                {
-                    let relationship = parse_relationship(e, reader.decoder())?;
-                    if !ids.insert(relationship.id.clone()) {
-                        return Err(OpcError::InvalidRelationship);
+                    Ok((namespace, Event::Start(ref e)))
+                        if owned_root
+                            && depth == 1
+                            && matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
+                            && e.local_name().as_ref() == b"Relationship" =>
+                    {
+                        let relationship = parse_relationship(e, reader.decoder())?;
+                        if !ids.insert(relationship.id.clone()) {
+                            return Err(OpcError::InvalidRelationship);
+                        }
+                        update_max_relationship_id(&relationship.id, &mut max_id);
+                        items.push(relationship);
+                        reader.read_to_end_into(e.name(), &mut Vec::new())?;
                     }
-                    update_max_relationship_id(&relationship.id, &mut max_id);
-                    items.push(relationship);
-                    reader.read_to_end_into(e.name(), &mut Vec::new())?;
-                }
-                Ok((namespace, Event::Start(ref start))) => {
-                    if depth == 0 {
-                        owned_root = matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
-                            && start.local_name().as_ref() == b"Relationships";
+                    Ok((namespace, Event::Start(ref start))) => {
+                        if depth == 0 {
+                            owned_root = matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
+                                && start.local_name().as_ref() == b"Relationships";
+                        }
+                        depth += 1;
                     }
-                    depth += 1;
+                    Ok((_, Event::End(_))) => {
+                        depth = depth.checked_sub(1).ok_or(OpcError::InvalidRelationship)?
+                    }
+                    Ok((_, Event::Eof)) => break,
+                    Err(e) => return Err(e.into()),
+                    _ => {}
                 }
-                Ok((_, Event::End(_))) => {
-                    depth = depth.checked_sub(1).ok_or(OpcError::InvalidRelationship)?
-                }
-                Ok((_, Event::Eof)) => break,
-                Err(e) => return Err(e.into()),
-                _ => {}
+                buf.clear();
             }
-            buf.clear();
-        }
 
-        if depth != 0 {
-            return Err(OpcError::InvalidRelationship);
-        }
-        Ok(Relationships {
-            source: Some(Arc::new((xml.to_vec(), items.clone()))),
-            items,
-            next_id: next_relationship_number(max_id),
-        })
+            if depth != 0 {
+                return Err(OpcError::InvalidRelationship);
+            }
+            Ok(Relationships {
+                source: Some(Arc::new((xml.to_vec(), items.clone()))),
+                items,
+                next_id: next_relationship_number(max_id),
+            })
+        })();
+        #[cfg(debug_assertions)]
+        crate::package::leave_metadata_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     /// Rebinds one imported scope, preserving opaque source around owned records.

@@ -1191,8 +1191,29 @@ pub struct ThemeFonts {
     pub complex_script: String,
 }
 
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static PRESENTATION_CLONE_OBSERVATION: std::cell::RefCell<(bool, [u64; 2], bool)> = const { std::cell::RefCell::new((false, [0; 2], false)) };
+}
+#[cfg(debug_assertions)]
+fn note_presentation_clone(completed: bool) {
+    PRESENTATION_CLONE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.0 {
+            return;
+        }
+        let slot = usize::from(completed);
+        if let Some(value) = state.1[slot].checked_add(1) {
+            state.1[slot] = value;
+        } else {
+            state.2 = true;
+        }
+    });
+}
+
 /// An opened PresentationML package and its ordered slide read model.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 pub struct Presentation {
     package: OpcPackage,
     media_store: MediaStore,
@@ -1224,6 +1245,42 @@ pub struct Presentation {
     // What the last opening of a package read from bytes parsed, which
     // staging and commits reuse. None for a package built in memory.
     parsed: Option<Arc<Parsed>>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for Presentation {
+    fn clone(&self) -> Self {
+        note_presentation_clone(false);
+        let cloned = Self {
+            package: self.package.clone(),
+            media_store: self.media_store.clone(),
+            presentation_part: self.presentation_part.clone(),
+            presentation: self.presentation.clone(),
+            core_properties: self.core_properties.clone(),
+            core_properties_part_name: self.core_properties_part_name.clone(),
+            core_properties_dirty: self.core_properties_dirty,
+            application_properties: self.application_properties.clone(),
+            custom_properties: self.custom_properties.clone(),
+            comment_authors_part: self.comment_authors_part.clone(),
+            comment_authors: self.comment_authors.clone(),
+            comment_authors_dirty: self.comment_authors_dirty,
+            notes_master_part: self.notes_master_part.clone(),
+            notes_master: self.notes_master.clone(),
+            notes_master_dirty: self.notes_master_dirty,
+            handout_master_part: self.handout_master_part.clone(),
+            handout_master: self.handout_master.clone(),
+            handout_master_dirty: self.handout_master_dirty,
+            embedded_invalidated_signatures: self.embedded_invalidated_signatures.clone(),
+            package_signatures_invalidated: self.package_signatures_invalidated,
+            layouts: self.layouts.clone(),
+            masters: self.masters.clone(),
+            themes: self.themes.clone(),
+            slides: self.slides.clone(),
+            parsed: self.parsed.clone(),
+        };
+        note_presentation_clone(true);
+        cloned
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -4044,6 +4101,33 @@ fn stored_content_type_issues(package: &OpcPackage) -> Vec<ValidationIssue> {
 }
 
 impl Presentation {
+    /// Start an inactive actual Clone callee observation. Nested begin preserves it.
+    #[cfg(debug_assertions)]
+    #[doc(hidden)]
+    pub fn begin_clone_work_observation() -> bool {
+        PRESENTATION_CLONE_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.0 {
+                return false;
+            }
+            *state = (true, [0; 2], false);
+            true
+        })
+    }
+    /// End before inspection. Unfinished or overflowed Clone work is invalid.
+    #[cfg(debug_assertions)]
+    #[doc(hidden)]
+    pub fn end_clone_work_observation() -> Option<([u64; 2], bool)> {
+        PRESENTATION_CLONE_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if !state.0 {
+                return None;
+            }
+            state.0 = false;
+            Some((state.1, state.2 || state.1[0] != state.1[1]))
+        })
+    }
+
     /// Creates an empty 16:9 presentation from the bundled standard template.
     #[cfg(feature = "default-template")]
     pub fn new() -> Result<Self> {
@@ -42499,6 +42583,530 @@ mod write_tests {
             combined
         );
         assert_eq!(presentation.to_bytes().unwrap(), combined_before);
+    }
+
+    #[cfg(debug_assertions)]
+    #[cfg(feature = "default-template")]
+    fn f295_assert_complete_presentation_clone(actual: &Presentation, source: &Presentation) {
+        assert!(actual.package.same_package_as(&source.package));
+        assert_eq!(actual.package.parts, source.package.parts);
+        assert_eq!(actual.presentation_part, source.presentation_part);
+        assert_eq!(
+            actual
+                .presentation
+                .to_xml()
+                .map_err(|error| error.to_string()),
+            source
+                .presentation
+                .to_xml()
+                .map_err(|error| error.to_string())
+        );
+        assert_eq!(
+            actual
+                .core_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string())),
+            source
+                .core_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string()))
+        );
+        assert_eq!(
+            actual.core_properties_part_name,
+            source.core_properties_part_name
+        );
+        assert_eq!(actual.core_properties_dirty, source.core_properties_dirty);
+        assert_eq!(
+            actual
+                .application_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string())),
+            source
+                .application_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string()))
+        );
+        assert_eq!(
+            actual
+                .custom_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string())),
+            source
+                .custom_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string()))
+        );
+        assert_eq!(actual.comment_authors_part, source.comment_authors_part);
+        assert_eq!(
+            actual
+                .comment_authors
+                .to_xml()
+                .map_err(|error| error.to_string()),
+            source
+                .comment_authors
+                .to_xml()
+                .map_err(|error| error.to_string())
+        );
+        assert_eq!(actual.comment_authors_dirty, source.comment_authors_dirty);
+        assert_eq!(actual.notes_master_part, source.notes_master_part);
+        assert_eq!(actual.notes_master_dirty, source.notes_master_dirty);
+        assert_eq!(
+            actual
+                .notes_master
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string())),
+            source
+                .notes_master
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string()))
+        );
+        match (&actual.notes_master, &source.notes_master) {
+            (Some(a), Some(b)) => assert!(Arc::ptr_eq(a, b)),
+            (None, None) => {}
+            _ => panic!("notes master ownership"),
+        }
+        assert_eq!(actual.handout_master_part, source.handout_master_part);
+        assert_eq!(actual.handout_master_dirty, source.handout_master_dirty);
+        assert_eq!(
+            actual
+                .handout_master
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string())),
+            source
+                .handout_master
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string()))
+        );
+        match (&actual.handout_master, &source.handout_master) {
+            (Some(a), Some(b)) => assert!(Arc::ptr_eq(a, b)),
+            (None, None) => {}
+            _ => panic!("handout master ownership"),
+        }
+        assert_eq!(
+            actual.embedded_invalidated_signatures,
+            source.embedded_invalidated_signatures
+        );
+        assert_eq!(
+            actual.package_signatures_invalidated,
+            source.package_signatures_invalidated
+        );
+        assert_eq!(actual.layouts.len(), source.layouts.len());
+        for (a, b) in actual.layouts.iter().zip(&source.layouts) {
+            assert!(Arc::ptr_eq(a, b));
+            assert_eq!(a.part_name, b.part_name);
+            assert_eq!(a.dirty, b.dirty);
+            assert_eq!(
+                a.layout.to_xml().map_err(|error| error.to_string()),
+                b.layout.to_xml().map_err(|error| error.to_string())
+            );
+        }
+        assert_eq!(actual.masters.len(), source.masters.len());
+        for (a, b) in actual.masters.iter().zip(&source.masters) {
+            assert!(Arc::ptr_eq(a, b));
+            assert_eq!(a.id, b.id);
+            assert_eq!(a.part_name, b.part_name);
+            assert_eq!(a.dirty, b.dirty);
+            assert_eq!(
+                a.master
+                    .as_ref()
+                    .map(|value| value.to_xml().map_err(|error| error.to_string())),
+                b.master
+                    .as_ref()
+                    .map(|value| value.to_xml().map_err(|error| error.to_string()))
+            );
+        }
+        assert_eq!(actual.themes.len(), source.themes.len());
+        for (a, b) in actual.themes.iter().zip(&source.themes) {
+            assert_eq!(a.part_name, b.part_name);
+            assert_eq!(a.dirty, b.dirty);
+            assert_eq!(
+                a.theme.to_xml().map_err(|error| error.to_string()),
+                b.theme.to_xml().map_err(|error| error.to_string())
+            );
+        }
+        assert_eq!(actual.slides.len(), source.slides.len());
+        for (a, b) in actual.slides.iter().zip(&source.slides) {
+            assert!(Arc::ptr_eq(a, b));
+            assert_eq!(a.id, b.id);
+            assert_eq!(a.part_name, b.part_name);
+            assert_eq!(
+                a.slide.to_xml().map_err(|error| error.to_string()),
+                b.slide.to_xml().map_err(|error| error.to_string())
+            );
+            assert_eq!(
+                a.notes.as_ref().map(|value| (
+                    &value.part_name,
+                    value.notes.to_xml().map_err(|error| error.to_string())
+                )),
+                b.notes.as_ref().map(|value| (
+                    &value.part_name,
+                    value.notes.to_xml().map_err(|error| error.to_string())
+                ))
+            );
+            assert_eq!(
+                a.comments.as_ref().map(|value| (
+                    &value.part_name,
+                    value.dirty,
+                    value.comments.to_xml().map_err(|error| error.to_string())
+                )),
+                b.comments.as_ref().map(|value| (
+                    &value.part_name,
+                    value.dirty,
+                    value.comments.to_xml().map_err(|error| error.to_string())
+                ))
+            );
+        }
+        match (&actual.parsed, &source.parsed) {
+            (Some(a), Some(b)) => {
+                assert!(Arc::ptr_eq(a, b));
+                assert!(a.package.same_package_as(&b.package));
+                assert_eq!(a.field_ids, b.field_ids);
+            }
+            (None, None) => {}
+            _ => panic!("parsed baseline ownership"),
+        }
+        assert_eq!(
+            actual.media_store.by_id.len(),
+            source.media_store.by_id.len()
+        );
+        for (id, bucket) in &source.media_store.by_id {
+            let actual_bucket = &actual.media_store.by_id[id];
+            assert_eq!(actual_bucket.len(), bucket.len());
+            for (a, b) in actual_bucket.iter().zip(bucket) {
+                assert_eq!(a.part_name, b.part_name);
+                assert_eq!(a.bytes, b.bytes);
+                assert!(Arc::ptr_eq(&a.bytes, &b.bytes));
+                assert_eq!(a.extension, b.extension);
+                assert_eq!(a.content_type, b.content_type);
+                assert_eq!(a.newly_inserted, b.newly_inserted);
+            }
+        }
+        let mut actual_names = actual.media_store.namer.clone();
+        let mut source_names = source.media_store.namer.clone();
+        let mut actual_media_names = actual.media_store.media_namer.clone();
+        let mut source_media_names = source.media_store.media_namer.clone();
+        for extension in ["png", "jpg", "svg"] {
+            let expected = source_names.next_part_name(extension);
+            assert!(!source.package.parts.contains_key(&expected));
+            assert_eq!(actual_names.next_part_name(extension), expected);
+            let expected = source_media_names.next_part_name(extension);
+            assert!(!source.package.parts.contains_key(&expected));
+            assert_eq!(actual_media_names.next_part_name(extension), expected);
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[cfg(feature = "default-template")]
+    #[test]
+    fn f295_presentation_clone_counts_real_callee_work() {
+        let (source, _, _) = issue403_deck(3);
+        let frozen = source.to_bytes().unwrap();
+        for copies in [1, 2, 1] {
+            assert!(Presentation::begin_clone_work_observation());
+            assert!(OpcPackage::begin_clone_work_observation());
+            let first = source.clone();
+            let second = (copies == 2).then(|| source.clone());
+            let (package_work, package_invalid) = OpcPackage::end_clone_work_observation().unwrap();
+            let (work, invalid) = Presentation::end_clone_work_observation().unwrap();
+            f295_assert_complete_presentation_clone(&first, &source);
+            if let Some(second) = second {
+                f295_assert_complete_presentation_clone(&second, &source);
+            }
+            assert_eq!(source.to_bytes().unwrap(), frozen);
+            assert!(!invalid && !package_invalid);
+            assert_eq!(work, [copies, copies]);
+            assert_eq!(package_work, work);
+            eprintln!("F295_PRESENTATION_CLONE_SEMANTIC_READY copies={copies}");
+            let predicate = || {
+                assert_eq!(work[1], 1);
+                assert_eq!(package_work[1], 1);
+            };
+            if copies == 2 {
+                assert!(std::panic::catch_unwind(predicate).is_err());
+            } else {
+                predicate();
+            }
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[cfg(feature = "default-template")]
+    #[test]
+    fn f295_complete_part_parser_units_keep_real_failures() {
+        let (source, _, _) = issue403_deck(3);
+        let source = Presentation::from_bytes(&source.to_bytes().unwrap()).unwrap();
+        {
+            let xml = source
+                .package
+                .get_part(&source.slides[0].part_name)
+                .unwrap()
+                .to_vec();
+            use rpptx_oxml::slide_parts::{
+                CT_Slide, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_Slide::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_Slide::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_Slide::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[0] = [copies as u64, copies as u64, 0, 0];
+                all[3] = all[0];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[0] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_Slide copies={copies}");
+                let predicate = || assert_eq!(work[0][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:sld>"#;
+            let expected_error = CT_Slide::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_Slide::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[0], [1, 0, 1, 0]);
+            assert_eq!(work[3], [1, 1, 0, 0]);
+            assert_eq!(extent[0], missing.len() as u64);
+        }
+        {
+            let xml = source
+                .package
+                .get_part(&source.layouts[0].part_name)
+                .unwrap()
+                .to_vec();
+            use rpptx_oxml::slide_parts::{
+                CT_SlideLayout, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_SlideLayout::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_SlideLayout::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_SlideLayout::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[1] = [copies as u64, copies as u64, 0, 0];
+                all[4] = all[1];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[1] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_SlideLayout copies={copies}");
+                let predicate = || assert_eq!(work[1][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:sldLayout xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:sldLayout>"#;
+            let expected_error = CT_SlideLayout::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_SlideLayout::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[1], [1, 0, 1, 0]);
+            assert_eq!(work[4], [1, 1, 0, 0]);
+            assert_eq!(extent[1], missing.len() as u64);
+        }
+        {
+            let xml = source
+                .package
+                .get_part(&source.masters[0].part_name)
+                .unwrap()
+                .to_vec();
+            use rpptx_oxml::slide_parts::{
+                CT_SlideMaster, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_SlideMaster::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_SlideMaster::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_SlideMaster::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[2] = [copies as u64, copies as u64, 0, 0];
+                all[5] = all[2];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[2] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_SlideMaster copies={copies}");
+                let predicate = || assert_eq!(work[2][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:sldMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:sldMaster>"#;
+            let expected_error = CT_SlideMaster::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_SlideMaster::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[2], [1, 0, 1, 0]);
+            assert_eq!(work[5], [1, 1, 0, 0]);
+            assert_eq!(extent[2], missing.len() as u64);
+        }
+        {
+            let xml = source
+                .package
+                .get_part(&source.slides[1].notes.as_ref().unwrap().part_name)
+                .unwrap()
+                .to_vec();
+            use rpptx_oxml::notes_parts::{
+                CT_NotesSlide, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_NotesSlide::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_NotesSlide::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_NotesSlide::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[0] = [copies as u64, copies as u64, 0, 0];
+                all[3] = all[0];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[0] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_NotesSlide copies={copies}");
+                let predicate = || assert_eq!(work[0][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:notes>"#;
+            let expected_error = CT_NotesSlide::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_NotesSlide::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[0], [1, 0, 1, 0]);
+            assert_eq!(work[3], [1, 1, 0, 0]);
+            assert_eq!(extent[0], missing.len() as u64);
+        }
+        {
+            let xml = source
+                .package
+                .get_part(&source.notes_master_part.as_ref().unwrap().clone())
+                .unwrap()
+                .to_vec();
+            use rpptx_oxml::notes_parts::{
+                CT_NotesMaster, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_NotesMaster::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_NotesMaster::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_NotesMaster::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[1] = [copies as u64, copies as u64, 0, 0];
+                all[4] = all[1];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[1] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_NotesMaster copies={copies}");
+                let predicate = || assert_eq!(work[1][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:notesMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:notesMaster>"#;
+            let expected_error = CT_NotesMaster::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_NotesMaster::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[1], [1, 0, 1, 0]);
+            assert_eq!(work[4], [1, 1, 0, 0]);
+            assert_eq!(extent[1], missing.len() as u64);
+        }
+        {
+            let xml = r#"<p:handoutMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/><p:hf hdr="1"/></p:handoutMaster>"#.as_bytes().to_vec();
+            use rpptx_oxml::notes_parts::{
+                CT_HandoutMaster, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_HandoutMaster::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_HandoutMaster::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_HandoutMaster::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[2] = [copies as u64, copies as u64, 0, 0];
+                all[5] = all[2];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[2] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_HandoutMaster copies={copies}");
+                let predicate = || assert_eq!(work[2][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:handoutMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:handoutMaster>"#;
+            let expected_error = CT_HandoutMaster::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_HandoutMaster::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[2], [1, 0, 1, 0]);
+            assert_eq!(work[5], [1, 1, 0, 0]);
+            assert_eq!(extent[2], missing.len() as u64);
+        }
     }
 }
 

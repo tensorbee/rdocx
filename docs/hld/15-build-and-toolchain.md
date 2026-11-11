@@ -1520,3 +1520,34 @@ Matched ordinary wheel and CLI size deltas include this approved dependency migr
 ZIP9 also selects its upstream macOS/BSD-only nix0.31.3 dependency with fs and
 disabled defaults, plus cfg_aliases0.2.2 for that dependency build. They do not
 add a ZIP codec and remain subject to actual target, license and MSRV checks.
+
+
+### Work-provider CI selection
+
+The ordinary Test job collects exact F295 Native libtest membership before its
+existing full workspace execution. Collection is not execution. That single
+workspace child supplies actual selected PASS outcomes, and the same validator
+rejects missing, duplicate, failed or ignored required members. No second Native
+execution is added. The Python
+binding job builds and runs the four selected embedded Word libtests without
+extension-module before building the installed extension. Its original debug
+assertion and overflow-check profile remains enabled. The full installed PPT
+suite retains its two required work controls, and a JUnit guard rejects missing,
+duplicate, failed or skipped selected outcomes without running them twice.
+
+The finite producer records actual Cargo JSON artifact/profile/features, source
+identity, actual child PID/wait exit and raw paths. Completed-child custody is
+written atomically before fallible hashes or postguards. Failure stops dependent
+work and never falls back to an older binary. All inherited optional binding237
+profile input is rejected for count runs. Existing filtered-job aggregate guards
+still reject selected failures and accept only genuinely unselected skips.
+
+Catalogue recipes and audits use the explicit `f295_final_growth` pytest marker.
+Ordinary functional CI excludes only that final-campaign marker and keeps its
+full existing functional scope. Static AST/ordered-ID/custody and routing mutation
+checks reject missing source coverage, weakened producer/member proof or early
+selection of final clocks. A complete raw final report can contain real failures
+and is not a numerical pass. No new hosted dispatch is a LOCAL prerequisite.
+The consolidated ordinary-release campaign and original sampling, platform,
+profile, hash/pixel, memory/native/SDK/schema, package and typing requirements
+remain separate final acceptance gates.

@@ -394,13 +394,29 @@ jobs:
             ${{ runner.temp }}/issue433-linux-font-entrypoints/report
             ${{ runner.temp }}/issue433-linux-font-entrypoints/wheels
             ${{ runner.temp }}/issue433-linux-font-entrypoints/bin
+      - name: Collect exact F295 Native LOCAL members
+        env:
+          RUST_MIN_STACK: "8388608"
+        run: |
+          python3 -c "from scripts.test_sprint_workflow import f295_cargo_members; f295_cargo_members('native')"
       - name: Run full workspace suite
         env:
           UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"
           RUST_MIN_STACK: "8388608"
-        run: >-
-          cargo test --workspace --all-features
-          --exclude rdocx-py --exclude rpptx-py
+        run: |
+          python3 -c "import sys; from scripts.test_sprint_workflow import f295_cargo_members; f295_cargo_members('native-workspace', sys.argv[1:])" cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py --message-format=json -- --color never
+      - name: Retain F295 Native workspace diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: f295-native-workspace-diagnostics
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/f295-native-workspace/*.json
+            ${{ runner.temp }}/f295-native-workspace/*.stdout
+            ${{ runner.temp }}/f295-native-workspace/*.stderr
+            ${{ runner.temp }}/f295-native/*.json
       - name: Run deterministic animation golden
         env:
           RUST_MIN_STACK: "8388608"
@@ -503,6 +519,15 @@ jobs:
             Pillow==12.3.0 \
             meson==1.9.1 \
             "${{ matrix.package.oracle }}"
+      - name: Run exact F295 embedded Word LOCAL members
+        if: matrix.package.distribution == 'rdocx'
+        shell: bash
+        env:
+          RUST_MIN_STACK: "8388608"
+        run: |
+          binding_venv="${RUNNER_TEMP}/${{ matrix.package.distribution }}-venv"
+          binding_python="$binding_venv/bin/python"
+          PYO3_PYTHON="$binding_python" "$binding_python" -c "from scripts.test_sprint_workflow import f295_cargo_members; f295_cargo_members('binding')"
       - name: Build Python extension
         shell: bash
         run: |
@@ -527,7 +552,12 @@ jobs:
         run: |
           binding_venv="${RUNNER_TEMP}/${{ matrix.package.distribution }}-venv"
           binding_python="$binding_venv/bin/python"
-          "$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests"
+          "$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests" -m "not f295_final_growth" --junitxml "${RUNNER_TEMP}/${{ matrix.package.distribution }}-binding-tests.xml"
+      - name: Require exact F295 installed PPT LOCAL outcomes
+        if: matrix.package.distribution == 'rpptx'
+        shell: bash
+        run: |
+          python3 -c "from scripts.test_sprint_workflow import f295_installed_members; f295_installed_members('${{ runner.temp }}/rpptx-binding-tests.xml')"
       - name: Validate retained compatibility report contracts
         if: matrix.package.distribution == 'rdocx'
         run: python3 -m unittest -v scripts.test_sprint_workflow.CompatibilityReportTests

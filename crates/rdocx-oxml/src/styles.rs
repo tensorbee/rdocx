@@ -1699,82 +1699,92 @@ impl CT_Styles {
 
     /// Parse from XML bytes (the content of word/styles.xml).
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
-        let mut reader = Reader::from_reader(xml);
-        reader.config_mut().trim_text(true);
+        #[cfg(debug_assertions)]
+        let observation_row = 2;
+        #[cfg(debug_assertions)]
+        let observation = crate::document::enter_word_part_parse(observation_row, xml.len());
+        let result = (|| {
+            let mut reader = Reader::from_reader(xml);
+            reader.config_mut().trim_text(true);
 
-        let mut doc_defaults = None;
-        let mut styles = Vec::new();
-        let mut extra_xml = Vec::new();
-        let mut buf = Vec::new();
-        let mut word_prefixes = Vec::new();
-        let mut namespace_bindings = Vec::new();
+            let mut doc_defaults = None;
+            let mut styles = Vec::new();
+            let mut extra_xml = Vec::new();
+            let mut buf = Vec::new();
+            let mut word_prefixes = Vec::new();
+            let mut namespace_bindings = Vec::new();
 
-        loop {
-            match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(ref e)) => {
-                    let name = e.name();
-                    let prefixes = word_prefixes_at(e, &word_prefixes)?;
-                    if is_word_element(name.as_ref(), b"docDefaults", &prefixes) {
-                        let bindings = namespace_bindings_at(e, &namespace_bindings)?;
-                        reader.config_mut().trim_text(false);
-                        let captured = capture_element(&mut reader, e)?;
-                        reader.config_mut().trim_text(true);
-                        let raw = crate::text::raw_with_external_bindings(&captured, &bindings)?;
-                        doc_defaults = Some(CT_DocDefaults::from_source_xml(&raw, &prefixes)?);
-                    } else if is_word_element(name.as_ref(), b"style", &prefixes) {
-                        let bindings = namespace_bindings_at(e, &namespace_bindings)?;
-                        styles.push(CT_Style::from_xml_with_prefixes(
-                            &mut reader,
-                            e,
-                            &prefixes,
-                            &bindings,
-                        )?);
-                    } else if is_word_element(name.as_ref(), b"styles", &prefixes) {
-                        // Root element, continue
-                        word_prefixes = prefixes.into_owned();
-                        namespace_bindings = namespace_bindings_at(e, &namespace_bindings)?;
-                    } else {
-                        let bindings = namespace_bindings_at(e, &namespace_bindings)?;
-                        reader.config_mut().trim_text(false);
-                        let captured = capture_element(&mut reader, e)?;
-                        reader.config_mut().trim_text(true);
-                        extra_xml.push(make_style_raw_self_contained(&captured, &bindings)?);
+            loop {
+                match reader.read_event_into(&mut buf) {
+                    Ok(Event::Start(ref e)) => {
+                        let name = e.name();
+                        let prefixes = word_prefixes_at(e, &word_prefixes)?;
+                        if is_word_element(name.as_ref(), b"docDefaults", &prefixes) {
+                            let bindings = namespace_bindings_at(e, &namespace_bindings)?;
+                            reader.config_mut().trim_text(false);
+                            let captured = capture_element(&mut reader, e)?;
+                            reader.config_mut().trim_text(true);
+                            let raw =
+                                crate::text::raw_with_external_bindings(&captured, &bindings)?;
+                            doc_defaults = Some(CT_DocDefaults::from_source_xml(&raw, &prefixes)?);
+                        } else if is_word_element(name.as_ref(), b"style", &prefixes) {
+                            let bindings = namespace_bindings_at(e, &namespace_bindings)?;
+                            styles.push(CT_Style::from_xml_with_prefixes(
+                                &mut reader,
+                                e,
+                                &prefixes,
+                                &bindings,
+                            )?);
+                        } else if is_word_element(name.as_ref(), b"styles", &prefixes) {
+                            // Root element, continue
+                            word_prefixes = prefixes.into_owned();
+                            namespace_bindings = namespace_bindings_at(e, &namespace_bindings)?;
+                        } else {
+                            let bindings = namespace_bindings_at(e, &namespace_bindings)?;
+                            reader.config_mut().trim_text(false);
+                            let captured = capture_element(&mut reader, e)?;
+                            reader.config_mut().trim_text(true);
+                            extra_xml.push(make_style_raw_self_contained(&captured, &bindings)?);
+                        }
                     }
-                }
-                Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, &word_prefixes)?;
-                    let bindings = namespace_bindings_at(e, &namespace_bindings)?;
-                    if is_word_element(e.name().as_ref(), b"docDefaults", &prefixes) {
-                        let raw = crate::text::raw_with_external_bindings(
-                            &capture_empty_element(e)?,
-                            &bindings,
-                        )?;
-                        doc_defaults = Some(CT_DocDefaults::from_source_xml(&raw, &prefixes)?);
-                    } else if is_word_element(e.name().as_ref(), b"style", &prefixes) {
-                        let owned = e.to_owned();
-                        let mut empty = Reader::from_reader(&[] as &[u8]);
-                        styles.push(CT_Style::from_xml_with_prefixes(
-                            &mut empty, &owned, &prefixes, &bindings,
-                        )?);
-                    } else if !is_word_element(e.name().as_ref(), b"styles", &prefixes) {
-                        extra_xml.push(make_style_raw_self_contained(
-                            &capture_empty_element(e)?,
-                            &bindings,
-                        )?);
+                    Ok(Event::Empty(ref e)) => {
+                        let prefixes = word_prefixes_at(e, &word_prefixes)?;
+                        let bindings = namespace_bindings_at(e, &namespace_bindings)?;
+                        if is_word_element(e.name().as_ref(), b"docDefaults", &prefixes) {
+                            let raw = crate::text::raw_with_external_bindings(
+                                &capture_empty_element(e)?,
+                                &bindings,
+                            )?;
+                            doc_defaults = Some(CT_DocDefaults::from_source_xml(&raw, &prefixes)?);
+                        } else if is_word_element(e.name().as_ref(), b"style", &prefixes) {
+                            let owned = e.to_owned();
+                            let mut empty = Reader::from_reader(&[] as &[u8]);
+                            styles.push(CT_Style::from_xml_with_prefixes(
+                                &mut empty, &owned, &prefixes, &bindings,
+                            )?);
+                        } else if !is_word_element(e.name().as_ref(), b"styles", &prefixes) {
+                            extra_xml.push(make_style_raw_self_contained(
+                                &capture_empty_element(e)?,
+                                &bindings,
+                            )?);
+                        }
                     }
+                    Ok(Event::Eof) => break,
+                    Err(e) => return Err(e.into()),
+                    _ => {}
                 }
-                Ok(Event::Eof) => break,
-                Err(e) => return Err(e.into()),
-                _ => {}
+                buf.clear();
             }
-            buf.clear();
-        }
 
-        Ok(CT_Styles {
-            doc_defaults,
-            styles,
-            extra_xml,
-        })
+            Ok(CT_Styles {
+                doc_defaults,
+                styles,
+                extra_xml,
+            })
+        })();
+        #[cfg(debug_assertions)]
+        crate::document::leave_word_part_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     /// Serialize to XML bytes.

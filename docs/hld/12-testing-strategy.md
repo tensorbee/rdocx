@@ -5356,3 +5356,53 @@ and complete errors with the owned attribute contract before checking temporary
 value copies. Capacity controls exercise both a lying ZIP size and an actual
 reserve-overflow decline. Pointer observations count only the activated local
 case. They provide no elapsed-time, allocation-total or RSS qualification.
+
+
+### Finite work-provider controls and catalogue custody
+
+The F295 LOCAL roster has31 source-defined members:16 existing predicates,
+five literal-kernel controls and ten primitive controls. Native Word/OXML/PPT/
+OPC libtests supply25 members, the separate default-feature Word binding
+libtest supplies four and an identified installed debug PPT producer supplies
+two. A Native dependency's cfg(test) counters are not visible in a binding
+producer. Required members must appear exactly once in the actual executable
+list and pass without ignored or skipped outcomes. The binding237 optional
+profile input must be absent, including no empty value. Native stack is8 MiB.
+
+| Ledger | Actual unit and boundary | Required interpretation |
+|---|---|---|
+| Model Clone | Eight entered/completed callee rows, Text and raw-body bytes | Preserve every declaration-order field/variant copy. Arc handles are not copied part payloads |
+| Native | Seven entered/success/non-success/unfinished rows and four extents | Result errors, Option absence and infallible completion retain their actual meanings |
+| Word writer | Eight outer/core, Whole/Frame and paused-context rows | Core success can precede outer failure. Direct Source core and paused work remain visible |
+| Word/PPT parsers | Named complete facades, reached root cores and input extents | Required-child facade refusal is distinct from successful core parsing |
+| OPC | Package/ZIP/read/write/entry/finish rows and metadata parsing | Offered/completed writes and actual expanded bytes are separate. Unknown partial output is not successful output |
+| Presentation/package Clone | Separate entered/completed callee pairs | One deck clone nests one package clone without becoming two deck copies |
+
+Primitive controls compare complete values, source/raw members, relationships
+and actual sharing after ending the window. The plain two-paragraph/two-run/
+two-Text clone fixture has exact typed-unit counts, with separate positive
+property and nonempty RawXml cases. Disposable MediaNamer continuations check
+its unchanged private Clone behavior without inventing structural access.
+An extra real clone, parser, writer or owner scan must preserve full semantics
+before the unchanged predicate rejects its actual additional work. Synthetic
+overflow and unfinished states are labelled lifecycle controls and never earn
+work credit. Restore the ordinary predicate and prove its next pass.
+
+The scalar-cell primitive observes original60/120/240 construction and actual
+nested, selector, correspondence, index and resource-refusal prefixes. It does
+not turn the initial scan-site schedule into a whole-call cap. Existing exact
+registry and old16 predicates remain binding. Full scalar optimization and its
+separate end-to-end criteria belong to F296. Future COW representations must
+revalidate copied-unit expectations while keeping direct positive activation.
+
+The original500 timing keys and two audits are promoted into existing Python
+carriers with isolated helper names. Their original recipes, fixture builders,
+call ordering, samples, cutoffs and thresholds are preserved by source AST and
+ordered-key guards. Eight original issue authorities retain exact source-body
+custody and their original final protocols, including Issue389's seven-row
+family join and the separate F291/F294 comparison authority. Mapping and actual
+collection are distinct from function execution and numerical acceptance.
+The `f295_final_growth` selector keeps these ordinary-release clocks and audits
+out of the LOCAL and ordinary functional CI phases. Final qualification still
+requires the original complete catalogue, public artifact/host proof and all
+original numerical, schema, memory, typing, WASM, archive, hash and pixel riders.

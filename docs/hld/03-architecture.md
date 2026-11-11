@@ -3762,3 +3762,33 @@ reusing the reader buffer. Numeric outer-shadow and custom-dash helpers parse
 the first matching raw attribute while its event is borrowed. Their public
 owned attribute getter, first-match selection and error payloads stay unchanged.
 No event or attribute borrow enters a persistent model.
+
+
+### Debug work observations at actual producers
+
+Explicit debug observation windows measure named callees rather than inferring
+work from a facade entry. Word typed Clone hooks cover the document, body, body
+variant, paragraph, run, Text and paragraph/run properties. Separate Native
+rows cover model/staging clone, physical owner scan, direct item inventory,
+scalar route and modeled cell count/selection. Text and nonempty raw body
+payload lengths are copied-byte units. Property copies and Arc handle copies
+are distinct units, without an inferred allocation or RSS total.
+
+Whole Word writer observations distinguish outer producer from core emitter,
+Whole from Frame and ordinary from staging-paused callers. Pausing classifies
+reached work rather than removing it. Direct Source emission can reach the
+core without its outer producer. Word and PPT parser observations distinguish
+complete facade outcomes from root-core outcomes. OPC observes actual package
+write/read, ZIP construction, entry write/read and finish boundaries, plus
+metadata parsers and the package Clone callee. Presentation has an independent
+Clone ledger. These nested units are nonadditive.
+
+Each ledger is debug-only, doc-hidden and inactive until explicitly begun.
+Nested begin refuses without resetting, end stops the window before inspection
+and missing end, checked overflow or unfinished work prevents credit. Fixed
+counters retain no model, source, owner, path or per-operation history. Release
+Clone derives remain unchanged. The failed owner-reader prefix reuses the
+preexisting A9 position once in libtests. Outside that test context, its absent
+failed-prefix extent makes an active observation invalid, never a claimed zero.
+Instrumentation adds no parse, serializer, namespace lookup or generic I/O query to measure work and does not authorize
+omitting existing Source, Field, resource or first-error checks.

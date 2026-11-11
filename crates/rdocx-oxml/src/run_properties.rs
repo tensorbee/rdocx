@@ -433,7 +433,8 @@ impl CT_EastAsianLayout {
 }
 
 /// `CT_RPr` — Run properties.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Default, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 #[allow(non_snake_case)]
 pub struct CT_RPr {
     /// Character style ID (rStyle)
@@ -564,6 +565,76 @@ pub struct CT_RPr {
     /// Schema slots and occurrences for retained raw children.
     #[doc(hidden)]
     pub revision_xml_positions: Vec<(u8, usize)>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_RPr {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(7, false, 0, 0);
+        let cloned = Self {
+            style_id: self.style_id.clone(),
+            font_ascii: self.font_ascii.clone(),
+            font_hansi: self.font_hansi.clone(),
+            font_east_asia: self.font_east_asia.clone(),
+            font_cs: self.font_cs.clone(),
+            font_ascii_theme: self.font_ascii_theme.clone(),
+            font_hansi_theme: self.font_hansi_theme.clone(),
+            font_east_asia_theme: self.font_east_asia_theme.clone(),
+            font_cs_theme: self.font_cs_theme.clone(),
+            font_hint: self.font_hint.clone(),
+            font_extra_attributes: self.font_extra_attributes.clone(),
+            bold: self.bold,
+            bold_cs: self.bold_cs,
+            italic: self.italic,
+            italic_cs: self.italic_cs,
+            underline: self.underline,
+            strike: self.strike,
+            dstrike: self.dstrike,
+            sz: self.sz,
+            sz_cs: self.sz_cs,
+            color: self.color.clone(),
+            color_theme: self.color_theme.clone(),
+            color_theme_tint: self.color_theme_tint,
+            color_theme_shade: self.color_theme_shade,
+            color_extra_attributes: self.color_extra_attributes.clone(),
+            highlight: self.highlight,
+            caps: self.caps,
+            small_caps: self.small_caps,
+            vert_align: self.vert_align.clone(),
+            spacing: self.spacing,
+            width_scale: self.width_scale,
+            position: self.position,
+            shading: self.shading.clone(),
+            vanish: self.vanish,
+            outline: self.outline,
+            shadow: self.shadow,
+            emboss: self.emboss,
+            imprint: self.imprint,
+            no_proof: self.no_proof,
+            snap_to_grid: self.snap_to_grid,
+            web_hidden: self.web_hidden,
+            kern: self.kern,
+            effect: self.effect.clone(),
+            border: self.border.clone(),
+            fit_text: self.fit_text.clone(),
+            complex_script: self.complex_script,
+            emphasis_mark: self.emphasis_mark.clone(),
+            east_asian_layout: self.east_asian_layout.clone(),
+            spec_vanish: self.spec_vanish,
+            office_math: self.office_math,
+            rtl: self.rtl,
+            language: self.language.clone(),
+            language_east_asia: self.language_east_asia.clone(),
+            language_bidi: self.language_bidi.clone(),
+            language_extra_attributes: self.language_extra_attributes.clone(),
+            revision_markers: self.revision_markers.clone(),
+            change: self.change.clone(),
+            revision_xml: self.revision_xml.clone(),
+            revision_xml_positions: self.revision_xml_positions.clone(),
+        };
+        crate::document::note_model_clone(7, true, 0, 0);
+        cloned
+    }
 }
 
 /// Empty measurement leaves share exact scalar decoding with source qualification.

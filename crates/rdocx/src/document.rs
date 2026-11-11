@@ -7940,11 +7940,135 @@ std::thread_local! {
     static OPENED_VALUE_EQ_CALLS: std::cell::Cell<[usize; 2]> = const { std::cell::Cell::new([0; 2]) };
 }
 
+#[cfg(debug_assertions)]
+#[derive(Default)]
+struct NativeWorkObservation {
+    active: bool,
+    generation: u64,
+    rows: [[u64; 4]; 7],
+    totals: [u64; 4],
+    invalid: bool,
+}
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static NATIVE_WORK_OBSERVATION: std::cell::RefCell<NativeWorkObservation> = std::cell::RefCell::new(NativeWorkObservation::default());
+}
+#[cfg(debug_assertions)]
+fn enter_native_work(row: usize) -> Option<u64> {
+    NATIVE_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        for column in [0, 3] {
+            if let Some(value) = state.rows[row][column].checked_add(1) {
+                state.rows[row][column] = value;
+            } else {
+                state.invalid = true;
+            }
+        }
+        Some(state.generation)
+    })
+}
+#[cfg(debug_assertions)]
+fn leave_native_work(row: usize, generation: Option<u64>, ok: bool) {
+    NATIVE_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active || generation.is_none() {
+            return;
+        }
+        if generation != Some(state.generation) {
+            state.invalid = true;
+            return;
+        }
+        let column = if ok { 1 } else { 2 };
+        if let Some(value) = state.rows[row][column].checked_add(1) {
+            state.rows[row][column] = value;
+        } else {
+            state.invalid = true;
+        }
+        if let Some(value) = state.rows[row][3].checked_sub(1) {
+            state.rows[row][3] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+#[cfg(debug_assertions)]
+fn native_work_extent(slot: usize, amount: usize) {
+    NATIVE_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return;
+        }
+        if let Some(value) = u64::try_from(amount)
+            .ok()
+            .and_then(|amount| state.totals[slot].checked_add(amount))
+        {
+            state.totals[slot] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+impl Document {
+    /// Start actual Native work observation, retaining old metric protocols.
+    #[doc(hidden)]
+    pub fn begin_native_work_observation() -> bool {
+        NATIVE_WORK_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.active {
+                return false;
+            }
+            let Some(generation) = state.generation.checked_add(1) else {
+                return false;
+            };
+            *state = NativeWorkObservation {
+                active: true,
+                generation,
+                ..Default::default()
+            };
+            true
+        })
+    }
+    /// End before correctness inspection. Unfinished rows invalidate a window.
+    #[doc(hidden)]
+    pub fn end_native_work_observation() -> Option<([[u64; 4]; 7], [u64; 4], bool)> {
+        NATIVE_WORK_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if !state.active {
+                return None;
+            }
+            state.active = false;
+            Some((
+                state.rows,
+                state.totals,
+                state.invalid || state.rows.iter().any(|row| row[3] != 0),
+            ))
+        })
+    }
+}
+
 /// Owns model value and invalidates clone equality before mutable access.
-#[derive(Clone)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 pub(crate) struct DocumentModel {
     value: CT_Document,
     opening_clone: Option<Arc<()>>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for DocumentModel {
+    fn clone(&self) -> Self {
+        let observation = enter_native_work(0);
+        let cloned = Self {
+            value: self.value.clone(),
+            opening_clone: self.opening_clone.clone(),
+        };
+        leave_native_work(0, observation, true);
+        cloned
+    }
 }
 
 impl DocumentModel {
@@ -8735,6 +8859,16 @@ fn assert_kept_main_document_without_initializing(
 #[allow(dead_code)]
 fn without_staging_work<T>(run: impl FnOnce() -> T) -> T {
     let paused = STAGING_WORK_PAUSED.with(|cell| cell.replace(true));
+    struct WriterObservationPause(bool);
+    impl Drop for WriterObservationPause {
+        fn drop(&mut self) {
+            rdocx_oxml::document::replace_document_writer_observation_paused(self.0);
+        }
+    }
+    let _writer_observation_pause = WriterObservationPause(
+        rdocx_oxml::document::replace_document_writer_observation_paused(true),
+    );
+
     #[cfg(test)]
     let result = a9_without_lookup_work(run);
     #[cfg(not(test))]
@@ -15452,20 +15586,29 @@ fn direct_story_content_items_in(
     owner: &StoryOwnerSpan,
     story_items: &[StoryItemSpan],
 ) -> Result<Vec<StoryItemSpan>> {
-    let mut items = Vec::new();
-    for item in story_items {
-        if !item.direct_owner_child {
-            continue;
+    #[cfg(debug_assertions)]
+    let observation = enter_native_work(3);
+    let result = (|| {
+        let mut items = Vec::new();
+        for item in story_items {
+            #[cfg(debug_assertions)]
+            native_work_extent(2, 1);
+            if !item.direct_owner_child {
+                continue;
+            }
+            if owner.kind == StoryKind::Body
+                && item.kind == StoryItemKind::PreservedNode
+                && content_fragment_root_is_section_properties(xml, item)?
+            {
+                continue;
+            }
+            items.push(item.clone());
         }
-        if owner.kind == StoryKind::Body
-            && item.kind == StoryItemKind::PreservedNode
-            && content_fragment_root_is_section_properties(xml, item)?
-        {
-            continue;
-        }
-        items.push(item.clone());
-    }
-    Ok(items)
+        Ok(items)
+    })();
+    #[cfg(debug_assertions)]
+    leave_native_work(3, observation, result.is_ok());
+    result
 }
 
 pub(crate) fn validate_fragment_block_content(content: &[u8]) -> Result<()> {
@@ -19406,147 +19549,190 @@ pub(crate) fn scan_story_owners_with_special(
     root_kind: StoryKind,
     include_special: bool,
 ) -> Result<Vec<StoryOwnerSpan>> {
-    let empty_word_prefixes = Arc::new(Vec::new());
-    #[cfg(test)]
-    STORY_OWNER_SCANS.set(STORY_OWNER_SCANS.get() + 1);
-    let source_displacement = story_xml_source_displacement(xml);
-    let mut reader = NsReader::from_reader(xml);
-    reader.config_mut().trim_text(false);
-    let mut stack: Vec<XmlElementFrame> = Vec::new();
-    let mut owners = Vec::new();
-    let mut buffer = Vec::new();
-    loop {
-        let before = source_displacement + reader.buffer_position() as usize;
-        let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
-            Ok(event) => event,
-            Err(error) => {
-                #[cfg(test)]
-                a9_lookup_read(
-                    "scan_story_owners_with_special.events",
-                    before,
-                    source_displacement + reader.buffer_position() as usize,
-                );
-                return Err(Error::Other(format!("story XML scan failed: {error}")));
-            }
-        };
-        let namespace_kind = story_namespace(&namespace);
-        let is_word_namespace = namespace_kind == StoryNamespace::Word;
-        drop(namespace);
-        let after = source_displacement + reader.buffer_position() as usize;
+    #[cfg(debug_assertions)]
+    let observation = enter_native_work(2);
+    let result = (|| {
+        let empty_word_prefixes = Arc::new(Vec::new());
         #[cfg(test)]
-        a9_lookup_read("scan_story_owners_with_special.events", before, after);
-        match event {
-            Event::Start(element) => {
-                let is_word = is_word_namespace;
-                let local_name = story_frame_local_name(element.local_name().as_ref());
-                let sdt_context = story_element_sdt_context(&stack, namespace_kind, &local_name);
-                let direct_owner_child =
-                    stack.last().is_some_and(|frame| frame.owner_kind.is_some());
-                let mut opaque = opaque_story_event(
-                    &mut stack,
-                    namespace_kind,
-                    &local_name,
-                    &element,
-                    false,
-                    xml,
-                    before,
-                    after,
-                )? || (direct_owner_child
-                    && direct_story_item_kind(is_word, &local_name)
-                        == StoryItemKind::PreservedNode);
-                let mut candidate = (!opaque && is_word)
-                    .then(|| owner_kind(&local_name))
-                    .flatten();
-                if matches!(candidate, Some(StoryKind::Footnote | StoryKind::Endnote))
-                    && !include_special
-                    && !editable_note_owner(&reader, &element)?
-                {
-                    candidate = None;
-                    opaque = true;
+        STORY_OWNER_SCANS.set(STORY_OWNER_SCANS.get() + 1);
+        let source_displacement = story_xml_source_displacement(xml);
+        let mut reader = NsReader::from_reader(xml);
+        reader.config_mut().trim_text(false);
+        let mut stack: Vec<XmlElementFrame> = Vec::new();
+        let mut owners = Vec::new();
+        let mut buffer = Vec::new();
+        loop {
+            let before = source_displacement + reader.buffer_position() as usize;
+            let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
+                Ok(event) => event,
+                Err(error) => {
+                    #[cfg(test)]
+                    {
+                        // Reuse the preexisting A9 failed-read position, once.
+                        let after = source_displacement + reader.buffer_position() as usize;
+                        #[cfg(debug_assertions)]
+                        if let Some(advanced) = after.checked_sub(before) {
+                            native_work_extent(0, advanced);
+                        } else {
+                            NATIVE_WORK_OBSERVATION.with(|state| {
+                                let mut state = state.borrow_mut();
+                                if state.active {
+                                    state.invalid = true;
+                                }
+                            });
+                        }
+                        a9_lookup_read("scan_story_owners_with_special.events", before, after);
+                    }
+                    #[cfg(all(debug_assertions, not(test)))]
+                    NATIVE_WORK_OBSERVATION.with(|state| {
+                        // No existing failed-prefix position is available here.
+                        // Preserve the returned error, and expose unknown extent.
+                        let mut state = state.borrow_mut();
+                        if state.active {
+                            state.invalid = true;
+                        }
+                    });
+                    return Err(Error::Other(format!("story XML scan failed: {error}")));
                 }
-                let inherited = stack
-                    .last()
-                    .map_or(&empty_word_prefixes, |frame| &frame.word_prefixes);
-                let word_prefixes = story_word_prefixes_at(&element, inherited, is_word)?;
-                stack.push(XmlElementFrame {
-                    namespace: namespace_kind,
-                    local_name,
-                    is_word,
-                    full_start: before,
-                    owner_kind: candidate.filter(|kind| {
-                        *kind == root_kind
-                            || matches!(kind, StoryKind::TableCell | StoryKind::TextBox)
-                    }),
-                    item_kind: None,
-                    direct_owner_child: false,
-                    sdt_context,
-                    word_prefixes,
-                    opaque,
-                    typed_sdt_content_seen: false,
+            };
+            let namespace_kind = story_namespace(&namespace);
+            let is_word_namespace = namespace_kind == StoryNamespace::Word;
+            drop(namespace);
+            let after = source_displacement + reader.buffer_position() as usize;
+            #[cfg(debug_assertions)]
+            if let Some(advanced) = after.checked_sub(before) {
+                native_work_extent(0, advanced);
+            } else {
+                NATIVE_WORK_OBSERVATION.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if state.active {
+                        state.invalid = true;
+                    }
                 });
             }
-            Event::Empty(element) => {
-                let direct_owner_child =
-                    stack.last().is_some_and(|frame| frame.owner_kind.is_some());
-                let local_name = element.local_name();
-                let opaque = opaque_story_event(
-                    &mut stack,
-                    namespace_kind,
-                    local_name.as_ref(),
-                    &element,
-                    true,
-                    xml,
-                    before,
-                    after,
-                )? || (direct_owner_child
-                    && direct_story_item_kind(is_word_namespace, local_name.as_ref())
-                        == StoryItemKind::PreservedNode);
-                if is_word_namespace
-                    && !opaque
-                    && let Some(kind) = owner_kind(local_name.as_ref()).filter(|kind| {
-                        *kind == root_kind
-                            || matches!(kind, StoryKind::TableCell | StoryKind::TextBox)
-                    })
-                    && (!matches!(kind, StoryKind::Footnote | StoryKind::Endnote)
-                        || include_special
-                        || editable_note_owner(&reader, &element)?)
-                {
-                    owners.push(StoryOwnerSpan {
-                        kind,
-                        owner_index: 0,
-                        full: before..after,
-                        fingerprint: structural_fingerprint(&xml[before..after])?,
+            #[cfg(test)]
+            a9_lookup_read("scan_story_owners_with_special.events", before, after);
+            match event {
+                Event::Start(element) => {
+                    let is_word = is_word_namespace;
+                    let local_name = story_frame_local_name(element.local_name().as_ref());
+                    let sdt_context =
+                        story_element_sdt_context(&stack, namespace_kind, &local_name);
+                    let direct_owner_child =
+                        stack.last().is_some_and(|frame| frame.owner_kind.is_some());
+                    let mut opaque = opaque_story_event(
+                        &mut stack,
+                        namespace_kind,
+                        &local_name,
+                        &element,
+                        false,
+                        xml,
+                        before,
+                        after,
+                    )? || (direct_owner_child
+                        && direct_story_item_kind(is_word, &local_name)
+                            == StoryItemKind::PreservedNode);
+                    let mut candidate = (!opaque && is_word)
+                        .then(|| owner_kind(&local_name))
+                        .flatten();
+                    if matches!(candidate, Some(StoryKind::Footnote | StoryKind::Endnote))
+                        && !include_special
+                        && !editable_note_owner(&reader, &element)?
+                    {
+                        candidate = None;
+                        opaque = true;
+                    }
+                    let inherited = stack
+                        .last()
+                        .map_or(&empty_word_prefixes, |frame| &frame.word_prefixes);
+                    let word_prefixes = story_word_prefixes_at(&element, inherited, is_word)?;
+                    stack.push(XmlElementFrame {
+                        namespace: namespace_kind,
+                        local_name,
+                        is_word,
+                        full_start: before,
+                        owner_kind: candidate.filter(|kind| {
+                            *kind == root_kind
+                                || matches!(kind, StoryKind::TableCell | StoryKind::TextBox)
+                        }),
+                        item_kind: None,
+                        direct_owner_child: false,
+                        sdt_context,
+                        word_prefixes,
+                        opaque,
+                        typed_sdt_content_seen: false,
                     });
                 }
-            }
-            Event::End(_) => {
-                let Some(frame) = stack.pop() else {
-                    return Err(Error::Other(
-                        "story XML contains an unmatched closing element".to_owned(),
-                    ));
-                };
-                if let Some(kind) = frame.owner_kind {
-                    owners.push(StoryOwnerSpan {
-                        kind,
-                        owner_index: 0,
-                        full: frame.full_start..after,
-                        fingerprint: structural_fingerprint(&xml[frame.full_start..after])?,
-                    });
+                Event::Empty(element) => {
+                    let direct_owner_child =
+                        stack.last().is_some_and(|frame| frame.owner_kind.is_some());
+                    let local_name = element.local_name();
+                    let opaque = opaque_story_event(
+                        &mut stack,
+                        namespace_kind,
+                        local_name.as_ref(),
+                        &element,
+                        true,
+                        xml,
+                        before,
+                        after,
+                    )? || (direct_owner_child
+                        && direct_story_item_kind(is_word_namespace, local_name.as_ref())
+                            == StoryItemKind::PreservedNode);
+                    if is_word_namespace
+                        && !opaque
+                        && let Some(kind) = owner_kind(local_name.as_ref()).filter(|kind| {
+                            *kind == root_kind
+                                || matches!(kind, StoryKind::TableCell | StoryKind::TextBox)
+                        })
+                        && (!matches!(kind, StoryKind::Footnote | StoryKind::Endnote)
+                            || include_special
+                            || editable_note_owner(&reader, &element)?)
+                    {
+                        owners.push(StoryOwnerSpan {
+                            kind,
+                            owner_index: 0,
+                            full: before..after,
+                            fingerprint: structural_fingerprint(&xml[before..after])?,
+                        });
+                        #[cfg(debug_assertions)]
+                        native_work_extent(1, 1);
+                    }
                 }
+                Event::End(_) => {
+                    let Some(frame) = stack.pop() else {
+                        return Err(Error::Other(
+                            "story XML contains an unmatched closing element".to_owned(),
+                        ));
+                    };
+                    if let Some(kind) = frame.owner_kind {
+                        owners.push(StoryOwnerSpan {
+                            kind,
+                            owner_index: 0,
+                            full: frame.full_start..after,
+                            fingerprint: structural_fingerprint(&xml[frame.full_start..after])?,
+                        });
+                        #[cfg(debug_assertions)]
+                        native_work_extent(1, 1);
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
             }
-            Event::Eof => break,
-            _ => {}
+            buffer.clear();
         }
-        buffer.clear();
-    }
-    owners.sort_by_key(|owner| owner.full.start);
-    let mut counts = HashMap::new();
-    for owner in &mut owners {
-        let count = counts.entry(owner.kind).or_insert(0usize);
-        owner.owner_index = *count;
-        *count += 1;
-    }
-    Ok(owners)
+        owners.sort_by_key(|owner| owner.full.start);
+        let mut counts = HashMap::new();
+        for owner in &mut owners {
+            let count = counts.entry(owner.kind).or_insert(0usize);
+            owner.owner_index = *count;
+            *count += 1;
+        }
+        Ok(owners)
+    })();
+    #[cfg(debug_assertions)]
+    leave_native_work(2, observation, result.is_ok());
+    result
 }
 
 /// Pair the non-cell story owners of `scanned`, the bytes revision resolution
@@ -23155,46 +23341,57 @@ fn modeled_main_cell_routes(
 }
 
 fn modeled_main_cell_route(xml: &[u8], target: &StoryOwnerSpan) -> Result<(usize, usize)> {
-    let body = scan_story_owners(xml, StoryKind::Body)?
-        .into_iter()
-        .inspect(|_| {
-            #[cfg(test)]
-            a9_lookup_candidate("modeled_main_cell_route.candidate.1");
-        })
-        .find(|owner| owner.kind == StoryKind::Body)
-        .ok_or_else(|| Error::Other("main document body owner was not found".to_owned()))?;
-    let direct_items = direct_story_content_items(xml, &body)?;
-    let (content_index, direct_item) = direct_items
-        .iter()
-        .inspect(|_| {
-            #[cfg(test)]
-            a9_lookup_candidate("modeled_main_cell_route.candidate.2");
-        })
-        .enumerate()
-        .find(|(_, item)| item.full.start <= target.full.start && target.full.end <= item.full.end)
-        .ok_or_else(|| Error::Other("table-cell owner has no direct body container".to_owned()))?;
-    if !matches!(
-        direct_item.kind,
-        StoryItemKind::Table | StoryItemKind::ContentControl
-    ) {
-        return Err(Error::Other(
-            "HTML fragments require a modeled main-document table-cell owner".to_owned(),
-        ));
-    }
-    let cell_index = scan_story_owners(xml, StoryKind::Body)?
-        .into_iter()
-        .inspect(|_| {
-            #[cfg(test)]
-            a9_lookup_candidate("modeled_main_cell_route.candidate.3");
-        })
-        .filter(|owner| {
-            owner.kind == StoryKind::TableCell
-                && direct_item.full.start <= owner.full.start
-                && owner.full.end <= direct_item.full.end
-        })
-        .position(|owner| owner.full == target.full)
-        .ok_or_else(|| Error::Other("modeled table-cell owner was not found".to_owned()))?;
-    Ok((content_index, cell_index))
+    #[cfg(debug_assertions)]
+    let observation = enter_native_work(4);
+    let result = (|| {
+        let body = scan_story_owners(xml, StoryKind::Body)?
+            .into_iter()
+            .inspect(|_| {
+                #[cfg(test)]
+                a9_lookup_candidate("modeled_main_cell_route.candidate.1");
+            })
+            .find(|owner| owner.kind == StoryKind::Body)
+            .ok_or_else(|| Error::Other("main document body owner was not found".to_owned()))?;
+        let direct_items = direct_story_content_items(xml, &body)?;
+        let (content_index, direct_item) = direct_items
+            .iter()
+            .inspect(|_| {
+                #[cfg(test)]
+                a9_lookup_candidate("modeled_main_cell_route.candidate.2");
+            })
+            .enumerate()
+            .find(|(_, item)| {
+                item.full.start <= target.full.start && target.full.end <= item.full.end
+            })
+            .ok_or_else(|| {
+                Error::Other("table-cell owner has no direct body container".to_owned())
+            })?;
+        if !matches!(
+            direct_item.kind,
+            StoryItemKind::Table | StoryItemKind::ContentControl
+        ) {
+            return Err(Error::Other(
+                "HTML fragments require a modeled main-document table-cell owner".to_owned(),
+            ));
+        }
+        let cell_index = scan_story_owners(xml, StoryKind::Body)?
+            .into_iter()
+            .inspect(|_| {
+                #[cfg(test)]
+                a9_lookup_candidate("modeled_main_cell_route.candidate.3");
+            })
+            .filter(|owner| {
+                owner.kind == StoryKind::TableCell
+                    && direct_item.full.start <= owner.full.start
+                    && owner.full.end <= direct_item.full.end
+            })
+            .position(|owner| owner.full == target.full)
+            .ok_or_else(|| Error::Other("modeled table-cell owner was not found".to_owned()))?;
+        Ok((content_index, cell_index))
+    })();
+    #[cfg(debug_assertions)]
+    leave_native_work(4, observation, result.is_ok());
+    result
 }
 
 /// The body story path of each paragraph of `body`, in
@@ -23460,24 +23657,33 @@ fn nth_cell_in_row<'a>(row: &'a mut CT_Row, index: &mut usize) -> Option<&'a mut
 }
 
 fn take_cell<'a>(cell: &'a mut CT_Tc, index: &mut usize) -> Option<&'a mut CT_Tc> {
-    #[cfg(test)]
-    FX237_LEGACY_CELL_STEPS.set(FX237_LEGACY_CELL_STEPS.get() + 1);
-    if *index == 0 {
-        Some(cell)
-    } else {
-        *index -= 1;
-        for child in &mut cell.content {
-            let nested = match child {
-                CellContent::Table(table) => nth_cell_in_table(table, index),
-                CellContent::ContentControl(control) => nth_cell_in_control(control, index),
-                CellContent::Paragraph(_) => None,
-            };
-            if nested.is_some() {
-                return nested;
+    #[cfg(debug_assertions)]
+    let observation = enter_native_work(6);
+    let result = (|| {
+        #[cfg(debug_assertions)]
+        native_work_extent(3, 1);
+        #[cfg(test)]
+        FX237_LEGACY_CELL_STEPS.set(FX237_LEGACY_CELL_STEPS.get() + 1);
+        if *index == 0 {
+            Some(cell)
+        } else {
+            *index -= 1;
+            for child in &mut cell.content {
+                let nested = match child {
+                    CellContent::Table(table) => nth_cell_in_table(table, index),
+                    CellContent::ContentControl(control) => nth_cell_in_control(control, index),
+                    CellContent::Paragraph(_) => None,
+                };
+                if nested.is_some() {
+                    return nested;
+                }
             }
+            None
         }
-        None
-    }
+    })();
+    #[cfg(debug_assertions)]
+    leave_native_work(6, observation, result.is_some());
+    result
 }
 
 // Traverse the parsed physical tree once. Coordinates name direct physical
@@ -23607,16 +23813,25 @@ fn cell_count_in_row(row: &CT_Row) -> usize {
 }
 
 fn cell_count_in_cell(cell: &CT_Tc) -> usize {
-    #[cfg(test)]
-    FX237_LEGACY_CELL_STEPS.set(FX237_LEGACY_CELL_STEPS.get() + 1);
-    cell.content
-        .iter()
-        .map(|child| match child {
-            CellContent::Table(table) => cell_count_in_table(table),
-            CellContent::ContentControl(control) => cell_count_in_control(control),
-            CellContent::Paragraph(_) => 0,
-        })
-        .sum()
+    #[cfg(debug_assertions)]
+    let observation = enter_native_work(5);
+    let result = {
+        #[cfg(debug_assertions)]
+        native_work_extent(3, 1);
+        #[cfg(test)]
+        FX237_LEGACY_CELL_STEPS.set(FX237_LEGACY_CELL_STEPS.get() + 1);
+        cell.content
+            .iter()
+            .map(|child| match child {
+                CellContent::Table(table) => cell_count_in_table(table),
+                CellContent::ContentControl(control) => cell_count_in_control(control),
+                CellContent::Paragraph(_) => 0,
+            })
+            .sum()
+    };
+    #[cfg(debug_assertions)]
+    leave_native_work(5, observation, true);
+    result
 }
 
 fn insert_html_content_into_cell(
@@ -25203,7 +25418,9 @@ impl Document {
 
     /// Clone all package and typed state while discarding derived layout caches.
     pub fn clone_for_staging(&self) -> Self {
-        Self {
+        #[cfg(debug_assertions)]
+        let observation = enter_native_work(1);
+        let result = Self {
             package: self.package.clone(),
             document: self.document.clone(),
             root_namespace_declarations: self.root_namespace_declarations.clone(),
@@ -25270,7 +25487,10 @@ impl Document {
             normal_layout_engine: Mutex::new(None),
             deterministic_layout_cache: Mutex::new(None),
             bundled_fallback_layout_engine: Mutex::new(None),
-        }
+        };
+        #[cfg(debug_assertions)]
+        leave_native_work(1, observation, true);
+        result
     }
 
     /// Independent cold reference state for debug agreement oracles only.
@@ -78101,6 +78321,118 @@ mod tests {
         assert_eq!(reopened.header_text().as_deref(), Some("kept header"));
     }
 
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_whole_model_clone_counts_actual_typed_copies() {
+        use rdocx_oxml::document::{begin_model_clone_observation, end_model_clone_observation};
+        const RAW: &[u8] =
+            br#"<x:opaque xmlns:x="urn:f295" keep="raw">payload &amp; bytes</x:opaque>"#;
+        for mode in ["plain", "properties", "raw"] {
+            let mut document = Document::new();
+            document.add_paragraph("alpha");
+            document.add_paragraph("β");
+            assert_eq!(document.document.body.content.len(), 2);
+            for item in &document.document.body.content {
+                let BodyContent::Paragraph(paragraph) = item else {
+                    panic!("direct paragraph");
+                };
+                assert!(paragraph.properties.is_none());
+                assert_eq!(paragraph.runs.len(), 1);
+                assert!(paragraph.runs[0].properties.is_none());
+                assert_eq!(paragraph.runs[0].content.len(), 1);
+                assert!(matches!(
+                    paragraph.runs[0].content[0],
+                    rdocx_oxml::text::RunContent::Text(_)
+                ));
+            }
+            if mode == "properties" {
+                let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0]
+                else {
+                    unreachable!()
+                };
+                paragraph.properties = Some(CT_PPr::default());
+                paragraph.runs[0].properties = Some(CT_RPr::default());
+            }
+            if mode == "raw" {
+                assert!(!RAW.is_empty());
+                document
+                    .document
+                    .body
+                    .content
+                    .push(BodyContent::RawXml(Box::new(RAW.to_vec())));
+                let BodyContent::RawXml(raw) = &document.document.body.content[2] else {
+                    unreachable!()
+                };
+                assert_eq!(raw.as_slice(), RAW);
+                assert_eq!(raw.len(), RAW.len());
+            }
+            let frozen = document.document.value.clone();
+            let expected = [
+                1,
+                1,
+                if mode == "raw" { 3 } else { 2 },
+                2,
+                2,
+                2,
+                u64::from(mode == "properties"),
+                u64::from(mode == "properties"),
+            ];
+            let copied_expected = [
+                ("alpha".len() + "β".len()) as u64,
+                if mode == "raw" { RAW.len() as u64 } else { 0 },
+            ];
+            for copies in [1, 2, 1] {
+                assert!(Document::begin_native_work_observation());
+                assert!(begin_model_clone_observation());
+                assert!(!begin_model_clone_observation());
+                let first = document.document.clone();
+                let second = (copies == 2).then(|| document.document.clone());
+                let (typed, copied, invalid) = end_model_clone_observation().unwrap();
+                let (native, _, native_invalid) = Document::end_native_work_observation().unwrap();
+                assert_eq!(first.value, frozen);
+                assert_eq!(document.document.value, frozen);
+                match (&first.opening_clone, &document.document.opening_clone) {
+                    (Some(a), Some(b)) => assert!(Arc::ptr_eq(a, b)),
+                    (None, None) => {}
+                    _ => panic!("opening allocation clone"),
+                }
+                if let Some(second) = second {
+                    assert_eq!(second.value, frozen);
+                }
+                assert!(!invalid && !native_invalid);
+                assert_eq!(
+                    typed,
+                    expected.map(|count| [count * copies, count * copies])
+                );
+                assert_eq!(copied, copied_expected.map(|bytes| bytes * copies));
+                assert_eq!(native[0], [copies, copies, 0, 0]);
+                eprintln!("F295_MODEL_CLONE_SEMANTIC_READY mode={mode} copies={copies}");
+                let predicate = || {
+                    assert_eq!(typed[0][1], 1);
+                    assert_eq!(copied, copied_expected);
+                };
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+                assert!(end_model_clone_observation().is_none());
+            }
+            assert!(Document::begin_native_work_observation());
+            assert!(begin_model_clone_observation());
+            let staged = document.clone_for_staging();
+            let (typed, copied, invalid) = end_model_clone_observation().unwrap();
+            let (native, _, native_invalid) = Document::end_native_work_observation().unwrap();
+            assert_eq!(staged.document.value, frozen);
+            assert!(staged.package.same_package_as(&document.package));
+            assert!(!invalid && !native_invalid);
+            assert_eq!(typed, expected.map(|count| [count, count]));
+            assert_eq!(copied, copied_expected);
+            assert_eq!(native[0], [1, 1, 0, 0]);
+            assert_eq!(native[1], [1, 1, 0, 0]);
+        }
+    }
+
     #[test]
     fn replace_text_in_body() {
         let mut doc = Document::new();
@@ -89305,6 +89637,370 @@ mod tests {
             Some(main.as_slice())
         );
         assert_related_save("rejected comment id", &rejected_comments, &original);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_scalar_cell_preparation_observes_real_work() {
+        use rdocx_oxml::document::{
+            begin_document_writer_observation, end_document_writer_observation,
+        };
+        fn f295_late_correspondence_observation() {
+            let sentinel = r#"<q:sentinel xmlns:q="urn:kept" value="raw"/>"#;
+            let xml = format!(
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:t>outer before</w:t></w:r></w:p><w:sdt><w:sdtPr><w:tag w:val="nested table"/></w:sdtPr><w:sdtContent><w:tbl><w:tblPr>{sentinel}</w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>controlled table</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:sdtContent></w:sdt><w:p><w:r><w:t>outer after</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#
+            );
+            let mut seed = Document::new();
+            seed.document = crate::document::DocumentModel::unproved(
+                CT_Document::from_xml(xml.as_bytes()).unwrap(),
+            );
+            let bytes = seed.to_bytes().unwrap();
+            for target in 0..3 {
+                let mut document = Document::from_bytes(&bytes).unwrap();
+                let BodyContent::Table(table) = &document.document.body.content[0] else {
+                    panic!("table")
+                };
+                let cell = &table.rows[0].cells[0];
+                assert_eq!(
+                    cell.paragraphs()
+                        .iter()
+                        .map(|paragraph| paragraph.text())
+                        .collect::<Vec<_>>(),
+                    ["outer before", "controlled table", "outer after"]
+                );
+                assert_eq!(
+                    cell.content
+                        .iter()
+                        .filter(|child| matches!(child, CellContent::Paragraph(_)))
+                        .count(),
+                    2
+                );
+                assert!(matches!(cell.content[1], CellContent::ContentControl(_)));
+                let before = document.document.clone();
+                let source = document
+                    .package
+                    .get_part("/word/document.xml")
+                    .unwrap()
+                    .to_vec();
+                assert!(Document::begin_native_work_observation());
+                assert!(rdocx_oxml::document::begin_document_writer_observation());
+                let result = document.cell_paragraph_story_location(0, 0, 0, target);
+                let (writers, writer_invalid) =
+                    rdocx_oxml::document::end_document_writer_observation().unwrap();
+                let (work, _, invalid) = Document::end_native_work_observation().unwrap();
+                let checked_error = result.unwrap_err().to_string();
+                assert!(!invalid && !writer_invalid);
+                assert!(work[1][1] > 0 && writers[0][1] > 0);
+                eprintln!(
+                    "F295_LATE_CORRESPONDENCE target={target} work={work:?} writer={writers:?}"
+                );
+                assert_eq!(
+                    checked_error,
+                    "cell paragraph modeled/source correspondence is unsupported"
+                );
+                let calls = std::cell::Cell::new(0);
+                FX282_CELL_EDITS.set([0, 0]);
+                let actual = document.edit_cell_paragraph(0, 0, 0, target, |paragraph| {
+                    calls.set(calls.get() + 1);
+                    paragraph.set_text("must not reach an unqualified owner")
+                });
+                assert_eq!(actual.unwrap_err().to_string(), checked_error);
+                assert_eq!(calls.get(), 0, "checked owner preflight precedes callback");
+                assert_eq!(
+                    FX282_CELL_EDITS.get(),
+                    [0, 0],
+                    "neither direct publication nor checked edit reached"
+                );
+                assert_eq!(document.document, before);
+                assert_eq!(
+                    document.package.get_part("/word/document.xml"),
+                    Some(source.as_slice())
+                );
+                assert!(
+                    source
+                        .windows(sentinel.len())
+                        .any(|bytes| bytes == sentinel.as_bytes())
+                );
+                let saved_bytes = document.to_bytes().unwrap();
+                assert_eq!(saved_bytes, bytes);
+                let reopened = Document::from_bytes(&saved_bytes).unwrap();
+                let BodyContent::Table(table) = &reopened.document.body.content[0] else {
+                    panic!("table")
+                };
+                assert_eq!(
+                    table.rows[0].cells[0]
+                        .paragraphs()
+                        .into_iter()
+                        .map(CT_P::text)
+                        .collect::<Vec<_>>(),
+                    ["outer before", "controlled table", "outer after"]
+                );
+            }
+        }
+        fn f295_nested_scalar_observation() {
+            let mut document = Document::new();
+            document.add_table(1, 1);
+            let table = document
+                .story_item_snapshots()
+                .unwrap()
+                .into_iter()
+                .find(|item| item.location().item_kind() == StoryItemKind::Table)
+                .unwrap()
+                .location()
+                .clone();
+            let opaque =
+                r#"<p xmlns="urn:producer" keep="exact"><w:r><w:t>phantom</w:t></w:r></p>"#;
+            let xml = format!(
+                r#"<w:tbl xmlns:w="{WORD_NAMESPACE}"><w:tblGrid><w:gridCol w:w="1440"/></w:tblGrid><w:tr><w:tc><w:p><w:fldSimple w:instr="PAGE"><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p>{opaque}<w:sdt><w:sdtContent><w:p><w:r><w:t>outer before</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>nested</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:r><w:t>outer after</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:r><w:t>tail</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#
+            );
+            document.replace_table_xml(&table, &xml).unwrap();
+            let expected = ["7", "outer before", "nested", "outer after", "tail"];
+            assert_eq!(
+                document
+                    .table(0)
+                    .unwrap()
+                    .cell(0, 0)
+                    .unwrap()
+                    .paragraphs()
+                    .map(|paragraph| paragraph.text())
+                    .collect::<Vec<_>>(),
+                expected
+            );
+            for (ordinal, text) in expected.iter().enumerate() {
+                assert!(Document::begin_native_work_observation());
+                assert!(rdocx_oxml::document::begin_document_writer_observation());
+                let result = document.cell_paragraph_story_location(0, 0, 0, ordinal);
+                let (writers, writer_invalid) =
+                    rdocx_oxml::document::end_document_writer_observation().unwrap();
+                let (work, _, invalid) = Document::end_native_work_observation().unwrap();
+                let location = result.unwrap();
+                assert!(!invalid && !writer_invalid);
+                assert!(work[1][1] > 0 && writers[0][1] > 0);
+                eprintln!("F295_NESTED_SCALAR ordinal={ordinal} work={work:?} writer={writers:?}");
+                assert_eq!(
+                    document
+                        .story_range_paragraph_snapshot(&location)
+                        .unwrap()
+                        .text(),
+                    Some(*text)
+                );
+            }
+        }
+
+        f295_late_correspondence_observation();
+        f295_nested_scalar_observation();
+        for cells in [60, 120, 240] {
+            let mut document = Document::new();
+            document.add_table(cells / 6, 6);
+            let routes = document.story_owner_snapshots().unwrap().1;
+            assert_eq!(routes.len(), cells);
+            let before = document.document.value.clone();
+            let package = document.package.clone();
+            for (table, paragraph, expected_error) in [
+                (0, 0, None),
+                (0, 1, Some("cell paragraph index is out of range")),
+                (1, 0, Some("cell index is out of range")),
+            ] {
+                assert!(Document::begin_native_work_observation());
+                assert!(begin_document_writer_observation());
+                let result =
+                    document.cell_paragraph_story_location(table, cells / 6 - 1, 5, paragraph);
+                let (writers, writer_invalid) = end_document_writer_observation().unwrap();
+                let (work, extents, invalid) = Document::end_native_work_observation().unwrap();
+                assert_eq!(document.document.value, before);
+                assert!(document.package.same_package_as(&package));
+                assert!(!invalid && !writer_invalid);
+                assert!(
+                    work[1][0] >= 1 && work[1][1] >= 1,
+                    "actual staging clone is a real reached prefix, not every clone"
+                );
+                match expected_error {
+                    Some(error) => assert_eq!(result.unwrap_err().to_string(), error),
+                    None => {
+                        let location = result.unwrap();
+                        assert_eq!(location.story().kind(), StoryKind::TableCell);
+                        assert_eq!(
+                            document
+                                .story_range_paragraph_snapshot(&location)
+                                .unwrap()
+                                .text(),
+                            Some("")
+                        );
+                    }
+                }
+                if table == 1 {
+                    assert_eq!(
+                        writers, [[0; 4]; 8],
+                        "selector refuses after clone, before writer"
+                    );
+                } else {
+                    assert!(writers[0][0] >= 1 && writers[0][1] >= 1);
+                    assert!(writers[4][0] >= 1 && writers[4][1] >= 1);
+                    assert!(work[2][0] > 0 && extents[0] > 0 && extents[1] > 0);
+                }
+                eprintln!(
+                    "F295_SCALAR_PREFIX cells={cells} table={table} paragraph={paragraph} native={work:?} extents={extents:?} writer={writers:?} whole_total=diagnostic"
+                );
+            }
+        }
+        let mut table = CT_Tbl::new();
+        for _ in 1..33 {
+            let mut outer = CT_Tbl::new();
+            let mut row = CT_Row::new();
+            let mut cell = CT_Tc::new();
+            cell.content = vec![CellContent::Table(table)];
+            row.cells = vec![cell];
+            outer.rows = vec![row];
+            table = outer;
+        }
+        let mut document = Document::new();
+        document.document.body.content = vec![BodyContent::Table(Box::new(table))];
+        assert!(
+            document.table(0).unwrap().cell(0, 0).is_some(),
+            "actual selector precedes writer refusal"
+        );
+        let expected_error = document
+            .cell_paragraph_story_location(0, 0, 0, 0)
+            .unwrap_err()
+            .to_string();
+        assert!(Document::begin_native_work_observation());
+        assert!(begin_document_writer_observation());
+        let actual = document.cell_paragraph_story_location(0, 0, 0, 0);
+        let (writers, writer_invalid) = end_document_writer_observation().unwrap();
+        let (work, _, invalid) = Document::end_native_work_observation().unwrap();
+        assert_eq!(actual.unwrap_err().to_string(), expected_error);
+        assert!(!invalid && !writer_invalid);
+        assert!(work[1][1] > 0);
+        assert_eq!(writers[0], [1, 0, 1, 0]);
+        assert_eq!(writers[4], [1, 0, 1, 0]);
+        eprintln!("F295_RESOURCE_WRITER_REFUSAL work={work:?} writer={writers:?}");
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_real_registry_rescan_exceeds_existing_owner_budget() {
+        for cells in [60, 120, 240] {
+            let mut document = Document::new();
+            document.add_table(cells / 6, 6);
+            let source = document.document.to_xml().unwrap();
+            let expected_owners = scan_story_owners(&source, StoryKind::Body).unwrap();
+            let before = document.document.value.clone();
+            let package = document.package.clone();
+            for extra in [false, true, false] {
+                STORY_SOURCE_BUILDS.set(0);
+                STORY_OWNER_SCANS.set(0);
+                STORY_NAMESPACE_SCANS.set(0);
+                FX237_ITEM_SCANS.set(0);
+                assert!(Document::begin_native_work_observation());
+                let routes = document.story_owner_snapshots().unwrap().1;
+                let extra_owners =
+                    extra.then(|| scan_story_owners(&source, StoryKind::Body).unwrap());
+                let (actual, extent, invalid) = Document::end_native_work_observation().unwrap();
+                let owner_scans = STORY_OWNER_SCANS.get();
+                assert!(!invalid);
+                assert_eq!(routes.len(), cells);
+                assert_eq!(document.document.value, before);
+                assert!(document.package.same_package_as(&package));
+                if let Some(owners) = extra_owners {
+                    assert_eq!(owners.len(), expected_owners.len());
+                    for (actual, expected) in owners.iter().zip(&expected_owners) {
+                        assert_eq!(actual.kind, expected.kind);
+                        assert_eq!(actual.owner_index, expected.owner_index);
+                        assert_eq!(actual.full, expected.full);
+                        assert_eq!(actual.fingerprint, expected.fingerprint);
+                    }
+                }
+                eprintln!(
+                    "F295_REGISTRY_SEMANTIC_READY cells={cells} extra={extra} scans={owner_scans} work={actual:?} extents={extent:?}"
+                );
+                let predicate = || {
+                    assert_eq!(
+                        owner_scans, 1,
+                        "complete cell inventory must scan each source once"
+                    )
+                };
+                if extra {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                    eprintln!("F295_REGISTRY_EXTRA_SCAN_REJECTED actual=true");
+                } else {
+                    predicate();
+                }
+            }
+            let owner = expected_owners
+                .iter()
+                .find(|owner| owner.kind == StoryKind::Body)
+                .unwrap();
+            let expected = direct_story_content_items(&source, owner).unwrap();
+            assert!(Document::begin_native_work_observation());
+            let actual = direct_story_content_items(&source, owner).unwrap();
+            let (work, _, invalid) = Document::end_native_work_observation().unwrap();
+            assert_eq!(actual.len(), expected.len());
+            for (actual, expected) in actual.iter().zip(&expected) {
+                assert_eq!(actual.kind, expected.kind);
+                assert_eq!(actual.full, expected.full);
+                assert_eq!(actual.scan, expected.scan);
+                assert_eq!(actual.direct_owner_child, expected.direct_owner_child);
+                assert_eq!(actual.complex_field, expected.complex_field);
+                assert_eq!(actual.complex_ancestors, expected.complex_ancestors);
+                assert!(
+                    actual.sdt_context == expected.sdt_context,
+                    "complete retained SDT context"
+                );
+            }
+            assert!(!invalid);
+            assert_eq!(work[3], [1, 1, 0, 0]);
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_word_part_parser_units_keep_real_failures() {
+        use rdocx_oxml::document::{
+            begin_word_part_parse_observation, end_word_part_parse_observation,
+        };
+        let xml = format!(
+            r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:p><w:r><w:t>kept</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let reference = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        for copies in [1, 2, 1] {
+            assert!(begin_word_part_parse_observation());
+            let first = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let second = (copies == 2).then(|| CT_Document::from_xml(xml.as_bytes()).unwrap());
+            let (work, extent, invalid) = end_word_part_parse_observation().unwrap();
+            assert_eq!(first, reference);
+            if let Some(second) = second {
+                assert_eq!(second, reference);
+            }
+            assert!(!invalid);
+            assert_eq!(extent[0], (xml.len() * copies) as u64);
+            assert_eq!(work[0], [copies as u64, copies as u64, 0, 0]);
+            assert_eq!(work[1], work[0]);
+            let predicate = || assert_eq!(work[0][1], 1, "one real parser facade");
+            eprintln!("F295_WORD_PARSE_SEMANTIC_READY copies={copies}");
+            if copies == 2 {
+                assert!(std::panic::catch_unwind(predicate).is_err());
+            } else {
+                predicate();
+            }
+        }
+        let malformed = b"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body></w:document>";
+        let expected = CT_Document::from_xml(malformed).unwrap_err().to_string();
+        assert!(begin_word_part_parse_observation());
+        let actual = CT_Document::from_xml(malformed);
+        let (work, extent, invalid) = end_word_part_parse_observation().unwrap();
+        assert_eq!(actual.unwrap_err().to_string(), expected);
+        assert_eq!(work[0], [1, 0, 1, 0]);
+        assert_eq!(extent[0], malformed.len() as u64);
+        assert!(!invalid);
+        let styles = rdocx_oxml::styles::CT_Styles::new().to_xml().unwrap();
+        let expected = rdocx_oxml::styles::CT_Styles::from_xml(&styles).unwrap();
+        assert!(begin_word_part_parse_observation());
+        let actual = rdocx_oxml::styles::CT_Styles::from_xml(&styles).unwrap();
+        let (work, extent, invalid) = end_word_part_parse_observation().unwrap();
+        assert_eq!(actual, expected);
+        assert!(!invalid);
+        assert_eq!(work[2], [1, 1, 0, 0]);
+        assert_eq!(extent, [0, 0, styles.len() as u64]);
     }
 }
 

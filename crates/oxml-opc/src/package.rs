@@ -16,6 +16,160 @@ use crate::content_types::ContentTypes;
 use crate::error::{OpcError, Result};
 use crate::relationship::{Relationships, rel_types};
 
+#[cfg(debug_assertions)]
+#[derive(Default)]
+struct PackageWorkObservation {
+    active: bool,
+    generation: u64,
+    rows: [[u64; 4]; 6],
+    totals: [u64; 4],
+    invalid: bool,
+}
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static PACKAGE_WORK_OBSERVATION: std::cell::RefCell<PackageWorkObservation> = std::cell::RefCell::new(PackageWorkObservation::default());
+}
+#[cfg(debug_assertions)]
+pub(crate) fn enter_package_work(row: usize, extent: usize) -> Option<u64> {
+    PACKAGE_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        for column in [0, 3] {
+            if let Some(value) = state.rows[row][column].checked_add(1) {
+                state.rows[row][column] = value;
+            } else {
+                state.invalid = true;
+            }
+        }
+        let _ = extent;
+        Some(state.generation)
+    })
+}
+#[cfg(debug_assertions)]
+pub(crate) fn leave_package_work(row: usize, generation: Option<u64>, ok: bool) {
+    PACKAGE_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active || generation.is_none() {
+            return;
+        }
+        if generation != Some(state.generation) {
+            state.invalid = true;
+            return;
+        }
+        let column = if ok { 1 } else { 2 };
+        if let Some(value) = state.rows[row][column].checked_add(1) {
+            state.rows[row][column] = value;
+        } else {
+            state.invalid = true;
+        }
+        if let Some(value) = state.rows[row][3].checked_sub(1) {
+            state.rows[row][3] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+#[cfg(debug_assertions)]
+#[derive(Default)]
+struct MetadataParseObservation {
+    active: bool,
+    generation: u64,
+    rows: [[u64; 4]; 2],
+    totals: [u64; 2],
+    invalid: bool,
+}
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static METADATA_PARSE_OBSERVATION: std::cell::RefCell<MetadataParseObservation> = std::cell::RefCell::new(MetadataParseObservation::default());
+}
+#[cfg(debug_assertions)]
+pub(crate) fn enter_metadata_parse(row: usize, extent: usize) -> Option<u64> {
+    METADATA_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        for column in [0, 3] {
+            if let Some(value) = state.rows[row][column].checked_add(1) {
+                state.rows[row][column] = value;
+            } else {
+                state.invalid = true;
+            }
+        }
+        if let Some(value) = u64::try_from(extent)
+            .ok()
+            .and_then(|extent| state.totals[row].checked_add(extent))
+        {
+            state.totals[row] = value;
+        } else {
+            state.invalid = true;
+        }
+        Some(state.generation)
+    })
+}
+#[cfg(debug_assertions)]
+pub(crate) fn leave_metadata_parse(row: usize, generation: Option<u64>, ok: bool) {
+    METADATA_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active || generation.is_none() {
+            return;
+        }
+        if generation != Some(state.generation) {
+            state.invalid = true;
+            return;
+        }
+        let column = if ok { 1 } else { 2 };
+        if let Some(value) = state.rows[row][column].checked_add(1) {
+            state.rows[row][column] = value;
+        } else {
+            state.invalid = true;
+        }
+        if let Some(value) = state.rows[row][3].checked_sub(1) {
+            state.rows[row][3] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+#[cfg(debug_assertions)]
+fn package_work_extent(slot: usize, amount: usize) {
+    PACKAGE_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return;
+        }
+        if let Some(value) = u64::try_from(amount)
+            .ok()
+            .and_then(|amount| state.totals[slot].checked_add(amount))
+        {
+            state.totals[slot] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static PACKAGE_CLONE_OBSERVATION: std::cell::RefCell<(bool, [u64; 2], bool)> = const { std::cell::RefCell::new((false, [0; 2], false)) };
+}
+#[cfg(debug_assertions)]
+fn note_package_clone(completed: bool) {
+    PACKAGE_CLONE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.0 {
+            return;
+        }
+        let slot = usize::from(completed);
+        if let Some(value) = state.1[slot].checked_add(1) {
+            state.1[slot] = value;
+        } else {
+            state.2 = true;
+        }
+    });
+}
+
 const EOCD_SIGNATURE: [u8; 4] = [0x50, 0x4b, 0x05, 0x06];
 const ZIP64_EOCD_LOCATOR_SIGNATURE: [u8; 4] = [0x50, 0x4b, 0x06, 0x07];
 const ZIP64_EOCD_SIGNATURE: [u8; 4] = [0x50, 0x4b, 0x06, 0x06];
@@ -65,7 +219,8 @@ impl PackageReadLimits {
 }
 
 /// An in-memory representation of an OPC package (ZIP archive).
-#[derive(Debug, Clone)]
+#[derive(Debug)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 pub struct OpcPackage {
     /// Content types from `[Content_Types].xml`
     pub content_types: ContentTypes,
@@ -84,7 +239,127 @@ pub struct OpcPackage {
     trusted_baseline: bool,
 }
 
+#[cfg(debug_assertions)]
+impl Clone for OpcPackage {
+    fn clone(&self) -> Self {
+        note_package_clone(false);
+        let cloned = Self {
+            content_types: self.content_types.clone(),
+            package_rels: self.package_rels.clone(),
+            part_rels: self.part_rels.clone(),
+            parts: self.parts.clone(),
+            content_types_source: self.content_types_source.clone(),
+            trusted_baseline: self.trusted_baseline,
+        };
+        note_package_clone(true);
+        cloned
+    }
+}
+
 impl OpcPackage {
+    /// Start one inactive real producer observation without resetting nested work.
+    #[cfg(debug_assertions)]
+    #[doc(hidden)]
+    pub fn begin_package_work_observation() -> bool {
+        PACKAGE_WORK_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.active {
+                return false;
+            }
+            let Some(generation) = state.generation.checked_add(1) else {
+                return false;
+            };
+            *state = PackageWorkObservation {
+                active: true,
+                generation,
+                ..Default::default()
+            };
+            true
+        })
+    }
+    /// End before inspection. All entered failures and unfinished work stay visible.
+    #[cfg(debug_assertions)]
+    #[doc(hidden)]
+    pub fn end_package_work_observation() -> Option<([[u64; 4]; 6], [u64; 4], bool)> {
+        PACKAGE_WORK_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if !state.active {
+                return None;
+            }
+            state.active = false;
+            Some((
+                state.rows,
+                state.totals,
+                state.invalid || state.rows.iter().any(|row| row[3] != 0),
+            ))
+        })
+    }
+
+    /// Start one inactive real producer observation without resetting nested work.
+    #[cfg(debug_assertions)]
+    #[doc(hidden)]
+    pub fn begin_metadata_parse_observation() -> bool {
+        METADATA_PARSE_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.active {
+                return false;
+            }
+            let Some(generation) = state.generation.checked_add(1) else {
+                return false;
+            };
+            *state = MetadataParseObservation {
+                active: true,
+                generation,
+                ..Default::default()
+            };
+            true
+        })
+    }
+    /// End before inspection. All entered failures and unfinished work stay visible.
+    #[cfg(debug_assertions)]
+    #[doc(hidden)]
+    pub fn end_metadata_parse_observation() -> Option<([[u64; 4]; 2], [u64; 2], bool)> {
+        METADATA_PARSE_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if !state.active {
+                return None;
+            }
+            state.active = false;
+            Some((
+                state.rows,
+                state.totals,
+                state.invalid || state.rows.iter().any(|row| row[3] != 0),
+            ))
+        })
+    }
+
+    /// Start an inactive actual Clone callee observation. Nested begin preserves it.
+    #[cfg(debug_assertions)]
+    #[doc(hidden)]
+    pub fn begin_clone_work_observation() -> bool {
+        PACKAGE_CLONE_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.0 {
+                return false;
+            }
+            *state = (true, [0; 2], false);
+            true
+        })
+    }
+    /// End before inspection. Unfinished or overflowed Clone work is invalid.
+    #[cfg(debug_assertions)]
+    #[doc(hidden)]
+    pub fn end_clone_work_observation() -> Option<([u64; 2], bool)> {
+        PACKAGE_CLONE_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if !state.0 {
+                return None;
+            }
+            state.0 = false;
+            Some((state.1, state.2 || state.1[0] != state.1[1]))
+        })
+    }
+
     /// Open an OPC package from a file path.
     pub fn open<P: AsRef<Path>>(path: P) -> Result<Self> {
         let file = std::fs::File::open(path)?;
@@ -118,198 +393,226 @@ impl OpcPackage {
         mut reader: R,
         limits: PackageReadLimits,
     ) -> Result<Self> {
-        let entry_count = pre_index_entry_count(&mut reader)?;
-        if entry_count > limits.max_entries as u64 {
-            return Err(OpcError::PackageLimitExceeded {
-                kind: "entry count",
-                limit: limits.max_entries as u64,
-            });
-        }
-
-        let mut archive = ZipArchive::new(&mut reader)?;
-        if entry_count > archive.len() as u64 {
-            let directory_start = archive.central_directory_start();
-            let metadata = archive.metadata();
-            drop(archive);
-            let name =
-                physical_duplicate_part_name(&mut reader, directory_start, entry_count, &metadata)?
-                    .ok_or_else(|| {
-                        invalid_zip("central directory entry count differs from ZIP index")
-                    })?;
-            return Err(OpcError::DuplicatePartName(name));
-        }
-        if archive.len() > limits.max_entries {
-            return Err(OpcError::PackageLimitExceeded {
-                kind: "entry count",
-                limit: limits.max_entries as u64,
-            });
-        }
-        let mut raw_parts: HashMap<String, Vec<u8>> = HashMap::new();
-        let mut raw_part_identities = HashSet::new();
-        let mut total_uncompressed_bytes = 0_u64;
-
-        // Read all entries from the ZIP
-        for i in 0..archive.len() {
-            let mut entry = archive.by_index(i)?;
-            if entry.is_dir() {
-                continue;
-            }
-            if entry.size() > limits.max_part_uncompressed_bytes {
+        #[cfg(debug_assertions)]
+        let observation_row = 4;
+        #[cfg(debug_assertions)]
+        let observation = enter_package_work(observation_row, 0);
+        let result = (|| {
+            let entry_count = pre_index_entry_count(&mut reader)?;
+            if entry_count > limits.max_entries as u64 {
                 return Err(OpcError::PackageLimitExceeded {
-                    kind: "part size",
-                    limit: limits.max_part_uncompressed_bytes,
+                    kind: "entry count",
+                    limit: limits.max_entries as u64,
                 });
             }
-            if total_uncompressed_bytes
-                .checked_add(entry.size())
-                .is_none_or(|total| total > limits.max_total_uncompressed_bytes)
-            {
-                return Err(OpcError::PackageLimitExceeded {
-                    kind: "total uncompressed size",
-                    limit: limits.max_total_uncompressed_bytes,
-                });
-            }
-            let name = normalize_part_name(entry.name()?.as_ref());
-            let name = name.strip_prefix('/').unwrap_or(&name).to_string();
-            if !raw_part_identities.insert(name.to_ascii_lowercase()) {
+
+            let mut archive = ZipArchive::new(&mut reader)?;
+            if entry_count > archive.len() as u64 {
+                let directory_start = archive.central_directory_start();
+                let metadata = archive.metadata();
+                drop(archive);
+                let name = physical_duplicate_part_name(
+                    &mut reader,
+                    directory_start,
+                    entry_count,
+                    &metadata,
+                )?
+                .ok_or_else(|| {
+                    invalid_zip("central directory entry count differs from ZIP index")
+                })?;
                 return Err(OpcError::DuplicatePartName(name));
             }
-            let mut data = Vec::new();
-            let read_limit = limits
-                .max_part_uncompressed_bytes
-                .min(limits.max_total_uncompressed_bytes - total_uncompressed_bytes);
-            // The declared size is only a bounded hint. The actual read and
-            // existing post-read limits remain authoritative if it declines.
-            if let Ok(hint) = usize::try_from(entry.size().min(read_limit).min(64 * 1024)) {
-                #[cfg(test)]
-                let request = if tests::FAIL_CAPACITY_HINT.with(std::cell::Cell::get) {
-                    usize::MAX
-                } else {
-                    hint
-                };
-                #[cfg(not(test))]
-                let request = hint;
-                let reserved = data.try_reserve(request);
-                #[cfg(test)]
-                tests::observe_capacity_hint(
-                    entry.size(),
-                    read_limit,
-                    hint,
-                    request,
-                    reserved.is_err(),
-                );
-                let _ = reserved;
-            }
-            entry
-                .by_ref()
-                .take(read_limit.saturating_add(1))
-                .read_to_end(&mut data)?;
-            let data_len = data.len() as u64;
-            if data_len > limits.max_part_uncompressed_bytes {
+            if archive.len() > limits.max_entries {
                 return Err(OpcError::PackageLimitExceeded {
-                    kind: "part size",
-                    limit: limits.max_part_uncompressed_bytes,
+                    kind: "entry count",
+                    limit: limits.max_entries as u64,
                 });
             }
-            total_uncompressed_bytes = total_uncompressed_bytes
-                .checked_add(data_len)
-                .filter(|total| *total <= limits.max_total_uncompressed_bytes)
-                .ok_or(OpcError::PackageLimitExceeded {
-                    kind: "total uncompressed size",
-                    limit: limits.max_total_uncompressed_bytes,
-                })?;
-            raw_parts.insert(name, data);
-        }
+            let mut raw_parts: HashMap<String, Vec<u8>> = HashMap::new();
+            let mut raw_part_identities = HashSet::new();
+            let mut total_uncompressed_bytes = 0_u64;
 
-        // Parse [Content_Types].xml
-        let ct_xml = deterministic_part_key(&raw_parts, "/[Content_Types].xml")
-            .and_then(|name| raw_parts.get(name))
-            .ok_or_else(|| OpcError::PartNotFound("[Content_Types].xml".into()))?;
-        let content_types = ContentTypes::from_xml(ct_xml)?;
+            // Read all entries from the ZIP
+            for i in 0..archive.len() {
+                #[cfg(debug_assertions)]
+                let entry_observation = enter_package_work(5, 0);
+                let entry_result: Result<()> = (|| {
+                    let mut entry = archive.by_index(i)?;
+                    #[cfg(debug_assertions)]
+                    package_work_extent(3, 1);
+                    if entry.is_dir() {
+                        return Ok(());
+                    }
+                    if entry.size() > limits.max_part_uncompressed_bytes {
+                        return Err(OpcError::PackageLimitExceeded {
+                            kind: "part size",
+                            limit: limits.max_part_uncompressed_bytes,
+                        });
+                    }
+                    if total_uncompressed_bytes
+                        .checked_add(entry.size())
+                        .is_none_or(|total| total > limits.max_total_uncompressed_bytes)
+                    {
+                        return Err(OpcError::PackageLimitExceeded {
+                            kind: "total uncompressed size",
+                            limit: limits.max_total_uncompressed_bytes,
+                        });
+                    }
+                    let name = normalize_part_name(entry.name()?.as_ref());
+                    let name = name.strip_prefix('/').unwrap_or(&name).to_string();
+                    if !raw_part_identities.insert(name.to_ascii_lowercase()) {
+                        return Err(OpcError::DuplicatePartName(name));
+                    }
+                    let mut data = Vec::new();
+                    let read_limit = limits
+                        .max_part_uncompressed_bytes
+                        .min(limits.max_total_uncompressed_bytes - total_uncompressed_bytes);
+                    // The declared size is only a bounded hint. The actual read and
+                    // existing post-read limits remain authoritative if it declines.
+                    if let Ok(hint) = usize::try_from(entry.size().min(read_limit).min(64 * 1024)) {
+                        #[cfg(test)]
+                        let request = if tests::FAIL_CAPACITY_HINT.with(std::cell::Cell::get) {
+                            usize::MAX
+                        } else {
+                            hint
+                        };
+                        #[cfg(not(test))]
+                        let request = hint;
+                        let reserved = data.try_reserve(request);
+                        #[cfg(test)]
+                        tests::observe_capacity_hint(
+                            entry.size(),
+                            read_limit,
+                            hint,
+                            request,
+                            reserved.is_err(),
+                        );
+                        let _ = reserved;
+                    }
+                    let expanded = entry
+                        .by_ref()
+                        .take(read_limit.saturating_add(1))
+                        .read_to_end(&mut data);
+                    #[cfg(debug_assertions)]
+                    package_work_extent(2, data.len());
+                    expanded?;
+                    let data_len = data.len() as u64;
+                    if data_len > limits.max_part_uncompressed_bytes {
+                        return Err(OpcError::PackageLimitExceeded {
+                            kind: "part size",
+                            limit: limits.max_part_uncompressed_bytes,
+                        });
+                    }
+                    total_uncompressed_bytes = total_uncompressed_bytes
+                        .checked_add(data_len)
+                        .filter(|total| *total <= limits.max_total_uncompressed_bytes)
+                        .ok_or(OpcError::PackageLimitExceeded {
+                            kind: "total uncompressed size",
+                            limit: limits.max_total_uncompressed_bytes,
+                        })?;
+                    raw_parts.insert(name, data);
 
-        let mut entry_names = raw_parts.keys().collect::<Vec<_>>();
-        entry_names.sort();
-        for name in entry_names {
-            if is_xml_entry(&content_types, name)
-                && let Some((code_point, line, column)) =
-                    first_invalid_xml_character(&raw_parts[name])
+                    Ok(())
+                })();
+                #[cfg(debug_assertions)]
+                leave_package_work(5, entry_observation, entry_result.is_ok());
+                entry_result?;
+            }
+
+            // Parse [Content_Types].xml
+            let ct_xml = deterministic_part_key(&raw_parts, "/[Content_Types].xml")
+                .and_then(|name| raw_parts.get(name))
+                .ok_or_else(|| OpcError::PartNotFound("[Content_Types].xml".into()))?;
+            let content_types = ContentTypes::from_xml(ct_xml)?;
+
+            let mut entry_names = raw_parts.keys().collect::<Vec<_>>();
+            entry_names.sort();
+            for name in entry_names {
+                if is_xml_entry(&content_types, name)
+                    && let Some((code_point, line, column)) =
+                        first_invalid_xml_character(&raw_parts[name])
+                {
+                    return Err(OpcError::InvalidXmlCharacter {
+                        part: format!("/{}", name.trim_start_matches('/')),
+                        code_point,
+                        line,
+                        column,
+                    });
+                }
+            }
+
+            // Parse package-level relationships: _rels/.rels
+            let package_rels = if let Some(rels_xml) =
+                deterministic_part_key(&raw_parts, "/_rels/.rels")
+                    .and_then(|name| raw_parts.get(name))
             {
-                return Err(OpcError::InvalidXmlCharacter {
-                    part: format!("/{}", name.trim_start_matches('/')),
-                    code_point,
-                    line,
-                    column,
-                });
-            }
-        }
-
-        // Parse package-level relationships: _rels/.rels
-        let package_rels = if let Some(rels_xml) =
-            deterministic_part_key(&raw_parts, "/_rels/.rels").and_then(|name| raw_parts.get(name))
-        {
-            Relationships::from_xml(rels_xml)?
-        } else {
-            Relationships::new()
-        };
-
-        // Parse all part-level .rels files
-        let mut part_rels = HashMap::new();
-        let rels_entries: Vec<String> = raw_parts
-            .keys()
-            .filter(|name| {
-                name.to_ascii_lowercase().ends_with(".rels")
-                    && part_identity(name) != part_identity("/_rels/.rels")
-            })
-            .cloned()
-            .collect();
-
-        for rels_path in rels_entries {
-            if let Some(xml_data) = raw_parts.get(&rels_path) {
-                let rels = Relationships::from_xml(xml_data)?;
-                // Convert rels path to the part name it belongs to.
-                // e.g. "word/_rels/document.xml.rels" → "/word/document.xml"
-                let part_name = rels_path_to_part_name(&rels_path);
-                part_rels.insert(part_name, rels);
-            }
-        }
-
-        // Materialize the retained metadata before consuming the read buffers.
-        // This is the same source reconstruction, after all relationship reads.
-        let content_types_source = Some(ContentTypesSource {
-            xml: ct_xml.clone(),
-            content_types: ContentTypes::from_xml(ct_xml)?,
-        });
-
-        // Build parts map with leading "/" normalized, moving each payload.
-        let mut parts = HashMap::new();
-        for (name, data) in raw_parts {
-            if part_identity(&name) == part_identity("/[Content_Types].xml")
-                || part_identity(&name) == part_identity("/_rels/.rels")
-                || name.to_ascii_lowercase().ends_with(".rels")
-            {
-                continue;
-            }
-            let normalized = if name.starts_with('/') {
-                name.clone()
+                Relationships::from_xml(rels_xml)?
             } else {
-                format!("/{name}")
+                Relationships::new()
             };
-            #[cfg(test)]
-            let read_buffer = (data.len(), data.as_ptr());
-            let retained = Arc::new(data);
-            #[cfg(test)]
-            tests::observe_open_payload(read_buffer.0, read_buffer.1 == retained.as_ptr());
-            parts.insert(normalized, retained);
-        }
 
-        Ok(OpcPackage {
-            content_types,
-            package_rels,
-            part_rels,
-            parts,
-            content_types_source,
-            trusted_baseline: true,
-        })
+            // Parse all part-level .rels files
+            let mut part_rels = HashMap::new();
+            let rels_entries: Vec<String> = raw_parts
+                .keys()
+                .filter(|name| {
+                    name.to_ascii_lowercase().ends_with(".rels")
+                        && part_identity(name) != part_identity("/_rels/.rels")
+                })
+                .cloned()
+                .collect();
+
+            for rels_path in rels_entries {
+                if let Some(xml_data) = raw_parts.get(&rels_path) {
+                    let rels = Relationships::from_xml(xml_data)?;
+                    // Convert rels path to the part name it belongs to.
+                    // e.g. "word/_rels/document.xml.rels" → "/word/document.xml"
+                    let part_name = rels_path_to_part_name(&rels_path);
+                    part_rels.insert(part_name, rels);
+                }
+            }
+
+            // Materialize the retained metadata before consuming the read buffers.
+            // This is the same source reconstruction, after all relationship reads.
+            let content_types_source = Some(ContentTypesSource {
+                xml: ct_xml.clone(),
+                content_types: ContentTypes::from_xml(ct_xml)?,
+            });
+
+            // Build parts map with leading "/" normalized, moving each payload.
+            let mut parts = HashMap::new();
+            for (name, data) in raw_parts {
+                if part_identity(&name) == part_identity("/[Content_Types].xml")
+                    || part_identity(&name) == part_identity("/_rels/.rels")
+                    || name.to_ascii_lowercase().ends_with(".rels")
+                {
+                    continue;
+                }
+                let normalized = if name.starts_with('/') {
+                    name.clone()
+                } else {
+                    format!("/{name}")
+                };
+                #[cfg(test)]
+                let read_buffer = (data.len(), data.as_ptr());
+                let retained = Arc::new(data);
+                #[cfg(test)]
+                tests::observe_open_payload(read_buffer.0, read_buffer.1 == retained.as_ptr());
+                parts.insert(normalized, retained);
+            }
+
+            Ok(OpcPackage {
+                content_types,
+                package_rels,
+                part_rels,
+                parts,
+                content_types_source,
+                trusted_baseline: true,
+            })
+        })();
+        #[cfg(debug_assertions)]
+        leave_package_work(observation_row, observation, result.is_ok());
+        result
     }
 
     /// Save the OPC package to a file path.
@@ -332,17 +635,50 @@ impl OpcPackage {
 
     /// Write the OPC package to any writer.
     pub fn write_to<W: Write + Seek>(&self, writer: W) -> Result<()> {
-        // Serialize before the ZIP writer exists: a failure then writes nothing.
-        let entries = self.zip_entries()?;
-        let mut zip = ZipWriter::new(writer);
-        let options =
-            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-        for (name, data) in entries {
-            zip.start_file(name, options)?;
-            zip.write_all(&data)?;
-        }
-        zip.finish()?;
-        Ok(())
+        #[cfg(debug_assertions)]
+        let observation_row = 0;
+        #[cfg(debug_assertions)]
+        let observation = enter_package_work(observation_row, 0);
+        let result = (|| {
+            // Serialize before the ZIP writer exists: a failure then writes nothing.
+            let entries = self.zip_entries()?;
+            #[cfg(debug_assertions)]
+            let zip_observation = enter_package_work(1, 0);
+            let mut zip = ZipWriter::new(writer);
+            #[cfg(debug_assertions)]
+            leave_package_work(1, zip_observation, true);
+            let options =
+                SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            for (name, data) in entries {
+                #[cfg(debug_assertions)]
+                let entry_observation = enter_package_work(2, 0);
+                let entry_result: Result<()> = (|| {
+                    zip.start_file(name, options)?;
+                    #[cfg(debug_assertions)]
+                    package_work_extent(0, data.len());
+                    let written = zip.write_all(&data);
+                    #[cfg(debug_assertions)]
+                    if written.is_ok() {
+                        package_work_extent(1, data.len());
+                    }
+                    written?;
+                    Ok(())
+                })();
+                #[cfg(debug_assertions)]
+                leave_package_work(2, entry_observation, entry_result.is_ok());
+                entry_result?;
+            }
+            #[cfg(debug_assertions)]
+            let finish_observation = enter_package_work(3, 0);
+            let finished = zip.finish();
+            #[cfg(debug_assertions)]
+            leave_package_work(3, finish_observation, finished.is_ok());
+            finished?;
+            Ok(())
+        })();
+        #[cfg(debug_assertions)]
+        leave_package_work(observation_row, observation, result.is_ok());
+        result
     }
 
     /// Gives the package that writing this one with [`OpcPackage::write_to`]
@@ -3582,5 +3918,216 @@ mod tests {
         assert_eq!(package.get_part("/a/b/../B.xml"), Some([1].as_slice()));
         assert_eq!(package.get_part("/a/c.xml"), Some([3].as_slice()));
         assert_eq!(package.get_part("/a/d.xml"), None);
+    }
+
+    #[cfg(debug_assertions)]
+    fn f295_assert_complete_package_clone(actual: &OpcPackage, source: &OpcPackage) {
+        assert!(actual.same_package_as(source));
+        assert_eq!(actual.content_types, source.content_types);
+        assert_eq!(actual.content_types_source, source.content_types_source);
+        assert_eq!(actual.trusted_baseline, source.trusted_baseline);
+        assert_eq!(actual.parts, source.parts);
+        assert!(actual.package_rels.same_as(&source.package_rels));
+        assert_eq!(actual.package_rels.items, source.package_rels.items);
+        assert_eq!(actual.part_rels.len(), source.part_rels.len());
+        for (name, relationships) in &source.part_rels {
+            assert!(actual.part_rels[name].same_as(relationships));
+            assert_eq!(actual.part_rels[name].items, relationships.items);
+        }
+        for (name, bytes) in &source.parts {
+            assert!(Arc::ptr_eq(&actual.parts[name], bytes));
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_package_clone_counts_real_callee_work() {
+        let package = read_pptx();
+        let frozen = package_bytes(&package);
+        for copies in [1, 2, 1] {
+            assert!(OpcPackage::begin_clone_work_observation());
+            assert!(!OpcPackage::begin_clone_work_observation());
+            let first = package.clone();
+            let second = (copies == 2).then(|| package.clone());
+            let (work, invalid) = OpcPackage::end_clone_work_observation().unwrap();
+            f295_assert_complete_package_clone(&first, &package);
+            if let Some(second) = second {
+                f295_assert_complete_package_clone(&second, &package);
+            }
+            assert_eq!(package_bytes(&package), frozen);
+            assert!(!invalid);
+            assert_eq!(work, [copies, copies]);
+            eprintln!("F295_PACKAGE_CLONE_SEMANTIC_READY copies={copies}");
+            let predicate = || assert_eq!(work[1], 1, "one actual package Clone");
+            if copies == 2 {
+                assert!(std::panic::catch_unwind(predicate).is_err());
+            } else {
+                predicate();
+            }
+            assert!(OpcPackage::end_clone_work_observation().is_none());
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_package_work_counts_real_read_write_and_preflight_refusal() {
+        let package = read_pptx();
+        let expected = package_bytes(&package);
+        let emitted_count = 2 + package.part_rels.len() + package.parts.len();
+        let entries = package.zip_entries().unwrap();
+        assert_eq!(entries.len(), emitted_count);
+        let payload: usize = entries.iter().map(|(_, bytes)| bytes.len()).sum();
+        for copies in [1, 2, 1] {
+            let mut first = std::io::Cursor::new(Vec::new());
+            let mut second = std::io::Cursor::new(Vec::new());
+            assert!(OpcPackage::begin_package_work_observation());
+            package.write_to(&mut first).unwrap();
+            if copies == 2 {
+                package.write_to(&mut second).unwrap();
+            }
+            let (work, extent, invalid) = OpcPackage::end_package_work_observation().unwrap();
+            assert_eq!(first.into_inner(), expected);
+            if copies == 2 {
+                assert_eq!(second.into_inner(), expected);
+            }
+            assert!(!invalid);
+            assert_eq!(work[0], [copies as u64, copies as u64, 0, 0]);
+            assert_eq!(work[1], work[0]);
+            assert_eq!(
+                work[2],
+                [
+                    (emitted_count * copies) as u64,
+                    (emitted_count * copies) as u64,
+                    0,
+                    0
+                ]
+            );
+            assert_eq!(work[3], work[0]);
+            assert_eq!(
+                extent,
+                [(payload * copies) as u64, (payload * copies) as u64, 0, 0]
+            );
+            eprintln!("F295_PACKAGE_WRITE_SEMANTIC_READY copies={copies} entries={emitted_count}");
+            let predicate = || assert_eq!(work[0][1], 1, "one actual package write");
+            if copies == 2 {
+                assert!(std::panic::catch_unwind(predicate).is_err());
+            } else {
+                predicate();
+            }
+        }
+        let archive = ZipArchive::new(std::io::Cursor::new(&expected)).unwrap();
+        let entry_count = archive.len();
+        let mut archive = archive;
+        let expanded: u64 = (0..entry_count)
+            .map(|index| archive.by_index(index).unwrap().size())
+            .sum();
+        assert!(OpcPackage::begin_package_work_observation());
+        let read = OpcPackage::from_reader(std::io::Cursor::new(&expected)).unwrap();
+        let (work, extent, invalid) = OpcPackage::end_package_work_observation().unwrap();
+        assert!(read.same_package_as(&package));
+        assert_eq!(read.parts, package.parts);
+        assert!(!invalid);
+        assert_eq!(work[4], [1, 1, 0, 0]);
+        assert_eq!(work[5], [entry_count as u64, entry_count as u64, 0, 0]);
+        assert_eq!(extent, [0, 0, expanded, entry_count as u64]);
+        let mut invalid_package = package.clone();
+        let duplicate = invalid_package.package_rels.items[0].clone();
+        invalid_package.package_rels.items.push(duplicate);
+        let expected_error = invalid_package
+            .write_to(std::io::Cursor::new(Vec::new()))
+            .unwrap_err()
+            .to_string();
+        let mut output = std::io::Cursor::new(vec![9, 8, 7]);
+        assert!(OpcPackage::begin_package_work_observation());
+        let actual = invalid_package.write_to(&mut output);
+        let (work, _, invalid) = OpcPackage::end_package_work_observation().unwrap();
+        assert_eq!(actual.unwrap_err().to_string(), expected_error);
+        assert_eq!(output.into_inner(), [9, 8, 7]);
+        assert!(!invalid);
+        assert_eq!(work[0], [1, 0, 1, 0]);
+        assert_eq!(work[1], [0; 4]);
+        assert!(OpcPackage::begin_package_work_observation());
+        let actual = OpcPackage::from_reader_with_limits(
+            std::io::Cursor::new(&expected),
+            PackageReadLimits {
+                max_entries: 0,
+                ..PackageReadLimits::UNBOUNDED
+            },
+        );
+        let (work, _, invalid) = OpcPackage::end_package_work_observation().unwrap();
+        assert!(matches!(
+            actual,
+            Err(OpcError::PackageLimitExceeded {
+                kind: "entry count",
+                ..
+            })
+        ));
+        assert_eq!(work[4], [1, 0, 1, 0]);
+        assert_eq!(work[5], [0; 4]);
+        assert!(!invalid);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_metadata_parser_units_keep_real_failures() {
+        let content_types = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png"/></Types>"#;
+        let relationships = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>"#;
+        for copies in [1, 2, 1] {
+            assert!(OpcPackage::begin_metadata_parse_observation());
+            let first_ct = ContentTypes::from_xml(content_types).unwrap();
+            let first_rels = Relationships::from_xml(relationships).unwrap();
+            let second = (copies == 2).then(|| {
+                (
+                    ContentTypes::from_xml(content_types).unwrap(),
+                    Relationships::from_xml(relationships).unwrap(),
+                )
+            });
+            let (work, extent, invalid) = OpcPackage::end_metadata_parse_observation().unwrap();
+            assert_eq!(first_ct.defaults["png"], "image/png");
+            assert_eq!(first_rels.items[0].target, "media/image1.png");
+            if let Some((ct, rels)) = second {
+                assert_eq!(ct, first_ct);
+                assert!(rels.same_as(&first_rels));
+            }
+            assert!(!invalid);
+            assert_eq!(
+                extent,
+                [
+                    (content_types.len() * copies) as u64,
+                    (relationships.len() * copies) as u64
+                ]
+            );
+            assert_eq!(work, [[copies as u64, copies as u64, 0, 0]; 2]);
+            eprintln!("F295_METADATA_PARSE_SEMANTIC_READY copies={copies}");
+            let predicate = || {
+                assert_eq!(work[0][1], 1);
+                assert_eq!(work[1][1], 1);
+            };
+            if copies == 2 {
+                assert!(std::panic::catch_unwind(predicate).is_err());
+            } else {
+                predicate();
+            }
+        }
+        let duplicate_ct = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png"/><Default Extension="p&#x6e;g" ContentType="image/other"/></Types>"#;
+        let duplicate_rel = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="image" Target="a"/><Relationship Id="rId1" Type="image" Target="b"/></Relationships>"#;
+        let expected_ct = ContentTypes::from_xml(duplicate_ct)
+            .unwrap_err()
+            .to_string();
+        let expected_rel = Relationships::from_xml(duplicate_rel)
+            .unwrap_err()
+            .to_string();
+        assert!(OpcPackage::begin_metadata_parse_observation());
+        let actual_ct = ContentTypes::from_xml(duplicate_ct);
+        let actual_rel = Relationships::from_xml(duplicate_rel);
+        let (work, extent, invalid) = OpcPackage::end_metadata_parse_observation().unwrap();
+        assert_eq!(actual_ct.unwrap_err().to_string(), expected_ct);
+        assert_eq!(actual_rel.unwrap_err().to_string(), expected_rel);
+        assert_eq!(work, [[1, 0, 1, 0]; 2]);
+        assert_eq!(
+            extent,
+            [duplicate_ct.len() as u64, duplicate_rel.len() as u64]
+        );
+        assert!(!invalid);
     }
 }

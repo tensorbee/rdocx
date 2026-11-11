@@ -12892,3 +12892,1282 @@ def test_issue435_python_open_refuses_damaged_xml_naming_the_part(duplicate):
     assert "duplicate" in str(failure.value).lower() if duplicate else "U+0001" in str(failure.value)
     assert owner.to_bytes() == before
     assert held.text == "Issue435 seed"
+
+
+# F295 original ppt catalogue. Final growth selector, not LOCAL execution.
+# F295_PPT_CATALOGUE_BEGIN
+import io as _f295_ppt_builder_io
+
+import random as _f295_ppt_builder_random
+
+import pptx as _f295_ppt_builder_pptx
+
+from PIL import Image as _f295_ppt_builder_Image
+
+from pptx.enum.shapes import MSO_SHAPE as _f295_ppt_builder_MSO_SHAPE
+
+from pptx.util import Inches as _f295_ppt_builder_Inches
+
+def _f295_ppt_builder_edit_cost_pptx(path, slides, picture_side=0):
+    """`slides` slides of 25 text boxes, 12 filled rectangles and a 4x4 table (the tensorbee/rdocx#389 build);
+    with `picture_side`, each slide also holds a random-noise PNG of that side in pixels (it does not compress,
+    about 3 bytes a pixel) and speaker notes."""
+    prs = _f295_ppt_builder_pptx.Presentation()
+    for k in range(slides):
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        for i in range(25):
+            box = slide.shapes.add_textbox(_f295_ppt_builder_Inches(0.2 + 0.5 * (i % 5)), _f295_ppt_builder_Inches(0.2 + 0.5 * (i // 5)), _f295_ppt_builder_Inches(2), _f295_ppt_builder_Inches(0.4))
+            box.text_frame.text = f'text {i}'
+        for i in range(12):
+            slide.shapes.add_shape(_f295_ppt_builder_MSO_SHAPE.RECTANGLE, _f295_ppt_builder_Inches(4 + 0.4 * i), _f295_ppt_builder_Inches(4), _f295_ppt_builder_Inches(0.3), _f295_ppt_builder_Inches(0.3)).fill.solid()
+        table = slide.shapes.add_table(4, 4, _f295_ppt_builder_Inches(0.5), _f295_ppt_builder_Inches(5), _f295_ppt_builder_Inches(6), _f295_ppt_builder_Inches(1.5)).table
+        for r in range(4):
+            for c in range(4):
+                table.cell(r, c).text = f'{r}.{c}'
+        if picture_side:
+            slide.shapes.add_picture(_f295_ppt_builder_io.BytesIO(_f295_ppt_builder_noise_png(picture_side, k)), _f295_ppt_builder_Inches(7), _f295_ppt_builder_Inches(0.5), _f295_ppt_builder_Inches(2.5))
+            slide.notes_slide.notes_text_frame.text = f'notes {k}'
+    prs.save(path)
+    return path
+
+def _f295_ppt_builder_noise_png(side, seed):
+    """A PNG of random pixels, which does not compress: about 3 * side * side bytes."""
+    noise = _f295_ppt_builder_random.Random(seed).randbytes(side * side * 3)
+    buffer = _f295_ppt_builder_io.BytesIO()
+    _f295_ppt_builder_Image.frombytes('RGB', (side, side), noise).save(buffer, format='PNG')
+    return buffer.getvalue()
+
+'pptx: every public mutating call of rpptx costs about the same in a deck of N slides and in one of 4N, as in\npython-pptx, where an edit touches its element and, for a picture or a slide, its own part. A call whose cost grows\nwith the deck is a strict xfail (tests/gaps.py, pptx-edit-cost-grows-with-deck), so a fix of some calls of the family\nshows up as XPASSes at the next build. `test_every_mutating_call_is_timed` keeps the list complete as the API grows.\n\nEach slide of the two decks holds 25 text boxes, 12 rectangles, a 4x4 table, a picture of about 1 MB that does not\ncompress, and speaker notes: both the shapes and the bytes of the package grow fourfold.'
+
+import ast as _f295_ppt_ast
+
+import io as _f295_ppt_io
+
+import itertools as _f295_ppt_itertools
+
+import time as _f295_ppt_time
+
+from pathlib import Path as _f295_ppt_Path
+
+import pytest as _f295_ppt_pytest
+
+import rpptx as _f295_ppt_rpptx
+
+from PIL import ImageFont as _f295_ppt_ImageFont
+
+from rpptx import CategoryChartData as _f295_ppt_CategoryChartData, Inches as _f295_ppt_Inches, Pt as _f295_ppt_Pt, RGBColor as _f295_ppt_RGBColor, XL_CHART_TYPE as _f295_ppt_XL_CHART_TYPE
+
+from rpptx.enum.dml import MSO_ARROWHEAD_LENGTH as _f295_ppt_MSO_ARROWHEAD_LENGTH, MSO_ARROWHEAD_STYLE as _f295_ppt_MSO_ARROWHEAD_STYLE, MSO_ARROWHEAD_WIDTH as _f295_ppt_MSO_ARROWHEAD_WIDTH, MSO_LINE_DASH_STYLE as _f295_ppt_MSO_LINE_DASH_STYLE, MSO_PATTERN_TYPE as _f295_ppt_MSO_PATTERN_TYPE, MSO_THEME_COLOR as _f295_ppt_MSO_THEME_COLOR
+
+from rpptx.enum.lang import MSO_LANGUAGE_ID as _f295_ppt_MSO_LANGUAGE_ID
+
+from rpptx.enum.shapes import MSO_CONNECTOR_TYPE as _f295_ppt_MSO_CONNECTOR_TYPE, MSO_SHAPE as _f295_ppt_MSO_SHAPE
+
+from rpptx.enum.text import MSO_ANCHOR as _f295_ppt_MSO_ANCHOR, MSO_AUTO_SIZE as _f295_ppt_MSO_AUTO_SIZE, PP_ALIGN as _f295_ppt_PP_ALIGN
+
+_f295_ppt_N = 5
+
+_f295_ppt_CALLS = 3
+
+_f295_ppt_RATIO, _f295_ppt_FLOOR_MS = (2, 5)
+
+_f295_ppt_REOPEN = 16
+
+_f295_ppt_GROWS = 'pptx-edit-cost-grows-with-deck'
+
+_f295_ppt_AUTHOR = '{6F1B3A52-0000-4000-8000-0000000000A0}'
+
+_f295_ppt_STAMP = '2026-10-01T12:00:00Z'
+
+_f295_ppt_LICENSE = _f295_ppt_rpptx.FontEmbeddingLicense(authorized=True, identity='CC0-1.0: Aileron')
+
+_f295_ppt_FONT = _f295_ppt_ImageFont.load_default(12).font_bytes
+
+def _f295_ppt_box(prs, slide, k):
+    shape = slide.shapes.add_textbox(_f295_ppt_Inches(1), _f295_ppt_Inches(1), _f295_ppt_Inches(2), _f295_ppt_Inches(0.5))
+    shape.text_frame.text = 'a'
+    return shape
+
+def _f295_ppt_rect(prs, slide, k):
+    return slide.shapes.add_shape(_f295_ppt_MSO_SHAPE.RECTANGLE, _f295_ppt_Inches(1), _f295_ppt_Inches(1), _f295_ppt_Inches(1), _f295_ppt_Inches(1))
+
+def _f295_ppt_rounded(prs, slide, k):
+    return slide.shapes.add_shape(_f295_ppt_MSO_SHAPE.ROUNDED_RECTANGLE, _f295_ppt_Inches(1), _f295_ppt_Inches(1), _f295_ppt_Inches(1), _f295_ppt_Inches(1))
+
+def _f295_ppt_connector(prs, slide, k):
+    return slide.shapes.add_connector(_f295_ppt_MSO_CONNECTOR_TYPE.STRAIGHT, _f295_ppt_Inches(1), _f295_ppt_Inches(1), _f295_ppt_Inches(2), _f295_ppt_Inches(2))
+
+def _f295_ppt_picture(prs, slide, k):
+    return slide.shapes.add_picture(_f295_ppt_io.BytesIO(_f295_ppt_builder_noise_png(8, k)), _f295_ppt_Inches(6), _f295_ppt_Inches(1))
+
+def _f295_ppt_solid(target):
+
+    def make(prs, slide, k):
+        shape = target(prs, slide, k)
+        shape.fill.solid()
+        return shape
+    return make
+
+def _f295_ppt_gradient(prs, slide, k):
+    shape = _f295_ppt_rect(prs, slide, k)
+    shape.fill.gradient()
+    return shape
+
+def _f295_ppt_frame(prs, slide, k):
+    return _f295_ppt_box(prs, slide, k).text_frame
+
+def _f295_ppt_paragraph(prs, slide, k):
+    return _f295_ppt_frame(prs, slide, k).paragraphs[0]
+
+def _f295_ppt_bulleted(prs, slide, k):
+    p = _f295_ppt_paragraph(prs, slide, k)
+    p.bullet = '•'
+    return p
+
+def _f295_ppt_numbered(prs, slide, k):
+    p = _f295_ppt_paragraph(prs, slide, k)
+    p.auto_number = 'arabicPeriod'
+    return p
+
+def _f295_ppt_run(prs, slide, k):
+    return _f295_ppt_paragraph(prs, slide, k).runs[0]
+
+def _f295_ppt_table(prs, slide, k):
+    return slide.shapes.add_table(2, 2, _f295_ppt_Inches(1), _f295_ppt_Inches(5), _f295_ppt_Inches(3), _f295_ppt_Inches(1)).table
+
+def _f295_ppt_cell(prs, slide, k):
+    c = _f295_ppt_table(prs, slide, k).cell(0, 0)
+    c.text = 'a'
+    return c
+
+def _f295_ppt_chart_data(values=(1, 2)):
+    data = _f295_ppt_CategoryChartData()
+    data.categories = ['a', 'b']
+    data.add_series('s', values)
+    return data
+
+def _f295_ppt_chart(prs, slide, k):
+    return slide.shapes.add_chart(_f295_ppt_XL_CHART_TYPE.COLUMN_CLUSTERED, _f295_ppt_Inches(1), _f295_ppt_Inches(1), _f295_ppt_Inches(4), _f295_ppt_Inches(3), _f295_ppt_chart_data()).chart
+
+def _f295_ppt_new_slide(prs, slide, k):
+    return prs.slides.add_slide(prs.slide_layouts[6])
+
+def _f295_ppt_with_comments(count, replies=0):
+    """A new slide with `count` comments, the first one with `replies` replies; returns (slide, comment ids)."""
+
+    def make(prs, slide, k):
+        if _f295_ppt_AUTHOR not in [author.id for author in prs.comment_authors]:
+            prs.add_comment_author(id=_f295_ppt_AUTHOR, name='Reviewer', user_id='Reviewer', provider_id='None')
+        target, ids = (_f295_ppt_new_slide(prs, slide, k), [_f295_ppt_guid() for _ in range(count)])
+        for c, comment in enumerate(ids):
+            target.add_comment(id=comment, author_id=_f295_ppt_AUTHOR, created=_f295_ppt_STAMP, text=f'comment {c}')
+        for r in range(replies):
+            target.reply_to_comment(ids[0], id=_f295_ppt_guid(), author_id=_f295_ppt_AUTHOR, created=_f295_ppt_STAMP, text=f'reply {r}')
+        return (target, ids)
+    return make
+
+_f295_ppt_IDS = _f295_ppt_itertools.count(1)
+
+def _f295_ppt_guid(*_):
+    """A comment or author id no other call of the run used."""
+    return '{6F1B3A52-0000-4000-8000-%012d}' % next(_f295_ppt_IDS)
+
+def _f295_ppt_movie(prs, slide, k):
+    return slide.shapes.add_movie(_f295_ppt_io.BytesIO(b'\x00\x00\x00\x18ftypmp42' + bytes(64)), _f295_ppt_Inches(1), _f295_ppt_Inches(1), _f295_ppt_Inches(2), _f295_ppt_Inches(2), poster_frame_image=_f295_ppt_io.BytesIO(_f295_ppt_builder_noise_png(8, k)), mime_type='video/mp4')
+
+def _f295_ppt_source_deck(k=0):
+    """A small other deck, its first slide holding one text box; its theme's accent 1 differs with k."""
+    source = _f295_ppt_rpptx.Presentation()
+    source.slides.add_slide(source.slide_layouts[6]).shapes.add_textbox(0, 0, _f295_ppt_Inches(2), _f295_ppt_Inches(1)).text_frame.text = 'x'
+    source.slide_master.theme.colors['accent1'] = f'12345{k}'
+    return source
+
+class _f295_ppt_FromDeck:
+    """A setter value read from the deck being timed."""
+
+    def __init__(self, read):
+        self.read = read
+
+_f295_ppt_LAYOUT_5 = _f295_ppt_FromDeck(lambda prs: prs.slide_layouts[5])
+
+_f295_ppt_FIRST_SLIDE = _f295_ppt_FromDeck(lambda prs: prs.slides[0])
+
+def _f295_ppt_setter(target, attr, value):
+    """`target(...).attr = value` (value[k] for a list) on fresh targets."""
+
+    def setup(prs, slide):
+        resolved = value.read(prs) if isinstance(value, _f295_ppt_FromDeck) else value
+
+        def ready(k):
+            obj, v = (target(prs, slide, k), resolved[k] if isinstance(resolved, list) else resolved)
+            return lambda: setattr(obj, attr, v)
+        return ready
+    return setup
+
+def _f295_ppt_method(target, name, *args, **kwargs):
+    """`target(...).name(*args, **kwargs)` on fresh targets; a callable argument is called with (prs, slide, k)."""
+
+    def setup(prs, slide):
+
+        def ready(k):
+            obj = target(prs, slide, k)
+            values = [a(prs, slide, k) if callable(a) else a for a in args]
+            named = {key: v(prs, slide, k) if callable(v) else v for key, v in kwargs.items()}
+            return lambda: getattr(obj, name)(*values, **named)
+        return ready
+    return setup
+
+def _f295_ppt_on_made(make, act):
+    """act(prs, slide, obj) on objects that make(prs, slide, k) creates."""
+
+    def setup(prs, slide):
+
+        def ready(k):
+            obj = make(prs, slide, k)
+            return lambda: act(prs, slide, obj)
+        return ready
+    return setup
+
+def _f295_ppt_each(setup):
+    """A setup written out: `setup(prs, slide)` makes every target first and returns call(k)."""
+
+    def eager(prs, slide):
+        call = setup(prs, slide)
+        return lambda k: lambda: call(k)
+    return eager
+
+def _f295_ppt_path(*names):
+    """A target reached from another one by attribute names: path(rect, "fill", "fore_color")."""
+
+    def make(prs, slide, k):
+        obj = names[0](prs, slide, k)
+        for name in names[1:]:
+            obj = getattr(obj, name)
+        return obj
+    return make
+
+def _f295_ppt_presentation(*names):
+    return _f295_ppt_path(lambda prs, slide, k: prs, *names)
+
+def _f295_ppt_slide_of(*names):
+    return _f295_ppt_path(_f295_ppt_new_slide, *names)
+
+def _f295_ppt_siblings(count, name, *args):
+    """slide.shapes.name([count new text boxes], *args)."""
+    return _f295_ppt_on_made(lambda prs, slide, k: [_f295_ppt_box(prs, slide, k) for _ in range(count)], lambda prs, slide, shapes: getattr(slide.shapes, name)(shapes, *args))
+
+def _f295_ppt_shapes_call(name, *args):
+    """slide.shapes.name(*args); a callable argument is called with k."""
+    return _f295_ppt_on_made(lambda prs, slide, k: [a(k) if callable(a) else a for a in args], lambda prs, slide, values: getattr(slide.shapes, name)(*values))
+
+def _f295_ppt_comment_call(count, replies, call):
+    """call(slide, comment ids) on new slides that with_comments(count, replies) makes."""
+    return _f295_ppt_on_made(_f295_ppt_with_comments(count, replies), lambda prs, slide, made: call(*made))
+
+def _f295_ppt_media_call(call):
+    """call(slide, shape id of a new movie, k)."""
+    return _f295_ppt_on_made(lambda prs, slide, k: (_f295_ppt_movie(prs, slide, k).shape_id, k), lambda prs, slide, made: call(slide, *made))
+
+def _f295_ppt_fonts_embedded(prs, names, kinds=('regular',)):
+    for name in names:
+        for kind in kinds:
+            prs.embed_font(name, _f295_ppt_FONT, kind, license=_f295_ppt_LICENSE)
+
+_f295_ppt_KINDS = ['regular', 'bold', 'italic']
+
+_f295_ppt_RGB = _f295_ppt_RGBColor(123, 30, 58)
+
+_f295_ppt_URL = 'https://example.com/a'
+
+_f295_ppt_TIMED = {
+    'Presentation.embed_true_type_fonts': _f295_ppt_setter(_f295_ppt_presentation(), 'embed_true_type_fonts', [True, False, True]),
+    'Presentation.save_subset_fonts': _f295_ppt_setter(_f295_ppt_presentation(), 'save_subset_fonts', [True, False, True]),
+    'Presentation.slide_number_start': _f295_ppt_setter(_f295_ppt_presentation(), 'slide_number_start', [2, 3, 4]),
+    'Presentation.slide_width': _f295_ppt_setter(_f295_ppt_presentation(), 'slide_width', [_f295_ppt_Inches(11), _f295_ppt_Inches(12), _f295_ppt_Inches(13)]),
+    'Presentation.slide_height': _f295_ppt_setter(_f295_ppt_presentation(), 'slide_height', [_f295_ppt_Inches(7), _f295_ppt_Inches(7.2), _f295_ppt_Inches(7.4)]),
+    'Presentation.add_comment_author': _f295_ppt_each(lambda prs, slide: lambda k: prs.add_comment_author(id=_f295_ppt_guid(), name=f'Author {k}', user_id=f'author{k}', provider_id='None')),
+    'Presentation.embed_font': _f295_ppt_each(lambda prs, slide: lambda k: prs.embed_font('Aileron', _f295_ppt_FONT, _f295_ppt_KINDS[k], license=_f295_ppt_LICENSE)),
+    'Presentation.remove_embedded_font': _f295_ppt_each(lambda prs, slide: (_f295_ppt_fonts_embedded(prs, ['Aileron'], _f295_ppt_KINDS), lambda k: prs.remove_embedded_font('Aileron', _f295_ppt_KINDS[k]))[1]),
+    'Presentation.remove_font': _f295_ppt_each(lambda prs, slide: (_f295_ppt_fonts_embedded(prs, [f'Aileron{k}' for k in range(_f295_ppt_CALLS)]), lambda k: prs.remove_font(f'Aileron{k}'))[1]),
+    'Presentation.apply_theme': _f295_ppt_each(lambda prs, slide: (lambda sources: lambda k: prs.apply_theme(sources[k]))([_f295_ppt_source_deck(k).to_bytes() for k in range(_f295_ppt_CALLS)])),
+    'SlideLayout.name': _f295_ppt_setter(lambda prs, slide, k: prs.slide_layouts[k], 'name', [f'Layout {k}' for k in range(_f295_ppt_CALLS)]),
+    'SlideLayout.show_master_shapes': _f295_ppt_setter(lambda prs, slide, k: prs.slide_layouts[k], 'show_master_shapes', False),
+    'SlideLayout.follow_master_background': _f295_ppt_setter(lambda prs, slide, k: prs.slide_layouts[k], 'follow_master_background', False),
+    'SlideLayoutCollection.duplicate': _f295_ppt_each(lambda prs, slide: lambda k: prs.slide_layouts.duplicate(prs.slide_layouts[k])),
+    'SlideLayoutCollection.remove': _f295_ppt_on_made(lambda prs, slide, k: prs.slide_layouts.duplicate(prs.slide_layouts[k]), lambda prs, slide, layout: prs.slide_layouts.remove(layout)),
+    'Slide.show_master_shapes': _f295_ppt_setter(_f295_ppt_new_slide, 'show_master_shapes', False),
+    'Slide.notes_text': _f295_ppt_setter(_f295_ppt_new_slide, 'notes_text', 'notes'),
+    'Slide.slide_layout': _f295_ppt_setter(_f295_ppt_new_slide, 'slide_layout', _f295_ppt_LAYOUT_5),
+    'Slide.hidden': _f295_ppt_setter(_f295_ppt_new_slide, 'hidden', True),
+    'Slide.follow_master_background': _f295_ppt_setter(_f295_ppt_new_slide, 'follow_master_background', False),
+    'Slide.try_replace_text': _f295_ppt_method(lambda prs, slide, k: (_f295_ppt_box(prs, slide, k), slide)[1], 'try_replace_text', 'a', 'b'),
+    'Slide.add_comment': _f295_ppt_comment_call(0, 0, lambda s, ids: s.add_comment(id=_f295_ppt_guid(), author_id=_f295_ppt_AUTHOR, created=_f295_ppt_STAMP, text='new')),
+    'Slide.reply_to_comment': _f295_ppt_comment_call(1, 0, lambda s, ids: s.reply_to_comment(ids[0], id=_f295_ppt_guid(), author_id=_f295_ppt_AUTHOR, created=_f295_ppt_STAMP, text='reply')),
+    'Slide.resolve_comment': _f295_ppt_comment_call(1, 0, lambda s, ids: s.resolve_comment(ids[0])),
+    'Slide.remove_comment': _f295_ppt_comment_call(1, 0, lambda s, ids: s.remove_comment(ids[0])),
+    'Slide.move_comment': _f295_ppt_comment_call(2, 0, lambda s, ids: s.move_comment(0, 1)),
+    'Slide.move_reply': _f295_ppt_comment_call(1, 2, lambda s, ids: s.move_reply(ids[0], 0, 1)),
+    'Slide.replace_media': _f295_ppt_media_call(lambda slide, shape_id, k: slide.replace_media(shape_id, _f295_ppt_io.BytesIO(b'\x00\x00\x00\x18ftypmp42' + bytes([k]) * 64), mime_type='video/mp4')),
+    'Slide.remove_media': _f295_ppt_media_call(lambda slide, shape_id, k: slide.remove_media(shape_id)),
+    'NotesTextFrame.text': _f295_ppt_setter(lambda prs, slide, k: _f295_ppt_new_slide(prs, slide, k).notes_slide.notes_text_frame, 'text', 'notes'),
+    'SlideCollection.add_slide': _f295_ppt_each(lambda prs, slide: lambda k: prs.slides.add_slide(prs.slide_layouts[6])),
+    'SlideCollection.add_slide_at': _f295_ppt_each(lambda prs, slide: lambda k: prs.slides.add_slide_at(prs.slide_layouts[6], 0)),
+    'SlideCollection.import_slide': _f295_ppt_each(lambda prs, slide: (lambda source: lambda k: prs.slides.import_slide(source.slides[0], layout=prs.slide_layouts[6]))(_f295_ppt_source_deck())),
+    'SlideCollection.import_slide_with_diagnostics': _f295_ppt_each(lambda prs, slide: (lambda source: lambda k: prs.slides.import_slide_with_diagnostics(source.slides[0], layout=prs.slide_layouts[6]))(_f295_ppt_source_deck())),
+    'SlideCollection.import_slides': _f295_ppt_each(lambda prs, slide: (lambda source: lambda k: prs.slides.import_slides(source, [0], layout=prs.slide_layouts[6]))(_f295_ppt_source_deck())),
+    'SlideCollection.remove': _f295_ppt_on_made(_f295_ppt_new_slide, lambda prs, slide, target: prs.slides.remove(target)),
+    'SlideCollection.duplicate': _f295_ppt_on_made(_f295_ppt_new_slide, lambda prs, slide, target: prs.slides.duplicate(target)),
+    'SlideCollection.move': _f295_ppt_each(lambda prs, slide: lambda k: prs.slides.move(len(prs.slides) - 1, 0)),
+    'SlideTransition.type': _f295_ppt_setter(_f295_ppt_slide_of('transition'), 'type', 'fade'),
+    'SlideTransition.direction': _f295_ppt_setter(lambda prs, slide, k: (lambda t: (setattr(t, 'type', 'push'), t)[1])(_f295_ppt_new_slide(prs, slide, k).transition), 'direction', 'up'),
+    'SlideTransition.duration': _f295_ppt_setter(lambda prs, slide, k: (lambda t: (setattr(t, 'type', 'fade'), t)[1])(_f295_ppt_new_slide(prs, slide, k).transition), 'duration', 1.5),
+    'SlideTransition.advance_on_click': _f295_ppt_setter(_f295_ppt_slide_of('transition'), 'advance_on_click', False),
+    'SlideTransition.advance_after': _f295_ppt_setter(_f295_ppt_slide_of('transition'), 'advance_after', 2.0),
+    'HeaderFooter.slide_number': _f295_ppt_setter(_f295_ppt_slide_of('header_footer'), 'slide_number', True),
+    'HeaderFooter.footer': _f295_ppt_setter(_f295_ppt_slide_of('header_footer'), 'footer', 'footer'),
+    'HeaderFooter.date': _f295_ppt_setter(_f295_ppt_slide_of('header_footer'), 'date', '1 October 2026'),
+    'HeaderFooter.date_format': _f295_ppt_setter(lambda prs, slide, k: (lambda h: (setattr(h, 'date', 'auto'), h)[1])(_f295_ppt_new_slide(prs, slide, k).header_footer), 'date_format', 'datetime2'),
+    'FillFormat.solid (slide background)': _f295_ppt_method(_f295_ppt_slide_of('background', 'fill'), 'solid'),
+    'Theme.name': _f295_ppt_setter(_f295_ppt_presentation('slide_master', 'theme'), 'name', [f'Theme {k}' for k in range(_f295_ppt_CALLS)]),
+    'ThemeColors.__setitem__': _f295_ppt_each(lambda prs, slide: lambda k: prs.slide_master.theme.colors.__setitem__('accent1', f'11223{k}')),
+    'ThemeFontSet.latin': _f295_ppt_setter(_f295_ppt_presentation('slide_master', 'theme', 'fonts', 'major'), 'latin', ['Arial', 'Georgia', 'Verdana']),
+    'ThemeFontSet.east_asian': _f295_ppt_setter(_f295_ppt_presentation('slide_master', 'theme', 'fonts', 'major'), 'east_asian', ['MS Gothic', 'SimSun', 'Meiryo']),
+    'ThemeFontSet.complex_script': _f295_ppt_setter(_f295_ppt_presentation('slide_master', 'theme', 'fonts', 'major'), 'complex_script', ['Arial', 'Tahoma', 'Mangal']),
+    'Font.size (master text style)': _f295_ppt_setter(lambda prs, slide, k: prs.slide_master.text_styles.title.level(k + 1).font, 'size', _f295_ppt_Pt(30)),
+    'ShapeCollection.add_textbox': _f295_ppt_shapes_call('add_textbox', _f295_ppt_Inches(5), _f295_ppt_Inches(5), _f295_ppt_Inches(1), _f295_ppt_Inches(0.4)),
+    'ShapeCollection.add_shape': _f295_ppt_shapes_call('add_shape', _f295_ppt_MSO_SHAPE.OVAL, _f295_ppt_Inches(5), _f295_ppt_Inches(1), _f295_ppt_Inches(1), _f295_ppt_Inches(1)),
+    'ShapeCollection.add_connector': _f295_ppt_shapes_call('add_connector', _f295_ppt_MSO_CONNECTOR_TYPE.STRAIGHT, 0, 0, _f295_ppt_Inches(1), _f295_ppt_Inches(1)),
+    'ShapeCollection.add_group_shape': _f295_ppt_shapes_call('add_group_shape'),
+    'ShapeCollection.add_table': _f295_ppt_shapes_call('add_table', 2, 2, _f295_ppt_Inches(1), _f295_ppt_Inches(5), _f295_ppt_Inches(3), _f295_ppt_Inches(1)),
+    'ShapeCollection.add_picture': _f295_ppt_shapes_call('add_picture', lambda k: _f295_ppt_io.BytesIO(_f295_ppt_builder_noise_png(8, 200 + k)), _f295_ppt_Inches(6), _f295_ppt_Inches(1)),
+    'ShapeCollection.add_chart': _f295_ppt_shapes_call('add_chart', _f295_ppt_XL_CHART_TYPE.COLUMN_CLUSTERED, _f295_ppt_Inches(1), _f295_ppt_Inches(1), _f295_ppt_Inches(4), _f295_ppt_Inches(3), lambda k: _f295_ppt_chart_data()),
+    'ShapeCollection.add_movie': _f295_ppt_each(lambda prs, slide: lambda k: _f295_ppt_movie(prs, slide, k)),
+    'ShapeCollection.group': _f295_ppt_siblings(2, 'group'),
+    'ShapeCollection.align': _f295_ppt_siblings(2, 'align', 'left'),
+    'ShapeCollection.distribute': _f295_ppt_siblings(3, 'distribute', 'horizontal'),
+    'ShapeCollection.remove': _f295_ppt_on_made(_f295_ppt_box, lambda prs, slide, shape: slide.shapes.remove(shape)),
+    'ShapeCollection.move': _f295_ppt_each(lambda prs, slide: (_f295_ppt_box(prs, slide, 0), _f295_ppt_box(prs, slide, 1), lambda k: slide.shapes.move(len(slide.shapes) - 1, 0))[2]),
+    'Shape.alt_text': _f295_ppt_setter(_f295_ppt_rect, 'alt_text', 'x'),
+    'Shape.alt_title': _f295_ppt_setter(_f295_ppt_rect, 'alt_title', 'x'),
+    'Shape.decorative': _f295_ppt_setter(_f295_ppt_rect, 'decorative', True),
+    'Shape.left': _f295_ppt_setter(_f295_ppt_rect, 'left', _f295_ppt_Inches(2)),
+    'Shape.top': _f295_ppt_setter(_f295_ppt_rect, 'top', _f295_ppt_Inches(2)),
+    'Shape.width': _f295_ppt_setter(_f295_ppt_rect, 'width', _f295_ppt_Inches(2)),
+    'Shape.height': _f295_ppt_setter(_f295_ppt_rect, 'height', _f295_ppt_Inches(2)),
+    'Shape.flip_h': _f295_ppt_setter(_f295_ppt_rect, 'flip_h', True),
+    'Shape.flip_v': _f295_ppt_setter(_f295_ppt_rect, 'flip_v', True),
+    'Shape.begin_x': _f295_ppt_setter(_f295_ppt_connector, 'begin_x', _f295_ppt_Inches(3)),
+    'Shape.begin_y': _f295_ppt_setter(_f295_ppt_connector, 'begin_y', _f295_ppt_Inches(3)),
+    'Shape.end_x': _f295_ppt_setter(_f295_ppt_connector, 'end_x', _f295_ppt_Inches(4)),
+    'Shape.end_y': _f295_ppt_setter(_f295_ppt_connector, 'end_y', _f295_ppt_Inches(4)),
+    'Shape.name': _f295_ppt_setter(_f295_ppt_rect, 'name', [f'Shape {k}' for k in range(_f295_ppt_CALLS)]),
+    'Shape.rotation': _f295_ppt_setter(_f295_ppt_rect, 'rotation', 45.0),
+    'Shape.auto_shape_type': _f295_ppt_setter(_f295_ppt_rect, 'auto_shape_type', _f295_ppt_MSO_SHAPE.OVAL),
+    'Shape.theme_effect_index': _f295_ppt_setter(_f295_ppt_rect, 'theme_effect_index', 1),
+    'Shape.crop_left': _f295_ppt_setter(_f295_ppt_picture, 'crop_left', 0.1),
+    'Shape.crop_top': _f295_ppt_setter(_f295_ppt_picture, 'crop_top', 0.1),
+    'Shape.crop_right': _f295_ppt_setter(_f295_ppt_picture, 'crop_right', 0.1),
+    'Shape.crop_bottom': _f295_ppt_setter(_f295_ppt_picture, 'crop_bottom', 0.1),
+    'Shape.text': _f295_ppt_setter(_f295_ppt_rect, 'text', 'x'),
+    'Shape.begin_connect': _f295_ppt_method(_f295_ppt_connector, 'begin_connect', _f295_ppt_rect, 0),
+    'Shape.end_connect': _f295_ppt_method(_f295_ppt_connector, 'end_connect', _f295_ppt_rect, 2),
+    'Shape.ungroup': _f295_ppt_method(lambda prs, slide, k: slide.shapes.group([_f295_ppt_box(prs, slide, k), _f295_ppt_box(prs, slide, k)]), 'ungroup'),
+    'Shape.remove_style': _f295_ppt_method(_f295_ppt_rect, 'remove_style'),
+    'Shape.insert_picture': _f295_ppt_method(lambda prs, slide, k: prs.slides.add_slide(prs.slide_layouts[8]).placeholders[1], 'insert_picture', lambda prs, slide, k: _f295_ppt_io.BytesIO(_f295_ppt_builder_noise_png(8, 300 + k))),
+    'Shape.replace_image': _f295_ppt_method(_f295_ppt_picture, 'replace_image', lambda prs, slide, k: _f295_ppt_io.BytesIO(_f295_ppt_builder_noise_png(8, 400 + k))),
+    'AdjustmentCollection.__setitem__': _f295_ppt_method(_f295_ppt_path(_f295_ppt_rounded, 'adjustments'), '__setitem__', 0, 0.3),
+    'ShapeClickAction.target_slide': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'click_action'), 'target_slide', _f295_ppt_FIRST_SLIDE),
+    'ShapeHyperlink.address': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'click_action', 'hyperlink'), 'address', _f295_ppt_URL),
+    'Element.replace_xml (shape text)': _f295_ppt_each(lambda prs, slide: (lambda shapes: lambda k: shapes[k].element.replace_xml(shapes[k].element.xml.replace('>a<', '>b<')))([_f295_ppt_box(prs, slide, k) for k in range(_f295_ppt_CALLS)])),
+    'Element.replace_xml (slide)': _f295_ppt_each(lambda prs, slide: (lambda slides: lambda k: slides[k].element.replace_xml(slides[k].element.xml.replace('<p:cSld>', '<p:cSld name="x">')))([_f295_ppt_new_slide(prs, slide, k) for k in range(_f295_ppt_CALLS)])),
+    'FillFormat.solid': _f295_ppt_method(_f295_ppt_path(_f295_ppt_rect, 'fill'), 'solid'),
+    'FillFormat.background': _f295_ppt_method(_f295_ppt_path(_f295_ppt_rect, 'fill'), 'background'),
+    'FillFormat.gradient': _f295_ppt_method(_f295_ppt_path(_f295_ppt_rect, 'fill'), 'gradient'),
+    'FillFormat.patterned': _f295_ppt_method(_f295_ppt_path(_f295_ppt_rect, 'fill'), 'patterned'),
+    'FillFormat.picture': _f295_ppt_method(_f295_ppt_path(_f295_ppt_rect, 'fill'), 'picture', lambda prs, slide, k: _f295_ppt_io.BytesIO(_f295_ppt_builder_noise_png(8, 500 + k))),
+    'FillFormat.transparency': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_solid(_f295_ppt_rect), 'fill'), 'transparency', 0.5),
+    'FillFormat.pattern': _f295_ppt_setter(lambda prs, slide, k: (lambda f: (f.patterned(), f)[1])(_f295_ppt_rect(prs, slide, k).fill), 'pattern', _f295_ppt_MSO_PATTERN_TYPE.CROSS),
+    'FillFormat.gradient_angle': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_gradient, 'fill'), 'gradient_angle', 45.0),
+    'FillFormat.gradient_path': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_gradient, 'fill'), 'gradient_path', 'circle'),
+    'FillFormat.solid (table cell)': _f295_ppt_method(_f295_ppt_path(_f295_ppt_cell, 'fill'), 'solid'),
+    'FillFormat.background (table cell)': _f295_ppt_method(_f295_ppt_path(_f295_ppt_cell, 'fill'), 'background'),
+    'FillFormat.solid (line)': _f295_ppt_method(_f295_ppt_path(_f295_ppt_rect, 'line', 'fill'), 'solid'),
+    'FillFormat.solid (cell border)': _f295_ppt_method(_f295_ppt_path(_f295_ppt_cell, 'border_left', 'fill'), 'solid'),
+    'GradientStops.append': _f295_ppt_method(_f295_ppt_path(_f295_ppt_gradient, 'fill', 'gradient_stops'), 'append', 0.5),
+    'GradientStops.__delitem__': _f295_ppt_each(lambda prs, slide: (lambda stops: lambda k: stops[k].__delitem__(0))([(lambda s: (s.append(0.5), s)[1])(_f295_ppt_gradient(prs, slide, k).fill.gradient_stops) for k in range(_f295_ppt_CALLS)])),
+    'GradientStop.position': _f295_ppt_setter(lambda prs, slide, k: _f295_ppt_gradient(prs, slide, k).fill.gradient_stops[0], 'position', 0.3),
+    'LineFormat.width': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'line'), 'width', _f295_ppt_Pt(2)),
+    'LineFormat.dash_style': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'line'), 'dash_style', _f295_ppt_MSO_LINE_DASH_STYLE.DASH),
+    'LineFormat.width (cell border)': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_cell, 'border_left'), 'width', _f295_ppt_Pt(2)),
+    'LineEndFormat.type': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_connector, 'line', 'head_end'), 'type', _f295_ppt_MSO_ARROWHEAD_STYLE.TRIANGLE),
+    'LineEndFormat.width': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_connector, 'line', 'head_end'), 'width', _f295_ppt_MSO_ARROWHEAD_WIDTH.WIDE),
+    'LineEndFormat.length': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_connector, 'line', 'head_end'), 'length', _f295_ppt_MSO_ARROWHEAD_LENGTH.LONG),
+    'ColorFormat.rgb': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_solid(_f295_ppt_rect), 'fill', 'fore_color'), 'rgb', _f295_ppt_RGB),
+    'ColorFormat.theme_color': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_solid(_f295_ppt_rect), 'fill', 'fore_color'), 'theme_color', _f295_ppt_MSO_THEME_COLOR.ACCENT_2),
+    'ColorFormat.brightness': _f295_ppt_setter(lambda prs, slide, k: (lambda c: (setattr(c, 'theme_color', _f295_ppt_MSO_THEME_COLOR.ACCENT_2), c)[1])(_f295_ppt_solid(_f295_ppt_rect)(prs, slide, k).fill.fore_color), 'brightness', 0.4),
+    'ColorFormat.rgb (font)': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font', 'color'), 'rgb', _f295_ppt_RGB),
+    'ShadowFormat.inherit': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'shadow'), 'inherit', False),
+    'ShadowFormat.visible': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'shadow'), 'visible', True),
+    'ShadowFormat.alpha': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'shadow'), 'alpha', 0.3),
+    'ShadowFormat.blur_radius': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'shadow'), 'blur_radius', _f295_ppt_Pt(4)),
+    'ShadowFormat.distance': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'shadow'), 'distance', _f295_ppt_Pt(3)),
+    'ShadowFormat.direction': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'shadow'), 'direction', 45.0),
+    'ShadowFormat.align': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'shadow'), 'align', 'tl'),
+    'ShadowFormat.rotate_with_shape': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_rect, 'shadow'), 'rotate_with_shape', False),
+    'TextFrame.text': _f295_ppt_setter(_f295_ppt_frame, 'text', 'x'),
+    'TextFrame.clear': _f295_ppt_method(lambda prs, slide, k: (lambda f: (f.add_paragraph(), f)[1])(_f295_ppt_frame(prs, slide, k)), 'clear'),
+    'TextFrame.try_replace_text': _f295_ppt_method(_f295_ppt_frame, 'try_replace_text', 'a', 'b'),
+    'TextFrame.fit_text': _f295_ppt_method(_f295_ppt_frame, 'fit_text', fonts=[('Aileron', _f295_ppt_FONT)], font_family='Aileron'),
+    'TextFrame.add_paragraph': _f295_ppt_method(_f295_ppt_frame, 'add_paragraph'),
+    'TextFrame.auto_size': _f295_ppt_setter(_f295_ppt_frame, 'auto_size', _f295_ppt_MSO_AUTO_SIZE.SHAPE_TO_FIT_TEXT),
+    'TextFrame.margin_left': _f295_ppt_setter(_f295_ppt_frame, 'margin_left', _f295_ppt_Inches(0.3)),
+    'TextFrame.margin_right': _f295_ppt_setter(_f295_ppt_frame, 'margin_right', _f295_ppt_Inches(0.3)),
+    'TextFrame.margin_top': _f295_ppt_setter(_f295_ppt_frame, 'margin_top', _f295_ppt_Inches(0.3)),
+    'TextFrame.margin_bottom': _f295_ppt_setter(_f295_ppt_frame, 'margin_bottom', _f295_ppt_Inches(0.3)),
+    'TextFrame.vertical_anchor': _f295_ppt_setter(_f295_ppt_frame, 'vertical_anchor', _f295_ppt_MSO_ANCHOR.MIDDLE),
+    'TextFrame.word_wrap': _f295_ppt_setter(_f295_ppt_frame, 'word_wrap', False),
+    'Paragraph.text': _f295_ppt_setter(_f295_ppt_paragraph, 'text', 'x'),
+    'Paragraph.level': _f295_ppt_setter(_f295_ppt_paragraph, 'level', 1),
+    'Paragraph.add_field': _f295_ppt_method(_f295_ppt_paragraph, 'add_field', 'slidenum'),
+    'Paragraph.add_run': _f295_ppt_method(_f295_ppt_paragraph, 'add_run', 'x'),
+    'Paragraph.alignment': _f295_ppt_setter(_f295_ppt_paragraph, 'alignment', _f295_ppt_PP_ALIGN.CENTER),
+    'Paragraph.line_spacing': _f295_ppt_setter(_f295_ppt_paragraph, 'line_spacing', 1.5),
+    'Paragraph.space_before': _f295_ppt_setter(_f295_ppt_paragraph, 'space_before', _f295_ppt_Pt(6)),
+    'Paragraph.space_after': _f295_ppt_setter(_f295_ppt_paragraph, 'space_after', _f295_ppt_Pt(6)),
+    'Paragraph.left_indent': _f295_ppt_setter(_f295_ppt_paragraph, 'left_indent', _f295_ppt_Inches(0.5)),
+    'Paragraph.right_indent': _f295_ppt_setter(_f295_ppt_paragraph, 'right_indent', _f295_ppt_Inches(0.5)),
+    'Paragraph.first_line_indent': _f295_ppt_setter(_f295_ppt_paragraph, 'first_line_indent', _f295_ppt_Inches(0.2)),
+    'Paragraph.bullet': _f295_ppt_setter(_f295_ppt_paragraph, 'bullet', '•'),
+    'Paragraph.bullet_char': _f295_ppt_setter(_f295_ppt_paragraph, 'bullet_char', '-'),
+    'Paragraph.auto_number': _f295_ppt_setter(_f295_ppt_paragraph, 'auto_number', 'arabicPeriod'),
+    'Paragraph.auto_number_start': _f295_ppt_setter(_f295_ppt_numbered, 'auto_number_start', 3),
+    'Paragraph.bullet_color': _f295_ppt_setter(_f295_ppt_bulleted, 'bullet_color', _f295_ppt_RGB),
+    'Paragraph.bullet_size': _f295_ppt_setter(_f295_ppt_bulleted, 'bullet_size', 1.2),
+    'Paragraph.bullet_font': _f295_ppt_setter(_f295_ppt_bulleted, 'bullet_font', 'Arial'),
+    'Font.bold (paragraph)': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_paragraph, 'font'), 'bold', True),
+    'Run.text': _f295_ppt_setter(_f295_ppt_run, 'text', 'x'),
+    'Hyperlink.address': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'hyperlink'), 'address', _f295_ppt_URL),
+    'Hyperlink.target_slide': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'hyperlink'), 'target_slide', _f295_ppt_FIRST_SLIDE),
+    'Font.name': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'name', 'Arial'),
+    'Font.color': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'color', _f295_ppt_RGB),
+    'Font.highlight_color': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'highlight_color', _f295_ppt_RGB),
+    'Font.highlight': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'highlight', _f295_ppt_RGB),
+    'Font.bold': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'bold', True),
+    'Font.italic': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'italic', True),
+    'Font.underline': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'underline', True),
+    'Font.strike': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'strike', True),
+    'Font.all_caps': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'all_caps', True),
+    'Font.small_caps': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'small_caps', True),
+    'Font.size': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'size', _f295_ppt_Pt(20)),
+    'Font.baseline': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'baseline', 0.3),
+    'Font.spacing': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'spacing', _f295_ppt_Pt(2)),
+    'Font.language_id': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'language_id', _f295_ppt_MSO_LANGUAGE_ID.FRENCH),
+    'Font.language': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'language', 'de-DE'),
+    'Font.east_asian_name': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'east_asian_name', 'MS Gothic'),
+    'Font.complex_script_name': _f295_ppt_setter(_f295_ppt_path(_f295_ppt_run, 'font'), 'complex_script_name', 'Arial'),
+    'Table.first_row': _f295_ppt_setter(_f295_ppt_table, 'first_row', False),
+    'Table.last_row': _f295_ppt_setter(_f295_ppt_table, 'last_row', True),
+    'Table.first_col': _f295_ppt_setter(_f295_ppt_table, 'first_col', True),
+    'Table.last_col': _f295_ppt_setter(_f295_ppt_table, 'last_col', True),
+    'Table.horz_banding': _f295_ppt_setter(_f295_ppt_table, 'horz_banding', False),
+    'Table.vert_banding': _f295_ppt_setter(_f295_ppt_table, 'vert_banding', True),
+    'Table.style_id': _f295_ppt_setter(_f295_ppt_table, 'style_id', '{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}'),
+    'ColumnCollection.add_column': _f295_ppt_method(_f295_ppt_path(_f295_ppt_table, 'columns'), 'add_column'),
+    'ColumnCollection.remove': _f295_ppt_each(lambda prs, slide: (lambda tables: lambda k: tables[k].columns.remove(tables[k].columns[0]))([_f295_ppt_table(prs, slide, k) for k in range(_f295_ppt_CALLS)])),
+    'Column.width': _f295_ppt_setter(lambda prs, slide, k: _f295_ppt_table(prs, slide, k).columns[0], 'width', _f295_ppt_Inches(2)),
+    'RowCollection.add_row': _f295_ppt_method(_f295_ppt_path(_f295_ppt_table, 'rows'), 'add_row'),
+    'RowCollection.remove': _f295_ppt_each(lambda prs, slide: (lambda tables: lambda k: tables[k].rows.remove(tables[k].rows[0]))([_f295_ppt_table(prs, slide, k) for k in range(_f295_ppt_CALLS)])),
+    'Row.height': _f295_ppt_setter(lambda prs, slide, k: _f295_ppt_table(prs, slide, k).rows[0], 'height', _f295_ppt_Inches(1)),
+    'Cell.vertical_anchor': _f295_ppt_setter(_f295_ppt_cell, 'vertical_anchor', _f295_ppt_MSO_ANCHOR.MIDDLE),
+    'Cell.text': _f295_ppt_setter(_f295_ppt_cell, 'text', 'x'),
+    'Cell.merge': _f295_ppt_each(lambda prs, slide: (lambda tables: lambda k: tables[k].cell(0, 0).merge(tables[k].cell(0, 1)))([_f295_ppt_table(prs, slide, k) for k in range(_f295_ppt_CALLS)])),
+    'Cell.split': _f295_ppt_each(lambda prs, slide: (lambda tables: lambda k: tables[k].cell(0, 0).split())([(lambda t: (t.cell(0, 0).merge(t.cell(0, 1)), t)[1])(_f295_ppt_table(prs, slide, k)) for k in range(_f295_ppt_CALLS)])),
+    'Cell.margin_left': _f295_ppt_setter(_f295_ppt_cell, 'margin_left', _f295_ppt_Inches(0.2)),
+    'Cell.margin_right': _f295_ppt_setter(_f295_ppt_cell, 'margin_right', _f295_ppt_Inches(0.2)),
+    'Cell.margin_top': _f295_ppt_setter(_f295_ppt_cell, 'margin_top', _f295_ppt_Inches(0.2)),
+    'Cell.margin_bottom': _f295_ppt_setter(_f295_ppt_cell, 'margin_bottom', _f295_ppt_Inches(0.2)),
+    'Chart.has_legend': _f295_ppt_setter(_f295_ppt_chart, 'has_legend', True),
+    'Chart.legend_position': _f295_ppt_setter(lambda prs, slide, k: (lambda c: (setattr(c, 'has_legend', True), c)[1])(_f295_ppt_chart(prs, slide, k)), 'legend_position', 'b'),
+    'Chart.legend_overlay': _f295_ppt_setter(lambda prs, slide, k: (lambda c: (setattr(c, 'has_legend', True), c)[1])(_f295_ppt_chart(prs, slide, k)), 'legend_overlay', True),
+    'Chart.replace_data': _f295_ppt_method(_f295_ppt_chart, 'replace_data', lambda prs, slide, k: _f295_ppt_chart_data((3, 4))),
+    'CustomProperties.set': _f295_ppt_each(lambda prs, slide: lambda k: prs.custom_properties.set(f'key{k}', 'value')),
+    'CustomProperties.delete': _f295_ppt_each(lambda prs, slide: ([prs.custom_properties.set(f'gone{k}', 'v') for k in range(_f295_ppt_CALLS)], lambda k: prs.custom_properties.delete(f'gone{k}'))[1]),
+}
+
+_f295_ppt_CORE = {'created': [f'2026-10-0{k + 1}T12:00:00Z' for k in range(_f295_ppt_CALLS)], 'revision': [k + 2 for k in range(_f295_ppt_CALLS)]}
+
+_f295_ppt_CORE['modified'] = _f295_ppt_CORE['last_printed'] = _f295_ppt_CORE['created']
+
+for _f295_ppt_name in ('author', 'category', 'comments', 'content_status', 'created', 'identifier', 'keywords', 'language', 'last_modified_by', 'last_printed', 'modified', 'revision', 'subject', 'title', 'version'):
+    _f295_ppt_TIMED[f'CoreProperties.{_f295_ppt_name}'] = _f295_ppt_setter(_f295_ppt_presentation('core_properties'), _f295_ppt_name, _f295_ppt_CORE.get(_f295_ppt_name, [f'{_f295_ppt_name} {k}' for k in range(_f295_ppt_CALLS)]))
+
+for _f295_ppt_name in ('template', 'manager', 'company', 'presentation_format', 'application', 'application_version'):
+    _f295_ppt_TIMED[f'AppProperties.{_f295_ppt_name}'] = _f295_ppt_setter(_f295_ppt_presentation('app_properties'), _f295_ppt_name, [f'{_f295_ppt_name} {k}' if _f295_ppt_name != 'application_version' else f'16.{k}000' for k in range(_f295_ppt_CALLS)])
+
+for _f295_ppt_name in ('pages', 'words', 'characters', 'lines', 'paragraphs', 'slides', 'notes', 'total_time', 'hidden_slides', 'multimedia_clips', 'characters_with_spaces'):
+    _f295_ppt_TIMED[f'AppProperties.{_f295_ppt_name}'] = _f295_ppt_setter(_f295_ppt_presentation('app_properties'), _f295_ppt_name, [k + 7 for k in range(_f295_ppt_CALLS)])
+
+for _f295_ppt_name in ('scale_crop', 'links_up_to_date', 'shared_document', 'hyperlinks_changed'):
+    _f295_ppt_TIMED[f'AppProperties.{_f295_ppt_name}'] = _f295_ppt_setter(_f295_ppt_presentation('app_properties'), _f295_ppt_name, [True, False, True])
+
+_f295_ppt_WHOLE_DECK = {'Presentation.sign': 'signs every part of the package', 'Presentation.set_header_footer': 'applies to every slide', 'Presentation.set_sections': 'lists every slide', 'Presentation.try_replace_text': 'searches every slide', 'Presentation.replace_text': 'searches every slide', 'Presentation.replace_all': 'searches every slide', 'Presentation.refresh_autofit': 'lays out every text frame', 'SlideTransition.apply_to_all': 'applies to every slide'}
+
+_f295_ppt_READS = {
+    'Presentation.export_html',
+    'Presentation.export_markdown',
+    'Presentation.fit_report',
+    'Presentation.save',
+    'Presentation.save_html',
+    'Presentation.save_markdown',
+    'Presentation.save_odp',
+    'Presentation.text_layout',
+    'Presentation.validate',
+    'Presentation.verify_signatures',
+    'Slide.extract_media',
+    'Shape.effective_geometry',
+    'Table.cell',
+    'ThemeColors.keys',
+    'TextStyleList.level',
+    'CustomProperties.get',
+    'SlideLayoutCollection.index',
+}
+
+def _f295_ppt_mutating_surface():
+    """Class.member for every public method, property setter, __setitem__ and __delitem__ of the rpptx stubs, but the
+    outputs (render*, to_*) and READS."""
+    tree = _f295_ppt_ast.parse((_f295_ppt_Path(_f295_ppt_rpptx.__file__).parent / '_rpptx.pyi').read_text())
+    surface = set()
+    for node in tree.body:
+        if not isinstance(node, _f295_ppt_ast.ClassDef):
+            continue
+        for f in node.body:
+            if not isinstance(f, _f295_ppt_ast.FunctionDef):
+                continue
+            decorators = [_f295_ppt_ast.unparse(d) for d in f.decorator_list]
+            setter_ = any((d.endswith('.setter') for d in decorators))
+            if f.name in ('__setitem__', '__delitem__') or setter_ or (not f.name.startswith('_') and (not set(decorators) & {'property', 'staticmethod', 'classmethod'}) and (not f.name.startswith(('render', 'to_')))):
+                surface.add(f'{node.name}.{f.name}')
+    return surface - _f295_ppt_READS
+
+class _f295_ppt_Deck:
+    """One deck opened from `path`, with a probe slide that each timed call adds its targets to; reopened every
+    REOPEN calls."""
+
+    def __init__(self, path):
+        self.path, self.uses, self.prs, self.slide = (path, _f295_ppt_REOPEN, None, None)
+
+    def probe(self):
+        if self.uses == _f295_ppt_REOPEN:
+            self.prs = _f295_ppt_rpptx.Presentation(self.path)
+            self.slide, self.uses = (self.prs.slides.add_slide(self.prs.slide_layouts[6]), 0)
+        self.uses += 1
+        return (self.prs, self.slide)
+
+def _f295_ppt_cost_ms(deck, setup, enough_s=float('inf')):
+    """The fastest of CALLS calls on fresh targets, or of fewer once one takes over `enough_s`. A slow sample can only
+    hide a gap in the smaller deck, so that one always takes all CALLS."""
+    prs, slide = deck.probe()
+    ready = setup(prs, slide)
+    best = float('inf')
+    for k in range(_f295_ppt_CALLS):
+        action = ready(k)
+        start = _f295_ppt_time.perf_counter()
+        action()
+        best = min(best, _f295_ppt_time.perf_counter() - start)
+        if best > enough_s:
+            break
+    return best * 1000
+
+@_f295_ppt_pytest.fixture(scope='module')
+def _f295_ppt_decks(tmp_path_factory):
+    folder = tmp_path_factory.mktemp('scaling')
+    return (_f295_ppt_Deck(_f295_ppt_builder_edit_cost_pptx(folder / 'n.pptx', _f295_ppt_N, picture_side=600)), _f295_ppt_Deck(_f295_ppt_builder_edit_cost_pptx(folder / '4n.pptx', 4 * _f295_ppt_N, picture_side=600)))
+
+_f295_ppt_GROWING = {
+    'Presentation.embed_true_type_fonts',
+    'Presentation.save_subset_fonts',
+    'Presentation.slide_number_start',
+    'Presentation.add_comment_author',
+    'Presentation.embed_font',
+    'Presentation.remove_embedded_font',
+    'Presentation.remove_font',
+    'Presentation.apply_theme',
+    'SlideLayout.name',
+    'SlideLayout.show_master_shapes',
+    'SlideLayout.follow_master_background',
+    'SlideLayoutCollection.duplicate',
+    'SlideLayoutCollection.remove',
+    'Slide.show_master_shapes',
+    'Slide.notes_text',
+    'Slide.slide_layout',
+    'Slide.follow_master_background',
+    'Slide.try_replace_text',
+    'Slide.add_comment',
+    'Slide.reply_to_comment',
+    'Slide.resolve_comment',
+    'Slide.remove_comment',
+    'Slide.move_comment',
+    'Slide.move_reply',
+    'Slide.replace_media',
+    'Slide.remove_media',
+    'NotesTextFrame.text',
+    'SlideCollection.add_slide',
+    'SlideCollection.add_slide_at',
+    'SlideCollection.import_slide',
+    'SlideCollection.import_slide_with_diagnostics',
+    'SlideCollection.import_slides',
+    'SlideCollection.remove',
+    'SlideCollection.duplicate',
+    'SlideCollection.move',
+    'SlideTransition.type',
+    'SlideTransition.direction',
+    'SlideTransition.duration',
+    'SlideTransition.advance_on_click',
+    'SlideTransition.advance_after',
+    'HeaderFooter.slide_number',
+    'HeaderFooter.footer',
+    'HeaderFooter.date',
+    'HeaderFooter.date_format',
+    'FillFormat.solid (slide background)',
+    'Theme.name',
+    'ThemeColors.__setitem__',
+    'ThemeFontSet.latin',
+    'ThemeFontSet.east_asian',
+    'ThemeFontSet.complex_script',
+    'Font.size (master text style)',
+    'ShapeCollection.add_shape',
+    'ShapeCollection.add_connector',
+    'ShapeCollection.add_group_shape',
+    'ShapeCollection.add_table',
+    'ShapeCollection.add_picture',
+    'ShapeCollection.add_chart',
+    'ShapeCollection.add_movie',
+    'ShapeCollection.group',
+    'ShapeCollection.align',
+    'ShapeCollection.distribute',
+    'ShapeCollection.remove',
+    'ShapeCollection.move',
+    'Shape.alt_title',
+    'Shape.decorative',
+    'Shape.flip_h',
+    'Shape.flip_v',
+    'Shape.begin_x',
+    'Shape.begin_y',
+    'Shape.end_x',
+    'Shape.end_y',
+    'Shape.name',
+    'Shape.auto_shape_type',
+    'Shape.theme_effect_index',
+    'Shape.crop_left',
+    'Shape.crop_top',
+    'Shape.crop_right',
+    'Shape.crop_bottom',
+    'Shape.text',
+    'Shape.begin_connect',
+    'Shape.end_connect',
+    'Shape.ungroup',
+    'Shape.remove_style',
+    'Shape.insert_picture',
+    'Shape.replace_image',
+    'AdjustmentCollection.__setitem__',
+    'ShapeClickAction.target_slide',
+    'ShapeHyperlink.address',
+    'Element.replace_xml (shape text)',
+    'Element.replace_xml (slide)',
+    'FillFormat.picture',
+    'FillFormat.solid (table cell)',
+    'FillFormat.background (table cell)',
+    'TextFrame.text',
+    'TextFrame.clear',
+    'TextFrame.try_replace_text',
+    'TextFrame.fit_text',
+    'TextFrame.add_paragraph',
+    'Paragraph.text',
+    'Paragraph.add_field',
+    'Paragraph.add_run',
+    'Hyperlink.address',
+    'Hyperlink.target_slide',
+    'Table.first_row',
+    'Table.last_row',
+    'Table.first_col',
+    'Table.last_col',
+    'Table.horz_banding',
+    'Table.vert_banding',
+    'Table.style_id',
+    'ColumnCollection.add_column',
+    'ColumnCollection.remove',
+    'RowCollection.add_row',
+    'RowCollection.remove',
+    'Cell.text',
+    'Cell.merge',
+    'Cell.split',
+    'Chart.has_legend',
+    'Chart.legend_position',
+    'Chart.legend_overlay',
+    'Chart.replace_data',
+    'CustomProperties.set',
+    'CustomProperties.delete',
+    'CoreProperties.author',
+    'CoreProperties.category',
+    'CoreProperties.comments',
+    'CoreProperties.content_status',
+    'CoreProperties.created',
+    'CoreProperties.identifier',
+    'CoreProperties.keywords',
+    'CoreProperties.language',
+    'CoreProperties.last_modified_by',
+    'CoreProperties.last_printed',
+    'CoreProperties.modified',
+    'CoreProperties.revision',
+    'CoreProperties.subject',
+    'CoreProperties.title',
+    'CoreProperties.version',
+    'AppProperties.template',
+    'AppProperties.manager',
+    'AppProperties.company',
+    'AppProperties.presentation_format',
+    'AppProperties.application',
+    'AppProperties.application_version',
+    'AppProperties.pages',
+    'AppProperties.words',
+    'AppProperties.characters',
+    'AppProperties.lines',
+    'AppProperties.paragraphs',
+    'AppProperties.slides',
+    'AppProperties.notes',
+    'AppProperties.total_time',
+    'AppProperties.hidden_slides',
+    'AppProperties.multimedia_clips',
+    'AppProperties.characters_with_spaces',
+    'AppProperties.scale_crop',
+    'AppProperties.links_up_to_date',
+    'AppProperties.shared_document',
+    'AppProperties.hyperlinks_changed',
+}
+
+@_f295_ppt_pytest.mark.parametrize('name', [_f295_ppt_pytest.param(name, marks=_f295_ppt_pytest.mark.gap(_f295_ppt_GROWS)) if name in _f295_ppt_GROWING else name for name in _f295_ppt_TIMED])
+@_f295_ppt_pytest.mark.f295_final_growth
+def test_f295_original_ppt_scaling(_f295_ppt_decks, name):
+    small, large = (_f295_ppt_cost_ms(_f295_ppt_decks[0], _f295_ppt_TIMED[name]), _f295_ppt_cost_ms(_f295_ppt_decks[1], _f295_ppt_TIMED[name], enough_s=0.05))
+    assert large < _f295_ppt_RATIO * small + _f295_ppt_FLOOR_MS, f'{name}: {large:.1f} ms at {4 * _f295_ppt_N} slides, {small:.1f} ms at {_f295_ppt_N}'
+
+@_f295_ppt_pytest.mark.f295_final_growth
+def test_f295_original_ppt_surface_audit():
+    assert sorted(_f295_ppt_GROWING - set(_f295_ppt_TIMED)) == []
+    timed = {name.split(' (')[0] for name in _f295_ppt_TIMED}
+    assert sorted(_f295_ppt_mutating_surface() - timed - set(_f295_ppt_WHOLE_DECK)) == []
+    assert sorted((timed | set(_f295_ppt_WHOLE_DECK)) - _f295_ppt_mutating_surface()) == []
+# F295_PPT_CATALOGUE_END
+
+_F295_PPT_CATALOGUE_SOURCE = {'original_driver_sha256': 'd69906ae9fa0d7fd5f9c5f2f66b6354b76f75ec69335d1dd2edc44fec7ae75b9',
+ 'original_builder_sha256': '281cc3cb7a3d951410fc7f7b3933aa7d3b58c31b34ac1c6cd9dc2c12d06b54f5',
+ 'selected_builder_names': ['Image',
+                            'Inches',
+                            'MSO_SHAPE',
+                            'edit_cost_pptx',
+                            'io',
+                            'noise_png',
+                            'pptx',
+                            'random'],
+ 'fixture_arg_aliases': {'test_call_cost_does_not_grow_with_the_deck': {'decks': '_f295_ppt_decks'}},
+ 'transformed_complete_ast_sha256': '09b7d8c6a5be5ee7378f9a8176a5d4da43b9deb23dbea57aa6e0f19d2b0d61bd',
+ 'timing_keys': ['Presentation.embed_true_type_fonts',
+                 'Presentation.save_subset_fonts',
+                 'Presentation.slide_number_start',
+                 'Presentation.slide_width',
+                 'Presentation.slide_height',
+                 'Presentation.add_comment_author',
+                 'Presentation.embed_font',
+                 'Presentation.remove_embedded_font',
+                 'Presentation.remove_font',
+                 'Presentation.apply_theme',
+                 'SlideLayout.name',
+                 'SlideLayout.show_master_shapes',
+                 'SlideLayout.follow_master_background',
+                 'SlideLayoutCollection.duplicate',
+                 'SlideLayoutCollection.remove',
+                 'Slide.show_master_shapes',
+                 'Slide.notes_text',
+                 'Slide.slide_layout',
+                 'Slide.hidden',
+                 'Slide.follow_master_background',
+                 'Slide.try_replace_text',
+                 'Slide.add_comment',
+                 'Slide.reply_to_comment',
+                 'Slide.resolve_comment',
+                 'Slide.remove_comment',
+                 'Slide.move_comment',
+                 'Slide.move_reply',
+                 'Slide.replace_media',
+                 'Slide.remove_media',
+                 'NotesTextFrame.text',
+                 'SlideCollection.add_slide',
+                 'SlideCollection.add_slide_at',
+                 'SlideCollection.import_slide',
+                 'SlideCollection.import_slide_with_diagnostics',
+                 'SlideCollection.import_slides',
+                 'SlideCollection.remove',
+                 'SlideCollection.duplicate',
+                 'SlideCollection.move',
+                 'SlideTransition.type',
+                 'SlideTransition.direction',
+                 'SlideTransition.duration',
+                 'SlideTransition.advance_on_click',
+                 'SlideTransition.advance_after',
+                 'HeaderFooter.slide_number',
+                 'HeaderFooter.footer',
+                 'HeaderFooter.date',
+                 'HeaderFooter.date_format',
+                 'FillFormat.solid (slide background)',
+                 'Theme.name',
+                 'ThemeColors.__setitem__',
+                 'ThemeFontSet.latin',
+                 'ThemeFontSet.east_asian',
+                 'ThemeFontSet.complex_script',
+                 'Font.size (master text style)',
+                 'ShapeCollection.add_textbox',
+                 'ShapeCollection.add_shape',
+                 'ShapeCollection.add_connector',
+                 'ShapeCollection.add_group_shape',
+                 'ShapeCollection.add_table',
+                 'ShapeCollection.add_picture',
+                 'ShapeCollection.add_chart',
+                 'ShapeCollection.add_movie',
+                 'ShapeCollection.group',
+                 'ShapeCollection.align',
+                 'ShapeCollection.distribute',
+                 'ShapeCollection.remove',
+                 'ShapeCollection.move',
+                 'Shape.alt_text',
+                 'Shape.alt_title',
+                 'Shape.decorative',
+                 'Shape.left',
+                 'Shape.top',
+                 'Shape.width',
+                 'Shape.height',
+                 'Shape.flip_h',
+                 'Shape.flip_v',
+                 'Shape.begin_x',
+                 'Shape.begin_y',
+                 'Shape.end_x',
+                 'Shape.end_y',
+                 'Shape.name',
+                 'Shape.rotation',
+                 'Shape.auto_shape_type',
+                 'Shape.theme_effect_index',
+                 'Shape.crop_left',
+                 'Shape.crop_top',
+                 'Shape.crop_right',
+                 'Shape.crop_bottom',
+                 'Shape.text',
+                 'Shape.begin_connect',
+                 'Shape.end_connect',
+                 'Shape.ungroup',
+                 'Shape.remove_style',
+                 'Shape.insert_picture',
+                 'Shape.replace_image',
+                 'AdjustmentCollection.__setitem__',
+                 'ShapeClickAction.target_slide',
+                 'ShapeHyperlink.address',
+                 'Element.replace_xml (shape text)',
+                 'Element.replace_xml (slide)',
+                 'FillFormat.solid',
+                 'FillFormat.background',
+                 'FillFormat.gradient',
+                 'FillFormat.patterned',
+                 'FillFormat.picture',
+                 'FillFormat.transparency',
+                 'FillFormat.pattern',
+                 'FillFormat.gradient_angle',
+                 'FillFormat.gradient_path',
+                 'FillFormat.solid (table cell)',
+                 'FillFormat.background (table cell)',
+                 'FillFormat.solid (line)',
+                 'FillFormat.solid (cell border)',
+                 'GradientStops.append',
+                 'GradientStops.__delitem__',
+                 'GradientStop.position',
+                 'LineFormat.width',
+                 'LineFormat.dash_style',
+                 'LineFormat.width (cell border)',
+                 'LineEndFormat.type',
+                 'LineEndFormat.width',
+                 'LineEndFormat.length',
+                 'ColorFormat.rgb',
+                 'ColorFormat.theme_color',
+                 'ColorFormat.brightness',
+                 'ColorFormat.rgb (font)',
+                 'ShadowFormat.inherit',
+                 'ShadowFormat.visible',
+                 'ShadowFormat.alpha',
+                 'ShadowFormat.blur_radius',
+                 'ShadowFormat.distance',
+                 'ShadowFormat.direction',
+                 'ShadowFormat.align',
+                 'ShadowFormat.rotate_with_shape',
+                 'TextFrame.text',
+                 'TextFrame.clear',
+                 'TextFrame.try_replace_text',
+                 'TextFrame.fit_text',
+                 'TextFrame.add_paragraph',
+                 'TextFrame.auto_size',
+                 'TextFrame.margin_left',
+                 'TextFrame.margin_right',
+                 'TextFrame.margin_top',
+                 'TextFrame.margin_bottom',
+                 'TextFrame.vertical_anchor',
+                 'TextFrame.word_wrap',
+                 'Paragraph.text',
+                 'Paragraph.level',
+                 'Paragraph.add_field',
+                 'Paragraph.add_run',
+                 'Paragraph.alignment',
+                 'Paragraph.line_spacing',
+                 'Paragraph.space_before',
+                 'Paragraph.space_after',
+                 'Paragraph.left_indent',
+                 'Paragraph.right_indent',
+                 'Paragraph.first_line_indent',
+                 'Paragraph.bullet',
+                 'Paragraph.bullet_char',
+                 'Paragraph.auto_number',
+                 'Paragraph.auto_number_start',
+                 'Paragraph.bullet_color',
+                 'Paragraph.bullet_size',
+                 'Paragraph.bullet_font',
+                 'Font.bold (paragraph)',
+                 'Run.text',
+                 'Hyperlink.address',
+                 'Hyperlink.target_slide',
+                 'Font.name',
+                 'Font.color',
+                 'Font.highlight_color',
+                 'Font.highlight',
+                 'Font.bold',
+                 'Font.italic',
+                 'Font.underline',
+                 'Font.strike',
+                 'Font.all_caps',
+                 'Font.small_caps',
+                 'Font.size',
+                 'Font.baseline',
+                 'Font.spacing',
+                 'Font.language_id',
+                 'Font.language',
+                 'Font.east_asian_name',
+                 'Font.complex_script_name',
+                 'Table.first_row',
+                 'Table.last_row',
+                 'Table.first_col',
+                 'Table.last_col',
+                 'Table.horz_banding',
+                 'Table.vert_banding',
+                 'Table.style_id',
+                 'ColumnCollection.add_column',
+                 'ColumnCollection.remove',
+                 'Column.width',
+                 'RowCollection.add_row',
+                 'RowCollection.remove',
+                 'Row.height',
+                 'Cell.vertical_anchor',
+                 'Cell.text',
+                 'Cell.merge',
+                 'Cell.split',
+                 'Cell.margin_left',
+                 'Cell.margin_right',
+                 'Cell.margin_top',
+                 'Cell.margin_bottom',
+                 'Chart.has_legend',
+                 'Chart.legend_position',
+                 'Chart.legend_overlay',
+                 'Chart.replace_data',
+                 'CustomProperties.set',
+                 'CustomProperties.delete',
+                 'CoreProperties.author',
+                 'CoreProperties.category',
+                 'CoreProperties.comments',
+                 'CoreProperties.content_status',
+                 'CoreProperties.created',
+                 'CoreProperties.identifier',
+                 'CoreProperties.keywords',
+                 'CoreProperties.language',
+                 'CoreProperties.last_modified_by',
+                 'CoreProperties.last_printed',
+                 'CoreProperties.modified',
+                 'CoreProperties.revision',
+                 'CoreProperties.subject',
+                 'CoreProperties.title',
+                 'CoreProperties.version',
+                 'AppProperties.template',
+                 'AppProperties.manager',
+                 'AppProperties.company',
+                 'AppProperties.presentation_format',
+                 'AppProperties.application',
+                 'AppProperties.application_version',
+                 'AppProperties.pages',
+                 'AppProperties.words',
+                 'AppProperties.characters',
+                 'AppProperties.lines',
+                 'AppProperties.paragraphs',
+                 'AppProperties.slides',
+                 'AppProperties.notes',
+                 'AppProperties.total_time',
+                 'AppProperties.hidden_slides',
+                 'AppProperties.multimedia_clips',
+                 'AppProperties.characters_with_spaces',
+                 'AppProperties.scale_crop',
+                 'AppProperties.links_up_to_date',
+                 'AppProperties.shared_document',
+                 'AppProperties.hyperlinks_changed'],
+ 'keys_sha256': 'a0ce5063c5d11ed07fefe49a1f574f9729f82f66b9bed8e324341fd1804de49e',
+ 'final_selector': 'f295_final_growth',
+ 'scope': 'AST/collection/custody locally, original function/numeric final campaign still pending',
+ 'original_rule_by_key': {'Presentation.embed_true_type_fonts': 'large_ms < 2 * small_ms + 5',
+                          'Presentation.save_subset_fonts': 'large_ms < 2 * small_ms + 5',
+                          'Presentation.slide_number_start': 'large_ms < 2 * small_ms + 5',
+                          'Presentation.slide_width': 'large_ms < 2 * small_ms + 5',
+                          'Presentation.slide_height': 'large_ms < 2 * small_ms + 5',
+                          'Presentation.add_comment_author': 'large_ms < 2 * small_ms + 5',
+                          'Presentation.embed_font': 'large_ms < 2 * small_ms + 5',
+                          'Presentation.remove_embedded_font': 'large_ms < 2 * small_ms + 5',
+                          'Presentation.remove_font': 'large_ms < 2 * small_ms + 5',
+                          'Presentation.apply_theme': 'large_ms < 2 * small_ms + 5',
+                          'SlideLayout.name': 'large_ms < 2 * small_ms + 5',
+                          'SlideLayout.show_master_shapes': 'large_ms < 2 * small_ms + 5',
+                          'SlideLayout.follow_master_background': 'large_ms < 2 * small_ms + 5',
+                          'SlideLayoutCollection.duplicate': 'large_ms < 2 * small_ms + 5',
+                          'SlideLayoutCollection.remove': 'large_ms < 2 * small_ms + 5',
+                          'Slide.show_master_shapes': 'large_ms < 2 * small_ms + 5',
+                          'Slide.notes_text': 'large_ms < 2 * small_ms + 5',
+                          'Slide.slide_layout': 'large_ms < 2 * small_ms + 5',
+                          'Slide.hidden': 'large_ms < 2 * small_ms + 5',
+                          'Slide.follow_master_background': 'large_ms < 2 * small_ms + 5',
+                          'Slide.try_replace_text': 'large_ms < 2 * small_ms + 5',
+                          'Slide.add_comment': 'large_ms < 2 * small_ms + 5',
+                          'Slide.reply_to_comment': 'large_ms < 2 * small_ms + 5',
+                          'Slide.resolve_comment': 'large_ms < 2 * small_ms + 5',
+                          'Slide.remove_comment': 'large_ms < 2 * small_ms + 5',
+                          'Slide.move_comment': 'large_ms < 2 * small_ms + 5',
+                          'Slide.move_reply': 'large_ms < 2 * small_ms + 5',
+                          'Slide.replace_media': 'large_ms < 2 * small_ms + 5',
+                          'Slide.remove_media': 'large_ms < 2 * small_ms + 5',
+                          'NotesTextFrame.text': 'large_ms < 2 * small_ms + 5',
+                          'SlideCollection.add_slide': 'large_ms < 2 * small_ms + 5',
+                          'SlideCollection.add_slide_at': 'large_ms < 2 * small_ms + 5',
+                          'SlideCollection.import_slide': 'large_ms < 2 * small_ms + 5',
+                          'SlideCollection.import_slide_with_diagnostics': 'large_ms < 2 * '
+                                                                           'small_ms + 5',
+                          'SlideCollection.import_slides': 'large_ms < 2 * small_ms + 5',
+                          'SlideCollection.remove': 'large_ms < 2 * small_ms + 5',
+                          'SlideCollection.duplicate': 'large_ms < 2 * small_ms + 5',
+                          'SlideCollection.move': 'large_ms < 2 * small_ms + 5',
+                          'SlideTransition.type': 'large_ms < 2 * small_ms + 5',
+                          'SlideTransition.direction': 'large_ms < 2 * small_ms + 5',
+                          'SlideTransition.duration': 'large_ms < 2 * small_ms + 5',
+                          'SlideTransition.advance_on_click': 'large_ms < 2 * small_ms + 5',
+                          'SlideTransition.advance_after': 'large_ms < 2 * small_ms + 5',
+                          'HeaderFooter.slide_number': 'large_ms < 2 * small_ms + 5',
+                          'HeaderFooter.footer': 'large_ms < 2 * small_ms + 5',
+                          'HeaderFooter.date': 'large_ms < 2 * small_ms + 5',
+                          'HeaderFooter.date_format': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.solid (slide background)': 'large_ms < 2 * small_ms + 5',
+                          'Theme.name': 'large_ms < 2 * small_ms + 5',
+                          'ThemeColors.__setitem__': 'large_ms < 2 * small_ms + 5',
+                          'ThemeFontSet.latin': 'large_ms < 2 * small_ms + 5',
+                          'ThemeFontSet.east_asian': 'large_ms < 2 * small_ms + 5',
+                          'ThemeFontSet.complex_script': 'large_ms < 2 * small_ms + 5',
+                          'Font.size (master text style)': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.add_textbox': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.add_shape': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.add_connector': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.add_group_shape': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.add_table': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.add_picture': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.add_chart': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.add_movie': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.group': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.align': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.distribute': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.remove': 'large_ms < 2 * small_ms + 5',
+                          'ShapeCollection.move': 'large_ms < 2 * small_ms + 5',
+                          'Shape.alt_text': 'large_ms < 2 * small_ms + 5',
+                          'Shape.alt_title': 'large_ms < 2 * small_ms + 5',
+                          'Shape.decorative': 'large_ms < 2 * small_ms + 5',
+                          'Shape.left': 'large_ms < 2 * small_ms + 5',
+                          'Shape.top': 'large_ms < 2 * small_ms + 5',
+                          'Shape.width': 'large_ms < 2 * small_ms + 5',
+                          'Shape.height': 'large_ms < 2 * small_ms + 5',
+                          'Shape.flip_h': 'large_ms < 2 * small_ms + 5',
+                          'Shape.flip_v': 'large_ms < 2 * small_ms + 5',
+                          'Shape.begin_x': 'large_ms < 2 * small_ms + 5',
+                          'Shape.begin_y': 'large_ms < 2 * small_ms + 5',
+                          'Shape.end_x': 'large_ms < 2 * small_ms + 5',
+                          'Shape.end_y': 'large_ms < 2 * small_ms + 5',
+                          'Shape.name': 'large_ms < 2 * small_ms + 5',
+                          'Shape.rotation': 'large_ms < 2 * small_ms + 5',
+                          'Shape.auto_shape_type': 'large_ms < 2 * small_ms + 5',
+                          'Shape.theme_effect_index': 'large_ms < 2 * small_ms + 5',
+                          'Shape.crop_left': 'large_ms < 2 * small_ms + 5',
+                          'Shape.crop_top': 'large_ms < 2 * small_ms + 5',
+                          'Shape.crop_right': 'large_ms < 2 * small_ms + 5',
+                          'Shape.crop_bottom': 'large_ms < 2 * small_ms + 5',
+                          'Shape.text': 'large_ms < 2 * small_ms + 5',
+                          'Shape.begin_connect': 'large_ms < 2 * small_ms + 5',
+                          'Shape.end_connect': 'large_ms < 2 * small_ms + 5',
+                          'Shape.ungroup': 'large_ms < 2 * small_ms + 5',
+                          'Shape.remove_style': 'large_ms < 2 * small_ms + 5',
+                          'Shape.insert_picture': 'large_ms < 2 * small_ms + 5',
+                          'Shape.replace_image': 'large_ms < 2 * small_ms + 5',
+                          'AdjustmentCollection.__setitem__': 'large_ms < 2 * small_ms + 5',
+                          'ShapeClickAction.target_slide': 'large_ms < 2 * small_ms + 5',
+                          'ShapeHyperlink.address': 'large_ms < 2 * small_ms + 5',
+                          'Element.replace_xml (shape text)': 'large_ms < 2 * small_ms + 5',
+                          'Element.replace_xml (slide)': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.solid': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.background': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.gradient': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.patterned': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.picture': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.transparency': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.pattern': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.gradient_angle': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.gradient_path': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.solid (table cell)': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.background (table cell)': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.solid (line)': 'large_ms < 2 * small_ms + 5',
+                          'FillFormat.solid (cell border)': 'large_ms < 2 * small_ms + 5',
+                          'GradientStops.append': 'large_ms < 2 * small_ms + 5',
+                          'GradientStops.__delitem__': 'large_ms < 2 * small_ms + 5',
+                          'GradientStop.position': 'large_ms < 2 * small_ms + 5',
+                          'LineFormat.width': 'large_ms < 2 * small_ms + 5',
+                          'LineFormat.dash_style': 'large_ms < 2 * small_ms + 5',
+                          'LineFormat.width (cell border)': 'large_ms < 2 * small_ms + 5',
+                          'LineEndFormat.type': 'large_ms < 2 * small_ms + 5',
+                          'LineEndFormat.width': 'large_ms < 2 * small_ms + 5',
+                          'LineEndFormat.length': 'large_ms < 2 * small_ms + 5',
+                          'ColorFormat.rgb': 'large_ms < 2 * small_ms + 5',
+                          'ColorFormat.theme_color': 'large_ms < 2 * small_ms + 5',
+                          'ColorFormat.brightness': 'large_ms < 2 * small_ms + 5',
+                          'ColorFormat.rgb (font)': 'large_ms < 2 * small_ms + 5',
+                          'ShadowFormat.inherit': 'large_ms < 2 * small_ms + 5',
+                          'ShadowFormat.visible': 'large_ms < 2 * small_ms + 5',
+                          'ShadowFormat.alpha': 'large_ms < 2 * small_ms + 5',
+                          'ShadowFormat.blur_radius': 'large_ms < 2 * small_ms + 5',
+                          'ShadowFormat.distance': 'large_ms < 2 * small_ms + 5',
+                          'ShadowFormat.direction': 'large_ms < 2 * small_ms + 5',
+                          'ShadowFormat.align': 'large_ms < 2 * small_ms + 5',
+                          'ShadowFormat.rotate_with_shape': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.text': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.clear': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.try_replace_text': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.fit_text': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.add_paragraph': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.auto_size': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.margin_left': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.margin_right': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.margin_top': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.margin_bottom': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.vertical_anchor': 'large_ms < 2 * small_ms + 5',
+                          'TextFrame.word_wrap': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.text': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.level': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.add_field': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.add_run': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.alignment': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.line_spacing': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.space_before': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.space_after': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.left_indent': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.right_indent': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.first_line_indent': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.bullet': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.bullet_char': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.auto_number': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.auto_number_start': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.bullet_color': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.bullet_size': 'large_ms < 2 * small_ms + 5',
+                          'Paragraph.bullet_font': 'large_ms < 2 * small_ms + 5',
+                          'Font.bold (paragraph)': 'large_ms < 2 * small_ms + 5',
+                          'Run.text': 'large_ms < 2 * small_ms + 5',
+                          'Hyperlink.address': 'large_ms < 2 * small_ms + 5',
+                          'Hyperlink.target_slide': 'large_ms < 2 * small_ms + 5',
+                          'Font.name': 'large_ms < 2 * small_ms + 5',
+                          'Font.color': 'large_ms < 2 * small_ms + 5',
+                          'Font.highlight_color': 'large_ms < 2 * small_ms + 5',
+                          'Font.highlight': 'large_ms < 2 * small_ms + 5',
+                          'Font.bold': 'large_ms < 2 * small_ms + 5',
+                          'Font.italic': 'large_ms < 2 * small_ms + 5',
+                          'Font.underline': 'large_ms < 2 * small_ms + 5',
+                          'Font.strike': 'large_ms < 2 * small_ms + 5',
+                          'Font.all_caps': 'large_ms < 2 * small_ms + 5',
+                          'Font.small_caps': 'large_ms < 2 * small_ms + 5',
+                          'Font.size': 'large_ms < 2 * small_ms + 5',
+                          'Font.baseline': 'large_ms < 2 * small_ms + 5',
+                          'Font.spacing': 'large_ms < 2 * small_ms + 5',
+                          'Font.language_id': 'large_ms < 2 * small_ms + 5',
+                          'Font.language': 'large_ms < 2 * small_ms + 5',
+                          'Font.east_asian_name': 'large_ms < 2 * small_ms + 5',
+                          'Font.complex_script_name': 'large_ms < 2 * small_ms + 5',
+                          'Table.first_row': 'large_ms < 2 * small_ms + 5',
+                          'Table.last_row': 'large_ms < 2 * small_ms + 5',
+                          'Table.first_col': 'large_ms < 2 * small_ms + 5',
+                          'Table.last_col': 'large_ms < 2 * small_ms + 5',
+                          'Table.horz_banding': 'large_ms < 2 * small_ms + 5',
+                          'Table.vert_banding': 'large_ms < 2 * small_ms + 5',
+                          'Table.style_id': 'large_ms < 2 * small_ms + 5',
+                          'ColumnCollection.add_column': 'large_ms < 2 * small_ms + 5',
+                          'ColumnCollection.remove': 'large_ms < 2 * small_ms + 5',
+                          'Column.width': 'large_ms < 2 * small_ms + 5',
+                          'RowCollection.add_row': 'large_ms < 2 * small_ms + 5',
+                          'RowCollection.remove': 'large_ms < 2 * small_ms + 5',
+                          'Row.height': 'large_ms < 2 * small_ms + 5',
+                          'Cell.vertical_anchor': 'large_ms < 2 * small_ms + 5',
+                          'Cell.text': 'large_ms < 2 * small_ms + 5',
+                          'Cell.merge': 'large_ms < 2 * small_ms + 5',
+                          'Cell.split': 'large_ms < 2 * small_ms + 5',
+                          'Cell.margin_left': 'large_ms < 2 * small_ms + 5',
+                          'Cell.margin_right': 'large_ms < 2 * small_ms + 5',
+                          'Cell.margin_top': 'large_ms < 2 * small_ms + 5',
+                          'Cell.margin_bottom': 'large_ms < 2 * small_ms + 5',
+                          'Chart.has_legend': 'large_ms < 2 * small_ms + 5',
+                          'Chart.legend_position': 'large_ms < 2 * small_ms + 5',
+                          'Chart.legend_overlay': 'large_ms < 2 * small_ms + 5',
+                          'Chart.replace_data': 'large_ms < 2 * small_ms + 5',
+                          'CustomProperties.set': 'large_ms < 2 * small_ms + 5',
+                          'CustomProperties.delete': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.author': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.category': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.comments': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.content_status': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.created': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.identifier': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.keywords': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.language': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.last_modified_by': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.last_printed': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.modified': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.revision': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.subject': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.title': 'large_ms < 2 * small_ms + 5',
+                          'CoreProperties.version': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.template': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.manager': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.company': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.presentation_format': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.application': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.application_version': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.pages': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.words': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.characters': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.lines': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.paragraphs': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.slides': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.notes': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.total_time': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.hidden_slides': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.multimedia_clips': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.characters_with_spaces': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.scale_crop': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.links_up_to_date': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.shared_document': 'large_ms < 2 * small_ms + 5',
+                          'AppProperties.hyperlinks_changed': 'large_ms < 2 * small_ms + 5'}}

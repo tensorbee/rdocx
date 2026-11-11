@@ -5,7 +5,7 @@
 **Size**: M
 **Depends on**: F-X284
 
-Root approved this design after the independent closure reviews and semantic validation recorded below. Delivery remains pending and unclaimed. No implementation, production lease or completion follows. The frozen proposal input is retained as nonauthoritative evidence under `.claude/scratch/S96.1-design-inputs/static-design-batch-a-1`. Q-S961-03 keeps all26 stories in S96.1, Q04 keeps the original four TOC subjects and proof recovery, and Q05 requires F286 repair before close. No deferral or carry is selected.
+Root approved this design after the independent closure reviews and semantic validation recorded below. The approval-stage snapshot recorded delivery as pending and unclaimed. F295 is now claimed by codex and in progress. Its actual local observations and remaining checkpoint requirements are recorded below. Final delivery remains pending. The frozen proposal input is retained as nonauthoritative evidence under `.claude/scratch/S96.1-design-inputs/static-design-batch-a-1`. Q-S961-03 keeps all26 stories in S96.1, Q04 keeps the original four TOC subjects and proof recovery, and Q05 requires F286 repair before close. No deferral or carry is selected.
 
 F284's actual report is ranking/confidence evidence. Its old later-sprint scheduling recommendations are superseded by Q03, but its source refutations remain. Static loops and clone sites are not measured allocation counts, speedups or universal complexity proofs. Focused count/function diagnostics require a separate reviewed lease. Deciding timings and RSS run after composition, once under the original protocols. No product, native, compiler or oracle execution occurred during drafting.
 
@@ -45,7 +45,7 @@ CI's existing Test/Python routes build ordinary release artifacts, authenticate 
 
 ## Dependency readiness
 
-F284 completed via f04357ff plus0bbe2c95. F295 remains pending/unclaimed. Proposed budget contracts may inform dependent drafts, but no provider completion follows. The selected additional cap and coverage rows below close the design definitions. Actual provider qualification remains pending. Preserve all existing dependency edges.
+F284 completed via f04357ff plus0bbe2c95. F295 is claimed and in progress. Its LOCAL provider checkpoint requires applicable scoped evidence, clean independent review and integrated source ancestry. Proposed budget contracts may inform dependent drafts, but no provider completion follows. The selected additional cap and coverage rows below close the design definitions. Actual provider qualification remains pending. Preserve all existing dependency edges.
 
 ## Source-qualified coverage and proposed local frontier
 
@@ -106,11 +106,12 @@ Expected unchanged. Test hooks may not alter shipping outputs, parser/read sched
 
 ## Implementation checklist
 
-- [ ] Close exact coverage/cap table from current source and approved count diagnostics.
-- [ ] Preserve existing counter APIs and instrument actual work.
-- [ ] Prove real extra-work RED after semantic success.
-- [ ] Track original drivers in existing carriers and wire CI.
-- [ ] Review scoped code and keep final ordinary-release timing/union pending.
+- [x] Close exact coverage/cap table from current source and approved count diagnostics.
+- [x] Preserve existing counter APIs and instrument actual work.
+- [x] Prove real extra-work RED after semantic success.
+- [x] Track original drivers in existing carriers and wire CI.
+- [x] Review scoped code with applicable independent clean source and affected passes.
+- [ ] Run final ordinary-release catalogue functionality, timing and the complete integrated union.
 
 ## Open questions
 
@@ -381,8 +382,7 @@ prefixes, unchanged existing numerical contracts, concrete public debug
 signatures and real primitive consumers. The handout input is a current
 qualified-source fixture, with its actual future parse still required.
 No observed maximum, full scalar total or new elapsed threshold supplied a
-design allowance. F-X295 remains pending and unclaimed in delivery records.
-The shared sprint design checkpoint still precedes implementation.
+design allowance. At that design-stage validation snapshot, F-X295 was pending and unclaimed in delivery records. Implementation has since begun under the recorded claim. The original snapshot is not a current completion claim.
 
 
 ## Rejected literal allocation companion composition
@@ -401,7 +401,44 @@ This is separate transient disclosure for Native/F-X295 and the actual
 over-reserve control. It changes no existing42-counter/8-metadata slot, retained
 capacity meaning, six/four-unit legacy protocol, LOCAL roster, cap, dependency
 edge or final timing/RSS gate. The actual L+1 request is a labelled test fault,
-not a larger ordinary allowance. Implementation and execution remain pending.
+not a larger ordinary allowance. The contract-adoption snapshot preceded implementation and execution. F302 later integrated its reviewed local companion, with all final timing/RSS gates still pending.
 The independently reviewed F-X302 contract is authoritative for this companion,
 with raw review SHA256
 `f80a7333e84febb855cc3c49a5b05266750b370ecb05320ae7315a1864ee5805`.
+
+
+## Local implementation checkpoint reconciliation
+
+Actual LOCAL31 passed
+in the source-bound ordinary DEV/test and installed PPT subjects. The original
+500 timing keys plus two audit nodes were collected, and eight original issue
+source-custody cases passed in their separate scope. This is not whole-catalogue
+functional execution or a numerical growth pass. Seven affected CI policy
+methods and the all-target/all-feature check subsequently passed.
+
+The actual import, policy and strict-lint failures remain unchanged evidence.
+Later CI-only and F295-specific policy corrections preserve the product
+observations. The tuple alias, equal row arithmetic and two immediate closure
+delimiters preserve exact observer semantics and have their own independent
+affected source reviews. Historical source maps remain distinct. Strict6 subsequently passed on the current source with all
+final guards true. The actual independent complete source/count review and
+its affected clean passes apply to that source. The scoped verification
+receipt records the cheap metadata checks at their actual input state.
+Provider integration ancestry remains pending. The final sprint checklist
+item stays unticked.
+
+Prepare-mode source and handoff commits require the actual scoped receipt,
+applicable clean review and validating handoff. Root alone may record the approved provider-prefix
+status after integration makes that source an ancestor of a consumer Base.
+The plan remains approved. Delivery ledgers and final plan completion wait
+for the actual final union. The worker cannot set shared Done status.
+
+Final debt includes complete catalogue functionality, all original Word/PPT
+growth protocols and samples, original strict flat79 and linear5 predicates,
+F268's79, both407 protocols, F237's accepted historical fill exception,
+Issue389's seven-row logical join, Issue446's F291/F292/F293/F294 union and
+F294's48 prerepair plus24 final-if-repaired ordering. Full Native and installed
+suites, exact Word/SDK/schema/opaque preservation, font/pixel7/hash49, F286
+all-mode memory and mandatory-authority qualification, whole typing/stubs,
+WASM, documentation, packaging, supply-chain and final CI remain pending.
+No original failed receipt is reclassified or gate relaxed by this checkpoint.
