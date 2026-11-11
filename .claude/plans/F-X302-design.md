@@ -279,3 +279,50 @@ The independent literal and work-contract reviews report zero findings in
 their respective scopes. The F-X295 literal definitions are reconciled in
 both plans. F-X302 remains pending and unclaimed in delivery records.
 The remaining sprint design checkpoint precedes any new implementation wave.
+
+
+## Rejected optional stream allocation observation
+
+The existing debug literal ledger additionally records three fixed u64 scalars:
+completed successful allocations rejected for capacity greater than L, cumulative
+actual request bytes for those allocations, and cumulative actual returned
+capacity bytes for those allocations, in that order. These are cumulative event
+and byte units, not retained bytes, allocator overhead, peak memory or RSS. The
+actual returned capacity is recorded before the real buffer drops. A failed
+TryReserveError reports no completed allocation. Ordinary stream requests remain
+at most L and retained stream capacity remains at most L. The existing42counter
+and8metadata protocols, including retained-capacity metadata[1], are unchanged.
+
+The additive debug-only doc-hidden OOXML function
+`literal_rejected_stream_allocations() -> Option<([u64; 3], bool)>` exposes these
+scalars to the current Native/F295 diagnostic companion and OOXML controls.
+It returns None before any ended observation and while an observation is active.
+After end it returns the completed scalars and shared invalid flag until the next
+successful begin resets them. A refused nested begin resets nothing. Checked
+count/byte overflow invalidates the same observation and cannot produce valid
+work credit. All state lives in the existing fixed thread-local ledger with no
+new heap, source, path, model, owner or history root. Hook execution performs no
+formatting or I/O. Release builds expose no getter or retained observation.
+
+A distinct cfg(test)-only request substitutes L+1 at the same real reserve call
+on a fresh byte Vec. After actual success, the real returned capacity exceeds L,
+so it is recorded separately, the buffer drops, and the complete legacy path
+runs. Compare the complete old result/count and observer events, keep retained
+capacity and copied projection bytes zero, and report the actual request/capacity
+separately from ordinary request bounds. Restore the test transport on every
+exit and prove the next ordinary observation has no rejected allocation. This
+is distinct from the existing actual usizeMAX CapacityOverflow control, which
+retains its original failed-reservation meaning. No allocator failure, capacity,
+physical bound or runtime outcome is inferred before actual execution.
+
+Root adopts this precise additive debug diagnostic after actual independent
+contract review, raw SHA256 `f80a7333e84febb855cc3c49a5b05266750b370ecb05320ae7315a1864ee5805`,
+reported0defects and0smells. This closes D302-W1's observation contract, not
+its implementation or execution. Both existing arrays and all ordinary
+source/resource/error/numerical contracts remain unchanged.
+
+The tracked review copy
+`.claude/reviews/F-X302-rejected-allocation-contract-pass-1.md` has SHA256
+`0f1b0eb9642ee32ad3ae2f40327c4b96032431b37dcb4d6de2dc0638ebfb7137`. It only wraps a Rust array transport type in inline code
+for the prose gate. Raw bytes and the exact editorial mapping are retained in
+`.claude/scratch/S96.1-design-inputs/f-x302/rejected-allocation-contract-1`.

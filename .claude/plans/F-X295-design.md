@@ -383,3 +383,25 @@ qualified-source fixture, with its actual future parse still required.
 No observed maximum, full scalar total or new elapsed threshold supplied a
 design allowance. F-X295 remains pending and unclaimed in delivery records.
 The shared sprint design checkpoint still precedes implementation.
+
+
+## Rejected literal allocation companion composition
+
+F-X302 additionally defines the debug-only doc-hidden OOXML diagnostic
+`literal_rejected_stream_allocations() -> Option<([u64; 3], bool)>`. Its completed
+snapshot reports successful allocations rejected for capacity greater than L:
+allocation count, cumulative actual request bytes and cumulative actual returned
+capacity bytes. The Boolean retains the existing ended observation's invalid
+meaning, including incomplete work. None before an ended observation or while
+active, passive reads until the next successful begin, nested-begin preservation
+and checked overflow follow the exact F-X302 contract. No source/model/heap
+root, formatting or I/O is added.
+
+This is separate transient disclosure for Native/F-X295 and the actual
+over-reserve control. It changes no existing42-counter/8-metadata slot, retained
+capacity meaning, six/four-unit legacy protocol, LOCAL roster, cap, dependency
+edge or final timing/RSS gate. The actual L+1 request is a labelled test fault,
+not a larger ordinary allowance. Implementation and execution remain pending.
+The independently reviewed F-X302 contract is authoritative for this companion,
+with raw review SHA256
+`f80a7333e84febb855cc3c49a5b05266750b370ecb05320ae7315a1864ee5805`.
