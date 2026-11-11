@@ -26,7 +26,7 @@
 | F-X286 | Qualify and reduce memory footprint and retained history | L | in-progress | codex |
 | F-X287 | Repair note comparison after Word-save normalization | L | in-progress | codex |
 | F-X288 | Repair seven native ordinary furniture-frame differences | L | in-progress | codex |
-| F-X289 | Requalify historical native kerning and right-edge coverage | L | pending | - |
+| F-X289 | Requalify historical native kerning and right-edge coverage | L | in-progress | codex |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | L | in-progress | codex |
 | F-X291 | Preserve whole-word runs in word-granularity comparison | M | done | - |
 | F-X292 | Move complete comment-thread anchors with their root | L | in-progress | codex |

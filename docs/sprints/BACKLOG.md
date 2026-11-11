@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 334 | 300 | 13 | 17 |
-| **Total** | **665** | **582** | **13** | **66** |
+| X, Cross-cutting | 334 | 300 | 14 | 16 |
+| **Total** | **665** | **582** | **14** | **65** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -868,7 +868,7 @@ HLD14 contract before adopting contributor changes.
 | F-X286 | Qualify and reduce memory footprint and retained history | S96.1 | L | in-progress |
 | F-X287 | Repair note comparison after Word-save normalization | S96.1 | L | in-progress |
 | F-X288 | Repair seven native ordinary furniture-frame differences | S96.1 | L | in-progress |
-| F-X289 | Requalify historical native kerning and right-edge coverage | S96.1 | L | pending |
+| F-X289 | Requalify historical native kerning and right-edge coverage | S96.1 | L | in-progress |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | S96.1 | L | in-progress |
 | F-X291 | Preserve whole-word runs in word-granularity comparison | S96.1 | M | done |
 | F-X292 | Move complete comment-thread anchors with their root | S96.1 | L | in-progress |
