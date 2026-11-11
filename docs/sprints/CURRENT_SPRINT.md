@@ -110,10 +110,134 @@ This is local implementation completion before the F294 dependency, with the des
 
 ## User closure and timing decisions, 2026-11-10
 
-Q-S961-03 retains all26 registered stories in this sprint. No recommended capacity deferral or archival is adopted. Scope retention does not approve an unspecified implementation, public API change, feature/profile choice or behavioral baseline delta. Draft and close the14 remaining designs, then reconcile their source leases and dependency waves before implementation.
+Q-S961-03 retains all26 registered stories in this sprint. No recommended capacity deferral or archival is adopted. Scope retention does not approve an unspecified implementation, public API change, feature/profile choice or behavioral baseline delta. Close all14 registered design contracts, then reconcile source leases and dependency waves before implementation. All14 added designs F-X295 through F-X308 are approved.
 
 Q-S961-04 retains the four exact reconstructed TOC sources already in F-X289's45-source roster. Recover their missing native and operation proof. Do not substitute the different public-route inputs or narrow the original metrics. All other41 selected sources, independent21 obligations and permanent historical50 disclosure remain intact. Missing or failed evidence stays unqualified.
 
 Q-S961-05 requires F-X286 repair before sprint closure. No equivalence/RSS carry is authorized. The existing failed LocalCell and BindingPieces observations, full mode/mandatory-state contract, calibration, history and RSS requirements remain. Further repair needs a closed contract-preserving mechanism and actual evidence, not a changed comparator or renamed mandatory cache.
 
 The user wants focused diagnostics first while other projects may compile, then consolidated qualifying measurements after all performance changes are integrated. Use deterministic work counts and functional controls for current diagnosis. They need no compiler-free host and supply no elapsed or RSS qualification. Preserve the authenticated pre-repair artifacts and fixtures for the original baseline pairs. Run every unchanged required timing/RSS protocol in the final consolidated campaign with actual source/artifact identity, fresh required processes, original sample orders and a verified compiler-free host. No old pause, loaded-host diagnostic or work-count reduction becomes a timing pass. No actual F-X294 deciding timing call has run at this checkpoint.
+
+## Remaining design checkpoint, 2026-11-10
+
+F-X295 through F-X308 each have a canonical plan. Two independent draft reviews, `S96.1-batch-A-design-review-pass-1.md` and `F-X302-F-X308-draft-contract-pass-1.md` under `.claude/reviews/`, report zero additional defects and zero smells. Both explicitly retain the drafts' technical and policy blockers. They are draft reviews, not implementation microscopes, approval or product verification. All14 stories remain pending and unclaimed in delivery records. All14 added designs F-X295 through F-X308 have approval in run state. No completion count, dependency edge or existing approved contract changes.
+
+The user approved all seven recommendations in the consolidated round. The decisions below authorize design direction. Each affected plan still needs technical closure and its own approval.
+
+| ID | Affected story | Approved direction |
+|---|---|---|
+| Q-S961-06 | F-X296 | Preserve direct public collection mutation. Pursue only lookup indexes with a proved immutable lifetime. |
+| Q-S961-07 | F-X298 | Authorize migration of the public owned body vector to a shared per-item representation, subject to an exact Rust migration contract and preserved Word and Python behavior. |
+| Q-S961-08 | F-X301 | Authorize immutable Arc byte storage for the public image and caller-font fields, subject to exact caller migration and compatibility tests. |
+| Q-S961-09 | F-X305 | Keep library defaults off and WASM sequential. Provide explicit opt-in CLI and wheel recipes. Standard distribution enablement remains outside this approval. |
+| Q-S961-10 | F-X308 | Keep current default WASM exports. Allow a separate opt-in reduced recipe after its exact export and version contract passes review. |
+| Q-S961-11 | F-X308 | Allow CLI-only panic abort, opt-in WASM size tuning and a musl-only CLI allocator experiment. Preserve wheel unwind and require measured adoption gates. |
+| Q-S961-12 | F-X308 | Allow compressed built-in font asset files with exact decoded-byte equality, original source and license custody, and passing packaging and rendering checks. |
+
+Engineering closure is separate from those choices. F-X295 now has an approved exact coverage/work-budget and finite LOCAL gate contract. The genuine local provider gate must actually pass before dependent claims. F-X297 needs its finite publisher proof and local provider gate. F-X298's proposed children are not registered. F-X299's graph/allocation roster and F-X300's cache accounting/restart authority remain technical work. F-X308's lazy-font error boundary, feature inventory and segmentation/dependency evidence are not questions asking the user to choose unknown facts. No final measurement is moved earlier to unblock a provider. Local checkpoints must actually pass and retain all final numerical, memory, native and full-union debt. F-X304 has reviewed borrower rosters and a reviewed progress test proposal. The exact runtime observation and final scope disposition remain technical work.
+
+The exact four retained TOC inputs have an authenticated source-only native acquisition queue in `.claude/scratch/S96.1-design-inputs/rendering/selected-toc-native-preparation-1`. No native or library operation ran from it, and no missing proof is called recovered. Current TOC rebuild deliberately retains these simple heading fields, and the generated-table route skips their heading-only instructions. After the first contract review found2defects and the affected successor review closed them with0defects/0smells, Root adopted a precise finite support repair within F-X289. Its canonical amendment retains exact inputs,2/2/3/2 entries, existing public signatures, unsupported-state retention, original metrics and all final native proof. No new story, dependency edge or implementation claim follows. The all-new-design approval barrier still prevents a new implementation wave.
+
+F-X286's actual failures and held combined modes remain unchanged. F-X294's private count-only reviews1/2, failed controls, launch/install refusals and first import-setup failure remain retained. The affected driver correction passed independent review and a fresh source-only admission. Actual cohort2 then completed16 public target calls and eight collectors, all24 children exit0, all eight complete reference/private observable joins equal and20 final guards true. The private source-prefix5c764352 artifact remains diagnostic, ordinary_release=false and timing_admitted=false. No elapsed, allocation-share or RSS observation follows. Raw source/artifact/control custody is under `.claude/scratch/S96.1-design-inputs/f-x294`, including `count-route-attempt-1` and `count-cohort-2`. The independent receipt audit is clean. Completed private build caches were removed only after custody and dependency/process checks. Root adopted the clean independently reviewed finite R1/R2 engineering amendment in the canonical F-X294 plan: reuse the successful same-source body range and preserve exact delete-first alignment through prefix reduction plus a fully unique-key path with old-DP fallback. Symbolic checks are design corroboration, not product verification. Actual repair implementation, source-bound RED/GREEN, scoped evidence, microscope and all qualifying timings remain pending. The all-new-design approval barrier still prevents a new implementation wave.
+
+F-X295's exhaustive proposed mapping and corrected finite LOCAL frontier have a clean independent affected review3. Complete catalogue mapping is distinct from actual finite local execution and final full functional/growth coverage. The approved successor specifies source-derived caps and actual-callee visibility. Implementation must validate those predictions and pass the genuine LOCAL gate. F-X299's private storage, complete finite source gateway roster and borrowed-master contract now have clean bounded independent reviews. Actual implementation, graph/readback and allocation/address contracts remain unclosed. F-X300's cache-index and uncompressed font-owner candidate retains its clean partial review. Its separate restart-owner review found1defect: C's borrowed BodyContent loses the outer Arc handle required by the proposed owner check. A distinct C-only successor now has a clean affected independent review2 that closes the callable gap through actual current-owner threading. Prior failures remain preserved, and representation, charging and projection remain unapproved. F-X308 has private fixed candidates for all32 fonts, a reviewed host miniz decoder run with32 exact outputs and96 altered-input controls, and host metadata for all32 original faces. Shipping integration, complete target proof and final memory qualification remain due. None of these source reviews approves a draft, completes a provider, changes an edge or supplies timing/memory credit. The user chose to continue on this machine. No migration is in progress.
+
+
+Root approved the finite F-X303 design after semantic closure, the original
+independent batch review and the actual independent numeric-helper successor
+review. Selected scope moves ordinary package buffers after unchanged metadata
+validation, writes borrowed XML events synchronously, and adapts two existing
+DrawingML numeric helpers without a public API addition. Existing owned
+get_attr, raw/error policies and full serialization_proof stay unchanged.
+This closes the shipping attribute-consumer gap. It is design approval only:
+F-X303 remains pending/unclaimed, no code or parser ran, and all original final
+archive/source/typing/WASM/hash/memory/public-consumer obligations remain.
+All14 added designs now have technical closure and approval. The design commit and clean Base still precede implementation.
+No new source commit, Done transition or sprint closure occurred.
+
+
+## Current technical checkpoint, 2026-11-11
+
+All14 added designs F-X295 through F-X308 are approved. All14 delivery rows remain pending/unclaimed. Q06-Q12 are
+answered, and the design-first barrier remains in force. No implementation
+claim, dependency completion, numerical result or final gate follows from
+source-contract approval.
+
+F-X297's exact four pure-read receipts, owned five-property fallback and
+genuine eight-case LOCAL gate are approved. F-X298's whole-vector, occurrence,
+related-owner and inventory contracts are approved, preserving qualified old
+piece owners instead of rebinding equal values to new allocations. Its
+inventory review1 defect and clean affected review2 remain preserved.
+F-X299's finite COW/field-vector/master/import-maximum/parsed-uniqueness scope
+retains existing qualified mechanisms and full unsupported writer/graph
+fallback. Original work and numerical gates can still fail this candidate.
+
+F-X300's full font/index/cursor/SA/restart contract and exact twelve-case
+LOCAL provider are approved. Real provider completion/integration must precede
+F-X306 claim. F-X301's three public Arc fields, exact caller-font bridge,
+derived-work memos and current Engine registry are approved. Its matching
+F-X286 EngineMediaRegistry census/All/sole Native authority amendment is now
+selected, with all original modes, thresholds and failures preserved.
+
+F-X304 keeps one parent and two ordered borrowing/detachment substages.
+F-X305 selects unchanged pure callees with at most one caller job and one
+worker, one later pending result and the complete original serial consumer
+frontier. The mutable FontUsage review defect is corrected in a clean affected
+successor. Earlier fixed-sink/portable heap-allowance studies remain preserved
+unchosen alternatives. Actual workspace and final memory evidence remain due.
+
+F-X306 is approved after its actual image-index defect and clean affected
+successor review. Its full owned entry keys preserve resource multiplicity
+with acceleration absent. The matching F-X286 DeterministicEngine amendment
+is selected. F-X308 lazy-source registration, process-root transport and exact private
+observations are approved after actual findings and clean affected review4. F-X307 has approved canonical stream/header/Stored and precise inherited
+constructor/observer contracts after its two actual findings and clean affected
+review. Its matching F-X286 PackageCompressedEntries amendment is selected. No user decision is pending.
+
+The actual private wasm32 font probe compiled and ran in Node with32 exact
+original-byte outputs,96 altered-input predicate refusals and two invalid
+selector refusals. Its14,263,142-byte size includes originals and encoded assets
+and is not shipping-size evidence. Original source and custody-label defects,
+clean affected reviews and the retrospective104 compile/105 Node guard-label
+erratum remain preserved. No immutable historical stage snapshot is invented.
+Shipping constants, metadata, decoder/target/artifact/package qualification
+remain due. The original observation manifest is
+`e9795e7510c9e548e301fb9ee419505b426bcefb0a897f17eaecf2213d21d5e4`.
+
+No timing or RSS campaign is active. Consolidated deciding observations follow
+all performance source integration and fresh host admission. The known F-X286
+302-byte LocalCell and28-ID Body-key failures and held-All gates remain open.
+No source commit, Done transition, sprint closure, push, tag or publication
+occurred during this design continuation.
+
+F-X308's lazy registration, Native/installed observation and private registrar
+visibility findings are source-closed by actual affected review4. Root selected
+the complete lower/Engine/Native/PyO3 contract and matching F-X286
+BundledFontSources amendment. Original
+reviews and failed source-pin guards remain preserved. No runtime owner or
+size/memory result follows. The F-X307 adoption utility format failure and
+erroneous transient run-state advancement were explicitly corrected before
+claim or source work, with original tool receipts and reconciliation history.
+
+
+## Approved design checkpoint and implementation boundary
+
+All14 added source contracts are approved. Their14 delivery rows remain
+pending/unclaimed, with no new Done count. Every user choice Q06 through Q12
+and all26-story scope remain intact. Actual LOCAL implementation of F-X295
+precedes F-X297/F-X298/F-X299 claims. Actual F-X297 completion precedes F-X298,
+and actual F-X300 twelve-case completion precedes F-X306. Current F-X298 source
+is required for F-X300's R qualification, without adding a formal edge.
+
+The approved F-X286 composition names EngineMediaRegistry, DeterministicEngine,
+PackageCompressedEntries and BundledFontSources without changing original25
+subjects,31/30 comparison, error/Source, history/calibration or deciding budgets.
+All known failures remain. One reviewed ordinary internal Body-key amendment
+is selected under F-X297, not implemented or privately normalized. The separate
+LocalCell current-source investigation is unselected and still lacks complete
+callback/error-frontier closure. No semantic exception or carry is approved.
+
+Next is the single workflow design commit and clean Base, followed by explicit
+source-file/compiler leases. Full suites/oracles/native/elapsed/RSS remain the
+final integrated union. No product source commit, qualification, release or
+publication follows merely from this planning checkpoint.

@@ -39,8 +39,10 @@ reconstruct the missing50 kerning-width identities.
 
 ## Approach
 
-Qualification-first. Default product diff is none. Root must not add a font or
-kerning-policy repair merely because historical evidence is missing.
+Qualification-first. The initial contract has no product diff. The operative
+finite simple-TOC support amendment below is the only selected extension.
+Root must not add a font or kerning-policy repair merely because historical
+evidence is missing.
 
 1. Consume the existing recovery packet and its exact unknowns. An additional
    bounded recovery step may inspect concrete retained constructor/collector or
@@ -122,7 +124,7 @@ as counterfactual. Physical face equality requires actual used glyph/hmtx/global
 metrics, not family-name similarity. Use the existing0.5pt right-edge criterion
 and exact per-row other criteria. Do not widen or round the bound.
 
-There is no public API, source parser, cache or owned-model change. No new cache
+The initial qualification contract has no public API, source parser, cache or owned-model change. The operative TOC amendment below adds only its named private source conversion. No new cache
 of historical ASTs or emitted binary fixture file is proposed. Unknown rows and
 unavailable custody remain explicit. A qualification result must identify which
 contract branch was approved, and may never say the missing original50 passed.
@@ -176,12 +178,16 @@ union once. A per-feature oracle campaign or whole-suite rerun is not required.
 
 ## HLD impact
 
-- docs/hld/12-testing-strategy.md, the selected replacement evidence contract and permanent historical gap.
-- docs/hld/14-development-backlog.md, the amended source-bound qualification promise.
+- docs/hld/03-architecture.md: existing field owner and unpublished candidate boundary for the finite TOC rebuild extension.
+- docs/hld/04-opc-and-packaging.md: exact owned source span, namespace closure, staged reopen and outside-owner preservation.
+- docs/hld/08-rendering-spec.md: finite heading-simple conversion through the existing TOC layout/bookmark pipeline, with original qualification criteria.
+- docs/hld/10-bindings-spec.md: unchanged public rebuild API, bounded new support and retained unsupported states.
+- docs/hld/12-testing-strategy.md: selected replacement contract, permanent historical gap, shell/first-error/lifetime discriminators and final native qualification.
+- docs/hld/14-development-backlog.md: the source-bound qualification promise and its finite required support repair.
 
-No rendering policy changes, so08-rendering-spec.md is outside this evidence-only work list.
-
-No architectural or public-surface mechanism change is selected.
+This list is definitive for the operative amendment. Mechanism intent updates
+belong with its implementation before final freeze, not as claims of an already
+implemented extension.
 
 ## Risk routing
 
@@ -194,8 +200,13 @@ amend scope and route those added riders before editing source.
 
 ## Hash harness
 
-Expected unchanged for evidence-only work. New geometry/code changes are not
-silently part of this qualification story.
+Expected unchanged for evidence-only work and the existing49 hash/7 pixel
+subjects. The sample generator calls insert_toc, not rebuild_toc. The amendment
+changes only explicit rebuild of its newly admitted simple owner. Its four new
+output/entry graphs are an intentional behavior delta on separate subjects,
+declared and reviewed in their own labeled implementation commit. No geometry,
+font, unrelated output or baseline delta is authorized. Authenticate the final
+call graph and retain any unexpected harness delta as blocking.
 
 ## Implementation checklist
 
@@ -310,3 +321,157 @@ The exact selected four remain in the approved45-source roster. Missing selected
 | Q-S961-04 | The earlier recommendation to replace four roster entries is not adopted. Retain the exact reconstructed inputs and recover their missing native/operation proof. Any actual product defect requires its appropriate closed repair contract. Original per-case criteria, applicable0.5pt limits, all other selected41 sources, independent21 obligations and permanent historical50 disclosure remain. | Answered by the user on2026-11-10: “Keep them and recover their missing proof”. No source substitution or positive qualification is supplied. |
 
 Missing evidence still blocks positive qualification for those four rows. Their source identities stay unchanged. Recover concrete retained evidence or prepare a precise native/operation acquisition against those exact inputs, preserving original failures and mandatory per-instance/font/consumer joins. Do not repeat unbounded historical recovery or substitute public-route evidence. Source association for the other rows and independent repairs can continue. Freeze remains required before observations, and final current-product qualification belongs to the final integrated union. No favorable retry or passed measurement is authorized by the scope answer.
+
+## Operative finite TOC repair amendment, 2026-11-10
+
+Root adopts the reviewed finite support contract as the necessary repair within
+F289 for the four unchanged Q-S961-04 subjects. This is an engineering scope
+adoption under the user's instruction to complete the sprint, not a new user
+answer or a waiver. Independent source-contract reviews1/2 are retained at
+`.claude/reviews/F-X289-simple-heading-toc-support-contract-pass-1.md` and
+`F-X289-simple-heading-toc-support-contract-pass-2.md`. Pass1 found2defects.
+Pass2, SHAa51dea5c120158f518fb905dddee4cb38f33397dc7ba36d39c08185f2c792122,
+closed them with0defects/0smells. Both are contract reviews, not implementation
+microscopes or native proof. The retained successor input is
+`.claude/scratch/S96.1-design-inputs/rendering/simple-heading-toc-support-proposal-2`,
+manifest91a156e5c03f125990792fe494cc2fbc5c8ff43fccd2dacd1d696d419e8c0354.
+The closed contract below is canonical. Scratch remains evidence, not a second
+plan. The earlier qualification-only scope is amended only by this section.
+
+Current source deliberately retains these simple fields. Missing evidence alone
+is not the repair cause. The actual four have adjacent direct-body pPr and
+fldSimple, one valid spacing property, ordinary cached text and explicit
+`TOC \o "1-3" \h \z`. They therefore need a bounded new product operation
+before their original entry/target criterion can pass. Do not change the input
+ZIP, insert a second TOC, substitute a complex fixture or adjust fonts/geometry.
+The four required title sets remain2/2/3/2 with literal cell 10 only in
+merge0/styled1. All other selected41 and independent21 obligations remain.
+
+### Callables, consumer and ownership contract
+
+The existing Native `Document::rebuild_toc(&mut self) -> Result<TocRebuildReport>`,
+Python `Document.rebuild_toc() -> TocRebuildReport` and CLI
+`rdocx toc rebuild <file> --output <path> [--json]` remain the only public
+operations. Arguments, defaults, report schema and WASM surface do not change.
+Python retains actual Conservative preparation/commit/install and held/fresh
+policy. CLI compares retained/no-change output with an independent no-action
+open/save of the same source and target stage. Successful ordinary serialization
+is not raw-input byte identity.
+
+All mechanics stay in existing field.rs and existing regression/Python/CLI
+carriers. No module, file, trait, flag, cache or source history is introduced.
+A concrete private callable may be
+`simple_heading_toc_edit(&Document, &[u8], &[(usize, String)]) -> Result<Option<FieldSourceEdit>>`.
+Its Some owns only the positively admitted full simple-field span. It does not
+own paragraph neighbors or provide another operation's Source credit.
+
+### Exact admission and error partition
+
+1. Preserve clone_for_staging, prepare_staged_package, original main Toc scan
+   and simple diagnostic scan in their original order and propagate every
+   original error. Run the new admission only after these succeed, when there
+   are zero complex spans and exactly one accepted simple main-story owner.
+   Mixed or multiple owners use the existing path and diagnostic order.
+2. Require a qualified Word fldSimple directly in one paragraph directly in
+   the actual main body. Its start must equal the existing paragraph scanner's
+   content_start, immediately after paragraph opening or optional pPr. Its end
+   must immediately precede paragraph close. Any intervening whitespace,
+   comment, PI or other byte declines. No outside-owned whitespace is deleted.
+3. Admit absent/empty pPr or exactly one empty qualified spacing property with
+   valid existing Word before/after/line/lineRule attributes and qualified
+   namespace declarations. Multiplicity and expanded attributes must be proved.
+   Any pStyle, tabs, other property, duplicate property/root/attribute, unknown
+   attribute or unproved declaration declines before fallible fragment helpers.
+   Values are not fixed to the four sources' spacing. Preserve root/property
+   particles through conversion. Existing final entry style/tab overlay still
+   owns its intentional generated changes.
+4. Use existing instruction/evaluator rules: exactly one explicit accepted o
+   range and optional argument-free h/z at most once each. Caption/style/TC/
+   bookmark/sequence/u/unknown/default-without-o selectors decline. Preserve the
+   exact decoded instruction, including whitespace, then XML-escape it.
+5. Admit only qualified instr/dirty/fldLock and required namespace declarations.
+   Lock is absent or recognized false. Dirty is absent or a valid existing
+   Boolean. Unknown/foreign/control/duplicate attributes or invalid values
+   decline. True lock retains its original owner and diagnostic.
+6. Cache is empty or ordinary qualified r children, no non-namespace run
+   attributes, optional rPr containing only empty valid rFonts and/or sz, then
+   t with absent/valid xml:space. Prove qualified names, attribute grammar and
+   multiplicity through real source readers. Field/link/drawing/tab/break/
+   revision/marker/control/foreign/raw/comment/PI content declines. Font names,
+   STORED text, case names and source hashes are never eligibility keys.
+7. Block/inline controls, table/cell, revisions, hyperlinks, textboxes, related
+   stories and opaque wrappers retain their old behavior. This extension does
+   not withdraw existing complex-field support in broader contexts.
+
+The admission scan has a finite lexical/qualified-shape role over already
+prepared source. Unsupported/duplicate/invalid/unproved grammar is a negative
+admission outcome before toc_fragment_scan, generated_simple_span or any
+style/layout/bookmark/resource/reopen helper. It may not speculatively call
+those helpers then catch errors. In particular duplicate pStyle declines by
+shape before a fragment scanner can produce its duplicate-property error.
+Never classify errors by strings or use a blanket Err-to-None wrapper. Once
+positive admission holds, every actual downstream error propagates atomically.
+The original mandatory scans remain outside this negative-admission partition.
+A late error those scans reach cannot disappear behind an earlier unsupported
+simple owner. Implementation review must prove the actual scanner realizes
+this partition and does not acquire hidden private Source reads or allowances.
+
+### Conversion and composed pipeline
+
+Replace only the admitted simple envelope and proven ordinary cache with
+qualified begin/instrText/separate/end runs and an empty result on the
+independent unpublished candidate. Use actual local Word declarations and valid
+lock/dirty transfer. Preserve the exact instruction and outside-owned bytes.
+Do not alter root namespace scope, drop foreign metadata or install an empty
+intermediate in the receiver. A new main-only heading-simple scanner mode must
+not inherit INDEX/TOA support from the generated-table policy.
+
+Validate namespace/source placement and reopen through existing prepared
+mechanisms, then reuse the existing complex TOC staged body. Exact adjacency,
+empty result, no run and nonblocking bounded pPr satisfy the existing single-root
+boundary branch. Do not add permanent boundary paragraphs to bypass refusal.
+The actual existing heading discovery, deterministic layout, qualified omission,
+bookmark allocation/remapping, source styles, provisional entries and placed
+PAGEREF substitution remain mandatory. Only a fully successful final candidate
+is committed. Real counts come from that pipeline, never predicted bookmark
+IDs. Retire the simple-retention diagnostic only for the actually rebuilt owner.
+
+### Added acceptance and discriminating local evidence
+
+| ID | Input/control | Required observable result and consumer |
+|---|---|---|
+| A7 | Exact four unchanged ZIPs through Native, installed Python and CLI | Genuine old successful-operation/zero-entry RED retained, then real2/2/3/2 entries and ordered titles. Complete source/target graph, save/reopen/repeat and outside-owner preservation |
+| A8 | Adjacent positive and identical newline-prefix field | Positive rebuild versus old retained cache/diagnostic and held-owner outcome. No removed outside whitespace or permanent boundary paragraph |
+| A9 | Absent/empty/single-spacing pPr and duplicate pStyle/spacing, single pStyle, invalid/unknown property or declaration | Positive finite shell versus exact old unsupported behavior before fallible helpers. No new error from speculative eligibility |
+| A10 | Old mandatory failure and supported late style/bookmark/resource failure | Original first error and complete receiver/output/identifier atomicity. No unsupported owner suppresses a mandatory later scan |
+| A11 | q alias, foreign w shadow, local namespace and0/1/many entries | Qualified actual placement, balanced fields, schema child order, real targets/page labels and source correspondence |
+| A12 | Locked/unknown cache/wrapped/mixed sources and old argument-free TOC controls | Original retention/diagnostics, raw opaque bytes, public lifetime policy and no new surface |
+
+Use existing Native regression/integration, Python test_core and CLI carriers,
+with actual successful identified producers. Local output/read/refusal/lifetime
+checks and an independent0D0S implementation microscope precede integration.
+External Word/SDK/font/physical occurrence qualification runs once on the final
+integrated result. A local count or generated bookmark does not prove a native
+page/label/edge or original-source operation. Keep every old failure and source
+identity. All original0.5pt criteria,45+21 obligations and permanent historical50
+disclosure remain binding.
+
+### Added risk routing and implementation readiness
+
+Parser/serializer and XML relocation add qualified ownership, child order,
+namespace alias/shadow, valid opaque preservation and atomic malformed-input
+controls. Shared semantics and empty grammar add0/1/many, retained imported
+states and same-input Native/Python/CLI/reopen agreement. Binding/cached facts
+add actual changed/no-change held/fresh outcomes. Deterministic layout and
+external oracle rows retain actual Word version, fonts, physical targets,
+SDK3.0.1 all-errors and unchanged geometry criteria. Full WASM, installed typing,
+package/dry-run/size, docs, hash/pixel and other earned riders stay in the final
+union. No whole-suite or oracle replay is a local provider prerequisite.
+
+This precise scope is approved as an amendment. No worker is claimed and no
+source implementation or native result follows. Existing public signatures and
+formal dependencies stay unchanged. The user authorized necessary sprint repair,
+not a new numeric tolerance or API migration. The current14-draft/material-choice
+barrier still prevents a new implementation wave. Before claim, apply the actual
+current design/instruction revisions and risk readings in the progress record.
+Implement exactly the definitive HLD file list before final source freeze.

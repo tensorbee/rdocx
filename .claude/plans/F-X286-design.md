@@ -394,3 +394,195 @@ The user requires repair before closure. The current F286 contract and sprint ac
 Q-S961-05 is answered with repair before S96.1 closes. Q-S961-03 also retains all26 registered stories. New model/publication/media/font designs must preserve this complete equivalence and mandatory-authority contract rather than treating a reduced allocation count as its replacement. No omitted endpoint is renamed mandatory to obtain a pass, and no comparator or source/error/ownership rule is relaxed.
 
 Current work may diagnose and repair with deterministic work/ownership and functional controls while other projects compile. Actual deciding RSS, calibration and timing observations remain in the final consolidated campaign at the final integrated source, with original pairs, phases, observer boundaries and compiler-free conditions. The held LocalCell and BindingPieces failures remain failed. NativeAll/PythonAll, full calibration/history/lifetime and RSS qualification remain pending. A precise closed reviewed mechanism is required before further repair edits.
+
+
+## S96.1 F301 EngineMediaRegistry composition amendment
+
+Root selects the precise F301 registry/retention extension from
+`.claude/scratch/S96.1-design-inputs/f-x301/engine-media-registry-contract-2`,
+REPORT SHA256
+`4ff6c6c4885da1ca8cf982d6833c649bba8b416a6452f36ea9ef729760b6e796`.
+Original review1 D301-R1 and actual clean affected review2 remain preserved.
+This is a design amendment for a new optional owner, not a repaired or passed
+F286 result. The original25 Native endpoints, separate BindingPieces,31 IDs /
+30 mandatory comparison, all subjects, order, thresholds, absence, calibration,
+loan/history gates,302-byte/28-ID failures and held-All modes remain unchanged.
+
+Add the separately named optional EngineMediaRegistry boundary to the composed
+census and All closure wherever layout Engines are reached. Omission never
+builds/carries the retained image-key snapshot/base or substitutes shadow state.
+Every actual old construction still builds the complete operation-local registry
+with its original sort/hash/collision/scope/capture and errors. Mandatory held
+output bytes are counted separately. Original font-only deciding workloads
+remain font-only, with no image warm-up or new deciding RSS subject/allowance.
+
+Use only the existing immutable Native memory_policy_install/memory_omits
+startup authority. A private-overlay-only lower Engine constructor fact
+memory_media_registry_retention: Option<bool> and consuming
+memory_bind_media_registry_retention(self, retain: bool) -> Self bind a FRESH,
+unbound, empty Engine once from !memory_omits(EngineMediaRegistry). Unbound or
+rebound setup fails qualification. No environment read, second lower global
+selector, reciprocal crate dependency or ordinary public retention flag is added.
+The fact moves with an Engine and cannot be reset by font/permission setters.
+
+Pin all nine actual Native constructors and six standalone lower boundaries
+listed in F301's selected contract. Native controls derive from the same startup
+authority. Lower unit controls do not claim Native/installed policy receipts.
+Exact source inverse, constructor/config census, fixed diagnostic field cost,
+activation and absence, original Normal/ordinary calibration and actual full
+output/owner/error equivalence are required before evidence. The separate F306
+third Engine owner needs its own named composition amendment.
+
+The retained owner consumes checked cached logical byte/slot scalars under
+UNCHANGED64MiB/5,216 aggregate and1,024 restart bounds. Count complete snapshot,
+base maps/keys/MIME/Arc request occurrences plus real transient old/new owners.
+Preferentially retire this new registry if old queue/restart work needs space.
+Do not evict old work to admit it. Physical unique allocations/edges and RSS
+remain separate from logical per-occurrence reservation. No registry benefit
+repairs the known Body-key or LocalCell equivalence failures.
+
+
+### Ordinary Body-key repair candidate boundary
+
+The selected F297 ordinary internal Body lookup-key amendment is the finite
+reviewed candidate for the28 mandatory differences. Both actual ordinary full
+and partial producers intentionally publish the same relative private route
+AFTER all physical/source joins. Native/public fingerprint authority remains
+physical, and the mandatory comparator remains literal. F286 may consume only
+the actually integrated labelled F297 source and its new proving controls.
+Design selection repairs nothing by itself, supplies no new absence authority
+and does not address the separate302-byte namespace publication difference.
+All current failed receipts and held-All gates remain open.
+
+
+## S96.1 F306 DeterministicEngine composition amendment
+
+Root selects the exact F306 owner/lifecycle/omission contract in
+`.claude/scratch/S96.1-design-inputs/f-x306/finite-whole-contract-preparation-2`,
+REPORT SHA256
+`f9a85d9e9245dec1f30bcb8fc79fdf2aae3c022287887195d98528cfd24d6d00`.
+The whole source review and clean affected image-index review remain distinct.
+Add the named optional DeterministicEngine endpoint for the NEW per-Document
+Mutex<Option<Engine>>, separately from current normal/bundled engines,
+completed result cache and F301 EngineMediaRegistry. Original25 endpoints,
+BindingPieces,31/30 identifiers and every original deciding subject/order/
+threshold/failure remain unchanged. No new RSS subject or allowance is added.
+
+Under isolated DeterministicEngine omission and NativeAll/PythonAll, never seed,
+retain or stage-carry this document slot. On a genuine completed-result miss,
+construct the same mandatory local deterministic Engine, run all original
+layout/provenance/annotation and drop it at return. An independent completed
+result hit remains a hit. Do not clear it to manufacture activation. Use ONLY
+the existing immutable Native startup authority. Apply F301's constructor-bound
+registry transport to every new cold or omitted temporary Engine too, without
+a second selector or hidden retained surrogate.
+
+Normal activation must use actual default/empty-caller layout, real edit and
+successful owner reuse. Compare complete raw/Field/private/Source/diagnostic/
+error/held outputs to omission before absence credit. Constructors/clone/open
+start cold. Successful same-origin stage movement, consuming failure, save/
+normalized reopen, unchanged role-specific public transfers, pair/font/alias
+changes and last-owner drop follow the selected F306 roster. No Engine clone
+or cross-policy transfer is invented. Failed layout drops the taken attempt.
+pre-input failure preserves a not-yet-taken prior successful slot.
+
+Census the full nested font/paragraph/table/header/restart/registry ownership,
+actual inline/vector capacities, transient attempt and held output edges.
+Restart result_font_ids Vec and actual changed inline layout are charged under
+unchanged caps. No double spending of F300/F301 reservations. Preserve exact
+private source inverse, actual constructor/absence controls and ordinary/Normal
+calibration/history. Font-only deciding subjects remain unchanged, including
+honest nonactivation. All known302-byte/28-ID failures and held-All gates stay
+open until actual repaired final-source qualification.
+
+
+## S96.1 F307 PackageCompressedEntries composition amendment
+
+Root selects the exact F307 whole constructor/observer contract in
+`.claude/scratch/S96.1-design-inputs/f-x307/whole-contract-retention-closure-2`,
+REPORT SHA256
+`7df58ccc38cd935920772984ee0ddf62cc956855e44064fda5ebf51af1472554`.
+Actual whole review1's two findings and clean affected review2 are preserved.
+Add the separately named optional PackageCompressedEntries boundary for real
+row/name/archive/Arc ownership and pre-capture constructor fact. Original25
+Native endpoint identities, BindingPieces,31/30 comparator, inputs, orders,
+thresholds, source/private errors and known302-byte/28-ID/held-All failures
+remain unchanged.
+
+The existing sole Native startup authority derives immutable per-package
+retention BEFORE optional capture. Exact bound reader/encrypted variants,
+fresh empty binder, clone/reread inheritance, Word new/open/fragment/FlatOPC/
+nested-redaction and PPT shape/template/readback routes follow F307's roster.
+No lower global, second selector, ordinary public policy flag or reverse
+dependency. Unbound/rebound setup fails qualification. Original private
+standalone/PPT initial constructors remain unqualified unless their explicit
+Native-derived bound bridge is actually exercised. No silent All exception.
+
+PackageCompressedEntries and NativeAll/PythonAll suppress row enrollment,
+canonical capture/header-audit retention work and row carrying/cloning in the
+qualified reached graph. Mandatory expanded reads, limits, CRC/XML/metadata/
+relationships/readback and the SAME deterministic method policy remain. No
+expanded/history/Arc/Weak surrogate replaces the omitted owner. Real nonempty
+Normal activation precedes absence credit. Compare COMPLETE ZIP bytes and
+literal mandatory state, values, errors, callbacks and held results.
+
+Use the exact lower memory_compressed_entries_state tuple and Native root/row
+collector selected in F307, without initializing cache or adding observer
+ownership. Actual capacities, shared backing identities, strong/weak counts
+and request applicability remain distinct from cross-process semantic IDs.
+Diagnostics stay outside deciding intervals, with their real cost included in
+calibration. Account transient scratch separately from unchanged32MiB logical
+retention. No physical/RSS cap is inferred. No new deciding RSS subject,
+aggregation, threshold or allowance is added, and original workloads are not
+warmed or replaced to manufacture package-cache activity.
+
+
+## S96.1 F300/F308 BundledFontSources composition amendment
+
+Root selects the precise process-root policy/observation contract in
+`.claude/scratch/S96.1-design-inputs/f-x308/full-build-contract-5`, REPORT
+SHA256 `27fcdb925611b0959e3eccab8b81caa2c1c26dfea5c9cece843602d05239699b`.
+The three actual findings and clean affected review4 remain preserved. Add
+BundledFontSources as a separately named optional boundary covering only NEW
+F300 base/selected owners and F308 registry/wrapper/decoded roots. Retain all
+original25 endpoints, BindingPieces,31/30 mandatory comparator, source/private
+errors, original subjects/orders/thresholds and every302-byte/28-ID/held-All
+failure. No new deciding RSS subject or allowance is added.
+
+Existing Native memory_policy_install binds one lower immutable bool FACT
+before any manager/free-API demand via the selected private-only one-time
+memory_bind_bundled_source_retention. The lower module has no endpoint names,
+environment read or independent selector. Missing/rebound setup fails
+qualification. NativeAll/PythonAll include this endpoint. All guards precede
+NEW base/registry/wrapper/selected allocation, with no cache-then-clear or
+surrogate. Omission uses the original actual eager static TTF provider and
+ordinary per-manager selected output owners. Public free bundled_font_data
+returns original static slices under omission without global decoded storage.
+No caller/embedded/system payload joins the new root registry.
+
+Preserve PREEXISTING NORMAL_FONT_DATABASE and once-only system discovery. Its
+omitted cold construction uses the old static provider, while its old snapshot
+allocations stay separately counted. Do not rescan host fonts to fake absence
+or claim all process font allocations vanished. Original deciding font-only
+subjects remain unchanged, including honest nonactivation.
+
+The exact lower noninitializing state API and concrete base/registry/slot/
+manager/output records, fixed checked real-callee event counters, Engine
+manager boundary, Native JSON aggregate and ONE installed PyO3 diagnostic
+registration in F308 are normative. Use outer.get only, no AsRef/Debug/demand,
+observing Arc/Weak clone or borrowed product lifetime escape. Actual public
+module helper is pub(crate) so the parent registrar can access its generated
+PyO3 companion. Native cfg(test) census is not installed evidence. All diagnostic
+helpers are absent from ordinary source under the exact private inverse.
+
+Record fixed owner/counter/fact storage and actual scalar/Vec capacities,
+physical backing joins and every real edge separately. Opaque fontdb backing,
+Arc allocator request/padding and physical mappings remain explicitly unknown
+to this source observer, never zero or a guessed header. Actual allocation/
+profile/calibration and final RSS evidence must close real costs. Process roots
+survive the last document, static-slice/held outputs remain legitimate owners.
+Required activation/absence, constructor, first-face/all32/Debug/caller-only,
+metadata clone, held output, N/4N/drop/history and ordinary/private calibration
+all remain. Diagnostics run outside deciding intervals, and their real fixed/
+transient cost is still calibrated. No prior execution is relabelled as this
+new endpoint or final-source owner graph.

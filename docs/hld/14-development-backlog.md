@@ -9108,6 +9108,8 @@ Pending design and unclaimed. Own only the approved qualification carry for50his
 
 Use the user-approved Q-S961-01 replacement: the45named fresh sources in the F-X289 design with their exact per-case applicability and unchanged metrics. Historical50-instance equivalence remains permanently unproved and disclosed. Record honest source/artifact identities, affected A1/A3/A4/A7/A8 consumer applicability and a different invariant discriminator before qualification. No arbitrary50-case campaign, new API, font substitution, source offset, kerning-policy change, tolerance relaxation or blanket native waiver is approved. Existing current failures and original public/operation checks remain separate gates. Use the sealed f273-original50-recovery-1 packet as custody analysis, not passed native equivalence. The normal lifecycle remains pending, with no provider-status, count, review-cap or completion reset.
 
+The exact four retained TOC inputs require finite explicit rebuild support for their standalone heading-simple owners. Use the closed F-X289 contract: positive qualified shell/cache ownership, empty complex-envelope conversion on an unpublished candidate and the existing TOC generation pipeline. Unsupported or unproved simple shapes retain their old cache/diagnostic behavior. Keep the original inputs,2/2/3/2 entry criteria, real physical targets and all native/font/geometry qualification. This bounded repair changes no public signature, historical identity, dependency, story count or acceptance threshold.
+
 ### F-X290, Repair measured legacy Word kerning and line-number edge differences
 
 **Sprint**: S96.1

@@ -22,13 +22,24 @@ The native pipeline separately prepares both inputs at `crates/rdocx/src/compari
 
 ## Approach
 
-Once this draft is approved, its initial scope is the finite diagnosis package below, with no production optimization lease. F-X284 must actually complete its authenticated opening review and genuine local provider checkpoint. F-X291 must actually complete its local shape/source/installed/CLI/microscope/scoped integration checkpoint before this claim, separating word emission from shared preparation. Approved provider contracts allow drafting, not implementation.
+The initial approved package was finite count/function diagnosis. Its actual
+observations and the operative R1/R2 repair amendment below now define this
+contract. F-X284 and F-X291 completed their genuine local integrated provider
+checkpoints before the existing F-X294 claim. Their named final acceptance debt
+remains. The14 new draft barrier and exclusive source lease still gate a new
+repair implementation wave. Contract review supplies no execution proof.
 
 Authenticate ordinary0.16.4, released M0.17.0 and the F-X291-integrated pre-repair ordinary artifact. Freeze each version's actual factory/config/input bytes and changed indices outside the public clock, recording actual producer differences rather than silently substituting another input. The user's2026-11-10 ordering keeps current focused diagnosis count-only and functional while other projects may compile. Preserve the frozen pre-repair artifact for the original0.16.4/M and M/pre-repair pairs, and collect those pairs plus the required M/final-repaired pairs in the consolidated campaign after performance source changes are integrated. Every original four-row, three-fresh-alternating-pair protocol and min/median/max remains unchanged. The original outcomes remain800or200new records, default/explicit Run agreement, unchanged/old-revision owner preservation and exact accepted/rejected destinations. Old reported timings are not current observations or absolute budgets.
 
 If causal separation requires private instrumentation, its initial scope is only the existing PyDocument.compare clone, before-to_bytes, native compare, after-to_bytes, diagnostic tuple and prepare/commit/install stages, plus Native comparison_input(self/edited), tracked emission, resolved_package(accept/reject) and normalized_package(edited/original). Current diagnosis records actual side/operation/traversal counts and already-produced input/output bytes, without elapsed clocks or RSS claims. Do not add semantic getters, replace a Source read or infer a traversal bound from a constant entry count. Use a separate source-pinned diagnostic artifact, actual successful build and complete effective profile, with actual source/control review before execution. Observer/configuration costs stay disclosed. Counts do not replace final ordinary-artifact timings.
 
-Any measured redundant producer may justify a later production repair. Before product edits begin, revise this plan with the exact existing callable/result and immutable source/bindings/options/role lifetime, invariant, real full fallback, fixed files, genuine predecessor RED, different discriminator, checks and definitive HLD impact. Apply actual independent review/contract closure and approval. Current source preparation, destination postconditions, Source/Field/resource/error and conservative publication contracts stay unchanged. An unselected cache or general comparison rewrite is not authorized.
+The operative R1/R2 amendment below selects the precise engineering repair
+supported by the count cohort and independent contract review. Its fixed
+callables, immutable source boundaries, fallback, local sensitivity and HLD list
+apply before any repair implementation. The14-draft barrier and exclusive
+source lease remain. Other unselected caches or general comparison rewrites
+are outside this contract. Current source preparation, postconditions,
+Source/Field/resource/error and conservative publication remain unchanged.
 
 Final A294causal reduction and interpreted ordinary results remain unmet until actually established. If a cost is required rather than redundant, record that fact and keep unmet issue criteria open rather than silently changing acceptance. A remaining unexplained regression keeps F-X294andIssue446open. Diagnosis-only work cannot complete the repair story.
 
@@ -62,7 +73,7 @@ Performance acceptance must include an actual identified causal work reduction w
 
 ## Dependency readiness
 
-F-X284 and F-X291 remain pending. Their actual source-integrated genuine local checkpoints, not review labels or design approval alone, gate this claim. F-X291 retains its exact Native/installed Python/CLI functional source/shape proof, zero-finding independent microscope, scoped evidence and integrated ancestor, with named final rider debt.
+F-X284 and F-X291 completed their actual source-integrated genuine local checkpoints before this claim. Their final integrated rider debt remains pending. Checkpoint completion, not review labels or design approval alone, supplies dependency readiness. F-X291 retains its exact Native/installed Python/CLI functional source/shape proof, zero-finding independent microscope, scoped evidence and integrated ancestor, with named final rider debt.
 
 All eleven plans must describe and approve their bounded initial work before implementation. F-X284 then executes its authenticated released-source review and genuine local provider gate. F-X285 and F-X286 may claim only after that actual checkpoint. F-X294 may claim only after actual F-X284 and F-X291 checkpoints. Design approval does not complete a provider or authorize an unspecified production optimization. Qualification or diagnosis-only initial work is an explicit executable contract. A production repair not specified by that contract requires a precise plan revision, contract closure, independent review and approval before that repair starts. Its implementation waits for the same real dependencies and exclusive source lease. Final numerical, memory and native obligations remain unchanged. Failed results stay failed and cannot complete a repair story through preparation alone.
 
@@ -109,17 +120,33 @@ Shared comparison.rs, binding document.rs, existing test carriers and HLD sectio
 | Final integrated | Ordinary identified wheels and diagnostic-free Native/CLI companion | All four original rows, complete raw samples and exact semantic output |
 | Final integrated | One full/risk/native/hash/typing/package union | All affected independent obligations preserved, no per-worker complete suites or oracle repetition |
 
-No timing, product import, build, test, new native action or implementation has executed for this draft. The initial diagnosis contract is concrete without selecting a production repair. Its observation transport and any private phase instrumentation require actual admission/control review before execution. A later production revision must name exact local old-source RED/fixed GREEN tests and source statements before that repair begins. Missing current observations are execution work, not a new user budget question.
+At initial contract approval no timing, product import, build, test, native
+action or implementation had executed. Subsequent actual private producers and
+untimed observations are attributed in the checkpoint and operative amendment.
+They do not verify R1/R2. Its actual source-bound sensitivity, implementation
+microscope and ordinary qualification remain pending. Any future transport or
+instrumentation revision still requires affected source/admission review.
+Missing observations are execution work, not a user budget question.
 
 ## HLD impact
 
-None for the initial observation/diagnosis-only scope. It changes no product intent. A later precisely selected production repair must revise this section to the actual definitive current-intent file list before approval. No speculative HLD mechanism or timing-history rewrite is authorized.
+- `docs/hld/03-architecture.md`, ephemeral same-source range reuse and exact deterministic alignment with full fallback.
+- `docs/hld/12-testing-strategy.md`, full-output tie/fallback/work sensitivity and the unchanged ordinary timing protocols.
+
+This is the definitive list for the operative finite R1/R2 amendment below.
+Earlier diagnosis changed no product intent. Packaging and binding contracts
+remain unchanged inputs. Their actual expansion requires a revised design.
 
 ## Risk routing
 
 Initial diagnosis triggers performance/build/artifact/semantic applicability and changed private recorder admission controls. Pin original four-row workloads, full public clocks, ordinary producer/import/profile identity and actual destinations. Private phase instrumentation must preserve actual source reads and independently disclose its source/configuration/observer cost, with actual source/control review before execution.
 
-No product parser, cache, PyO3/API, publication or resource behavior change is authorized now. A later precise production revision must route its actual diff through all applicable original cached-fact/shared-consumer/parser/binding/Source/native/typing/package/WASM requirements before that repair begins. Existing final independent gates remain due once in the integrated union.
+The finite R1/R2 amendment below adds same-source reader reuse and exact
+alignment routing. It changes no public PyO3/API, publication or resource
+policy. Its actual source/parser/Field/shared-consumer and performance risks
+must satisfy the named local controls and original final Native/binding/CLI/
+typing/package/WASM/hash/pixel union. No source lease follows from design
+adoption, and existing final independent gates remain due once.
 
 ## Hash harness
 
@@ -138,7 +165,7 @@ Expected unchanged beyond any separately reviewed F-X291 output change. A timing
 
 ## Open questions
 
-Q-S961-01 and Q-S961-02 are answered by the user. On2026-11-10 the user selected focused diagnostics first, could not guarantee a compiler-free host while other projects build, and requested one consolidated timing campaign after performance changes. This adopts count-only current diagnosis and defers all original qualifying elapsed observations without omitting them. The initial diagnosis contract still does not select or license a production repair. Any exact causal producer, local sensitivity tests and current-intent HLD changes require a revised/reviewed closed contract before product edits. No native/numerical gate is waived.
+Q-S961-01 and Q-S961-02 are answered by the user. On2026-11-10 the user selected focused diagnostics first, could not guarantee a compiler-free host while other projects build, and requested one consolidated timing campaign after performance changes. This adopts count-only current diagnosis and defers all original qualifying elapsed observations without omitting them. The initial diagnosis selected no repair. The operative independently reviewed R1/R2 amendment below now supplies the finite source contract, with implementation still gated by the14-draft barrier and source lease. No native/numerical gate is waived.
 
 ## Timing-order and execution checkpoint, 2026-11-10
 
@@ -146,10 +173,137 @@ Actual F-X284/F-X291 local provider completion precedes this claim. Ordinary0.16
 
 The user-approved ordering changes when elapsed protocols run, not their consumers, samples, input history, source authority or interpretation. Keep all48 original pre-repair diagnostic calls and the required24 M/final-repaired calls available as separate cohorts in the final consolidated campaign if a production repair is implemented. Each cohort keeps its original three alternating pairs per row, fresh processes, original public clock and full postconditions. Current work counts and functional sensitivity controls may establish a causal candidate before those elapsed observations. A later exact repair still needs a closed reviewed contract before source edits, and F-X294 cannot complete without final interpreted ordinary outcomes.
 
-## Operative bounded diagnosis-first work package
+## Initial diagnosis package and retained boundaries
 
-The Approach, behavior and sampling contract, dependency readiness, Test plan and HLD impact above define the single initial diagnosis scope. No production optimization is selected or authorized. Actual F-X284/F-X291 checkpoints gate claim, and a later precise revised/reviewed approved mechanism gates product repair. Every original A294acceptance obligation remains due. Diagnosis is not regression repair, feature completion or Issue446closure.
+The initial diagnosis was the sole approved work scope before the operative R1/R2 amendment below. Its actual source/artifact/evidence identities remain historical rather than candidate builds. Actual F-X284/F-X291 checkpoints preceded claim. Every original A294acceptance obligation remains due. Diagnosis is not regression repair, feature completion or Issue446closure.
 
 ## Initial contract approval, 2026-11-09
 
 Codex completed the canonical semantic contract closure and approved the finite initial scope specified above. Both user scope decisions are preserved. Existing callable consumers, imported states, payload/owner/lifetime boundaries, acceptance criteria, local/final evidence, actual dependency status, risk routing and definitive initial HLD impact were reconciled against released M. Historical preparation wording describes its earlier stage and does not override this approval. Approval supplies no execution, actual provider completion or final acceptance. Any production repair outside the precise approved scope requires a revised closed and reviewed contract before product edits. The actual opening F-X284 checkpoint still precedes product implementation.
+
+
+## Operative measured repair amendment, 2026-11-10
+
+This amendment supersedes the earlier diagnosis-only restriction for the exact
+R1/R2 mechanisms below. Codex adopts the independently reviewed engineering
+contract under the existing repair authorization. It does not approve the14
+remaining draft designs, supply their missing choices, start a source lease or
+complete F-X294. The design-first barrier still prevents a new implementation
+wave. Original A294-1 through A294-6 and all final obligations remain unchanged.
+
+Actual untimed cohort2 completed16 public target calls and eight collectors,
+all24 children exit0, eight reference/private observable joins equal and20
+final guards true. Its source-prefix5c764352 and diagnostic wheel remain their
+actual historical subjects. Earlier launch/install/import-setup failures stay
+retained. No elapsed, allocation-share, RSS or CPU attribution was measured.
+The retained evidence is
+`.claude/scratch/S96.1-design-inputs/f-x294/count-cohort-2`.
+The precise source-only contract and mathematical proof are preserved in
+`f-x294/measured-repair-contract-1` under that same design-input directory.
+Its REPORT digest is
+`ec9ef27334d2736be1febe4e035792b1e8338576b93e7d318e30cdb23af48618`.
+Actual independent review is
+`.claude/reviews/F-X294-measured-repair-contract-pass-1.md`, with0defects
+and0smells. That is contract review, not implementation or timing proof.
+
+### R1, reuse the successful immutable body range
+
+In existing `crates/rdocx/src/comparison.rs`, `normalized_package` retains its
+main-part lookup, first UTF8 validation, optional text-box masking and physical
+coordinate projection, then its actual `main_body_source` call. Borrow
+`&source[body_range.clone()]` from that exact returned range and immutable
+source. Replace only the two subsequent `extract_body_inner` operands passed
+to `story_document` and `guard_source_body_at` with that slice. Keep both real
+consumers, every guard argument, bindings, base offset, coordinates and order.
+Other `extract_body_inner` uses stay unchanged. No retained range cache,
+Source/model substitution, Field identity skip or resource credit is permitted.
+The first real scan remains the authority for namespace/depth/range errors.
+Actual typed parsing and later source/metadata validation still execute.
+Existing offset/BOM behavior is outside this repair.
+
+### R2, exact delete-first alignment
+
+Change only the matching computation inside existing `align`, after its
+callers have prepared the real String signatures. Retain the current positional
+gap emitter and every paired/deleted/inserted index, order and multiplicity.
+Remove the forced common prefix from the DP problem with exact restored
+indexes. Do not trim a common suffix. The counterexample original[a,b] versus
+edited[b,b] must preserve[(0,None),(1,0),(None,1)].
+
+A substantive private helper returns `Option<Vec<(usize, usize)>>` of matches.
+The fast domain requires exact String uniqueness in BOTH COMPLETE input slices,
+including the prefix. Build two invocation-local borrowed sorted views with
+original indexes and deterministic String/index ordering. Adjacent duplicates
+return None. Visit edited keys in their actual order, binary-search the original
+view, and retain exact common pairs. No owned String clone, hash-only equality,
+model equality, pointer proof, public abstraction or dependency is introduced.
+
+Compute each pair's exact suffix increasing-chain length by reverse edited
+traversal and a reversed-original-rank Fenwick prefix-max tree. Greedily select
+the earliest edited pair whose original index is still admissible and whose
+suffix length equals the remaining optimum. This reproduces the old
+original-delete-first tie rule, not an arbitrary optimal chain. Keep all local,
+prefix and caller offsets explicit. Shell, word-group, typed projection,
+physical note/run/row/control and Field boundaries stay with their existing
+callers. `pair_gaps_by_kind` retains its separate quadratic matrix.
+
+Every optional metadata collection uses checked dimensions and fallible
+reservation before population. Some(empty) means a qualified no-common-key
+result. None means duplicates or metadata/dimension decline. Drop fast metadata
+and use the exact old DP recurrence/backtracking on the full input or proven
+prefix residual with restored indexes. No public error, cap, threshold,
+retained cache or changed allocation guarantee is added. Update/query rank
+arithmetic must not wrap. Disclose actual capacities, stack and peak overlap.
+A declined fast attempt performs both preparation and fallback work.
+
+### Local and final proof for this amendment
+
+Use the existing comparison test module and existing Native/Python/CLI carriers,
+without a new test binary. Compare COMPLETE paired output to retained old DP for
+empty, one-sided, identical, duplicate, prefix-duplicate, disjoint, reversed and
+interleaved unique inputs with multiple optima. Include the suffix counterexample,
+rank endpoints, restored offsets and real internal metadata-decline control.
+Actual source-bound output equivalence is required for all affected callers.
+
+For R1, compare ordinary/alternate namespace scopes, masked text boxes, opaque
+siblings and malformed source, including first cause, raw parts and actual
+physical coordinates. Public successful comparison must retain diagnostics,
+IDs, unchanged owners, saved/reopened accept/reject destinations and held/fresh
+state. A valid prefix followed by a real held-owner refusal must remain atomic.
+Freeze exact old-source work predicates before execution. A missing new helper,
+failed setup or mathematical complexity statement is not genuine work RED.
+
+Root's finite symbolic experiment matched106276 unique pairs and16129 duplicate
+prefix pairs. It used quadratic suffix-chain computation, not Fenwick/Rust.
+It supplies bounded design corroboration only. Actual source-bound RED/GREEN,
+work sensitivity, implementation microscope and scoped integration are pending.
+No provider checkpoint or dependency completion is created by this amendment.
+
+Retain V1 source/artifacts/collector and its actual matrix-loop invariant
+`dpCells = left * right`. Any future V2 requires separately reviewed source,
+artifact and collector provenance, actual algorithm/branch, prefix/residual
+metadata and actual DP/sort/lookup/pair/greedy/Fenwick/emission visits. Include
+failed attempts and checked counter overflow as unusable, not favorable
+saturation. Original dimensions never substitute for measured work.
+
+All48 original pre-repair calls and24 final M/repaired comparisons remain in
+the consolidated ordinary-artifact campaign with the original four rows,
+three alternating fresh pairs, full public clock and all postconditions.
+No diagnostic wheel becomes an ordinary timing artifact. An unexplained
+residual keeps this story and Issue446 open.
+
+### Definitive HLD impact and risk routing for R1/R2
+
+- `docs/hld/03-architecture.md`, ephemeral same-source range reuse and exact
+  deterministic alignment with full fallback.
+- `docs/hld/12-testing-strategy.md`, full-output tie/fallback/work sensitivity
+  and interpretation of the unchanged ordinary timing protocols.
+
+These replace the initial diagnosis-only None list for this finite repair.
+Packaging and binding specifications remain unchanged contract inputs. An
+actual change to their contracts requires a revised design before editing.
+Route actual source/parser/namespace/Field/error/resource/shared-consumer and
+performance changes through their applicable local discriminators and final
+Native/binding/CLI/typing/package/WASM/hash/pixel union. Preserve deterministic
+fonts and every independent native rider. Expected harness delta is unchanged.
+No new module, trait, generic, feature, public API or numerical budget is selected.
