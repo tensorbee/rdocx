@@ -42036,3 +42036,56 @@ fn fx287_two_lost_units_keep_discovery_order_and_existing_interval_placement() {
     issue430_assert_settled(&mut document, &[9, 6], true);
     assert_eq!(document.paragraph_count(), 1);
 }
+
+#[test]
+fn fx303_word_open_and_reopen_preserve_opaque_source_and_payload() {
+    let mut seed = Document::new();
+    seed.add_paragraph("F303 public Word");
+    let mut package =
+        OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let original =
+        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let opaque = "<x:opaque xmlns:x='urn:fx303' key='raw&amp;value'><![CDATA[μ]]><!--kept--><?pi kept?>&amp;&#65;</x:opaque>";
+    let main = original
+        .replacen("</w:p>", &format!("{opaque}</w:p>"), 1)
+        .into_bytes();
+    package.set_part("/word/document.xml", main.clone());
+    let payload = vec![0x7f; 100_000];
+    package.set_part("/custom/f303.bin", payload.clone());
+    let mut archive = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut archive).unwrap();
+    let input = archive.into_inner();
+    let mut document = Document::from_bytes(&input).unwrap();
+    assert!(
+        document
+            .paragraphs()
+            .iter()
+            .any(|paragraph| paragraph.text().contains("F303 public Word"))
+    );
+    let saved = document.to_bytes().unwrap();
+    let output = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    assert_eq!(output.get_part("/word/document.xml"), Some(main.as_slice()));
+    assert_eq!(
+        output.get_part("/custom/f303.bin"),
+        Some(payload.as_slice())
+    );
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert_eq!(
+        reopened
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        document
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        OpcPackage::from_reader(std::io::Cursor::new(&input))
+            .unwrap()
+            .get_part("/word/document.xml"),
+        Some(main.as_slice())
+    );
+}

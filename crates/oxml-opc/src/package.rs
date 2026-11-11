@@ -178,6 +178,28 @@ impl OpcPackage {
             let read_limit = limits
                 .max_part_uncompressed_bytes
                 .min(limits.max_total_uncompressed_bytes - total_uncompressed_bytes);
+            // The declared size is only a bounded hint. The actual read and
+            // existing post-read limits remain authoritative if it declines.
+            if let Ok(hint) = usize::try_from(entry.size().min(read_limit).min(64 * 1024)) {
+                #[cfg(test)]
+                let request = if tests::FAIL_CAPACITY_HINT.with(std::cell::Cell::get) {
+                    usize::MAX
+                } else {
+                    hint
+                };
+                #[cfg(not(test))]
+                let request = hint;
+                let reserved = data.try_reserve(request);
+                #[cfg(test)]
+                tests::observe_capacity_hint(
+                    entry.size(),
+                    read_limit,
+                    hint,
+                    request,
+                    reserved.is_err(),
+                );
+                let _ = reserved;
+            }
             entry
                 .by_ref()
                 .take(read_limit.saturating_add(1))
@@ -251,11 +273,18 @@ impl OpcPackage {
             }
         }
 
-        // Build parts map with leading "/" normalized
+        // Materialize the retained metadata before consuming the read buffers.
+        // This is the same source reconstruction, after all relationship reads.
+        let content_types_source = Some(ContentTypesSource {
+            xml: ct_xml.clone(),
+            content_types: ContentTypes::from_xml(ct_xml)?,
+        });
+
+        // Build parts map with leading "/" normalized, moving each payload.
         let mut parts = HashMap::new();
-        for (name, data) in &raw_parts {
-            if part_identity(name) == part_identity("/[Content_Types].xml")
-                || part_identity(name) == part_identity("/_rels/.rels")
+        for (name, data) in raw_parts {
+            if part_identity(&name) == part_identity("/[Content_Types].xml")
+                || part_identity(&name) == part_identity("/_rels/.rels")
                 || name.to_ascii_lowercase().ends_with(".rels")
             {
                 continue;
@@ -265,7 +294,12 @@ impl OpcPackage {
             } else {
                 format!("/{name}")
             };
-            parts.insert(normalized, Arc::new(data.clone()));
+            #[cfg(test)]
+            let read_buffer = (data.len(), data.as_ptr());
+            let retained = Arc::new(data);
+            #[cfg(test)]
+            tests::observe_open_payload(read_buffer.0, read_buffer.1 == retained.as_ptr());
+            parts.insert(normalized, retained);
         }
 
         Ok(OpcPackage {
@@ -273,10 +307,7 @@ impl OpcPackage {
             package_rels,
             part_rels,
             parts,
-            content_types_source: Some(ContentTypesSource {
-                xml: ct_xml.clone(),
-                content_types: ContentTypes::from_xml(ct_xml)?,
-            }),
+            content_types_source,
             trusted_baseline: true,
         })
     }
@@ -1485,6 +1516,175 @@ fn part_name_to_rels_path(part_name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        static OPEN_PAYLOADS: std::cell::RefCell<Option<Vec<(usize, bool)>>> = const {
+            std::cell::RefCell::new(None)
+        };
+    }
+
+    pub(super) fn observe_open_payload(bytes: usize, same_buffer: bool) {
+        OPEN_PAYLOADS.with(|slot| {
+            if let Some(observations) = slot.borrow_mut().as_mut() {
+                observations.push((bytes, same_buffer));
+            }
+        });
+    }
+
+    thread_local! {
+        pub(super) static FAIL_CAPACITY_HINT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        static CAPACITY_HINTS: std::cell::RefCell<Option<Vec<[u64; 5]>>> = const {
+            std::cell::RefCell::new(None)
+        };
+    }
+
+    pub(super) fn observe_capacity_hint(
+        declared: u64,
+        remaining: u64,
+        hint: usize,
+        request: usize,
+        failed: bool,
+    ) {
+        CAPACITY_HINTS.with(|slot| {
+            if let Some(requests) = slot.borrow_mut().as_mut() {
+                requests.push([
+                    declared,
+                    remaining,
+                    hint as u64,
+                    request as u64,
+                    u64::from(failed),
+                ]);
+            }
+        });
+    }
+
+    #[test]
+    fn fx303_capacity_hint_does_not_admit_header() {
+        let payload = vec![0x7f; 100_000];
+        let entries = [
+            ("[Content_Types].xml", MINIMAL_CONTENT_TYPES),
+            ("media/bytes.bin", payload.as_slice()),
+        ];
+        let input = package_zip(&entries).into_inner();
+        for fault in [false, true] {
+            CAPACITY_HINTS.with(|slot| *slot.borrow_mut() = Some(Vec::new()));
+            FAIL_CAPACITY_HINT.with(|flag| flag.set(fault));
+            let result = OpcPackage::from_reader(std::io::Cursor::new(&input));
+            FAIL_CAPACITY_HINT.with(|flag| flag.set(false));
+            let package = result.unwrap();
+            assert_eq!(
+                package.get_part("/media/bytes.bin"),
+                Some(payload.as_slice())
+            );
+            let requests = CAPACITY_HINTS.with(|slot| slot.borrow_mut().take().unwrap());
+            assert_eq!(requests.len(), 2);
+            for [declared, remaining, hint, request, failed] in requests {
+                assert_eq!(hint, declared.min(remaining).min(65_536));
+                if fault {
+                    assert_eq!(request, usize::MAX as u64);
+                    assert!(
+                        failed != 0,
+                        "actual overflow reserve must decline, then bounded reading continues"
+                    );
+                } else {
+                    assert_eq!(request, hint);
+                    assert_eq!(failed, 0);
+                }
+            }
+        }
+        // Mutate the actual central-directory declaration. It must refuse
+        // before attempting a hint for the falsely advertised payload.
+        let mut lying = input.clone();
+        let central = lying
+            .windows(4)
+            .enumerate()
+            .filter_map(|(i, bytes)| (bytes == b"PK\x01\x02").then_some(i))
+            .next_back()
+            .unwrap();
+        lying[central + 24..central + 28].copy_from_slice(&u32::MAX.to_le_bytes());
+        CAPACITY_HINTS.with(|slot| *slot.borrow_mut() = Some(Vec::new()));
+        let result = OpcPackage::from_reader_with_limits(
+            std::io::Cursor::new(&lying),
+            PackageReadLimits {
+                max_entries: 10,
+                max_part_uncompressed_bytes: 200_000,
+                max_total_uncompressed_bytes: 300_000,
+            },
+        );
+        assert!(matches!(
+            result,
+            Err(OpcError::PackageLimitExceeded {
+                kind: "part size",
+                limit: 200_000
+            })
+        ));
+        let requests = CAPACITY_HINTS.with(|slot| slot.borrow_mut().take().unwrap());
+        assert!(requests.iter().all(|row| row[0] <= 200_000));
+        assert_eq!(input, package_zip(&entries).into_inner());
+    }
+
+    #[test]
+    fn fx303_moves_open_payloads_after_validation() {
+        let mut observed = Vec::new();
+        for count in [0, 1, 4] {
+            let payloads: Vec<Vec<u8>> = (0..count)
+                .map(|index| vec![index as u8 + 1; 80_000 + index * 101])
+                .collect();
+            let names: Vec<String> = (0..count).map(|i| format!("media/item{i}.bin")).collect();
+            let mut entries = vec![("[Content_Types].xml", MINIMAL_CONTENT_TYPES)];
+            entries.extend(
+                names
+                    .iter()
+                    .zip(&payloads)
+                    .map(|(name, bytes)| (name.as_str(), bytes.as_slice())),
+            );
+            let input = package_zip(&entries);
+            let original = input.get_ref().clone();
+            OPEN_PAYLOADS.with(|slot| *slot.borrow_mut() = Some(Vec::new()));
+            let package = OpcPackage::from_reader(input).unwrap();
+            let copies = OPEN_PAYLOADS.with(|slot| slot.borrow_mut().take().unwrap());
+            assert_eq!(package.parts.len(), count);
+            for (name, payload) in names.iter().zip(&payloads) {
+                assert_eq!(
+                    package.get_part(&format!("/{name}")),
+                    Some(payload.as_slice())
+                );
+            }
+            assert_eq!(copies.len(), count);
+            let held = package.clone();
+            let mut changed = package.clone();
+            if count != 0 {
+                let first = changed.parts.get_mut(&format!("/{}", names[0])).unwrap();
+                Arc::make_mut(first)[0] = 99;
+                assert_eq!(
+                    held.get_part(&format!("/{}", names[0])).unwrap(),
+                    payloads[0]
+                );
+            }
+            let mut saved = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut saved).unwrap();
+            saved.set_position(0);
+            let reopened = OpcPackage::from_reader(saved).unwrap();
+            assert_eq!(reopened.parts, package.parts);
+            assert_eq!(
+                package.content_types.to_xml().unwrap(),
+                reopened.content_types.to_xml().unwrap()
+            );
+            assert_eq!(package_zip(&entries).into_inner(), original);
+            observed.extend(copies);
+        }
+        let copied_payload_bytes: usize = observed
+            .iter()
+            .filter(|(_, same)| !same)
+            .map(|(bytes, _)| bytes)
+            .sum();
+        assert!(observed.iter().map(|(bytes, _)| bytes).sum::<usize>() > 400_000);
+        eprintln!("F303 exact semantics complete before copied-byte gate");
+        assert_eq!(
+            copied_payload_bytes, 0,
+            "ordinary expanded payloads must keep the actual read buffer"
+        );
+    }
 
     #[test]
     fn issue435_trailing_newline_keeps_provider_accepted_packages_readable() {

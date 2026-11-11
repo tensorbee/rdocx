@@ -208,10 +208,17 @@ fn capture_element_in(
     start: &BytesStart<'_>,
     mut ranges: Option<CaptureSourceRanges<'_>>,
 ) -> Result<(Vec<u8>, Option<Vec<(Range<usize>, Range<usize>)>>)> {
-    let mut writer = Writer::new(Vec::new());
+    let mut output = Vec::new();
+    if let Some(hint) = start.len().checked_add(2) {
+        let _ = output.try_reserve(hint);
+    }
+    let mut writer = Writer::new(output);
 
     // Write the start tag
-    writer.write_event(Event::Start(start.to_owned()))?;
+    let emitted = Event::Start(start.borrow());
+    #[cfg(test)]
+    tests::observe_capture_payload(start.as_ref(), &emitted);
+    writer.write_event(emitted)?;
 
     // Track nesting depth for the tag name
     let tag_name = start.name().as_ref().to_vec();
@@ -238,42 +245,72 @@ fn capture_element_in(
                 if e.name().as_ref() == tag_name {
                     depth += 1;
                 }
-                writer.write_event(Event::Start(e.to_owned()))?;
+                let emitted = Event::Start(e.borrow());
+                #[cfg(test)]
+                tests::observe_capture_payload(e.as_ref(), &emitted);
+                writer.write_event(emitted)?;
             }
             Ok(Event::End(ref e)) => {
                 if e.name().as_ref() == tag_name {
                     depth -= 1;
                 }
-                writer.write_event(Event::End(e.to_owned()))?;
+                let emitted = Event::End(e.borrow());
+                #[cfg(test)]
+                tests::observe_capture_payload(e.as_ref(), &emitted);
+                writer.write_event(emitted)?;
                 if depth == 0 {
                     break;
                 }
             }
             Ok(Event::Empty(ref e)) => {
-                writer.write_event(Event::Empty(e.to_owned()))?;
+                let emitted = Event::Empty(e.borrow());
+                #[cfg(test)]
+                tests::observe_capture_payload(e.as_ref(), &emitted);
+                writer.write_event(emitted)?;
             }
             Ok(Event::Text(ref e)) => {
-                writer.write_event(Event::Text(e.to_owned().into_owned()))?;
+                let emitted = Event::Text(e.borrow());
+                #[cfg(test)]
+                tests::observe_capture_payload(e.as_ref(), &emitted);
+                writer.write_event(emitted)?;
             }
             Ok(Event::CData(ref e)) => {
-                writer.write_event(Event::CData(e.to_owned().into_owned()))?;
+                let emitted = Event::CData(e.borrow());
+                #[cfg(test)]
+                tests::observe_capture_payload(e.as_ref(), &emitted);
+                writer.write_event(emitted)?;
             }
             Ok(Event::Comment(ref e)) => {
-                writer.write_event(Event::Comment(e.to_owned().into_owned()))?;
+                let emitted = Event::Comment(e.borrow());
+                #[cfg(test)]
+                tests::observe_capture_payload(e.as_ref(), &emitted);
+                writer.write_event(emitted)?;
             }
             Ok(Event::PI(ref e)) => {
-                writer.write_event(Event::PI(e.to_owned().into_owned()))?;
+                let emitted = Event::PI(e.borrow());
+                #[cfg(test)]
+                tests::observe_capture_payload(e.as_ref(), &emitted);
+                writer.write_event(emitted)?;
             }
             Ok(Event::Decl(ref e)) => {
-                writer.write_event(Event::Decl(e.to_owned().into_owned()))?;
+                let emitted = Event::Decl(e.borrow());
+                #[cfg(test)]
+                tests::observe_capture_payload(e.as_ref(), &emitted);
+                writer.write_event(emitted)?;
             }
             Ok(Event::DocType(ref e)) => {
-                writer.write_event(Event::DocType(e.to_owned().into_owned()))?;
+                let emitted = Event::DocType(e.borrow());
+                #[cfg(test)]
+                tests::observe_capture_payload(e.as_ref(), &emitted);
+                writer.write_event(emitted)?;
             }
             // Entity references are their own event since quick-xml 0.41;
             // re-emit them verbatim so captured markup round-trips unchanged.
             Ok(Event::GeneralRef(ref e)) => {
-                writer.write_event(Event::GeneralRef(e.to_owned().into_owned()))?;
+                let emitted = Event::GeneralRef(e.borrow());
+                #[cfg(test)]
+                tests::observe_capture_payload(e.as_ref(), &emitted);
+                writer.write_event(emitted)?;
             }
             Ok(Event::Eof) => break,
             Err(e) => return Err(e.into()),
@@ -294,6 +331,89 @@ pub fn capture_empty_element(e: &BytesStart) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        static CAPTURE_COPIES: std::cell::RefCell<Option<Vec<usize>>> = const {
+            std::cell::RefCell::new(None)
+        };
+    }
+
+    pub(super) fn observe_capture_payload(original: &[u8], emitted: &Event<'_>) {
+        let written: &[u8] = emitted;
+        CAPTURE_COPIES.with(|slot| {
+            if let Some(copies) = slot.borrow_mut().as_mut() {
+                copies.push(if original.as_ptr() == written.as_ptr() {
+                    0
+                } else {
+                    written.len()
+                });
+            }
+        });
+    }
+
+    #[test]
+    fn fx303_borrowed_events_keep_capture_transcript() {
+        let expected = "<r xmlns:q='urn:q'><q:item a='é'/>Text&amp;&#65;<![CDATA[μ]]><!--kept--><?pi kept?><r>nested</r></r>";
+        let mut all_copies = Vec::new();
+        for bom in [false, true] {
+            for trim in [false, true] {
+                let xml =
+                    format!("{}{}tail", if bom { "\u{feff}" } else { "" }, expected).into_bytes();
+                let mut reader = Reader::from_reader(xml.as_slice());
+                reader.config_mut().trim_text(trim);
+                let start = match reader.read_event().unwrap() {
+                    Event::Start(start) => start,
+                    other => panic!("{other:?}"),
+                };
+                let opening_end = reader.buffer_position() as usize + usize::from(bom) * 3;
+                CAPTURE_COPIES.with(|slot| *slot.borrow_mut() = Some(Vec::new()));
+                let (captured, ranges) = capture_element_with_source_ranges(
+                    &mut reader,
+                    &start,
+                    &xml,
+                    usize::from(bom) * 3..opening_end,
+                )
+                .unwrap();
+                let copies = CAPTURE_COPIES.with(|slot| slot.borrow_mut().take().unwrap());
+                assert_eq!(captured, expected.as_bytes());
+                let ranges = ranges.expect("actual same input must retain its source transcript");
+                assert!(!ranges.is_empty());
+                for (source, output) in ranges {
+                    assert_eq!(&xml[source], &captured[output]);
+                }
+                assert!(
+                    matches!(reader.read_event().unwrap(), Event::Text(text) if text.as_ref() == b"tail")
+                );
+                assert!(copies.len() >= 10);
+                all_copies.extend(copies);
+            }
+        }
+        // EOF keeps the existing partial result instead of introducing a refusal.
+        let mut reader = Reader::from_reader(b"<r><x/>partial".as_slice());
+        let Event::Start(start) = reader.read_event().unwrap() else {
+            panic!("opening tag")
+        };
+        assert_eq!(
+            capture_element(&mut reader, &start).unwrap(),
+            b"<r><x/>partial"
+        );
+        let mut reader = Reader::from_reader(b"<r><x></r>".as_slice());
+        let Event::Start(start) = reader.read_event().unwrap() else {
+            panic!("opening tag")
+        };
+        assert!(
+            capture_element(&mut reader, &start)
+                .unwrap_err()
+                .to_string()
+                .contains("expected")
+        );
+        eprintln!("F303 exact semantics complete before copied-byte gate");
+        assert_eq!(
+            all_copies.iter().sum::<usize>(),
+            0,
+            "capture must emit the actual borrowed event payload"
+        );
+    }
 
     #[test]
     fn mapped_capture_preserves_all_event_bytes_and_normalized_copy_ranges() {

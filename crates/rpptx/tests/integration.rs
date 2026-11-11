@@ -39200,3 +39200,44 @@ fn issue435_stored_metadata_uses_loader_normalization_for_all_metadata() {
         }
     }
 }
+
+#[test]
+fn fx303_ppt_open_and_reopen_preserve_opaque_source_and_payload() {
+    let mut seed = rpptx::Presentation::new().unwrap();
+    seed.add_slide(6).unwrap();
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let original =
+        String::from_utf8(package.get_part("/ppt/presentation.xml").unwrap().to_vec()).unwrap();
+    let opaque = "<x:opaque xmlns:x='urn:fx303' key='raw&amp;value'><![CDATA[μ]]><!--kept--><?pi kept?>&amp;&#65;</x:opaque>";
+    let main = original
+        .replacen(
+            "</p:presentation>",
+            &format!("{opaque}</p:presentation>"),
+            1,
+        )
+        .into_bytes();
+    assert_ne!(main, original.as_bytes());
+    package.set_part("/ppt/presentation.xml", main.clone());
+    let payload = vec![0x7f; 100_000];
+    package.set_part("/custom/f303.bin", payload.clone());
+    let mut archive = Cursor::new(Vec::new());
+    package.write_to(&mut archive).unwrap();
+    let input = archive.into_inner();
+    let presentation = rpptx::Presentation::from_bytes(&input).unwrap();
+    assert_eq!(presentation.len(), 1);
+    let saved = presentation.to_bytes().unwrap();
+    let output = oxml_opc::OpcPackage::from_reader(Cursor::new(&saved)).unwrap();
+    assert_eq!(
+        output.get_part("/ppt/presentation.xml"),
+        Some(main.as_slice())
+    );
+    assert_eq!(
+        output.get_part("/custom/f303.bin"),
+        Some(payload.as_slice())
+    );
+    assert_eq!(
+        rpptx::Presentation::from_bytes(&saved).unwrap().len(),
+        presentation.len()
+    );
+}

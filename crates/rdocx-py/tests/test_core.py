@@ -18970,3 +18970,30 @@ def test_fx287_public_pending_authors_both_orders_keep_immediate_state(order):
     assert document.accept_revisions_by_author(last) == 3
     assert document.revisions == () and len(snapshots) == 6
     _fx287_assert_settled(document.to_bytes(), [5, 6])
+
+
+def test_fx303_open_reopen_keeps_opaque_source_and_payload():
+    import rdocx
+    document = rdocx.Document()
+    document.add_paragraph('F303 public Word')
+    opaque = b"<x:opaque xmlns:x='urn:fx303' key='raw&amp;value'><![CDATA[\xce\xbc]]><!--kept--><?pi kept?>&amp;&#65;</x:opaque>"
+    payload = b'\x7f' * 100_000
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as source:
+        parts = {name: source.read(name) for name in source.namelist()}
+    parts['word/document.xml'] = parts['word/document.xml'].replace(b'</w:p>', opaque + b'</w:p>', 1)
+    parts['custom/f303.bin'] = payload
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, 'w', zipfile.ZIP_DEFLATED) as target:
+        for name, value in parts.items():
+            target.writestr(name, value)
+    before = stream.getvalue()
+    opened = rdocx.Document.from_bytes(before)
+    assert opened.paragraphs[0].text == 'F303 public Word'
+    held = opened.paragraphs[0]
+    after = opened.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(after)) as saved:
+        assert saved.read('word/document.xml') == parts['word/document.xml']
+        assert saved.read('custom/f303.bin') == payload
+    reopened = rdocx.Document.from_bytes(after)
+    assert reopened.paragraphs[0].text == held.text == 'F303 public Word'
+    assert stream.getvalue() == before

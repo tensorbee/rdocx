@@ -5295,3 +5295,14 @@ and unchanged glyph tables without adding a font asset.
 ZIP migration controls retain actual old8 and new9 artifacts, with matched raw local/central name bytes and flags, CRC-valid payloads and independent header inspection. They cover UTF8 and CP437 identity, normalized alias rejection, traversal, limits, malformed names, ODT raw UTF8 refusal, ODP first stored mimetype, Unicode-path extras and opaque/resource retention. Existing signature/encryption and ODT/ODP/EPUB controls remain mandatory.
 
 Raw container header changes are attributed separately from ordered member names, inflated XML/media, compressed payloads, timestamps and permissions. The49 semantic/render hashes and deterministic pixels remain unchanged gates. The native upstream error identity gets an actual downstream consumer. Fresh affected ZIP9 native, installed-wheel and CLI qualifications supersede predecessor runtime claims, while original artifacts remain intact.
+
+## Neutral input allocation controls
+
+Focused input controls compare exact package payloads, held clones and reopen
+results before inspecting actual buffer identity. Capture controls compare raw
+bytes and source ranges across BOM and reader modes before inspecting emitted
+event payload identity. Numeric helper controls compare raw first-match values
+and complete errors with the owned attribute contract before checking temporary
+value copies. Capacity controls exercise both a lying ZIP size and an actual
+reserve-overflow decline. Pointer observations count only the activated local
+case. They provide no elapsed-time, allocation-total or RSS qualification.

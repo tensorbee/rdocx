@@ -3727,3 +3727,11 @@ Modeled namespace owner scans use an immutable ordered binding vector per scope.
 
 
 Cold finite body facts schedule complete current/opening model comparison, optional staged-model alignment and finite payload work per physical paragraph. Exhaustive root and section metadata and exact body length remain checked. A later opening mismatch discards any temporary equal-prefix facts before resource fallback. Only a completely matching opening can reach the original unsupported-payload resource guard. Optional models are attached after complete alignment, so a late writer mismatch leaves every model absent. No source authority, cache, revision or input budget changes.
+
+## Neutral input allocation ownership
+
+Raw subtree capture writes each borrowed quick-xml event synchronously before
+reusing the reader buffer. Numeric outer-shadow and custom-dash helpers parse
+the first matching raw attribute while its event is borrowed. Their public
+owned attribute getter, first-match selection and error payloads stay unchanged.
+No event or attribute borrow enters a persistent model.

@@ -2737,3 +2737,12 @@ Refresh and fragment loading pass the actual related Source to the existing
 comments factory. Returned-model facts commit only after factory success and
 remain paired with that installed package storage. Opaque record maps transport
 selected bytes without certifying their contents as ordinary or Field XML.
+
+## Expanded input buffer ownership
+
+Package opening finishes content-type, XML-character and relationship checks
+before moving ordinary expanded buffers into their shared part owners. Retained
+content-type source reconstruction remains complete. An initial fallible reserve
+is only a hint, bounded by the declared size, remaining admitted expansion and
+64 KiB. Declining the hint continues the existing bounded read. The actual read,
+CRC checks and post-read limits retain authority over publication.

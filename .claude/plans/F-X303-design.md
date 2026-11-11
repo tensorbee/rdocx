@@ -109,12 +109,12 @@ All49 hash keys and7 pixels unchanged. Also require exact full inflated member b
 ## Implementation checklist
 
 - [x] Root reconciled the selected source contract and answered design decisions. Actual implementation and final qualification are still pending.
-- [ ] Revalidate source pins, actual dependencies and shared file leases before claim.
-- [ ] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
-- [ ] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
-- [ ] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
-- [ ] Update exactly the HLD worklist, then obtain an actual independent microscope.
-- [ ] Integrate applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
+- [x] Revalidate source pins, actual dependencies and shared file leases before claim.
+- [x] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
+- [x] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
+- [x] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
+- [x] Update exactly the HLD worklist, then obtain an actual independent microscope.
+- [x] Bind applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
 
 ## Contract closure
 
@@ -205,3 +205,28 @@ closure follows. Source pins and current instructions must be acknowledged
 again before an actual future claim. The additive public Cow alternative and
 lazy removal of serialization_proof remain unselected. Preserve actual full
 source proof, rather than claiming those unsafe alternatives implemented.
+
+## Local implementation checkpoint
+
+The reviewed neutral repair is implemented. Four actual predecessor controls
+completed semantics before failing the intended copy predicates. Five repaired
+lower controls, public Native Word/PPT/CLI and fresh installed Python controls,
+and three existing missing/stale/source-writer proof controls pass. Actual
+source-bound dev artifacts, RECORD/import, all-target compiler checks, release
+OPC test compilation, formatting and changed-crate strict lint evidence are
+retained under `/private/tmp/rdocx-s961-f303-implementation-1`.
+
+Independent full microscope pass1 found two test-only defects. Separate
+remediation and affected pass2 closed both with zero defects and zero smells.
+The original failed lint, test-source findings and controller findings remain
+recorded. Public controller custody corrections have their own clean affected
+review. No source, Field, resource or error proof is removed.
+
+- [ ] Run the final integrated full archive/XML/schema/source/Field and both-format suites.
+- [ ] Qualify optimized installed typing, semver, WASM, package/hash/pixels and composed memory/history/calibration/numerical protocols.
+
+These are explicit final sprint debts. The plan stays approved, the feature
+stays in-progress and no delivery ledger or final acceptance is written here.
+The separate F-X286 checked-Related dispatch and F-X302 diagnostic amendments
+are acknowledged as pending composition. They do not alter this repair's
+selected lower ownership, consumers or preserved Source contract.

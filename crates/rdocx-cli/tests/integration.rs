@@ -10065,3 +10065,31 @@ fn fx287_cli_numeric_noop_and_date_preserve_immediate_input() {
     assert_eq!(fs::read(&legacy).unwrap(), legacy_raw);
     assert_eq!(fs::read(&edited_path).unwrap(), edited_bytes);
 }
+
+#[test]
+fn fx303_cli_open_preserves_input_with_opaque_source_and_payload() {
+    let temp = TempWorkspace::new("fx303-neutral-open");
+    let input = temp.path.join("opaque.docx");
+    let mut seed = Document::new();
+    seed.add_paragraph("F303 public Word");
+    let mut package =
+        OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let original =
+        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let opaque = "<x:opaque xmlns:x='urn:fx303' key='raw&amp;value'><![CDATA[μ]]><!--kept--><?pi kept?>&amp;&#65;</x:opaque>";
+    package.set_part(
+        "/word/document.xml",
+        original
+            .replacen("</w:p>", &format!("{opaque}</w:p>"), 1)
+            .into_bytes(),
+    );
+    package.set_part("/custom/f303.bin", vec![0x7f; 100_000]);
+    package.save(&input).unwrap();
+    let before = fs::read(&input).unwrap();
+    let output = cli(&["inspect", path_text(&input), "--json"]);
+    assert_success(&output, "F303 inspect");
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["paragraphs"], 1);
+    assert_eq!(value["tables"], 0);
+    assert_eq!(fs::read(&input).unwrap(), before);
+}
