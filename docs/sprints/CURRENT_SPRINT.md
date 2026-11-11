@@ -32,7 +32,7 @@
 | F-X292 | Move complete comment-thread anchors with their root | L | in-progress | codex |
 | F-X293 | Align grid-span and cell-merge empty-cell handling | M | in-progress | codex |
 | F-X294 | Repair default and sparse comparison throughput regression | L | in-progress | codex |
-| F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | M | pending | - |
+| F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | M | in-progress | codex |
 | F-X296 | Linearize cell paragraph location and keyed package lookups | M | pending | - |
 | F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | L | pending | - |
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | pending | - |
