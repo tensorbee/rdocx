@@ -586,3 +586,69 @@ metadata clone, held output, N/4N/drop/history and ordinary/private calibration
 all remain. Diagnostics run outside deciding intervals, and their real fixed/
 transient cost is still calibrated. No prior execution is relabelled as this
 new endpoint or final-source owner graph.
+
+
+## Ordinary Related Paragraph.text checked-dispatch repair
+
+Select only the exact existing-file guard proposed in the independently reviewed
+Related text dispatch packet after Root adoption. In PyParagraph.set_text, the
+speculative try_local_cell_paragraph_text branch is eligible only when the
+validated location is NOT ParagraphLocation::Related. Related includes rich
+main-body and physical-cell handles, not just header/footer part names. Public
+Option text/defaults, validation/owner refresh, revision/stale policy and the
+existing checked continuation remain unchanged. No Native API, source predicate,
+cache capability, public surface or resource allowance is added.
+
+Related text now invokes the actual location.edit/Native edit_story_paragraph
+continuation once, including its actual snapshot and second CT_P reader, one
+callback, same actual paragraph result and checked fragment/replacement/reopen.
+No speculative reader or edit is discarded/replayed. This is the selected
+ordinary repair for the observed cache-dependent Related publisher. Saved
+namespace placement, authoritative errors before callback and work can differ
+from a former cached selected-table publication. Those are explicit ordinary
+behavior deltas, not old-order equality. The retained P1 878/1180/302-byte failure
+stays failed historical evidence. New source must use an actual checked reference
+and literal complete bytes/mandatory state, without namespace normalization.
+
+Generic Native direct_body_table_cell_candidate/commit_direct_body_table remain
+unchanged with their actual cached assertion. Source17's raw generic-direct
+diagnostic remains historical and is not relabelled repaired. Native actual
+edit_story_paragraph is an existing checked control, not a fabricated old-source
+RED. Actual shipping Related entry RED/GREEN must use PyStoryItem.paragraph and
+its public text setter after genuine setup admission. A new Native companion
+faithfully mirrors that current operation rather than manually preferring the
+retired direct branch on Normal. Preserve original Source12 and every failed
+receipt, comparator and current/saved/reopened stage.
+
+Body/Cell paragraph routes, Cell property and Cell.text retain their distinct
+existing prefixes. Their actual Normal activation/omission/raw/model/31-field
+30-mandatory/Field/source/error/callback/held and lifecycle comparisons remain
+required before whole LocalCell qualification. No known mode is excluded and
+no reader is inserted universally. BindingPieces28 remains a separate F297
+producer-repair dependency for final composed source, not a new formal edge.
+NativeAll/PythonAll remain held until complete repaired-source qualification.
+
+Local evidence is the genuine installed public Related old-source RED and
+new-source GREEN when actually reproduced, paired fixed-P1 Native checked
+operations, both Source17 histories through the checked operation, actual
+Field/namespace/reader-refusal/atomicity controls and affected existing Cell/Run
+regressions. No new fixture, module, deciding RSS subject or local whole suite
+is selected. Whole-mode, source/ownership, ordinary/private calibration, N/4N
+history, original timing and three-pair RSS protocols are unchanged and final.
+Count the real additional checked cloning/serialization/read/reopen work.
+Performance thresholds are not relaxed and no unmeasured gain is inferred.
+
+The definitive HLD list remains03/04/10/12. Document the validated Related
+checked-once dispatch and distinct local consumers, exact source/error/held
+semantics, actual public/Native qualification and unchanged final memory/risk
+riders. Any recovery of a Related fast path requires its own closed actual
+owner/source/error contract and source-bound controls. No hidden hit bit,
+retained history or new user waiver is authorized.
+
+Root adopts this finite ordinary contract after actual independent review
+`.claude/reviews/F-X286-related-text-dispatch-contract-pass-1.md`, SHA256
+`c3b0ecfb2fcd038ae2cb9b2eae5e31b6c34a4d32a33cc695242c02f2e7b959ee`,
+reported0defects and0smells. This is a reviewed engineering correction under
+Q-S961-05. Source-file and compiler leases, genuine public predecessor proof,
+implementation and all remaining qualification are pending. No current worker
+source, comparator, failure receipt or completion state changes with adoption.
