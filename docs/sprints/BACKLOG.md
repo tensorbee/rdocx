@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 334 | 300 | 11 | 19 |
-| **Total** | **665** | **582** | **11** | **68** |
+| X, Cross-cutting | 334 | 300 | 12 | 18 |
+| **Total** | **665** | **582** | **12** | **67** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -882,7 +882,7 @@ HLD14 contract before adopting contributor changes.
 | F-X300 | Reuse bundled fonts and index shaping and layout caches | S96.1 | M | pending |
 | F-X301 | Share media and caller-font bytes through layout, export and output | S96.1 | L | pending |
 | F-X302 | Prefilter and single-pass text replacement | S96.1 | M | in-progress |
-| F-X303 | Reduce package open copies and XML capture allocations | S96.1 | M | pending |
+| F-X303 | Reduce package open copies and XML capture allocations | S96.1 | M | in-progress |
 | F-X304 | Release the GIL for open, save and structural edits | S96.1 | S | pending |
 | F-X305 | Render and export pages in parallel behind a feature | S96.1 | M | pending |
 | F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | S96.1 | L | pending |
