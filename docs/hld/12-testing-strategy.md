@@ -4635,6 +4635,21 @@ Text watermark opacity coverage includes exact named refusals for zero, one and 
 
 ## Word document-operation parity controls
 
+Comparison range and alignment controls preserve complete normalized values,
+physical coordinates, raw parts, first errors and selected accepted/rejected
+destinations. Forced-prefix, unique and duplicate inputs compare every paired
+index to the retained old delete-first reference, including suffix-trim ties
+and shell offsets. Each optional metadata reserve has a real capacity-overflow
+decline control with exact old fallback. Named actual reader/DP/sort/lookup/
+Fenwick/emission work is separate from dimensions and returned capacities.
+Checked counter overflow invalidates an observation. Real old-work routes must
+exceed the new predicate only after successful semantic setup. Prior-revision
+controls distinguish a genuinely changed owning namespace context, which must
+refuse atomically, from unchanged prepared source that must preserve prior
+IDs, authorship and selected accept/reject destinations. These local checks do
+not replace installed default/run/word, held/source/Field checks or the
+original consolidated ordinary timing, numerical and full-risk campaign.
+
 Grid-span regressions use the same frozen bytes for successful merge and the
 public span setter. Exact right-alignment and combined spacing/indent/keep/RTL/
 paragraph-mark fixtures require one origin paragraph, zero consumed runs,

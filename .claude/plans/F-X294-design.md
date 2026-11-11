@@ -9,7 +9,7 @@
 
 Issue446 comment6739409618 reports a comparison slowdown independently of word-fragment output growth. Both400changed of400paragraphs and100changed of1000paragraphs regress in run and word modes. The reported run output XML remains152KiB and148KiB across the two versions. F-X291's word emission repair therefore cannot establish that default-run preparation is repaired. The current full public Python boundary includes cloning, before/after serialization, native comparison, diagnostic conversion and conservative owner publication at `crates/rdocx-py/src/document.rs:14939-15000`.
 
-The native pipeline separately prepares both inputs at `crates/rdocx/src/comparison.rs:1137-1138`, builds physical source/owner inventories, emits revisions, and proves accepted/rejected destinations at1600-1755. `comparison_input` at3441 stages the package and parses the actual main source. `normalized_package` at6967 reads the current physical source and every relevant story. These are actual costs and safety boundaries, not yet measured bottleneck attributions. No new benchmark or repair has executed.
+The native pipeline separately prepares both inputs at `crates/rdocx/src/comparison.rs:1137-1138`, builds physical source/owner inventories, emits revisions, and proves accepted/rejected destinations at1600-1755. `comparison_input` at3441 stages the package and parses the actual main source. `normalized_package` at6967 reads the current physical source and every relevant story. These were source-read cost candidates at initial approval, without measured bottleneck attribution. The actual local repair checkpoint below records subsequent work. No qualifying ordinary timing campaign has executed.
 
 ## Spec reference
 
@@ -123,8 +123,10 @@ Shared comparison.rs, binding document.rs, existing test carriers and HLD sectio
 At initial contract approval no timing, product import, build, test, native
 action or implementation had executed. Subsequent actual private producers and
 untimed observations are attributed in the checkpoint and operative amendment.
-They do not verify R1/R2. Its actual source-bound sensitivity, implementation
-microscope and ordinary qualification remain pending. Any future transport or
+The earlier private diagnosis does not verify R1/R2. Subsequent actual local
+source-bound sensitivity and fourteen regressions are recorded below. The actual full
+independent implementation microscope is now clean, with actual local public consumer
+evidence recorded below and ordinary qualification still explicitly pending. Any future transport or
 instrumentation revision still requires affected source/admission review.
 Missing observations are execution work, not a user budget question.
 
@@ -154,14 +156,18 @@ Expected unchanged beyond any separately reviewed F-X291 output change. A timing
 
 ## Implementation checklist
 
-- [ ] Approve all eleven bounded initial contracts, preserving actual dependencies and exclusive source ownership.
-- [ ] Complete actual F-X284 and F-X291 provider checkpoints before claim.
-- [ ] Authenticate full issue body/comment, all four workload rows and actual0.16.4/M/current ordinary producer subjects.
-- [ ] Validate fixed fixtures/options/clock and observation-transport negative controls, then capture all raw diagnosis with no favorable retry.
-- [ ] Review any private phase instrumentation and actual source/profile/build evidence before interpreting it.
-- [ ] If causal work identifies a repair, revise/review/approve exact source mechanism, genuine RED/GREEN, different discriminator and HLD list before product edits.
-- [ ] Preserve all Source/error/field/revision/publication contracts and later actual scoped gate/microscope.
-- [ ] Qualify final ordinary repaired source and all affected final union obligations. Diagnosis alone cannot complete this story or close Issue446.
+- [x] Approve all eleven bounded initial contracts, preserving actual dependencies and exclusive source ownership.
+- [x] Complete actual F-X284 and F-X291 provider checkpoints before claim.
+- [x] Authenticate full issue body/comment, all four workload rows and actual0.16.4/M/current ordinary prefix producer subjects. The prefix current subject is not the final repaired artifact.
+- [x] Validate the fixed fixture/options/public-clock specification, transport negative controls and actual untimed diagnostic cohort with retained failures.
+- [ ] Capture all original48 pre-repair and24 M/final ordinary timing observations under the approved consolidated protocol, with no favorable retry.
+- [x] Review private count instrumentation and actual source/profile/build evidence before interpreting the untimed counts.
+- [x] Revise, independently review and approve exact R1/R2 mechanisms, genuine old-source RED/fixed-source GREEN, different sensitivity controls and definitive HLD03/12 intent.
+- [x] Implement R1/R2 and record fourteen actual unique Native LOCAL passes, exact test-only source applicability, affected strict lint and reviewed HLD03/12.
+- [x] Complete the actual full independent implementation microscope on the final three-file source, with zero defects and zero smells.
+- [x] Execute the six selected local installed Python/CLI cases for default/run/word, held-state/error/count/output evidence. Actual public continuation2 passed all six with exact membership and final guards, reusing successful CLI/wheel production and retaining the UV setup failure.
+- [x] Adopt accurate feature-local metadata, pass affected cheap checks and validate the actual scoped final-acceptance handoff against source Head `ad571980ff93ae9f90b5bb96c9cd5008d9a91c0b`.
+- [ ] Qualify final ordinary repaired source and all affected final union obligations. Diagnosis and local work bounds alone cannot complete this story or close Issue446.
 
 ## Open questions
 
@@ -184,12 +190,13 @@ Codex completed the canonical semantic contract closure and approved the finite 
 
 ## Operative measured repair amendment, 2026-11-10
 
-This amendment supersedes the earlier diagnosis-only restriction for the exact
-R1/R2 mechanisms below. Codex adopts the independently reviewed engineering
-contract under the existing repair authorization. It does not approve the14
-remaining draft designs, supply their missing choices, start a source lease or
-complete F-X294. The design-first barrier still prevents a new implementation
-wave. Original A294-1 through A294-6 and all final obligations remain unchanged.
+This amendment superseded the earlier diagnosis-only restriction for the exact
+R1/R2 mechanisms below. Codex adopted the independently reviewed engineering
+contract under the existing repair authorization. At adoption, the separate14
+design barrier still prevented a new implementation wave. The later approval
+checkpoint resolved that historical barrier before the claimed implementation.
+This amendment did not complete F-X294. Original A294-1 through A294-6 and all
+final obligations remain unchanged.
 
 Actual untimed cohort2 completed16 public target calls and eight collectors,
 all24 children exit0, eight reference/private observable joins equal and20
@@ -275,8 +282,10 @@ failed setup or mathematical complexity statement is not genuine work RED.
 
 Root's finite symbolic experiment matched106276 unique pairs and16129 duplicate
 prefix pairs. It used quadratic suffix-chain computation, not Fenwick/Rust.
-It supplies bounded design corroboration only. Actual source-bound RED/GREEN,
-work sensitivity, implementation microscope and scoped integration are pending.
+It supplies bounded design corroboration only. Actual source-bound RED/GREEN
+and work sensitivity now have the local observations recorded below. The actual
+full independent implementation microscope is clean. Local public runtime
+evidence is now actual. Affected metadata checks and structured handoff validation passed. Integration remains pending.
 No provider checkpoint or dependency completion is created by this amendment.
 
 Retain V1 source/artifacts/collector and its actual matrix-loop invariant
@@ -307,3 +316,53 @@ performance changes through their applicable local discriminators and final
 Native/binding/CLI/typing/package/WASM/hash/pixel union. Preserve deterministic
 fonts and every independent native rider. Expected harness delta is unchanged.
 No new module, trait, generic, feature, public API or numerical budget is selected.
+
+
+## Local implementation checkpoint, 2026-11-11
+
+This checkpoint records actual retained evidence. It does not declare a completed
+feature, final scope pass, provider completion or issue closure. Status remains
+approved and delivery remains in progress until the actual integration workflow.
+
+The immutable claim Base is `5c76435246e1f24318360ef0e72afb05db1489e7`.
+The worker HEAD before this local checkpoint was `cfc3b52407ddc9287157cf2e026ec79313e49521`.
+The final local comparison source digest is
+`35a833e8adef7a6a63093daa2404401ff33d1f0b68155c9a12150d35437cfdac`.
+At the preparation checkpoint, the implementation and HLD03/12 were
+uncommitted. The structured handoff records the actual subsequent source Head.
+
+Actual local evidence consists of three genuine old-source semantic-before-work
+REDs and fourteen distinct current Native LOCAL passes. The first eight current
+passes retain their Source2 artifact and source identity. Six remaining passes
+use the Source4 artifact after two reviewed fixture-only changes in the same
+cfgtest function. Production and the other thirteen control bodies are exact.
+The original failed CHECK, fixture and destination attempts remain failures.
+Affected all-target/all-feature strict Native lint passed. Root separately
+recorded format check0, prose0 and diff0, and independently reviewed HLD03/12.
+
+The private completion preparation packet indexes the actual raw outcomes,
+source maps, retained executables and bounded source/HLD reviews. It now also
+contains the separate actual full independent implementation microscope at
+`.claude/reviews/F-X294-implementation-pass-1.md`, with zero defects and zero
+smells. Earlier source preflights retain their original limited scope.
+
+The three Python and three CLI cases have actual successful ordinary DEV
+local outcomes in `/private/tmp/s961-f294-public-continuation-2/public-2`.
+The first attempt produced the CLI/list and wheel successfully, then UV venv
+setup failed under the sandbox. The continuation preserved that failure and
+reused the authenticated successful artifacts without rebuilding. All eight
+remaining children passed, including exact Python3 JUnit and CLI3 membership,
+full installed identity and all final source/tool/config/artifact guards.
+The actual whole implementation microscope remains separately clean. The raw
+continuation COMPLETE's inherited sentence listing that review as pending is
+conservative historical wording, not the current review disposition.
+No local ordinary wheel qualifies final optimized timing or final acceptance.
+
+All original48 pre-repair calls and24 final M/repaired calls remain unperformed.
+The public clock, four rows, three alternating fresh pairs, full postconditions,
+ordinary profile and exact input histories remain unchanged. The final Native,
+Office/SDK/schema/opaque/source/Field/refusal/held/ownership, F286 calibration/
+history/RSS, installed public, whole typing/stubs, packaging, WASM, hash/pixel,
+documentation and integrated workspace risk union remain pending. Expected
+harness output stays unchanged except separately reviewed F-X291 behavior.
+No timing, allocation-share, RSS, CPU, full-suite or native parity gain is claimed.

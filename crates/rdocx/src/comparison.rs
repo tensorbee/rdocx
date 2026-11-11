@@ -8284,10 +8284,27 @@ fn normalized_package(
         source
     };
     let (body_range, bindings) = main_body_source(source.as_bytes())?;
-    let main_document = story_document(extract_body_inner(source.as_bytes())?, &bindings)?;
+    let body = &source[body_range.clone()];
+    #[cfg(test)]
+    let parsed_body = if FX294_LEGACY_BODY.with(std::cell::Cell::get) {
+        extract_body_inner(source.as_bytes())?
+    } else {
+        body
+    };
+    #[cfg(not(test))]
+    let parsed_body = body;
+    let main_document = story_document(parsed_body, &bindings)?;
+    #[cfg(test)]
+    let guarded_body = if FX294_LEGACY_BODY.with(std::cell::Cell::get) {
+        extract_body_inner(source.as_bytes())?
+    } else {
+        body
+    };
+    #[cfg(not(test))]
+    let guarded_body = body;
     let main = guard_source_body_at(
         &main_document,
-        extract_body_inner(source.as_bytes())?,
+        guarded_body,
         &bindings,
         document,
         &document.doc_part_name,
@@ -22096,52 +22113,218 @@ fn body_location(location: &str, content: &BodyContent, index: usize) -> String 
 }
 
 fn align(original: &[String], edited: &[String]) -> Vec<(Option<usize>, Option<usize>)> {
-    let mut lcs = vec![vec![0usize; edited.len() + 1]; original.len() + 1];
-    for i in (0..original.len()).rev() {
-        for j in (0..edited.len()).rev() {
-            lcs[i][j] = if original[i] == edited[j] {
-                1 + lcs[i + 1][j + 1]
+    let mut prefix = 0;
+    while prefix < original.len() && prefix < edited.len() {
+        #[cfg(test)]
+        fx294_count(false, 0, 1);
+        if original[prefix] != edited[prefix] {
+            break;
+        }
+        prefix += 1;
+    }
+    #[cfg(test)]
+    let force_dp = FX294_FORCE_DP.with(std::cell::Cell::get);
+    #[cfg(not(test))]
+    let force_dp = false;
+    let matches = if !force_dp {
+        unique_alignment_matches(original, edited, prefix)
+    } else {
+        None
+    };
+    let matches = if let Some(matches) = matches {
+        matches
+    } else {
+        // Optional metadata is already dropped on decline. Keep the original
+        // delete-first recurrence on only the forced-prefix residual.
+        let original = &original[prefix..];
+        let edited = &edited[prefix..];
+        let mut lcs = vec![vec![0usize; edited.len() + 1]; original.len() + 1];
+        for i in (0..original.len()).rev() {
+            for j in (0..edited.len()).rev() {
+                #[cfg(test)]
+                fx294_count(false, 7, 1);
+                lcs[i][j] = if original[i] == edited[j] {
+                    1 + lcs[i + 1][j + 1]
+                } else {
+                    lcs[i + 1][j].max(lcs[i][j + 1])
+                };
+            }
+        }
+        let mut matches = Vec::new();
+        let (mut i, mut j) = (0usize, 0usize);
+        while i < original.len() && j < edited.len() {
+            #[cfg(test)]
+            fx294_count(false, 8, 1);
+            if original[i] == edited[j] {
+                matches.push((i + prefix, j + prefix));
+                i += 1;
+                j += 1;
+            } else if lcs[i + 1][j] >= lcs[i][j + 1] {
+                i += 1;
             } else {
-                lcs[i + 1][j].max(lcs[i][j + 1])
-            };
+                j += 1;
+            }
         }
-    }
-    let mut matches = Vec::new();
-    let (mut i, mut j) = (0usize, 0usize);
-    while i < original.len() && j < edited.len() {
-        if original[i] == edited[j] {
-            matches.push((i, j));
-            i += 1;
-            j += 1;
-        } else if lcs[i + 1][j] >= lcs[i][j + 1] {
-            i += 1;
-        } else {
-            j += 1;
-        }
-    }
+        matches
+    };
     let mut result = Vec::new();
     let (mut left, mut right) = (0usize, 0usize);
-    for (matched_left, matched_right) in matches
-        .into_iter()
+    for (matched_left, matched_right) in (0..prefix)
+        .map(|index| (index, index))
+        .chain(matches)
         .chain(std::iter::once((original.len(), edited.len())))
     {
         let paired = (matched_left - left).min(matched_right - right);
         for offset in 0..paired {
+            #[cfg(test)]
+            fx294_count(false, 9, 1);
             result.push((Some(left + offset), Some(right + offset)));
         }
         for index in left + paired..matched_left {
+            #[cfg(test)]
+            fx294_count(false, 9, 1);
             result.push((Some(index), None));
         }
         for index in right + paired..matched_right {
+            #[cfg(test)]
+            fx294_count(false, 9, 1);
             result.push((None, Some(index)));
         }
         if matched_left < original.len() {
+            #[cfg(test)]
+            fx294_count(false, 9, 1);
             result.push((Some(matched_left), Some(matched_right)));
         }
         left = matched_left.saturating_add(1);
         right = matched_right.saturating_add(1);
     }
     result
+}
+
+// Exact old delete-first matches on the complete, unique String domain.
+// None is a duplicate/dimension/optional metadata decline, never no matches.
+fn unique_alignment_matches(
+    original: &[String],
+    edited: &[String],
+    prefix: usize,
+) -> Option<Vec<(usize, usize)>> {
+    let original_remaining = original.len().checked_sub(prefix)?;
+    let edited_remaining = edited.len().checked_sub(prefix)?;
+    let tree_len = original_remaining.checked_add(1)?;
+    let mut left = Vec::new();
+    let request = original.len();
+    #[cfg(test)]
+    let request = fx294_reserve_request(0, request);
+    left.try_reserve_exact(request).ok()?;
+    #[cfg(test)]
+    fx294_capacity(0, left.capacity());
+    left.extend(original.iter().enumerate().map(|(index, key)| (key, index)));
+    let mut right = Vec::new();
+    let request = edited.len();
+    #[cfg(test)]
+    let request = fx294_reserve_request(1, request);
+    right.try_reserve_exact(request).ok()?;
+    #[cfg(test)]
+    fx294_capacity(1, right.capacity());
+    right.extend(edited.iter().enumerate().map(|(index, key)| (key, index)));
+    for view in [&mut left, &mut right] {
+        view.sort_unstable_by(|a, b| {
+            #[cfg(test)]
+            fx294_count(false, 1, 1);
+            a.0.as_str().cmp(b.0.as_str()).then(a.1.cmp(&b.1))
+        });
+        if view.windows(2).any(|pair| {
+            #[cfg(test)]
+            fx294_count(false, 11, 1);
+            pair[0].0 == pair[1].0
+        }) {
+            return None;
+        }
+    }
+    let mut pairs = Vec::new();
+    let request = original_remaining.min(edited_remaining);
+    #[cfg(test)]
+    let request = fx294_reserve_request(2, request);
+    pairs.try_reserve_exact(request).ok()?;
+    #[cfg(test)]
+    fx294_capacity(2, pairs.capacity());
+    for (edited_index, key) in edited.iter().enumerate().skip(prefix) {
+        #[cfg(test)]
+        fx294_count(false, 3, 1);
+        if let Ok(at) = left.binary_search_by(|(candidate, _)| {
+            #[cfg(test)]
+            fx294_count(false, 2, 1);
+            candidate.as_str().cmp(key.as_str())
+        }) {
+            let original_index = left[at].1;
+            if original_index >= prefix {
+                pairs.push((original_index, edited_index));
+            }
+        }
+    }
+    let mut lengths = Vec::new();
+    let request = pairs.len();
+    #[cfg(test)]
+    let request = fx294_reserve_request(3, request);
+    lengths.try_reserve_exact(request).ok()?;
+    #[cfg(test)]
+    fx294_capacity(3, lengths.capacity());
+    lengths.resize(pairs.len(), 0usize);
+    let mut tree = Vec::new();
+    let request = tree_len;
+    #[cfg(test)]
+    let request = fx294_reserve_request(4, request);
+    tree.try_reserve_exact(request).ok()?;
+    #[cfg(test)]
+    fx294_capacity(4, tree.capacity());
+    tree.resize(tree_len, 0usize);
+    let mut remaining = 0usize;
+    for ((original_index, _), length) in pairs.iter().zip(&mut lengths).rev() {
+        // Reversed residual rank. Greater original positions have smaller ranks.
+        let rank = original.len().checked_sub(*original_index)?;
+        let mut query = rank.checked_sub(1)?;
+        let mut best = 0usize;
+        while query != 0 {
+            #[cfg(test)]
+            fx294_count(false, 4, 1);
+            best = best.max(*tree.get(query)?);
+            query &= query - 1;
+        }
+        *length = best.checked_add(1)?;
+        remaining = remaining.max(*length);
+        let mut update = rank;
+        while update < tree_len {
+            #[cfg(test)]
+            fx294_count(false, 5, 1);
+            let node = tree.get_mut(update)?;
+            *node = (*node).max(*length);
+            // rank is positive. On overflow the mathematical next rank exceeds
+            // the representable tree domain, so finish rather than wrap.
+            let low_bit = update.checked_sub(update & update.checked_sub(1)?)?;
+            let Some(next) = update.checked_add(low_bit) else {
+                break;
+            };
+            update = next;
+        }
+    }
+    let mut matches = Vec::new();
+    let request = remaining;
+    #[cfg(test)]
+    let request = fx294_reserve_request(5, request);
+    matches.try_reserve_exact(request).ok()?;
+    #[cfg(test)]
+    fx294_capacity(5, matches.capacity());
+    let mut next_original = prefix;
+    for ((original_index, edited_index), length) in pairs.into_iter().zip(lengths) {
+        #[cfg(test)]
+        fx294_count(false, 6, 1);
+        if remaining != 0 && original_index >= next_original && length == remaining {
+            matches.push((original_index, edited_index));
+            next_original = original_index.checked_add(1)?;
+            remaining = remaining.checked_sub(1)?;
+        }
+    }
+    (remaining == 0).then_some(matches)
 }
 
 /// Pair the owners left over in each gap between matched owners by kind, in
@@ -24354,8 +24537,116 @@ fn section_property_xml(section: &rdocx_oxml::document::CT_SectPr) -> Result<Str
     String::from_utf8(bytes).map_err(utf8_error)
 }
 
+// Local test-only work observations. These are not the historical private V1
+// schema or public cost/latency/allocator measurements.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default)]
+struct Fx294Work {
+    // Calls, completed reader events, actual completed-reader byte advances.
+    body: [u64; 3],
+    // Prefix comparisons, sort comparisons, lookup comparisons, edited pairs
+    // visited, Fenwick queries, Fenwick updates, greedy visits, DP cells,
+    // backtrack visits, emitted entries, optional reserve attempts and
+    // adjacent complete-input uniqueness comparisons.
+    alignment: [u64; 12],
+    // Element requests/capacities for left/right views, pairs, suffix lengths,
+    // Fenwick tree and chosen matches. Masks distinguish absence from zero.
+    requests: [usize; 6],
+    capacities: [usize; 6],
+    attempted: u8,
+    completed: u8,
+    invalid: bool,
+}
+
+#[cfg(test)]
+std::thread_local! {
+    static FX294_WORK: std::cell::Cell<Option<Fx294Work>> = const { std::cell::Cell::new(None) };
+    static FX294_RESERVE_FAILURE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    static FX294_LEGACY_BODY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static FX294_FORCE_DP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+struct Fx294WorkWindow;
+
+#[cfg(test)]
+impl Fx294WorkWindow {
+    fn begin() -> Self {
+        FX294_WORK.with(|state| assert!(state.replace(Some(Fx294Work::default())).is_none()));
+        Self
+    }
+
+    fn finish(self) -> Fx294Work {
+        let work = FX294_WORK.with(|state| state.take().expect("active F294 observation"));
+        drop(self);
+        work
+    }
+}
+
+#[cfg(test)]
+impl Drop for Fx294WorkWindow {
+    fn drop(&mut self) {
+        FX294_WORK.with(|state| state.set(None));
+        FX294_RESERVE_FAILURE.with(|state| state.set(None));
+        FX294_LEGACY_BODY.with(|state| state.set(false));
+        FX294_FORCE_DP.with(|state| state.set(false));
+    }
+}
+
+#[cfg(test)]
+fn fx294_count(body: bool, slot: usize, amount: usize) {
+    FX294_WORK.with(|state| {
+        if let Some(mut work) = state.get() {
+            let counts = if body {
+                &mut work.body[..]
+            } else {
+                &mut work.alignment[..]
+            };
+            if let Ok(amount) = u64::try_from(amount)
+                && let Some(total) = counts[slot].checked_add(amount)
+            {
+                counts[slot] = total;
+            } else {
+                work.invalid = true;
+            }
+            state.set(Some(work));
+        }
+    });
+}
+
+#[cfg(test)]
+fn fx294_reserve_request(slot: usize, elements: usize) -> usize {
+    fx294_count(false, 10, 1);
+    let request = if FX294_RESERVE_FAILURE.with(|fault| fault.get() == Some(slot)) {
+        usize::MAX
+    } else {
+        elements
+    };
+    FX294_WORK.with(|state| {
+        if let Some(mut work) = state.get() {
+            work.requests[slot] = request;
+            work.attempted |= 1 << slot;
+            state.set(Some(work));
+        }
+    });
+    request
+}
+
+#[cfg(test)]
+fn fx294_capacity(slot: usize, elements: usize) {
+    FX294_WORK.with(|state| {
+        if let Some(mut work) = state.get() {
+            work.capacities[slot] = elements;
+            work.completed |= 1 << slot;
+            state.set(Some(work));
+        }
+    });
+}
+
 /// The direct Word body and its effective inherited/local namespace scope.
 fn main_body_source(document: &[u8]) -> Result<(Range<usize>, NamespaceBindings)> {
+    #[cfg(test)]
+    fx294_count(true, 0, 1);
     let mut reader = NsReader::from_reader(document);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
@@ -24368,6 +24659,11 @@ fn main_body_source(document: &[u8]) -> Result<(Range<usize>, NamespaceBindings)
             .map_err(|error| Error::Other(format!("comparison body scan failed: {error}")))?;
         let word =
             matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes());
+        #[cfg(test)]
+        {
+            fx294_count(true, 1, 1);
+            fx294_count(true, 2, (reader.buffer_position() as usize) - before);
+        }
         match event {
             Event::Start(element) => {
                 if depth == 0 && !(word && element.local_name().as_ref() == b"document") {
@@ -24871,6 +25167,611 @@ fn utf8_error(error: impl std::fmt::Display) -> Error {
 
 #[cfg(test)]
 mod tests {
+
+    fn fx294_reference_alignment(
+        original: &[String],
+        edited: &[String],
+    ) -> Vec<(Option<usize>, Option<usize>)> {
+        let mut lcs = vec![vec![0usize; edited.len() + 1]; original.len() + 1];
+        for i in (0..original.len()).rev() {
+            for j in (0..edited.len()).rev() {
+                lcs[i][j] = if original[i] == edited[j] {
+                    1 + lcs[i + 1][j + 1]
+                } else {
+                    lcs[i + 1][j].max(lcs[i][j + 1])
+                };
+            }
+        }
+        let mut matches = Vec::new();
+        let (mut i, mut j) = (0usize, 0usize);
+        while i < original.len() && j < edited.len() {
+            if original[i] == edited[j] {
+                matches.push((i, j));
+                i += 1;
+                j += 1;
+            } else if lcs[i + 1][j] >= lcs[i][j + 1] {
+                i += 1;
+            } else {
+                j += 1;
+            }
+        }
+        let mut result = Vec::new();
+        let (mut left, mut right) = (0usize, 0usize);
+        for (matched_left, matched_right) in matches
+            .into_iter()
+            .chain(std::iter::once((original.len(), edited.len())))
+        {
+            let paired = (matched_left - left).min(matched_right - right);
+            for offset in 0..paired {
+                result.push((Some(left + offset), Some(right + offset)));
+            }
+            for index in left + paired..matched_left {
+                result.push((Some(index), None));
+            }
+            for index in right + paired..matched_right {
+                result.push((None, Some(index)));
+            }
+            if matched_left < original.len() {
+                result.push((Some(matched_left), Some(matched_right)));
+            }
+            left = matched_left.saturating_add(1);
+            right = matched_right.saturating_add(1);
+        }
+        result
+    }
+    #[test]
+    fn fx294_r1_same_source_work_after_full_normalization() {
+        use super::*;
+        let mut document = Document::new();
+        document.add_paragraph("first actual source paragraph");
+        document.add_paragraph("second actual source paragraph");
+        document.flush_to_package().unwrap();
+        let before_model = document.document.clone();
+        let before_parts = document.package.parts.clone();
+        let source = document.package.get_part(&document.doc_part_name).unwrap();
+        let scope = Fx294WorkWindow::begin();
+        let (range, bindings) = main_body_source(source).unwrap();
+        let one_scan = scope.finish();
+        assert!(!one_scan.invalid && one_scan.body[1] > 0 && one_scan.body[2] > 0);
+        let source = std::str::from_utf8(source).unwrap();
+        let body = &source[range.clone()];
+        let model = story_document(body, &bindings).unwrap();
+        let options = ComparisonOptions::default();
+        let expected = (
+            guard_source_body_at(
+                &model,
+                body,
+                &bindings,
+                &document,
+                &document.doc_part_name,
+                &options,
+                "body",
+                Some((range.start, Vec::new())),
+            )
+            .unwrap(),
+            Vec::new(),
+        );
+        assert_eq!(expected.0.len(), 2);
+        let scope = Fx294WorkWindow::begin();
+        let actual =
+            normalized_package(&document, &[], &options, &TextBoxMarkers::default()).unwrap();
+        let actual_work = scope.finish();
+        assert_eq!(actual, expected);
+        assert_eq!(document.document, before_model);
+        assert_eq!(document.package.parts, before_parts);
+        assert!(!actual_work.invalid);
+        eprintln!(
+            "F294_SEMANTICS_READY body_range complete_normalized_package/model/parts {:?} one_scan={:?}",
+            actual_work, one_scan
+        );
+        // The exact same immutable successful reader is needed once, not three times.
+        assert_eq!(
+            actual_work.body, one_scan.body,
+            "one source-qualified body scan"
+        );
+    }
+
+    #[test]
+    fn fx294_r2_unique_work_after_complete_pairs() {
+        use super::*;
+        let original = (0..64)
+            .map(|i| format!("p:original-{i}"))
+            .collect::<Vec<_>>();
+        let edited = (0..64).map(|i| format!("p:edited-{i}")).collect::<Vec<_>>();
+        let scope = Fx294WorkWindow::begin();
+        let actual = align(&original, &edited);
+        let work = scope.finish();
+        assert_eq!(
+            actual,
+            (0..64).map(|i| (Some(i), Some(i))).collect::<Vec<_>>()
+        );
+        assert_eq!(actual, fx294_reference_alignment(&original, &edited));
+        assert!(!work.invalid);
+        eprintln!(
+            "F294_SEMANTICS_READY unique complete_paired_output {:?}",
+            work
+        );
+        assert_eq!(
+            work.alignment[7], 0,
+            "qualified unique matching does not visit DP cells"
+        );
+    }
+
+    #[test]
+    fn fx294_r2_prefix_work_after_complete_pairs() {
+        use super::*;
+        let mut original = vec!["repeated prefix".to_owned(); 64];
+        let mut edited = original.clone();
+        original.push("old tail".into());
+        edited.push("new tail".into());
+        let scope = Fx294WorkWindow::begin();
+        let actual = align(&original, &edited);
+        let work = scope.finish();
+        assert_eq!(
+            actual,
+            (0..65).map(|i| (Some(i), Some(i))).collect::<Vec<_>>()
+        );
+        assert_eq!(actual, fx294_reference_alignment(&original, &edited));
+        assert!(!work.invalid);
+        eprintln!(
+            "F294_SEMANTICS_READY prefix complete_paired_output {:?}",
+            work
+        );
+        assert_eq!(
+            work.alignment[7], 1,
+            "only the one-cell proven residual uses old DP"
+        );
+    }
+    fn fx294_input_sequences(alphabet: &[&str], depth: usize, unique: bool) -> Vec<Vec<String>> {
+        fn append(
+            alphabet: &[&str],
+            depth: usize,
+            unique: bool,
+            prefix: &mut Vec<String>,
+            out: &mut Vec<Vec<String>>,
+        ) {
+            out.push(prefix.clone());
+            if prefix.len() == depth {
+                return;
+            }
+            for key in alphabet {
+                if !unique || !prefix.iter().any(|value| value.as_str() == *key) {
+                    prefix.push((*key).to_owned());
+                    append(alphabet, depth, unique, prefix, out);
+                    prefix.pop();
+                }
+            }
+        }
+        let mut result = Vec::new();
+        append(alphabet, depth, unique, &mut Vec::new(), &mut result);
+        result
+    }
+
+    #[test]
+    fn fx294_r2_complete_pairs_match_old_trace_on_unique_and_duplicate_domains() {
+        use super::*;
+        for inputs in [
+            fx294_input_sequences(&["a", "b", "c", "d"], 4, true),
+            fx294_input_sequences(&["a", "b"], 5, false),
+        ] {
+            for original in &inputs {
+                for edited in &inputs {
+                    assert_eq!(
+                        align(original, edited),
+                        fx294_reference_alignment(original, edited),
+                        "original={original:?} edited={edited:?}"
+                    );
+                }
+            }
+        }
+        for (original, edited, expected) in [
+            (
+                vec!["a", "b"],
+                vec!["b", "b"],
+                vec![(Some(0), None), (Some(1), Some(0)), (None, Some(1))],
+            ),
+            (
+                vec!["prefix", "a", "b"],
+                vec!["prefix", "b", "a"],
+                vec![
+                    (Some(0), Some(0)),
+                    (Some(1), None),
+                    (Some(2), Some(1)),
+                    (None, Some(2)),
+                ],
+            ),
+        ] {
+            let original = original.into_iter().map(str::to_owned).collect::<Vec<_>>();
+            let edited = edited.into_iter().map(str::to_owned).collect::<Vec<_>>();
+            assert_eq!(align(&original, &edited), expected);
+        }
+        let original = ["same", "a", "b", "same"].map(str::to_owned);
+        let edited = ["same", "b", "a", "other"].map(str::to_owned);
+        assert!(
+            unique_alignment_matches(&original, &edited, 1).is_none(),
+            "whole-input duplicate cannot be hidden by prefix removal"
+        );
+        assert!(unique_alignment_matches(&original, &edited, usize::MAX).is_none());
+        let a = ["only left".to_owned()];
+        let b = ["only right".to_owned()];
+        assert_eq!(unique_alignment_matches(&a, &b, 0), Some(Vec::new()));
+    }
+
+    #[test]
+    fn fx294_r2_every_real_metadata_reserve_decline_uses_old_dp() {
+        use super::*;
+        let original = ["prefix", "a", "b", "c", "end"].map(str::to_owned);
+        let edited = ["prefix", "c", "a", "b", "end"].map(str::to_owned);
+        let expected = fx294_reference_alignment(&original, &edited);
+        for slot in 0..6 {
+            let scope = Fx294WorkWindow::begin();
+            FX294_RESERVE_FAILURE.with(|fault| fault.set(Some(slot)));
+            assert!(unique_alignment_matches(&original, &edited, 1).is_none());
+            let declined = scope.finish();
+            assert_eq!(declined.requests[slot], usize::MAX);
+            assert_eq!(declined.attempted & (1 << slot), 1 << slot);
+            assert_eq!(declined.completed & (1 << slot), 0);
+            let scope = Fx294WorkWindow::begin();
+            FX294_RESERVE_FAILURE.with(|fault| fault.set(Some(slot)));
+            let actual = align(&original, &edited);
+            let fallback = scope.finish();
+            assert_eq!(actual, expected);
+            assert!(!fallback.invalid);
+            assert_eq!(fallback.alignment[7], 16);
+            assert_eq!(fallback.requests[slot], usize::MAX);
+            eprintln!(
+                "F294_REAL_RESERVE_DECLINE slot={slot} direct={declined:?} fallback={fallback:?}"
+            );
+            assert!(FX294_RESERVE_FAILURE.with(std::cell::Cell::get).is_none());
+        }
+    }
+
+    #[test]
+    fn fx294_r2_sensitivity_and_counter_overflow_are_not_silent() {
+        use super::*;
+        let original = ["a", "b", "c", "d"].map(str::to_owned);
+        let edited = ["d", "b", "a", "c"].map(str::to_owned);
+        let scope = Fx294WorkWindow::begin();
+        let actual = align(&original, &edited);
+        let fast = scope.finish();
+        let scope = Fx294WorkWindow::begin();
+        FX294_FORCE_DP.with(|force| force.set(true));
+        let reference_route = align(&original, &edited);
+        let slow = scope.finish();
+        assert_eq!(actual, reference_route);
+        assert_eq!(actual, fx294_reference_alignment(&original, &edited));
+        assert!(!fast.invalid && !slow.invalid);
+        assert_eq!(fast.alignment[7], 0);
+        assert_eq!(slow.alignment[7], 16);
+        assert!(fast.alignment[4] > 0 && fast.alignment[5] > 0 && fast.alignment[6] > 0);
+        let scope = Fx294WorkWindow::begin();
+        FX294_WORK.with(|state| {
+            let mut work = state.get().unwrap();
+            work.alignment[7] = u64::MAX;
+            state.set(Some(work));
+        });
+        FX294_FORCE_DP.with(|force| force.set(true));
+        assert_eq!(align(&original, &edited), actual);
+        let overflow = scope.finish();
+        assert!(
+            overflow.invalid,
+            "checked counter overflow is unusable, never a favorable saturation"
+        );
+        eprintln!(
+            "F294_SENSITIVITY fast={fast:?} real_dp={slow:?} tampered_counter_overflow={overflow:?}"
+        );
+    }
+
+    #[test]
+    fn fx294_r2_shell_offsets_and_mixed_owner_gap_policy_stay_exact() {
+        use super::*;
+        let original = ["p:prefix", "p:a", "p:b", "tbl:old", "p:a"].map(str::to_owned);
+        let edited = ["p:prefix", "p:b", "p:a", "sdt:new", "p:a"].map(str::to_owned);
+        let cuts = [(1, 1), (3, 3)];
+        let (actual, segments) = align_between_shells(&original, &edited, &cuts);
+        let mut expected = Vec::new();
+        let mut expected_segments = Vec::new();
+        let mut start = (0, 0);
+        for (segment, end) in cuts
+            .into_iter()
+            .chain(std::iter::once((original.len(), edited.len())))
+            .enumerate()
+        {
+            for (left, right) in
+                fx294_reference_alignment(&original[start.0..end.0], &edited[start.1..end.1])
+            {
+                expected.push((left.map(|i| i + start.0), right.map(|i| i + start.1)));
+                expected_segments.push(segment);
+            }
+            start = end;
+        }
+        assert_eq!(actual, expected);
+        assert_eq!(segments, expected_segments);
+        assert_eq!(
+            pair_gaps_by_kind(align(&original, &edited), &original, &edited),
+            pair_gaps_by_kind(
+                fx294_reference_alignment(&original, &edited),
+                &original,
+                &edited
+            )
+        );
+    }
+
+    #[test]
+    fn fx294_r1_legacy_reader_sensitivity_keeps_full_source_guard_values_and_errors() {
+        use super::*;
+        let mut documents = Vec::new();
+        for prefix in ["w", "q"] {
+            let shadow = if prefix == "q" {
+                " xmlns:w=\"urn:foreign\""
+            } else {
+                ""
+            };
+            let xml = format!(
+                r#"<{prefix}:document xmlns:{prefix}="{W_NS}" xmlns:x="urn:opaque"{shadow}><{prefix}:body><!--before--><{prefix}:p><{prefix}:r><{prefix}:t>A &amp; B</{prefix}:t></{prefix}:r><x:payload x:keep="literal"/></{prefix}:p><{prefix}:p><{prefix}:r><{prefix}:t>Tail</{prefix}:t></{prefix}:r></{prefix}:p><!--after--></{prefix}:body></{prefix}:document>"#
+            );
+            let mut document = Document::new();
+            document
+                .package
+                .set_part(&document.doc_part_name, xml.into_bytes());
+            documents.push((
+                Document::from_package(document.package).unwrap(),
+                ComparisonOptions::default(),
+            ));
+        }
+        let options = ComparisonOptions {
+            ignored_stories: vec![ComparisonStoryKind::TextBox],
+            ..Default::default()
+        };
+        documents.push((
+            issue425_guard_fixture(
+                "<w:p><w:r><w:t>ignored body</w:t></w:r></w:p>",
+                "retained opaque",
+            ),
+            options,
+        ));
+        for (document, options) in documents {
+            let before_parts = document.package.parts.clone();
+            let before_model = document.document.clone();
+            let markers = comparison_text_box_markers(&document, &document, &[], &options).unwrap();
+            let source =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap();
+            let selected_source = if story_ignored(&options, ComparisonStoryKind::TextBox) {
+                mask_text_box_subtrees(source, "w", &markers.main)
+                    .unwrap()
+                    .0
+            } else {
+                source.to_owned()
+            };
+            let scope = Fx294WorkWindow::begin();
+            main_body_source(selected_source.as_bytes()).unwrap();
+            let one_scan = scope.finish();
+            let scope = Fx294WorkWindow::begin();
+            let actual = normalized_package(&document, &[], &options, &markers).unwrap();
+            let current_work = scope.finish();
+            let scope = Fx294WorkWindow::begin();
+            FX294_LEGACY_BODY.with(|legacy| legacy.set(true));
+            let old = normalized_package(&document, &[], &options, &markers).unwrap();
+            let old_work = scope.finish();
+            assert_eq!(
+                actual, old,
+                "complete guard metadata and physical coordinates"
+            );
+            assert_eq!(document.document, before_model);
+            assert_eq!(document.package.parts, before_parts);
+            assert!(!actual.0.is_empty());
+            assert!(!current_work.invalid && !old_work.invalid);
+            assert_eq!(old_work.body[0], current_work.body[0] + 2);
+            assert_eq!(
+                old_work.body[1],
+                current_work.body[1] + 2 * one_scan.body[1]
+            );
+            assert_eq!(
+                old_work.body[2],
+                current_work.body[2] + 2 * one_scan.body[2]
+            );
+            eprintln!("F294_R1_REAL_LEGACY current={current_work:?} legacy={old_work:?}");
+        }
+        for bad in [b"not an XML Word root".as_slice(), b"<w:document xmlns:w='urn:foreign'><w:body/></w:document>", b"<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:body><w:p></w:body></w:document>"] {
+            let mut document = Document::new();
+            document.package.set_part(&document.doc_part_name, bad.to_vec());
+            let current = normalized_package(&document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default()).unwrap_err();
+            let scope = Fx294WorkWindow::begin();
+            FX294_LEGACY_BODY.with(|legacy| legacy.set(true));
+            let old = normalized_package(&document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default()).unwrap_err();
+            let work = scope.finish();
+            assert_eq!(std::mem::discriminant(&current), std::mem::discriminant(&old));
+            assert_eq!(current.to_string(), old.to_string());
+            assert_eq!(document.package.get_part(&document.doc_part_name), Some(bad));
+            assert!(!work.invalid);
+        }
+    }
+
+    #[test]
+    fn fx294_compare_modes_keep_selected_destinations_and_prior_authorship() {
+        use super::*;
+        let prior = r#"<w:ins w:id="70" w:author="Prior" w:date="2026-10-01T12:00:00Z"><w:r><w:t>prior record</w:t></w:r></w:ins>"#;
+        let paragraphs = (0..8)
+            .map(|i| format!("<w:p><w:r><w:t>body {i} amount old</w:t></w:r></w:p>"))
+            .collect::<String>();
+        let inputs = |bindings: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}"{bindings}><w:body><w:p>{prior}</w:p>{paragraphs}</w:body></w:document>"#
+            );
+            let mut source = Document::new();
+            source
+                .package
+                .set_part(&source.doc_part_name, xml.into_bytes());
+            let mut source = Document::from_package(source.package).unwrap();
+            let bytes = source.to_bytes().unwrap();
+            let mut edited = Document::from_bytes(&bytes).unwrap();
+            for i in (0..8).step_by(2) {
+                edited
+                    .paragraph_mut(i + 1)
+                    .unwrap()
+                    .set_text(&format!("body {i} amount new"))
+                    .unwrap();
+            }
+            (bytes, edited)
+        };
+        let held_source = |document: &Document| {
+            // The actual comparison preparation owns the relevant source.
+            // This is a functional premise, not a work-count or cold benchmark.
+            let prepared = comparison_input(document).unwrap();
+            let xml = prepared.package.get_part(&prepared.doc_part_name).unwrap();
+            let (range, bindings) = main_body_source(xml).unwrap();
+            let body = std::str::from_utf8(&xml[range]).unwrap();
+            let spans = story_content_spans(body, &bindings).unwrap();
+            let held = HeldRevisions::of(body, &spans, &bindings, true).unwrap();
+            assert!(held.holds(Some(0)), "actual pre-existing revision owner");
+            held
+        };
+        // Preserve the failed imported-history premise as a real refusal:
+        // editing the minimal-root source changes the revision's effective
+        // context when the ordinary writer emits its standard root bindings.
+        let (minimal_bytes, minimal_edited) = inputs("");
+        let mut minimal_source = Document::from_bytes(&minimal_bytes).unwrap();
+        let minimal_before = held_source(&minimal_source);
+        let minimal_after = held_source(&minimal_edited);
+        eprintln!(
+            "F294_PRIOR_CONTEXT minimal original={:?} edited={:?}",
+            minimal_before.source_metadata[0], minimal_after.source_metadata[0]
+        );
+        assert!(!minimal_before.same_owner_source(0, &minimal_after, 0));
+        let before_model = minimal_source.document.clone();
+        let before_parts = minimal_source.package.parts.clone();
+        let held = minimal_source.standalone_story_item_snapshots().unwrap();
+        let held_text = held[1].text().unwrap().to_owned();
+        let error = minimal_source
+            .compare(&minimal_edited, "Current", "2026-11-11T12:00:00Z")
+            .unwrap_err();
+        assert!(
+            matches!(&error, Error::Other(message) if message ==
+            "comparison cannot change body/paragraph[0], which holds an existing tracked revision: the edited document changes it"),
+            "{error}"
+        );
+        assert_eq!(minimal_source.document, before_model);
+        assert_eq!(minimal_source.package.parts, before_parts);
+        assert_eq!(held[1].text(), Some(held_text.as_str()));
+
+        // Match the existing ordinary CT_Document writer's real root scope.
+        // The old revision and every output/count/destination assertion remain.
+        let writer_bindings = concat!(
+            r#" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#,
+            r#" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006""#,
+            r#" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing""#,
+        );
+        let (source_bytes, edited) = inputs(writer_bindings);
+        let source = Document::from_bytes(&source_bytes).unwrap();
+        let mut run_output = None;
+        for mode in [
+            None,
+            Some(ComparisonGranularity::Run),
+            Some(ComparisonGranularity::Word),
+        ] {
+            let mut original = Document::from_bytes(&source_bytes).unwrap();
+            let original_held = held_source(&original);
+            let edited_held = held_source(&edited);
+            eprintln!(
+                "F294_PRIOR_CONTEXT writer original={:?} edited={:?}",
+                original_held.source_metadata[0], edited_held.source_metadata[0]
+            );
+            assert!(original_held.same_owner_source(0, &edited_held, 0));
+            let snapshots = original.standalone_story_item_snapshots().unwrap();
+            let first_text = snapshots[1].text().unwrap().to_owned();
+            let options = ComparisonOptions {
+                granularity: mode.unwrap_or_default(),
+                ..Default::default()
+            };
+            let diagnostics = if mode.is_none() {
+                original.compare(&edited, "Current", "2026-11-11T12:00:00Z")
+            } else {
+                original.compare_with_options(&edited, "Current", "2026-11-11T12:00:00Z", &options)
+            }
+            .unwrap();
+            assert!(diagnostics.is_empty());
+            let revisions = original.story_revisions().unwrap();
+            let new_ids = revisions
+                .iter()
+                .filter(|r| r.author() == "Current")
+                .map(|r| r.id())
+                .collect::<HashSet<_>>();
+            assert_eq!(new_ids.len(), 8);
+            let old = revisions
+                .iter()
+                .filter(|r| r.author() == "Prior")
+                .collect::<Vec<_>>();
+            assert_eq!(old.len(), 1);
+            assert_eq!(
+                (old[0].id(), old[0].timestamp(), old[0].text()),
+                (70, Some("2026-10-01T12:00:00Z"), "prior record")
+            );
+            assert_eq!(snapshots[1].text(), Some(first_text.as_str()));
+            let tracked = original.to_bytes().unwrap();
+            assert!(
+                std::str::from_utf8(original.package.get_part(&original.doc_part_name).unwrap())
+                    .unwrap()
+                    .contains(prior)
+            );
+            if mode != Some(ComparisonGranularity::Word) {
+                if let Some(expected) = &run_output {
+                    assert_eq!(&tracked, expected);
+                } else {
+                    run_output = Some(tracked.clone());
+                }
+            }
+            for accept in [false, true] {
+                let mut resolved = Document::from_bytes(&tracked).unwrap();
+                let count = if accept {
+                    resolved.accept_revision_ids(&new_ids)
+                } else {
+                    resolved.reject_revision_ids(&new_ids)
+                }
+                .unwrap();
+                assert_eq!(count, 8);
+                let remaining = resolved.story_revisions().unwrap();
+                assert_eq!(remaining.len(), 1);
+                assert_eq!(
+                    (
+                        remaining[0].id(),
+                        remaining[0].author(),
+                        remaining[0].text()
+                    ),
+                    (70, "Prior", "prior record")
+                );
+                let saved = resolved.to_bytes().unwrap();
+                let reopened = Document::from_bytes(&saved).unwrap();
+                // Match compare_with_options' actual operand preparation, not
+                // the dirty edited model's still-unpublished package bytes.
+                let wanted_input = if accept { &edited } else { &source };
+                let wanted = comparison_input(wanted_input).unwrap();
+                for i in 0..8 {
+                    let word = if accept && i % 2 == 0 { "new" } else { "old" };
+                    let paragraph = wanted.paragraph(i + 1).unwrap();
+                    assert_eq!(paragraph.text(), format!("body {i} amount {word}"));
+                    eprintln!(
+                        "F294_DESTINATION_PREPARED accept={accept} paragraph={i} wanted={:?} reopened={:?}",
+                        paragraph.text(),
+                        reopened.paragraph(i + 1).unwrap().text()
+                    );
+                }
+                assert_eq!(
+                    normalized_package(&reopened, &[], &options, &TextBoxMarkers::default())
+                        .unwrap(),
+                    normalized_package(&wanted, &[], &options, &TextBoxMarkers::default()).unwrap()
+                );
+                for i in 0..8 {
+                    let word = if accept && i % 2 == 0 { "new" } else { "old" };
+                    assert_eq!(
+                        reopened.paragraph(i + 1).unwrap().text(),
+                        format!("body {i} amount {word}")
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn drawing_context_identity_keeps_values_and_duplicate_prefix_order() {
         let mut anchor = rdocx_oxml::drawing::CT_Anchor::background("rId1", 1, 1);

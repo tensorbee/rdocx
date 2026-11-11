@@ -2980,6 +2980,16 @@ clone occurs on the qualified path.
 
 ## Shared Word document operations
 
+Comparison normalization keeps its first successful body range and borrows that
+same immutable UTF8 slice for the typed story reader and source guard. Physical
+coordinates, namespace bindings, masking and all other source checks remain.
+Alignment removes only a forced common prefix. Exact unique complete String
+inputs use borrowed sorted views, reverse-rank Fenwick suffix lengths and the
+earliest feasible edited match to preserve the established delete-first tie.
+Duplicate or declined optional metadata uses the original residual dynamic
+program. The positional gap emitter and separate kind-pairing policy remain.
+No signature, Field/source authority, retained cache or public error changes.
+
 Ordinary typed-body literal replacement performs the existing paragraph model
 admission before optional work. A qualified paragraph has no controls,
 revisions, raw wrappers or hyperlinks, and each direct run has zero or one Text
