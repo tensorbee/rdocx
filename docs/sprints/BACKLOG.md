@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 334 | 300 | 15 | 15 |
-| **Total** | **665** | **582** | **15** | **64** |
+| X, Cross-cutting | 334 | 301 | 14 | 15 |
+| **Total** | **665** | **583** | **14** | **64** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -874,7 +874,7 @@ HLD14 contract before adopting contributor changes.
 | F-X292 | Move complete comment-thread anchors with their root | S96.1 | L | in-progress |
 | F-X293 | Align grid-span and cell-merge empty-cell handling | S96.1 | M | in-progress |
 | F-X294 | Repair default and sparse comparison throughput regression | S96.1 | L | in-progress |
-| F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | S96.1 | M | in-progress |
+| F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | S96.1 | M | done |
 | F-X296 | Linearize cell paragraph location and keyed package lookups | S96.1 | M | in-progress |
 | F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | S96.1 | L | pending |
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | S96.1 | XL | pending |
@@ -894,7 +894,9 @@ HLD14 contract before adopting contributor changes.
 
 F-X309 owns Issue447 UTF-8 BOM story-part failure. Its approved, reviewed implementation is integrated locally at8ff003d8f68203f7272dd8ecdaa60ea50679c801 with actual scoped Native, installed Python and CLI evidence. It remains in-progress under codex with final composition, schema, package, binding, WASM, hash and sprint gates pending. Original numerical/memory/native obligations and the14static-review dispositions remain unchanged. No Done or issue closure follows from this checkpoint.
 
-F-X295 through F-X308 register the 2026-11-09 static performance review at the user's request. They are pending, unclaimed and undesigned, and each depends on F-X284, whose authenticated ranking decides their order, merges, splits or archival before any claim. They change no F-X285, F-X286, F-X291 or F-X294 obligation and create no timing, memory or completion credit. Story definitions are in `docs/hld/14-development-backlog.md`, S96.1 static performance review registration.
+F-X295 through F-X308 register the 2026-11-09 static performance review at the user's request. At registration they were pending, unclaimed and undesigned. All14 designs are now approved, and the live rows record current delivery status. Each retains its F-X284 dependency. The user retained all26 stories in S96.1, superseding recommended scheduling deferrals. They change no F-X285, F-X286, F-X291 or F-X294 obligation and create no timing, memory or completion credit. Story definitions are in `docs/hld/14-development-backlog.md`, S96.1 static performance review registration.
+
+F-X295 is done only at its approved genuine LOCAL provider implementation checkpoint, integrated at `fb62fc2fbef085958196976a4f07c579eea81fda`. Its31 selected runtime cases, seven policies, scoped type/lint and independent source review apply. Collection500+2 and source8 custody retain their separate scopes. The plan stays approved with complete catalogue functionality, all original numerical, memory, Native and risk riders pending. AS_BUILT and SPRINT_TRACKER wait for final acceptance. Its integrated source is an ancestor of the canonical Base used to claim its consumers. No final delivery or issue closure follows.
 
 Issue430 remains part of the existing F-X272 completion contract. Its complete
 footnote topology, ignored-story consistency, lifecycle and paragraph alignment

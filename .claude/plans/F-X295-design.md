@@ -5,7 +5,7 @@
 **Size**: M
 **Depends on**: F-X284
 
-Root approved this design after the independent closure reviews and semantic validation recorded below. The approval-stage snapshot recorded delivery as pending and unclaimed. F295 is now claimed by codex and in progress. Its actual local observations and remaining checkpoint requirements are recorded below. Final delivery remains pending. The frozen proposal input is retained as nonauthoritative evidence under `.claude/scratch/S96.1-design-inputs/static-design-batch-a-1`. Q-S961-03 keeps all26 stories in S96.1, Q04 keeps the original four TOC subjects and proof recovery, and Q05 requires F286 repair before close. No deferral or carry is selected.
+Root approved this design after the independent closure reviews and semantic validation recorded below. The approval-stage snapshot recorded delivery as pending and unclaimed. F295 now has an integrated, locally complete provider checkpoint. Its actual local observations and remaining checkpoint requirements are recorded below. Final delivery remains pending. The frozen proposal input is retained as nonauthoritative evidence under `.claude/scratch/S96.1-design-inputs/static-design-batch-a-1`. Q-S961-03 keeps all26 stories in S96.1, Q04 keeps the original four TOC subjects and proof recovery, and Q05 requires F286 repair before close. No deferral or carry is selected.
 
 F284's actual report is ranking/confidence evidence. Its old later-sprint scheduling recommendations are superseded by Q03, but its source refutations remain. Static loops and clone sites are not measured allocation counts, speedups or universal complexity proofs. Focused count/function diagnostics require a separate reviewed lease. Deciding timings and RSS run after composition, once under the original protocols. No product, native, compiler or oracle execution occurred during drafting.
 
@@ -45,7 +45,7 @@ CI's existing Test/Python routes build ordinary release artifacts, authenticate 
 
 ## Dependency readiness
 
-F284 completed via f04357ff plus0bbe2c95. F295 is claimed and in progress. Its LOCAL provider checkpoint requires applicable scoped evidence, clean independent review and integrated source ancestry. Proposed budget contracts may inform dependent drafts, but no provider completion follows. The selected additional cap and coverage rows below close the design definitions. Actual provider qualification remains pending. Preserve all existing dependency edges.
+F284 completed via f04357ff plus0bbe2c95. F295 has passed its approved LOCAL provider checkpoint with applicable scoped evidence, clean independent review and integrated source ancestry. Approval of proposed budget contracts alone supplies no provider completion. The selected additional cap and coverage rows below close the design definitions. Final provider qualification remains pending. Preserve all existing dependency edges.
 
 ## Source-qualified coverage and proposed local frontier
 
@@ -424,8 +424,7 @@ affected source reviews. Historical source maps remain distinct. Strict6 subsequ
 final guards true. The actual independent complete source/count review and
 its affected clean passes apply to that source. The scoped verification
 receipt records the cheap metadata checks at their actual input state.
-Provider integration ancestry remains pending. The final sprint checklist
-item stays unticked.
+The local provider source is integrated at `fb62fc2fbef085958196976a4f07c579eea81fda`, byte-identical to the reviewed worker. It is an ancestor of the canonical Base used for subsequent consumers. The final sprint checklist item stays unticked.
 
 Prepare-mode source and handoff commits require the actual scoped receipt,
 applicable clean review and validating handoff. Root alone may record the approved provider-prefix
