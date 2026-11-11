@@ -4467,6 +4467,56 @@ Word-saved packages. Their execution and custody stay explicit in delivery
 records, with no inferred native result from a self round-trip.
 
 
+### Ordinary Word literal work
+
+The debug-only literal observer has one fixed thread-local ledger with 42 named
+work counters and eight metadata slots. Nested begin refuses without resetting
+an active window. End deactivates, and overflow or unfinished work invalidates
+the observation. Counters distinguish actual admission, walk, map, projection,
+paragraph/run clones, splice bytes, searches and cursor visits. Metadata slots
+0 and 6 record maximum stream and splice requests. Slots 1 to 5 record actual
+retained stream, run/path vector, character-map and legacy-text capacities,
+including the existing per-walk sum of path capacities. Slot 7 is the decline
+bitmask. These are declared logical units, not allocator overhead or peak RSS.
+Native staging and package publication remain separate work.
+
+The separate debug `literal_rejected_stream_allocations` getter returns ended
+rejected-allocation count, cumulative actual request bytes, cumulative actual
+returned capacity bytes and the shared invalid flag. It returns None while
+active or before an ended observation. Reads are passive, successful begin
+resets, nested begin preserves and checked overflow invalidates. No existing
+42-counter or eight-metadata slot changes meaning. The real L+1 test request
+observes a successful oversized allocation before dropping it and replaying the
+old path. Retained capacity and projection-copy bytes stay zero. RAII restores
+the fault on success and unwind. Cold, reset, nested, passive, unfinished and
+labelled counter-overflow controls distinguish lifecycle from measured work.
+Native aggregate controls read the same ended snapshot. Cumulative transient
+bytes are not peak memory or RSS.
+
+The five `f295_f302` controls establish semantic equality before the original
+zero-map assertion. The miss, forward, extra-map prefix and public Native
+25/100/250/1000-paragraph cases require genuine old work RED, then fixed GREEN.
+The fallback case preserves the historical two-Text-item same-run result,
+wrapper crossing/overlap behavior, raw run properties, count-zero mirrored
+writes, normal notes, headers and scoped blocks. Native fixtures use an actual
+public save/reopen before observation, retaining complete model and main/nonmain
+member assertions rather than masking constructor serialization differences.
+
+Fixed-source sensitivity consumes a real additional character map, rejects it
+through the same work assertion, then restores the zero-map branch. A separate
+actual reserve call on a fresh byte Vec receives the cfg(test)-only usizeMAX
+request and records its real TryReserveError. The control restores injection,
+compares the complete legacy result and distinguishes this capacity refusal
+from unobserved allocator exhaustion. Exact/one-over capacity checks and
+arithmetic proofs supply no fabricated allocation observation. Different
+controls retain admitted constructor deep-Field unchanged no-hit fallback and
+recognized typed-control depth admission refusal, actual collapsed-publication
+refusal, explicit legacy/regex routing, ordered counts, invalid text, mismatch
+atomicity and complete reopen models. Installed Python/CLI controls remain
+required before the scoped gate. These local work units do not replace the
+original numerical, public, memory, native, SDK, schema, archive, typing, WASM,
+hash or pixel qualification.
+
 ### Checked Word scoped literal replacement
 
 `scoped_text_replacement_preserves_unselected_content` proves the duplicate-clause

@@ -18997,3 +18997,51 @@ def test_fx303_open_reopen_keeps_opaque_source_and_payload():
     reopened = rdocx.Document.from_bytes(after)
     assert reopened.paragraphs[0].text == held.text == 'F303 public Word'
     assert stream.getvalue() == before
+
+def test_f302_direct_literal_forward_space_unicode_and_current_consumers(tmp_path):
+    from pathlib import Path
+    from xml.etree import ElementTree as ET
+    import rdocx
+
+    source_path = os.environ.get("RDOCX_FX302_INPUT")
+    if source_path:
+        source = Path(source_path).read_bytes()
+    else:
+        document = _replace_document_body(
+            rdocx.Document(),
+            "<w:p><w:r><w:t> Xq Xz</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>é:é</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>A</w:t></w:r></w:p>",
+        )
+        source = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(source)) as archive:
+        original = {name: archive.read(name) for name in archive.namelist()}
+    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    xml_space = "{http://www.w3.org/XML/1998/namespace}space"
+    root = ET.fromstring(original["word/document.xml"])
+    assert root.find(f"{word}body/{word}p/{word}r/{word}t").get(xml_space) is None
+    document = rdocx.Document.from_bytes(source)
+    assert [paragraph.text for paragraph in document.paragraphs] == [" Xq Xz", "é:é", "A"]
+    held = document.paragraphs[0]
+    assert document.try_replace_text("ABSENT", "ignored", expect=0) == 0
+    assert held.text == " Xq Xz"
+    counts = document.replace_all([(" X", "", 2), ("é", "太", 2), ("A", "AA", 1), ("AA", "B", 1)])
+    assert counts == (2, 2, 1, 1)
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    assert [paragraph.text for paragraph in document.paragraphs] == ["qz", "太:太", "B"]
+    saved = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(saved)) as archive:
+        actual = {name: archive.read(name) for name in archive.namelist()}
+    assert actual.keys() == original.keys()
+    for name in original:
+        if name != "word/document.xml":
+            assert actual[name] == original[name]
+    root = ET.fromstring(actual["word/document.xml"])
+    assert root.find(f"{word}body/{word}p/{word}r/{word}t").get(xml_space) is None
+    reopened = rdocx.Document.from_bytes(saved)
+    assert [paragraph.text for paragraph in reopened.paragraphs] == ["qz", "太:太", "B"]
+    output_dir = os.environ.get("RDOCX_FX302_OUTPUT_DIR")
+    output = Path(output_dir) / "python.docx" if output_dir else tmp_path / "python.docx"
+    with output.open("xb") as stream:
+        stream.write(saved)

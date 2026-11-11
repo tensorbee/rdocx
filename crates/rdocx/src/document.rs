@@ -77951,6 +77951,156 @@ mod tests {
         assert_eq!(paras[1].text(), "After");
     }
 
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_f302_body_replacement_counts_real_paragraph_work() {
+        use rdocx_oxml::placeholder::{
+            begin_literal_work_observation, end_literal_work_observation,
+            literal_rejected_stream_allocations,
+        };
+        let mut observations = Vec::new();
+        for unrelated in [25usize, 100, 250, 1000] {
+            let mut document = Document::new();
+            document.add_paragraph("A");
+            for _ in 0..unrelated {
+                document.add_paragraph("still");
+            }
+            // Both source versions use this exact setup history before observation.
+            document.flush_to_package().unwrap();
+            // Compare parsed public inputs across the later full-model reopen.
+            let initial_bytes = document.to_bytes().unwrap();
+            let mut document = Document::from_bytes(&initial_bytes).unwrap();
+            let before_parts = document.package.parts.clone();
+            let mut expected = document.document.value.clone();
+            let mut reference_count = 0;
+            visit_body_paragraphs_mut(&mut expected.body.content, &mut |paragraph| {
+                reference_count +=
+                    rdocx_oxml::placeholder::replace_in_paragraph(paragraph, "A", "B");
+            });
+            assert_eq!(reference_count, 1);
+            assert!(begin_literal_work_observation());
+            let count = document.try_replace_text("A", "B").unwrap();
+            let (work, metadata, invalid) = end_literal_work_observation().unwrap();
+            let (rejected, rejected_invalid) = literal_rejected_stream_allocations().unwrap();
+            assert_eq!(rejected, [0; 3]);
+            assert!(!rejected_invalid);
+            assert_eq!(count, 1);
+            assert_eq!(document.document.value, expected);
+            assert_eq!(document.paragraphs().len(), unrelated + 1);
+            assert_eq!(document.paragraph(0).unwrap().text(), "B");
+            for (part, bytes) in &before_parts {
+                if part != &document.doc_part_name {
+                    assert_eq!(document.package.parts.get(part), Some(bytes));
+                }
+            }
+            assert_eq!(document.package.parts.len(), before_parts.len());
+            assert_eq!(
+                document.package.get_part(&document.doc_part_name).unwrap(),
+                expected.to_xml().unwrap()
+            );
+            assert!(!invalid);
+            eprintln!(
+                "F302_NATIVE_CASE_SEMANTICS unrelated={unrelated} phase=single work={work:?} metadata={metadata:?}"
+            );
+            observations.push((unrelated + 1, 1usize, work, metadata));
+            assert!(begin_literal_work_observation());
+            let counts = document
+                .try_replace_all_expected(&[("B", "A", Some(1)), ("A", "C", Some(1))])
+                .unwrap()
+                .unwrap();
+            let (work, metadata, invalid) = end_literal_work_observation().unwrap();
+            let (rejected, rejected_invalid) = literal_rejected_stream_allocations().unwrap();
+            assert_eq!(rejected, [0; 3]);
+            assert!(!rejected_invalid);
+            assert_eq!(counts, [1, 1]);
+            assert_eq!(document.paragraph(0).unwrap().text(), "C");
+            for paragraph in document.paragraphs().into_iter().skip(1) {
+                assert_eq!(paragraph.text(), "still");
+            }
+            assert!(!invalid);
+            let saved = document.to_bytes().unwrap();
+            let reopened = Document::from_bytes(&saved).unwrap();
+            assert_eq!(reopened.document.value, document.document.value);
+            assert_eq!(reopened.paragraphs().len(), unrelated + 1);
+            eprintln!(
+                "F302_NATIVE_CASE_SEMANTICS unrelated={unrelated} phase=cascade work={work:?} metadata={metadata:?}"
+            );
+            observations.push((unrelated + 1, 2, work, metadata));
+        }
+        eprintln!(
+            "F302_SEMANTIC_READY native observations={}",
+            observations.len()
+        );
+        for (paragraphs, pairs, work, metadata) in observations {
+            assert_eq!(work[9], 0, "F302 intended zero-map work predicate");
+            assert_eq!(
+                work[0..6],
+                [
+                    (paragraphs * pairs) as u64,
+                    (paragraphs * pairs) as u64,
+                    0,
+                    (paragraphs * pairs) as u64,
+                    (paragraphs * pairs) as u64,
+                    0
+                ]
+            );
+            assert_eq!(work[12], (paragraphs * pairs) as u64);
+            assert_eq!(work[13], (paragraphs * pairs) as u64);
+            assert_eq!(
+                work[15..19],
+                [pairs as u64, pairs as u64, pairs as u64, pairs as u64]
+            );
+            assert_eq!(work[20], 0);
+            assert_eq!(work[21..23], [pairs as u64, pairs as u64]);
+            assert_eq!(work[30], pairs as u64);
+            assert_eq!(work[35], pairs as u64);
+            assert_eq!(metadata[7], 0);
+        }
+    }
+
+    #[test]
+    fn f302_ordinary_ordered_mismatch_invalid_and_reopen_are_atomic() {
+        let mut seed = Document::new();
+        seed.add_paragraph("A");
+        seed.set_header("kept header");
+        let source = seed.to_bytes().unwrap();
+        let mut document = Document::from_bytes(&source).unwrap();
+        let before_model = document.document.value.clone();
+        let before_parts = document.package.parts.clone();
+        let error = document
+            .try_replace_text("ABSENT", "\0")
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("replacement text"));
+        assert_eq!(document.document.value, before_model);
+        assert_eq!(document.package.parts, before_parts);
+        let mismatch = document
+            .try_replace_all_expected(&[("A", "AA", Some(1)), ("AA", "B", Some(2))])
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(mismatch.index, 1);
+        assert_eq!((mismatch.expected, mismatch.found), (2, 1));
+        assert_eq!(document.document.value, before_model);
+        assert_eq!(document.package.parts, before_parts);
+        assert_eq!(document.try_replace_text("ABSENT", "X").unwrap(), 0);
+        assert_eq!(document.document.value, before_model);
+        assert_eq!(document.package.parts, before_parts);
+        assert_eq!(
+            document
+                .try_replace_all_expected(&[("A", "AA", Some(1)), ("AA", "B", Some(1))])
+                .unwrap()
+                .unwrap(),
+            [1, 1]
+        );
+        assert_eq!(document.paragraph(0).unwrap().text(), "B");
+        assert_eq!(document.header_text().as_deref(), Some("kept header"));
+        let bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(reopened.document.value, document.document.value);
+        assert_eq!(reopened.paragraph(0).unwrap().text(), "B");
+        assert_eq!(reopened.header_text().as_deref(), Some("kept header"));
+    }
+
     #[test]
     fn replace_text_in_body() {
         let mut doc = Document::new();

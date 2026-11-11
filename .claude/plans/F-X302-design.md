@@ -103,7 +103,7 @@ Use existing test modules and integration entrypoints. No extra test binary, bin
 
 ## Risk routing
 
-Parser/serializer, bounded edit, cached source, shared consumers and bindings rows apply. Preserve capture/source ranges, schema order and actual late refusal. Final installed Native/Python/CLI equality, strict typing and WASM build remain earned. F295 budget definitions must be reconciled before this draft is approved, without inventing a new formal dependency or numerical ceiling.
+Parser/serializer, bounded edit, cached source, shared consumers and bindings rows apply. Preserve capture/source ranges, schema order and actual late refusal. Final installed Native/Python/CLI equality, strict typing and WASM build remain earned. F295 literal budget definitions are reconciled by the selected work contract below, without a new formal dependency or numerical ceiling.
 
 ## Hash harness
 
@@ -111,12 +111,12 @@ All49 keys and7 pixel controls expected unchanged relative to the admitted integ
 
 ## Implementation checklist
 
-- [x] Root reconciled the selected source contract and answered design decisions. Actual implementation and final qualification are still pending.
-- [ ] Revalidate source pins, actual dependencies and shared file leases before claim.
-- [ ] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
-- [ ] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
-- [ ] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
-- [ ] Update exactly the HLD worklist, then obtain an actual independent microscope.
+- [x] Root reconciled the selected source contract and answered design decisions. Final qualification remains pending.
+- [x] Revalidate source pins, actual dependencies and shared file leases before claim.
+- [x] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
+- [x] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
+- [x] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
+- [x] Update exactly the HLD worklist, then obtain an actual independent microscope.
 - [ ] Integrate applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
 
 ## Contract closure
@@ -125,7 +125,7 @@ No public operation is inferred from a similar name. Every changed producer is m
 
 ## Open questions
 
-None. The exact source mechanism, debug observer and source-derived allowances below are selected. Implementation and all local and final qualification remain due.
+None. The exact source mechanism, debug observer and source-derived allowances below are selected. Local implementation and scoped qualification are recorded below. Final integrated qualification remains due.
 
 ## Source constraints on the literal fast path
 
@@ -169,9 +169,9 @@ and intermediate whitespace flag updates. A reusable original occurrence
 list needs a proof that each accepted edit consumes exactly its matched
 range and leaves the unsearched suffix intact. Cross-run removal, wrapper
 write-back and raw mirrored updates retain their existing paths until
-separately qualified. These source constraints are draft inputs. Actual
-predecessor outcomes, a bounded hit mechanism, work caps and independent
-review are pending.
+separately qualified. These paragraphs retain the original source constraints
+that preceded selection of the mechanism below. Their then-pending predecessor,
+mechanism, work and review obligations are reconciled in the local checkpoint.
 
 Root adopts the reviewed direct-literal source mechanism from
 `.claude/scratch/S96.1-design-inputs/f-x302/direct-literal-contract-closure-1`.
@@ -218,9 +218,10 @@ existing kernels. These exclusions require actual routing controls, since
 raw and notes currently call the shared ordinary helper.
 
 The reviewed mechanism closes the proposed byte editor and optional storage
-schedule. F-X295 still needs its source-bound work allowances and observable
-units. Actual predecessor observations, reservation refusal, compiled replay,
-routing and installed public evidence remain pending.
+schedule. F-X295 retains its separate whole-provider implementation and final
+qualification obligations. F-X302 predecessor observations, reservation refusal,
+compiled replay, routing and bounded installed public evidence are recorded in
+the local checkpoint below.
 
 ## Selected literal work observer and local controls
 
@@ -271,14 +272,15 @@ ordering and refusal boundaries, complete named caller routing, UTF-8 units,
 forward whitespace behavior, concrete debug visibility, local old-source
 and sensitivity controls, HLD worklist and final source/artifact obligations.
 The reservation control uses the pinned Rust RawVec grow_exact and
-layout-array capacity-overflow path. The selected control still needs its
-actual code and observed error during implementation.
+layout-array capacity-overflow path. The selected control has actual local
+code and observed error evidence in the checkpoint below.
 [Pinned Rust reservation source](https://github.com/rust-lang/rust/blob/8bab26f4f68e0e26f0bb7960be334d5b520ea452/library/alloc/src/raw_vec/mod.rs#L725)
 
 The independent literal and work-contract reviews report zero findings in
 their respective scopes. The F-X295 literal definitions are reconciled in
-both plans. F-X302 remains pending and unclaimed in delivery records.
-The remaining sprint design checkpoint precedes any new implementation wave.
+both plans. The earlier pending and unclaimed statement described the design
+checkpoint before implementation. F-X302 is now claimed and in-progress with
+Owner codex. This preparation does not mark it done or complete a provider.
 
 
 ## Rejected optional stream allocation observation
@@ -317,8 +319,9 @@ physical bound or runtime outcome is inferred before actual execution.
 
 Root adopts this precise additive debug diagnostic after actual independent
 contract review, raw SHA256 `f80a7333e84febb855cc3c49a5b05266750b370ecb05320ae7315a1864ee5805`,
-reported0defects and0smells. This closes D302-W1's observation contract, not
-its implementation or execution. Both existing arrays and all ordinary
+reported0defects and0smells. That review closed D302-W1's observation contract.
+Its subsequent local implementation and execution are recorded below. Both
+existing arrays and all ordinary
 source/resource/error/numerical contracts remain unchanged.
 
 The tracked review copy
@@ -326,3 +329,64 @@ The tracked review copy
 `0f1b0eb9642ee32ad3ae2f40327c4b96032431b37dcb4d6de2dc0638ebfb7137`. It only wraps a Rust array transport type in inline code
 for the prose gate. Raw bytes and the exact editorial mapping are retained in
 `.claude/scratch/S96.1-design-inputs/f-x302/rejected-allocation-contract-1`.
+
+## Local implementation checkpoint
+
+F-X302 is prepared for `sprint-final-acceptance`, with Status approved and
+delivery state in-progress. The immutable claim Base is
+`d4c87502c4edd9b364e60d42a0526e05129c7c3c`. The retained safety stash is
+`27f80584de1f7a06febb6bfafff8e9c5835c6c50`. A normal upstream fast-forward
+and stash apply adopted F303 at `431787607b8ae19f8477c9826c6f016f77b67f8f`
+and effective upstream `1f0a14f562b93432616abee2fd0f0c5c83199f40`, preserving
+the claim history, current plan and both HLD intents.
+
+Four actual old-kernel work controls reached their semantic preludes before
+the intended zero-map assertion failed. The legacy fallback control passed.
+The fixed local union contains13 unique Native/OXML cases from the actual
+P4 six and P5 seven observations. Those include actual CapacityOverflow,
+consumed extra-map sensitivity and restoration, typed-depth first-error refusal,
+admitted deep-Field fallback, rejected L+1 returned capacity and lifecycle/
+overflow controls. Earlier invalid wrapper, constructor-lifecycle and deep-Field
+fixture premises remain failed historical observations, not product REDs.
+
+The current ordinary DEV installed batch passed five Python and three unique
+CLI cases, plus a separate no-environment invocation of the same CLI case.
+This makes21 unique local cases, not22. Exact full ZIP-member equality holds
+across the current Native, Python and CLI outputs from the same input. That
+Native result is a current cross-consumer reference, not an independent
+old-kernel baseline. The wheel has SHA256
+`a195f365bf44edcd506910307018b42d612b07b6ebce4497d599fa0a897b2300` and native
+payload `b4969bb239c2cbef4aa9256c2eb0cbdba2b15f4175feaab14ac9713892bdfcec`.
+It supplies bounded functional evidence with debug assertions enabled, not
+optimized release, timing or memory qualification.
+
+Actual scoped Native/OXML/Python all-target/all-feature check, Native/OXML
+strict Clippy, current format check and CLI all-target/all-feature strict
+Clippy passed. The public controller completed all16 children with exit0 and
+all final guards true. Owner formatting changed only line wrapping and a
+trailing comma in the appended CLI carrier. No source behavior changed after
+the independent whole microscope and its zero-finding affected pass. Both
+actual reports are retained under `.claude/reviews/F-X302-implementation-pass-1.md`
+and `.claude/reviews/F-X302-implementation-pass-2.md`. The first report's sole
+HLD units finding is resolved by the second report.
+
+Receipts and precise reused-source applicability are in the existing progress
+record and `/private/tmp/rdocx-s961-f302-finish-1`. Actual public raw evidence is
+`/private/tmp/rdocx-s961-f302-public-preparation-2/public-1`. Metadata adoption
+changes only this plan and review copies after the executed source freeze.
+The first tracked review copy has the authorized punctuation-only mapping
+recorded in the finish packet, while its raw original remains unchanged. It does not rewrite earlier source maps or claim that all historical
+map entries remain byte-identical after metadata adoption. All prior failures,
+original counters, eight metadata units, three rejected-allocation scalars and
+final numerical thresholds remain unchanged.
+
+The final checklist item remains unticked. Final integrated workspace and
+complete installed suites, typing/stub checks, all49 hash keys and7 pixel
+controls, WASM/no-default-font builds, ordinary optimized performance and
+memory campaigns, F286 calibration/history/omission gates, Native Office/SDK/
+schema/Field/resource checks and package/archive/documentation/supply-chain
+riders remain pending under their original contracts. F295's separate whole
+provider,500-key catalogue and two audits remain pending. No final numerical
+cohort, public whole-clock protocol, failure or carry is replaced by this local
+checkpoint. No provider completion, Done status, ledger or issue closure is
+claimed.

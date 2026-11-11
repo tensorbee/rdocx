@@ -29,6 +29,205 @@ use crate::text::{
     raw_with_external_bindings, simple_field_source,
 };
 
+// Named literal work sites, not a whole-call allocation or elapsed metric.
+#[cfg(debug_assertions)]
+struct LiteralWorkObservation {
+    active: bool,
+    generation: u64,
+    counters: [u64; 42],
+    metadata: [u64; 8],
+    rejected_stream_allocations: [u64; 3],
+    pending: u64,
+    invalid: bool,
+}
+
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static LITERAL_WORK_OBSERVATION: std::cell::RefCell<LiteralWorkObservation> = const {
+        std::cell::RefCell::new(LiteralWorkObservation {
+            active: false, generation: 0, counters: [0; 42], metadata: [0; 8], rejected_stream_allocations: [0; 3], pending: 0, invalid: false,
+        })
+    };
+}
+
+/// Start one inactive literal observation. A nested start does not reset it.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn begin_literal_work_observation() -> bool {
+    LITERAL_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if state.active {
+            return false;
+        }
+        let Some(generation) = state.generation.checked_add(1) else {
+            return false;
+        };
+        *state = LiteralWorkObservation {
+            active: true,
+            generation,
+            counters: [0; 42],
+            metadata: [0; 8],
+            rejected_stream_allocations: [0; 3],
+            pending: 0,
+            invalid: false,
+        };
+        true
+    })
+}
+
+/// End before correctness inspection. Overflow or incomplete work is invalid.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn end_literal_work_observation() -> Option<([u64; 42], [u64; 8], bool)> {
+    LITERAL_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        state.active = false;
+        Some((
+            state.counters,
+            state.metadata,
+            state.invalid || state.pending != 0,
+        ))
+    })
+}
+
+/// Ended-window rejected allocations: count, requested bytes, returned bytes.
+/// This is separate from retained capacity and is not a peak or RSS measure.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn literal_rejected_stream_allocations() -> Option<([u64; 3], bool)> {
+    LITERAL_WORK_OBSERVATION.with(|state| {
+        let state = state.borrow();
+        if state.active || state.generation == 0 {
+            return None;
+        }
+        Some((
+            state.rejected_stream_allocations,
+            state.invalid || state.pending != 0,
+        ))
+    })
+}
+
+#[cfg(debug_assertions)]
+fn literal_record_rejected_allocation(request: usize, capacity: usize) {
+    LITERAL_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return;
+        }
+        let next = (|| {
+            Some([
+                state.rejected_stream_allocations[0].checked_add(1)?,
+                state.rejected_stream_allocations[1].checked_add(u64::try_from(request).ok()?)?,
+                state.rejected_stream_allocations[2].checked_add(u64::try_from(capacity).ok()?)?,
+            ])
+        })();
+        if let Some(next) = next {
+            state.rejected_stream_allocations = next;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+fn literal_work_add(slot: usize, amount: usize) {
+    LITERAL_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return;
+        }
+        if let Some(value) = u64::try_from(amount)
+            .ok()
+            .and_then(|amount| state.counters[slot].checked_add(amount))
+        {
+            state.counters[slot] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+fn literal_work_capacity(slot: usize, capacity: usize, element_bytes: usize) {
+    LITERAL_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return;
+        }
+        if let Some(value) = capacity
+            .checked_mul(element_bytes)
+            .and_then(|bytes| u64::try_from(bytes).ok())
+        {
+            state.metadata[slot] = state.metadata[slot].max(value);
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+fn literal_work_enter(slot: usize) -> Option<u64> {
+    LITERAL_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        match (
+            state.counters[slot].checked_add(1),
+            state.pending.checked_add(1),
+        ) {
+            (Some(count), Some(pending)) => {
+                state.counters[slot] = count;
+                state.pending = pending;
+            }
+            _ => state.invalid = true,
+        }
+        Some(state.generation)
+    })
+}
+
+#[cfg(debug_assertions)]
+fn literal_work_finish(generation: Option<u64>, slot: usize) {
+    LITERAL_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active || generation.is_none() {
+            return;
+        }
+        if generation != Some(state.generation) {
+            state.invalid = true;
+            return;
+        }
+        match (
+            state.counters[slot].checked_add(1),
+            state.pending.checked_sub(1),
+        ) {
+            (Some(count), Some(pending)) => {
+                state.counters[slot] = count;
+                state.pending = pending;
+            }
+            _ => state.invalid = true,
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+fn literal_work_cancel(generation: Option<u64>) {
+    LITERAL_WORK_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active || generation.is_none() {
+            return;
+        }
+        if generation == Some(state.generation) && state.pending != 0 {
+            state.pending -= 1;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+
 /// Replace all occurrences of `placeholder` with `replacement` in a paragraph.
 ///
 /// Handles placeholders split across multiple runs and reaches the runs of
@@ -38,7 +237,7 @@ use crate::text::{
 /// Preserves the formatting of the first matched run. Returns the number of
 /// replacements made.
 pub fn replace_in_paragraph(para: &mut CT_P, placeholder: &str, replacement: &str) -> usize {
-    try_replace_in_paragraph(para, placeholder, replacement).unwrap_or(0)
+    try_replace_legacy_literal(para, placeholder, replacement).unwrap_or(0)
 }
 
 /// Fallible paragraph replacement for checked document operations.
@@ -51,11 +250,48 @@ pub fn try_replace_in_paragraph(
     if placeholder.is_empty() {
         return Ok(0);
     }
+    admit_replacement_paragraph(para)?;
+    if let Some(count) = try_direct_literal(para, placeholder, replacement)? {
+        return Ok(count);
+    }
+    install_admitted_paragraph_replacement(para, |candidate| {
+        replace_legacy_literal_matches(candidate, placeholder, replacement)
+    })
+}
+
+/// The existing literal route for infallible, raw, header, note and scoped callers.
+fn try_replace_legacy_literal(
+    para: &mut CT_P,
+    placeholder: &str,
+    replacement: &str,
+) -> crate::Result<usize> {
+    if placeholder.is_empty() {
+        return Ok(0);
+    }
     install_paragraph_replacement(para, |candidate| {
-        replace_matches(candidate, &mut |text, from| {
-            let start = from + text[from..].find(placeholder)?;
-            Some((start, start + placeholder.len(), replacement.to_owned()))
-        })
+        replace_legacy_literal_matches(candidate, placeholder, replacement)
+    })
+}
+
+fn replace_legacy_literal_matches(
+    candidate: &mut CT_P,
+    placeholder: &str,
+    replacement: &str,
+) -> crate::Result<usize> {
+    #[cfg(debug_assertions)]
+    literal_work_add(34, 1);
+    replace_matches(candidate, &mut |text, from| {
+        #[cfg(debug_assertions)]
+        literal_work_add(26, 1);
+        let start = from + text[from..].find(placeholder)?;
+        let end = start + placeholder.len();
+        let replaced = replacement.to_owned();
+        #[cfg(debug_assertions)]
+        {
+            literal_work_add(24, 1);
+            literal_work_add(25, replaced.len());
+        }
+        Some((start, end, replaced))
     })
 }
 
@@ -65,12 +301,31 @@ fn install_paragraph_replacement(
     para: &mut CT_P,
     edit: impl FnOnce(&mut CT_P) -> crate::Result<usize>,
 ) -> crate::Result<usize> {
-    crate::document::admit_word_model(crate::document::WordOwner::Paragraph(para))?;
+    admit_replacement_paragraph(para)?;
+    install_admitted_paragraph_replacement(para, edit)
+}
+
+fn admit_replacement_paragraph(para: &CT_P) -> crate::Result<()> {
+    #[cfg(debug_assertions)]
+    let admission_work = literal_work_enter(0);
+    let admitted = crate::document::admit_word_model(crate::document::WordOwner::Paragraph(para));
+    #[cfg(debug_assertions)]
+    literal_work_finish(admission_work, if admitted.is_ok() { 1 } else { 2 });
+    admitted
+}
+
+fn install_admitted_paragraph_replacement(
+    para: &mut CT_P,
+    edit: impl FnOnce(&mut CT_P) -> crate::Result<usize>,
+) -> crate::Result<usize> {
+    #[cfg(debug_assertions)]
+    let clone_work = literal_work_enter(15);
     let mut candidate = para.clone();
+    #[cfg(debug_assertions)]
+    literal_work_finish(clone_work, 16);
     match edit(&mut candidate) {
         Ok(count) if count > 0 => {
-            let previous = std::mem::replace(para, candidate);
-            crate::text::discard_checked_paragraph(previous);
+            install_paragraph_candidate(para, candidate);
             Ok(count)
         }
         result => {
@@ -78,6 +333,332 @@ fn install_paragraph_replacement(
             result
         }
     }
+}
+
+fn install_paragraph_candidate(para: &mut CT_P, candidate: CT_P) {
+    let previous = std::mem::replace(para, candidate);
+    crate::text::discard_checked_paragraph(previous);
+}
+
+/// An optional proof never supplies Source authority or an operation error.
+fn literal_declined(_reason: u64) {
+    #[cfg(debug_assertions)]
+    {
+        literal_work_add(33, 1);
+        LITERAL_WORK_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.active {
+                state.metadata[7] |= _reason;
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+std::thread_local! {
+    static LITERAL_RESERVE_REQUEST: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    static LITERAL_RESERVE_FAILURE: std::cell::RefCell<Option<(usize, std::collections::TryReserveError)>> = const { std::cell::RefCell::new(None) };
+}
+
+fn literal_lengths_fit(bytes: usize, scalars: usize) -> bool {
+    bytes <= isize::MAX as usize
+        && scalars
+            .checked_mul(std::mem::size_of::<CharMapping>())
+            .is_some_and(|bytes| bytes <= isize::MAX as usize)
+}
+
+fn literal_next_lengths(
+    bytes: usize,
+    scalars: usize,
+    needle_bytes: usize,
+    needle_scalars: usize,
+    replacement_bytes: usize,
+    replacement_scalars: usize,
+) -> Option<(usize, usize)> {
+    let bytes = bytes
+        .checked_sub(needle_bytes)?
+        .checked_add(replacement_bytes)?;
+    let scalars = scalars
+        .checked_sub(needle_scalars)?
+        .checked_add(replacement_scalars)?;
+    literal_lengths_fit(bytes, scalars).then_some((bytes, scalars))
+}
+
+fn literal_stream_capacity_fits(length: usize, capacity: usize) -> bool {
+    capacity <= length
+}
+
+/// Constant-size cursor. Each pass resolves the original suffix in order.
+#[derive(Default)]
+struct LiteralCursor {
+    run: usize,
+    run_start: usize,
+    original_end: usize,
+    replacement_end: usize,
+    current_length: usize,
+}
+
+impl LiteralCursor {
+    fn range(
+        &mut self,
+        paragraph: &CT_P,
+        runs: &[TextRun],
+        start: usize,
+        end: usize,
+        replacement_length: usize,
+    ) -> Option<(usize, std::ops::Range<usize>)> {
+        loop {
+            let run = text_run(paragraph, &[], runs.get(self.run)?)?;
+            let length = match run.content.as_slice() {
+                [] => 0,
+                [RunContent::Text(text)] => text.text.len(),
+                _ => return None,
+            };
+            let run_end = self.run_start.checked_add(length)?;
+            if run_end <= start {
+                self.run += 1;
+                self.run_start = run_end;
+                self.original_end = 0;
+                self.replacement_end = 0;
+                self.current_length = 0;
+                #[cfg(debug_assertions)]
+                literal_work_add(31, 1);
+                continue;
+            }
+            if start < self.run_start || end > run_end {
+                return None;
+            }
+            let local_start = start - self.run_start;
+            let local_end = end - self.run_start;
+            let [RunContent::Text(text)] = run.content.as_slice() else {
+                return None;
+            };
+            text.text.get(local_start..local_end)?;
+            if self.original_end == 0 {
+                self.current_length = length;
+            }
+            let current_start = self
+                .replacement_end
+                .checked_add(local_start.checked_sub(self.original_end)?)?;
+            let current_end = current_start.checked_add(end.checked_sub(start)?)?;
+            if current_end > self.current_length {
+                return None;
+            }
+            self.current_length = self
+                .current_length
+                .checked_sub(end - start)?
+                .checked_add(replacement_length)?;
+            if self.current_length > isize::MAX as usize {
+                return None;
+            }
+            self.original_end = local_end;
+            self.replacement_end = current_start.checked_add(replacement_length)?;
+            return Some((self.run, current_start..current_end));
+        }
+    }
+}
+
+/// Runs only after the same real admission. None releases optional state and
+/// declines to the complete old kernel before any candidate mutation.
+fn try_direct_literal(
+    paragraph: &mut CT_P,
+    needle: &str,
+    replacement: &str,
+) -> crate::Result<Option<usize>> {
+    if !paragraph.content_controls.is_empty()
+        || !paragraph.revisions.is_empty()
+        || !paragraph.extra_xml.is_empty()
+        || !paragraph.hyperlinks.is_empty()
+    {
+        literal_declined(1);
+        return Ok(None);
+    }
+    for run in &paragraph.runs {
+        #[cfg(debug_assertions)]
+        literal_work_add(32, 1);
+        if !matches!(run.content.as_slice(), [] | [RunContent::Text(_)]) {
+            literal_declined(1);
+            return Ok(None);
+        }
+    }
+    let walk = text_runs_in(paragraph, None, None)?;
+    if !walk.wrappers.is_empty() {
+        literal_declined(2);
+        return Ok(None);
+    }
+    #[cfg(debug_assertions)]
+    let projection_work = literal_work_enter(12);
+    let mut decline_reason = 4;
+    let stream = (|| -> Option<String> {
+        let mut length = 0usize;
+        for (index, path) in walk.runs.iter().enumerate() {
+            #[cfg(debug_assertions)]
+            literal_work_add(37, 1);
+            if path.wrapper.is_some()
+                || path.path.segments() != [AcceptedRunPathSegment::Run(index)]
+            {
+                return None;
+            }
+            let run = text_run(paragraph, &walk.wrappers, path)?;
+            if let [RunContent::Text(text)] = run.content.as_slice() {
+                length = length.checked_add(text.text.len())?;
+            }
+        }
+        if length > isize::MAX as usize {
+            return None;
+        }
+        let request = length;
+        #[cfg(test)]
+        let request = LITERAL_RESERVE_REQUEST.replace(None).unwrap_or(request);
+        #[cfg(debug_assertions)]
+        literal_work_capacity(0, request, 1);
+        let mut bytes = Vec::new();
+        if let Err(_error) = bytes.try_reserve_exact(request) {
+            #[cfg(test)]
+            LITERAL_RESERVE_FAILURE.with(|failure| *failure.borrow_mut() = Some((request, _error)));
+            decline_reason = 8;
+            return None;
+        }
+        if !literal_stream_capacity_fits(length, bytes.capacity()) {
+            #[cfg(debug_assertions)]
+            literal_record_rejected_allocation(request, bytes.capacity());
+            decline_reason = 16;
+            return None;
+        }
+        #[cfg(debug_assertions)]
+        literal_work_capacity(1, bytes.capacity(), 1);
+        for path in &walk.runs {
+            #[cfg(debug_assertions)]
+            literal_work_add(38, 1);
+            let run = text_run(paragraph, &walk.wrappers, path)?;
+            if let [RunContent::Text(text)] = run.content.as_slice() {
+                bytes.extend_from_slice(text.text.as_bytes());
+                #[cfg(debug_assertions)]
+                literal_work_add(14, text.text.len());
+            }
+        }
+        String::from_utf8(bytes).ok()
+    })();
+    #[cfg(debug_assertions)]
+    {
+        if stream.is_some() {
+            literal_work_finish(projection_work, 13);
+        } else {
+            literal_work_cancel(projection_work);
+        }
+    }
+    let Some(stream) = stream else {
+        literal_declined(decline_reason);
+        return Ok(None);
+    };
+    let count_scalars = |text: &str, _slot: usize| {
+        let mut count = 0;
+        for _ in text.chars() {
+            count += 1;
+            #[cfg(debug_assertions)]
+            literal_work_add(_slot, 1);
+        }
+        count
+    };
+    let mut cursor = LiteralCursor::default();
+    let mut from = 0;
+    let mut hits = 0usize;
+    let mut lengths = (stream.len(), 0usize);
+    let mut needle_scalars = 0;
+    let mut replacement_scalars = 0;
+    loop {
+        #[cfg(debug_assertions)]
+        literal_work_add(27, 1);
+        let Some(relative) = stream[from..].find(needle) else {
+            break;
+        };
+        let start = from + relative;
+        let end = start + needle.len();
+        if hits == 0 {
+            lengths.1 = count_scalars(&stream, 39);
+            needle_scalars = count_scalars(needle, 40);
+            replacement_scalars = count_scalars(replacement, 41);
+            if !literal_lengths_fit(lengths.0, lengths.1) {
+                literal_declined(128);
+                return Ok(None);
+            }
+        }
+        #[cfg(debug_assertions)]
+        literal_work_add(29, 1);
+        let Some((run_index, _)) =
+            cursor.range(paragraph, &walk.runs, start, end, replacement.len())
+        else {
+            literal_declined(32);
+            return Ok(None);
+        };
+        #[cfg(debug_assertions)]
+        literal_work_add(32, 1);
+        let run = &paragraph.runs[run_index];
+        if run.properties.is_some()
+            || !run.extra_xml.is_empty()
+            || !run.extra_xml_positions.is_empty()
+            || !run.alt_drawings.is_empty()
+        {
+            literal_declined(64);
+            return Ok(None);
+        }
+        let Some(next) = literal_next_lengths(
+            lengths.0,
+            lengths.1,
+            needle.len(),
+            needle_scalars,
+            replacement.len(),
+            replacement_scalars,
+        ) else {
+            literal_declined(128);
+            return Ok(None);
+        };
+        lengths = next;
+        hits += 1;
+        from = end;
+    }
+    if hits == 0 {
+        return Ok(Some(0));
+    }
+    #[cfg(debug_assertions)]
+    let clone_work = literal_work_enter(15);
+    let mut candidate = paragraph.clone();
+    #[cfg(debug_assertions)]
+    literal_work_finish(clone_work, 16);
+    let mut cursor = LiteralCursor::default();
+    let mut from = 0;
+    let replay = (|| -> crate::Result<()> {
+        loop {
+            #[cfg(debug_assertions)]
+            literal_work_add(28, 1);
+            let Some(relative) = stream[from..].find(needle) else {
+                break;
+            };
+            let start = from + relative;
+            let end = start + needle.len();
+            let (run, range) = cursor
+                .range(paragraph, &walk.runs, start, end, replacement.len())
+                .expect("same immutable literal ranges passed preflight");
+            edit_run(&mut candidate, &mut [], &walk.runs[run], None, |run| {
+                let [RunContent::Text(text)] = run.content.as_mut_slice() else {
+                    unreachable!("preflight admitted exactly one Text item");
+                };
+                replace_text_bytes(text, range, replacement);
+            })?;
+            #[cfg(debug_assertions)]
+            literal_work_add(30, 1);
+            from = end;
+        }
+        remove_paragraph_emptied_runs(&mut candidate, std::iter::empty(), None, None, None, None)
+    })();
+    drop(stream);
+    drop(walk);
+    if let Err(error) = replay {
+        crate::text::discard_checked_paragraph(candidate);
+        return Err(error);
+    }
+    install_paragraph_candidate(paragraph, candidate);
+    Ok(Some(hits))
 }
 
 /// Apply prepared edits to original replaceable stretches atomically.
@@ -1175,7 +1756,13 @@ fn try_replace_in_paragraph_with_literal(
     if placeholder.is_empty() {
         return Ok(0);
     }
-    crate::document::admit_word_model(crate::document::WordOwner::Paragraph(paragraph))?;
+    #[cfg(debug_assertions)]
+    let admission_work = literal_work_enter(0);
+    let admitted =
+        crate::document::admit_word_model(crate::document::WordOwner::Paragraph(paragraph));
+    #[cfg(debug_assertions)]
+    literal_work_finish(admission_work, if admitted.is_ok() { 1 } else { 2 });
+    admitted?;
     let walk = text_runs_in(paragraph, extra_maps.as_deref(), Some(work))?;
     let (text, map) = build_char_map(paragraph, &walk.wrappers, &walk.runs);
     let mut from = 0;
@@ -1192,7 +1779,11 @@ fn try_replace_in_paragraph_with_literal(
     let fields = selected_field_ancestors(paragraph, &walk, &map, &selected);
     work.register_original_fields_with_inputs(fields, &[(replacement, delivered)], &[])?;
     drop(walk);
+    #[cfg(debug_assertions)]
+    let clone_work = literal_work_enter(15);
     let mut candidate = paragraph.clone();
+    #[cfg(debug_assertions)]
+    literal_work_finish(clone_work, 16);
     let mut candidate_maps = extra_maps.as_deref().cloned();
     let result = replace_matches_in(
         &mut candidate,
@@ -1275,6 +1866,11 @@ impl TextWalk {
                 segments: prefix.to_vec(),
             },
         });
+        #[cfg(debug_assertions)]
+        {
+            literal_work_add(6, 1);
+            literal_work_add(7, prefix.len());
+        }
     }
 }
 
@@ -1286,14 +1882,44 @@ fn text_runs_in(
     extra_maps: Option<&WordExtraSourceMaps>,
     work: Option<&mut WordOperationWork>,
 ) -> crate::Result<TextWalk> {
-    if extra_maps.is_some_and(|maps| maps.len() != para.extra_xml.len()) {
-        return Err(crate::OxmlError::InvalidValue(
-            "paragraph extra source map alignment changed".into(),
-        ));
+    #[cfg(debug_assertions)]
+    let walk_work = literal_work_enter(3);
+    let result: crate::Result<TextWalk> = (|| {
+        if extra_maps.is_some_and(|maps| maps.len() != para.extra_xml.len()) {
+            return Err(crate::OxmlError::InvalidValue(
+                "paragraph extra source map alignment changed".into(),
+            ));
+        }
+        let mut walk = TextWalk::default();
+        paragraph_text_runs(para, &mut Vec::new(), &mut walk, extra_maps, work)?;
+        Ok(walk)
+    })();
+    #[cfg(debug_assertions)]
+    {
+        literal_work_finish(walk_work, if result.is_ok() { 4 } else { 5 });
+        if walk_work.is_some()
+            && let Ok(walk) = &result
+        {
+            literal_work_capacity(2, walk.runs.capacity(), std::mem::size_of::<TextRun>());
+            let mut paths = Some(0usize);
+            for run in &walk.runs {
+                literal_work_add(36, 1);
+                paths = paths.and_then(|sum| {
+                    run.path
+                        .segments
+                        .capacity()
+                        .checked_mul(std::mem::size_of::<AcceptedRunPathSegment>())
+                        .and_then(|bytes| sum.checked_add(bytes))
+                });
+            }
+            if let Some(paths) = paths {
+                literal_work_capacity(3, paths, 1);
+            } else {
+                LITERAL_WORK_OBSERVATION.with(|state| state.borrow_mut().invalid = true);
+            }
+        }
     }
-    let mut walk = TextWalk::default();
-    paragraph_text_runs(para, &mut Vec::new(), &mut walk, extra_maps, work)?;
-    Ok(walk)
+    result
 }
 
 /// The run that `run` addresses.
@@ -1538,7 +2164,24 @@ fn edit_run(
         }
         None => para,
     };
-    if let Some(mut edited) = paragraph.accepted_run(&run.path).cloned() {
+    if let Some(original) = paragraph.accepted_run(&run.path) {
+        #[cfg(debug_assertions)]
+        let clone_work = literal_work_enter(17);
+        let mut edited = original.clone();
+        #[cfg(debug_assertions)]
+        {
+            literal_work_finish(clone_work, 18);
+            if let [RunContent::Text(text)] = original.content.as_slice()
+                && original.properties.is_none()
+                && original.extra_xml.is_empty()
+                && original.extra_xml_positions.is_empty()
+                && original.alt_drawings.is_empty()
+            {
+                literal_work_add(19, text.text.len());
+            } else {
+                literal_work_add(20, 1);
+            }
+        }
         edit(&mut edited);
         let replaced = paragraph.replace_accepted_run_segments_in(
             run.path.segments(),
@@ -1576,6 +2219,8 @@ fn build_char_map(
     wrappers: &[Wrapper],
     runs: &[TextRun],
 ) -> (String, Vec<CharMapping>) {
+    #[cfg(debug_assertions)]
+    let map_work = literal_work_enter(8);
     let mut full_text = String::new();
     let mut char_map = Vec::new();
 
@@ -1591,12 +2236,22 @@ fn build_char_map(
                         content_index: content_idx,
                         byte_offset: byte_pos,
                     });
+                    #[cfg(debug_assertions)]
+                    literal_work_add(11, 1);
                 }
                 full_text.push_str(&t.text);
+                #[cfg(debug_assertions)]
+                literal_work_add(10, t.text.len());
             }
         }
     }
 
+    #[cfg(debug_assertions)]
+    {
+        literal_work_finish(map_work, 9);
+        literal_work_capacity(4, char_map.capacity(), std::mem::size_of::<CharMapping>());
+        literal_work_capacity(5, full_text.capacity(), 1);
+    }
     (full_text, char_map)
 }
 
@@ -1622,17 +2277,41 @@ fn replace_in_single_run(
         last.byte_offset + 1
     };
 
-    if let RunContent::Text(t) = &mut run.content[content_idx] {
-        let mut new_text =
-            String::with_capacity(t.text.len() - (byte_end - byte_start) + replacement.len());
-        new_text.push_str(&t.text[..byte_start]);
-        new_text.push_str(replacement);
-        new_text.push_str(&t.text[byte_end..]);
-        t.text = new_text;
-        // Keep the flag the producer wrote. Dropping it rewrites an unchanged
-        // run, which a later comparison against the source then reports.
-        t.preserve_space = t.preserve_space || t.text.starts_with(' ') || t.text.ends_with(' ');
+    if let RunContent::Text(text) = &mut run.content[content_idx] {
+        replace_text_bytes(text, byte_start..byte_end, replacement);
     }
+}
+
+fn replace_text_bytes(
+    t: &mut crate::text::CT_Text,
+    range: std::ops::Range<usize>,
+    replacement: &str,
+) {
+    #[cfg(debug_assertions)]
+    let splice_work = literal_work_enter(21);
+    let mut new_text =
+        String::with_capacity(t.text.len() - (range.end - range.start) + replacement.len());
+    #[cfg(debug_assertions)]
+    literal_work_capacity(
+        6,
+        t.text.len() - (range.end - range.start) + replacement.len(),
+        1,
+    );
+    new_text.push_str(&t.text[..range.start]);
+    #[cfg(debug_assertions)]
+    literal_work_add(23, range.start);
+    new_text.push_str(replacement);
+    #[cfg(debug_assertions)]
+    literal_work_add(23, replacement.len());
+    new_text.push_str(&t.text[range.end..]);
+    #[cfg(debug_assertions)]
+    literal_work_add(23, t.text.len() - range.end);
+    t.text = new_text;
+    // Keep the flag the producer wrote. Dropping it rewrites an unchanged
+    // run, which a later comparison against the source then reports.
+    t.preserve_space = t.preserve_space || t.text.starts_with(' ') || t.text.ends_with(' ');
+    #[cfg(debug_assertions)]
+    literal_work_finish(splice_work, 22);
 }
 
 fn replace_across_runs(
@@ -1962,6 +2641,8 @@ fn remove_paragraph_emptied_runs<'a>(
     emission: Option<&FieldXmlEmission>,
 ) -> crate::Result<()> {
     let mut direct = vec![false; para.runs.len()];
+    #[cfg(debug_assertions)]
+    literal_work_add(35, direct.len());
     // Later runs first, so that removing one inside a control leaves the
     // addresses of the others valid.
     for path in paths.rev() {
@@ -2561,7 +3242,7 @@ fn replace_literal_block_owners(
                 context.delivered,
             )
         } else {
-            try_replace_in_paragraph(paragraph, placeholder, replacement)
+            try_replace_legacy_literal(paragraph, placeholder, replacement)
         }
     })
 }
@@ -3123,7 +3804,7 @@ pub fn try_replace_in_header_footer(
     }
     let mut candidate = hf.clone();
     let count = try_edit_header_footer(&mut candidate, &mut |p| {
-        try_replace_in_paragraph(p, placeholder, replacement)
+        try_replace_legacy_literal(p, placeholder, replacement)
     })?;
     if count > 0 {
         *hf = candidate;
@@ -3201,7 +3882,7 @@ pub fn replace_many_in_xml_part(
         replacements
             .iter()
             .try_fold(0, |count, (placeholder, replacement)| {
-                Ok(count + try_replace_in_paragraph(paragraph, placeholder, replacement)?)
+                Ok(count + try_replace_legacy_literal(paragraph, placeholder, replacement)?)
             })
     })
 }
@@ -3910,7 +4591,7 @@ pub fn replace_many_in_notes_part(
         replacements
             .iter()
             .try_fold(0, |count, (placeholder, replacement)| {
-                Ok(count + try_replace_in_paragraph(paragraph, placeholder, replacement)?)
+                Ok(count + try_replace_legacy_literal(paragraph, placeholder, replacement)?)
             })
     })
 }
@@ -4381,6 +5062,690 @@ mod tests {
             p.add_run(text);
         }
         p
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_f302_literal_miss_work_after_admission() {
+        let mut empty_needle = make_para(&["kept"]);
+        let before_empty = empty_needle.clone();
+        assert!(begin_literal_work_observation());
+        let empty_count = try_replace_in_paragraph(&mut empty_needle, "", "X").unwrap();
+        let (empty_work, _, empty_invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(empty_count, 0);
+        assert_eq!(empty_needle, before_empty);
+        assert!(!empty_invalid);
+        assert_eq!(
+            empty_work, [0; 42],
+            "empty needle remains before all admission/work"
+        );
+        let mut no_text = CT_P::new();
+        assert!(begin_literal_work_observation());
+        let empty_text_count = try_replace_in_paragraph(&mut no_text, "ABSENT", "X").unwrap();
+        let (no_text_work, _, no_text_invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(empty_text_count, 0);
+        assert_eq!(no_text, CT_P::new());
+        assert!(!no_text_invalid);
+        eprintln!("F302_EMPTY_SEMANTICS needle={empty_work:?} zeroText={no_text_work:?}");
+        let source = format!(r#"<w:p xmlns:w="{W_NS}"><w:r><w:t>alpha é tail</w:t></w:r></w:p>"#);
+        let mut paragraph = CT_P::from_xml_fragment(source.as_bytes()).unwrap();
+        assert!(paragraph.extra_xml.is_empty());
+        assert_eq!(paragraph.runs.len(), 1);
+        assert!(paragraph.runs[0].properties.is_none());
+        let before = paragraph.clone();
+        assert!(begin_literal_work_observation());
+        assert!(!begin_literal_work_observation());
+        let count = try_replace_in_paragraph(&mut paragraph, "ABSENT", "X").unwrap();
+        let (work, metadata, invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(count, 0);
+        assert_eq!(paragraph, before);
+        let [RunContent::Text(text)] = paragraph.runs[0].content.as_slice() else {
+            panic!("one original Text");
+        };
+        assert_eq!(text.text, "alpha é tail");
+        assert!(!text.preserve_space);
+        assert!(!invalid, "observer must be valid before work credit");
+        eprintln!("F302_SEMANTIC_READY miss work={work:?} metadata={metadata:?}");
+        assert_eq!(work[9], 0, "F302 intended zero-map work predicate");
+        assert_eq!(
+            no_text_work[9], 0,
+            "empty readable stream also avoids a map"
+        );
+        assert_eq!(no_text_work[15..17], [0, 0]);
+        assert_eq!(work[0..6], [1, 1, 0, 1, 1, 0]);
+        assert_eq!(work[12..17], [1, 1, text.text.len() as u64, 0, 0]);
+        assert_eq!(work[17..24], [0; 7]);
+        assert_eq!(work[27], 1);
+        assert_eq!(work[28], 0);
+        assert_eq!(work[35], 0);
+        assert_eq!(work[37..39], [1, 1]);
+        assert_eq!(work[39..42], [0, 0, 0]);
+        assert!(metadata[1] <= text.text.len() as u64);
+        assert!(end_literal_work_observation().is_none());
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_f302_literal_forward_hit_payloads() {
+        let cases = [
+            (vec![" Xq Xz"], " X", "", "qz", 2usize, 0usize),
+            (vec!["a-a"], "a", "aa", "aa-aa", 2, 0),
+            (vec!["é:é"], "é", "太", "太:太", 2, 0),
+            (vec!["aa"], "a", "", "", 2, 0),
+            (vec!["", "é:é", "", "β β", ""], "é", "太", "太:太β β", 2, 1),
+        ];
+        let mut observations = Vec::new();
+        for (pieces, needle, replacement, expected, hits, selected) in cases {
+            let source = format!(
+                r#"<w:p xmlns:w="{W_NS}">{}</w:p>"#,
+                pieces
+                    .iter()
+                    .map(|text| format!("<w:r><w:t>{text}</w:t></w:r>"))
+                    .collect::<String>()
+            );
+            let mut paragraph = CT_P::from_xml_fragment(source.as_bytes()).unwrap();
+            assert!(paragraph.extra_xml.is_empty());
+            assert_eq!(paragraph.runs.len(), pieces.len());
+            let mut reference = paragraph.clone();
+            let reference_count = replace_in_paragraph(&mut reference, needle, replacement);
+            assert_eq!(reference_count, hits);
+            assert_eq!(reference.text(), expected);
+            let mut current = pieces[selected].len();
+            let mut cloned = 0usize;
+            let mut spliced = 0usize;
+            for _ in 0..hits {
+                cloned += current;
+                current = current - needle.len() + replacement.len();
+                spliced += current;
+            }
+            assert!(begin_literal_work_observation());
+            let count = try_replace_in_paragraph(&mut paragraph, needle, replacement).unwrap();
+            let (work, metadata, invalid) = end_literal_work_observation().unwrap();
+            assert_eq!(count, hits);
+            assert_eq!(paragraph, reference);
+            assert_eq!(paragraph.text(), expected);
+            assert_eq!(paragraph.runs.len(), pieces.len());
+            assert!(!invalid);
+            if pieces.len() == 1 && pieces[0] == " Xq Xz" {
+                let [RunContent::Text(text)] = paragraph.runs[0].content.as_slice() else {
+                    panic!("one Text");
+                };
+                assert!(!text.preserve_space, "forward sticky-space result");
+                assert!(!paragraph_xml(&paragraph).contains("xml:space"));
+            }
+            let bytes = pieces.iter().map(|text| text.len()).sum::<usize>();
+            let scalars = pieces
+                .iter()
+                .map(|text| text.chars().count())
+                .sum::<usize>();
+            eprintln!(
+                "F302_CASE_SEMANTICS forward needle={needle:?} replacement={replacement:?} count={count} work={work:?} metadata={metadata:?}"
+            );
+            observations.push((
+                work,
+                metadata,
+                pieces.len(),
+                bytes,
+                scalars,
+                needle.chars().count(),
+                replacement.chars().count(),
+                hits,
+                cloned,
+                spliced,
+            ));
+        }
+        eprintln!("F302_SEMANTIC_READY forward cases={}", observations.len());
+        for (work, metadata, runs, bytes, scalars, needle, replacement, hits, cloned, spliced) in
+            observations
+        {
+            assert_eq!(work[9], 0, "F302 intended zero-map work predicate");
+            assert_eq!(work[0..6], [1, 1, 0, 1, 1, 0]);
+            assert_eq!(work[6..8], [runs as u64, runs as u64]);
+            assert_eq!(
+                work[12..19],
+                [1, 1, bytes as u64, 1, 1, hits as u64, hits as u64]
+            );
+            assert_eq!(
+                work[19..24],
+                [cloned as u64, 0, hits as u64, hits as u64, spliced as u64]
+            );
+            assert_eq!(work[24..27], [0, 0, 0]);
+            assert_eq!(
+                work[27..31],
+                [
+                    (hits + 1) as u64,
+                    (hits + 1) as u64,
+                    hits as u64,
+                    hits as u64
+                ]
+            );
+            assert!(work[31] <= (2 * runs) as u64);
+            assert!(work[32] <= (runs + hits) as u64);
+            assert_eq!(work[33..36], [0, 0, runs as u64]);
+            assert_eq!(work[37..39], [runs as u64, runs as u64]);
+            assert_eq!(
+                work[39..42],
+                [scalars as u64, needle as u64, replacement as u64]
+            );
+            assert!(metadata[1] <= bytes as u64);
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_f302_literal_fallback_keeps_old_work() {
+        // Same-run multi-item offsets remain the historical first-item offsets.
+        let mut multi = make_para(&["a"]);
+        multi.runs[0]
+            .content
+            .push(RunContent::Text(crate::text::CT_Text::new("ba")));
+        assert!(begin_literal_work_observation());
+        let count = try_replace_in_paragraph(&mut multi, "ab", "x").unwrap();
+        let (work, _, invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(count, 1);
+        let [RunContent::Text(first), RunContent::Text(second)] = multi.runs[0].content.as_slice()
+        else {
+            panic!("two original Text slots");
+        };
+        assert_eq!((&*first.text, &*second.text), ("x", "ba"));
+        assert_eq!(multi.text(), "xba");
+        assert!(!invalid);
+        assert_eq!(work[28], 0);
+        assert!(work[9] > 0);
+
+        let mut cross = make_para(&["ab", "cd"]);
+        let mut formatted = make_para(&["aaa"]);
+        formatted.runs[0].properties = Some(CT_RPr {
+            bold: Some(true),
+            ..Default::default()
+        });
+        let raw_source =
+            format!(r#"<w:p xmlns:w="{W_NS}"><w:r w:rsidR="ABCD"><w:t>aaa</w:t></w:r></w:p>"#);
+        let mut raw = CT_P::from_xml_fragment(raw_source.as_bytes()).unwrap();
+        let wrapper_source = format!(
+            r#"<w:p xmlns:w="{W_NS}"><w:r><w:t>ab</w:t></w:r><w:smartTag w:element="kept"><w:r><w:t>aba</w:t></w:r></w:smartTag><w:r><w:t>aba</w:t></w:r></w:p>"#
+        );
+        let mut wrapped = CT_P::from_xml_fragment(wrapper_source.as_bytes()).unwrap();
+        let original_wrapper_xml = wrapped.extra_xml.clone();
+        for (paragraph, needle, replacement, expected) in [
+            (&mut cross, "bc", "X", "aXd"),
+            (&mut formatted, "aa", "X", "Xa"),
+            (&mut raw, "aa", "X", "Xa"),
+            (&mut wrapped, "aba", "X", "abX"),
+        ] {
+            let mut reference = paragraph.clone();
+            assert_eq!(replace_in_paragraph(&mut reference, needle, replacement), 1);
+            assert!(begin_literal_work_observation());
+            let count = try_replace_in_paragraph(paragraph, needle, replacement).unwrap();
+            let (work, metadata, invalid) = end_literal_work_observation().unwrap();
+            assert_eq!(count, 1);
+            assert_eq!(*paragraph, reference);
+            assert_eq!(paragraph.text(), expected);
+            assert!(!invalid);
+            assert_eq!(work[28], 0, "no direct replay on fallback");
+            assert!(work[9] > 0, "actual legacy maps remain visible");
+            eprintln!("F302_FALLBACK_SEMANTICS work={work:?} metadata={metadata:?}");
+        }
+        assert_eq!(
+            formatted.runs[0].properties.as_ref().unwrap().bold,
+            Some(true)
+        );
+        assert!(paragraph_xml(&raw).contains("ABCD"));
+        assert!(paragraph_xml(&wrapped).contains("w:element=\"kept\""));
+        // Direct runs omit raw wrapper text. The accepted view retains it.
+        assert_eq!(wrapped.accepted_text(), "ababaX");
+        assert_eq!(wrapped.extra_xml, original_wrapper_xml);
+
+        // Each direct-looking inner paragraph keeps its explicitly legacy route.
+        let paired = word_text_box_part("Box unchanged", "Box NEEDLE");
+        assert!(begin_literal_work_observation());
+        let (rewritten, count) =
+            replace_many_in_xml_part(paired.as_bytes(), &[("NEEDLE", "X")]).unwrap();
+        let (work, _, invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(count, 0, "only uncounted physical fallback changed");
+        assert_eq!(
+            rewritten,
+            word_text_box_part("Box unchanged", "Box X").as_bytes()
+        );
+        assert!(!invalid);
+        assert_eq!(work[12..15], [0, 0, 0]);
+        assert_eq!(work[27..31], [0, 0, 0, 0]);
+        for kind in ["footnote", "endnote"] {
+            let (source, kept) = notes_part(kind);
+            assert!(begin_literal_work_observation());
+            let (rewritten, count) =
+                replace_many_in_notes_part(source.as_bytes(), &[("NEEDLE", "X")]).unwrap();
+            let (work, _, invalid) = end_literal_work_observation().unwrap();
+            assert_eq!(count, 3);
+            let rewritten = String::from_utf8(rewritten).unwrap();
+            for bytes in kept {
+                assert!(rewritten.contains(&bytes));
+            }
+            assert!(rewritten.contains("Note X"));
+            assert!(!invalid);
+            assert_eq!(work[12..15], [0, 0, 0]);
+            assert_eq!(work[27..31], [0, 0, 0, 0]);
+        }
+        let header_source =
+            format!(r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:r><w:t>NEEDLE</w:t></w:r></w:p></w:hdr>"#);
+        let mut header = CT_HdrFtr::from_xml(header_source.as_bytes()).unwrap();
+        assert!(begin_literal_work_observation());
+        let count = try_replace_in_header_footer(&mut header, "NEEDLE", "X").unwrap();
+        let (work, _, invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(count, 1);
+        assert_eq!(header.paragraphs[0].text(), "X");
+        assert!(!invalid);
+        assert_eq!(work[12..15], [0, 0, 0]);
+        assert_eq!(work[27..31], [0, 0, 0, 0]);
+        let mut scoped =
+            format!(r#"<w:p xmlns:w="{W_NS}"><w:r><w:t>NEEDLE</w:t></w:r></w:p>"#).into_bytes();
+        assert!(begin_literal_work_observation());
+        let count = try_replace_in_block(&mut scoped, None, "NEEDLE", "X").unwrap();
+        let (work, _, invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(count, 1);
+        assert!(String::from_utf8(scoped).unwrap().contains(">X</w:t>"));
+        assert!(!invalid);
+        assert_eq!(work[12..15], [0, 0, 0]);
+        assert_eq!(work[27..31], [0, 0, 0, 0]);
+        eprintln!(
+            "F302_SEMANTIC_READY fallback twoText/cross/RPr/raw/wrapper/mirrored/notes/header/scoped"
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_f302_real_extra_map_exceeds_zero_map_allowance() {
+        let observe = |extra_map: bool| {
+            let mut paragraph = make_para(&["abα"]);
+            let original = paragraph.clone();
+            assert!(begin_literal_work_observation());
+            let count = try_replace_in_paragraph(&mut paragraph, "ABSENT", "X").unwrap();
+            let extra = if extra_map {
+                let walk = text_runs_in(&paragraph, None, None).unwrap();
+                Some(build_char_map(&paragraph, &walk.wrappers, &walk.runs))
+            } else {
+                None
+            };
+            let (work, metadata, invalid) = end_literal_work_observation().unwrap();
+            assert_eq!(count, 0);
+            assert_eq!(paragraph, original);
+            if let Some((text, map)) = extra {
+                assert_eq!(text, "abα");
+                let actual = map
+                    .iter()
+                    .map(|item| (item.run_index, item.content_index, item.byte_offset))
+                    .collect::<Vec<_>>();
+                assert_eq!(actual, [(0, 0, 0), (0, 0, 1), (0, 0, 2)]);
+            }
+            assert!(!invalid);
+            eprintln!(
+                "F302_EXTRA_MAP_SEMANTIC_READY extra={extra_map} work={work:?} metadata={metadata:?}"
+            );
+            work
+        };
+        let ordinary = observe(false);
+        assert_eq!(ordinary[9], 0, "F302 intended zero-map work predicate");
+        let extra = observe(true);
+        assert_eq!(extra[9], 1, "actual additional materialization");
+        let rejected = std::panic::catch_unwind(|| {
+            assert_eq!(extra[9], 0, "F302 intended zero-map work predicate");
+        });
+        assert!(
+            rejected.is_err(),
+            "the same gate must reject actual extra work"
+        );
+        let restored = observe(false);
+        assert_eq!(
+            restored[9], 0,
+            "removing only extra materialization restores gate"
+        );
+        eprintln!("F302_EXTRA_MAP_GATE_REJECTED actual_inner_assertion=true restored=true");
+    }
+
+    #[cfg(debug_assertions)]
+    struct LiteralReserveFault(Option<usize>);
+
+    #[cfg(debug_assertions)]
+    impl LiteralReserveFault {
+        fn install(request: usize) -> Self {
+            Self(LITERAL_RESERVE_REQUEST.replace(Some(request)))
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    impl Drop for LiteralReserveFault {
+        fn drop(&mut self) {
+            LITERAL_RESERVE_REQUEST.set(self.0);
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f302_oversized_returned_allocation_is_separate_and_restored() {
+        let mut paragraph = make_para(&["é aa aa"]);
+        let mut expected = paragraph.clone();
+        let expected_count = try_replace_legacy_literal(&mut expected, "aa", " X ").unwrap();
+        let length = "é aa aa".len();
+        let request = length + 1;
+        LITERAL_RESERVE_FAILURE.with(|failure| *failure.borrow_mut() = None);
+        {
+            let _fault = LiteralReserveFault::install(request);
+            assert!(begin_literal_work_observation());
+            assert!(literal_rejected_stream_allocations().is_none());
+            assert_eq!(
+                try_replace_in_paragraph(&mut paragraph, "aa", " X ").unwrap(),
+                expected_count
+            );
+            let active =
+                LITERAL_WORK_OBSERVATION.with(|state| state.borrow().rejected_stream_allocations);
+            assert!(
+                !begin_literal_work_observation(),
+                "nested begin must not reset the real rejected event"
+            );
+            assert_eq!(
+                LITERAL_WORK_OBSERVATION.with(|state| state.borrow().rejected_stream_allocations),
+                active
+            );
+            let (work, metadata, invalid) = end_literal_work_observation().unwrap();
+            let (rejected, rejected_invalid) = literal_rejected_stream_allocations().unwrap();
+            assert_eq!(paragraph, expected);
+            assert!(!invalid && !rejected_invalid);
+            assert_eq!(rejected[0], 1);
+            assert_eq!(rejected[1], request as u64);
+            assert!(rejected[2] >= request as u64);
+            assert_eq!(
+                metadata[0], request as u64,
+                "labelled test-only request L+1"
+            );
+            assert_eq!(
+                metadata[1], 0,
+                "oversized returned buffer is never retained"
+            );
+            assert_eq!(metadata[7], 16);
+            assert_eq!(work[12..15], [1, 0, 0]);
+            assert_eq!(work[15..17], [1, 1]);
+            assert_eq!(work[33..35], [1, 1]);
+            assert!(work[9] > 0);
+            assert!(LITERAL_RESERVE_FAILURE.with(|failure| failure.borrow().is_none()));
+            assert_eq!(
+                literal_rejected_stream_allocations(),
+                Some((rejected, false)),
+                "getter is passive after end"
+            );
+            eprintln!(
+                "F302_REJECTED_ALLOCATION actual_request={request} actual_returned_capacity={} count={} legacy_count={expected_count}",
+                rejected[2], rejected[0]
+            );
+        }
+        assert_eq!(LITERAL_RESERVE_REQUEST.get(), None);
+        let mut restored = make_para(&["aa"]);
+        assert!(begin_literal_work_observation());
+        assert!(literal_rejected_stream_allocations().is_none());
+        assert_eq!(
+            try_replace_in_paragraph(&mut restored, "aa", "X").unwrap(),
+            1
+        );
+        assert!(!end_literal_work_observation().unwrap().2);
+        assert_eq!(literal_rejected_stream_allocations(), Some(([0; 3], false)));
+        assert_eq!(restored.text(), "X");
+        let panic = std::panic::catch_unwind(|| {
+            let _fault = LiteralReserveFault::install(3);
+            panic!("labelled RAII restoration control");
+        });
+        assert!(panic.is_err());
+        assert_eq!(LITERAL_RESERVE_REQUEST.get(), None);
+        eprintln!("F302_REJECTED_ALLOCATION_RESTORED actual=true");
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f302_rejected_allocation_lifecycle_and_checked_overflow() {
+        // A fresh thread establishes actual cold thread-local state independently
+        // of which other unit tests a full-crate runner previously scheduled.
+        std::thread::spawn(|| {
+            assert!(literal_rejected_stream_allocations().is_none());
+            for slot in 0..3 {
+                assert!(begin_literal_work_observation());
+                assert!(literal_rejected_stream_allocations().is_none());
+                LITERAL_WORK_OBSERVATION.with(|state| state.borrow_mut().rejected_stream_allocations[slot] = u64::MAX);
+                let mut paragraph = make_para(&["aa"]);
+                {
+                    let _fault = LiteralReserveFault::install(3);
+                    assert_eq!(try_replace_in_paragraph(&mut paragraph, "aa", "X").unwrap(), 1);
+                }
+                let (_, metadata, invalid) = end_literal_work_observation().unwrap();
+                let (rejected, rejected_invalid) = literal_rejected_stream_allocations().unwrap();
+                assert!(invalid && rejected_invalid, "checked overflow invalidates both views");
+                assert_eq!(rejected[slot], u64::MAX, "TAMPERED counter, not real event quantity");
+                assert_eq!(metadata[1], 0);
+                assert_eq!(metadata[7], 16);
+                assert_eq!(paragraph.text(), "X");
+                assert_eq!(LITERAL_RESERVE_REQUEST.get(), None);
+                eprintln!("F302_REJECTED_ALLOCATION_TAMPERED_OVERFLOW slot={slot} actual_allocation_declined=true invalid=true");
+            }
+            assert!(begin_literal_work_observation());
+            assert!(!end_literal_work_observation().unwrap().2);
+            assert_eq!(literal_rejected_stream_allocations(), Some(([0; 3], false)));
+            assert!(begin_literal_work_observation());
+            let _unfinished = literal_work_enter(12);
+            assert!(end_literal_work_observation().unwrap().2);
+            assert_eq!(literal_rejected_stream_allocations(), Some(([0; 3], true)));
+            assert!(begin_literal_work_observation());
+            assert!(!end_literal_work_observation().unwrap().2);
+            assert_eq!(literal_rejected_stream_allocations(), Some(([0; 3], false)));
+        }).join().unwrap();
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f302_optional_reserve_failure_replays_real_legacy_work() {
+        let mut paragraph = make_para(&["é aa aa"]);
+        let mut expected = paragraph.clone();
+        let expected_count = try_replace_legacy_literal(&mut expected, "aa", " X ").unwrap();
+        LITERAL_RESERVE_FAILURE.with(|failure| *failure.borrow_mut() = None);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _fault = LiteralReserveFault::install(usize::MAX);
+            assert!(begin_literal_work_observation());
+            let count = try_replace_in_paragraph(&mut paragraph, "aa", " X ").unwrap();
+            let (work, metadata, invalid) = end_literal_work_observation().unwrap();
+            assert_eq!(count, expected_count);
+            assert_eq!(paragraph, expected);
+            assert!(!invalid);
+            assert_eq!(work[0..3], [1, 1, 0]);
+            assert_eq!(work[12..15], [1, 0, 0]);
+            assert_eq!(work[15..17], [1, 1]);
+            assert_eq!(work[27..31], [0, 0, 0, 0]);
+            assert_eq!(work[33..35], [1, 1]);
+            assert!(work[9] > 0);
+            assert_eq!(metadata[0], usize::MAX as u64, "test-only actual request");
+            assert_eq!(metadata[1], 0);
+            assert_eq!(metadata[7], 8);
+            assert_eq!(
+                literal_rejected_stream_allocations(),
+                Some(([0; 3], false)),
+                "reserve error is not a completed allocation"
+            );
+            let (request, error) = LITERAL_RESERVE_FAILURE
+                .with(|failure| failure.borrow_mut().take())
+                .unwrap();
+            assert_eq!(request, usize::MAX);
+            assert!(format!("{error:?}").contains("CapacityOverflow"));
+            eprintln!(
+                "F302_RESERVE_FAILURE actual_request={request} actual_error={error:?} legacy_count={count} work={work:?}"
+            );
+        }));
+        assert_eq!(
+            LITERAL_RESERVE_REQUEST.get(),
+            None,
+            "RAII restores on success or unwind"
+        );
+        if let Err(panic) = result {
+            std::panic::resume_unwind(panic);
+        }
+        let mut restored = make_para(&["aa"]);
+        assert!(begin_literal_work_observation());
+        assert_eq!(
+            try_replace_in_paragraph(&mut restored, "aa", "X").unwrap(),
+            1
+        );
+        let (work, metadata, invalid) = end_literal_work_observation().unwrap();
+        assert!(!invalid);
+        assert_eq!(restored.text(), "X");
+        assert_eq!(work[9], 0);
+        assert_eq!(metadata[7], 0);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f302_optional_capacity_and_length_proofs_are_conservative() {
+        assert!(literal_stream_capacity_fits(0, 0));
+        assert!(literal_stream_capacity_fits(7, 7));
+        assert!(!literal_stream_capacity_fits(7, 8));
+        assert_eq!(literal_next_lengths(9, 7, 2, 1, 3, 1), Some((10, 7)));
+        assert_eq!(literal_next_lengths(usize::MAX, 1, 0, 0, 1, 0), None);
+        assert_eq!(literal_next_lengths(1, usize::MAX, 0, 0, 0, 1), None);
+        assert!(!literal_lengths_fit(
+            0,
+            usize::MAX / std::mem::size_of::<CharMapping>() + 1
+        ));
+        assert_eq!(literal_next_lengths(1, 1, 2, 1, 0, 0), None);
+        // Different runs, empty items and a nonselected formatted owner.
+        let mut paragraph = make_para(&["", "éé", "", "éaé", "kept"]);
+        paragraph.runs[4].properties = Some(CT_RPr {
+            italic: Some(true),
+            ..Default::default()
+        });
+        let mut expected = paragraph.clone();
+        assert_eq!(
+            try_replace_legacy_literal(&mut expected, "é", "太").unwrap(),
+            4
+        );
+        assert!(begin_literal_work_observation());
+        assert_eq!(
+            try_replace_in_paragraph(&mut paragraph, "é", "太").unwrap(),
+            4
+        );
+        let (work, metadata, invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(paragraph, expected);
+        assert_eq!(paragraph.runs.len(), 5);
+        assert!(!invalid);
+        assert_eq!(work[9], 0);
+        assert_eq!(work[19], 20); // Current source lengths4,5 then5,6.
+        assert_eq!(work[23], 24); // Result lengths5,6 then6,7.
+        assert!(metadata[1] <= 13);
+        assert_eq!(metadata[7], 0);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f302_nohit_retains_resource_admission_and_first_error() {
+        let mut paragraph = make_para(&["no literal here"]);
+        let mut field = crate::text::Field::new("LEAF", "cache");
+        for _ in 0..300 {
+            let mut parent = crate::text::Field::new("OWNER", "cache");
+            parent
+                .instruction
+                .arguments
+                .push(crate::text::FieldArgument::Nested(Box::new(field)));
+            field = parent;
+        }
+        let mut run = CT_R::new("");
+        run.content.push(RunContent::Field(field));
+        paragraph.runs.push(run);
+        let before = paragraph.clone();
+        let mut reference = paragraph.clone();
+        // Synthetic instruction nesting has no ordered-result owner weight.
+        assert_eq!(
+            try_replace_legacy_literal(&mut reference, "ABSENT", "X").unwrap(),
+            0
+        );
+        assert!(begin_literal_work_observation());
+        assert_eq!(
+            try_replace_in_paragraph(&mut paragraph, "ABSENT", "X").unwrap(),
+            0
+        );
+        let (positive_work, _, positive_invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(paragraph, before);
+        assert_eq!(reference, before);
+        assert_eq!(positive_work[0..3], [1, 1, 0]);
+        assert_eq!(positive_work[12..15], [0, 0, 0]);
+        assert_eq!(positive_work[15..17], [1, 1]);
+        assert!(positive_work[9] > 0);
+        assert_eq!(positive_work[33..35], [1, 1]);
+        assert!(!positive_invalid);
+        eprintln!("F302_NOHIT_DEEP_FIELD_ADMITTED actual_count=0 unchanged=true");
+        crate::text::discard_checked_paragraph(paragraph);
+        crate::text::discard_checked_paragraph(reference);
+        crate::text::discard_checked_paragraph(before);
+
+        // Parse one valid inline owner, then build recognized typed depth
+        // iteratively. No recursive over-limit XML parser is the premise.
+        let source = format!(
+            "<w:p xmlns:w=\"{W_NS}\"><w:sdt><w:sdtContent><w:r><w:t>kept</w:t></w:r></w:sdtContent></w:sdt></w:p>"
+        );
+        let mut shallow = CT_P::from_xml_fragment(source.as_bytes()).unwrap();
+        let (_, _, _, template) = shallow.content_controls.pop().unwrap();
+        let mut nested = template.clone();
+        for _ in 1..257 {
+            let mut outer = template.clone();
+            outer.content = vec![SdtContent::ContentControl(nested)];
+            nested = outer;
+        }
+        let mut paragraph = make_para(&["no literal here"]);
+        paragraph.content_controls.push((0, 0, 0, nested));
+        let before = paragraph.clone();
+        let mut reference = paragraph.clone();
+        let expected = try_replace_legacy_literal(&mut reference, "ABSENT", "X")
+            .unwrap_err()
+            .to_string();
+        assert!(expected.contains("weighted limit 256"));
+        assert!(begin_literal_work_observation());
+        let actual = try_replace_in_paragraph(&mut paragraph, "ABSENT", "X")
+            .unwrap_err()
+            .to_string();
+        let (work, _, invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(actual, expected);
+        assert_eq!(paragraph, before);
+        assert_eq!(reference, before);
+        assert_eq!(work[0..3], [1, 0, 1]);
+        assert_eq!(work[3..], [0; 39]);
+        assert!(!invalid);
+        eprintln!("F302_NOHIT_ADMISSION_REFUSAL actual={actual:?}");
+        crate::text::discard_checked_paragraph(paragraph);
+        crate::text::discard_checked_paragraph(reference);
+        crate::text::discard_checked_paragraph(before);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f302_regex_and_infallible_literal_keep_legacy_routes() {
+        let mut literal = make_para(&["a1 a22"]);
+        assert!(begin_literal_work_observation());
+        assert_eq!(replace_in_paragraph(&mut literal, "a", "A"), 2);
+        let (work, _, invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(literal.text(), "A1 A22");
+        assert!(!invalid);
+        assert!(work[9] > 0);
+        assert_eq!(work[12..15], [0, 0, 0]);
+        assert_eq!(work[27..31], [0, 0, 0, 0]);
+        let regex = regex::Regex::new(r"([0-9]+)").unwrap();
+        assert!(begin_literal_work_observation());
+        assert_eq!(
+            try_replace_regex_in_paragraph(&mut literal, &regex, "[$1]").unwrap(),
+            2
+        );
+        let (work, _, invalid) = end_literal_work_observation().unwrap();
+        assert_eq!(literal.text(), "A[1] A[22]");
+        assert!(!invalid);
+        assert!(work[9] > 0);
+        assert_eq!(work[12..15], [0, 0, 0]);
+        assert_eq!(work[27..31], [0, 0, 0, 0]);
+        let zero = regex::Regex::new("^").unwrap();
+        assert_eq!(
+            try_replace_regex_in_paragraph(&mut literal, &zero, "ignored").unwrap(),
+            0
+        );
+        assert_eq!(literal.text(), "A[1] A[22]");
     }
 
     fn owning_prepared_probe(replacement: &str, properties: Option<&CT_RPr>) -> crate::Result<()> {

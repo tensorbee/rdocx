@@ -10093,3 +10093,113 @@ fn fx303_cli_open_preserves_input_with_opaque_source_and_payload() {
     assert_eq!(value["tables"], 0);
     assert_eq!(fs::read(&input).unwrap(), before);
 }
+
+#[test]
+fn f302_direct_literal_forward_matches_current_native_on_same_input() {
+    let temp = TempWorkspace::new("fx302-current-consumers");
+    let input = temp.path.join("input.docx");
+    let output = temp.path.join("cli.docx");
+    let map = temp.path.join("map.json");
+    let source = if let Some(path) = std::env::var_os("RDOCX_FX302_INPUT") {
+        fs::read(path).unwrap()
+    } else {
+        write_document(&input, &["seed"]);
+        let mut package = OpcPackage::open(&input).unwrap();
+        package.set_part(
+            "/word/document.xml",
+            concat!(
+                "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>",
+                "<w:p><w:r><w:t> Xq Xz</w:t></w:r></w:p>",
+                "<w:p><w:r><w:t>é:é</w:t></w:r></w:p>",
+                "<w:p><w:r><w:t>A</w:t></w:r></w:p>",
+                "</w:body></w:document>"
+            ).as_bytes().to_vec(),
+        );
+        let mut buffer = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut buffer).unwrap();
+        buffer.into_inner()
+    };
+    fs::write(&input, &source).unwrap();
+    let mut native = Document::from_bytes(&source).unwrap();
+    assert_eq!(
+        native
+            .paragraphs()
+            .iter()
+            .map(|paragraph| paragraph.text())
+            .collect::<Vec<_>>(),
+        [" Xq Xz", "é:é", "A"]
+    );
+    assert_eq!(
+        native
+            .try_replace_all_expected(&[
+                (" X", "", Some(2)),
+                ("é", "太", Some(2)),
+                ("A", "AA", Some(1)),
+                ("AA", "B", Some(1))
+            ])
+            .unwrap()
+            .unwrap(),
+        [2, 2, 1, 1]
+    );
+    let native_bytes = native.to_bytes().unwrap();
+    fs::write(&map, r#"[{"placeholder":" X","value":"","expect":2},{"placeholder":"é","value":"太","expect":2},{"placeholder":"A","value":"AA","expect":1},{"placeholder":"AA","value":"B","expect":1}]"#).unwrap();
+    let result = cli(&[
+        "replace",
+        path_text(&input),
+        "--map",
+        path_text(&map),
+        "--output",
+        path_text(&output),
+        "--json",
+    ]);
+    assert_success(&result, "fx302 direct original-input map");
+    assert_eq!(json_stdout(&result)["total_count"], 6);
+    assert_eq!(fs::read(&input).unwrap(), source);
+    let actual = OpcPackage::open(&output).unwrap();
+    let reference = OpcPackage::from_reader(std::io::Cursor::new(&native_bytes)).unwrap();
+    assert_eq!(actual.parts, reference.parts);
+    assert_eq!(
+        actual.content_types.to_xml().unwrap(),
+        reference.content_types.to_xml().unwrap()
+    );
+    assert_eq!(
+        actual.package_rels.to_xml().unwrap(),
+        reference.package_rels.to_xml().unwrap()
+    );
+    let mut actual_owners = actual.part_rels.keys().collect::<Vec<_>>();
+    let mut reference_owners = reference.part_rels.keys().collect::<Vec<_>>();
+    actual_owners.sort();
+    reference_owners.sort();
+    assert_eq!(actual_owners, reference_owners);
+    for owner in actual_owners {
+        assert_eq!(
+            actual.part_rels[owner].to_xml().unwrap(),
+            reference.part_rels[owner].to_xml().unwrap()
+        );
+    }
+    assert_eq!(
+        Document::open(&output)
+            .unwrap()
+            .paragraphs()
+            .iter()
+            .map(|paragraph| paragraph.text())
+            .collect::<Vec<_>>(),
+        ["qz", "太:太", "B"]
+    );
+    if let Some(directory) = std::env::var_os("RDOCX_FX302_OUTPUT_DIR") {
+        use std::io::Write;
+        let directory = PathBuf::from(directory);
+        let mut native_output = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(directory.join("native.docx"))
+            .unwrap();
+        native_output.write_all(&native_bytes).unwrap();
+        let mut cli_output = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(directory.join("cli.docx"))
+            .unwrap();
+        cli_output.write_all(&fs::read(&output).unwrap()).unwrap();
+    }
+}

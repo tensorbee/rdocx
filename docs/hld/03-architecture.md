@@ -2980,6 +2980,33 @@ clone occurs on the qualified path.
 
 ## Shared Word document operations
 
+Ordinary typed-body literal replacement performs the existing paragraph model
+admission before optional work. A qualified paragraph has no controls,
+revisions, raw wrappers or hyperlinks, and each direct run has zero or one Text
+item. The existing successful run walk supplies one original UTF-8 stream.
+A true miss avoids a mutable paragraph candidate and character map. A positive
+call preflights and replays two forward cursor passes over that same stream,
+without a retained match list or copied paths. Selected runs have no direct
+properties, raw metadata or alternate drawing payload. Each actual edit uses
+the existing run clone, shared byte splice, forward sticky whitespace update
+and candidate installation. Unselected rich properties retain their ordinary
+paragraph-clone cost.
+
+The stream uses one fallible exact reservation and is retained only when its
+reported capacity does not exceed its measured byte length. Unproved ranges,
+checked length failures, crossings, unsupported owners and reservation refusal
+drop optional state before the full legacy clone and loop. Eligibility supplies
+no Source or Field authority. Infallible paragraph, header/footer, raw textbox,
+note and no-context scoped block callers retain the explicit legacy literal
+entry. Checked scoped Field, prepared template and regex routes retain their
+existing kernels. Ordered pairs see earlier output, while the existing native
+HashMap surface keeps its own iteration contract.
+The existing debug ledger separately exposes completed rejected-allocation count,
+cumulative request bytes and cumulative returned capacity bytes through one
+ended-window getter. Those three scalars retain no source or model and grant no
+publication authority. The original work and retained-capacity arrays keep their
+existing units.
+
 Reply reference qualification retains the complete source, comment graph and
 paragraph read. A paragraph with no typed controls or revisions exposes its
 actual run vector in the same accepted ordinal order, so this scan borrows

@@ -2205,6 +2205,20 @@ serialization error, and creates no partial output. Python exposes the fallible
 method as `Document.try_replace_text`. The WASM binding keeps its infallible
 `replacePlaceholder`, which calls `replace_text`.
 
+Python and CLI ordinary literal operations keep their exact native counts,
+ordered pair semantics and Conservative publication. The native typed-body
+kernel can avoid character maps only after its existing admission and successful
+run walk prove the finite direct-run domain. It uses two original-stream forward
+passes and the existing byte editor, preserving replacement-containing-pattern
+termination and each intermediate whitespace update. Declined qualification or
+optional reservation keeps the complete old kernel. Header, note, raw textbox,
+regex, prepared and checked scoped paths remain independently routed. This
+private optimization introduces no Python callable, export, argument or handle
+policy. The doc-hidden debug Rust allocation getter serves Native diagnostic
+companions only and adds no Python export or changed public argument. No-hit,
+count mismatch, invalid text and later source refusal retain
+existing immediate-input atomicity and held/fresh behavior.
+
 Literal replacement reaches the body, tables, content controls at every level,
 headers, footers, footnotes, endnotes, the text boxes of the body, headers, and
 footers. Regex replacement reaches the same stories. Neither changes chart

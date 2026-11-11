@@ -268,6 +268,23 @@ invalid paths, bounds failures, kind mismatches, non-text items, XML failures,
 and reopen failures leave the original document bytes and facade-owned package
 state unchanged.
 
+The ordinary body literal shortcut follows the same admitted run traversal.
+Its original text stream is temporary matching storage, not a source record.
+A successful no-hit proof has no wrapper cleanup or fallible removal to skip.
+A positive direct-run proof checks every translated UTF-8 range and intermediate
+byte, scalar and character-map payload length before cloning the candidate.
+Unsupported or unrepresentable work returns to the unchanged legacy path before
+mutation. Stream and walk storage expire before candidate publication.
+A successful optional allocation whose returned capacity exceeds its measured
+length is observed before its buffer drops, separately from retained storage.
+This diagnostic cannot admit a source range or waive a fallback reader.
+
+Raw textboxes, normal notes and headers keep their existing legacy callbacks and
+physical writer rules. A mirrored fallback can change with counted result zero,
+so changed bytes still require the existing publication. No literal work result
+waives package, graph, namespace, Field, resource or first-error checks. Scoped
+and prepared replacements keep their independent source-selection authorities.
+
 Scoped literal replacement uses the existing run-aware matcher through an owned
 Document transaction. `try_replace_text_at` checks paragraph, table and block
 control locations, including supported two-segment control paragraph paths.
