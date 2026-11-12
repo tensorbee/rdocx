@@ -702,3 +702,229 @@ The actual predecessor artifact `f0f38b385a8f9159500641711821c7b7b60577b3fbf84c4
 Original A1-A7 same-source Word, Native, Python and CLI observations, matching physical fonts, actual native coordinates and unchanged numerical thresholds remain pending against the integrated source. This includes the three legacy K1 failures and saved-line label3 edge, distinct modern controls, original superscript display and nominal-mark line extent, actual live/held/fresh edits, save/reopen and default/PPT isolation. No local control proves a Word law or repairs a native comparison by declaration.
 
 Final hash and pixel checks, precise key attribution before any reviewed baseline adoption, whole suites and all applicable corpus, schema, typing, WASM, documentation, packaging and risk riders remain at the final integrated union. The reviewed pair/body/singleton rules may intentionally change qualified Word rendering outputs. No baseline was changed, no unexplained delta is accepted, and the prior body-only exposure report does not automatically cover pair or script changes. No Done status, delivery ledger, provider completion, public release or dependency unblocking follows from this checkpoint.
+
+## Hash harness exact declaration, 2026-11-12
+
+This declares the exact hash and pixel delta of the labelled F-X290 behavior commit `78a3c9dc` ("F-X290, bound legacy Word pair and script layout rules", parent `53770bd5`). It covers what the behavior commit changes and nothing else. It does not re-record `scripts/hash_baseline.json` or `scripts/golden_pixel_manifest.json`, and it does not close any original A1 to A7 obligation. Adoption still happens only at the final gate, by deliberate re-record, after independent review of this section. Any key or value not listed here as changed stays a blocking undeclared delta.
+
+This is a post-hoc reviewed amendment, not a retroactive pass. The first `hash_harness.py --check` and `golden_png_harness.py --check` results that met this delta undeclared remain failed evidence. That covers the exit 1 results at `78a3c9dc` and at the later sprint-branch commits `9dddb9f1`, `b7592a36` (hash check only) and `a8380ff1`. Nothing here turns those results into passes. This declaration is the exact record the plan requires before the deliberate re-record at the final gate.
+
+All source line citations in this section refer to commit `78a3c9dc`. Several files have changed since, including `engine.rs` and `paginator.rs`, so the same lines may differ at later commits.
+
+Recorded by the claude INT on 2026-11-12. Attribution evidence and the two independent review passes (pass 1: 1 defect, 3 smells, 5 nitpicks, pass 2: 0 defects, 0 smells, 1 nitpick, applied here) are in the temp custody folder under `s961-f290-hash-attribution-1`, with the earlier bisection under `s961-harness-investigation-1`. The deliberate re-record of both baselines happens only at the final sprint gate.
+
+Evidence is in `~/rdocx-temp-custody-20261112/s961-f290-hash-attribution-1`. Each run was exported with `git archive`, built at `--locked --offline --jobs 2` with its own target directory, and checked by the unmodified harnesses at that commit.
+
+### Cause, one rule only
+
+Every changed key comes from the adopted equal-total body distribution rule, `convert::redistribute_body_lines` at `crates/rdocx-layout/src/convert.rs:391`. It is called from the shared paragraph producer at `engine.rs:13551` and gated at `engine.rs:13541`. Neither the pair-permission stage nor the singleton script stage contributes. The proof is a counterfactual on one build of `78a3c9dc`, plus instrumentation that logs every activation and changes no output.
+
+| Variant of the 78a3c9dc build | 49 hash entries | 7 pixel buffers | Activations logged |
+|---|---|---|---|
+| Unmodified, run 2 | equal to the prior investigation's 78a3c9dc run | six change | not instrumented |
+| Instrumented, default | equal to run 2 | equal to run 2 | 161 body, 0 pair, 0 script, 0 reflow |
+| Body rule disabled at entry | all 49 equal to `53770bd5` and to the committed baseline | all 7 equal to the committed manifest | 0 body |
+| Pair kern0 replacement disabled | equal to run 2 | equal to run 2 | 161 body, 0 pair |
+| Singleton script domain disabled | equal to run 2 | equal to run 2 | 161 body, 0 script |
+
+Disabling the body rule alone returns every one of the 49 entries and seven buffers to the pre-F-X290 values. So the rest of `78a3c9dc` changes no harness output. That includes the pair gate, the script producer, the Native permission resolver, the engine transfer guard, the cache keys and the reflow hook.
+
+Why the other two rules cannot fire on these samples:
+
+- **Pair permission.** The kern0 replacement at `font.rs:3831` and `font.rs:3928` needs a nominal kerning request, `kerning == Some(true)`. No run in any sample resolves one. The only `w:kern` (val 28) sits in the unused `Title` style. No paragraph references it and no style is based on it. The instrumented build logged zero nominal pair requests. Six samples also carry `compatibilityMode` 15 with no `enableOpenTypeFeatures`, which resolves to `Some(true)` and takes the old route.
+- **Singleton script.** `singleton_script_body_paragraph` at `engine.rs:11393` needs a body with exactly one paragraph and no headers, footers, notes or images. Every sample has many blocks. The superscript and subscript runs in feature_showcase therefore keep the old 0.58 and 0.33 route. The instrumented build logged zero script admissions.
+
+### Fonts, faces and arithmetic
+
+The deterministic generator route (`layout_for_options(..., true)`) resolves `Calibri` to the bundled Carlito. `Helvetica` reaches Carlito too. `map_font_name` has no entry for it, and the generic fallback list at `font.rs:2872` to `2879` starts with Carlito at `font.rs:2874`. All 161 activations report family Carlito, UPM 2048, raw hhea 1536/512/452 and Word tuple 1950/550/0. Both totals are 2500 units. The new split puts 1988 units above the baseline and 512 below it, against 1950 and 550 before. The baseline moves down by exactly 38 × size / 2048 pt. Line height, line gap, width, glyphs and advances keep their old bits.
+
+| Size | Baseline shift (pt) | Size | Baseline shift (pt) |
+|---|---|---|---|
+| 9 | 0.1669921875 | 14 | 0.259765625 |
+| 10 | 0.185546875 | 16 | 0.296875 |
+| 11 | 0.2041015625 | 28 | 0.51953125 |
+| 12 | 0.22265625 | 72 | 1.3359375 |
+| 13 | 0.2412109375 | | |
+
+The bundled Carlito Regular, Bold, Italic and BoldItalic all carry the same tuples. Their SHA256 values are `b4ff23ba...7131`, `0f62ab34...b80f`, `718a0663...026c` and `380764b6...8666`. No other bundled face moves. `face_tuples.txt` approximates the existing Word tuple from raw tables, and it shows the following for the other faces:
+
+- **Equal totals with a zero shift:** Caladea, Liberation Mono, Liberation Sans and Liberation Serif.
+- **Unequal totals:** NotoSansArabic, NotoSansDevanagari and Selawik. NotoSansArabic and NotoSansDevanagari also carry variation tables and the USE_TYPO bit.
+- **Rejected by `static_word_face` (`convert.rs:336` to `387`):** Gelasio, NotoSansHebrew, NotoSansJP, NotoSansKR, NotoSansSC and NotoSansThai carry variation tables, and NotoSansSymbols2 carries the USE_TYPO bit. Gelasio, NotoSansHebrew and NotoSansThai also carry USE_TYPO.
+
+The runtime log is the authority here, and all 161 activations are Carlito. The Georgia-requested runs resolve to Gelasio, so they do not move.
+
+### Stream-level cause
+
+The operator-level diff of every page content stream (`content-diff-53770bd5-vs-78a3c9dc.txt`) shows the following:
+
+- Page counts and media boxes are unchanged in all seven PDFs, and so are content-stream line counts on every page.
+- The only changed operand is the `Tm` vertical translation (operand 6). Every delta equals one of the shifts in the table above, to within the f32 precision of the PDF operands (about 3e-5 at these page coordinates). No `TJ` array, glyph string, horizontal operand, fill, stroke or shading changed.
+- The one exception is 7 underline stroke segments (`m` and `l` y operands) on feature_showcase page 3. They sit under one 11 pt underline-styles line and move with its baseline by 0.2041 pt.
+- The pdftotext `-bbox` word comparison agrees. Word sequences and word counts are identical, maximum horizontal and width change is 0.000, and only the vertical positions change.
+- Every sorted resource-stream digest list is identical. This is why all seven `pdf/resources` keys stay unchanged: the faces, subsets and glyph sets are the same.
+
+### Exact changed hash keys, 20
+
+The old values are the committed `scripts/hash_baseline.json` (SHA256 `a15fbb00dd2dc2f2b1574cc208a6b2709a349cd1a31c3985221f816cb2ce47eb`, unchanged from `19cde21f`). The new values are those produced at `78a3c9dc`.
+
+| Key | Old | New |
+|---|---|---|
+| `contract:page1.png` | `8011af00ec692f739ec75a4e7c55a70c24ef3402d2e7c36a143447f2d17d85b8` | `39630b1b629fae550002538b8d54e52082b247b86000444d6e0595b386ab4c23` |
+| `contract:pdf/bytes` | `b3699d5a2e537d5ededc3aa382e4cd5637f71053678483954a310748d79e9927` | `86d6c7a4bedcf58591f57f9d4d8794095647bc91873afe9a372d27f6d923f917` |
+| `contract:pdf/pages` | `20839e1c14cda2631caa0552c48cd18fa7e418111a1d9fab82b36a061bea65c7` | `b6387cb722c33ec7382d4f670bfec5757732298d21832f17f7d53a525119e272` |
+| `feature_showcase:page1.png` | `b165b63b6b7a53a2930a270bfa884a6de9f06fe7b74a423eeff12bcac3354500` | `5b046de8f19a5df35649d24e9eafd0317dbe4dc9e81dbab5ead5401476494eed` |
+| `feature_showcase:pdf/bytes` | `8c90d71ac00a2ed20bf6de7079fca2ca4c3ec127968dde1268bd7905c3058e9c` | `c2837d92d8173a6558552ac593c3ccfa34aa62a2881addfb08f2d0f9cc4afd53` |
+| `feature_showcase:pdf/pages` | `b3763260873c714fbb04790f05a930357613edd21b3ae3a9b4050dd0adf48c76` | `46dab878557c58100c151378a6997da8850ad37d8d110468c701403568a4ff5e` |
+| `invoice:pdf/bytes` | `c82b30e2927241095920c7ddcbaef65524f14143361095ab89a0588c39c367d1` | `619036df863df3628f5d59bfa541664bbe0c560a33ff45b5e56d64234d766816` |
+| `invoice:pdf/pages` | `c16909cc42123d6a418af5b446a6553ea3a0bda71761f472728ebc338c315a51` | `24974c069619e9462717b21a6c22534ed350b5411179c8613ddc32d0846efa8b` |
+| `letter:page1.png` | `00bd81be3d3fc8ad39f2b450b55654f440fc1f43df0a4470fcb74716536d8350` | `31e10f4b5f87c2f98510ea865f718e83b88235a1c1e09e076faebf7453c41e4b` |
+| `letter:pdf/bytes` | `6ec9104a41b494d0c0cf7a22e6023747233597eb2ad938c9ff6f7eaf22b5863f` | `1be83465f6362ab44c28f855cd60b14628049cf7b6fe6c45544a6eb50f5e1b2b` |
+| `letter:pdf/pages` | `cee5482bee544d3326d0f33e0c430b4f15f483f8bd4a2c78935e2458a2c07d5d` | `d39c430c5affe1174dbb2e1fc1d900690099a29f270ca60717f5f2b466064385` |
+| `proposal:page1.png` | `2f9f9ff04aa32a98c208449b185ce1ebf339357d4eed4692ef4d54ce8e884928` | `7ce158bebdf86a3b72485e4d3f8ad098dc5c778120b616aaae1c4f705912c59b` |
+| `proposal:pdf/bytes` | `367829f526404da980d609d73f5b5cd81b5a245fc4319b84913c265b587133c3` | `7ec32e1a891927740b8284d80cd843b63ec3f67aa4c537bcef4cf5396e928254` |
+| `proposal:pdf/pages` | `5f78b59750592f4998cdf1055b005a36731cc8bf6986f06fbe75eb9cf31f8102` | `32ae2091c40bbfc5dfbfa3838a2dfb353c9ad6bad72aef2fc764e1bb3df9f4f3` |
+| `quote:page1.png` | `3b124c3b7eb138d80f142628c214d3883a7c107c4bc54b616cbbf01284be8c78` | `3d4260f961f57f4b86947532f78722241b3882bcfe1d247d527352fde820d2fb` |
+| `quote:pdf/bytes` | `d32d9ed59ce3d5fafc7b30225f60ec07586baf46d324d69f544526839581e4ee` | `514320a2265d04ebbb8c694f0b7cb7c3777650b3cfc526768cfa51b587204c45` |
+| `quote:pdf/pages` | `c468c00feea55bb9a490f02506e80bac0bb10e4f50c1da8343ae6fa306a840ea` | `0139b8fce86876871cf4a7160b62bf254f7d39ac286a5a2c5926f73d66007564` |
+| `report:page1.png` | `1a0e9a0f6185afacda2a1e42fd134ae3c4f7e6b091d785f6fac64ab61881b830` | `09bfdb075618fdd05b388f40f952ce24a599dd8087ceb04c3a6bd32aa6be10ba` |
+| `report:pdf/bytes` | `cd067ee6bcc5764da7218f566bb14eea12dc21b4d83ee6f2383362be7cc27f20` | `193b2973a796e452a8ff828686abf2fca41d042a0be65aed171d5d6ed7206f8d` |
+| `report:pdf/pages` | `d9569892ec83e431e7a705001d945281bbce9602b432c24b9675e095826ee0cc` | `ce852cf28d0d5f379c01c71569fed869c5024a9762ca7b459f26b81f662c4ed7` |
+
+### Cause per sample and key
+
+The activation counts are admitted paragraph layouts from the instrumented log. The pages are PDF pages with any changed content-stream operand. `pdf/pages` and `pdf/bytes` move for every listed sample because at least one page content stream moves. `page1.png` moves only where page 1 itself carries an admitted paragraph.
+
+| Sample | Admitted Carlito paragraphs by size | PDF pages moved (unchanged) |
+|---|---|---|
+| contract | 3 at 11 pt, 7 at 16 pt (Heading1) | 1, 3, 5 (2, 4) |
+| feature_showcase | 43 at 11, 24 at 13, 12 at 16, 1 at 28, 1 at 72 pt | 1 to 6, 8 to 11 (7, 12) |
+| invoice | 4 at 11 pt, 1 at 14 pt | 2 (1) |
+| letter | 2 at 10, 18 at 11, 1 at 12 pt | 1, 2 |
+| proposal | 1 at 10, 4 at 11, 2 at 12, 3 at 13, 2 at 14, 6 at 16 pt | 1 to 6 |
+| quote | 2 at 11, 1 at 14, 1 at 16, 1 at 28 pt | 1, 2 |
+| report | 2 at 9, 8 at 11, 6 at 13, 1 at 14, 4 at 16 pt | 1 to 5 |
+
+All 161 activations come from the initial producer at `engine.rs:13551`. The paginator reflow re-application at `paginator.rs:5150` never ran for any sample.
+
+#### Page 1 per sample
+
+These are complete lists of the page 1 lines that move. They come from the pinned `pdftotext -bbox` comparison of the kept PDFs. "Stay put" means the line's words keep identical boxes.
+
+- **contract** (221 words, 40 moved). Five lines move:
+  - 11 pt, +0.2041 pt: the two-line introductory agreement paragraph, and the line saying the Company and Employee are collectively the Parties.
+  - 16 pt, +0.2969 pt: the Article 1 and Article 2 headings.
+
+  The following stay put:
+  - The header and footer.
+  - The 24 pt Georgia title.
+  - The EMPLOYER and EMPLOYEE paragraphs, which mix a bold run with a regular run and so are not uniform in FontId.
+  - The numbered clauses 1.1 to 2.1 and the bulleted list.
+- **feature_showcase** (18 words, 18 moved). All of them move:
+  - The 72 pt cover title by +1.3359 pt, the maximum.
+  - The 28 pt subtitle by +0.5195 pt.
+  - The 13 pt cover paragraph by +0.2412 pt.
+- **invoice** (123 words, 0 moved). Page 1 holds only table-cell text, furniture and empty body paragraphs. The rule excludes all three, so `invoice:page1.png` and the invoice golden buffer stay unchanged.
+- **letter** (176 words, 108 moved). These lines move by +0.2041 pt at 11 pt:
+  - The sender block, date and recipient block.
+  - The subject line and salutation.
+  - The first two body paragraphs.
+
+  The three numbered list items and the footer stay put.
+- **proposal** (18 words, 15 moved).
+  - The 14 pt prepared-for line moves by +0.2598 pt.
+  - The 12 pt prepared-by line and the 12 pt date move by +0.2227 pt.
+  - The Georgia title "AI Platform Modernization" stays put. It resolves to Gelasio.
+- **quote** (136 words, 17 moved).
+  - The 28 pt Helvetica-requested title moves by +0.5195 pt. It resolves to Carlito Bold.
+  - The two 11 pt address lines move by +0.2041 pt.
+  - The 16 pt heading moves by +0.2969 pt.
+  - The header, the quotation detail table, the parts table and the footer stay put.
+- **report** (16 words, 11 moved).
+  - The 14 pt division line moves by +0.2598 pt.
+  - The 11 pt prepared-by line moves by +0.2041 pt.
+  - The Georgia cover title lines "Q4 2025" and "Environmental Impact Report" stay put.
+
+### Exact changed pixel samples, 6
+
+The old values are the committed `scripts/golden_pixel_manifest.json` (SHA256 `ad39a9f4d2d43eaecaf9184c8e5226277102f4c2b80428ae8657ed49bcfaa378`). The manifest stores width, height and the decoded RGBA SHA256 per sample at 150 DPI with pdftoppm 26.01.0. The new values come from `golden_png_harness.py --check` and the same decode at `78a3c9dc`. The cause per sample is the same page 1 baseline shift as `page1.png` above, rasterized by Poppler instead of the internal renderer.
+
+| Sample | Old size | Old `rgba_sha256` | New size | New `rgba_sha256` |
+|---|---|---|---|---|
+| contract | 1275x1650 | `fce2b58a478d5660449936797ab58efe710e237d5a0e9de83fddae2386694360` | 1275x1650 | `820aa86561e6ee1bf59ff0ca423c991389c280dd7bf65c67dc1037ebbb84a612` |
+| feature_showcase | 1275x1650 | `5eccbcd5eac58c7532d1e4ab9e99ea6bb7d50f8077b5d92f5257849234d90b4f` | 1275x1650 | `96abf3ec8702501a81655364d952cfda33121cb6f2e80e4658d59f6cf18d6ca5` |
+| letter | 1275x1650 | `da80e85b472f1f0b6ceb50d5d9b6ca696286ed14e68c6b153628f7902910e406` | 1275x1650 | `db10fe2fd43c410db467e3a02c43f65107402a12dd7ba74f8eb85e64c0746502` |
+| proposal | 1275x1650 | `beb6afd8e18e652a9bc5e190b0071422c19d466bb9f44c65ef78003289eea98d` | 1275x1650 | `af1fe02dd7723cb5ba8d0b9ad5cba6b6412741b203851614247115a1b8a797b9` |
+| quote | 1275x1650 | `4056128be6e0e069d468b23957cc21774c5e8a361548981cf76866c2ed9f2a22` | 1275x1650 | `8524801a8c103e5730468559ea32f47f9c91ec43b735656db4ba8f8f517eb1a4` |
+| report | 1275x1650 | `a4cea515e8ea1ca4642b0e0771378dd80765027d451418532683de6ba44f4358` | 1275x1650 | `91152cf9672ce349bf4dfa4a0cf26cd1b097b6b7a25397b2d612ba971496b6c0` |
+
+All seven dimensions stay at 1275x1650. The manifest's `dpi` (150) and `rasterizer` (`pdftoppm version 26.01.0`) fields are unchanged. A re-record rewrites only its `reason` text and these six digests.
+
+### Unchanged controls, 29 hash keys and 1 pixel sample
+
+These must equal the committed baseline after re-record. Any change blocks.
+
+| Key | Value |
+|---|---|
+| `contract:pdf/resources` | `78f88c3710332f3ec80b29fc09cfe8627cb92c0043352f6201e584a389c51277` |
+| `contract:word/document.xml` | `3cb3cf43d2c3ad2f7ba3403c8451c09a066b2c34ce2335f42d4f01fd35154e0b` |
+| `contract:word/numbering.xml` | `831dc1977beaa48b4f2999f50751dc3b075418daabe1307cc7b3242267b7f1b4` |
+| `contract:word/styles.xml` | `49687b10d19688bf634d4967a488eca42eec85ee54c4730af334e5fb1107a7f4` |
+| `feature_showcase:pdf/resources` | `3573cc6e7183b5e912bfde97f11edea4ec44bb40e1b8f066eeb9b4e5e7726d62` |
+| `feature_showcase:word/document.xml` | `ad275d2e793fadbea37ca8c4a8d02890cae85caa0ff4326432e61f582ec148d0` |
+| `feature_showcase:word/numbering.xml` | `59283ab7d3fbd70ab110b2c9aa4b9f7f41443ef7c24bc6db3c248ee908e44232` |
+| `feature_showcase:word/styles.xml` | `36e2057c493e6695e41dc5b96a369c72a31bc1f271f6bbafdd58899352450033` |
+| `invoice:page1.png` | `380b32f48c4e0bc3b04f5ae80204340f8181cf503a3bc3c46af26de759d6e2a3` |
+| `invoice:pdf/resources` | `c552bfcfad9a8f29d72498aa04c8b8c4020be66b9893ac8e72c45e5332376f95` |
+| `invoice:word/document.xml` | `654a17c8e9166e33f4b22409a8d64445566595eed998a18840c17bae234dd185` |
+| `invoice:word/numbering.xml` | `null` (absent part, the baseline's only null) |
+| `invoice:word/styles.xml` | `49687b10d19688bf634d4967a488eca42eec85ee54c4730af334e5fb1107a7f4` |
+| `letter:pdf/resources` | `5a7a55066728b38cf0cc955d896cc24393e962258744fbebee6730d254ee9d28` |
+| `letter:word/document.xml` | `b63aa85486da1f46991fc8327790f9e15f5011140442dca56f3021c32e343754` |
+| `letter:word/numbering.xml` | `7b1d7268c595b24ecd1ba22f9f48ed10266219a32f32058dfd45c0fcb204bb92` |
+| `letter:word/styles.xml` | `49687b10d19688bf634d4967a488eca42eec85ee54c4730af334e5fb1107a7f4` |
+| `proposal:pdf/resources` | `c18179439c745ec1aa074fb5e3f0755f430867b5b15698884fe6861f7a179421` |
+| `proposal:word/document.xml` | `9aa3714870271b3ab54aba520a86207c9509c514894812244c9d2b8bd848b61e` |
+| `proposal:word/numbering.xml` | `1ec13ec49ac3cc11e53bfdf30d2e3c837190ef17d1094bb4a9ed116d8ba00b1d` |
+| `proposal:word/styles.xml` | `c7e6e22b5bd3820ba828b1a78927f115d1583cc8e53017dcdbe708d23ad0a90d` |
+| `quote:pdf/resources` | `7e9626233181d07e8d0bfa3c302f6a457133de1e9b5a124ae0e0d53ed7dbe03d` |
+| `quote:word/document.xml` | `382207c4225018c30e97419f6c515f3548d484a48ecb359339e91aeb765e9778` |
+| `quote:word/numbering.xml` | `7b1d7268c595b24ecd1ba22f9f48ed10266219a32f32058dfd45c0fcb204bb92` |
+| `quote:word/styles.xml` | `49687b10d19688bf634d4967a488eca42eec85ee54c4730af334e5fb1107a7f4` |
+| `report:pdf/resources` | `5010450bb7ad7cdb168bb355dc49ba50fc520faade505e391048c44f34d0bb00` |
+| `report:word/document.xml` | `33c069df26f72df9963e86ff8e050a57bd25c38ae05061098020a210d1c32824` |
+| `report:word/numbering.xml` | `59283ab7d3fbd70ab110b2c9aa4b9f7f41443ef7c24bc6db3c248ee908e44232` |
+| `report:word/styles.xml` | `49687b10d19688bf634d4967a488eca42eec85ee54c4730af334e5fb1107a7f4` |
+
+The unchanged pixel control is invoice, 1275x1650, `9f10422c4b3d695a0e43051de97e32c6ac32b8ff3478cf0a956743203f1200aa`. The DOCX packages of all seven samples are byte-identical between `53770bd5` and `78a3c9dc`, which covers the 21 XML controls.
+
+### Cardinality
+
+- The hash baseline keeps 49 entries, which is 7 samples times 7 keys: three XML parts, `page1.png`, and `pdf/pages`, `pdf/resources`, `pdf/bytes`. It keeps the single null `invoice:word/numbering.xml`.
+- The split is 20 changed and 29 unchanged. No key is added or removed.
+- The golden manifest keeps seven samples, which is 6 changed and 1 unchanged, all at 1275x1650.
+- `page1.png` (internal renderer) and the golden buffers (Poppler) change on the same six samples. No one-to-one digest relation is assumed between them.
+
+### Tool and source pins
+
+- Rust toolchain `rustc 1.97.1 (8bab26f4f 2026-07-14)`, aarch64-apple-darwin. Cargo `--locked --offline --jobs 2`, `CARGO_NET_OFFLINE=true`, `CARGO_BUILD_JOBS=2`, separate `CARGO_TARGET_DIR` per tree. `Cargo.lock` was unchanged by every build (SHA256 `918faaaf6a2068b6233436eadc23dac2aa68a6d8670f1798b822baf88fda3d5a` at `78a3c9dc`).
+- Rasterizer `pdftoppm version 26.01.0` from `~/.local/share/rdocx-oracles/bin`, prepended to PATH. Diagnostic `pdftotext` 26.01.0 comes from the same directory.
+- Python 3.12.13 (uv cpython-3.12.13-macos-aarch64-none).
+- Deterministic font mode only. The generator's PDF and PNG exports call `layout_for_options(..., true)`, which uses the bundled database. No system fonts, caller fonts or aliases are involved.
+- `scripts/hash_harness.py` SHA256 `0d968b4bc9bbe931df6ba3a7a2192d048b5731b8584254206d67a96cf179adac`. `scripts/golden_png_harness.py` SHA256 `eb040909ffa52f4225f5a5aa2be16475208db214cc9d5f587ea235ce6ee2382a`. `crates/rdocx/examples/generate_all_samples.rs` SHA256 `4834205c6265b4ed57df698a3d4d2f53b8e7741eff8a6a64518f8a5f36cc15a6`. These are identical at `53770bd5` and `78a3c9dc`, and they match the hash-exposure review's pins.
+- Harness exits: `53770bd5` hash 0 ("49 entries match") and golden 0 ("7 page-one pixel buffers match"). `78a3c9dc` hash 1 and golden 1, with exactly the 20 keys and 6 samples above. The `78a3c9dc` hashes are byte-identical to the independent prior investigation run (`s961-harness-investigation-1/hashes-7-fx290-78a3c9dc.json`). The six changed golden digests also equal those from that investigation's `golden-3` run. That run was at the sprint commit `9dddb9f1`, a descendant of `78a3c9dc`, so it is not a replication at the same commit.
+
+### Sprint tip control
+
+The current sprint tip `a8380ff1` was built and checked the same way. Its 49 hashes and seven golden digests are byte-identical to the `78a3c9dc` values above, and its committed baseline and manifest are unchanged. So the S96.1 commits after `78a3c9dc` up to that tip, including F-X298, produce no net delta. Endpoint equality alone cannot rule out a delta that one commit added and a later commit cancelled. The prior investigation's identical results at `9dddb9f1` and `b7592a36` narrow that window. Any commit after `a8380ff1` must be attributed separately before re-record.
+
+### Relation to the hash-exposure review
+
+This section supplies what `F-X290-body-distribution-hash-exposure-preparation-pass-1.md` left open:
+
+- The exact changed subset is 20 of the 28 exposed render keys and 6 of the 7 pixel buffers.
+- The cause per key is the body rule on actual Carlito FontIds, by page and by stream operator.
+- `pdf/resources` does not move, so no resource stream cause is needed.
+- The 49 and seven cardinality is unchanged.
+
+The review left open whether the Helvetica-requested quote title is eligible. It is. The existing deterministic fallback resolves Helvetica to Carlito Bold (`font.rs:2874`), and the rule keys on the actual FontId as the plan requires. So the 28 pt title activates and moves by +0.5195 pt. The review's invoice caution was right. Invoice changes `pdf/pages` and `pdf/bytes` through page 2, while its page 1 raster and golden buffer stay unchanged.
