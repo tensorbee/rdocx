@@ -992,8 +992,14 @@ impl Document {
         let thread = candidate.prepare_comment_thread_move(id, &selected)?;
         candidate.remove_comment_source_for_move(&thread.source, id)?;
         candidate.anchor_existing_comment_on_text(id, anchor, occurrence)?;
+        // The literal guard proved `anchor` on its own axis, where tabs and
+        // breaks have zero width. Placement compares the projected anchor
+        // text, as the range route does.
+        let expected = candidate
+            .comment_anchor_text(id)?
+            .ok_or_else(|| Error::Other("comment move lost the destination skeleton".into()))?;
         candidate.restore_comment_reference_run(id, &thread.source)?;
-        thread.validate(&mut candidate, id, anchor)?;
+        thread.validate(&mut candidate, id, &expected)?;
         let reopened = candidate.prepare_and_reopen_staged()?;
         self.commit_staged_mutation(reopened);
         Ok(())
