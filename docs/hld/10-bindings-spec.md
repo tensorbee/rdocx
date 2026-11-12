@@ -1790,7 +1790,13 @@ without inserting content. `validate_internal_relationship_for_story`,
 `hyperlink_url_for_story` resolve only through the story owner's relationship
 set and reject stale owners, missing identifiers, wrong types, wrong target
 modes, and missing internal targets. These additions do not add a trait,
-generic parameter, or WASM or CLI surface. `Document::replace_image` and
+generic parameter, or WASM or CLI surface. The document-part writers
+`Document::add_hyperlink_relationship` and `append_hyperlink` keep their
+infallible signatures. Their additive checked variants
+`try_add_hyperlink_relationship(url) -> Result<String>` and
+`try_append_hyperlink(text, url) -> Result<()>` refuse a character XML 1.0
+cannot carry before any change, as HLD 04 states, and add no Python, WASM or
+CLI surface. `Document::replace_image` and
 `replace_image_for_story` preserve the selected relationship identifier and
 drawing XML in a staged mutation. Shared targets use copy-on-write, while a
 format change receives a deterministic canonical extension and matching
@@ -1812,6 +1818,13 @@ refuse a `text` character XML 1.0 cannot carry with `XmlError` naming
 refusal follows the handle, argument, tooltip and route refusals and leaves the
 document unchanged. Table-cell and related-story appends already refuse inside
 their checked edit, and internal links keep their `internal hyperlink` refusal.
+The same body paragraphs refuse an external `url` character XML 1.0 cannot
+carry with `XmlError` naming `hyperlink URL` and the one-based character
+position, after the text refusal and before any change. Table-cell links
+already refuse such a URL inside their checked edit, related-story links when
+their story relationship is staged, and `Document.add_hyperlink_to_story` and
+`Document.set_hyperlink_url` in their staged package check, each before
+publication with `PackageError` naming the relationship part, line and column.
 `Document::set_hyperlink_url` and `remove_hyperlink` edit the link at one
 position of a story's `story_links` list in any story, through the relationship
 set of that story's part. A relationship that only this link references is

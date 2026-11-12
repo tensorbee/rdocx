@@ -730,6 +730,13 @@ and `Paragraph::add_hyperlink` writes a schema-ordered `w:hyperlink` that
 references it. The same paragraph writer emits explicit hard breaks as run
 content. Both operations use the existing package-preserving save path, so
 unmodelled parts and relationships remain intact.
+`Document::add_hyperlink_relationship` and `Document::append_hyperlink` do not
+check their text or URL, so a character XML 1.0 cannot carry fails at save.
+The additive checked `Document::try_add_hyperlink_relationship` and
+`Document::try_append_hyperlink` refuse such a value with `Error::Oxml` before
+the model changes, naming `hyperlink text` or `hyperlink URL`, text first, and
+the one-based character position. They return an exhausted relationship id
+range as an error rather than panicking.
 
 Numbering state is also fail-closed at this boundary. Definition and instance
 create, update, and remove operations run on a staged candidate. They validate

@@ -645,12 +645,16 @@ impl PyParagraph {
                     .map_err(|error| crate::rdocx_to_pyerr(py, error))?,
             );
             // Only the staging candidate has changed so far. A body append
-            // would publish and then fail at save, so refuse its text here,
-            // after the handle, argument, tooltip and route refusals. Cell and
-            // Related appends already refuse inside their checked edit.
+            // would publish and then fail at save, so refuse its text and its
+            // URL here, after the handle, argument, tooltip and route refusals.
+            // Cell and Related appends already refuse inside their checked edit.
             if matches!(&location, ParagraphLocation::Body(_)) {
                 oxml_core::xml::reject_non_xml_characters(label, text)
                     .map_err(|error| crate::rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
+                if let Some(url) = url {
+                    oxml_core::xml::reject_non_xml_characters("hyperlink URL", url)
+                        .map_err(|error| crate::rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
+                }
             }
             let prepared =
                 document.prepare_word_revision(py, &candidate, operation, publication)?;

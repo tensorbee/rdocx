@@ -14808,6 +14808,225 @@ def test_body_paragraph_text_refuses_non_xml_characters(leg, tmp_path):
                 assert document.to_bytes() == before
 
 
+# External hyperlink URL to the one-based character position the body refusal
+# names. The astral prefix makes the character position differ from UTF-16
+# and byte offsets.
+_FX311_INVALID_URLS = {
+    "https://example.com/\x01": "U+0001 at character 21",
+    "\x00": "U+0000 at character 1",
+    "https://example.com/ok\x0b": "U+000B at character 23",
+    "https://example.com/\U0001F600\x01": "U+0001 at character 22",
+    "https://example.com/\ufffe": "U+FFFE at character 21",
+    "https://example.com/\uffff": "U+FFFF at character 21",
+}
+_FX311_VALID_URLS = (
+    "https://example.com/a\tb",
+    "https://example.com/a\nb",
+    "https://example.com/a\rb",
+    "https://example.com/\x7f",
+    "https://example.com/\x85",
+    "https://example.com/\U0001F600",
+    "https://example.com/\ufffd",
+    "",
+)
+_FX311_BAD_URL = "https://example.com/\x01"
+# Routes that already refuse at checked publication name the relationship part.
+_FX311_ROUTE_REFUSAL = re.compile(
+    r"^OPC package error: (/word/_rels/[a-z0-9]+\.xml\.rels) holds U\+0001 at line \d+, "
+    r"column \d+, a character XML 1\.0 cannot carry$"
+)
+
+
+def _fx311_link_parts(document):
+    return (
+        _package_part_bytes(document, "word/document.xml"),
+        _package_part_bytes(document, "word/_rels/document.xml.rels"),
+    )
+
+
+def _fx311_assert_route_refusal(document, action, part):
+    import rdocx
+
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError) as refused:
+        action()
+    message = str(refused.value)
+    assert type(refused.value) is rdocx.PackageError, message
+    match = _FX311_ROUTE_REFUSAL.match(message)
+    assert match is not None and match.group(1) == part, message
+    assert "hyperlink URL" not in message
+    assert document.to_bytes() == before
+
+
+def _fx311_route_paragraph(owner):
+    import rdocx
+
+    if owner in ("cell", "related"):
+        return (*_fx310_cell_or_related(owner), "/word/_rels/document.xml.rels")
+    document = rdocx.Document()
+    document.add_paragraph("held body")
+    if owner == "header":
+        paragraph = document.section(0).header.add_paragraph("held header")
+        return document, paragraph, "/word/_rels/header1.xml.rels"
+    if owner == "footnote":
+        note = document.add_footnote(document.paragraphs[0].runs[0], "held note")
+        return document, note.paragraphs[0], "/word/_rels/footnotes.xml.rels"
+    document.add_comment_on_text("held body", author="A", text="note text")
+    items = [item for item in document.story_items
+             if item.story.kind == "comment" and item.kind == "paragraph"]
+    return document, items[0].paragraph, "/word/_rels/comments.xml.rels"
+
+
+def _fx311_story(kind):
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("held body")
+    if kind == "header":
+        document.set_header("held header")
+    elif kind == "comment":
+        document.add_comment_on_text("held body", author="A", text="note text")
+    return document, next(story for story in document.stories if story.kind == kind)
+
+
+def _fx311_linked(kind):
+    import rdocx
+
+    if kind == "anchor":
+        document = _replace_document_body(
+            rdocx.Document(),
+            _FX310_BOOKMARK + '<w:p><w:hyperlink w:anchor="bm"><w:r><w:t>link</w:t></w:r></w:hyperlink></w:p>',
+        )
+        return document, document.hyperlinks[0]
+    document, story = _fx311_story(kind)
+    document.add_hyperlink_to_story(story, "link", "https://example.com/old")
+    return document, next(link for link in document.hyperlinks if link.story.kind == kind)
+
+
+@pytest.mark.parametrize(
+    "leg",
+    ["url_direct", "url_block_control", "url_valid", "url_order", "url_routes", "url_story", "url_importers"],
+)
+def test_body_external_hyperlink_url_refuses_non_xml_characters(leg, tmp_path):
+    import rdocx
+
+    if leg in ("url_direct", "url_block_control"):
+        placement = leg[len("url_"):]
+        for sample, position in _FX311_INVALID_URLS.items():
+            document, paragraph = _fx310_body_paragraph(placement)
+            run = paragraph.runs[0]
+            before = document.to_bytes()
+            with pytest.raises(rdocx.XmlError) as refused:
+                paragraph.add_hyperlink("link", sample)
+            assert str(refused.value) == (
+                f"OXML parsing error: invalid value: hyperlink URL holds {position}, "
+                "a character XML 1.0 cannot carry"
+            )
+            assert document.to_bytes() == before
+            assert paragraph.text == run.text == "held body"
+            assert len(paragraph.runs) == 1
+            path = tmp_path / f"{leg}.docx"
+            document.save(path)
+            reopened = rdocx.Document.open(path)
+            assert reopened.paragraphs[-1].text == "held body"
+            assert len(reopened.hyperlinks) == 0
+            # The refusal leaked no relationship id: a later link matches a twin.
+            paragraph.add_hyperlink("link", "https://example.com/ok")
+            twin, held = _fx310_body_paragraph(placement)
+            held.add_hyperlink("link", "https://example.com/ok")
+            assert _fx311_link_parts(document) == _fx311_link_parts(twin)
+    elif leg == "url_valid":
+        for placement in ("direct", "block_control"):
+            for url in _FX311_VALID_URLS:
+                document, paragraph = _fx310_body_paragraph(placement)
+                assert paragraph.add_hyperlink("link", url).text == "link"
+                parts = _fx311_link_parts(document)
+                twin, held = _fx310_body_paragraph(placement)
+                held.add_hyperlink("link", url)
+                assert _fx311_link_parts(twin) == parts
+                reopened = rdocx.Document.from_bytes(document.to_bytes())
+                assert reopened.paragraphs[-1].text == "held bodylink"
+    elif leg == "url_order":
+        stale_document, stale = _fx310_body_paragraph("direct")
+        stale_document.insert_section(0)
+        stale_before = stale_document.to_bytes()
+        with pytest.raises(rdocx.StaleElementError):
+            stale.add_hyperlink("link", _FX311_BAD_URL)
+        assert stale_document.to_bytes() == stale_before
+        document, paragraph = _fx310_body_paragraph("direct")
+        before = document.to_bytes()
+        with pytest.raises(NotImplementedError, match="add_internal_hyperlink"):
+            paragraph.add_hyperlink("link", _FX311_BAD_URL, anchor=paragraph)
+        assert document.to_bytes() == before
+        with pytest.raises(rdocx.XmlError, match=r"hyperlink tooltip holds U\+0002 at character 1,"):
+            paragraph.add_hyperlink("link", _FX311_BAD_URL, tooltip="\x02")
+        assert document.to_bytes() == before
+        deep = _replace_document_body(
+            rdocx.Document(),
+            "<w:sdt><w:sdtPr/><w:sdtContent><w:sdt><w:sdtPr/><w:sdtContent>"
+            "<w:p><w:r><w:t>deep</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt>",
+        )
+        deep_before = deep.to_bytes()
+        with pytest.raises(rdocx.RdocxError, match="no checked physical owner") as routed:
+            deep.paragraphs[0].add_hyperlink("link", _FX311_BAD_URL)
+        assert type(routed.value) is rdocx.RdocxError
+        assert deep.to_bytes() == deep_before
+        with pytest.raises(rdocx.XmlError, match=r"hyperlink text holds U\+0001 at character 1,"):
+            paragraph.add_hyperlink("\x01", _FX311_BAD_URL)
+        assert document.to_bytes() == before
+        with pytest.raises(rdocx.XmlError, match=r"hyperlink URL holds U\+0001 at character 21,"):
+            paragraph.add_hyperlink("link", _FX311_BAD_URL)
+        assert document.to_bytes() == before
+    elif leg == "url_routes":
+        for owner in ("cell", "related", "header", "footnote", "comment"):
+            document, paragraph, part = _fx311_route_paragraph(owner)
+            _fx311_assert_route_refusal(
+                document, lambda paragraph=paragraph: paragraph.add_hyperlink("link", _FX311_BAD_URL), part
+            )
+    elif leg == "url_story":
+        for kind, part in (
+            ("body", "/word/_rels/document.xml.rels"),
+            ("header", "/word/_rels/header1.xml.rels"),
+            ("comment", "/word/_rels/comments.xml.rels"),
+        ):
+            document, story = _fx311_story(kind)
+            _fx311_assert_route_refusal(
+                document,
+                lambda document=document, story=story: document.add_hyperlink_to_story(
+                    story, "link", _FX311_BAD_URL
+                ),
+                part,
+            )
+        # In place for the body and header links, a new relationship for w:anchor.
+        for kind, part in (
+            ("body", "/word/_rels/document.xml.rels"),
+            ("header", "/word/_rels/header1.xml.rels"),
+            ("anchor", "/word/_rels/document.xml.rels"),
+        ):
+            document, link = _fx311_linked(kind)
+            _fx311_assert_route_refusal(
+                document,
+                lambda document=document, link=link: document.set_hyperlink_url(link, _FX311_BAD_URL),
+                part,
+            )
+    else:
+        html = '<p><a href="https://example.com/\uffff">x</a></p>'
+        with pytest.raises(rdocx.RdocxError) as refused:
+            rdocx.Document.from_html(html)
+        assert type(refused.value) is rdocx.PackageError
+        assert "/word/_rels/document.xml.rels holds U+FFFF at line" in str(refused.value)
+        assert "hyperlink URL" not in str(refused.value)
+        document = rdocx.Document()
+        document.add_paragraph("held body")
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError) as refused:
+            document.insert_html(html, after=document.paragraphs[0])
+        assert type(refused.value) is rdocx.PackageError
+        assert "/word/_rels/document.xml.rels holds U+FFFF at line" in str(refused.value)
+        assert "hyperlink URL" not in str(refused.value)
+        assert document.to_bytes() == before
+
+
 def _fx268_body_work():
     from rdocx import _rdocx
 

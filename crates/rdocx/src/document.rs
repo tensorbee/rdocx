@@ -43120,13 +43120,31 @@ impl Document {
     /// Append an external hyperlink to the last paragraph (creating one if
     /// the document is empty): adds the External relationship and wraps the
     /// new run in a hyperlink span.
+    ///
+    /// It does not check `text` or `url`. A character XML 1.0 cannot carry
+    /// fails at save. [`Self::try_append_hyperlink`] refuses it first.
     pub fn append_hyperlink(&mut self, text: &str, url: &str) {
+        self.stage_appended_hyperlink(text, url)
+            .expect("an in-memory document can install a hyperlink relationship");
+    }
+
+    /// Checked [`Self::append_hyperlink`]. A `text` or `url` holding a character
+    /// XML 1.0 cannot carry returns [`Error::Oxml`] naming `hyperlink text` or
+    /// `hyperlink URL` and the one-based character position, text first, and an
+    /// exhausted relationship id range returns its error, all before the model
+    /// changes.
+    pub fn try_append_hyperlink(&mut self, text: &str, url: &str) -> Result<()> {
+        oxml_core::xml::reject_non_xml_characters("hyperlink text", text)?;
+        oxml_core::xml::reject_non_xml_characters("hyperlink URL", url)?;
+        self.stage_appended_hyperlink(text, url)
+    }
+
+    fn stage_appended_hyperlink(&mut self, text: &str, url: &str) -> Result<()> {
         let mut candidate = self.clone_for_staging();
         candidate.invalidate_layout();
         let owner = candidate.doc_part_name.clone();
-        let rel_id = candidate
-            .add_external_relationship_checked(&owner, rel_types::HYPERLINK, url)
-            .expect("an in-memory document can install a hyperlink relationship");
+        let rel_id =
+            candidate.add_external_relationship_checked(&owner, rel_types::HYPERLINK, url)?;
 
         if !matches!(
             candidate.document.body.content.last(),
@@ -43143,6 +43161,7 @@ impl Document {
         };
         crate::Paragraph { inner: p }.add_hyperlink(text, &rel_id);
         self.commit_staged_mutation(candidate);
+        Ok(())
     }
 
     /// Add an external hyperlink relationship and return its relationship ID.
@@ -43150,16 +43169,31 @@ impl Document {
     /// Use this with [`crate::Paragraph::add_hyperlink`] when the target
     /// paragraph is not the last body paragraph, such as a paragraph inside a
     /// table cell.
+    ///
+    /// It does not check `url`. A character XML 1.0 cannot carry fails at
+    /// save. [`Self::try_add_hyperlink_relationship`] refuses it first.
     pub fn add_hyperlink_relationship(&mut self, url: &str) -> String {
+        self.stage_hyperlink_relationship(url)
+            .expect("an in-memory document can install a hyperlink relationship")
+    }
+
+    /// Checked [`Self::add_hyperlink_relationship`]. A `url` holding a character
+    /// XML 1.0 cannot carry returns [`Error::Oxml`] naming `hyperlink URL` and the
+    /// one-based character position, and an exhausted relationship id range
+    /// returns its error, both before the model changes.
+    pub fn try_add_hyperlink_relationship(&mut self, url: &str) -> Result<String> {
+        oxml_core::xml::reject_non_xml_characters("hyperlink URL", url)?;
+        self.stage_hyperlink_relationship(url)
+    }
+
+    fn stage_hyperlink_relationship(&mut self, url: &str) -> Result<String> {
         let mut candidate = self.clone_for_staging();
         candidate.invalidate_layout();
         let owner = candidate.doc_part_name.clone();
-        let id = candidate
-            .add_external_relationship_checked(&owner, rel_types::HYPERLINK, url)
-            .expect("an in-memory document can install a hyperlink relationship");
+        let id = candidate.add_external_relationship_checked(&owner, rel_types::HYPERLINK, url)?;
         candidate.register_pending_relationship(&owner, &id);
         self.commit_staged_mutation(candidate);
-        id
+        Ok(id)
     }
 
     /// Get a builder for the last paragraph in the body, if any. Lets
@@ -86655,6 +86689,305 @@ mod tests {
         assert_eq!(end - start, 1);
         let url = doc2.hyperlink_url(rel_id.expect("rel id"));
         assert_eq!(url.as_deref(), Some("https://gnome.org"));
+    }
+
+    // The main relationships of this package already hold rId4294967295, as in
+    // image_facades_fail_before_mutating_on_relationship_exhaustion.
+    fn fx311_exhausted_source() -> Vec<u8> {
+        let mut source = Document::new();
+        let mut package = OpcPackage::from_reader(Cursor::new(source.to_bytes().unwrap())).unwrap();
+        package
+            .get_or_create_part_rels("/word/document.xml")
+            .add_with_id(
+                &format!("rId{}", u32::MAX),
+                "urn:exhaustion",
+                "unchanged.bin",
+            );
+        let mut output = Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        output.into_inner()
+    }
+
+    fn fx311_package_bytes(document: &Document) -> Vec<u8> {
+        let mut output = Cursor::new(Vec::new());
+        document.package.write_to(&mut output).unwrap();
+        output.into_inner()
+    }
+
+    #[test]
+    fn infallible_hyperlink_writers_and_story_writers_keep_their_url_contract() {
+        use sha2::{Digest, Sha256};
+        use std::io::Read;
+
+        let bad = "https://example.com/\u{1}";
+        let saved_refusal = "/word/_rels/document.xml.rels holds U+0001 at line";
+        let mut relationship = Document::new();
+        relationship.add_hyperlink_relationship(bad);
+        let error = relationship.to_bytes().unwrap_err().to_string();
+        assert!(error.contains(saved_refusal), "{error}");
+        let mut appended = Document::new();
+        appended.append_hyperlink("link", bad);
+        let error = appended.to_bytes().unwrap_err().to_string();
+        assert!(error.contains(saved_refusal), "{error}");
+
+        let header = |document: &Document| {
+            document
+                .stories()
+                .unwrap()
+                .into_iter()
+                .find(|story| story.kind() == StoryKind::Header)
+                .unwrap()
+        };
+        let mut stories = Document::new();
+        stories.set_header("held header");
+        stories
+            .add_hyperlink_to_story(&header(&stories), "link", "https://example.com/old")
+            .unwrap();
+        let before = stories.to_bytes().unwrap();
+        let story_refusal = "OPC package error: /word/_rels/header1.xml.rels holds U+0001 at line";
+        for writer in 0..3 {
+            // Each refusal leaves the story revision, so a fresh id is current.
+            let header = header(&stories);
+            let error = match writer {
+                0 => stories
+                    .add_hyperlink_relationship_to_story(&header, bad)
+                    .map(drop),
+                1 => stories.add_hyperlink_to_story(&header, "link", bad),
+                _ => stories.set_hyperlink_url(&header, 0, bad),
+            }
+            .unwrap_err()
+            .to_string();
+            assert!(error.starts_with(story_refusal), "{error}");
+            assert_eq!(stories.to_bytes().unwrap(), before);
+        }
+
+        // Compared by hand between the predecessor and the fixed source.
+        let mut valid = Document::new();
+        valid.append_hyperlink("link", "https://example.com/ok");
+        let mut archive = zip::ZipArchive::new(Cursor::new(valid.to_bytes().unwrap())).unwrap();
+        for name in ["word/document.xml", "word/_rels/document.xml.rels"] {
+            let mut data = Vec::new();
+            archive
+                .by_name(name)
+                .unwrap()
+                .read_to_end(&mut data)
+                .unwrap();
+            let digest = Sha256::digest(&data)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>();
+            println!("FX311 append_hyperlink {name} sha256 {digest}");
+        }
+
+        let source = fx311_exhausted_source();
+        let expected = r#"an in-memory document can install a hyperlink relationship: Other("relationship id range is exhausted")"#;
+        for writer in 0..2 {
+            let mut document = Document::from_bytes(&source).unwrap();
+            let before = fx311_package_bytes(&document);
+            let paragraphs = document.paragraph_count();
+            let payload = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if writer == 0 {
+                    document.add_hyperlink_relationship("https://example.com/ok");
+                } else {
+                    document.append_hyperlink("link", "https://example.com/ok");
+                }
+            }))
+            .unwrap_err();
+            assert_eq!(
+                payload.downcast_ref::<String>().map(String::as_str),
+                Some(expected)
+            );
+            assert_eq!(fx311_package_bytes(&document), before);
+            assert_eq!(document.paragraph_count(), paragraphs);
+        }
+    }
+
+    // URL or text to the one-based character position the refusal names. The
+    // astral prefix makes the character position differ from UTF-16 and byte
+    // offsets.
+    const FX311_INVALID_URLS: [(&str, &str); 6] = [
+        ("https://example.com/\u{1}", "U+0001 at character 21"),
+        ("\u{0}", "U+0000 at character 1"),
+        ("https://example.com/ok\u{b}", "U+000B at character 23"),
+        (
+            "https://example.com/\u{1F600}\u{1}",
+            "U+0001 at character 22",
+        ),
+        ("https://example.com/\u{FFFE}", "U+FFFE at character 21"),
+        ("https://example.com/\u{FFFF}", "U+FFFF at character 21"),
+    ];
+    const FX311_VALID_URLS: [&str; 8] = [
+        "https://example.com/a\tb",
+        "https://example.com/a\nb",
+        "https://example.com/a\rb",
+        "https://example.com/\u{7F}",
+        "https://example.com/\u{85}",
+        "https://example.com/\u{1F600}",
+        "https://example.com/\u{FFFD}",
+        "",
+    ];
+    const FX311_INVALID_TEXTS: [(&str, &str); 6] = [
+        ("\u{1}", "U+0001 at character 1"),
+        ("\u{0}", "U+0000 at character 1"),
+        ("ok\u{b}", "U+000B at character 3"),
+        ("\u{1F600}\u{1}", "U+0001 at character 2"),
+        ("\u{FFFE}", "U+FFFE at character 1"),
+        ("\u{FFFF}", "U+FFFF at character 1"),
+    ];
+    const FX311_VALID_TEXTS: [&str; 5] = [
+        "a\tb",
+        "a\nb",
+        "a\rb",
+        "a\u{1F600}b",
+        "plain BMP \u{E9}\u{4E2D}",
+    ];
+
+    fn fx311_refusal(label: &str, position: &str) -> String {
+        format!(
+            "OXML parsing error: invalid value: {label} holds {position}, a character XML 1.0 cannot carry"
+        )
+    }
+
+    fn fx311_links(bytes: &[u8]) -> Vec<(String, Option<String>)> {
+        Document::from_bytes(bytes)
+            .unwrap()
+            .links()
+            .into_iter()
+            .map(|link| (link.text, link.url))
+            .collect()
+    }
+
+    #[test]
+    fn checked_hyperlink_relationship_refuses_non_xml_url_before_change() {
+        let ok = "https://example.com/ok";
+        let held = || {
+            let mut document = Document::new();
+            document.add_paragraph("held body");
+            document
+        };
+        for (url, position) in FX311_INVALID_URLS {
+            let mut document = held();
+            let before = document.to_bytes().unwrap();
+            let error = document.try_add_hyperlink_relationship(url).unwrap_err();
+            assert!(matches!(error, Error::Oxml(_)), "{error:?}");
+            assert_eq!(error.to_string(), fx311_refusal("hyperlink URL", position));
+            assert_eq!(document.to_bytes().unwrap(), before);
+            let mut twin = held();
+            assert_eq!(
+                document.try_add_hyperlink_relationship(ok).unwrap(),
+                twin.try_add_hyperlink_relationship(ok).unwrap()
+            );
+            assert_eq!(document.to_bytes().unwrap(), twin.to_bytes().unwrap());
+        }
+        for url in FX311_VALID_URLS {
+            let mut document = held();
+            let id = document.try_add_hyperlink_relationship(url).unwrap();
+            let mut twin = held();
+            assert_eq!(id, twin.add_hyperlink_relationship(url));
+            let bytes = document.to_bytes().unwrap();
+            let twin_bytes = twin.to_bytes().unwrap();
+            assert_eq!(bytes, twin_bytes);
+            assert_eq!(
+                Document::from_bytes(&bytes).unwrap().hyperlink_url(&id),
+                Document::from_bytes(&twin_bytes)
+                    .unwrap()
+                    .hyperlink_url(&id)
+            );
+        }
+
+        let mut exhausted = Document::from_bytes(&fx311_exhausted_source()).unwrap();
+        let before = fx311_package_bytes(&exhausted);
+        let error = exhausted.try_add_hyperlink_relationship(ok).unwrap_err();
+        assert!(matches!(error, Error::Other(_)), "{error:?}");
+        assert_eq!(error.to_string(), "relationship id range is exhausted");
+        assert_eq!(fx311_package_bytes(&exhausted), before);
+        let error = exhausted
+            .try_add_hyperlink_relationship("https://example.com/\u{1}")
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            fx311_refusal("hyperlink URL", "U+0001 at character 21")
+        );
+        assert_eq!(fx311_package_bytes(&exhausted), before);
+        assert_eq!(exhausted.paragraph_count(), 0);
+    }
+
+    #[test]
+    fn checked_append_hyperlink_refuses_non_xml_text_and_url_before_change() {
+        let ok = "https://example.com/ok";
+        let shapes: [fn() -> Document; 3] = [
+            Document::new,
+            || {
+                let mut document = Document::new();
+                document.add_paragraph("held body");
+                document
+            },
+            || {
+                let mut document = Document::new();
+                document.add_paragraph("held body");
+                document.add_table(1, 1);
+                document
+            },
+        ];
+        let mut refusals = Vec::new();
+        for (text, position) in FX311_INVALID_TEXTS {
+            refusals.push((text, ok, fx311_refusal("hyperlink text", position)));
+        }
+        for (url, position) in FX311_INVALID_URLS {
+            refusals.push(("link", url, fx311_refusal("hyperlink URL", position)));
+        }
+        refusals.push((
+            "\u{1}",
+            "https://example.com/\u{1}",
+            fx311_refusal("hyperlink text", "U+0001 at character 1"),
+        ));
+        for shape in shapes {
+            for (text, url, expected) in &refusals {
+                let mut document = shape();
+                let before = document.to_bytes().unwrap();
+                let paragraphs = document.paragraph_count();
+                let error = document.try_append_hyperlink(text, url).unwrap_err();
+                assert!(matches!(error, Error::Oxml(_)), "{error:?}");
+                assert_eq!(&error.to_string(), expected);
+                assert_eq!(document.paragraph_count(), paragraphs);
+                assert_eq!(document.to_bytes().unwrap(), before);
+                document.try_append_hyperlink("link", ok).unwrap();
+                let mut twin = shape();
+                twin.try_append_hyperlink("link", ok).unwrap();
+                assert_eq!(document.to_bytes().unwrap(), twin.to_bytes().unwrap());
+            }
+            let valid = FX311_VALID_URLS
+                .into_iter()
+                .map(|url| ("link", url))
+                .chain(FX311_VALID_TEXTS.into_iter().map(|text| (text, ok)));
+            for (text, url) in valid {
+                let mut document = shape();
+                document.try_append_hyperlink(text, url).unwrap();
+                let mut twin = shape();
+                twin.append_hyperlink(text, url);
+                let bytes = document.to_bytes().unwrap();
+                let twin_bytes = twin.to_bytes().unwrap();
+                assert_eq!(bytes, twin_bytes);
+                assert_eq!(fx311_links(&bytes), fx311_links(&twin_bytes));
+            }
+        }
+
+        let mut exhausted = Document::from_bytes(&fx311_exhausted_source()).unwrap();
+        let before = fx311_package_bytes(&exhausted);
+        let error = exhausted.try_append_hyperlink("link", ok).unwrap_err();
+        assert!(matches!(error, Error::Other(_)), "{error:?}");
+        assert_eq!(error.to_string(), "relationship id range is exhausted");
+        assert_eq!(exhausted.paragraph_count(), 0);
+        assert_eq!(fx311_package_bytes(&exhausted), before);
+        let error = exhausted
+            .try_append_hyperlink("link", "https://example.com/\u{1}")
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            fx311_refusal("hyperlink URL", "U+0001 at character 21")
+        );
+        assert_eq!(exhausted.paragraph_count(), 0);
+        assert_eq!(fx311_package_bytes(&exhausted), before);
     }
 
     #[test]

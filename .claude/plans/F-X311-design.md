@@ -301,17 +301,17 @@ Unchanged. `scripts/hash_harness.py` runs `crates/rdocx/examples/generate_all_sa
 
 ## Implementation checklist
 
-- [ ] Recheck that the claim Base is at or after 7059ba6e and that the source pins above still hold
-- [ ] Predecessor RED: Python wheel from the claim Base with the new legs, hash and A2 digests recorded, `url_direct`, `url_block_control` and `url_order` failing. Native predecessor control A9 passing on a predecessor export that holds only that test, with its `append_hyperlink` digests recorded
-- [ ] Move the `add_hyperlink_relationship` body into private `stage_hyperlink_relationship` returning `Result<String>`, keep the infallible `.expect` message, add `try_add_hyperlink_relationship` and the doc sentence, in `crates/rdocx/src/document.rs`
-- [ ] Move the `append_hyperlink` body into private `stage_appended_hyperlink` returning `Result<()>`, keep the infallible `.expect` message, add `try_append_hyperlink` and the doc sentence, in the same file
-- [ ] Add the URL check and comment in the F-X310 Body block of `PyParagraph::append_run`
-- [ ] Add the Native predecessor control (A9), the two additive API check tests (A7, A8, A10, A11, A13) beside `append_hyperlink_round_trips`, and the Python test after the F-X310 test, all samples as ASCII escapes
-- [ ] GREEN on a fresh fixed wheel and the fixed Native source, then Python mutants M1, M3, M4 and Native mutants N1 to N5, each in its own export and target
-- [ ] Rerun the existing controls and the A12 inventory, record exits and counts from the runs themselves
-- [ ] `cargo doc -p rdocx --no-deps` clean for both new doc links
-- [ ] HLD 04, both HLD 10 sentences, and the HLD 14 F-X311 sentence and spec reference
-- [ ] Labelled behaviour commit `F-X311, refuse non-XML characters in hyperlink URLs before publication`, one commit, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Recheck that the claim Base is at or after 7059ba6e and that the source pins above still hold
+- [x] Predecessor RED: Python wheel from the claim Base with the new legs, hash and A2 digests recorded, `url_direct`, `url_block_control` and `url_order` failing. Native predecessor control A9 passing on a predecessor export that holds only that test, with its `append_hyperlink` digests recorded
+- [x] Move the `add_hyperlink_relationship` body into private `stage_hyperlink_relationship` returning `Result<String>`, keep the infallible `.expect` message, add `try_add_hyperlink_relationship` and the doc sentence, in `crates/rdocx/src/document.rs`
+- [x] Move the `append_hyperlink` body into private `stage_appended_hyperlink` returning `Result<()>`, keep the infallible `.expect` message, add `try_append_hyperlink` and the doc sentence, in the same file
+- [x] Add the URL check and comment in the F-X310 Body block of `PyParagraph::append_run`
+- [x] Add the Native predecessor control (A9), the two additive API check tests (A7, A8, A10, A11, A13) beside `append_hyperlink_round_trips`, and the Python test after the F-X310 test, all samples as ASCII escapes
+- [x] GREEN on a fresh fixed wheel and the fixed Native source, then Python mutants M1, M3, M4 and Native mutants N1 to N5, each in its own export and target
+- [x] Rerun the existing controls and the A12 inventory, record exits and counts from the runs themselves
+- [x] `cargo doc -p rdocx --no-deps` clean for both new doc links
+- [x] HLD 04, both HLD 10 sentences, and the HLD 14 F-X311 sentence and spec reference
+- [x] Labelled behaviour commit `F-X311, refuse non-XML characters in hyperlink URLs before publication`, one commit, with `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 
