@@ -664,3 +664,15 @@ and README/docs, WASM, deterministic hash/pixel/oracle corpora, supply-chain
 and applicable hosted/native strict compatibility proof remain in the final
 sprint union. No worker delivery ledger, completed status or issue closure is
 authorized here. Q-S961-02 and all retained legacy failure/hold dispositions stay.
+
+## INT clarification, canonical failure remediation, 2026-11-12
+
+Recorded by the claude INT from the root cause investigation of the F-X287 canonical failures (`~/rdocx-temp-custody-20261112/s961-f287-rc-1`, RESULT.json and candidate diffs), routed to claude under Q-S961-INT-30. No user decision changes.
+
+**Regressions to repair.** Two outputs of the integrated source break this plan:
+- `rewrite_note_marker_pair` now closes the namespace scope of an endpoint it renames in place, so a renamed legacy pair in a paragraph that holds an existing revision loses source identity and the comparison refuses. This breaks line 30 (legacy inputs with intact B/N keep their behaviour) and line 96 (the rewrite touches only its own endpoints). Line 127 asks for scope closure only on relocation. The repair closes the scope on relocation only.
+- `project_resolved_note_tombstones` still returns early unless a custody unit holds revisions, so when unrelated note work keeps the new pairs pending they reach the comparison postcondition as raw items and the comparison refuses. This breaks lines 90 to 92 and A287-8. The repair gates the projection on the global pending observation of line 90.
+
+**Fixtures.** The no-environment fallbacks of `fx287_actual_legacy_nonempty_interval_safe_accept_and_unrelated_compare` and the CLI `fx287_cli_numeric_noop_and_date_preserve_immediate_input` edit through a route that re-serializes the main part, which changes held source identity regardless of note custody. They are repaired to edit the raw fixture. The configured Word input run, set through `RDOCX_FX287_ACTUAL_A`, keeps its route and stays a separately recorded run.
+
+**Stale pins.** `issue430_comparison_note_paragraph_can_be_empty` expects the legacy marker name, and the fresh producer is V1 only (lines 39 and 115). `issue430_body_reference_split_keeps_unique_ids_and_exact_surrounding_payload` expects two copies of a foreign wrapper attribute. Under Q-S961-INT-29 three is correct, and the citation is corrected here. The reference segment of a split wrapper is a segment of the source insertion or deletion wrapper, inside which line 44 places the endpoints, and copying its header is what keeps the namespace closure line 46 requires. A freshly minted `w:` wrapper would leave an aliased run prefix unbound. The writer split records this rule: every segment of a split source wrapper, the reference segment included, carries the source wrapper's header with a fresh `w:id`.
