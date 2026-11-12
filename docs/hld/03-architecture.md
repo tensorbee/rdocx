@@ -3009,6 +3009,20 @@ Duplicate or declined optional metadata uses the original residual dynamic
 program. The positional gap emitter and separate kind-pairing policy remain.
 No signature, Field/source authority, retained cache or public error changes.
 
+One ordinary save comparison retains four successful scalar metadata reads in
+local slots through its two complete preparations. Exact lookup spelling and
+shared source allocation join the same parser result, and each comparison still
+checks the complete current model. No slot survives the operation. Unsupported
+readers, Field preparation, source qualification, writers and both output
+phases retain their existing work and first-error order.
+
+Internal binding Body owner keys are relative only after the completed physical
+inventory joins. Both full and piece producers and successful paragraph
+projections use that representation. Standalone cell stories and public Native
+locations retain physical identity and strict stale checks. Relative binding
+keys grant no reader, source or publication authority.
+
+
 Ordinary typed-body literal replacement performs the existing paragraph model
 admission before optional work. A qualified paragraph has no controls,
 revisions, raw wrappers or hyperlinks, and each direct run has zero or one Text

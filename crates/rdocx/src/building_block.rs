@@ -488,7 +488,7 @@ impl Document {
             ));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         candidate.ensure_glossary_staged()?;
         let ordinal = candidate.add_building_block_staged(part, block)?;
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -515,7 +515,7 @@ impl Document {
             ));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let part_name = candidate.ensure_glossary_staged()?;
         let content = fragment.import_content_staged(
             &mut candidate,
@@ -574,7 +574,7 @@ impl Document {
             ));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let content = fragment.import_content_staged(
             &mut candidate,
             &entry.glossary_part,
@@ -634,7 +634,7 @@ impl Document {
     pub fn building_block_fragment(&self, entry: &BuildingBlockInfo) -> Result<DocumentFragment> {
         self.checked_building_block(entry)?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let xml = candidate
             .package
             .get_part(&entry.glossary_part)

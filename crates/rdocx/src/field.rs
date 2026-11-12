@@ -341,7 +341,7 @@ impl Document {
         hyperlink: bool,
     ) -> Result<crate::ContentLocation> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let index = before
             .index_path()
             .first()
@@ -646,7 +646,7 @@ impl Document {
         let mut run = CT_R::new("");
         run.content = vec![RunContent::Field(field)];
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         candidate.insert_story_run_staged(position, run)?;
         let reopened = candidate.prepare_and_reopen_staged()?;
         self.commit_staged_mutation(reopened);
@@ -664,7 +664,7 @@ impl Document {
         oxml_core::xml::reject_non_xml_characters("caption text", &options.text)?;
         oxml_core::xml::reject_non_xml_characters("caption separator", &options.separator)?;
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let mut names = caption_bookmark_names(&candidate)?;
         let mut allocated = Vec::new();
         for suffix in ["", "_Label", "_Number"] {
@@ -910,7 +910,7 @@ impl Document {
         value: LegacyFormFieldValue,
     ) -> Result<LegacyFormFieldInfo> {
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         // Keep the pre-edit legacy owners, including related-part owners whose
         // source is rewritten below. Defer any inventory error until the
         // requested mutation has run its existing kind and identity checks.
@@ -3387,7 +3387,7 @@ impl Document {
     /// there stays in the comments part without an anchor.
     pub fn rebuild_toc(&mut self) -> Result<TocRebuildReport> {
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let document_xml = candidate
             .package
             .get_part(&candidate.doc_part_name)
@@ -3437,7 +3437,7 @@ impl Document {
             ensure_toc_entry_styles(&mut candidate, &sources)?;
         let entry_style_ids = toc_entry_style_ids(&candidate.styles, &toc_entry_styles);
         diagnostics.extend(retained_style_defects);
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let rebuilt_toc_spans = toc_spans
             .iter()
             .zip(&toc_fields)
@@ -5452,7 +5452,7 @@ fn import_fragment_content_with_state(
                 .expect("actual fragment reader companions"),
         )?;
     } else {
-        fragment.prepare_staged_package()?;
+        fragment.prepare_staged_package(None)?;
     }
     if policy.preserves_source_effective_defaults() {
         prepare_fragment_body_effective_defaults(&mut fragment)?;
@@ -26165,7 +26165,7 @@ impl Document {
     /// unsafe canonical serialization refuses without changing the document.
     pub fn rebuild_generated_tables(&mut self) -> Result<GeneratedTablesReport> {
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let mut report = GeneratedTablesReport::default();
         let original_stories =
             generated_story_inventory(&candidate, DynamicOwnerPolicy::GeneratedTables)?;
@@ -26174,7 +26174,7 @@ impl Document {
             &mut candidate,
             SimpleGeneratedOwnerContext::Tables(&original_sources),
         )?;
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let stories = generated_story_inventory(&candidate, DynamicOwnerPolicy::GeneratedTables)?;
         let mut owners = generated_table_owners(
             &candidate,
@@ -26206,7 +26206,7 @@ impl Document {
         });
         generated_source_targets(&mut candidate, &mut sources, &mut report)?;
         generated_ensure_styles(&mut candidate, &sources);
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let stories = generated_story_inventory(&candidate, DynamicOwnerPolicy::GeneratedTables)?;
         generated_publish_caches(
             &mut candidate,

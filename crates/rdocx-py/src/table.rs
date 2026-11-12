@@ -2079,32 +2079,72 @@ impl PyCell {
         let (table, row, cell) = self.validate(py)?;
         let current_related = self.current_related(py)?;
         let mut document = self.document.borrow_mut(py);
+        let mut retained = None;
         if let Some(owner) = &self.owner
-            && let Some((slot, ordinal, row, cell)) = document.local_cell_route(owner)
+            && let Some((slot, ordinal, local_row, local_cell)) = document.local_cell_route(owner)
             && let Some(candidate) = document
                 .inner
-                .direct_body_table_cell_candidate(slot, row, cell, &edit)
+                .direct_body_table_cell_candidate(slot, local_row, local_cell, &edit)
                 .map_err(|error| rdocx_to_pyerr(py, error))?
-            && document.apply_local_cell_edit(
+        {
+            #[cfg(test)]
+            let computed_rows = candidate.rows.as_ptr();
+            let declined = document.apply_local_cell_edit_retaining(
                 py,
                 slot,
                 ordinal,
-                row,
-                cell,
+                local_row,
+                local_cell,
                 candidate,
                 "Cell property edit",
                 None,
-            )?
-        {
-            return Ok(());
+            )?;
+            #[cfg(test)]
+            crate::document::note_fx297_cell_local_result(declined.is_none());
+            let Some(computed) = declined else {
+                return Ok(());
+            };
+            #[cfg(test)]
+            assert_eq!(
+                computed.rows.as_ptr(),
+                computed_rows,
+                "decline returns the original owned row buffer"
+            );
+            if current_related.is_none()
+                && document.inner.content_index_of_table(table) == Some(slot)
+                && (row, cell) == (local_row, local_cell)
+            {
+                retained = Some((slot, computed));
+            }
         }
         let mut candidate = document.inner.clone_for_staging();
+        let reuse = if let Some((slot, computed)) = retained {
+            // Replace the owned root before the old mutable table/cell access.
+            #[cfg(test)]
+            let computed_rows = computed.rows.as_ptr();
+            candidate.commit_direct_body_table(slot, computed);
+            #[cfg(test)]
+            {
+                let rdocx_oxml::BodyContent::Table(installed) = &candidate.body_children()[slot]
+                else {
+                    unreachable!("proved direct table slot")
+                };
+                assert_eq!(
+                    installed.rows.as_ptr(),
+                    computed_rows,
+                    "install moves the returned row buffer"
+                );
+            }
+            true
+        } else {
+            false
+        };
         TableLocation::new(table, &current_related.clone())
             .edit(&mut candidate, |table| {
                 let mut cell = table
                     .cell(row, cell)
                     .ok_or_else(|| rdocx::Error::Other("cell index out of range".to_owned()))?;
-                edit(&mut cell)
+                if reuse { Ok(()) } else { edit(&mut cell) }
             })
             .map_err(|error| rdocx_to_pyerr(py, error))?;
         document.adopt_property_edit(py, candidate, "Cell property edit")?;
@@ -2694,6 +2734,8 @@ impl PyCell {
     #[setter]
     fn set_width(&self, py: Python<'_>, value: i64) -> PyResult<()> {
         self.edit(py, |cell| {
+            #[cfg(test)]
+            crate::document::note_fx297_cell_property_callback(0);
             cell.set_width(rdocx::Length::emu(value));
             Ok(())
         })
@@ -2708,6 +2750,8 @@ impl PyCell {
     fn set_vertical_alignment(&self, py: Python<'_>, value: i32) -> PyResult<()> {
         let value = vertical_from_int(value)?;
         self.edit(py, |cell| {
+            #[cfg(test)]
+            crate::document::note_fx297_cell_property_callback(1);
             cell.set_vertical_alignment(value);
             Ok(())
         })
@@ -2734,7 +2778,11 @@ impl PyCell {
     #[setter]
     fn set_shading(&self, py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<()> {
         let value = table_color_hex(value, "Cell.shading")?;
-        self.edit(py, |cell| cell.set_shading_checked(&value))
+        self.edit(py, |cell| {
+            #[cfg(test)]
+            crate::document::note_fx297_cell_property_callback(2);
+            cell.set_shading_checked(&value)
+        })
     }
 
     fn border(&self, py: Python<'_>, edge: &str) -> PyResult<Option<BorderSnapshot>> {
@@ -2758,6 +2806,8 @@ impl PyCell {
         let edge = cell_border_edge(edge)?;
         let style = border_style_from_name(style)?;
         self.edit(py, |cell| {
+            #[cfg(test)]
+            crate::document::note_fx297_cell_property_callback(3);
             cell.set_border_checked(edge, style, size, &color)
         })
     }
@@ -2779,6 +2829,8 @@ impl PyCell {
         left: i64,
     ) -> PyResult<()> {
         self.edit(py, |cell| {
+            #[cfg(test)]
+            crate::document::note_fx297_cell_property_callback(4);
             cell.set_margins_checked(
                 rdocx::Length::emu(top),
                 rdocx::Length::emu(right),

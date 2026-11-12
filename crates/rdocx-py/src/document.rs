@@ -8,6 +8,31 @@ use std::path::PathBuf;
 thread_local! {
     static FX283_REFUSE_LOCAL_COMMIT: Cell<bool> = const { Cell::new(false) };
     static FX260_WORD_VISITS: Cell<usize> = const { Cell::new(0) };
+    static FX297_CELL_PROPERTY_CALLBACKS: Cell<[u64; 5]> = const { Cell::new([0; 5]) };
+    static FX297_CELL_LOCAL_RESULTS: Cell<[u64; 2]> = const { Cell::new([0; 2]) };
+}
+
+#[cfg(test)]
+pub(crate) fn note_fx297_cell_property_callback(slot: usize) {
+    FX297_CELL_PROPERTY_CALLBACKS.with(|work| {
+        let mut counts = work.get();
+        counts[slot] = counts[slot]
+            .checked_add(1)
+            .expect("test property callback counter overflow");
+        work.set(counts);
+    });
+}
+
+#[cfg(test)]
+pub(crate) fn note_fx297_cell_local_result(success: bool) {
+    FX297_CELL_LOCAL_RESULTS.with(|work| {
+        let mut counts = work.get();
+        let slot = usize::from(!success);
+        counts[slot] = counts[slot]
+            .checked_add(1)
+            .expect("test local result counter overflow");
+        work.set(counts);
+    });
 }
 
 pub(crate) fn note_fx260_word(count: usize) {
@@ -5166,6 +5191,39 @@ fn word_owner_facts(
     }))
 }
 
+/// Convert completed non-end inventory routes into internal Body lookup keys.
+/// Native/public locations and standalone cell stories keep physical identity.
+fn binding_body_lookup_location(location: rdocx::ContentLocation) -> rdocx::ContentLocation {
+    let story = location.story();
+    if story.kind() != rdocx::StoryKind::Body {
+        return location;
+    }
+    rdocx::ContentLocation::new(
+        rdocx::StoryId::new(story.kind(), story.part_name(), story.owner_index()),
+        location.item_kind(),
+        location.index_path().to_vec(),
+    )
+}
+
+/// Apply the ordinary internal Body key policy to completed addresses.
+/// Standalone cell stories and sections keep their values.
+fn binding_body_lookup_addresses(addresses: &mut [WordOwnerAddress]) {
+    for address in addresses {
+        match &mut address.location {
+            WordOwnerLocation::Paragraph(location)
+            | WordOwnerLocation::Table(location)
+            | WordOwnerLocation::Run(location, _)
+            | WordOwnerLocation::Hyperlink(location, _) => {
+                *location = binding_body_lookup_location(location.clone());
+            }
+            WordOwnerLocation::Cell { table, .. } => {
+                *table = binding_body_lookup_location(table.clone());
+            }
+            WordOwnerLocation::Section(_) => {}
+        }
+    }
+}
+
 /// Addresses from piece facts. The full path stays [`word_owner_addresses`].
 fn word_piece_owner_addresses(facts: WordOwnerFacts, sections: usize) -> Vec<WordOwnerAddress> {
     let WordOwnerFacts {
@@ -5324,6 +5382,8 @@ fn word_piece_owner_addresses(facts: WordOwnerFacts, sections: usize) -> Vec<Wor
         *local += 1;
         *position += 1;
     }
+    // Physical joins above are complete before the stored key is made relative.
+    binding_body_lookup_addresses(&mut result);
     result
 }
 
@@ -5338,7 +5398,12 @@ type CellParagraphRoutes = HashMap<(usize, usize, usize), Vec<rdocx::ContentLoca
 impl WordIndexProjections {
     fn of(document: &rdocx::Document) -> Self {
         Self {
-            body_paragraphs: document.paragraph_story_locations().ok(),
+            body_paragraphs: document.paragraph_story_locations().ok().map(|locations| {
+                locations
+                    .into_iter()
+                    .map(|location| location.map(binding_body_lookup_location))
+                    .collect()
+            }),
             cell_paragraphs: document
                 .cell_paragraph_story_locations()
                 .unwrap_or_default(),
@@ -6221,6 +6286,8 @@ fn word_owner_addresses(
         *local += 1;
         *position += 1;
     }
+    // Physical joins above are complete before the stored key is made relative.
+    binding_body_lookup_addresses(&mut result);
     Ok(result)
 }
 
@@ -11688,471 +11755,528 @@ impl PyDocument {
         operation: &'static str,
         publication: Option<WordPublication>,
     ) -> PyResult<bool> {
-        let Some(pieces) = &self.pieces else {
-            return Ok(false);
-        };
-        if pieces.context.as_ref() != Some(&self.inner.body_item_context())
-            || pieces.blocks.len() != self.inner.body_children().len()
-        {
-            return Ok(false);
-        }
-        let Some(piece) = pieces.blocks.get(body_slot) else {
-            return Ok(false);
-        };
-        if !aligned_block(piece, &self.inner.body_children()[body_slot]) {
-            return Ok(false);
-        }
-        let Some(before) = &piece.owners else {
-            return Ok(false);
-        };
-        // Every physical cell must belong to this indexed table subtree, with
-        // its standalone physical ordinal intact. Otherwise use the checked
-        // publisher before preparing any revision or owner/index delta.
-        if !before.local_table_membership {
-            return Ok(false);
-        }
-        let Some(table_location) = self
-            .indexes
-            .body_tables
-            .get(table_ordinal)
-            .and_then(Option::as_ref)
-            .cloned()
-        else {
-            return Ok(false);
-        };
-        let Some(table_index) = self.indexes.find(
-            &self.owners,
-            &WordOwnerLocation::Table(table_location.clone()),
-        ) else {
-            return Ok(false);
-        };
-        if self.owners[table_index].body_slot != Some(body_slot)
-            || table_location.index_path().len() != 1
-        {
-            return Ok(false);
-        }
-        let Some(cell_indices) = self.indexes.cells_by_parent.get(&table_index) else {
-            return Ok(false);
-        };
-        let Some(selected) = cell_indices.iter().copied().find(|index| {
-            matches!(&self.owners[*index].location,
-            WordOwnerLocation::Cell { row: r, cell: c, .. } if *r == row && *c == cell)
-        }) else {
-            return Ok(false);
-        };
-        let retire = publication.is_some();
-        let paragraph_text = matches!(publication, Some(WordPublication::ParagraphText(_)));
-        let text_selected = match &publication {
-            None => selected,
-            Some(WordPublication::CellText(table, r, c))
-                if same_content_owner(table, &table_location) && *r == row && *c == cell =>
+        Ok(self
+            .apply_local_cell_edit_retaining(
+                py,
+                body_slot,
+                table_ordinal,
+                row,
+                cell,
+                candidate,
+                operation,
+                publication,
+            )?
+            .is_none())
+    }
+
+    /// Return the original computed table by move only after an actual decline.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn apply_local_cell_edit_retaining(
+        &mut self,
+        py: Python<'_>,
+        body_slot: usize,
+        table_ordinal: usize,
+        row: usize,
+        cell: usize,
+        candidate: rdocx_oxml::CT_Tbl,
+        operation: &'static str,
+        publication: Option<WordPublication>,
+    ) -> PyResult<Option<rdocx_oxml::CT_Tbl>> {
+        let mut pending_candidate = Some(candidate);
+        let mut pending_block = None;
+        let committed = (|| -> PyResult<bool> {
+            let Some(pieces) = &self.pieces else {
+                return Ok(false);
+            };
+            if pieces.context.as_ref() != Some(&self.inner.body_item_context())
+                || pieces.blocks.len() != self.inner.body_children().len()
             {
-                selected
+                return Ok(false);
             }
-            Some(WordPublication::ParagraphText(location)) if location.index_path().len() == 1 => {
-                let Some(index) = self.indexes.find(
-                    &self.owners,
-                    &WordOwnerLocation::Paragraph(location.clone()),
-                ) else {
-                    return Ok(false);
-                };
-                if self.owners[index].parent != Some(selected)
-                    || !self
-                        .indexes
-                        .cell_paragraphs
-                        .get(&(table_ordinal, row, cell))
-                        .is_some_and(|paragraphs| {
-                            paragraphs
-                                .iter()
-                                .any(|current| same_content_owner(current, location))
-                        })
+            let Some(piece) = pieces.blocks.get(body_slot) else {
+                return Ok(false);
+            };
+            if !aligned_block(piece, &self.inner.body_children()[body_slot]) {
+                return Ok(false);
+            }
+            let Some(before) = &piece.owners else {
+                return Ok(false);
+            };
+            // Every physical cell must belong to this indexed table subtree, with
+            // its standalone physical ordinal intact. Otherwise use the checked
+            // publisher before preparing any revision or owner/index delta.
+            if !before.local_table_membership {
+                return Ok(false);
+            }
+            let Some(table_location) = self
+                .indexes
+                .body_tables
+                .get(table_ordinal)
+                .and_then(Option::as_ref)
+                .cloned()
+            else {
+                return Ok(false);
+            };
+            let Some(table_index) = self.indexes.find(
+                &self.owners,
+                &WordOwnerLocation::Table(table_location.clone()),
+            ) else {
+                return Ok(false);
+            };
+            if self.owners[table_index].body_slot != Some(body_slot)
+                || table_location.index_path().len() != 1
+            {
+                return Ok(false);
+            }
+            let Some(cell_indices) = self.indexes.cells_by_parent.get(&table_index) else {
+                return Ok(false);
+            };
+            let Some(selected) = cell_indices.iter().copied().find(|index| {
+                matches!(&self.owners[*index].location,
+                WordOwnerLocation::Cell { row: r, cell: c, .. } if *r == row && *c == cell)
+            }) else {
+                return Ok(false);
+            };
+            let retire = publication.is_some();
+            let paragraph_text = matches!(publication, Some(WordPublication::ParagraphText(_)));
+            let text_selected = match &publication {
+                None => selected,
+                Some(WordPublication::CellText(table, r, c))
+                    if same_content_owner(table, &table_location) && *r == row && *c == cell =>
                 {
-                    return Ok(false);
+                    selected
                 }
-                index
+                Some(WordPublication::ParagraphText(location))
+                    if location.index_path().len() == 1 =>
+                {
+                    let Some(index) = self.indexes.find(
+                        &self.owners,
+                        &WordOwnerLocation::Paragraph(location.clone()),
+                    ) else {
+                        return Ok(false);
+                    };
+                    if self.owners[index].parent != Some(selected)
+                        || !self
+                            .indexes
+                            .cell_paragraphs
+                            .get(&(table_ordinal, row, cell))
+                            .is_some_and(|paragraphs| {
+                                paragraphs
+                                    .iter()
+                                    .any(|current| same_content_owner(current, location))
+                            })
+                    {
+                        return Ok(false);
+                    }
+                    index
+                }
+                _ => return Ok(false),
+            };
+            let Some(first_cell) = cell_indices.first() else {
+                return Ok(false);
+            };
+            let WordOwnerLocation::Cell {
+                story: first_story, ..
+            } = &self.owners[*first_cell].location
+            else {
+                return Ok(false);
+            };
+            // A text-box count needs its own first-story base. Keep its checked fallback.
+            if before.text_boxes != 0 || !before.facts.links.is_empty() {
+                return Ok(false);
             }
-            _ => return Ok(false),
-        };
-        let Some(first_cell) = cell_indices.first() else {
-            return Ok(false);
-        };
-        let WordOwnerLocation::Cell {
-            story: first_story, ..
-        } = &self.owners[*first_cell].location
-        else {
-            return Ok(false);
-        };
-        // A text-box count needs its own first-story base. Keep its checked fallback.
-        if before.text_boxes != 0 || !before.facts.links.is_empty() {
-            return Ok(false);
-        }
-        let stories = (first_story.owner_index(), 0);
-        let block = rdocx_oxml::BodyContent::Table(Box::new(candidate));
-        note_word_piece_read();
-        let Some(after) =
-            word_block_owners(&self.inner, &block).map_err(|error| rdocx_to_pyerr(py, error))?
-        else {
-            return Ok(false);
-        };
-        if !after.local_table_membership
-            || before.body_items != after.body_items
-            || before.cell_stories != after.cell_stories
-            || before.text_boxes != after.text_boxes
-            || before.tables != after.tables
-            || !after.facts.links.is_empty()
-        {
-            return Ok(false);
-        }
-        let Some((routes, complete)) = &after.cell_paragraphs else {
-            return Ok(false);
-        };
-        if !complete {
-            return Ok(false);
-        }
-        let item_base = table_location.index_path()[0];
-        let body = table_location.story();
-        let place =
-            |location: &rdocx::ContentLocation| placed_route(location, body, (item_base, stories));
-        let mut facts = after.facts.clone();
-        for (location, slot, _) in &mut facts.items {
-            *location = place(location);
-            *slot = slot.map(|_| body_slot);
-        }
-        for (table, _, _, story) in &mut facts.cells {
-            *table = place(table);
-            *story = placed_story(story, stories);
-        }
-        for (location, _, _) in &mut facts.paragraphs {
-            *location = place(location);
-        }
-        for location in &mut facts.links {
-            *location = place(location);
-        }
-        let mut addresses = word_piece_owner_addresses(facts, 0);
-        // Walk indexed children, never the document's owner vector.
-        let mut previous = Vec::new();
-        let mut pending = vec![table_index];
-        while let Some(index) = pending.pop() {
-            note_visited_owner_record();
-            previous.push(index);
-            for children in [
-                self.indexes.cells_by_parent.get(&index),
-                self.indexes.paragraphs_by_parent.get(&index),
-                self.indexes.runs_by_parent.get(&index),
-                self.indexes.tables_by_parent.get(&index),
+            let stories = (first_story.owner_index(), 0);
+            pending_block = Some(rdocx_oxml::BodyContent::Table(Box::new(
+                pending_candidate
+                    .take()
+                    .expect("unpublished cell candidate"),
+            )));
+            note_word_piece_read();
+            let Some(after) = word_block_owners(
+                &self.inner,
+                pending_block.as_ref().expect("unpublished table block"),
+            )
+            .map_err(|error| rdocx_to_pyerr(py, error))?
+            else {
+                return Ok(false);
+            };
+            if !after.local_table_membership
+                || before.body_items != after.body_items
+                || before.cell_stories != after.cell_stories
+                || before.text_boxes != after.text_boxes
+                || before.tables != after.tables
+                || !after.facts.links.is_empty()
+            {
+                return Ok(false);
+            }
+            let Some((routes, complete)) = &after.cell_paragraphs else {
+                return Ok(false);
+            };
+            if !complete {
+                return Ok(false);
+            }
+            let item_base = table_location.index_path()[0];
+            let body = table_location.story();
+            let place = |location: &rdocx::ContentLocation| {
+                placed_route(location, body, (item_base, stories))
+            };
+            let mut facts = after.facts.clone();
+            for (location, slot, _) in &mut facts.items {
+                *location = place(location);
+                *slot = slot.map(|_| body_slot);
+            }
+            for (table, _, _, story) in &mut facts.cells {
+                *table = place(table);
+                *story = placed_story(story, stories);
+            }
+            for (location, _, _) in &mut facts.paragraphs {
+                *location = place(location);
+            }
+            for location in &mut facts.links {
+                *location = place(location);
+            }
+            let mut addresses = word_piece_owner_addresses(facts, 0);
+            // Walk indexed children, never the document's owner vector.
+            let mut previous = Vec::new();
+            let mut pending = vec![table_index];
+            while let Some(index) = pending.pop() {
+                note_visited_owner_record();
+                previous.push(index);
+                for children in [
+                    self.indexes.cells_by_parent.get(&index),
+                    self.indexes.paragraphs_by_parent.get(&index),
+                    self.indexes.runs_by_parent.get(&index),
+                    self.indexes.tables_by_parent.get(&index),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    pending.extend(children);
+                }
+            }
+            let local_positions = previous
+                .iter()
+                .enumerate()
+                .map(|(local, global)| (*global, local))
+                .collect::<HashMap<_, _>>();
+            let mut old_addresses = Vec::with_capacity(previous.len());
+            for index in &previous {
+                let old = &self.owners[*index];
+                old_addresses.push(WordOwnerAddress {
+                    location: old.location.clone(),
+                    parent: old
+                        .parent
+                        .and_then(|parent| local_positions.get(&parent).copied()),
+                    body_slot: old.body_slot,
+                    projection_ordinal: old.projection_ordinal,
+                    read_facts: old.read_facts.clone(),
+                });
+            }
+            // Ordinal joins survive a first serialized tcPr shifting raw item indices.
+            let key = |addresses: &[WordOwnerAddress], index: usize| {
+                let address = &addresses[index];
+                let paragraph = match address.location {
+                    WordOwnerLocation::Paragraph(_) => address.projection_ordinal,
+                    WordOwnerLocation::Run(..) => address
+                        .parent
+                        .and_then(|parent| addresses[parent].projection_ordinal),
+                    _ => None,
+                };
+                (property_owner_key(addresses, index), paragraph)
+            };
+            let mut buckets = HashMap::<_, Vec<usize>>::new();
+            for index in 0..old_addresses.len() {
+                buckets
+                    .entry(key(&old_addresses, index))
+                    .or_default()
+                    .push(index);
+            }
+            let mut cursors = HashMap::<_, usize>::new();
+            let mut matched = Vec::with_capacity(addresses.len());
+            let mut targets = Vec::with_capacity(addresses.len());
+            let mut newborn = 0;
+            for index in 0..addresses.len() {
+                let key = key(&addresses, index);
+                let cursor = cursors.entry(key.clone()).or_default();
+                let old = buckets
+                    .get(&key)
+                    .and_then(|bucket| bucket.get(*cursor))
+                    .copied();
+                *cursor += 1;
+                matched.push(old.map(|local| previous[local]));
+                targets.push(old.map(|local| previous[local]).unwrap_or_else(|| {
+                    let target = self.owners.len() + newborn;
+                    newborn += 1;
+                    target
+                }));
+            }
+            if buckets
+                .iter()
+                .any(|(key, old)| cursors.get(key).copied().unwrap_or(0) < old.len())
+            {
+                return Ok(false);
+            }
+            if !retire && newborn != 0 {
+                return Ok(false);
+            }
+            let mut memberships = Vec::new();
+            let mut route_buckets = HashMap::<u64, Vec<usize>>::new();
+            for index in &previous {
+                let hash = self.owners[*index].location.route_hash();
+                route_buckets.entry(hash).or_insert_with(|| {
+                    self.indexes
+                        .by_route
+                        .get(&hash)
+                        .cloned()
+                        .unwrap_or_default()
+                });
+            }
+            for (index, address) in addresses.iter_mut().enumerate() {
+                if matches!(address.location, WordOwnerLocation::Table(_))
+                    && address.parent.is_none()
+                {
+                    address.projection_ordinal = Some(table_ordinal);
+                }
+                address.parent = address.parent.map(|parent| targets[parent]);
+                let hash = address.location.route_hash();
+                route_buckets.entry(hash).or_insert_with(|| {
+                    self.indexes
+                        .by_route
+                        .get(&hash)
+                        .cloned()
+                        .unwrap_or_default()
+                });
+                memberships.push((hash, targets[index]));
+            }
+            for bucket in route_buckets.values_mut() {
+                bucket.retain(|index| !local_positions.contains_key(index));
+            }
+            for (hash, index) in memberships {
+                route_buckets
+                    .get_mut(&hash)
+                    .expect("prepared bucket")
+                    .push(index);
+            }
+            let mut parent_buckets = [
+                HashMap::<usize, Vec<usize>>::new(),
+                HashMap::new(),
+                HashMap::new(),
+                HashMap::new(),
+            ];
+            for (index, address) in addresses.iter().enumerate() {
+                if let Some(parent) = address.parent {
+                    let family = match address.location {
+                        WordOwnerLocation::Cell { .. } => 0,
+                        WordOwnerLocation::Paragraph(_) => 1,
+                        WordOwnerLocation::Run(..) => 2,
+                        WordOwnerLocation::Table(_) => 3,
+                        _ => return Ok(false),
+                    };
+                    parent_buckets[family]
+                        .entry(parent)
+                        .or_default()
+                        .push(targets[index]);
+                }
+            }
+            let cell_routes = routes
+                .iter()
+                .map(|((table, row, cell), locations)| {
+                    (
+                        (table_ordinal + table, *row, *cell),
+                        locations.iter().map(&place).collect::<Vec<_>>(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            let mut births = Vec::new();
+            let mut retained = Vec::new();
+            let mut retired = Vec::new();
+            for (index, address) in addresses.iter().enumerate() {
+                let old = matched[index].map(|index| &self.owners[index]);
+                let changed = retire
+                    && matched[index].is_some_and(|index| {
+                        let mut parent = self.owners[index].parent;
+                        while let Some(index) = parent {
+                            if index == text_selected {
+                                return true;
+                            }
+                            parent = self.owners[index].parent;
+                        }
+                        false
+                    });
+                let old_states = old.map(|owner| owner.states());
+                let mut states = Vec::new();
+                for (slot, scope) in address.location.scopes().iter().enumerate() {
+                    let replace = changed
+                        || retire
+                            && matched[index] == Some(text_selected)
+                            && if paragraph_text { slot == 1 } else { slot != 0 };
+                    let state = if replace {
+                        None
+                    } else {
+                        old_states.as_ref().map(|states| states[slot].clone())
+                    };
+                    if state.is_none() {
+                        births.push(*scope);
+                        if let Some(states) = &old_states {
+                            retired.push(states[slot].clone());
+                        }
+                    }
+                    states.push(state);
+                }
+                retained.push(states);
+            }
+            if retire {
+                retired.push(
+                    self.snapshot_scope
+                        .as_ref()
+                        .expect("active authority")
+                        .clone(),
+                );
+                births.push(RevisionScope::Text);
+            }
+            let fail = |_| {
+                pyo3::exceptions::PyMemoryError::new_err("local cell publication allocation failed")
+            };
+            self.owners.try_reserve(newborn).map_err(fail)?;
+            self.indexes
+                .by_generation
+                .try_reserve(newborn)
+                .map_err(fail)?;
+            self.indexes
+                .by_route
+                .try_reserve(route_buckets.len())
+                .map_err(fail)?;
+            self.indexes
+                .cell_paragraphs
+                .try_reserve(cell_routes.len())
+                .map_err(fail)?;
+            self.indexes
+                .cells_by_parent
+                .try_reserve(parent_buckets[0].len())
+                .map_err(fail)?;
+            self.indexes
+                .paragraphs_by_parent
+                .try_reserve(parent_buckets[1].len())
+                .map_err(fail)?;
+            self.indexes
+                .runs_by_parent
+                .try_reserve(parent_buckets[2].len())
+                .map_err(fail)?;
+            self.indexes
+                .tables_by_parent
+                .try_reserve(parent_buckets[3].len())
+                .map_err(fail)?;
+            let revision = if retire {
+                Some(
+                    self.revisions
+                        .prepare_scopes(operation, &retired, &births)
+                        .map_err(revision_to_pyerr)?,
+                )
+            } else {
+                None
+            };
+            let mut born = 0;
+            let states = retained
+                .into_iter()
+                .flatten()
+                .map(|state| {
+                    state.unwrap_or_else(|| {
+                        let state = revision
+                            .as_ref()
+                            .expect("text births")
+                            .born(born)
+                            .expect("prepared owner birth");
+                        born += 1;
+                        state
+                    })
+                })
+                .collect::<Vec<_>>();
+            let snapshot = revision
+                .as_ref()
+                .map(|revision| revision.born(born).expect("prepared snapshot"));
+            let replacement = std::sync::Arc::new(WordBlockPiece {
+                block: std::sync::Arc::new(
+                    pending_block
+                        .take()
+                        .expect("successful table publication owns its block"),
+                ),
+                owners: Some(after),
+            });
+            let owners = word_owners_with_states(addresses, &states);
+            let rdocx_oxml::BodyContent::Table(table) = replacement.block.as_ref() else {
+                unreachable!()
+            };
+            let native_table = (**table).clone();
+            if let Some(revision) = revision {
+                #[cfg(test)]
+                let revision = if FX283_REFUSE_LOCAL_COMMIT.get() {
+                    RevisionCounter::new()
+                        .prepare_scopes(operation, &[], &[])
+                        .map_err(revision_to_pyerr)?
+                } else {
+                    revision
+                };
+                self.revisions
+                    .commit_scopes(revision)
+                    .map_err(revision_to_pyerr)?;
+            }
+            // No recoverably fallible operation follows the revision commit.
+            self.inner.commit_direct_body_table(body_slot, native_table);
+            for index in &previous {
+                self.indexes
+                    .by_generation
+                    .remove(&self.owners[*index].owner.generation());
+            }
+            for (owner, target) in owners.into_iter().zip(targets) {
+                self.indexes
+                    .by_generation
+                    .insert(owner.owner.generation(), target);
+                if target == self.owners.len() {
+                    self.owners.push(owner);
+                } else {
+                    self.owners[target] = owner;
+                }
+            }
+            for (hash, bucket) in route_buckets {
+                if bucket.is_empty() {
+                    self.indexes.by_route.remove(&hash);
+                } else {
+                    self.indexes.by_route.insert(hash, bucket);
+                }
+            }
+            for (map, prepared) in [
+                &mut self.indexes.cells_by_parent,
+                &mut self.indexes.paragraphs_by_parent,
+                &mut self.indexes.runs_by_parent,
+                &mut self.indexes.tables_by_parent,
             ]
             .into_iter()
-            .flatten()
+            .zip(parent_buckets)
             {
-                pending.extend(children);
-            }
-        }
-        let local_positions = previous
-            .iter()
-            .enumerate()
-            .map(|(local, global)| (*global, local))
-            .collect::<HashMap<_, _>>();
-        let mut old_addresses = Vec::with_capacity(previous.len());
-        for index in &previous {
-            let old = &self.owners[*index];
-            old_addresses.push(WordOwnerAddress {
-                location: old.location.clone(),
-                parent: old
-                    .parent
-                    .and_then(|parent| local_positions.get(&parent).copied()),
-                body_slot: old.body_slot,
-                projection_ordinal: old.projection_ordinal,
-                read_facts: old.read_facts.clone(),
-            });
-        }
-        // Ordinal joins survive a first serialized tcPr shifting raw item indices.
-        let key = |addresses: &[WordOwnerAddress], index: usize| {
-            let address = &addresses[index];
-            let paragraph = match address.location {
-                WordOwnerLocation::Paragraph(_) => address.projection_ordinal,
-                WordOwnerLocation::Run(..) => address
-                    .parent
-                    .and_then(|parent| addresses[parent].projection_ordinal),
-                _ => None,
-            };
-            (property_owner_key(addresses, index), paragraph)
-        };
-        let mut buckets = HashMap::<_, Vec<usize>>::new();
-        for index in 0..old_addresses.len() {
-            buckets
-                .entry(key(&old_addresses, index))
-                .or_default()
-                .push(index);
-        }
-        let mut cursors = HashMap::<_, usize>::new();
-        let mut matched = Vec::with_capacity(addresses.len());
-        let mut targets = Vec::with_capacity(addresses.len());
-        let mut newborn = 0;
-        for index in 0..addresses.len() {
-            let key = key(&addresses, index);
-            let cursor = cursors.entry(key.clone()).or_default();
-            let old = buckets
-                .get(&key)
-                .and_then(|bucket| bucket.get(*cursor))
-                .copied();
-            *cursor += 1;
-            matched.push(old.map(|local| previous[local]));
-            targets.push(old.map(|local| previous[local]).unwrap_or_else(|| {
-                let target = self.owners.len() + newborn;
-                newborn += 1;
-                target
-            }));
-        }
-        if buckets
-            .iter()
-            .any(|(key, old)| cursors.get(key).copied().unwrap_or(0) < old.len())
-        {
-            return Ok(false);
-        }
-        if !retire && newborn != 0 {
-            return Ok(false);
-        }
-        let mut memberships = Vec::new();
-        let mut route_buckets = HashMap::<u64, Vec<usize>>::new();
-        for index in &previous {
-            let hash = self.owners[*index].location.route_hash();
-            route_buckets.entry(hash).or_insert_with(|| {
-                self.indexes
-                    .by_route
-                    .get(&hash)
-                    .cloned()
-                    .unwrap_or_default()
-            });
-        }
-        for (index, address) in addresses.iter_mut().enumerate() {
-            if matches!(address.location, WordOwnerLocation::Table(_)) && address.parent.is_none() {
-                address.projection_ordinal = Some(table_ordinal);
-            }
-            address.parent = address.parent.map(|parent| targets[parent]);
-            let hash = address.location.route_hash();
-            route_buckets.entry(hash).or_insert_with(|| {
-                self.indexes
-                    .by_route
-                    .get(&hash)
-                    .cloned()
-                    .unwrap_or_default()
-            });
-            memberships.push((hash, targets[index]));
-        }
-        for bucket in route_buckets.values_mut() {
-            bucket.retain(|index| !local_positions.contains_key(index));
-        }
-        for (hash, index) in memberships {
-            route_buckets
-                .get_mut(&hash)
-                .expect("prepared bucket")
-                .push(index);
-        }
-        let mut parent_buckets = [
-            HashMap::<usize, Vec<usize>>::new(),
-            HashMap::new(),
-            HashMap::new(),
-            HashMap::new(),
-        ];
-        for (index, address) in addresses.iter().enumerate() {
-            if let Some(parent) = address.parent {
-                let family = match address.location {
-                    WordOwnerLocation::Cell { .. } => 0,
-                    WordOwnerLocation::Paragraph(_) => 1,
-                    WordOwnerLocation::Run(..) => 2,
-                    WordOwnerLocation::Table(_) => 3,
-                    _ => return Ok(false),
-                };
-                parent_buckets[family]
-                    .entry(parent)
-                    .or_default()
-                    .push(targets[index]);
-            }
-        }
-        let cell_routes = routes
-            .iter()
-            .map(|((table, row, cell), locations)| {
-                (
-                    (table_ordinal + table, *row, *cell),
-                    locations.iter().map(&place).collect::<Vec<_>>(),
-                )
-            })
-            .collect::<Vec<_>>();
-        let mut births = Vec::new();
-        let mut retained = Vec::new();
-        let mut retired = Vec::new();
-        for (index, address) in addresses.iter().enumerate() {
-            let old = matched[index].map(|index| &self.owners[index]);
-            let changed = retire
-                && matched[index].is_some_and(|index| {
-                    let mut parent = self.owners[index].parent;
-                    while let Some(index) = parent {
-                        if index == text_selected {
-                            return true;
-                        }
-                        parent = self.owners[index].parent;
-                    }
-                    false
-                });
-            let old_states = old.map(|owner| owner.states());
-            let mut states = Vec::new();
-            for (slot, scope) in address.location.scopes().iter().enumerate() {
-                let replace = changed
-                    || retire
-                        && matched[index] == Some(text_selected)
-                        && if paragraph_text { slot == 1 } else { slot != 0 };
-                let state = if replace {
-                    None
-                } else {
-                    old_states.as_ref().map(|states| states[slot].clone())
-                };
-                if state.is_none() {
-                    births.push(*scope);
-                    if let Some(states) = &old_states {
-                        retired.push(states[slot].clone());
-                    }
+                for index in &previous {
+                    map.remove(index);
                 }
-                states.push(state);
+                map.extend(prepared);
             }
-            retained.push(states);
-        }
-        if retire {
-            retired.push(
-                self.snapshot_scope
-                    .as_ref()
-                    .expect("active authority")
-                    .clone(),
-            );
-            births.push(RevisionScope::Text);
-        }
-        let fail = |_| {
-            pyo3::exceptions::PyMemoryError::new_err("local cell publication allocation failed")
-        };
-        self.owners.try_reserve(newborn).map_err(fail)?;
-        self.indexes
-            .by_generation
-            .try_reserve(newborn)
-            .map_err(fail)?;
-        self.indexes
-            .by_route
-            .try_reserve(route_buckets.len())
-            .map_err(fail)?;
-        self.indexes
-            .cell_paragraphs
-            .try_reserve(cell_routes.len())
-            .map_err(fail)?;
-        self.indexes
-            .cells_by_parent
-            .try_reserve(parent_buckets[0].len())
-            .map_err(fail)?;
-        self.indexes
-            .paragraphs_by_parent
-            .try_reserve(parent_buckets[1].len())
-            .map_err(fail)?;
-        self.indexes
-            .runs_by_parent
-            .try_reserve(parent_buckets[2].len())
-            .map_err(fail)?;
-        self.indexes
-            .tables_by_parent
-            .try_reserve(parent_buckets[3].len())
-            .map_err(fail)?;
-        let revision = if retire {
-            Some(
-                self.revisions
-                    .prepare_scopes(operation, &retired, &births)
-                    .map_err(revision_to_pyerr)?,
-            )
+            for (key, routes) in cell_routes {
+                self.indexes.cell_paragraphs.insert(key, routes);
+            }
+            if let Some(snapshot) = snapshot {
+                self.snapshot_scope = Some(snapshot);
+            }
+            self.pieces.as_mut().expect("active pieces").blocks[body_slot] = replacement;
+            Ok(true)
+        })()?;
+        if committed {
+            Ok(None)
+        } else if let Some(candidate) = pending_candidate {
+            Ok(Some(candidate))
         } else {
-            None
-        };
-        let mut born = 0;
-        let states = retained
-            .into_iter()
-            .flatten()
-            .map(|state| {
-                state.unwrap_or_else(|| {
-                    let state = revision
-                        .as_ref()
-                        .expect("text births")
-                        .born(born)
-                        .expect("prepared owner birth");
-                    born += 1;
-                    state
-                })
-            })
-            .collect::<Vec<_>>();
-        let snapshot = revision
-            .as_ref()
-            .map(|revision| revision.born(born).expect("prepared snapshot"));
-        let replacement = std::sync::Arc::new(WordBlockPiece {
-            block: std::sync::Arc::new(block),
-            owners: Some(after),
-        });
-        let owners = word_owners_with_states(addresses, &states);
-        let rdocx_oxml::BodyContent::Table(table) = replacement.block.as_ref() else {
-            unreachable!()
-        };
-        let native_table = (**table).clone();
-        if let Some(revision) = revision {
-            #[cfg(test)]
-            let revision = if FX283_REFUSE_LOCAL_COMMIT.get() {
-                RevisionCounter::new()
-                    .prepare_scopes(operation, &[], &[])
-                    .map_err(revision_to_pyerr)?
-            } else {
-                revision
+            let Some(rdocx_oxml::BodyContent::Table(table)) = pending_block else {
+                unreachable!("declined publication retains its exclusive table")
             };
-            self.revisions
-                .commit_scopes(revision)
-                .map_err(revision_to_pyerr)?;
+            Ok(Some(*table))
         }
-        // No recoverably fallible operation follows the revision commit.
-        self.inner.commit_direct_body_table(body_slot, native_table);
-        for index in &previous {
-            self.indexes
-                .by_generation
-                .remove(&self.owners[*index].owner.generation());
-        }
-        for (owner, target) in owners.into_iter().zip(targets) {
-            self.indexes
-                .by_generation
-                .insert(owner.owner.generation(), target);
-            if target == self.owners.len() {
-                self.owners.push(owner);
-            } else {
-                self.owners[target] = owner;
-            }
-        }
-        for (hash, bucket) in route_buckets {
-            if bucket.is_empty() {
-                self.indexes.by_route.remove(&hash);
-            } else {
-                self.indexes.by_route.insert(hash, bucket);
-            }
-        }
-        for (map, prepared) in [
-            &mut self.indexes.cells_by_parent,
-            &mut self.indexes.paragraphs_by_parent,
-            &mut self.indexes.runs_by_parent,
-            &mut self.indexes.tables_by_parent,
-        ]
-        .into_iter()
-        .zip(parent_buckets)
-        {
-            for index in &previous {
-                map.remove(index);
-            }
-            map.extend(prepared);
-        }
-        for (key, routes) in cell_routes {
-            self.indexes.cell_paragraphs.insert(key, routes);
-        }
-        if let Some(snapshot) = snapshot {
-            self.snapshot_scope = Some(snapshot);
-        }
-        self.pieces.as_mut().expect("active pieces").blocks[body_slot] = replacement;
-        Ok(true)
     }
 
     /// Keep live handles when a property edit only moves existing physical
@@ -19176,6 +19300,8 @@ fn fx237_legacy_word_owner_locations(
         *local += 1;
         *position += 1;
     }
+    // The legacy reference states the same ordinary key policy after its joins.
+    binding_body_lookup_addresses(&mut result);
     Ok(result)
 }
 
@@ -20302,6 +20428,824 @@ fn fx283_open_and_positive_replace_do_not_allocate_live_authority() {
         Ok(())
     })
     .unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx297_owned_cell_decline_moves_actual_table_for_five_properties() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let mut observations = Vec::new();
+        for property in 0..5 {
+            let native = fx283_native_xml(py, "<w:p><w:r><w:t>prefix</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='2000'/><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>selected</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>neighbor</w:t></w:r></w:p></w:tc></w:tr></w:tbl>");
+            let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+            let body = document.bind(py).getattr("paragraphs")?.get_item(0)?;
+            let run = body.getattr("runs")?.get_item(0)?;
+            let table = document.bind(py).getattr("tables")?.get_item(0)?;
+            let cell = table.call_method1("cell", (0, 0))?;
+            let held = cell.getattr("paragraphs")?.get_item(0)?;
+            let neighbor = table.call_method1("cell", (0, 1))?;
+            // A real public content publisher resets active optional pieces.
+            // Never clear/seed cache state to manufacture this positive premise.
+            run.call_method0("add_tab")?;
+            assert!(document.borrow(py).pieces.as_ref().unwrap().context.is_none());
+            assert_eq!(body.getattr("text")?.extract::<String>()?, "prefix\t");
+            let (mut expected, serial, scopes) = {
+                let borrowed = document.borrow(py);
+                let scopes = borrowed.owners.iter().map(|owner| (owner.owner.generation(), [owner.content.as_ref(), owner.properties.as_ref(), owner.grid.as_ref()].map(|state| state.map(RevisionState::generation)))).collect::<Vec<_>>();
+                (borrowed.inner.clone_for_staging(), borrowed.revisions.current(), scopes)
+            };
+            {
+                let mut table = expected.table_mut(0).unwrap();
+                let mut cell = table.cell(0, 0).unwrap();
+                match property {
+                    0 => cell.set_width(rdocx::Length::emu(6350)),
+                    1 => cell.set_vertical_alignment(rdocx::VerticalAlignment::Center),
+                    2 => cell.set_shading_checked("123456").unwrap(),
+                    3 => cell.set_border_checked(rdocx::CellBorderEdge::Top, rdocx::BorderStyle::Single, 4, "123456").unwrap(),
+                    4 => cell.set_margins_checked(rdocx::Length::emu(635), rdocx::Length::emu(1270), rdocx::Length::emu(1905), rdocx::Length::emu(2540)).unwrap(),
+                    _ => unreachable!(),
+                }
+            }
+            FX297_CELL_PROPERTY_CALLBACKS.set([0; 5]);
+            FX297_CELL_LOCAL_RESULTS.set([0; 2]);
+            match property {
+                0 => cell.setattr("width", 6350i64)?,
+                1 => cell.setattr("vertical_alignment", 1)?,
+                2 => cell.setattr("shading", "123456")?,
+                3 => {
+                    let args = PyDict::new(py); args.set_item("size", 4)?; args.set_item("color", "123456")?;
+                    cell.call_method("set_border", ("top", "single"), Some(&args))?;
+                }
+                4 => {
+                    let args = PyDict::new(py);
+                    for (name, value) in [("top", 635), ("right", 1270), ("bottom", 1905), ("left", 2540)] { args.set_item(name, value)?; }
+                    cell.call_method("set_margins", (), Some(&args))?;
+                }
+                _ => unreachable!(),
+            }
+            let calls = FX297_CELL_PROPERTY_CALLBACKS.replace([0; 5]);
+            let publication = FX297_CELL_LOCAL_RESULTS.replace([0; 2]);
+            assert_eq!(publication, [0, 1], "actual Native Some followed by real publisher false is mandatory");
+            assert_eq!(held.getattr("text")?.extract::<String>()?, "selected");
+            assert_eq!(neighbor.getattr("text")?.extract::<String>()?, "neighbor");
+            let fresh = document.bind(py).getattr("tables")?.get_item(0)?.call_method1("cell", (0, 0))?;
+            assert_eq!(fresh.getattr("text")?.extract::<String>()?, "selected");
+            let mut borrowed = document.borrow_mut(py);
+            assert_eq!(borrowed.revisions.current(), serial);
+            let after_scopes = borrowed.owners.iter().map(|owner| (owner.owner.generation(), [owner.content.as_ref(), owner.properties.as_ref(), owner.grid.as_ref()].map(|state| state.map(RevisionState::generation)))).collect::<Vec<_>>();
+            assert_eq!(after_scopes, scopes, "noncommitting property owner scopes");
+            // Compare exact values to the actual selected producer, never a
+            // fingerprint-masking comparator. This holds under either Body
+            // key policy. Separate Body-key controls pin the key policy.
+            let rebuilt = borrowed.pieces.as_ref().and_then(|pieces| pieces.assemble(&borrowed.inner).1);
+            let (expected_owners, projection) = rebuilt.unwrap_or_else(|| (word_owner_locations(&borrowed.inner, None).unwrap(), WordIndexProjections::of(&borrowed.inner)));
+            assert_eq!(borrowed.owners.len(), expected_owners.len());
+            for (actual, expected) in borrowed.owners.iter().zip(&expected_owners) {
+                assert_eq!(actual.location, expected.location);
+                assert_eq!(actual.parent, expected.parent);
+                assert_eq!(actual.body_slot, expected.body_slot);
+                assert_eq!(actual.projection_ordinal, expected.projection_ordinal);
+                assert_eq!(actual.read_facts, expected.read_facts);
+            }
+            assert_eq!(borrowed.indexes.body_paragraphs, projection.body_paragraphs);
+            assert_eq!(borrowed.indexes.cell_paragraphs, projection.cell_paragraphs);
+            assert_eq!(borrowed.indexes.by_generation.len(), borrowed.owners.len());
+            assert!(expected.saves_as(&borrowed.inner).unwrap());
+            let actual_bytes = borrowed.inner.to_bytes().unwrap();
+            assert_eq!(actual_bytes, expected.to_bytes().unwrap());
+            let reopened = rdocx::Document::from_bytes(&actual_bytes).unwrap();
+            assert_eq!(reopened.table(0).unwrap().cell(0, 0).unwrap().text(), "selected");
+            assert_eq!(reopened.table(0).unwrap().cell(0, 1).unwrap().text(), "neighbor");
+            eprintln!("F297_OWNED_CELL_SEMANTIC_READY property={property} callback={} local_false={}", calls[property], publication[1]);
+            observations.push((property, calls));
+        }
+        eprintln!("F297_OWNED_CELL_ALL_FIVE_SEMANTIC_READY");
+        for (property, calls) in observations {
+            // The old real Some/false path repeats this actual fixed setter.
+            assert_eq!(calls[property], 1, "one real property computation after an owned decline");
+        }
+        Ok(())
+    }).unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx297_owned_cell_decline_keeps_related_mismatch_and_first_refusal() {
+    // Existing invalid-value/physical-membership/real commit-refusal controls.
+    // Their legacy test-only cache-off subcase is not a new positive premise.
+    fx283_property_validation_matches_fallback_and_preserves_other_edges();
+    fx283_empty_cell_birth_and_refused_commit_publish_atomically();
+    fx283_complete_table_membership_compares_native_inventory_and_projected_cells();
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let mut native = rdocx::Document::new(); native.add_paragraph("body remains");
+        let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+        let header = document.bind(py).call_method1("section", (0,))?.getattr("header")?;
+        let table = header.call_method1("add_table", (1, 1))?;
+        let cell = table.call_method1("cell", (0, 0))?;
+        FX297_CELL_PROPERTY_CALLBACKS.set([0; 5]); FX297_CELL_LOCAL_RESULTS.set([0; 2]);
+        cell.setattr("shading", "123456")?;
+        let calls = FX297_CELL_PROPERTY_CALLBACKS.replace([0; 5]);
+        let publication = FX297_CELL_LOCAL_RESULTS.replace([0; 2]);
+        assert_eq!(calls[2], 1, "Related keeps its one complete original checked fallback");
+        assert_eq!(publication, [0, 0], "Related must not manufacture a direct Body Some/false join");
+        let before = document.borrow_mut(py).inner.to_bytes().unwrap();
+        FX297_CELL_PROPERTY_CALLBACKS.set([0; 5]);
+        let error = cell.setattr("shading", "not-a-color").unwrap_err();
+        assert!(error.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+        assert_eq!(error.value(py).str()?.to_cow()?, "Cell.shading must contain exactly six ASCII hexadecimal digits, optionally preceded by one #");
+        assert_eq!(FX297_CELL_PROPERTY_CALLBACKS.replace([0; 5]), [0; 5], "conversion refuses before any actual property callback");
+        assert_eq!(document.borrow_mut(py).inner.to_bytes().unwrap(), before);
+        assert_eq!(document.borrow(py).inner.paragraph(0).unwrap().text(), "body remains");
+        eprintln!("F297_DECLINE_REFUSAL_SEMANTIC_READY related_and_actual_refusals");
+        Ok(())
+    }).unwrap();
+    fx297_owned_cell_decline_join_legs();
+}
+
+/// Each leg reaches an actual Native Some or Err on the direct Body path.
+/// The physical slot leg fails without the slot join, the Related leg fails
+/// without the related-owner join and the setter leg fails on any replay.
+#[cfg(all(test, debug_assertions))]
+fn fx297_owned_cell_decline_join_legs() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let table_xml = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>selected</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+        // Slot leg. Direct Native mutation without a binding revision turns
+        // [p, T] into [T2, T, p2]. The stale owner slot 1 still holds T, so
+        // the Native candidate is Some and the publisher declines on the block
+        // count. Path table 0 now resolves to T2 at slot 0, so the old full
+        // replay edits T2 and the computed T must not be installed.
+        let native = fx283_native_xml(py, &format!("<w:p><w:r><w:t>prefix</w:t></w:r></w:p>{table_xml}"));
+        let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+        let cell = document.bind(py).getattr("tables")?.get_item(0)?.call_method1("cell", (0, 0))?;
+        let held = cell.getattr("paragraphs")?.get_item(0)?;
+        let (serial, mut expected) = {
+            let mut borrowed = document.borrow_mut(py);
+            let serial = borrowed.revisions.current();
+            borrowed.inner.insert_table(0, 1, 1);
+            assert!(borrowed.inner.remove_content(1));
+            borrowed.inner.add_paragraph("p2");
+            assert_eq!(borrowed.revisions.current(), serial);
+            assert_eq!(borrowed.inner.content_index_of_table(0), Some(0));
+            assert_eq!(borrowed.inner.content_index_of_table(1), Some(1));
+            let mut expected = borrowed.inner.clone_for_staging();
+            expected.table_mut(0).unwrap().cell(0, 0).unwrap().set_shading_checked("123456").unwrap();
+            (serial, expected)
+        };
+        FX297_CELL_PROPERTY_CALLBACKS.set([0; 5]); FX297_CELL_LOCAL_RESULTS.set([0; 2]);
+        cell.setattr("shading", "123456")?;
+        let calls = FX297_CELL_PROPERTY_CALLBACKS.replace([0; 5]);
+        let publication = FX297_CELL_LOCAL_RESULTS.replace([0; 2]);
+        assert_eq!(publication, [0, 1], "actual Native Some at stale slot 1, then real publisher false");
+        assert_eq!(calls, [0, 0, 2, 0, 0], "slot mismatch drops the computed table and replays the old path");
+        {
+            let mut borrowed = document.borrow_mut(py);
+            assert_ne!(borrowed.revisions.current(), serial, "old conservative publication");
+            assert_eq!(borrowed.inner.table(0).unwrap().cell(0, 0).unwrap().shading_fill(), Some("123456"));
+            assert_eq!(borrowed.inner.table(1).unwrap().cell(0, 0).unwrap().shading_fill(), None, "computed T stays uninstalled");
+            assert!(expected.saves_as(&borrowed.inner).unwrap());
+            assert_eq!(borrowed.inner.to_bytes().unwrap(), expected.to_bytes().unwrap());
+        }
+        // Held outcomes observed on Base 44d5c373 for this exact history.
+        assert_eq!(held.getattr("text").unwrap_err().to_string(), "RuntimeError: stale paragraph handle was created at document revision 0, but the document is now at revision 1 (a structural change invalidated it). First invalidated by Cell property edit at committed revision 1. Re-fetch it from its current physical owner.");
+        assert_eq!(cell.getattr("text").unwrap_err().to_string(), "RuntimeError: stale cell handle was created at document revision 0, but the document is now at revision 1 (a structural change invalidated it). First invalidated by Cell property edit at committed revision 1. Re-fetch it with row.cells[i].");
+        eprintln!("F297_DECLINE_JOIN_SEMANTIC_READY leg=slot callback={} local_false={}", calls[2], publication[1]);
+
+        // Related leg. A related story handle on the direct Body table, built
+        // by the crate-private story-table constructor that production uses,
+        // reaches the Native candidate and a real decline after the actual
+        // add_tab reset. Its old fallback replays through edit_story_table.
+        let native = fx283_native_xml(py, &format!("{table_xml}<w:p><w:r><w:t>suffix</w:t></w:r></w:p>"));
+        let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+        let run = document.bind(py).getattr("paragraphs")?.get_item(0)?.getattr("runs")?.get_item(0)?;
+        let body_table = |document: &rdocx::Document| {
+            let body = document.stories().unwrap().into_iter().find(|story| story.kind() == rdocx::StoryKind::Body).unwrap();
+            document.story_items(&body).unwrap().into_iter().find(|item| item.kind() == rdocx::StoryItemKind::Table).unwrap().location().clone()
+        };
+        let location = body_table(&document.borrow(py).inner);
+        let path = document.borrow(py).revisions.capture(smallvec![PathSeg::Body(location.index_path()[0])]);
+        let related = Py::new(py, PyTable::for_story(document.clone_ref(py), path, location).bind_current(py, None)?)?;
+        let cell = related.bind(py).call_method1("cell", (0, 0))?;
+        let held = cell.getattr("paragraphs")?.get_item(0)?;
+        run.call_method0("add_tab")?;
+        assert!(document.borrow(py).pieces.as_ref().unwrap().context.is_none());
+        let (serial, mut expected) = {
+            let borrowed = document.borrow(py);
+            let mut expected = borrowed.inner.clone_for_staging();
+            let location = body_table(&expected);
+            expected.edit_story_table(&location, |table| {
+                table.cell(0, 0).unwrap().set_shading_checked("123456")
+            }).unwrap();
+            (borrowed.revisions.current(), expected)
+        };
+        FX297_CELL_PROPERTY_CALLBACKS.set([0; 5]); FX297_CELL_LOCAL_RESULTS.set([0; 2]);
+        cell.setattr("shading", "123456")?;
+        let calls = FX297_CELL_PROPERTY_CALLBACKS.replace([0; 5]);
+        let publication = FX297_CELL_LOCAL_RESULTS.replace([0; 2]);
+        assert_eq!(publication, [0, 1], "actual Native Some, then real publisher false, for a Related owner");
+        assert_eq!(calls, [0, 0, 2, 0, 0], "a Related owner keeps its complete original replay");
+        {
+            let mut borrowed = document.borrow_mut(py);
+            assert_eq!(borrowed.revisions.current(), serial);
+            assert!(expected.saves_as(&borrowed.inner).unwrap());
+            assert_eq!(borrowed.inner.to_bytes().unwrap(), expected.to_bytes().unwrap());
+        }
+        assert_eq!(held.getattr("text")?.extract::<String>()?, "selected");
+        assert_eq!(run.getattr("text")?.extract::<String>()?, "suffix\t");
+        eprintln!("F297_DECLINE_JOIN_SEMANTIC_READY leg=related callback={} local_false={}", calls[2], publication[1]);
+
+        // Setter leg. A real local success first proves the direct Body route.
+        // Then a checked setter Err inside the Native candidate propagates
+        // with no decline and no replay.
+        let native = fx283_native_xml(py, &format!("<w:p><w:r><w:t>prefix</w:t></w:r></w:p>{table_xml}"));
+        let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+        let cell = document.bind(py).getattr("tables")?.get_item(0)?.call_method1("cell", (0, 0))?;
+        let held = cell.getattr("paragraphs")?.get_item(0)?;
+        FX297_CELL_PROPERTY_CALLBACKS.set([0; 5]); FX297_CELL_LOCAL_RESULTS.set([0; 2]);
+        cell.setattr("width", 6350i64)?;
+        assert_eq!(FX297_CELL_PROPERTY_CALLBACKS.replace([0; 5]), [1, 0, 0, 0, 0]);
+        assert_eq!(FX297_CELL_LOCAL_RESULTS.replace([0; 2]), [1, 0], "actual direct Body local publication premise");
+        let (serial, before) = {
+            let mut borrowed = document.borrow_mut(py);
+            (borrowed.revisions.current(), borrowed.inner.to_bytes().unwrap())
+        };
+        let args = PyDict::new(py); args.set_item("size", 97)?; args.set_item("color", "123456")?;
+        let error = cell.call_method("set_border", ("top", "single"), Some(&args)).unwrap_err();
+        let calls = FX297_CELL_PROPERTY_CALLBACKS.replace([0; 5]);
+        let publication = FX297_CELL_LOCAL_RESULTS.replace([0; 2]);
+        assert!(error.is_instance_of::<pyo3::exceptions::PyRuntimeError>(py));
+        assert_eq!(error.to_string(), "RuntimeError: table border width must be 1 through 96 for a visible edge, or 0 through 96 for an invisible edge");
+        assert_eq!(calls, [0, 0, 0, 1, 0], "an Err never authorizes a second setter call");
+        assert_eq!(publication, [0, 0], "an Err is neither a local publication nor a decline");
+        {
+            let mut borrowed = document.borrow_mut(py);
+            assert_eq!(borrowed.revisions.current(), serial);
+            assert_eq!(borrowed.inner.to_bytes().unwrap(), before);
+        }
+        assert_eq!(held.getattr("text")?.extract::<String>()?, "selected");
+        assert!(cell.call_method1("border", ("top",))?.is_none());
+        eprintln!("F297_DECLINE_JOIN_SEMANTIC_READY leg=setter_error callback={}", calls[3]);
+        Ok(())
+    }).unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx297_candidate_pieces_keep_real_carry_reset_and_scope_policy() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let mut native = rdocx::Document::new();
+        native.add_paragraph("prefix");
+        native.add_table(1, 1);
+        let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+        assert!(document.borrow(py).pieces.is_none());
+        assert_eq!(
+            document
+                .borrow_mut(py)
+                .try_replace_text(py, "missing", "unused", None)?
+                .extract::<usize>()?,
+            0
+        );
+        assert!(
+            document.borrow(py).pieces.is_none(),
+            "a no-op must remain dormant"
+        );
+        let body = document.bind(py).getattr("paragraphs")?.get_item(0)?;
+        let run = body.getattr("runs")?.get_item(0)?;
+        let table = document.bind(py).getattr("tables")?.get_item(0)?;
+        let cell = table.call_method1("cell", (0, 0))?;
+        let serial = document.borrow(py).revisions.current();
+        cell.setattr("shading", "123456")?;
+        {
+            let borrowed = document.borrow(py);
+            assert_eq!(borrowed.revisions.current(), serial);
+            assert!(borrowed.pending_pieces.is_none());
+            assert!(
+                borrowed.pieces.as_ref().unwrap().context.is_some(),
+                "actual prepared property pieces carry through install"
+            );
+        }
+        run.call_method0("add_tab")?;
+        assert!(
+            document
+                .borrow(py)
+                .pieces
+                .as_ref()
+                .unwrap()
+                .context
+                .is_none(),
+            "actual run publisher resets active pieces"
+        );
+        assert_eq!(body.getattr("text")?.extract::<String>()?, "prefix\t");
+        assert_eq!(cell.getattr("text")?.extract::<String>()?, "");
+        cell.setattr("vertical_alignment", 1)?;
+        table.setattr("style", "TableGrid")?;
+        assert!(
+            document
+                .borrow(py)
+                .pieces
+                .as_ref()
+                .unwrap()
+                .context
+                .is_none(),
+            "actual Table.style retains its reset"
+        );
+        assert!(document.borrow(py).pending_pieces.is_none());
+        let saved = document.borrow_mut(py).inner.to_bytes().unwrap();
+        assert_eq!(
+            rdocx::Document::from_bytes(&saved)
+                .unwrap()
+                .paragraph(0)
+                .unwrap()
+                .text(),
+            "prefix\t"
+        );
+        eprintln!("F297_CARRY_RESET_SEMANTIC_READY real_publishers_and_dormant_noop");
+        Ok(())
+    })
+    .unwrap();
+    fx268_changed_existing_context_uses_full_inventory_before_publication();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx297_body_lookup_keys_cover_real_full_piece_and_projection_producers() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let native = fx283_native_xml(py, "<w:p><w:r><w:t>physical prefix</w:t></w:r></w:p><w:tbl><w:tblGrid><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>physical cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>");
+        let body = native.stories().unwrap().into_iter().find(|story| story.kind() == rdocx::StoryKind::Body).unwrap();
+        let lookup = rdocx::StoryId::new(body.kind(), body.part_name(), body.owner_index());
+        assert_ne!(body, lookup, "actual public story must have a nonzero physical fingerprint");
+        assert!(!native.story_items(&body).unwrap().is_empty());
+        let error = native.story_items(&lookup).err().expect("relative lookup key grants no physical Native authority");
+        assert!(matches!(error, rdocx::Error::Story(rdocx::StoryError::Stale { .. })));
+        let full = word_owner_locations(&native, None).unwrap();
+        let (_, inventory) = WordPieces::default().assemble(&native);
+        let (piece, piece_projection) = inventory.expect("actual cold piece inventory positive premise");
+        let full_projection = WordIndexProjections::of(&native);
+        assert_eq!(full.len(), piece.len());
+        assert!(full.iter().any(|owner| matches!(owner.location, WordOwnerLocation::Cell { .. })));
+        // Public XML, physical source and saved/reopened accessors stay real.
+        let mut copy = native.clone_for_staging();
+        let bytes = copy.to_bytes().unwrap();
+        let reopened = rdocx::Document::from_bytes(&bytes).unwrap();
+        assert_eq!(reopened.paragraph(0).unwrap().text(), "physical prefix");
+        assert_eq!(reopened.table(0).unwrap().cell(0, 0).unwrap().text(), "physical cell");
+        eprintln!("F297_BODY_KEY_SEMANTIC_READY full={} piece={} native_physical_negative=true", full.len(), piece.len());
+        // Direct exact values, with NO fingerprint-masking comparison helper.
+        // Old full physical Body keys differ from piece relative keys here.
+        assert_eq!(full, piece, "one ordinary internal Body key policy after both actual producer joins");
+        assert_eq!(full_projection.body_paragraphs, piece_projection.body_paragraphs);
+        assert_eq!(full_projection.cell_paragraphs, piece_projection.cell_paragraphs);
+        assert_eq!(full_projection.table_slots, piece_projection.table_slots);
+        Ok(())
+    }).unwrap();
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx297_relative_body(location: &rdocx::ContentLocation) -> bool {
+    let story = location.story();
+    story.kind() == rdocx::StoryKind::Body
+        && story == &rdocx::StoryId::new(story.kind(), story.part_name(), story.owner_index())
+}
+
+/// Every Body key in one producer value is relative and every standalone
+/// TableCell story equals the physical Native snapshot.
+#[cfg(all(test, debug_assertions))]
+fn fx297_assert_key_domains(document: &rdocx::Document, addresses: &[WordOwnerAddress]) -> usize {
+    let (_, cells, _, _) = document.story_owner_snapshots().unwrap();
+    let mut body = 0;
+    for address in addresses {
+        let location = match &address.location {
+            WordOwnerLocation::Paragraph(location)
+            | WordOwnerLocation::Table(location)
+            | WordOwnerLocation::Run(location, _)
+            | WordOwnerLocation::Hyperlink(location, _) => Some(location),
+            WordOwnerLocation::Cell {
+                table,
+                row,
+                cell,
+                story,
+            } => {
+                assert!(
+                    cells
+                        .iter()
+                        .any(|(physical_table, r, c, physical_story)| r == row
+                            && c == cell
+                            && physical_table.index_path() == table.index_path()
+                            && physical_story == story),
+                    "standalone TableCell identity remains physical"
+                );
+                Some(table)
+            }
+            WordOwnerLocation::Section(_) => None,
+        };
+        if let Some(location) = location
+            && location.story().kind() == rdocx::StoryKind::Body
+        {
+            assert!(
+                fx297_relative_body(location),
+                "internal Body key is relative"
+            );
+            body += 1;
+        }
+    }
+    body
+}
+
+/// The fresh full producer and the cold piece producer agree exactly. The
+/// piece inventory must be present, or absent where its optional source
+/// proof actually fails.
+#[cfg(all(test, debug_assertions))]
+fn fx297_assert_exact_body_key_producers(
+    document: &rdocx::Document,
+    piece_inventory: bool,
+) -> Vec<WordOwnerAddress> {
+    let full = word_owner_locations(document, None).unwrap();
+    let mut sources = FormSources::default();
+    assert_eq!(
+        full,
+        word_owner_locations(document, Some(&mut sources)).unwrap()
+    );
+    let projection = WordIndexProjections::of(document);
+    let (_, inventory) = WordPieces::default().assemble(document);
+    assert_eq!(
+        inventory.is_some(),
+        piece_inventory,
+        "actual cold piece inventory premise"
+    );
+    if let Some((piece, piece_projection)) = inventory {
+        assert_eq!(
+            full, piece,
+            "both actual producer values agree without a masking comparator"
+        );
+        assert_eq!(projection.body_paragraphs, piece_projection.body_paragraphs);
+        assert_eq!(projection.cell_paragraphs, piece_projection.cell_paragraphs);
+        assert_eq!(projection.table_slots, piece_projection.table_slots);
+    }
+    assert!(fx297_assert_key_domains(document, &full) > 0);
+    for location in projection.body_paragraphs.iter().flatten().flatten() {
+        assert!(fx297_relative_body(location));
+    }
+    full
+}
+
+/// Exact stored owner, scope generation and index values.
+#[cfg(all(test, debug_assertions))]
+#[allow(clippy::type_complexity)]
+fn fx297_stored_word_state(
+    document: &PyDocument,
+) -> (
+    Vec<(WordOwnerAddress, u64, [Option<u64>; 3])>,
+    Option<Vec<Option<rdocx::ContentLocation>>>,
+    Vec<Option<rdocx::ContentLocation>>,
+    Vec<((usize, usize, usize), Vec<rdocx::ContentLocation>)>,
+) {
+    let owners = document
+        .owners
+        .iter()
+        .map(|owner| {
+            (
+                WordOwnerAddress {
+                    location: owner.location.clone(),
+                    parent: owner.parent,
+                    body_slot: owner.body_slot,
+                    projection_ordinal: owner.projection_ordinal,
+                    read_facts: owner.read_facts.clone(),
+                },
+                owner.owner.generation(),
+                [
+                    owner.content.as_ref(),
+                    owner.properties.as_ref(),
+                    owner.grid.as_ref(),
+                ]
+                .map(|state| state.map(RevisionState::generation)),
+            )
+        })
+        .collect();
+    let mut cells = document
+        .indexes
+        .cell_paragraphs
+        .iter()
+        .map(|(key, value)| (*key, value.clone()))
+        .collect::<Vec<_>>();
+    cells.sort_by_key(|(key, _)| *key);
+    (
+        owners,
+        document.indexes.body_paragraphs.clone(),
+        document.indexes.body_tables.clone(),
+        cells,
+    )
+}
+
+/// Stored owners and indexes, as the last real publisher, splice, reset or
+/// activation wrote them, equal the fresh producers exactly. No fingerprint
+/// is masked, so a physical stored Body key fails here.
+#[cfg(all(test, debug_assertions))]
+fn fx297_assert_stored_body_keys(document: &PyDocument, piece_inventory: bool) -> usize {
+    let full = fx297_assert_exact_body_key_producers(&document.inner, piece_inventory);
+    let (owners, body_paragraphs, body_tables, _) = fx297_stored_word_state(document);
+    let stored = owners
+        .into_iter()
+        .map(|(address, _, _)| address)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        stored, full,
+        "stored owners equal the fresh producer exactly"
+    );
+    let projection = WordIndexProjections::of(&document.inner);
+    assert_eq!(body_paragraphs, projection.body_paragraphs);
+    assert_eq!(document.indexes.cell_paragraphs, projection.cell_paragraphs);
+    let tables = projection
+        .table_slots
+        .iter()
+        .map(|slot| {
+            slot.and_then(|slot| {
+                full.iter().find_map(|address| match &address.location {
+                    WordOwnerLocation::Table(location) if address.body_slot == Some(slot) => {
+                        Some(location.clone())
+                    }
+                    _ => None,
+                })
+            })
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(body_tables, tables, "stored body table index entries");
+    for location in body_tables.iter().flatten() {
+        assert!(fx297_relative_body(location));
+    }
+    fx297_assert_key_domains(&document.inner, &stored)
+}
+
+/// The same package with a changed root declaration, optionally with a
+/// malformed run in its first header.
+#[cfg(all(test, debug_assertions))]
+fn fx297_rewritten_package(py: Python<'_>, bytes: &[u8], bad_header: bool) -> rdocx::Document {
+    let scope = PyDict::new(py);
+    scope.set_item("seed", PyBytes::new(py, bytes)).unwrap();
+    scope.set_item("bad", bad_header).unwrap();
+    py.run(c"import io, zipfile\nsource=zipfile.ZipFile(io.BytesIO(seed))\noutput=io.BytesIO()\nwith zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as archive:\n    for name in source.namelist():\n        data=source.read(name)\n        if name=='word/document.xml':\n            assert data.count(b'<w:document ')==1\n            data=data.replace(b'<w:document ',b'<w:document xmlns:fx297=\"urn:fx297-context\" ',1)\n        if bad and name=='word/header1.xml':\n            assert b'<w:r>' in data\n            data=data.replace(b'<w:r>',b'<w:r><w:rPr><w:sz w:val=\"bad\"/></w:rPr>',1)\n        archive.writestr(name,data)\nresult=output.getvalue()", Some(&scope), Some(&scope)).unwrap();
+    rdocx::Document::from_bytes(
+        &scope
+            .get_item("result")
+            .unwrap()
+            .unwrap()
+            .extract::<Vec<u8>>()
+            .unwrap(),
+    )
+    .unwrap()
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx297_body_lookup_keys_keep_direct_fact_context_and_publication_histories() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        // Open a saved serialization, so a later same-byte reopen keeps
+        // exactly the same root declarations and body context.
+        let mut native = fx283_native_xml(py, "<w:p><w:r><w:t>prefix</w:t></w:r></w:p><w:tbl><w:tblGrid><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>selected</w:t></w:r></w:p></w:tc></w:tr></w:tbl>");
+        let native = rdocx::Document::from_bytes(&native.to_bytes().unwrap()).unwrap();
+        let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+        let table = document.bind(py).getattr("tables")?.get_item(0)?;
+        let cell = table.call_method1("cell", (0, 0))?;
+        let fresh_text = |index: usize| -> PyResult<String> {
+            document.bind(py).getattr("paragraphs")?.get_item(index)?.getattr("text")?.extract()
+        };
+        // First activation writes the stored state through the cold producer.
+        let mut checked = vec![fx297_assert_stored_body_keys(&document.borrow(py), true)];
+        // Same-byte main part replacement inside the live document. Every
+        // part is a new allocation, the context stays compatible and the
+        // binding revision is unchanged. The next real publisher reads it.
+        {
+            let mut borrowed = document.borrow_mut(py);
+            let current = borrowed.revisions.current();
+            let bytes = borrowed.inner.to_bytes().unwrap();
+            let before = borrowed.inner.body_item_context();
+            borrowed.inner = rdocx::Document::from_bytes(&bytes).unwrap();
+            let after = borrowed.inner.body_item_context();
+            assert!(before.read_facts_compatible(&after), "{before:?} {after:?}");
+            assert_eq!(borrowed.inner.to_bytes().unwrap(), bytes);
+            assert_eq!(borrowed.revisions.current(), current);
+        }
+        // Local cell graft. The real Cell.text publisher places its new
+        // owners under the stored Body table key without a whole-body read.
+        word_whole_body_work();
+        cell.setattr("text", "grafted")?;
+        assert_eq!(word_whole_body_work().0, 0, "actual local graft premise");
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        // Cell.text commits a revision, so body handles are taken after it.
+        let held = document.bind(py).getattr("paragraphs")?.get_item(0)?;
+        let run = held.getattr("runs")?.get_item(0)?;
+        let serial = {
+            let mut borrowed = document.borrow_mut(py);
+            let serial = borrowed.revisions.current();
+            // Direct Native fact mutation with the binding revision unchanged.
+            // It is not a binding publisher. The binding keeps its last
+            // published read fact for held and fresh paragraph reads until a
+            // real publisher runs, exactly as Base 44d5c373 does here.
+            borrowed.inner.paragraph_mut(0).unwrap().set_text("direct fact").unwrap();
+            assert_eq!(borrowed.revisions.current(), serial);
+            fx297_assert_exact_body_key_producers(&borrowed.inner, true);
+            serial
+        };
+        assert_eq!(held.getattr("text")?.extract::<String>()?, "prefix");
+        assert_eq!(fresh_text(0)?, "prefix");
+        assert_eq!(run.getattr("text")?.extract::<String>()?, "direct fact");
+        // The actual add_tab publisher reads the current model and resets
+        // active optional pieces. Held and fresh reads then see the fact.
+        run.call_method0("add_tab")?;
+        assert!(document.borrow(py).pieces.as_ref().unwrap().context.is_none());
+        assert_eq!(document.borrow(py).revisions.current(), serial);
+        assert_eq!(held.getattr("text")?.extract::<String>()?, "direct fact\t");
+        assert_eq!(fresh_text(0)?, "direct fact\t");
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        cell.setattr("shading", "123456")?;
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        // Suffix paragraph splice, then detached table insertion and placement.
+        document.bind(py).call_method1("add_paragraph", ("suffix",))?;
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        document.bind(py).call_method1("add_table", (1, 1))?;
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        // Plain local paragraph publication through a fresh handle.
+        document.bind(py).getattr("paragraphs")?.get_item(1)?.setattr("text", "plain local")?;
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        cell.setattr("width", 6350i64)?;
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        assert_eq!(cell.getattr("text")?.extract::<String>()?, "grafted");
+        // Forms preparation always takes the full producer with raw sources.
+        {
+            let mut borrowed = document.borrow_mut(py);
+            let candidate = borrowed.inner.clone_for_staging();
+            word_whole_body_work();
+            let prepared = borrowed.prepare_word_revision(py, &candidate, "F-X297.forms", WordPublication::FormValues)?;
+            assert!(word_whole_body_work().0 > 0, "forms take the authoritative full inventory");
+            borrowed.commit_word_revision(prepared)?;
+            borrowed.install_inner(candidate);
+        }
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        // Saved, reopened and fresh accessors.
+        let saved = document.borrow_mut(py).inner.to_bytes().unwrap();
+        let reopened = Py::new(py, PyDocument::from_document(rdocx::Document::from_bytes(&saved).unwrap(), py)?)?;
+        let fresh_cell = reopened.bind(py).getattr("tables")?.get_item(0)?.call_method1("cell", (0, 0))?;
+        assert_eq!(fresh_cell.getattr("text")?.extract::<String>()?, "grafted");
+        assert_eq!(reopened.bind(py).getattr("paragraphs")?.get_item(0)?.getattr("text")?.extract::<String>()?, "direct fact\t");
+        assert_eq!(reopened.bind(py).getattr("paragraphs")?.get_item(1)?.getattr("text")?.extract::<String>()?, "plain local");
+        checked.push(fx297_assert_stored_body_keys(&reopened.borrow(py), true));
+        assert!(checked.iter().all(|count| *count > 0));
+        eprintln!("F297_BODY_KEY_HISTORY_SEMANTIC_READY stored_body_keys={checked:?}");
+        Ok(())
+    }).unwrap();
+    // Existing changed-context case requires real full-reader work. The key
+    // policy itself is pinned by the scenario control below.
+    fx268_changed_existing_context_uses_full_inventory_before_publication();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx297_body_lookup_keys_match_across_original_scenarios_and_piece_states() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let source = fx283_native_xml(py, "<w:p><w:r><w:t>prefix</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='2000'/><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>first cell</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>second cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>").to_bytes().unwrap();
+        let changed_context = fx297_rewritten_package(py, &source, false).to_bytes().unwrap();
+        let mut checked = Vec::new();
+        // The four original scenarios. Each candidate is paired with a
+        // reference whose optional blocks are cleared before the same real
+        // publisher. Stored values are compared exactly, never unfingerprinted.
+        for scenario in ["ordinary", "direct-fact-change", "changed-context", "cache-only-negative"] {
+            let mut paired = Vec::new();
+            for reference in [false, true] {
+                let document = Py::new(py, PyDocument::from_document(rdocx::Document::from_bytes(&source).unwrap(), py)?)?;
+                let cell = document.bind(py).getattr("tables")?.get_item(0)?.call_method1("cell", (0, 0))?;
+                let paragraph = cell.getattr("paragraphs")?.get_item(0)?;
+                let run = paragraph.getattr("runs")?.get_item(0)?;
+                assert_eq!(run.getattr("text")?.extract::<String>()?, "first cell");
+                let serial = document.borrow(py).revisions.current();
+                assert!(document.borrow(py).pieces.as_ref().is_some_and(|pieces| !pieces.blocks.is_empty()), "real optional blocks before perturbation");
+                match scenario {
+                    "direct-fact-change" => document.borrow_mut(py).inner.table_mut(0).unwrap().cell(0, 0).unwrap().try_set_text("direct external").unwrap(),
+                    "changed-context" => {
+                        let mut borrowed = document.borrow_mut(py);
+                        let before = borrowed.inner.body_item_context();
+                        borrowed.inner = rdocx::Document::from_bytes(&changed_context).unwrap();
+                        assert!(!before.read_facts_compatible(&borrowed.inner.body_item_context()));
+                    }
+                    // Explicit optional-state perturbation, never mandatory state.
+                    "cache-only-negative" if !reference => document.borrow_mut(py).pieces.as_mut().unwrap().blocks.clear(),
+                    _ => {}
+                }
+                assert_eq!(document.borrow(py).revisions.current(), serial);
+                if reference {
+                    document.borrow_mut(py).pieces.as_mut().unwrap().blocks.clear();
+                }
+                let inventory = {
+                    let borrowed = document.borrow(py);
+                    borrowed.pieces.as_ref().unwrap().assemble(&borrowed.inner).1.is_some()
+                };
+                assert_eq!(inventory, scenario != "changed-context", "{scenario} publisher producer premise");
+                cell.setattr("shading", "123456")?;
+                let held = paragraph.getattr("text").map(|value| value.extract::<String>().unwrap()).map_err(|error| error.to_string());
+                let held_run = run.getattr("text").map(|value| value.extract::<String>().unwrap()).map_err(|error| error.to_string());
+                let fresh = document.bind(py).getattr("tables")?.get_item(0)?.call_method1("cell", (0, 0))?;
+                let value = fresh.getattr("text")?.extract::<String>()?;
+                assert_eq!(value, if scenario == "direct-fact-change" { "direct external" } else { "first cell" });
+                let state = fx297_stored_word_state(&document.borrow(py));
+                checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+                if scenario == "changed-context" && !reference {
+                    // Changed existing context versus a cold first activation
+                    // of the same final model. Old physical full keys differ
+                    // from the cold relative piece keys here.
+                    let mut cold = PyDocument::from_document(document.borrow(py).inner.clone_for_staging(), py)?;
+                    cold.ensure_word_authority(py)?;
+                    let cold_addresses = fx297_stored_word_state(&cold).0.into_iter().map(|(address, _, _)| address).collect::<Vec<_>>();
+                    let changed_addresses = state.0.iter().map(|(address, _, _)| WordOwnerAddress {
+                        location: address.location.clone(),
+                        parent: address.parent,
+                        body_slot: address.body_slot,
+                        projection_ordinal: address.projection_ordinal,
+                        read_facts: address.read_facts.clone(),
+                    }).collect::<Vec<_>>();
+                    assert_eq!(changed_addresses, cold_addresses, "changed-existing full keys equal cold piece keys");
+                    assert_eq!(cold.indexes.body_paragraphs, state.1);
+                    assert_eq!(cold.indexes.body_tables, state.2);
+                }
+                let saved = document.borrow_mut(py).inner.to_bytes().unwrap();
+                let reopened = rdocx::Document::from_bytes(&saved).unwrap();
+                assert_eq!(reopened.table(0).unwrap().cell(0, 0).unwrap().text(), value);
+                assert_eq!(reopened.table(0).unwrap().cell(0, 1).unwrap().text(), "second cell");
+                paired.push((state, held, held_run, saved));
+            }
+            assert_eq!(paired[0].0, paired[1].0, "{scenario} exact stored owner/index/generation state");
+            assert_eq!(paired[0].1, paired[1].1, "{scenario} held paragraph outcome");
+            assert_eq!(paired[0].2, paired[1].2, "{scenario} held run outcome");
+            assert_eq!(paired[0].3, paired[1].3, "{scenario} saved bytes");
+            eprintln!("F297_BODY_KEY_SCENARIO_SEMANTIC_READY scenario={scenario}");
+        }
+        // Partial pieces. A direct suffix insertion without a revision keeps
+        // the context, so aligned blocks are reused and only changed or new
+        // blocks are read again.
+        let document = Py::new(py, PyDocument::from_document(rdocx::Document::from_bytes(&source).unwrap(), py)?)?;
+        let cell = document.bind(py).getattr("tables")?.get_item(0)?.call_method1("cell", (0, 1))?;
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        document.borrow_mut(py).inner.add_paragraph("direct suffix");
+        {
+            let borrowed = document.borrow(py);
+            word_piece_work();
+            let (_, inventory) = borrowed.pieces.as_ref().unwrap().assemble(&borrowed.inner);
+            let reads = word_piece_work();
+            let blocks = borrowed.inner.body_children().len();
+            assert!(inventory.is_some());
+            assert!(reads > 0 && reads < blocks, "partial piece premise, {reads} of {blocks} blocks read");
+        }
+        cell.setattr("shading", "654321")?;
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        // Absent pieces. Case-equivalent story parts fail the optional piece
+        // proof, so activation and publication take the full producer.
+        let document = Py::new(py, PyDocument::from_document(fx268_piece_context_input(py, Some("Header1.xml")), py)?)?;
+        let held = document.bind(py).getattr("paragraphs")?.get_item(1)?;
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), false));
+        word_whole_body_work();
+        held.setattr("text", "absent pieces")?;
+        assert!(word_whole_body_work().0 > 0, "absent piece inventory premise");
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), false));
+        // Source failure. A changed context forces the full producer, which
+        // fails on a malformed header run. The refusal is atomic.
+        let good = fx268_piece_context_input(py, Some("header1.xml"));
+        let malformed = fx297_rewritten_package(py, &good.clone_for_staging().to_bytes().unwrap(), true);
+        let expected_error = word_owner_locations(&malformed, None).err().map(|error| rdocx_to_pyerr(py, error).to_string());
+        assert!(expected_error.is_some(), "malformed related source premise");
+        let good_copy = good.clone_for_staging();
+        let document = Py::new(py, PyDocument::from_document(good, py)?)?;
+        let held = document.bind(py).getattr("paragraphs")?.get_item(0)?;
+        checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
+        let (serial, state, bytes) = {
+            let mut borrowed = document.borrow_mut(py);
+            borrowed.inner = malformed;
+            let bytes = borrowed.inner.to_bytes().unwrap();
+            (borrowed.revisions.current(), fx297_stored_word_state(&borrowed), bytes)
+        };
+        let error = held.setattr("text", "refused").unwrap_err().to_string();
+        assert_eq!(Some(error), expected_error, "the authoritative reader's first error");
+        {
+            let mut borrowed = document.borrow_mut(py);
+            assert_eq!(borrowed.revisions.current(), serial);
+            assert_eq!(fx297_stored_word_state(&borrowed), state, "refused publication keeps stored state");
+            assert_eq!(borrowed.inner.to_bytes().unwrap(), bytes);
+            let stored = borrowed.owners.iter().map(|owner| WordOwnerAddress {
+                location: owner.location.clone(),
+                parent: owner.parent,
+                body_slot: owner.body_slot,
+                projection_ordinal: owner.projection_ordinal,
+                read_facts: owner.read_facts.clone(),
+            }).collect::<Vec<_>>();
+            checked.push(fx297_assert_key_domains(&good_copy, &stored));
+        }
+        assert_eq!(held.getattr("text")?.extract::<String>()?, "one");
+        assert!(checked.iter().all(|count| *count > 0));
+        eprintln!("F297_BODY_KEY_PIECE_STATES_SEMANTIC_READY stored_body_keys={checked:?}");
+        Ok(())
+    }).unwrap();
 }
 
 #[test]

@@ -115,7 +115,7 @@ impl Document {
 
         let mut candidate = self.clone_for_staging();
         let mut report = RedactionReport::default();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         redact_package(&mut candidate.package, selector, &mut report)?;
         validate_package_integrity(&candidate.package)?;
 

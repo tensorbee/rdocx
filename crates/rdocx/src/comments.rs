@@ -877,7 +877,7 @@ impl Document {
         allow_noop: bool,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let thread = candidate.prepare_comment_thread_move(id, selected)?;
         if allow_noop && thread.coherent(id, range)? {
             self.story_range_paragraph_snapshot(&range.start.location)?;
@@ -987,7 +987,7 @@ impl Document {
     pub fn move_comment_to_text(&mut self, id: i32, anchor: &str, occurrence: usize) -> Result<()> {
         let selected = self.checked_movable_comment(id)?;
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let thread = candidate.prepare_comment_thread_move(id, &selected)?;
         candidate.remove_comment_source_for_move(&thread.source, id)?;
         candidate.anchor_existing_comment_on_text(id, anchor, occurrence)?;
@@ -1000,7 +1000,7 @@ impl Document {
 
     pub(crate) fn checked_movable_comment(&self, id: i32) -> Result<StoryRangeRef> {
         let mut proof = self.clone_for_staging();
-        proof.flush_to_package()?;
+        proof.flush_to_package(None)?;
         let ownership = proof.comment_ownership_at(&proof.doc_part_name)?;
         match ownership.parents.get(&id) {
             None => return Err(Error::Other(format!("unknown comment {id}"))),
@@ -2121,7 +2121,7 @@ impl Document {
     /// owner without moving or rewriting any intervening producer payload.
     fn anchor_reply_to_parent(&mut self, parent_id: i32) -> Result<i32> {
         let no_range = || Error::Other(format!("comment id {parent_id} has no range to reply to"));
-        self.flush_to_package()?;
+        self.flush_to_package(None)?;
         #[cfg(test)]
         let parent_read_phase = CommentParentReadPhase::enter();
         let read = CommentAnchorRead::from_prepared(self, Some(parent_id))?;
@@ -2252,7 +2252,7 @@ impl Document {
             return Ok(false);
         }
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let ownership = candidate.comment_ownership_at(&candidate.doc_part_name)?;
         let removed = ownership.descendants(id);
         candidate.remove_comment_ids_staged_at(&candidate.doc_part_name.clone(), &removed)?;
@@ -3248,7 +3248,7 @@ impl CommentThreadMove {
     }
 
     fn validate(self, candidate: &mut Document, id: i32, expected: &str) -> Result<()> {
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         for (part, bytes) in &self.definitions {
             if candidate.package.get_part(part) != Some(bytes.as_slice()) {
                 return Err(Error::Other(
@@ -3758,7 +3758,7 @@ impl Document {
         selected: Option<i32>,
     ) -> Result<BTreeMap<i32, Result<(Option<StoryRunRange>, Option<String>)>>> {
         let mut source = self.clone_for_staging();
-        source.flush_to_package()?;
+        source.flush_to_package(None)?;
         let read = CommentAnchorRead::from_prepared(&source, selected)?;
         Ok(read
             .ownership
@@ -4344,7 +4344,7 @@ impl Document {
     #[doc(hidden)]
     pub fn validate_comment_ownership(&self) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let mut owners = vec![candidate.doc_part_name.clone()];
         owners.extend(candidate.glossary_comment_owner()?);
         for owner in owners {
@@ -4385,8 +4385,8 @@ impl Document {
 
     fn reconcile_comment_removal_at(&mut self, before: &Document, owner: &str) -> Result<()> {
         let mut source = before.clone_for_staging();
-        source.flush_to_package()?;
-        self.flush_to_package()?;
+        source.flush_to_package(None)?;
+        self.flush_to_package(None)?;
         let before_counts =
             CommentOwnership::marker_counts(&source.comment_source_inventory_at(owner)?);
         let after_counts =
@@ -4676,7 +4676,7 @@ mod tests {
                 .unwrap();
             document.reply_to(root, "Ben", "reply").unwrap();
             if defect == "unmatched" {
-                document.flush_to_package().unwrap();
+                document.flush_to_package(None).unwrap();
                 let part = range(&document, 0, 2)
                     .start
                     .location
@@ -4695,7 +4695,7 @@ mod tests {
                 document = Document::from_bytes(bytes.get_ref()).unwrap();
             }
             if defect == "duplicate-reference" {
-                document.flush_to_package().unwrap();
+                document.flush_to_package(None).unwrap();
                 let raw = String::from_utf8(
                     document
                         .package
@@ -4972,7 +4972,7 @@ mod tests {
             let id = seed
                 .add_comment_on_text("anchor", 0, "Ada", None, "root", None)
                 .unwrap();
-            seed.flush_to_package().unwrap();
+            seed.flush_to_package(None).unwrap();
             let part = seed.comments_part_name.clone().unwrap();
             let original =
                 String::from_utf8(seed.package.get_part(&part).unwrap().to_vec()).unwrap();
@@ -5056,7 +5056,7 @@ mod tests {
     }
 
     fn issue434_reply_markers(document: &mut Document, part: &str) -> Vec<(usize, i32)> {
-        document.flush_to_package().unwrap();
+        document.flush_to_package(None).unwrap();
         comment_source_markers(document.package.get_part(part).unwrap())
             .unwrap()
             .into_iter()
@@ -5065,7 +5065,7 @@ mod tests {
     }
 
     fn fx292_definition_bytes(document: &mut Document) -> BTreeMap<String, Vec<u8>> {
-        document.flush_to_package().unwrap();
+        document.flush_to_package(None).unwrap();
         document
             .package
             .parts
@@ -5137,7 +5137,7 @@ mod tests {
         sparse: bool,
         root_declarations: &str,
     ) -> Document {
-        seed.flush_to_package().unwrap();
+        seed.flush_to_package(None).unwrap();
         let name = seed.doc_part_name.clone();
         let xml = String::from_utf8(seed.package.get_part(&name).unwrap().to_vec()).unwrap();
         let start = xml.find("<w:body>").unwrap() + "<w:body>".len();
@@ -5339,7 +5339,7 @@ mod tests {
         seed.reply_to(child, "Cy", "grandchild").unwrap();
         seed.add_comment_on_text("SOURCE", 0, "Other", None, "unrelated", None)
             .unwrap();
-        seed.flush_to_package().unwrap();
+        seed.flush_to_package(None).unwrap();
         let main = String::from_utf8(
             seed.package
                 .get_part("/word/document.xml")
@@ -5603,7 +5603,7 @@ mod tests {
     #[test]
     fn fx292_noop_refuses_unprojectable_selected_child_atomically() {
         let mut document = fx292_imported_shape(3);
-        document.flush_to_package().unwrap();
+        document.flush_to_package(None).unwrap();
         let main = String::from_utf8(
             document
                 .package
@@ -5846,7 +5846,7 @@ mod tests {
 
     fn fx292_control_destination(nested: bool) -> Document {
         let mut seed = fx292_destination_seed();
-        seed.flush_to_package().unwrap();
+        seed.flush_to_package(None).unwrap();
         let source =
             String::from_utf8(seed.package.get_part(&seed.doc_part_name).unwrap().to_vec())
                 .unwrap();
@@ -6065,7 +6065,7 @@ mod tests {
             }
             document.resolve_comment(root, true).unwrap();
             assert!(document.story_ranges().is_err());
-            document.flush_to_package().unwrap();
+            document.flush_to_package(None).unwrap();
             let comments_part = document.comments_part_name.clone().unwrap();
             let extended_part = document.comments_extended_part_name.clone().unwrap();
             let original_comments = document.package.get_part(&comments_part).unwrap().to_vec();
@@ -6235,7 +6235,7 @@ mod tests {
         let mut document = Document::new();
         document.add_paragraph("body");
         document.set_header("header");
-        document.flush_to_package().unwrap();
+        document.flush_to_package(None).unwrap();
         let body = document
             .stories()
             .unwrap()
@@ -6336,7 +6336,7 @@ mod tests {
                     .unwrap()
             };
             if mode == 3 {
-                document.flush_to_package().unwrap();
+                document.flush_to_package(None).unwrap();
                 let part = document.doc_part_name.clone();
                 let raw =
                     String::from_utf8(document.package.get_part(&part).unwrap().to_vec()).unwrap();
@@ -6374,9 +6374,9 @@ mod tests {
                     CT_P::from_xml_fragment(raw.as_bytes()).unwrap();
             }
             // Actual first producer, then the predecessor's extra cloned flush.
-            document.flush_to_package().unwrap();
+            document.flush_to_package(None).unwrap();
             let mut old_source = document.clone_for_staging();
-            old_source.flush_to_package().unwrap();
+            old_source.flush_to_package(None).unwrap();
             assert_eq!(
                 document.package.parts, old_source.package.parts,
                 "mode={mode}"
@@ -6422,7 +6422,7 @@ mod tests {
         let root = document
             .add_comment_on_text("ANCHOR", 0, "Ada", None, "root", None)
             .unwrap();
-        document.flush_to_package().unwrap();
+        document.flush_to_package(None).unwrap();
         let header = document
             .package
             .parts
@@ -6495,7 +6495,7 @@ mod tests {
             let root = seed
                 .add_comment_on_text("ANCHOR", 0, "Ada", None, "root", None)
                 .unwrap();
-            seed.flush_to_package().unwrap();
+            seed.flush_to_package(None).unwrap();
             let part = seed.doc_part_name.clone();
             let mut raw = seed.package.get_part(&part).unwrap().to_vec();
             let reference = comment_source_markers(&raw)
@@ -6626,7 +6626,7 @@ mod tests {
             let root = seed
                 .add_comment_on_text("anchor", 0, "Ada", None, "root", None)
                 .unwrap();
-            seed.flush_to_package().unwrap();
+            seed.flush_to_package(None).unwrap();
             let main = seed.doc_part_name.clone();
             let raw = String::from_utf8(seed.package.get_part(&main).unwrap().to_vec()).unwrap();
             let markers = comment_source_markers(raw.as_bytes()).unwrap();
@@ -6750,7 +6750,7 @@ mod tests {
             let root = seed
                 .add_comment_on_text("thirty", 0, "Ada", None, "root", None)
                 .unwrap();
-            seed.flush_to_package().unwrap();
+            seed.flush_to_package(None).unwrap();
             let main = seed.doc_part_name.clone();
             let raw = seed.package.get_part(&main).unwrap().to_vec();
             let markers = comment_source_markers(&raw).unwrap();
@@ -6833,7 +6833,7 @@ mod tests {
                 "root",
             )
             .unwrap();
-        seed.flush_to_package().unwrap();
+        seed.flush_to_package(None).unwrap();
         let part = seed.doc_part_name.clone();
         let raw = String::from_utf8(seed.package.get_part(&part).unwrap().to_vec()).unwrap();
         let raw = raw
@@ -6852,7 +6852,7 @@ mod tests {
             document.comment_anchor_text(reply).unwrap().as_deref(),
             Some("cell text")
         );
-        document.flush_to_package().unwrap();
+        document.flush_to_package(None).unwrap();
         let source = String::from_utf8(document.package.get_part(&part).unwrap().to_vec()).unwrap();
         assert!(
             source.contains("<keep:opaque xmlns:keep=\"urn:producer\" keep:value=\"unchanged\"/>")
@@ -6879,7 +6879,7 @@ mod tests {
                 let root = seed
                     .add_comment_on_text("alpha beta", 0, "Ada", None, "root", None)
                     .unwrap();
-                seed.flush_to_package().unwrap();
+                seed.flush_to_package(None).unwrap();
                 let part = seed.doc_part_name.clone();
                 let mut xml = seed.package.get_part(&part).unwrap().to_vec();
                 let reference = comment_source_markers(&xml)
@@ -8132,7 +8132,7 @@ mod tests {
         seed.add_paragraph("neighbor");
         seed.add_comment_on_text("thirty", 0, "Ada", None, "root", None)
             .unwrap();
-        seed.flush_to_package().unwrap();
+        seed.flush_to_package(None).unwrap();
         let part = seed.doc_part_name.clone();
         let xml = String::from_utf8(seed.package.get_part(&part).unwrap().to_vec()).unwrap();
         let duplicate = r#"<w:r><q:commentReference xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/200&#54;/main" q:id="0"/></w:r>"#;

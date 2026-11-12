@@ -1381,7 +1381,7 @@ impl Document {
         let id = self.smallest_content_control_id()?;
         let shell = control_shell(&spec, id, kind_name)?;
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         match spec.placement {
             ContentControlPlacement::Block | ContentControlPlacement::Paragraph => {
                 require_block_parent(&candidate, destination)?;
@@ -1437,7 +1437,7 @@ impl Document {
             oxml_core::xml::reject_non_xml_characters("custom XML schema URI", uri)?;
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let staged =
             crate::bibliography::stage_custom_xml_store(&mut candidate, item_xml, schema_uris)?;
         let mut reopened = candidate.reopen_prepared_staged().map_err(control_fault)?;
@@ -1460,7 +1460,7 @@ impl Document {
     ) -> Result<()> {
         let mappings_text = prefix_mappings.filter(|value| !value.is_empty());
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let mappings = parse_prefix_mappings(mappings_text.unwrap_or(""))?;
         let steps = parse_xpath(xpath, &mappings)?;
         let part_name =
@@ -1547,7 +1547,7 @@ impl Document {
     ) -> Result<()> {
         validate_type_payload(&payload)?;
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (part, mut xml, mut range, _) = control_item(&candidate, location)?;
         validate_repeating_type_change(&xml, &range, &payload)?;
         match &payload {
@@ -1591,7 +1591,7 @@ impl Document {
     /// Clone the first repeating item inside a repeating section and append it.
     pub fn repeat_content_control(&mut self, location: &ContentLocation) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (part, mut xml, range, _) = control_item(&candidate, location)?;
         let elems = index_elements(&xml)?;
         let section = element_at(&elems, &range)?;
@@ -1681,7 +1681,7 @@ impl Document {
             .ok_or_else(|| Error::Other("content control bytes are missing".to_owned()))?
             .to_vec();
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (part, mut updated, source_range, _) = control_item(&candidate, source)?;
         let dest = nested_destination(&candidate, destination)?;
         if part != dest.part {
@@ -1732,7 +1732,7 @@ impl Document {
             .ok_or_else(|| Error::Other("content control bytes are missing".to_owned()))?
             .to_vec();
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (_, source_xml, source_range, _) = control_item(&candidate, source)?;
         let dest = nested_destination(&candidate, destination)?;
         destination_accepts_control(&dest.xml, &dest.range, &source_xml, &source_range)?;
@@ -1772,7 +1772,7 @@ impl Document {
         edit: PropertyEdit,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (part, mut xml, range, _) = control_item(&candidate, location)?;
         let updated = edit_sdt_property(&xml, &range, edit)?;
         let _ = xml.splice(range, updated);
@@ -1786,7 +1786,7 @@ impl Document {
         rewrite: ControlRewrite,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (part, mut xml, range, _) = control_item(&candidate, location)?;
         let replacement = match rewrite {
             ControlRewrite::Remove => {
@@ -4254,7 +4254,7 @@ fn form_fault(message: impl Into<String>) -> Error {
 
 fn flushed_form_document(document: &Document) -> Result<Document> {
     let mut staged = document.clone_for_staging();
-    staged.flush_to_package()?;
+    staged.flush_to_package(None)?;
     Ok(staged)
 }
 
@@ -5776,7 +5776,7 @@ fn apply_form_plan(candidate: &mut Document, state: &FormState, plan: &FormPlan)
     for write in &plan.legacy {
         candidate.set_legacy_form_field_value(&write.part, write.ordinal, write.value.clone())?;
     }
-    candidate.flush_to_package()?;
+    candidate.flush_to_package(None)?;
     let fresh = read_form_state(candidate)?;
     let mut buffers: Vec<(String, Vec<u8>)> = Vec::new();
     let mut located = Vec::new();

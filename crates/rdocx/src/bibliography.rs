@@ -1911,7 +1911,7 @@ impl Document {
     pub fn add_bibliography_source(&mut self, source: &BibliographySource) -> Result<()> {
         validate_source(source)?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         if bibliography_collection(&candidate.package, &candidate.doc_part_name)?.is_none() {
             create_collection(&mut candidate)?;
         }
@@ -1943,7 +1943,7 @@ impl Document {
     pub fn replace_bibliography_source(&mut self, source: &BibliographySource) -> Result<()> {
         validate_source(source)?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let collection = bibliography_collection(&candidate.package, &candidate.doc_part_name)?
             .ok_or_else(|| bibliography_error("source collection does not exist"))?;
         unique_collection_identities(&collection)?;
@@ -1969,7 +1969,7 @@ impl Document {
             return Err(bibliography_error("empty source tag"));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let collection = bibliography_collection(&candidate.package, &candidate.doc_part_name)?
             .ok_or_else(|| bibliography_error("source collection does not exist"))?;
         unique_collection_identities(&collection)?;
@@ -2448,7 +2448,7 @@ impl Document {
     pub fn set_bibliography_options(&mut self, options: &BibliographyOptions) -> Result<()> {
         let switches = bibliography_option_switches(options)?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let before = candidate.package.clone();
         attach_style_metadata(&mut candidate, options.style)?;
         crate::field::patch_bibliography_instruction_options(&mut candidate, &switches)?;
@@ -2533,7 +2533,7 @@ impl Document {
         let instruction =
             rdocx_oxml::text::FieldInstruction::new("BIBLIOGRAPHY", Vec::new(), switches)?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         attach_style_metadata(&mut candidate, options.style)?;
         let mut paragraph = rdocx_oxml::text::CT_P::new();
         let mut run = rdocx_oxml::text::CT_R::new("");
@@ -2546,7 +2546,7 @@ impl Document {
         )];
         paragraph.runs.push(run);
         candidate.insert_content(position, crate::ContentFragment::paragraph(paragraph)?)?;
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         publish_source_collection(self, candidate)
     }
 }
@@ -16239,7 +16239,7 @@ impl Document {
         locale: Option<u32>,
     ) -> Result<BibliographyUpdateReport> {
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let state = BibliographyUpdateState::new(&candidate, locale)?;
         let report = crate::field::update_bibliography_caches(&mut candidate, &state)?;
         if report.updated_citations == 0 && report.rebuilt_bibliographies == 0 {

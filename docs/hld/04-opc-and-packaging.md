@@ -2255,6 +2255,19 @@ DrawingML text watermark compatibility preserves one WPS choice and a real VML t
 
 ## Checked Word operation source ownership
 
+Save comparisons may reuse a successful settings, web settings,
+comments-extended or custom-properties parse only within the current comparison,
+on the same resolved lookup spelling and exact immutable source allocation.
+A missing source, changed key, new allocation or parse failure retains the
+original read and clears the slot. Complete parsed-model equality remains the
+changed predicate. Settings and web settings retain conditional writing.
+Comments-extended retains its writer before actual relationship admission.
+Custom properties always serialize before reservation and read comparison,
+including a reuse hit, and retain floating-point PartialEq including NaN.
+Ordinary comments and all Field-producing readers remain real reads. Scoped,
+template and other nonparticipating routes supply no receipt.
+
+
 The scoped prepared-Field installer preserves a successful Revision owner's
 private same-operation reader companion through actual Field-slot cloning and
 refresh. Copied old root prefix/suffix images and the mapped new body retain

@@ -3448,7 +3448,7 @@ fn story_wrapper(inner: &str, namespace_bindings: &[(String, String)]) -> Result
 
 fn comparison_input(document: &Document) -> Result<Document> {
     let mut candidate = document.clone_for_staging();
-    candidate.prepare_staged_package()?;
+    candidate.prepare_staged_package(None)?;
     let source = candidate
         .package
         .get_part(&candidate.doc_part_name)
@@ -25225,7 +25225,7 @@ mod tests {
         let mut document = Document::new();
         document.add_paragraph("first actual source paragraph");
         document.add_paragraph("second actual source paragraph");
-        document.flush_to_package().unwrap();
+        document.flush_to_package(None).unwrap();
         let before_model = document.document.clone();
         let before_parts = document.package.parts.clone();
         let source = document.package.get_part(&document.doc_part_name).unwrap();
@@ -26734,7 +26734,7 @@ mod tests {
         fn with_note(mut document: Document, shape: &str, text: &str) -> Document {
             let id = document.add_footnote(text);
             document.paragraph_mut(0).unwrap().add_footnote_ref(id);
-            document.flush_to_package().unwrap();
+            document.flush_to_package(None).unwrap();
             let mut part = super::FootnotePart::of(&document).unwrap().unwrap();
             let range = part.normal()[&id].inner.clone();
             let mut inner = part.xml[range.clone()].to_owned();
@@ -26872,7 +26872,7 @@ mod tests {
                 untouched
                     .compare(&same, "Other", "2026-11-06T11:00:00Z")
                     .unwrap();
-                untouched.flush_to_package().unwrap();
+                untouched.flush_to_package(None).unwrap();
                 assert_eq!(untouched.package.get_part(&part).unwrap(), xml);
                 for accept in [true, false] {
                     let mut resolved = Document::from_bytes(&pending).unwrap();

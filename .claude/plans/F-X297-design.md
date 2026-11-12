@@ -121,11 +121,13 @@ Expected unchanged. No serialization normalization, output policy or baseline ch
 ## Implementation checklist
 
 - [x] Select the exact finite publisher/part/first-error contract and LOCAL gate below.
-- [ ] Count actual two-preparation/read/ZIP branches with debug references separate.
-- [ ] Prove part authority and every dirty/carry invalidator.
-- [ ] Implement closed rows only with old fallback.
-- [ ] Run meaningful source-bound old-work sensitivity and lifecycle controls.
-- [ ] Obtain review/scoped gates, preserving full F286 and final ordinary obligations.
+- [x] Count actual two-preparation/read/ZIP branches with debug references separate. Staging roster 203 with four shipping receipt sites, independently audited.
+- [x] Prove part authority and every dirty/carry invalidator. Strict hit, miss and failure clearing, writer-before-read and carry/reset controls.
+- [x] Implement closed rows only with old fallback.
+- [x] Run meaningful source-bound old-work sensitivity and lifecycle controls. Six genuine predecessor REDs and the eight-case LOCAL gate GREEN on composed bytes.
+- [x] Obtain review/scoped gates. Whole-feature microscope pass 5 clean, recorded in `../reviews/F-X297-scoped-verification.md`.
+- [x] Adopt accurate feature-local metadata, pass affected cheap checks and validate the actual scoped final-acceptance handoff against source Head `ee152900f417357be0af717a453149fcffd085f7`.
+- [ ] Preserve and qualify full F286, F-X295 work budgets for the new sites, installed public, typing and every final ordinary and union obligation.
 
 ## Open questions
 
@@ -410,3 +412,10 @@ comparators/protocols intact. Actual F295 provider, the eight-case LOCAL gate,
 affected amendment controls, scoped verification and implementation microscope
 are required before F297 implementation completion. HLD03/04/10/12 already in
 the worklist describe internal routes versus physical Native authority.
+
+Local scoped evidence is now actual on the composed source over integrated
+F-X294 and F-X296: six predecessor REDs, the eight-case LOCAL gate, Body-key
+controls with a separate RED, mutant-backed remediation, format, check and
+strict Clippy, and a clean whole-feature review chain. The ordinary Body-key
+conversion lands in its own labelled commit. Final union obligations remain
+pending.

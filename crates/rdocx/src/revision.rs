@@ -570,7 +570,7 @@ impl Document {
         mut publication: Option<&mut NotePublication>,
     ) -> Result<usize> {
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let footnote_custody = crate::comparison::validate_footnote_custody(&candidate, &scope)?;
         let footnote_was_pending = crate::comparison::footnote_work_pending(&candidate)?;
         if let Some(trace) = publication.as_deref_mut() {

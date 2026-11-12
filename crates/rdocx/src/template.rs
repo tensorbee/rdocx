@@ -4478,7 +4478,7 @@ fn scoped_template_initial_preparation_uses_the_existing_operation_refusal() {
         );
         assert!(lineage.prepared);
         let mut ordinary = document.clone_for_staging();
-        ordinary.prepare_staged_package().unwrap();
+        ordinary.prepare_staged_package(None).unwrap();
     }
 }
 
@@ -4507,7 +4507,7 @@ fn scoped_template_initial_preparation_preserves_ordinary_model_and_package_resu
     .unwrap();
     let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(&document);
     let mut ordinary = document.clone_for_staging();
-    let expected = ordinary.prepare_staged_package().unwrap();
+    let expected = ordinary.prepare_staged_package(None).unwrap();
     let actual = candidate
         .prepare_staged_template_package(
             &mut operation,

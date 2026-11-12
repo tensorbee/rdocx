@@ -88,6 +88,25 @@ remain unchanged.
 
 ## Styles and cell edit performance contract
 
+Same-operation metadata regressions compare two actual complete preparations
+with their receipt-disabled reference. Actual parser constructor calls and
+qualified successful-repeat hits are distinct observations. Cold, changed-key,
+equal-new allocation, absence, malformed-source replay and changed-current-model
+controls retain original behavior. Custom NaN remains unequal and still writes.
+Independent debug references and complete native work remain visible.
+Five-property controls require actual Native candidate success, actual local
+publication decline and a physical same-slot join before crediting one
+computation and an owned move. Slot mismatch, related owner and checked setter
+error legs keep the full old replay or the first error without replay. These
+local regressions do not replace the original release timing, native, hash,
+resource, installed consumer or memory qualification.
+
+Body-key controls compare exact stored owner and index values after real
+publishers, splices, resets, context changes and refusals with both fresh
+producers, without masking fingerprints. Physical Native rejection of a
+relative key remains a separate control.
+
+
 The styles regression records actual parse and serialization work after an
 open-time proof. Unchanged staged edits must do neither operation. Replaced
 part allocations require fresh parsing even for equal bytes. Copy-on-write

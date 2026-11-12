@@ -295,7 +295,7 @@ impl Document {
 
     fn consolidated_embedded_candidate(&self) -> Result<Self> {
         let mut staged = self.clone_for_staging();
-        staged.prepare_staged_package()?;
+        staged.prepare_staged_package(None)?;
         Ok(staged)
     }
 
@@ -684,7 +684,7 @@ impl Document {
             return Ok(false);
         }
         let mut staged = self.clone_for_staging();
-        staged.flush_to_package()?;
+        staged.flush_to_package(None)?;
         if self
             .package
             .get_part(&self.doc_part_name)

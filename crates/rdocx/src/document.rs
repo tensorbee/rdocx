@@ -1507,7 +1507,7 @@ impl DocumentFragment {
     ) -> Result<Self> {
         validate_fragment_block_content(&selected)?;
         let mut candidate = document.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         candidate.project_fragment_part_content(source_part, selected)?;
         let mut output = std::io::Cursor::new(Vec::new());
         candidate.package.write_to(&mut output)?;
@@ -1612,7 +1612,7 @@ impl DocumentFragment {
         include_final_section_properties: bool,
     ) -> Result<Self> {
         let mut candidate = document.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         if start.story != end.story {
             return Err(Error::Other(
                 "document fragment ranges must share one checked story owner".to_owned(),
@@ -8525,6 +8525,19 @@ pub fn take_direct_fragment_bytes() -> usize {
     DIRECT_FRAGMENT_BYTES.with(|cell| cell.replace(0))
 }
 
+/// Successful pure metadata reads retained only within one ordinary saves_as.
+#[derive(Default)]
+pub(crate) struct SavePartReadReceipts {
+    settings: Option<(String, Arc<Vec<u8>>, CT_Settings)>,
+    web_settings: Option<(String, Arc<Vec<u8>>, CT_WebSettings)>,
+    comments_extended: Option<(
+        String,
+        Arc<Vec<u8>>,
+        rdocx_oxml::comments_extended::CT_CommentsEx,
+    )>,
+    custom_properties: Option<(String, Arc<Vec<u8>>, CustomProperties)>,
+}
+
 /// Bytes staging touched on this thread. `serialized_children` counts child
 /// writes on the main-part block path, including a whole-writer fallback.
 /// `children_read` counts each one-child read attempt, including a failed
@@ -8553,6 +8566,26 @@ thread_local! {
         children_read: 0,
     }) };
     static STAGING_WORK_PAUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+// Actual calls at the four save-comparison expressions only. Row zero is
+// ordinary work. Row one is the existing independent paused debug reference.
+#[cfg(all(test, debug_assertions))]
+thread_local! {
+    static FX297_SAVE_PART_READ_WORK: std::cell::Cell<[[u64; 4]; 2]> = const { std::cell::Cell::new([[0; 4]; 2]) };
+    static FX297_SAVE_PART_READ_HITS: std::cell::Cell<[u64; 4]> = const { std::cell::Cell::new([0; 4]) };
+}
+
+#[cfg(all(test, debug_assertions))]
+fn note_fx297_save_part_read(slot: usize) {
+    let reference = usize::from(STAGING_WORK_PAUSED.with(std::cell::Cell::get));
+    FX297_SAVE_PART_READ_WORK.with(|work| {
+        let mut counts = work.get();
+        counts[reference][slot] = counts[reference][slot]
+            .checked_add(1)
+            .expect("test comparison-reader counter overflow");
+        work.set(counts);
+    });
 }
 
 #[cfg(debug_assertions)]
@@ -16549,7 +16582,7 @@ fn validate_element_xml_identity_change(
             .filter(|id| old_order.get(id) != new_order.get(id))
             .collect::<HashSet<_>>();
         let mut prepared = document.clone_for_staging();
-        prepared.flush_to_package()?;
+        prepared.flush_to_package(None)?;
         let inventory = prepared.comment_source_inventory_at(&prepared.doc_part_name)?;
         if !inventory.contains_key(&story.part_name) {
             return Err(Error::Other(
@@ -28178,7 +28211,7 @@ impl Document {
     pub fn to_bytes_as(&self, class: WordPackageClass) -> Result<Vec<u8>> {
         self.validate_model_resource_limits()?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_output()?;
+        candidate.prepare_staged_output(None)?;
         candidate
             .package
             .content_types
@@ -28237,7 +28270,7 @@ impl Document {
         certificate_der: &[u8],
     ) -> Result<oxml_opc::SignatureReport> {
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_output()?;
+        candidate.prepare_staged_output(None)?;
         let report = candidate
             .package
             .sign(private_key_pkcs8_der, certificate_der)?;
@@ -28936,7 +28969,7 @@ impl Document {
         if let Some(class) = self.package_class_for_path(path)? {
             return self.save_as_package_class(path, class);
         }
-        let (mut candidate, normalized) = self.staged_current_output()?;
+        let (mut candidate, normalized) = self.staged_current_output(None)?;
         if normalized {
             candidate = candidate.reopen_prepared_staged()?;
         }
@@ -28954,16 +28987,24 @@ impl Document {
     /// A new, in-memory, or Flat OPC package is written and compared as a ZIP.
     #[doc(hidden)]
     pub fn saves_as(&self, other: &Document) -> Result<bool> {
+        let mut read_receipts = SavePartReadReceipts::default();
         let same: Result<bool> = (|| match (self.read_package(), other.read_package()) {
             (Some(read), Some(other_read)) => Ok(self
-                .saved_package()?
+                .saved_package(Some(&mut read_receipts))?
                 .reread(read)?
-                .same_package_as(&other.saved_package()?.reread(other_read)?)),
+                .same_package_as(
+                    &other
+                        .saved_package(Some(&mut read_receipts))?
+                        .reread(other_read)?,
+                )),
             _ => {
                 let mut bytes = std::io::Cursor::new(Vec::new());
-                self.saved_package()?.write_to(&mut bytes)?;
+                self.saved_package(Some(&mut read_receipts))?
+                    .write_to(&mut bytes)?;
                 let mut other_bytes = std::io::Cursor::new(Vec::new());
-                other.saved_package()?.write_to(&mut other_bytes)?;
+                other
+                    .saved_package(Some(&mut read_receipts))?
+                    .write_to(&mut other_bytes)?;
                 note_staging_work(|work| {
                     work.zip_written += bytes.get_ref().len() + other_bytes.get_ref().len();
                 });
@@ -29120,10 +29161,13 @@ impl Document {
         Ok(changed)
     }
 
-    fn staged_current_output(&self) -> Result<(Self, bool)> {
+    fn staged_current_output(
+        &self,
+        read_receipts: Option<&mut SavePartReadReceipts>,
+    ) -> Result<(Self, bool)> {
         self.validate_model_resource_limits()?;
         let mut candidate = self.clone_for_staging();
-        let normalized = candidate.prepare_staged_output()?;
+        let normalized = candidate.prepare_staged_output(read_receipts)?;
         crate::embedded::persist_invalidated_package_signature(
             &mut candidate.package,
             candidate.package_signatures_invalidated,
@@ -29131,14 +29175,17 @@ impl Document {
         Ok((candidate, normalized))
     }
 
-    fn saved_package(&self) -> Result<OpcPackage> {
-        Ok(self.staged_current_output()?.0.package)
+    fn saved_package(
+        &self,
+        read_receipts: Option<&mut SavePartReadReceipts>,
+    ) -> Result<OpcPackage> {
+        Ok(self.staged_current_output(read_receipts)?.0.package)
     }
 
     /// Save the document to a byte vector. Successful checked publication also
     /// installs normalized current owners for subsequent borrowed readers.
     pub fn to_bytes(&mut self) -> Result<Vec<u8>> {
-        let (mut candidate, normalized) = self.staged_current_output()?;
+        let (mut candidate, normalized) = self.staged_current_output(None)?;
         if normalized {
             candidate = candidate.reopen_prepared_staged()?;
         }
@@ -29209,7 +29256,7 @@ impl Document {
     pub fn to_encrypted_bytes(&self, password: &str) -> Result<Vec<u8>> {
         self.validate_model_resource_limits()?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_output()?;
+        candidate.prepare_staged_output(None)?;
         crate::embedded::persist_invalidated_package_signature(
             &mut candidate.package,
             candidate.package_signatures_invalidated,
@@ -29285,8 +29332,11 @@ impl Document {
         Ok(())
     }
 
-    pub(crate) fn prepare_staged_package(&mut self) -> Result<bool> {
-        self.prepare_staged_package_in(None)
+    pub(crate) fn prepare_staged_package(
+        &mut self,
+        read_receipts: Option<&mut SavePartReadReceipts>,
+    ) -> Result<bool> {
+        self.prepare_staged_package_in(None, read_receipts)
     }
 
     pub(crate) fn prepare_staged_template_package<'a>(
@@ -29295,7 +29345,7 @@ impl Document {
         lineage: &mut crate::template::TemplateWordLineage<'a>,
         sources: &mut TemplateMainSources,
     ) -> Result<bool> {
-        let result = self.prepare_staged_package_in(Some((operation, lineage, sources)));
+        let result = self.prepare_staged_package_in(Some((operation, lineage, sources)), None);
         lineage.finish_preparation();
         result
     }
@@ -29307,6 +29357,7 @@ impl Document {
             &mut crate::template::TemplateWordLineage<'a>,
             &mut TemplateMainSources,
         )>,
+        read_receipts: Option<&mut SavePartReadReceipts>,
     ) -> Result<bool> {
         let normalized = self.prepare_current_field_models(template.as_mut().map(
             |(operation, lineage, sources)| {
@@ -29398,9 +29449,9 @@ impl Document {
                 lineage,
                 sources,
             };
-            self.flush_to_package_in(Some(&mut writer))
+            self.flush_to_package_in(Some(&mut writer), read_receipts)
         } else {
-            self.flush_to_package()
+            self.flush_to_package(read_receipts)
         };
         #[cfg(test)]
         eprintln!("FX211_PREPARE_STAGE flush-after");
@@ -29412,7 +29463,10 @@ impl Document {
     /// unchanged comments part keeps its producer bytes, as styles and the
     /// other modelled parts do, so a save without a comment edit neither
     /// rewrites it nor invalidates a package signature over it.
-    pub(crate) fn prepare_staged_output(&mut self) -> Result<bool> {
+    pub(crate) fn prepare_staged_output(
+        &mut self,
+        read_receipts: Option<&mut SavePartReadReceipts>,
+    ) -> Result<bool> {
         if let (Some(comments), Some(part_name)) = (&self.comments, &self.comments_part_name) {
             self.comments_dirty |= self
                 .package
@@ -29421,11 +29475,11 @@ impl Document {
                 .as_ref()
                 != Some(comments);
         }
-        self.prepare_staged_package()
+        self.prepare_staged_package(read_receipts)
     }
 
     pub(crate) fn prepare_and_reopen_staged(mut self) -> Result<Self> {
-        self.prepare_staged_package()?;
+        self.prepare_staged_package(None)?;
         #[cfg(test)]
         if FAIL_NEXT_STAGED_REOPEN.replace(false) {
             return self.reopen_prepared_staged_with_limits(PackageReadLimits {
@@ -30502,13 +30556,17 @@ impl Document {
     }
 
     /// Write the in-memory document/styles back into the OPC package parts.
-    pub(crate) fn flush_to_package(&mut self) -> Result<()> {
-        self.flush_to_package_in(None)
+    pub(crate) fn flush_to_package(
+        &mut self,
+        read_receipts: Option<&mut SavePartReadReceipts>,
+    ) -> Result<()> {
+        self.flush_to_package_in(None, read_receipts)
     }
 
     fn flush_to_package_in(
         &mut self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
+        mut read_receipts: Option<&mut SavePartReadReceipts>,
     ) -> Result<()> {
         let (abstract_map, instance_map) =
             self.flush_numbering_emission(template.as_deref_mut())?;
@@ -30572,12 +30630,45 @@ impl Document {
         // retain their complete producer bytes and are written back only to
         // the relationship-resolved part they came from.
         if let (Some(settings), Some(part_name)) = (&self.settings, &self.settings_part_name) {
-            let changed = self
-                .package
-                .get_part(part_name)
-                .and_then(|xml| CT_Settings::from_xml(xml).ok())
-                .as_ref()
-                != Some(settings);
+            let source = self.package.get_part_shared(part_name);
+            let mut receipt = read_receipts
+                .as_deref_mut()
+                .map(|reads| &mut reads.settings);
+            let hit = receipt.as_ref().is_some_and(|slot| {
+                slot.as_ref().is_some_and(|(name, bytes, _)| {
+                    name == part_name && source.is_some_and(|source| Arc::ptr_eq(bytes, source))
+                })
+            });
+            let parsed = if hit {
+                #[cfg(all(test, debug_assertions))]
+                FX297_SAVE_PART_READ_HITS.with(|hits| {
+                    let mut counts = hits.get();
+                    counts[0] += 1;
+                    hits.set(counts);
+                });
+                None
+            } else {
+                if let Some(slot) = receipt.as_deref_mut() {
+                    *slot = None;
+                }
+                source.and_then(|xml| {
+                    #[cfg(all(test, debug_assertions))]
+                    note_fx297_save_part_read(0);
+                    CT_Settings::from_xml(xml).ok()
+                })
+            };
+            let changed = if let Some(slot) = receipt {
+                if let Some(parsed) = parsed {
+                    *slot = Some((
+                        part_name.clone(),
+                        Arc::clone(source.expect("a successful parse has a real source")),
+                        parsed,
+                    ));
+                }
+                slot.as_ref().map(|(_, _, parsed)| parsed) != Some(settings)
+            } else {
+                parsed.as_ref() != Some(settings)
+            };
             if changed {
                 self.package.set_part(part_name, settings.to_xml()?);
             }
@@ -30586,12 +30677,45 @@ impl Document {
         if let (Some(web_settings), Some(part_name)) =
             (&self.web_settings, &self.web_settings_part_name)
         {
-            let changed = self
-                .package
-                .get_part(part_name)
-                .and_then(|xml| CT_WebSettings::from_xml(xml).ok())
-                .as_ref()
-                != Some(web_settings);
+            let source = self.package.get_part_shared(part_name);
+            let mut receipt = read_receipts
+                .as_deref_mut()
+                .map(|reads| &mut reads.web_settings);
+            let hit = receipt.as_ref().is_some_and(|slot| {
+                slot.as_ref().is_some_and(|(name, bytes, _)| {
+                    name == part_name && source.is_some_and(|source| Arc::ptr_eq(bytes, source))
+                })
+            });
+            let parsed = if hit {
+                #[cfg(all(test, debug_assertions))]
+                FX297_SAVE_PART_READ_HITS.with(|hits| {
+                    let mut counts = hits.get();
+                    counts[1] += 1;
+                    hits.set(counts);
+                });
+                None
+            } else {
+                if let Some(slot) = receipt.as_deref_mut() {
+                    *slot = None;
+                }
+                source.and_then(|xml| {
+                    #[cfg(all(test, debug_assertions))]
+                    note_fx297_save_part_read(1);
+                    CT_WebSettings::from_xml(xml).ok()
+                })
+            };
+            let changed = if let Some(slot) = receipt {
+                if let Some(parsed) = parsed {
+                    *slot = Some((
+                        part_name.clone(),
+                        Arc::clone(source.expect("a successful parse has a real source")),
+                        parsed,
+                    ));
+                }
+                slot.as_ref().map(|(_, _, parsed)| parsed) != Some(web_settings)
+            } else {
+                parsed.as_ref() != Some(web_settings)
+            };
             if changed {
                 self.package.set_part(part_name, web_settings.to_xml()?);
             }
@@ -30632,12 +30756,45 @@ impl Document {
             &self.comments_extended,
             self.comments_extended_part_name.clone(),
         ) {
-            let changed = self
-                .package
-                .get_part(&part_name)
-                .and_then(|xml| rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(xml).ok())
-                .as_ref()
-                != Some(comments);
+            let source = self.package.get_part_shared(&part_name);
+            let mut receipt = read_receipts
+                .as_deref_mut()
+                .map(|reads| &mut reads.comments_extended);
+            let hit = receipt.as_ref().is_some_and(|slot| {
+                slot.as_ref().is_some_and(|(name, bytes, _)| {
+                    name == &part_name && source.is_some_and(|source| Arc::ptr_eq(bytes, source))
+                })
+            });
+            let parsed = if hit {
+                #[cfg(all(test, debug_assertions))]
+                FX297_SAVE_PART_READ_HITS.with(|hits| {
+                    let mut counts = hits.get();
+                    counts[2] += 1;
+                    hits.set(counts);
+                });
+                None
+            } else {
+                if let Some(slot) = receipt.as_deref_mut() {
+                    *slot = None;
+                }
+                source.and_then(|xml| {
+                    #[cfg(all(test, debug_assertions))]
+                    note_fx297_save_part_read(2);
+                    rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(xml).ok()
+                })
+            };
+            let changed = if let Some(slot) = receipt {
+                if let Some(parsed) = parsed {
+                    *slot = Some((
+                        part_name.clone(),
+                        Arc::clone(source.expect("a successful parse has a real source")),
+                        parsed,
+                    ));
+                }
+                slot.as_ref().map(|(_, _, parsed)| parsed) != Some(comments)
+            } else {
+                parsed.as_ref() != Some(comments)
+            };
             if changed {
                 self.package.set_part(&part_name, comments.to_xml()?);
             }
@@ -30707,12 +30864,43 @@ impl Document {
             .transpose()?
         {
             let custom_part = self.reserve_custom_properties_bundle()?;
-            let changed = self
-                .package
-                .get_part(&custom_part)
-                .and_then(|xml| CustomProperties::from_xml(xml).ok())
-                .as_ref()
-                != self.custom_properties.as_ref();
+            let source = self.package.get_part_shared(&custom_part);
+            let mut receipt = read_receipts.map(|reads| &mut reads.custom_properties);
+            let hit = receipt.as_ref().is_some_and(|slot| {
+                slot.as_ref().is_some_and(|(name, bytes, _)| {
+                    name == &custom_part && source.is_some_and(|source| Arc::ptr_eq(bytes, source))
+                })
+            });
+            let parsed = if hit {
+                #[cfg(all(test, debug_assertions))]
+                FX297_SAVE_PART_READ_HITS.with(|hits| {
+                    let mut counts = hits.get();
+                    counts[3] += 1;
+                    hits.set(counts);
+                });
+                None
+            } else {
+                if let Some(slot) = receipt.as_deref_mut() {
+                    *slot = None;
+                }
+                source.and_then(|xml| {
+                    #[cfg(all(test, debug_assertions))]
+                    note_fx297_save_part_read(3);
+                    CustomProperties::from_xml(xml).ok()
+                })
+            };
+            let changed = if let Some(slot) = receipt {
+                if let Some(parsed) = parsed {
+                    *slot = Some((
+                        custom_part.clone(),
+                        Arc::clone(source.expect("a successful parse has a real source")),
+                        parsed,
+                    ));
+                }
+                slot.as_ref().map(|(_, _, parsed)| parsed) != self.custom_properties.as_ref()
+            } else {
+                parsed.as_ref() != self.custom_properties.as_ref()
+            };
             if changed {
                 self.package.set_part(&custom_part, custom_xml);
             }
@@ -32156,7 +32344,7 @@ impl Document {
             ));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let (source, owner, _) =
             candidate.fragment_story_source_owner_and_owners(&control.story)?;
         let part = source.part_name.clone();
@@ -34525,7 +34713,7 @@ impl Document {
         options.height = height;
         validate_picture_options(&options)?;
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let snapshot = candidate.story_range_paragraph_snapshot(&position.location)?;
         let original_paragraph = CT_P::from_xml_fragment(snapshot.xml())?;
         let original = original_paragraph.accepted_view();
@@ -34806,7 +34994,7 @@ impl Document {
         options: PictureOptions,
         inventory: Option<&mut Option<Vec<PictureOccurrence>>>,
     ) -> Result<(Self, ContentLocation)> {
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, mut story_owner) = candidate.story_source_and_owner(story)?;
         let part_name = source.part_name.clone();
         let mut source_xml = source.xml.into_owned();
@@ -34971,7 +35159,7 @@ impl Document {
         }
 
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         candidate.story_source_and_owner(story)?;
         let owner = story.part_name.clone();
         let relationship_id =
@@ -35207,7 +35395,7 @@ impl Document {
     ) -> Result<()> {
         validate_text_box_options(&options)?;
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         candidate.story_source_and_owner(story)?;
         let drawing_id = candidate.identifiers.reserve_drawing_id()?;
         let alternate = authored_text_box_alternate_content(drawing_id, text, &options)?;
@@ -35255,7 +35443,7 @@ impl Document {
     /// Append one external hyperlink paragraph to a checked story owner.
     pub fn add_hyperlink_to_story(&mut self, story: &StoryId, text: &str, url: &str) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         candidate.story_source_and_owner(story)?;
         let owner = story.part_name.clone();
         let relationship_id =
@@ -35287,7 +35475,7 @@ impl Document {
                 .identifiers
                 .register_nested_story_relationship(story, relationship_id);
         }
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let reopened = candidate.clone_for_staging().reopen_prepared_staged()?;
         if candidate.doc_part_name == reopened.doc_part_name
             && candidate.package.get_part(&candidate.doc_part_name)
@@ -35314,7 +35502,7 @@ impl Document {
         url: &str,
     ) -> Result<String> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         candidate.story_source_and_owner(story)?;
         let owner = story.part_name.clone();
         let matching_before = candidate
@@ -35803,7 +35991,7 @@ impl Document {
             return Ok(());
         }
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, owner) = candidate.story_source_and_owner(&picture.location.story)?;
         let part_name = source.part_name.clone();
         let spans = story_range_paragraph_spans(
@@ -36171,7 +36359,7 @@ impl Document {
         }
         reject_section_owning_content_fragment(&fragment)?;
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let owner = if location.item_kind == StoryItemKind::Paragraph {
             let (_, owner) = candidate.story_source_and_owner(&location.story)?;
             Some(owner.clone())
@@ -36246,7 +36434,7 @@ impl Document {
 
         #[cfg(test)]
         eprintln!("FX211_REPLACE_STAGE flush-before");
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         #[cfg(test)]
         eprintln!("FX211_REPLACE_STAGE flush-after");
 
@@ -37146,7 +37334,7 @@ impl Document {
             return Err(Error::Other("element XML changed or introduced paragraph-owned section properties are unsupported, use the checked section owner".into()));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, span) = candidate.story_source_and_owner(&owner)?;
         let scope = story_namespace_scope_at(&source.xml, span.full.start)?;
         let part = source.part_name.clone();
@@ -38275,7 +38463,7 @@ impl Document {
 
     pub fn set_story_text(&mut self, location: &ContentLocation, value: &str) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, owner) = candidate.story_source_and_owner(&location.story)?;
         if location.index_path.len() != 1 {
             return Err(StoryError::InvalidPath {
@@ -38321,7 +38509,7 @@ impl Document {
         if source.part_name == candidate.doc_part_name {
             candidate.document =
                 crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?);
-            candidate.flush_to_package()?;
+            candidate.flush_to_package(None)?;
         } else {
             candidate.package.set_part(&source.part_name, updated);
         }
@@ -38368,7 +38556,7 @@ impl Document {
         url: Option<&str>,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, owner) = candidate.story_source_and_owner(story)?;
         let part_name = source.part_name.clone();
         let xml = source.xml.into_owned();
@@ -38496,7 +38684,7 @@ impl Document {
         fragment: ContentFragment,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, owner) = candidate.story_source_and_owner(&destination.story)?;
         let part_name = source.part_name.clone();
         let source_xml = source.xml.into_owned();
@@ -38532,7 +38720,7 @@ impl Document {
             ));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, owner) = candidate.story_source_and_owner(&destination.story)?;
         let part_name = source.part_name.clone();
         let mut source_xml = source.xml.into_owned();
@@ -38619,7 +38807,7 @@ impl Document {
         policy: FragmentConflictPolicy,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, owner, _) =
             candidate.fragment_story_source_owner_and_owners(&destination.story)?;
         let part_name = source.part_name.clone();
@@ -38644,7 +38832,7 @@ impl Document {
         // Companion closure may append notes or comment threads to the same
         // physical part that owns the destination. Refresh that part before
         // inserting, so publishing the selected owner cannot discard them.
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let companion_owner = candidate.comments_part_name.as_deref() == Some(&part_name)
             || candidate.note_part_name(StoryKind::Footnote)?.as_deref() == Some(&part_name)
             || candidate.note_part_name(StoryKind::Endnote)?.as_deref() == Some(&part_name);
@@ -38667,7 +38855,7 @@ impl Document {
     /// Remove one checked direct child and return it as an owned fragment.
     pub fn remove_content_at(&mut self, location: &ContentLocation) -> Result<ContentFragment> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, owner) = candidate.story_source_and_owner(&location.story)?;
         let part_name = source.part_name.clone();
         let source_xml = source.xml.into_owned();
@@ -38716,7 +38904,7 @@ impl Document {
         destination: &ContentLocation,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, source_owner) = candidate.story_source_and_owner(&source_location.story)?;
         let source_xml = source.xml.into_owned();
         let source_item =
@@ -38755,7 +38943,7 @@ impl Document {
         destination: &ContentLocation,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (source, owner) = candidate.story_source_and_owner(&source_location.story)?;
         let part_name = source.part_name.clone();
         let source_xml = source.xml.into_owned();
@@ -39185,7 +39373,7 @@ impl Document {
             .ok_or_else(|| {
                 Error::Other("note reference run boundary is out of range".to_owned())
             })?;
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let existing_part = candidate.note_part_name(StoryKind::Endnote)?;
         let part_name = candidate.reserve_document_part_bundle(
             existing_part.as_deref(),
@@ -39313,7 +39501,7 @@ impl Document {
             _ => return Err(Error::Other("new note reference is malformed".to_owned())),
         }
         candidate.invalidate_layout();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let story = candidate
             .note_story(kind, id)?
             .ok_or_else(|| Error::Other("new note story is missing".to_owned()))?;
@@ -39360,7 +39548,7 @@ impl Document {
             ));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (kind, part_name, root, item) = match family {
             NoteFamily::Footnote => {
                 candidate.reserve_footnotes_bundle()?;
@@ -40146,7 +40334,7 @@ impl Document {
             return Ok(());
         }
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let part_name = source_story.part_name.clone();
         let mut xml = candidate
             .package
@@ -40202,7 +40390,7 @@ impl Document {
             .note_story(kind, id)?
             .ok_or_else(|| Error::Other(format!("{label} ID {id} does not exist")))?;
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let part_name = story.part_name.clone();
         let mut notes_xml = candidate
             .package
@@ -40284,7 +40472,7 @@ impl Document {
         // part there keeps its original bytes, or its namespace declarations
         // replayed, which the typed serialization that `stories` scans lacks.
         let mut staged = self.clone_for_staging();
-        staged.prepare_staged_package()?;
+        staged.prepare_staged_package(None)?;
         let mut parts = vec![(StoryKind::Body, staged.doc_part_name.clone())];
         parts.extend(crate::comparison::revision_story_parts(&staged)?);
         let mut seen = HashSet::new();
@@ -42607,7 +42795,7 @@ impl Document {
             )));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (updated, resized) =
             resize_story_pictures(&candidate.document.to_xml()?, rel_id, cx, cy)?;
         if resized == 0 {
@@ -42852,7 +43040,7 @@ impl Document {
                     hdr_type,
                 )?,
             };
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let original = candidate
             .package
             .get_part(&story.part_name)
@@ -43059,7 +43247,7 @@ impl Document {
                     hdr_type,
                 )?,
             };
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let original = candidate
             .package
             .get_part(&story.part_name)
@@ -43163,7 +43351,7 @@ impl Document {
             return Ok(());
         };
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let original = candidate
             .package
             .get_part(&story.story.part_name)
@@ -44314,7 +44502,7 @@ impl Document {
     fn staged_output_package(&self) -> Result<OpcPackage> {
         self.validate_model_resource_limits()?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_output()?;
+        candidate.prepare_staged_output(None)?;
         crate::embedded::persist_invalidated_package_signature(
             &mut candidate.package,
             candidate.package_signatures_invalidated,
@@ -45277,7 +45465,7 @@ impl Document {
 
     fn document_numbering_references(&self) -> Result<Vec<(u32, u32)>> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let mut references = Vec::new();
         for xml in candidate
             .word_story_part_names()
@@ -45338,7 +45526,7 @@ impl Document {
 
     fn document_references_numbering_instance(&self, id: u32) -> Result<bool> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let mut owners = candidate.word_story_part_names();
         owners.extend(candidate.styles_part_name.clone());
         for xml in owners.into_iter().filter_map(|part_name| {
@@ -45542,7 +45730,7 @@ impl Document {
 
         style::validate_style_graph_change(&self.styles, &candidate.styles)?;
         candidate.validate_numbering_graph()?;
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         candidate.invalidate_layout();
         self.commit_staged_mutation(candidate);
         Ok(())
@@ -45661,7 +45849,7 @@ impl Document {
 
         style::validate_style_graph_change(&self.styles, &candidate.styles)?;
         candidate.validate_numbering_graph()?;
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         candidate.invalidate_layout();
         self.commit_staged_mutation(candidate);
         Ok(())
@@ -46445,7 +46633,7 @@ impl Document {
                 .get_or_insert_with(CT_Settings::new)
                 .set_even_and_odd_headers(true)?;
         }
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let story = candidate.install_empty_section_story(section_index, kind, hdr_type)?;
         candidate.reconcile_comment_removal(self)?;
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -46467,7 +46655,7 @@ impl Document {
         story: &StoryId,
     ) -> Result<StoryId> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         candidate.validate_section_story_target(story, kind)?;
         let relationship_id = candidate.document_story_relationship(kind, story.part_name())?;
         let removed = candidate.set_direct_section_story_reference(
@@ -46496,7 +46684,7 @@ impl Document {
         hdr_type: HdrFtrType,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let removed =
             candidate.set_direct_section_story_reference(section_index, kind, hdr_type, None)?;
         candidate.prune_unreachable_authored_section_stories(&removed)?;
@@ -46528,7 +46716,7 @@ impl Document {
         source: &StoryId,
     ) -> Result<StoryId> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         candidate.validate_section_story_target(source, kind)?;
         let part_name = candidate.clone_header_footer_story_part(source.part_name(), kind)?;
         let relationship_id = candidate.document_story_relationship(kind, &part_name)?;
@@ -46557,7 +46745,7 @@ impl Document {
         hdr_type: HdrFtrType,
     ) -> Result<StoryId> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         candidate.install_empty_section_story(section_index, kind, hdr_type)?;
         candidate.reconcile_comment_removal(self)?;
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -50567,7 +50755,7 @@ impl Document {
             SELECTOR_PREFLUSH_SOURCE_BUILDS.set(Some(STORY_SOURCE_BUILDS.get()));
         }
         // Flush only the private candidate before choosing the preserved physical span.
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         #[cfg(debug_assertions)]
         let read_phase = TransactionReadPhase::enter(1);
         let read = candidate.prepared_main_read()?;
@@ -50726,7 +50914,7 @@ impl Document {
         #[cfg(debug_assertions)]
         drop(read_phase);
         set_story_source_xml(&mut candidate, &part, xml)?;
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let limits = PackageReadLimits::UNBOUNDED;
         #[cfg(test)]
         let limits = if FAIL_NEXT_SCOPED_REOPEN.replace(false) {
@@ -51024,7 +51212,7 @@ impl Document {
 
     #[cfg(test)]
     pub(crate) fn template_programs(&mut self) -> Result<Vec<crate::template::TemplateProgram>> {
-        self.flush_to_package()?;
+        self.flush_to_package(None)?;
         let mut roots = Vec::new();
         for source in self.story_sources()? {
             if source.root_kind != StoryKind::Comment {
@@ -51051,7 +51239,7 @@ impl Document {
             lineage,
             sources,
         };
-        self.flush_to_package_in(Some(&mut writer))?;
+        self.flush_to_package_in(Some(&mut writer), None)?;
         writer.sources.original_part = None;
         let main = &writer.sources.source;
         let mut roots = Vec::new();
@@ -51290,7 +51478,7 @@ impl Document {
             lineage,
             sources,
         };
-        self.flush_to_package_in(Some(&mut context))?;
+        self.flush_to_package_in(Some(&mut context), None)?;
         let part = &program.part;
         let source = if part == &self.doc_part_name {
             match context.sources.source.take() {
@@ -51476,7 +51664,7 @@ impl Document {
                 &mut evaluation.sources,
             )?;
         } else {
-            self.prepare_staged_package()?;
+            self.prepare_staged_package(None)?;
         }
         self.claim_pending_drawing_ids(pending_drawings, &imported)?;
         let mut program = if let Some(source) = imported_source {
@@ -51544,7 +51732,7 @@ impl Document {
         // Allocation already canonicalized identifiers. Another prepare here
         // renumbers the owner under the snapshot and makes the equality proof
         // fail. Flush the model, then require the selected owner bytes.
-        self.flush_to_package()?;
+        self.flush_to_package(None)?;
         // Reacquire the physical part and owner, then prove the exact selected
         // original source instead of reusing a stale caller fingerprint.
         let source = self
@@ -51725,7 +51913,7 @@ impl Document {
 
         // Raw XML: text boxes and shapes live in markup the typed model
         // does not cover, so flush first and work on the serialised parts.
-        self.flush_to_package()?;
+        self.flush_to_package(None)?;
         count += self.replace_in_xml_parts(pairs)?;
 
         Ok(count)
@@ -51915,7 +52103,7 @@ impl Document {
         replacement: &str,
     ) -> Result<usize> {
         use rdocx_oxml::placeholder;
-        self.flush_to_package()?;
+        self.flush_to_package(None)?;
         let mut count = 0;
         let mut failure = None;
         visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
@@ -51939,7 +52127,7 @@ impl Document {
                 count += n;
             }
         }
-        self.flush_to_package()?;
+        self.flush_to_package(None)?;
         for (part_name, _) in self.text_bearing_part_names() {
             let xml = self
                 .package
@@ -52009,7 +52197,7 @@ impl Document {
         // Text boxes and shapes live in raw markup the typed model does not
         // reach. `replace_text` has always covered them; do the same here so
         // the two entry points search the same places.
-        self.flush_to_package()?;
+        self.flush_to_package(None)?;
         count += self.replace_regex_in_xml_parts(re, replacement)?;
 
         Ok(count)
@@ -57576,11 +57764,11 @@ mod tests {
             .to_vec();
         replaced.package.set_part("/word/styles.xml", bytes);
         FX282_STYLES_WORK.set([0, 0]);
-        replaced.flush_to_package().unwrap();
+        replaced.flush_to_package(None).unwrap();
         assert_eq!(FX282_STYLES_WORK.get(), [1, 1]);
         assert_eq!(document.styles, replaced.styles);
         FX282_STYLES_WORK.set([0, 0]);
-        replaced.flush_to_package().unwrap();
+        replaced.flush_to_package(None).unwrap();
         assert_eq!(FX282_STYLES_WORK.get(), [0, 0]);
     }
 
@@ -57975,7 +58163,7 @@ mod tests {
         cache.parsed = Arc::clone(&invalid);
         cache.proof = StylesSerializationProof::Unserializable;
         FX282_STYLES_WORK.set([0, 0]);
-        assert!(document.flush_to_package().is_err());
+        assert!(document.flush_to_package(None).is_err());
         assert_eq!(FX282_STYLES_WORK.get(), [0, 1]);
         assert_eq!(
             document.package.get_part("/word/styles.xml"),
@@ -58054,7 +58242,7 @@ mod tests {
                 .unwrap();
             let first_authored = Arc::clone(&document.styles);
             if intermediate {
-                document.flush_to_package().unwrap();
+                document.flush_to_package(None).unwrap();
                 assert!(Arc::ptr_eq(&first_authored, &document.styles));
                 let cache = document.styles_part_cache.as_ref().unwrap();
                 assert_eq!(*cache.parsed, CT_Styles::from_xml(&cache.bytes).unwrap());
@@ -58063,7 +58251,7 @@ mod tests {
                     &first_authored
                 ));
                 FX282_STYLES_WORK.set([0, 0]);
-                document.flush_to_package().unwrap();
+                document.flush_to_package(None).unwrap();
                 assert_eq!(FX282_STYLES_WORK.get(), [0, 0]);
             }
             document
@@ -58076,7 +58264,7 @@ mod tests {
                     ),
                 )
                 .unwrap();
-            document.flush_to_package().unwrap();
+            document.flush_to_package(None).unwrap();
             let xml = document
                 .package
                 .get_part("/word/styles.xml")
@@ -58085,7 +58273,7 @@ mod tests {
             let actual = CT_Styles::from_xml(&xml).unwrap();
             assert_eq!(*document.styles_part_cache.as_ref().unwrap().parsed, actual);
             FX282_STYLES_WORK.set([0, 0]);
-            document.flush_to_package().unwrap();
+            document.flush_to_package(None).unwrap();
             assert_eq!(FX282_STYLES_WORK.get(), [0, 0]);
             let reopened = document.prepare_and_reopen_staged().unwrap();
             assert_eq!(*reopened.styles, actual);
@@ -58189,7 +58377,7 @@ mod tests {
             Some("Before")
         );
         FX282_STYLES_WORK.set([0, 0]);
-        document.flush_to_package().unwrap();
+        document.flush_to_package(None).unwrap();
         assert_eq!(
             FX282_STYLES_WORK.get(),
             [1, 2],
@@ -58202,7 +58390,7 @@ mod tests {
             "a cache hit must match an actual parse of its recorded bytes"
         );
         FX282_STYLES_WORK.set([0, 0]);
-        document.flush_to_package().unwrap();
+        document.flush_to_package(None).unwrap();
         assert_eq!(FX282_STYLES_WORK.get(), [0, 0]);
         assert!(!Arc::ptr_eq(
             &original_part,
@@ -60910,7 +61098,7 @@ mod tests {
             document.story_table_cell(&location, 0, 0).unwrap()
         );
         document.set_header("related");
-        document.prepare_staged_package().unwrap();
+        document.prepare_staged_package(None).unwrap();
         let location = document.direct_body_item_location(1).unwrap().unwrap();
         let part = document
             .related_story_sources()
@@ -67246,11 +67434,11 @@ mod tests {
                 reference.main_part_blocks = None;
                 #[cfg(debug_assertions)]
                 let _ = take_staging_work();
-                staged.prepare_staged_package().unwrap();
+                staged.prepare_staged_package(None).unwrap();
                 #[cfg(debug_assertions)]
                 let fast = take_staging_work();
                 let off = CanonicalBlockProofOff::enter();
-                reference.prepare_staged_package().unwrap();
+                reference.prepare_staged_package(None).unwrap();
                 drop(off);
                 assert_eq!(staged.package.parts, reference.package.parts);
                 assert_eq!(
@@ -67274,7 +67462,7 @@ mod tests {
             let mut staged = live.clone_for_staging();
             #[cfg(debug_assertions)]
             let _ = take_staging_work();
-            staged.prepare_staged_package().unwrap();
+            staged.prepare_staged_package(None).unwrap();
             #[cfg(debug_assertions)]
             assert!(take_staging_work()[0] > 0);
             #[cfg(debug_assertions)]
@@ -68192,7 +68380,7 @@ mod tests {
                     let _ = take_staging_work();
                 }
                 let proof_off = CanonicalBlockProofOff::enter();
-                let prepared = old.prepare_staged_package();
+                let prepared = old.prepare_staged_package(None);
                 drop(proof_off);
                 prepared.unwrap();
                 #[cfg(debug_assertions)]
@@ -68316,7 +68504,7 @@ mod tests {
             .push(paragraph("added"));
         let mut local_old = local_document.clone_for_staging();
         let mut local_fast = local_document.prepare_and_reopen_staged().unwrap();
-        local_old.prepare_staged_package().unwrap();
+        local_old.prepare_staged_package(None).unwrap();
         local_old.main_part_blocks = None;
         let mut local_slow = local_old.reopen_prepared_staged().unwrap();
         assert_eq!(local_fast.document, local_slow.document);
@@ -68355,7 +68543,7 @@ mod tests {
             .push(("xmlns:q".into(), W_NS.into()));
         let mut scoped_old = scoped.clone_for_staging();
         let scoped_fast = scoped.prepare_and_reopen_staged();
-        scoped_old.prepare_staged_package().unwrap();
+        scoped_old.prepare_staged_package(None).unwrap();
         scoped_old.main_part_blocks = None;
         let scoped_slow = scoped_old.reopen_prepared_staged();
         match (scoped_fast, scoped_slow) {
@@ -68382,7 +68570,7 @@ mod tests {
         raw.document.body.content[0] = paragraph("changed");
         let mut raw_old = raw.clone_for_staging();
         let mut raw_fast = raw.prepare_and_reopen_staged().unwrap();
-        raw_old.prepare_staged_package().unwrap();
+        raw_old.prepare_staged_package(None).unwrap();
         raw_old.main_part_blocks = None;
         let mut raw_slow = raw_old.reopen_prepared_staged().unwrap();
         assert_eq!(raw_fast.document, raw_slow.document);
@@ -68757,7 +68945,7 @@ mod tests {
 
     fn main_body_reopen_route(document: &Document, memory: bool) -> Document {
         let mut staged = document.clone_for_staging();
-        staged.prepare_staged_package().expect("prepare");
+        staged.prepare_staged_package(None).expect("prepare");
         if !memory {
             staged.parsed = None;
         }
@@ -74573,7 +74761,7 @@ mod tests {
                     .unwrap_or_else(|| "accepted".to_owned())
             );
         }
-        let mut package = seed.saved_package().unwrap();
+        let mut package = seed.saved_package(None).unwrap();
         package.set_part(&seed.doc_part_name, duplicate.into_bytes());
         let mut bytes = std::io::Cursor::new(Vec::new());
         package.write_to(&mut bytes).unwrap();
@@ -75020,7 +75208,7 @@ mod tests {
             .paragraph_mut(0)
             .unwrap()
             .set_numbering(instance, 0);
-        document.flush_to_package().unwrap();
+        document.flush_to_package(None).unwrap();
         let model = document.numbering.clone();
         let abstract_ids = document.identifiers.abstract_numbering_ids.clone();
         let instance_ids = document.identifiers.numbering_instance_ids.clone();
@@ -75031,7 +75219,7 @@ mod tests {
             b"<broken".to_vec(),
         );
         assert!(
-            document.flush_to_package().is_err(),
+            document.flush_to_package(None).is_err(),
             "actual write failure after temporary numbering permutation"
         );
         assert_eq!(document.numbering, model);
@@ -75050,7 +75238,7 @@ mod tests {
             .add_numbering_definition(&[ListLevel::new(ListNumberFormat::Bullet)])
             .unwrap();
         missing.add_numbering_instance(id, &[]).unwrap();
-        missing.prepare_staged_package().unwrap();
+        missing.prepare_staged_package(None).unwrap();
         let numbering_part = missing.numbering_part_name.clone().unwrap();
         missing
             .package
@@ -75190,7 +75378,7 @@ mod tests {
         );
         for through_zip in [false, true] {
             let mut candidate = document.clone_for_staging();
-            candidate.prepare_staged_package().unwrap();
+            candidate.prepare_staged_package(None).unwrap();
             let restored = candidate
                 .reopen_staged(!through_zip, PackageReadLimits::UNBOUNDED)
                 .unwrap();
@@ -80601,7 +80789,7 @@ mod tests {
                 document.add_paragraph("still");
             }
             // Both source versions use this exact setup history before observation.
-            document.flush_to_package().unwrap();
+            document.flush_to_package(None).unwrap();
             // Compare parsed public inputs across the later full-model reopen.
             let initial_bytes = document.to_bytes().unwrap();
             let mut document = Document::from_bytes(&initial_bytes).unwrap();
@@ -81623,7 +81811,7 @@ mod tests {
                         options
                     })
                     .unwrap();
-                document.flush_to_package().unwrap();
+                document.flush_to_package(None).unwrap();
                 let part = document.doc_part_name.clone();
                 let mut xml = document.package.get_part(&part).unwrap().to_vec();
                 let copies = scoped_alternate_text_box_copies(&xml).unwrap();
@@ -88979,7 +89167,7 @@ mod tests {
     fn in_memory_reopen_matches_zip_for_new_flat_limited_and_hook_paths() {
         let mut created = Document::new();
         created.add_paragraph("created");
-        created.prepare_staged_package().unwrap();
+        created.prepare_staged_package(None).unwrap();
         #[cfg(debug_assertions)]
         {
             take_reopen_work();
@@ -88992,7 +89180,7 @@ mod tests {
         let opened = Document::from_bytes(&created.to_bytes().unwrap()).unwrap();
         let mut edited = opened.clone_for_staging();
         edited.add_paragraph("after open");
-        edited.prepare_staged_package().unwrap();
+        edited.prepare_staged_package(None).unwrap();
         #[cfg(debug_assertions)]
         {
             take_reopen_work();
@@ -89011,7 +89199,7 @@ mod tests {
         let flat_bytes = flat_source.to_flat_opc_bytes().unwrap();
         let mut flat = Document::from_flat_opc_bytes(&flat_bytes).unwrap();
         flat.add_paragraph("flat edit");
-        flat.prepare_staged_package().unwrap();
+        flat.prepare_staged_package(None).unwrap();
         #[cfg(debug_assertions)]
         {
             take_reopen_work();
@@ -89022,7 +89210,7 @@ mod tests {
         assert_staged_reopen_pair(flat.clone_for_staging());
         let mut flat_opened = Document::from_bytes(&flat.to_bytes().unwrap()).unwrap();
         flat_opened.add_paragraph("flat opened");
-        flat_opened.prepare_staged_package().unwrap();
+        flat_opened.prepare_staged_package(None).unwrap();
         #[cfg(debug_assertions)]
         {
             take_reopen_work();
@@ -89038,7 +89226,7 @@ mod tests {
 
         let mut limited = Document::from_bytes(&created.to_bytes().unwrap()).unwrap();
         limited.add_paragraph("limited");
-        limited.prepare_staged_package().unwrap();
+        limited.prepare_staged_package(None).unwrap();
         let limits = PackageReadLimits {
             max_entries: usize::MAX - 1,
             ..PackageReadLimits::UNBOUNDED
@@ -89061,7 +89249,7 @@ mod tests {
             through_zip.to_bytes().unwrap()
         );
         let mut refused = Document::from_bytes(&created.to_bytes().unwrap()).unwrap();
-        refused.prepare_staged_package().unwrap();
+        refused.prepare_staged_package(None).unwrap();
         let refused = refused.reopen_prepared_staged_with_limits(PackageReadLimits {
             max_entries: 0,
             ..PackageReadLimits::UNBOUNDED
@@ -89092,7 +89280,7 @@ mod tests {
             failed.contains("entry count"),
             "the hook keeps the old ZIP limit failure: {failed}"
         );
-        next.prepare_staged_package().unwrap();
+        next.prepare_staged_package(None).unwrap();
         assert_staged_reopen_pair(next);
     }
 
@@ -89109,7 +89297,7 @@ mod tests {
 
         let mut header = opened.clone_for_staging();
         header.set_header("header changed");
-        header.prepare_staged_package().unwrap();
+        header.prepare_staged_package(None).unwrap();
         assert_staged_reopen_pair(header);
 
         let mut styled = opened.clone_for_staging();
@@ -89117,16 +89305,16 @@ mod tests {
         styled
             .add_numbering_definition(&[ListLevel::decimal()])
             .unwrap();
-        styled.prepare_staged_package().unwrap();
+        styled.prepare_staged_package(None).unwrap();
         assert_staged_reopen_pair(styled);
 
         let mut styles_only = opened.clone_for_staging();
-        styles_only.prepare_staged_package().unwrap();
+        styles_only.prepare_staged_package(None).unwrap();
         styles_only
             .package
             .set_part(DEFAULT_STYLES_PART, b"<w:styles".to_vec());
         let mut both = opened.clone_for_staging();
-        both.prepare_staged_package().unwrap();
+        both.prepare_staged_package(None).unwrap();
         both.package
             .set_part(DEFAULT_STYLES_PART, b"<w:styles".to_vec());
         both.package
@@ -89153,14 +89341,14 @@ mod tests {
         assert_eq!(both_error.to_string(), both_zip.to_string());
 
         let mut garbled_header = opened.clone_for_staging();
-        garbled_header.prepare_staged_package().unwrap();
+        garbled_header.prepare_staged_package(None).unwrap();
         garbled_header
             .package
             .set_part("/word/header1.xml", b"<w:hdr".to_vec());
         assert_staged_reopen_pair(garbled_header);
 
         let mut retyped = opened.clone_for_staging();
-        retyped.prepare_staged_package().unwrap();
+        retyped.prepare_staged_package(None).unwrap();
         retyped
             .package
             .get_part_rels_mut(&retyped.doc_part_name)
@@ -89232,7 +89420,7 @@ mod tests {
             .push(BodyContent::Paragraph(Box::new(paragraph)));
         let mut old = document.clone_for_staging();
         let mut fast = document.prepare_and_reopen_staged().unwrap();
-        old.prepare_staged_package().unwrap();
+        old.prepare_staged_package(None).unwrap();
         old.main_part_blocks = None;
         let mut slow = old.reopen_prepared_staged().unwrap();
         assert_eq!(fast.document, slow.document);
@@ -89251,7 +89439,7 @@ mod tests {
                 )),
             );
         }
-        duplicated.prepare_staged_package().unwrap();
+        duplicated.prepare_staged_package(None).unwrap();
         let header =
             format!(r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:bookmarkStart w:id="x"/></w:p></w:hdr>"#);
         duplicated
@@ -89422,7 +89610,7 @@ mod tests {
             document
                 .add_numbering_definition(&[ListLevel::decimal()])
                 .unwrap();
-            document.prepare_staged_package().unwrap();
+            document.prepare_staged_package(None).unwrap();
             let mut fallback = document.clone_for_staging();
             fallback.parsed = None;
             #[cfg(debug_assertions)]
@@ -89478,7 +89666,7 @@ mod tests {
             let numbering_id = candidate
                 .add_numbering_definition(&[ListLevel::decimal()])
                 .unwrap();
-            candidate.prepare_staged_package().unwrap();
+            candidate.prepare_staged_package(None).unwrap();
             (candidate, numbering_id)
         };
         let mut recorded = Vec::new();
@@ -91801,6 +91989,400 @@ mod tests {
                 document = reopened;
             }
         }
+    }
+
+    #[cfg(debug_assertions)]
+    fn fx297_reference_save_order(left: &Document, right: &Document) -> Result<bool> {
+        match (left.read_package(), right.read_package()) {
+            (Some(read), Some(other_read)) => Ok(left
+                .saved_package(None)?
+                .reread(read)?
+                .same_package_as(&right.saved_package(None)?.reread(other_read)?)),
+            _ => {
+                let mut left_bytes = std::io::Cursor::new(Vec::new());
+                left.saved_package(None)?.write_to(&mut left_bytes)?;
+                let mut right_bytes = std::io::Cursor::new(Vec::new());
+                right.saved_package(None)?.write_to(&mut right_bytes)?;
+                Ok(left_bytes.into_inner() == right_bytes.into_inner())
+            }
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    fn fx297_metadata_subject(slot: usize) -> Document {
+        let mut source = Document::new();
+        source.add_paragraph("actual receipt source");
+        match slot {
+            0 => {
+                let xml = format!(
+                    "<w:settings xmlns:w=\"{W_NS}\"><w:view w:val=\"print\"/></w:settings>"
+                )
+                .into_bytes();
+                source.settings = Some(CT_Settings::from_xml(&xml).unwrap());
+                source.settings_part_name = Some("/word/settings.xml".into());
+                source.package.set_part("/word/settings.xml", xml);
+                source
+                    .ensure_part_relationship_checked(
+                        "/word/settings.xml",
+                        rel_types::SETTINGS,
+                        SETTINGS_CONTENT_TYPE,
+                    )
+                    .unwrap();
+            }
+            1 => {
+                let xml = format!("<w:webSettings xmlns:w=\"{W_NS}\"><w:encoding w:val=\"utf-8\"/></w:webSettings>").into_bytes();
+                source.web_settings = Some(CT_WebSettings::from_xml(&xml).unwrap());
+                source.web_settings_part_name = Some("/word/webSettings.xml".into());
+                source.package.set_part("/word/webSettings.xml", xml);
+                source
+                    .ensure_part_relationship_checked(
+                        "/word/webSettings.xml",
+                        rel_types::WEB_SETTINGS,
+                        WEB_SETTINGS_CONTENT_TYPE,
+                    )
+                    .unwrap();
+            }
+            2 => {
+                let xml = br#"<w15:commentsEx xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w15:commentEx w15:paraId="00000001" w15:done="0"/></w15:commentsEx>"#.to_vec();
+                source.comments_extended =
+                    Some(rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(&xml).unwrap());
+                source.comments_extended_part_name = Some("/word/commentsExtended.xml".into());
+                source.package.set_part("/word/commentsExtended.xml", xml);
+                source
+                    .ensure_part_relationship_checked(
+                        "/word/commentsExtended.xml",
+                        crate::comments::COMMENTS_EXTENDED_REL_TYPE,
+                        crate::comments::COMMENTS_EXTENDED_CONTENT_TYPE,
+                    )
+                    .unwrap();
+            }
+            3 => {
+                let xml = br#"<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="receipt"><vt:lpwstr>unchanged</vt:lpwstr></property></Properties>"#.to_vec();
+                let part = source.reserve_custom_properties_bundle().unwrap();
+                source.custom_properties = Some(CustomProperties::from_xml(&xml).unwrap());
+                source.package.set_part(&part, xml);
+            }
+            _ => unreachable!(),
+        }
+        // Ordinary checked save/open is fixture preparation, not a receipt.
+        let bytes = source.to_bytes().unwrap();
+        Document::from_bytes(&bytes).unwrap()
+    }
+
+    #[cfg(debug_assertions)]
+    fn fx297_same_source_repeat(slot: usize) {
+        let subject = fx297_metadata_subject(slot);
+        let part = match slot {
+            0 => subject.settings_part_name.as_ref().unwrap(),
+            1 => subject.web_settings_part_name.as_ref().unwrap(),
+            2 => subject.comments_extended_part_name.as_ref().unwrap(),
+            3 => subject.custom_properties_part_name.as_ref().unwrap(),
+            _ => unreachable!(),
+        };
+        let source = Arc::clone(subject.package.get_part_shared(part).unwrap());
+        let before = subject
+            .package
+            .zip_entries()
+            .unwrap()
+            .into_iter()
+            .map(|(name, bytes)| (name, bytes.into_owned()))
+            .collect::<Vec<_>>();
+        let model_before = subject.document.to_xml().unwrap();
+        FX297_SAVE_PART_READ_WORK.set([[0; 4]; 2]);
+        let expected = fx297_reference_save_order(&subject, &subject).unwrap();
+        let reference_reads = FX297_SAVE_PART_READ_WORK.replace([[0; 4]; 2]);
+        assert!(expected, "the old complete save comparison must succeed");
+        assert_eq!(reference_reads[0][slot], 2, "two actual old comparisons");
+        assert_eq!(
+            reference_reads[1], [0; 4],
+            "reference helper is ordinary work"
+        );
+        take_staging_work();
+        assert!(Document::begin_native_work_observation());
+        FX297_SAVE_PART_READ_HITS.set([0; 4]);
+        let actual = subject.saves_as(&subject).unwrap();
+        let hits = FX297_SAVE_PART_READ_HITS.replace([0; 4]);
+        let native = Document::end_native_work_observation().unwrap();
+        let actual_reads = FX297_SAVE_PART_READ_WORK.replace([[0; 4]; 2]);
+        let staging = take_staging_work();
+        assert_eq!(actual, expected);
+        assert!(!native.2, "valid entered/completed Native observation");
+        // Two opened operand preparations and their two drawing references,
+        // plus two cold saves_as references and their two to_bytes preparations.
+        // F295 Native callee work remains active through the paused old ledger.
+        assert_eq!(
+            native.0[1],
+            [8, 8, 0, 0],
+            "all reached staging clone callees remain"
+        );
+        assert_eq!(staging[3], 0, "byte-opened operands retain reread, not ZIP");
+        assert_eq!(
+            actual_reads[1][slot], 2,
+            "independent debug cold reference remains real"
+        );
+        assert!(Arc::ptr_eq(
+            &source,
+            subject.package.get_part_shared(part).unwrap()
+        ));
+        assert_eq!(subject.document.to_xml().unwrap(), model_before);
+        assert_eq!(
+            subject
+                .package
+                .zip_entries()
+                .unwrap()
+                .into_iter()
+                .map(|(name, bytes)| (name, bytes.into_owned()))
+                .collect::<Vec<_>>(),
+            before
+        );
+        let reopened =
+            Document::from_bytes(&subject.clone_for_staging().to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            reopened.paragraph(0).unwrap().text(),
+            "actual receipt source"
+        );
+        eprintln!(
+            "F297_RECEIPT_SEMANTIC_READY slot={slot} ordinary={} reference={} debug={}",
+            actual_reads[0][slot], reference_reads[0][slot], actual_reads[1][slot]
+        );
+        assert_eq!(
+            hits[slot], 1,
+            "one actual successful key/allocation/parser join"
+        );
+        // Same source/key/parser is the declared one-hit domain. Old source
+        // performs two real parsings, so this work predicate must be RED.
+        assert_eq!(
+            actual_reads[0][slot],
+            reference_reads[0][slot] - 1,
+            "one successful same-operation repeated parse must be omitted"
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    fn fx297_receipt_part(document: &Document, slot: usize) -> String {
+        match slot {
+            0 => document.settings_part_name.clone(),
+            1 => document.web_settings_part_name.clone(),
+            2 => document.comments_extended_part_name.clone(),
+            3 => document.custom_properties_part_name.clone(),
+            _ => unreachable!(),
+        }
+        .unwrap()
+    }
+
+    #[cfg(debug_assertions)]
+    fn fx297_receipt_misses_and_current_model(slot: usize) {
+        let mut document = fx297_metadata_subject(slot);
+        let part = fx297_receipt_part(&document, slot);
+        let mut receipts = SavePartReadReceipts::default();
+        let malformed = Arc::new(b"<wrong".to_vec());
+        assert!(
+            match slot {
+                0 => CT_Settings::from_xml(&malformed).is_err(),
+                1 => CT_WebSettings::from_xml(&malformed).is_err(),
+                2 => rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(&malformed).is_err(),
+                3 => CustomProperties::from_xml(&malformed).is_err(),
+                _ => unreachable!(),
+            },
+            "the failure fixture must reach a real constructor error"
+        );
+        for phase in 0..8 {
+            let current_part = fx297_receipt_part(&document, slot);
+            match phase {
+                2 => {
+                    let before =
+                        Arc::clone(document.package.get_part_shared(&current_part).unwrap());
+                    document
+                        .package
+                        .set_part(&current_part, before.as_ref().clone());
+                    assert!(!Arc::ptr_eq(
+                        &before,
+                        document.package.get_part_shared(&current_part).unwrap()
+                    ));
+                }
+                3 => {
+                    let alias = part.replacen('/', "/./", 1);
+                    let before =
+                        Arc::clone(document.package.get_part_shared(&current_part).unwrap());
+                    match slot {
+                        0 => document.settings_part_name = Some(alias.clone()),
+                        1 => document.web_settings_part_name = Some(alias.clone()),
+                        2 => document.comments_extended_part_name = Some(alias.clone()),
+                        3 => document.custom_properties_part_name = Some(alias.clone()),
+                        _ => unreachable!(),
+                    }
+                    assert_ne!(alias, current_part);
+                    assert!(Arc::ptr_eq(
+                        &before,
+                        document.package.get_part_shared(&alias).unwrap()
+                    ));
+                }
+                4 => {
+                    document.package.remove_part(&current_part);
+                }
+                5 | 6 => {
+                    // Replay the SAME failed source allocation, not just equal bad bytes.
+                    document
+                        .package
+                        .set_part(&current_part, malformed.as_ref().clone());
+                    let stored = document
+                        .package
+                        .parts
+                        .iter_mut()
+                        .find(|(_, value)| value.as_slice() == malformed.as_slice())
+                        .unwrap()
+                        .1;
+                    *stored = Arc::clone(&malformed);
+                    assert!(Arc::ptr_eq(
+                        &malformed,
+                        document.package.get_part_shared(&current_part).unwrap()
+                    ));
+                }
+                7 => {
+                    // Establish a real successful same-source read, then change
+                    // only the live model. A hit must still run full PartialEq.
+                    document.flush_to_package(Some(&mut receipts)).unwrap();
+                    match slot {
+                        0 => document.settings = Some(CT_Settings::new()),
+                        1 => document.web_settings = Some(CT_WebSettings::new()),
+                        2 => {
+                            document.comments_extended.as_mut().unwrap().comments[0].done =
+                                Some(true)
+                        }
+                        3 => {
+                            document.custom_properties.as_mut().unwrap().properties[0].value =
+                                oxml_core::custom_properties::CustomPropertyValue::I4(41)
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+                _ => {}
+            }
+            let mut reference = document.clone_for_staging();
+            FX297_SAVE_PART_READ_WORK.set([[0; 4]; 2]);
+            FX297_SAVE_PART_READ_HITS.set([0; 4]);
+            reference.flush_to_package(None).unwrap();
+            let reference_reads = FX297_SAVE_PART_READ_WORK.replace([[0; 4]; 2]);
+            assert_eq!(FX297_SAVE_PART_READ_HITS.replace([0; 4]), [0; 4]);
+            document.flush_to_package(Some(&mut receipts)).unwrap();
+            let reads = FX297_SAVE_PART_READ_WORK.replace([[0; 4]; 2]);
+            let hits = FX297_SAVE_PART_READ_HITS.replace([0; 4]);
+            assert_eq!(document.document, reference.document);
+            assert_eq!(document.settings, reference.settings);
+            assert_eq!(document.web_settings, reference.web_settings);
+            assert_eq!(document.comments_extended, reference.comments_extended);
+            assert_eq!(document.custom_properties, reference.custom_properties);
+            assert_eq!(
+                document.package.zip_entries().unwrap(),
+                reference.package.zip_entries().unwrap()
+            );
+            assert_eq!(
+                hits[slot],
+                u64::from(phase == 1 || phase == 7),
+                "only the actual same-key/source repeat qualifies, phase={phase}"
+            );
+            assert_eq!(reads[0][slot], reference_reads[0][slot] - hits[slot]);
+            if matches!(phase, 4..=6) {
+                assert!(
+                    match slot {
+                        0 => receipts.settings.is_none(),
+                        1 => receipts.web_settings.is_none(),
+                        2 => receipts.comments_extended.is_none(),
+                        3 => receipts.custom_properties.is_none(),
+                        _ => unreachable!(),
+                    },
+                    "absence/failure must clear its slot, phase={phase}"
+                );
+            }
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    fn fx297_custom_nan_receipt_keeps_partial_equality() {
+        let mut document = fx297_metadata_subject(3);
+        document.custom_properties.as_mut().unwrap().properties[0].value =
+            oxml_core::custom_properties::CustomPropertyValue::R8(f64::NAN);
+        let part = fx297_receipt_part(&document, 3);
+        let xml = document
+            .custom_properties
+            .as_ref()
+            .unwrap()
+            .to_xml()
+            .unwrap();
+        document.package.set_part(&part, xml);
+        let source = Arc::clone(document.package.get_part_shared(&part).unwrap());
+        let mut receipts = SavePartReadReceipts::default();
+        document.flush_to_package(Some(&mut receipts)).unwrap();
+        // Reoffer the actual parsed allocation while preserving the current NaN model.
+        let stored = document
+            .package
+            .parts
+            .iter_mut()
+            .find(|(key, _)| key.as_str() == part)
+            .unwrap()
+            .1;
+        *stored = Arc::clone(&source);
+        let mut reference = document.clone_for_staging();
+        reference.flush_to_package(None).unwrap();
+        FX297_SAVE_PART_READ_WORK.set([[0; 4]; 2]);
+        FX297_SAVE_PART_READ_HITS.set([0; 4]);
+        document.flush_to_package(Some(&mut receipts)).unwrap();
+        let reads = FX297_SAVE_PART_READ_WORK.replace([[0; 4]; 2]);
+        let hits = FX297_SAVE_PART_READ_HITS.replace([0; 4]);
+        assert_eq!(hits[3], 1);
+        assert_eq!(reads[0][3], 0);
+        assert!(
+            !Arc::ptr_eq(&source, document.package.get_part_shared(&part).unwrap()),
+            "NaN remains unequal and still installs the real current writer output"
+        );
+        assert_eq!(
+            document.package.zip_entries().unwrap(),
+            reference.package.zip_entries().unwrap()
+        );
+        assert!(
+            matches!(document.custom_properties.as_ref().unwrap().properties[0].value, oxml_core::custom_properties::CustomPropertyValue::R8(value) if value.is_nan())
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx297_settings_same_operation_read_receipt() {
+        fx297_same_source_repeat(0);
+        fx297_receipt_misses_and_current_model(0);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx297_web_settings_same_operation_read_receipt() {
+        fx297_same_source_repeat(1);
+        fx297_receipt_misses_and_current_model(1);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx297_comments_extended_same_operation_read_receipt() {
+        fx297_same_source_repeat(2);
+        fx297_receipt_misses_and_current_model(2);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx297_custom_properties_same_operation_read_receipt() {
+        fx297_same_source_repeat(3);
+        fx297_receipt_misses_and_current_model(3);
+        fx297_custom_nan_receipt_keeps_partial_equality();
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx297_save_receipts_preserve_real_first_errors_and_source_reads() {
+        // Keep the actual old first-cause fixture, including both directions.
+        saves_as_preserves_first_resource_error();
+        // The old whole related/Field-capable path is a control, not new work RED.
+        saves_as_checks_changed_related_parts_with_unchanged_main();
+        opening_model_proof_keeps_unsupported_field_revision_equality_work();
+        standalone_value_unsupported_payloads_always_read_and_keep_field_source_identity();
+        eprintln!("F297_FALLBACK_SEMANTIC_READY actual_existing_first_error_and_related_paths");
     }
 
     #[test]
@@ -95087,7 +95669,7 @@ mod odttf_tests {
         let mut document = Document::new();
         document.add_paragraph("identical");
         document.add_paragraph("identical");
-        document.prepare_staged_package().unwrap();
+        document.prepare_staged_package(None).unwrap();
         let canonical = document.document.to_xml().unwrap();
         let original = document
             .package
@@ -97993,7 +98575,7 @@ fn scoped_template_returned_field_preparation_uses_same_operation_before_next_wr
         );
     }
     let mut ordinary = current.clone_for_staging();
-    ordinary.prepare_staged_package().unwrap();
+    ordinary.prepare_staged_package(None).unwrap();
     current
         .prepare_staged_template_package(&mut operation, &mut lineage, &mut sources)
         .unwrap();

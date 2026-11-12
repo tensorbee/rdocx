@@ -4658,6 +4658,22 @@ ordered report payload.
 
 ## Python Word document operations
 
+The private width, vertical alignment, shading, border and margin cell
+publishers can retain their actually computed owned table on a real local
+publication decline. Reuse additionally requires no related owner and the same
+current physical direct-Body table slot and validated row/cell. A failed join
+keeps the full old replay, while errors propagate without replay. On the
+unpublished full Native clone, the returned table is installed before the real
+old mutable table/cell access and unchanged property adoption. The property
+computation alone is omitted from that second access. This preserves the old
+final memo invalidation and candidate-specific piece carry/reset policies.
+
+Stored internal Body lookup keys are uniformly relative after completed owner
+and source joins. Every binding-to-Native read or edit still refreshes its
+actual physical location. Public locations, end selectors, standalone cell
+stories, source records, errors and scope retirement retain their contracts.
+
+
 Rust provides `try_add_paragraph`, `try_insert_paragraph`, `try_add_table` and `try_insert_table` as additive checked methods. Python keeps its existing add and insert paragraph and table APIs, paragraph insertion before an owner, heading creation and page-break creation. Those paths share the checked native policy before their existing publishers. Insertion bounds precede paragraph XML characters, which precede namespace refusal. Existing error families remain. No Python `try_` method or stub export is added. The internal paragraph preflight is shared so XML errors keep that order without replacing the source-preserving splice path.
 
 Word publication consumes current native serialization pieces and retained-source read proofs without adding a stable Python export. Cold plain-paragraph batches return accepted text and run paths under the existing complete opening, writer, namespace and finite payload proof. They optionally lend current immutable staged model Arcs after complete per-slot alignment. A valid full writer proof without such a record retains the successful facts and ordinary model copies. The query schedules complete opening/staged comparisons and finite facts per physical slot, while retaining exhaustive root/section metadata and exact lengths. A late opening mismatch discards prefix facts before resource fallback, and a late staged mismatch makes every model loan absent. Cached pieces share only model values. They retain no source record, XML, frame or historical opening. The exact finite graph proves zero weighted/table resource depth, while every unsupported post-opening miss keeps the old full model guard and fallback. A borrowed last-successful run-property value can reuse that same finite eligibility proof only after complete equality within the call. No property proof or facts are retained while dormant. Body piece read facts may reuse a context whose unique retained root declarations and effective body bindings differ only in order. The Native BodyItemContext::read_facts_compatible predicate keeps the main part, model namespaces, root attributes including MC values, body declarations and edit-eligibility flag exact. All five collections must have unique names on the new order-only branch. Exact context equality keeps its existing behavior. Changed names, values, default bindings, duplicate names or other context changes use the full inventory. Native source/writer/opening equality and local cell/splice guards stay exact. Current related-part discovery, duplicate physical-part checks, Field exclusions and hyperlink qualification still run before publication. Source normalization does not make a parsed child eligible for writer reuse. The page-border publisher validates through the existing save-equivalent path before its conservative owner publication. Trusted byte-opened packages can avoid ZIP output there, while untrusted packages retain the ZIP fallback. Debug `_staging_work` has six slots: parsed bytes, scanned bytes, canonicalized bytes, ZIP bytes written, serialized children and children read. The last two units count children rather than bytes.
