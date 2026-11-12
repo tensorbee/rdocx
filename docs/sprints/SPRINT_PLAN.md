@@ -3560,6 +3560,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M |
 | F-X308 | Reduce binary size and tune build profiles | L |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M |
+| F-X310 | Refuse unsavable characters in body Paragraph.text before publication | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -3597,6 +3598,10 @@ The same intake includes Issue446 comment6739409618, whose four dense/sparse run
 
 All five selected issues have full remaining acceptance owners. New intake alone supplies no public reply, status change, code, passing reproduction or feature completion. Issue446 requires the union of its four repair owners. Original body and new comment bytes, public record identities, request receipts and local source pins are retained under `.claude/scratch/S96.1-github-intake-20261109-2`.
 
+
+### S96.1 F-X310 atomicity intake
+
+The read-only F-X286 investigation on 2026-11-12 found that body Paragraph.text accepts U+0001, advances the revision and the following save fails, in every memory policy. HLD 04 requires fallible free-text entry points to refuse earlier, and add_paragraph, insert_paragraph, Cell.text, Cell paragraphs and Related story paragraphs already refuse. No approved story owned it. The user routed it under Q-S961-INT-06 to new story F-X310, a character-only refusal in its own labelled commit with actual RED before GREEN. This raises the registered list from 26 to 27. It changes no other design, dependency, protocol or completion credit.
 
 ### S96.1 Issue447 correctness intake
 

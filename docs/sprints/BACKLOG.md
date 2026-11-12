@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 334 | 302 | 18 | 10 |
-| **Total** | **665** | **584** | **18** | **59** |
+| X, Cross-cutting | 335 | 302 | 18 | 11 |
+| **Total** | **666** | **584** | **18** | **60** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -889,8 +889,11 @@ HLD14 contract before adopting contributor changes.
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | S96.1 | M | in-progress |
 | F-X308 | Reduce binary size and tune build profiles | S96.1 | L | pending |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | S96.1 | M | in-progress |
+| F-X310 | Refuse unsavable characters in body Paragraph.text before publication | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
+
+F-X310 registers a defect found during the F-X286 investigation on 2026-11-12. Body Paragraph.text accepts a character XML 1.0 cannot carry, advances the revision and only the later save fails. The user routed it to a new S96.1 story under Q-S961-INT-06. It is pending, undesigned and unclaimed. Registration is not a reproduction, source fix or completion.
 
 F-X309 owns Issue447 UTF-8 BOM story-part failure. Its approved, reviewed implementation is integrated locally at8ff003d8f68203f7272dd8ecdaa60ea50679c801 with actual scoped Native, installed Python and CLI evidence. It remains in-progress under codex with final composition, schema, package, binding, WASM, hash and sprint gates pending. Original numerical/memory/native obligations and the14static-review dispositions remain unchanged. No Done or issue closure follows from this checkpoint.
 

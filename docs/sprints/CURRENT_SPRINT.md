@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 26 registered stories comprise one S, eleven M, thirteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
+**Sizing**: the 27 registered stories comprise two S, eleven M, thirteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -47,8 +47,11 @@
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | in-progress | claude |
 | F-X308 | Reduce binary size and tune build profiles | L | pending | - |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M | in-progress | codex |
+| F-X310 | Refuse unsavable characters in body Paragraph.text before publication | S | pending | - |
 
 ## Sequencing note
+
+F-X310 is a separate pending atomicity repair routed by the user under Q-S961-INT-06. Body Paragraph.text must refuse a character XML 1.0 cannot carry before any revision, as its sibling routes already do. It needs a closed approved design before claim and changes no other story contract.
 
 Issue447 is owned by F-X309. Its reviewed source checkpoint is integrated locally at8ff003d8f68203f7272dd8ecdaa60ea50679c801 after actual Native10, integration1, installed Python11 and CLI3 plus a distinct fallback branch passed. It remains in-progress with codex ownership until final composition, schema, package, binding, WASM, hash and sprint acceptance. The eleven original contracts and14static performance registrations remain unchanged. The clean worker worktree was removed after evidence preservation, with its branch retained.
 

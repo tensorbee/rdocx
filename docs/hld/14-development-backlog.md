@@ -9331,3 +9331,15 @@ XML1.0 Fifth Edition [section4.3.3](https://www.w3.org/TR/xml/#charencoding) per
 Keep the unreduced Python open/from_bytes and Markdown reproduction, Native and CLI applicability, with/without declaration and BOM, qualified/non-ASCII/opaque payload and a different affected-story discriminator. Preserve exact untouched part bytes, physical owner/range fingerprints, source-relative slicing and save/reopen. Invalid XML still refuses under existing checks. Do not mask parse errors, add reader/resource allowances or normalize opaque source to gain admission. Use existing carriers, actual predecessor RED/fixed GREEN and independent review, followed by affected integrated schema/consumer/hash riders. No new API, file/module, fallback exemption or encoding expansion is selected by registration.
 
 The approved repair uses one private exact-input0or3 displacement in the existing Native story, comment and revision seams. Whole-source positions and downstream physical owner comparisons share that domain. Actual-tag fragments and namespace-insertion maps translate only once. The real public nested-header edit uses a TableCell paragraph owner, separately from Native nested-control interval proof. Existing malformed, Source, resource, staged-publication and held-handle policies remain unchanged. Local functional evidence and final integrated schema, archive, binding/typing, WASM and hash acceptance remain separate. This correctness scope changes no original S96.1 performance protocol, F-X295 through F-X308 disposition or provider completion credit.
+
+### F-X310, Refuse unsavable characters in body Paragraph.text before publication
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md XML character admission and early free-text refusal, 10-bindings-spec.md Python paragraph text.
+
+Assigning body `Paragraph.text` a string that holds a character XML 1.0 cannot carry, such as U+0001, currently succeeds. The revision advances, the held paragraph reads the new text, and only the next save fails. HLD 04 requires fallible free-text entry points to refuse earlier with the one-based character position. `add_paragraph`, `insert_paragraph`, `Cell.text`, cell paragraphs and Related story paragraphs already refuse atomically. The defect was found read-only during the F-X286 investigation and is identical in every memory policy.
+
+Refuse such text on the body route before any candidate edit or revision, with the existing add_paragraph character message, an unchanged revision serial, unchanged held text and a successful later save. Valid text keeps its bytes. Check characters only, without widening to namespace or other source admission. Use an existing carrier with actual predecessor RED and fixed GREEN, and land it as its own labelled behavior commit. The hash harness is expected unchanged. No new API, file, module or flag is selected by registration.
