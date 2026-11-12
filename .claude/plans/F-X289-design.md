@@ -178,12 +178,12 @@ union once. A per-feature oracle campaign or whole-suite rerun is not required.
 
 ## HLD impact
 
-- docs/hld/03-architecture.md: existing field owner and unpublished candidate boundary for the finite TOC rebuild extension.
-- docs/hld/04-opc-and-packaging.md: exact owned source span, namespace closure, staged reopen and outside-owner preservation.
-- docs/hld/08-rendering-spec.md: finite heading-simple conversion through the existing TOC layout/bookmark pipeline, with original qualification criteria.
-- docs/hld/10-bindings-spec.md: unchanged public rebuild API, bounded new support and retained unsupported states.
-- docs/hld/12-testing-strategy.md: selected replacement contract, permanent historical gap, shell/first-error/lifetime discriminators and final native qualification.
-- docs/hld/14-development-backlog.md: the source-bound qualification promise and its finite required support repair.
+- docs/hld/03-architecture.md: existing field owner and unpublished candidate boundary, plus qualified shared Native styles append publication and actual authority.
+- docs/hld/04-opc-and-packaging.md: exact owned source spans, complete root binding/order proof, raw styles append, full old writer gate, staged reopen and outside-owner preservation.
+- docs/hld/08-rendering-spec.md: finite heading-simple conversion through the existing TOC layout/bookmark pipeline and unchanged semantic styles/font/layout intent, with original qualification criteria.
+- docs/hld/10-bindings-spec.md: unchanged public rebuild and style APIs, bounded support, Conservative/no-op policy and shared ordinary styles publication.
+- docs/hld/12-testing-strategy.md: selected replacement contract, permanent historical gap, append/fallback/first-error/lifetime/source/work/cache controls, explicit conditional styles hash delta and final qualification.
+- docs/hld/14-development-backlog.md: the source-bound qualification promise, finite TOC support and its necessary qualified ordinary styles publication repair.
 
 This list is definitive for the operative amendment. Mechanism intent updates
 belong with its implementation before final freeze, not as claims of an already
@@ -200,13 +200,18 @@ amend scope and route those added riders before editing source.
 
 ## Hash harness
 
-Expected unchanged for evidence-only work and the existing49 hash/7 pixel
-subjects. The sample generator calls insert_toc, not rebuild_toc. The amendment
-changes only explicit rebuild of its newly admitted simple owner. Its four new
-output/entry graphs are an intentional behavior delta on separate subjects,
-declared and reviewed in their own labeled implementation commit. No geometry,
-font, unrelated output or baseline delta is authorized. Authenticate the final
-call graph and retain any unexpected harness delta as blocking.
+Evidence-only work remains hash-neutral. The qualified ordinary append-only
+styles amendment can intentionally change generated word/styles.xml even
+without rebuild_toc. Before new capture, declare the seven exact sample styles
+keys as conditional candidates, with an actual positive append witness and
+precise preserved-old-bytes/generated-suffix relation required for each changed
+key. The generator explicitly adds CustomHighlight and ProposalTitle. Do not
+infer an exact observed affected set from these names or waive other changes.
+The other42hash keys and seven pixel subjects are expected unchanged, with
+actual final deterministic verification still required. Root retains exclusive
+baseline ownership and no automatic update is authorized. An adopted behavior
+change gets its own labelled commit with the reviewed qualified raw-byte delta.
+No unrelated, font, geometry or unexplained baseline delta is authorized.
 
 ## Implementation checklist
 
@@ -358,8 +363,10 @@ policy. CLI compares retained/no-change output with an independent no-action
 open/save of the same source and target stage. Successful ordinary serialization
 is not raw-input byte identity.
 
-All mechanics stay in existing field.rs and existing regression/Python/CLI
-carriers. No module, file, trait, flag, cache or source history is introduced.
+The finite heading-simple grammar stays in existing field.rs and existing
+regression/Python/CLI carriers. The qualified append-only Native styles
+publication amendment additionally changes existing document.rs. No module,
+file, trait, public flag, new retained cache or source history is introduced.
 A concrete private callable may be
 `simple_heading_toc_edit(&Document, &[u8], &[(usize, String)]) -> Result<Option<FieldSourceEdit>>`.
 Its Some owns only the positively admitted full simple-field span. It does not
@@ -475,3 +482,93 @@ not a new numeric tolerance or API migration. The current14-draft/material-choic
 barrier still prevents a new implementation wave. Before claim, apply the actual
 current design/instruction revisions and risk readings in the progress record.
 Implement exactly the definitive HLD file list before final source freeze.
+
+## Qualified append-only Native styles publication amendment
+
+Actual installed-original public evidence returned the required TOC counts but
+failed literal preservation of existing styles. Keep that failure and every
+outside-owner comparison. Extend the implementation worklist from the finite
+field.rs path to the existing Native document.rs style-publication block. No
+new file/module/API/flag/story is selected. This is an ordinary shared rule,
+not a TOC-only dispatch bit. The existing low-level CT_Styles full writer stays
+unchanged.
+
+The exact closed mechanism is preserved in the adopted source-bound
+style-append contract packet. Its current preparation path is
+/private/tmp/s961-f289-style-append-contract-proposal-1. Root must retain the
+actual reviewed packet before implementation. Contract preparation/review is
+not a source or runtime pass.
+
+Carry the actual current bytes and parsed owner already obtained by the
+existing styles_differ_from_part gate, transiently, into its sole publication
+caller. Cache presence changes only the existing read cost, never eligibility.
+Keep every old mandatory source reader, failed writer retry, full styles
+writer, retained-root validation, generated parse and feasibility work in its
+current order before optional reconciliation. Never parse the original again,
+use emitted_model as parsed authority, or catch mandatory errors as negatives.
+
+The positive domain is a strict appended style suffix with complete old parsed
+prefix/default/opaque-model equality, matching complete old/generated root
+bindings, canonical qualified physical direct-style spans and unchanged source
+child order. Preserve every original byte and insert only the actual new style
+suffix extracted from the successful generated output. Root aliases, ambiguous
+shadowing/order, BOM/encoding, nonappend/default/link/reorder changes and other
+unproved states retain the exact old full result. No supported grammar is
+withdrawn. A substantive unknown root child after the style run declines rather
+than receiving a schema-invalid append.
+
+Require checked final length no greater than the actual old generated Vec
+length. This deterministic source/output relation permits safe in-place suffix
+move and original-prefix/tail copies with no new payload buffer or cap increase.
+It is not allocator slack, a fitted threshold or a Source allowance. Larger
+lexical-source states retain the exact old result. The final installed bytes
+are genuinely parsed. Bind the final mandatory model/cache to that actual
+parsed owner, with no false old full-writer emitted_model proof. No old cache
+is cleared to manufacture equality and no extra retained owner is introduced.
+
+The shared rule reaches ordinary/template Native serialization, actual TOC
+entry styles, add_style/add_common_styles/built-in/reference-style and merge
+callers only when that full predicate holds. Nonappend mutations remain
+unchanged. Existing binding/CLI signatures, callbacks, atomicity and
+Conservative held/fresh policy remain unchanged. Explicit fragment pruning and
+the standalone CT_Styles writer are excluded. No root/namespace/value or raw
+comparison normalization is permitted.
+
+| ID | Input/control | Required observable result |
+|---|---|---|
+| A13 | Exact original4 and a distinct opened-source public add_style append | Literal original styles prefix/defaults/opaque/root bytes, only generated new style suffix, actual final parsed/cache identity and repeat/reopen agreement |
+| A14 | Nonappend/alias-shadow/order/BOM/length-decline and old source/writer failures | Exact old fallback/first error, no new public failure from optional metadata, unchanged staged receiver and actual source/counter observations |
+
+Use existing field/document tests and the unchanged exact-original public
+helper. Retain actual public3 case0 as the new semantic RED, not a work RED or
+four-case pass. Add genuine ordinary append and fallback controls plus the
+existing styles-source/Unserializable/relationship-exhaustion controls. Do not
+rewrite fixtures, remove byte checks or replay old passing cohorts solely for
+metadata. Fresh current Native/installed/CLI outputs and producer identities
+are needed where this production change affects their bytes. Old CLI outputs
+and the old Native rlib remain historical, not repaired references.
+
+F295 must observe the actual new scan/copy/final-parse sites and preserve all
+existing limits and LOCALpredicates. Explicit payload copy work is old source
+length plus copied generated suffix length, not a measured heap/CPU/RSSclaim.
+F286 retains all original modes/comparators/32state/N/4N/last-owner/history/RSS
+obligations. Its existing StylesPartCache/All omission covers the new cache
+assignment, while final mandatory parsed state is the same. No cache payload
+is renamed mandatory or exempted from memory accounting. Transient old/current/
+final model overlap and actual Vec capacities remain disclosed and charged.
+
+The same six HLD paths remain definitive, now covering this general Native
+publication rule and its scope, raw-style delta, fallback, cache and observed
+work. Parser/source/namespace/schema, mutation/lifetime, shared-consumer,
+resource/memory/performance and output-stability riders apply. All original
+A1throughA12,45+21,0.5pt, historical50 disclosure and final Word/SDK3.0.1/font/
+physical/hash/pixel/timing/full union remain. No final obligation is satisfied
+by this amendment or by local counts.
+
+Adoption: Claude INT adopted this amendment on 2026-11-12 under the existing
+S96.1 scope decision that the exact original four TOC inputs must qualify with
+strict comparators. It applies the reviewed packet manifest `52eb8583` exactly,
+after independent contract review `../reviews/F-X289-style-append-contract-pass-1.md`
+with 0 defects, 0 smells and 0 nitpicks. Adoption is not implementation,
+runtime or final evidence. The running worker acknowledges this revision in its
+progress record before any affected source change.
