@@ -240,6 +240,27 @@ exactly one as its test gate.
 | `golden` | Byte or pixel comparison against a recorded baseline | the hash harness |
 | `differential` | Compared against an external oracle | LibreOffice for renders, python-docx and python-pptx for the bindings |
 
+The hash harness hashes inflated selected OOXML members, not whole ZIP files.
+The Stored media method policy therefore changes complete ZIP bytes and per
+entry methods while the 49 keys and seven pixels stay unchanged. Separate
+complete ZIP SHA, method and size receipts prove that declared container delta.
+Compressed-entry reuse is covered in the `oxml-opc` package module. Raw output
+must equal the generic writer with the cache present, omitted, stale, mutated,
+over budget or declined. Metadata controls build real mandatory-success
+archives with local-only and central-only extras, unparsed trailing central
+extra bytes, comments, timestamps, permissions, ZIP64 records, alternate names
+and local-central disagreements. Header-only differences must reach the
+physical audit. CRC, lying size and limit refusals keep their first errors.
+Work counters count actual capture attempts, canonical proof bytes, audit and
+budget declines, qualified raw copies and requalification declines. Prepended
+junk with unadjusted offsets and Stored data overlapping the central directory
+open normally and decline only through the audit offset and range checks.
+Debug package work rows 6 and 7 count capture attempts and raw copies, so the
+Word and PowerPoint carriers prove facade saves raw copy unchanged entries
+while discarded validation and comparison reads capture nothing. Word and
+PowerPoint carriers check Stored media through `to_bytes`, `save` and class
+conversion.
+
 The cached complex-field snapshot regression uses compiled source-built
 packages to compare bulk snapshots with existing direct reads. Coverage spans
 sibling runs, same-run and nested fields, supported body and related story

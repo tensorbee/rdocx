@@ -3263,7 +3263,10 @@ const STORED_TABLE_URI: &str = "http://schemas.openxmlformats.org/drawingml/2006
 /// existing live-model issues are appended after the stored ones.
 pub fn validate_presentation_file<P: AsRef<Path>>(path: P) -> Result<Vec<ValidationIssue>> {
     let bytes = std::fs::read(path.as_ref()).map_err(OpcError::from)?;
-    let package = match OpcPackage::from_reader(Cursor::new(&bytes)) {
+    let package = match OpcPackage::from_reader_with_limits_unretained(
+        Cursor::new(&bytes),
+        PackageReadLimits::UNBOUNDED,
+    ) {
         Ok(package) => package,
         Err(OpcError::InvalidXmlCharacter {
             part, code_point, ..
@@ -4174,6 +4177,17 @@ impl Presentation {
         Self::from_read_package(OpcPackage::from_reader(Cursor::new(bytes))?)
     }
 
+    /// [`Self::from_bytes`] for an operation-local presentation that is
+    /// dropped: identical reads, admission and errors, without the package's
+    /// optional compressed-entry retention.
+    #[cfg(any(feature = "default-template", feature = "render"))]
+    fn from_bytes_unretained(bytes: &[u8]) -> Result<Self> {
+        Self::from_read_package(OpcPackage::from_reader_with_limits_unretained(
+            Cursor::new(bytes),
+            PackageReadLimits::UNBOUNDED,
+        )?)
+    }
+
     /// Opens a password-protected Agile-encrypted presentation from bytes.
     #[cfg(all(feature = "agile-encryption", not(target_arch = "wasm32")))]
     pub fn from_encrypted_bytes(bytes: &[u8], password: &str) -> Result<Self> {
@@ -4447,7 +4461,7 @@ impl Presentation {
         );
         note_commit_work(|work| work.zip_writes += 1);
         let mut output = Cursor::new(Vec::new());
-        self.saved_package()?.write_to(&mut output)?;
+        self.saved_package()?.write_to_buffer(&mut output)?;
         Ok(output.into_inner())
     }
 
@@ -4479,9 +4493,13 @@ impl Presentation {
         }
         note_commit_work(|work| work.zip_writes += 1);
         let mut output = Cursor::new(Vec::new());
-        package.write_to(&mut output)?;
+        package.write_to_buffer(&mut output)?;
         output.set_position(0);
-        Ok(OpcPackage::from_reader(output)?)
+        // Every caller drops this read-back package, so it retains nothing.
+        Ok(OpcPackage::from_reader_with_limits_unretained(
+            output,
+            PackageReadLimits::UNBOUNDED,
+        )?)
     }
 
     /// Whether this presentation and `other` save to the same bytes: what
@@ -4547,7 +4565,7 @@ impl Presentation {
             package_signatures_invalidated,
         )?;
         let mut output = Cursor::new(Vec::new());
-        package.write_to(&mut output)?;
+        package.write_to_buffer(&mut output)?;
         Ok(output.into_inner())
     }
 
@@ -5091,7 +5109,7 @@ impl Presentation {
             // owner. Cached pre-change slide records cannot validate new bounds.
             let mut bytes = Cursor::new(Vec::new());
             package.write_to(&mut bytes)?;
-            let candidate = Self::from_bytes(bytes.get_ref())?;
+            let candidate = Self::from_bytes_unretained(bytes.get_ref())?;
             let (proposed, _) = autofit_inventory(&candidate, &package, None, false)?;
             for (location, change) in &plans {
                 if !matches!(change, AuthoringChange::Shape(_)) {
@@ -10311,7 +10329,7 @@ impl Presentation {
 
     #[cfg(any(feature = "default-template", feature = "render"))]
     fn add_default_notes_master_in_place(&mut self) -> Result<()> {
-        let template = Self::from_bytes(DEFAULT_TEMPLATE)?;
+        let template = Self::from_bytes_unretained(DEFAULT_TEMPLATE)?;
         let (Some(template_master_part), Some(master)) =
             (template.notes_master_part, template.notes_master)
         else {
@@ -32624,6 +32642,151 @@ impl Presentation {
 
 #[cfg(test)]
 mod write_tests {
+    fn fx307_png_payload(seed: u64) -> Vec<u8> {
+        let mut image = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut state = seed;
+        for _ in 0..4096 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            image.extend_from_slice(&state.to_le_bytes());
+        }
+        image
+    }
+
+    fn fx307_zip_members(bytes: &[u8]) -> Vec<(String, zip::CompressionMethod, Vec<u8>)> {
+        use std::io::Read as _;
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        (0..archive.len())
+            .map(|index| {
+                let mut entry = archive.by_index(index).unwrap();
+                let mut data = Vec::new();
+                entry.read_to_end(&mut data).unwrap();
+                (
+                    entry.name().unwrap().into_owned(),
+                    entry.compression(),
+                    data,
+                )
+            })
+            .collect()
+    }
+
+    fn fx307_media_method(bytes: &[u8], image: &[u8]) -> zip::CompressionMethod {
+        let members = fx307_zip_members(bytes);
+        let media = members
+            .iter()
+            .filter(|(_, _, data)| data.as_slice() == image)
+            .collect::<Vec<_>>();
+        assert_eq!(media.len(), 1, "one exact media payload");
+        assert!(media[0].0.ends_with(".png"), "{}", media[0].0);
+        media[0].1
+    }
+
+    #[cfg(feature = "default-template")]
+    #[test]
+    fn fx307_ppt_stored_media_and_repeat_to_bytes() {
+        let image = fx307_png_payload(0x0f17);
+        let mut deck = Presentation::new().unwrap();
+        deck.add_slide(6).unwrap();
+        deck.add_picture(
+            0,
+            &image,
+            "fx307.png",
+            Emu(0),
+            Emu(0),
+            Some(Emu(100)),
+            Some(Emu(100)),
+        )
+        .unwrap();
+        let first = deck.to_bytes().unwrap();
+        let reopened = Presentation::from_bytes(&first).unwrap();
+        let second = reopened.to_bytes().unwrap();
+        assert_eq!(reopened.to_bytes().unwrap(), second);
+        assert_eq!(second, first, "unchanged reopen saves the same bytes");
+        let directory =
+            std::env::temp_dir().join(format!("rpptx-fx307-ppt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        let destination = directory.join("fx307.pptx");
+        reopened.save(&destination).unwrap();
+        assert_eq!(std::fs::read(&destination).unwrap(), second);
+        std::fs::remove_dir_all(&directory).unwrap();
+        let as_show = reopened
+            .to_bytes_as(PresentationPackageClass::Slideshow)
+            .unwrap();
+        assert!(
+            reopened
+                .saves_as(&Presentation::from_bytes(&first).unwrap())
+                .unwrap()
+        );
+        eprintln!("FX307_PPT_SEMANTIC_READY bytes={}", second.len());
+        for bytes in [&first, &second, &as_show] {
+            assert_eq!(
+                fx307_media_method(bytes, &image),
+                zip::CompressionMethod::Stored
+            );
+        }
+
+        // The kept reopened package captures, its facade saves raw copy the
+        // unchanged entries, and save comparison reads capture nothing.
+        #[cfg(debug_assertions)]
+        {
+            let mut kept = None;
+            let opened = fx307_observe_package_work(|| {
+                kept = Some(Presentation::from_bytes(&second).unwrap());
+            });
+            let kept = kept.unwrap();
+            let mut saved = Vec::new();
+            let saving = fx307_observe_package_work(|| saved = kept.to_bytes().unwrap());
+            let mut converted = Vec::new();
+            let converting = fx307_observe_package_work(|| {
+                converted = kept
+                    .to_bytes_as(PresentationPackageClass::Slideshow)
+                    .unwrap();
+            });
+            // Without a parsed baseline, saves_as takes the read-back ZIP fallback.
+            let mut through_zip = kept.clone();
+            through_zip.parsed = None;
+            let mut same = None;
+            let comparing =
+                fx307_observe_package_work(|| same = Some(through_zip.saves_as(&kept).unwrap()));
+            assert_eq!(saved, second, "raw copy keeps the canonical bytes");
+            assert_eq!(converted, as_show);
+            assert_eq!(same, Some(true));
+            eprintln!(
+                "FX307_PPT_WORK opened_capture={:?} save_raw={:?} convert_raw={:?} compare_capture={:?}",
+                opened[6], saving[7], converting[7], comparing[6]
+            );
+            assert_eq!(comparing[6][0], 0, "save comparison reads capture nothing");
+            if FX307_RETAINS {
+                assert!(opened[6][1] > 0, "the kept package captures");
+                assert!(saving[7][1] > 0, "PowerPoint to_bytes raw copies");
+                assert!(converting[7][1] > 0, "PowerPoint to_bytes_as raw copies");
+            } else {
+                assert_eq!([opened[6][0], saving[7][0], converting[7][0]], [0; 3]);
+            }
+        }
+    }
+
+    /// Run `operation` under one package work observation and return its rows.
+    #[cfg(debug_assertions)]
+    fn fx307_observe_package_work(operation: impl FnOnce()) -> [[u64; 4]; 8] {
+        assert!(oxml_opc::OpcPackage::begin_package_work_observation());
+        operation();
+        let (work, _, invalid) = oxml_opc::OpcPackage::end_package_work_observation().unwrap();
+        assert!(!invalid);
+        work
+    }
+
+    /// Optional compressed-entry retention is qualified only on this target.
+    #[cfg(debug_assertions)]
+    const FX307_RETAINS: bool = cfg!(all(
+        target_arch = "aarch64",
+        target_os = "macos",
+        target_pointer_width = "64",
+        target_has_atomic = "ptr"
+    ));
+
     #[cfg(all(debug_assertions, feature = "default-template"))]
     fn fx299_metadata_subject() -> Presentation {
         let mut deck = Presentation::new().unwrap();
@@ -38684,6 +38847,103 @@ mod write_tests {
         let saved = deck.to_bytes().unwrap();
         assert!(!deck.refresh_autofit(&[]).unwrap().changed);
         assert_eq!(saved, deck.to_bytes().unwrap());
+    }
+
+    /// The default-template notes master read and the autofit staged-deck
+    /// reopen drop their presentations, so neither performs capture work.
+    #[cfg(all(debug_assertions, feature = "render"))]
+    #[test]
+    fn fx307_autofit_and_notes_template_reads_capture_nothing() {
+        let observe = |operation: &mut dyn FnMut()| {
+            assert!(OpcPackage::begin_package_work_observation());
+            operation();
+            let (work, _, invalid) = OpcPackage::end_package_work_observation().unwrap();
+            assert!(!invalid);
+            work
+        };
+        let mut source = Presentation::new().unwrap();
+        source.add_slide(6).unwrap();
+        let mut package = source.staged_package(true).unwrap();
+        let master = source.notes_master_part.clone().unwrap();
+        package.remove_part(&master);
+        package.remove_part_rels(&master);
+        package.content_types.remove_override(&master);
+        package
+            .get_or_create_part_rels(&source.presentation_part)
+            .items
+            .retain(|rel| rel.rel_type != rel_types::NOTES_MASTER);
+        // Reopen from bytes so commits take the parsed in-memory reread.
+        let stripped = Presentation::from_package(package)
+            .unwrap()
+            .to_bytes()
+            .unwrap();
+        let mut deck = Presentation::from_bytes(&stripped).unwrap();
+        assert!(
+            deck.notes_master.is_none(),
+            "the notes master comes from the template"
+        );
+        let notes = observe(&mut || {
+            deck.set_notes_text(0, "iiiiWWWW\nSecond notes\nThird notes")
+                .unwrap();
+        });
+        assert!(deck.notes_master.is_some());
+        let part = deck.slides[0].notes.as_ref().unwrap().part_name.clone();
+        let body = first_notes_body_mut(
+            &mut Arc::make_mut(&mut deck.slides[0])
+                .notes
+                .as_mut()
+                .unwrap()
+                .notes
+                .common_slide_data
+                .shape_tree
+                .children,
+        )
+        .unwrap();
+        body.body_properties.autofit = Some(TextAutofit::ShapeAutofit);
+        for index in 0..body.paragraph_count() {
+            let paragraph = body.paragraph_mut(index).unwrap();
+            for run in &mut paragraph.runs {
+                if let TextRun::Run(run) = run {
+                    run.properties
+                        .get_or_insert_with(CT_TextCharacterProperties::default)
+                        .font_size = Some(2000);
+                }
+            }
+        }
+        let mut result = None;
+        let refreshing = observe(&mut || result = Some(deck.refresh_autofit(&[]).unwrap()));
+        let result = result.unwrap();
+        let update = result
+            .updates
+            .iter()
+            .find(|u| u.location.owner_part == part && u.mode == AutofitMode::Shape)
+            .unwrap();
+        assert!(update.changed, "the Shape owner reaches the staged reopen");
+        let saved = deck.to_bytes().unwrap();
+        assert!(!deck.refresh_autofit(&[]).unwrap().changed);
+        assert_eq!(saved, deck.to_bytes().unwrap());
+        eprintln!(
+            "FX307_PPT_LOCAL_READS notes_capture={:?} refresh_capture={:?} parts={}",
+            notes[6],
+            refreshing[6],
+            deck.package.parts.len()
+        );
+        // Debug builds repeat each commit through the ZIP on a copy without
+        // a parsed baseline (`checked_commit`), and that check reopen reads
+        // and captures every ordinary part once. Nothing else may capture.
+        let check_reopen = if FX307_RETAINS {
+            deck.package.parts.len() as u64
+        } else {
+            0
+        };
+        assert_eq!(
+            notes[6][0], check_reopen,
+            "the template read captures nothing"
+        );
+        assert_eq!(
+            refreshing[6][0], check_reopen,
+            "the staged reopen captures nothing"
+        );
     }
 
     #[cfg(feature = "render")]

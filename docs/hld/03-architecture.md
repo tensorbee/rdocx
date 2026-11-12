@@ -3203,6 +3203,12 @@ OXML crate into a facade.
 
 The three direct ZIP consumers are oxml-opc, rdocx and rpptx. They use zip9.0.3 with disabled defaults and the existing Rust Deflate backend. No extra codec or dependency alias is selected. Native OPC errors expose the upstream zip9 error identity. Existing package and ODF validation owns admission after fallible decoded-name access.
 
+`OpcPackage` owns the only compressed-entry cache, a private optional field of
+proved one-entry archives used by its concrete `write_to_buffer`. It uses zip9
+`by_index_raw` and `raw_copy_file`, and it is never Source, Field or resource
+authority. Word and PowerPoint facades reach it only through their existing
+fresh-buffer save paths. No new crate, module, trait or dependency edge exists.
+
 ZIP9 also selects its upstream macOS/BSD-only nix0.31.3 dependency with fs and
 disabled defaults, plus cfg_aliases0.2.2 for that dependency build. They do not
 add a ZIP codec and remain subject to actual target, license and MSRV checks.

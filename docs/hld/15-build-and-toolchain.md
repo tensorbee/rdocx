@@ -1355,7 +1355,12 @@ under the existing exact member inventory, 64 byte compression allowance and
 
 `deny.toml` keeps the unused ZIP codec bans (`zstd`, `bzip2`, `lzma-rust2`, and
 `ppmd-rust`) across the workspace, since `zip` is in every graph through
-`oxml-opc`. AES, CBC, CFB, HMAC, SHA, and operating-system randomness
+`oxml-opc`. Compressed-entry reuse uses only the locked zip 9.0.3 raw read and
+raw copy API and adds no dependency or feature. Its retained `Arc` charge is
+computed from the pinned standard library's `repr(C, align(2))` counter layout
+and is qualified only for 64-bit aarch64 macOS. Other targets, including
+`wasm32`, decline retention and keep ordinary output.
+AES, CBC, CFB, HMAC, SHA, and operating-system randomness
 dependencies have the named
 default-off `oxml-opc/agile-encryption` consumer and do not enter ordinary,
 Python, WASM, or CLI graphs.

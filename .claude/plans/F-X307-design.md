@@ -117,11 +117,12 @@ Declare and review the intentional complete-ZIP byte/compression-method delta be
 ## Implementation checklist
 
 - [x] Root selected the finite whole contract and precise F286 composition amendment below.
-- [ ] Revalidate source pins, actual dependencies and shared file leases before claim.
-- [ ] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
-- [ ] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
-- [ ] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
-- [ ] Update exactly the HLD worklist, then obtain an actual independent microscope.
+- [x] Revalidate source pins, actual dependencies and shared file leases before claim. Claimed at f93cf5c4 after F-X299 integration, zip 9.0.3 already locked.
+- [x] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
+- [x] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
+- [x] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately. Recorded in `../reviews/F-X307-scoped-verification.md`.
+- [x] Update exactly the HLD worklist, then obtain an actual independent microscope. Pass 3 clean.
+- [x] Adopt accurate feature-local metadata, pass affected cheap checks and validate the actual scoped final-acceptance handoff against source Head `bdb38c061fc2705841195cc726fc773d86a0ddec`.
 - [ ] Integrate applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
 
 ## Contract closure
@@ -583,3 +584,37 @@ implementation microscope, complete ZIP/ZIP64/installed/CLI/schema/archive/
 typing/WASM/package and every original F286/calibration/history/RSS/numerical
 gate remain due. Inflated49 keys/seven pixels are expected unchanged. The
 separately labelled container method/ZIP delta grants no baseline waiver.
+
+## INT engineering clarifications, 2026-11-12
+
+D-F307-1. With the specified Cursor over a fixed scratch, an entry whose
+canonical recompression overflows S makes zip 9.0.3 print a finalize failure
+to stderr from ZipWriter drop. A shipping library must not print. The scratch
+for both capture and canonical recompression is therefore a private bounded
+writer over the same fixed S backing, implementing the standard Write and Seek
+traits, that records overflow instead of failing so finish always completes.
+An overflow flag declines and drops the candidate exactly as bounded
+exhaustion did. Capacity, the S formula, the decline rule and every other
+contract stay unchanged. No new public type, trait, generic or file.
+
+D-F307-2. Stored media changes complete package container bytes as this plan
+declares. A test that pins a full PPTX or DOCX container SHA, such as the
+POWERPOINT_SHA256 pin in word_and_powerpoint_chart_pixels_are_identical, is
+updated only in the labelled behavior commit, with a receipt proving the
+member set is unchanged, every inflated member is byte-identical and only
+compression methods and container sizes differ. Inflated harness keys stay
+unchanged as already declared.
+
+D-F307-3. Reads whose package is discarded (Word validation, PowerPoint
+read-back and validation, the redaction post-scan and the rpptx-py theme
+source read) must not pay the optional capture cost found by microscope pass 1
+S1. They cross crates, so the shared read body is reached through one new
+doc-hidden public method, OpcPackage::from_reader_with_limits_unretained,
+following the existing doc-hidden reread and same_package_as convention. It is
+additive, runs exactly the same mandatory reads, limits and errors as
+from_reader_with_limits and only skips capture. The ZIP reread fallback keeps
+capturing as plan line 269 requires. This addition is recorded for the release
+notes and the strict SemVer check. The debug-only doc-hidden
+end_package_work_observation now returns eight work rows instead of six,
+adding capture attempts and raw copies. It does not exist in release builds and
+is recorded here for completeness.

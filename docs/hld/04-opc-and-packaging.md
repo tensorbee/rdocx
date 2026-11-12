@@ -174,6 +174,60 @@ stored key, so `/word/a.xml` becomes `word/a.xml` and `//word/a.xml` stays
 Metadata bytes are owned. Ordinary part bytes are borrowed. A name the shared
 writer rejects fails before either path emits entries.
 
+**Entry method and compressed-entry reuse.** One private policy chooses each
+entry's method after `zip_entries` succeeds. An ordinary part is Stored only
+when its final filename extension and resolved content type are exactly one of
+png with image/png, jpg or jpeg with image/jpeg, gif with image/gif, webp with
+image/webp, tif or tiff with image/tiff, and mp4 with video/mp4, compared ASCII
+case-insensitively without trimming or parameters. Everything else, including
+metadata and relationship entries, stays Deflated. This is a deterministic
+container choice and not a media check. It changes complete ZIP bytes but no
+inflated member.
+
+A ZIP read keeps an optional private cache of one-entry archives in the
+package, sorted by exact output entry name. Capture starts only after every
+mandatory read, limit, CRC, name, XML and metadata parse has succeeded, and it
+never returns an error. An ordinary part qualifies only when its raw name is
+its exact ASCII output name and its read options, method, size and empty
+comment and extra fields match the ordinary writer. Its raw-copied one-entry
+archive must then equal the writer's own one-entry archive for the current
+bytes, built in fixed scratch sized from the compressed length, and the
+original local and central headers must equal that archive's headers byte for
+byte apart from the offset. That scratch is a private bounded writer that
+records overflow instead of failing, so every proof writer finishes and the
+library never prints a drop-time ZIP finalize failure. Any failure, overflow or
+mismatch declines only the optional row. Rows hold compressed bytes in
+`Arc<Vec<u8>>`, so a clone shares them, and no expanded payload is shadowed,
+which keeps `Arc::get_mut` on read parts unchanged. A read whose package is
+dropped without being kept or saved uses the doc-hidden
+`from_reader_with_limits_unretained`, which performs the identical mandatory
+read, limits and errors with no capture. The Word `to_bytes_as` and MHTML
+validation reads, the public Word byte and file validators, the PowerPoint
+read-back fallback and save comparison, the PowerPoint autofit staged-deck
+reopen and default-template notes master read, redaction post-scans,
+PowerPoint file validation and the Python theme source read use it. The ZIP
+fallback reread keeps capture because it constructs the new current cache.
+Retention is capped at 32 MiB of logical charge per package,
+counting the row vector, names, archive capacities and each `Arc` allocation.
+The cap declines retention and is not an input limit. Targets other than
+64-bit aarch64 macOS have no qualified `Arc` charge and retain nothing.
+
+`OpcPackage::write_to_buffer` writes the same bytes as `write_to`. An empty
+buffer at position zero is built in a fresh internal buffer and moved into place
+after the archive finishes. Before each ordinary entry starts, its retained row
+is reopened, inflated in full and compared byte for byte with the current part,
+with the CRC checked, under the current method and options. Only then is it raw
+copied. Any doubt takes ordinary emission. A nonempty or positioned buffer, and
+every generic `write_to` caller, keeps the generic writer and its error phases.
+`set_part` and `remove_part` retire the affected row. A direct public map edit
+can leave a stale row, which the next write requalifies. A fast reread drops
+the rows, while the ZIP fallback reread captures a new cache from its own read.
+`save`, the ZIP fallback reread, `write_encrypted_to`, Word `to_bytes`,
+`to_bytes_as`, the `saves_as` ZIP fallback and the unparsed reopen, and
+PowerPoint `to_bytes`, `to_bytes_as` and the read-back fallback use the buffer
+writer. Fragment, embedded and custom writer producers stay generic and emit
+the same bytes under the same method policy.
+
 Modern presentation package identity is the main presentation part's exact
 content type. `oxml-opc` names the ordinary presentation, macro-enabled
 presentation, ordinary template, macro-enabled template, ordinary slideshow,

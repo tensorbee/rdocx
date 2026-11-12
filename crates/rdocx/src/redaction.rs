@@ -1740,8 +1740,8 @@ fn scan_serialized_package(
     limits: PackageReadLimits,
     depth: usize,
 ) -> Result<()> {
-    let package =
-        OpcPackage::from_reader_with_limits(Cursor::new(bytes), limits).map_err(|error| {
+    let package = OpcPackage::from_reader_with_limits_unretained(Cursor::new(bytes), limits)
+        .map_err(|error| {
             Error::Other(format!("redaction post-scan package is invalid: {error}"))
         })?;
     scan_bytes(

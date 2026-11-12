@@ -1710,7 +1710,7 @@ fn to_mhtml_with_limits(document: &Document, limits: MhtmlLimits) -> Result<Mhtm
         diagnostics: _,
     } = from_mhtml_with_limits(&output, limits)?;
     let bytes = document.to_bytes()?;
-    Document::from_bytes(&bytes)?;
+    Document::validate_bytes(&bytes)?;
     Ok(MhtmlWriteResult {
         bytes: output,
         diagnostics,

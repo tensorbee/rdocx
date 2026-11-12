@@ -1888,8 +1888,11 @@ impl PyPresentation {
             std::fs::read(path)
                 .map_err(|error| pyo3::exceptions::PyOSError::new_err(error.to_string()))?
         };
-        let package = rpptx::OpcPackage::from_reader(std::io::Cursor::new(bytes))
-            .map_err(|error| rpptx_to_pyerr(py, error.into()))?;
+        let package = rpptx::OpcPackage::from_reader_with_limits_unretained(
+            std::io::Cursor::new(bytes),
+            rpptx::PackageReadLimits::UNBOUNDED,
+        )
+        .map_err(|error| rpptx_to_pyerr(py, error.into()))?;
         let mut candidate = self.inner.clone();
         candidate
             .apply_theme(

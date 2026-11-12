@@ -28569,6 +28569,16 @@ impl Document {
         Self::from_opened_package(package, true, None)
     }
 
+    /// The checks [`Self::from_bytes`] performs, for bytes whose document is
+    /// not kept: identical reads, admission and errors, without the package's
+    /// optional compressed-entry retention.
+    pub(crate) fn validate_bytes(bytes: &[u8]) -> Result<()> {
+        let cursor = std::io::Cursor::new(bytes);
+        let package =
+            OpcPackage::from_reader_with_limits_unretained(cursor, PackageReadLimits::UNBOUNDED)?;
+        Self::from_opened_package(package, true, None).map(drop)
+    }
+
     /// Return the exact Word package class declared for the main document part.
     pub fn package_class(&self) -> Result<WordPackageClass> {
         validated_word_package_class(&self.package).map(|(_, class)| class)
@@ -28596,9 +28606,9 @@ impl Document {
             candidate.package_signatures_invalidated,
         )?;
         let mut output = std::io::Cursor::new(Vec::new());
-        candidate.package.write_to(&mut output)?;
+        candidate.package.write_to_buffer(&mut output)?;
         let bytes = output.into_inner();
-        Self::from_bytes(&bytes)?;
+        Self::validate_bytes(&bytes)?;
         Ok(bytes)
     }
 
@@ -29370,11 +29380,11 @@ impl Document {
             _ => {
                 let mut bytes = std::io::Cursor::new(Vec::new());
                 self.saved_package(Some(&mut read_receipts))?
-                    .write_to(&mut bytes)?;
+                    .write_to_buffer(&mut bytes)?;
                 let mut other_bytes = std::io::Cursor::new(Vec::new());
                 other
                     .saved_package(Some(&mut read_receipts))?
-                    .write_to(&mut other_bytes)?;
+                    .write_to_buffer(&mut other_bytes)?;
                 note_staging_work(|work| {
                     work.zip_written += bytes.get_ref().len() + other_bytes.get_ref().len();
                 });
@@ -29560,7 +29570,7 @@ impl Document {
             candidate = candidate.reopen_prepared_staged()?;
         }
         let mut buf = std::io::Cursor::new(Vec::new());
-        candidate.package.write_to(&mut buf)?;
+        candidate.package.write_to_buffer(&mut buf)?;
         let bytes = buf.into_inner();
         note_staging_work(|work| work.zip_written += bytes.len());
         if normalized {
@@ -29956,7 +29966,7 @@ impl Document {
             )?,
             None => {
                 let mut output = std::io::Cursor::new(Vec::new());
-                self.package.write_to(&mut output)?;
+                self.package.write_to_buffer(&mut output)?;
                 note_reopen_work(|work| work.zip_writes += 1);
                 note_staging_work(|work| work.zip_written += output.get_ref().len());
                 Self::from_bytes_with_limits(output.get_ref(), limits)?
@@ -56823,6 +56833,165 @@ fn annotate_undrawable_images(
 
 #[cfg(test)]
 mod tests {
+    fn fx307_png_payload(seed: u64) -> Vec<u8> {
+        let mut image = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut state = seed;
+        for _ in 0..4096 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            image.extend_from_slice(&state.to_le_bytes());
+        }
+        image
+    }
+
+    fn fx307_zip_members(bytes: &[u8]) -> Vec<(String, zip::CompressionMethod, Vec<u8>)> {
+        use std::io::Read as _;
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        (0..archive.len())
+            .map(|index| {
+                let mut entry = archive.by_index(index).unwrap();
+                let mut data = Vec::new();
+                entry.read_to_end(&mut data).unwrap();
+                (
+                    entry.name().unwrap().into_owned(),
+                    entry.compression(),
+                    data,
+                )
+            })
+            .collect()
+    }
+
+    fn fx307_media_method(bytes: &[u8], image: &[u8]) -> zip::CompressionMethod {
+        let members = fx307_zip_members(bytes);
+        let media = members
+            .iter()
+            .filter(|(_, _, data)| data.as_slice() == image)
+            .collect::<Vec<_>>();
+        assert_eq!(media.len(), 1, "one exact media payload");
+        assert!(media[0].0.ends_with(".png"), "{}", media[0].0);
+        media[0].1
+    }
+
+    #[test]
+    fn fx307_word_stored_media_and_repeat_to_bytes() {
+        let image = fx307_png_payload(0x5eed);
+        let mut document = Document::new();
+        document.add_picture(
+            &image,
+            "fx307.png",
+            crate::Length::inches(1.0),
+            crate::Length::inches(1.0),
+        );
+        let first = document.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&first).unwrap();
+        let second = reopened.to_bytes().unwrap();
+        let third = reopened.to_bytes().unwrap();
+        assert_eq!(third, second, "repeat to_bytes is deterministic");
+        let inflated = |bytes: &[u8]| {
+            fx307_zip_members(bytes)
+                .into_iter()
+                .map(|(name, _, data)| (name, data))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(inflated(&second), inflated(&first));
+        let directory =
+            std::env::temp_dir().join(format!("rdocx-fx307-word-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        let destination = directory.join("fx307.docx");
+        reopened.save(&destination).unwrap();
+        assert_eq!(std::fs::read(&destination).unwrap(), second);
+        std::fs::remove_dir_all(&directory).unwrap();
+        let as_document = reopened.to_bytes_as(WordPackageClass::Document).unwrap();
+        assert_eq!(inflated(&as_document), inflated(&second));
+        eprintln!("FX307_WORD_SEMANTIC_READY bytes={}", second.len());
+        for bytes in [&first, &second, &as_document] {
+            assert_eq!(
+                fx307_media_method(bytes, &image),
+                zip::CompressionMethod::Stored
+            );
+        }
+
+        // The kept reopened package captures, its facade saves raw copy the
+        // unchanged entries, and the discarded validation read captures nothing.
+        #[cfg(debug_assertions)]
+        {
+            let mut kept = None;
+            let opened =
+                fx307_observe_package_work(|| kept = Some(Document::from_bytes(&second).unwrap()));
+            let mut kept = kept.unwrap();
+            let mut saved = Vec::new();
+            let saving = fx307_observe_package_work(|| saved = kept.to_bytes().unwrap());
+            let mut converted = Vec::new();
+            let converting = fx307_observe_package_work(|| {
+                converted = kept.to_bytes_as(WordPackageClass::Document).unwrap();
+            });
+            assert_eq!(saved, second, "raw copy keeps the canonical bytes");
+            assert_eq!(converted, as_document);
+            eprintln!(
+                "FX307_WORD_WORK opened_capture={:?} save_raw={:?} convert_capture={:?} convert_raw={:?}",
+                opened[6], saving[7], converting[6], converting[7]
+            );
+            assert_eq!(converting[6][0], 0, "the validation read captures nothing");
+            let directory =
+                std::env::temp_dir().join(format!("rdocx-fx307-validate-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&directory);
+            std::fs::create_dir_all(&directory).unwrap();
+            let path = directory.join("validate.docx");
+            std::fs::write(&path, &second).unwrap();
+            let mut from_bytes = None;
+            let validating_bytes = fx307_observe_package_work(|| {
+                from_bytes = Some(crate::validate_document_bytes(&second).unwrap());
+            });
+            let mut from_file = None;
+            let validating_file = fx307_observe_package_work(|| {
+                from_file = Some(crate::validate_document_file(&path).unwrap());
+            });
+            let missing = crate::validate_document_file(directory.join("missing.docx"))
+                .unwrap_err()
+                .to_string();
+            std::fs::remove_dir_all(&directory).unwrap();
+            assert_eq!(from_bytes, from_file, "byte and file validation agree");
+            assert!(missing.contains("No such file"), "{missing}");
+            eprintln!(
+                "FX307_WORD_VALIDATE bytes_capture={:?} file_capture={:?}",
+                validating_bytes[6], validating_file[6]
+            );
+            assert_eq!(
+                validating_bytes[6][0], 0,
+                "byte validation captures nothing"
+            );
+            assert_eq!(validating_file[6][0], 0, "file validation captures nothing");
+            if FX307_RETAINS {
+                assert!(opened[6][1] > 0, "the kept package captures");
+                assert!(saving[7][1] > 0, "Word to_bytes raw copies");
+                assert!(converting[7][1] > 0, "Word to_bytes_as raw copies");
+            } else {
+                assert_eq!([opened[6][0], saving[7][0], converting[7][0]], [0; 3]);
+            }
+        }
+    }
+
+    /// Run `operation` under one package work observation and return its rows.
+    #[cfg(debug_assertions)]
+    fn fx307_observe_package_work(operation: impl FnOnce()) -> [[u64; 4]; 8] {
+        assert!(oxml_opc::OpcPackage::begin_package_work_observation());
+        operation();
+        let (work, _, invalid) = oxml_opc::OpcPackage::end_package_work_observation().unwrap();
+        assert!(!invalid);
+        work
+    }
+
+    /// Optional compressed-entry retention is qualified only on this target.
+    #[cfg(debug_assertions)]
+    const FX307_RETAINS: bool = cfg!(all(
+        target_arch = "aarch64",
+        target_os = "macos",
+        target_pointer_width = "64",
+        target_has_atomic = "ptr"
+    ));
+
     fn issue290_single_body_document(kern: Option<f64>, superscript: bool, mode: &str) -> Document {
         let mut document =
             Document::new_with_profile(WordCreationProfile::Minimal(WordPackageClass::Document));
@@ -80713,7 +80882,7 @@ mod tests {
         const WORD_SHA256: &str =
             "5046f7a0f2305518ec8a0c439b2df482790f29c05e41f6f5ef1d49dbb5473348";
         const POWERPOINT_SHA256: &str =
-            "79354125ec3c356ad4f5ff1fa3bb773b5938c57a92c249dc13770ab902c62ec6";
+            "1b90d3c1fc540985f3aa64014bbdfc080f57f96ed32c6b3527af217d9f4d941f";
 
         let data = f158_chart_data(2);
         let evidence_dir = std::env::temp_dir();
@@ -98194,12 +98363,23 @@ fn validate_document_read(
 /// Validate serialized document bytes without changing a live document.
 /// Non-package input and unexplained document-open failures remain errors.
 pub fn validate_document_bytes(bytes: &[u8]) -> Result<ValidationReport> {
-    validate_document_read(OpcPackage::from_reader(std::io::Cursor::new(bytes)))
+    // The package is dropped after validation, so it retains nothing.
+    validate_document_read(OpcPackage::from_reader_with_limits_unretained(
+        std::io::Cursor::new(bytes),
+        PackageReadLimits::UNBOUNDED,
+    ))
 }
 
 /// Validate a document package at a path with the same findings as byte validation.
 pub fn validate_document_file(path: impl AsRef<Path>) -> Result<ValidationReport> {
-    validate_document_read(OpcPackage::open(path))
+    // The same open as `OpcPackage::open`, without retention for a dropped package.
+    validate_document_read(
+        std::fs::File::open(path)
+            .map_err(oxml_opc::OpcError::from)
+            .and_then(|file| {
+                OpcPackage::from_reader_with_limits_unretained(file, PackageReadLimits::UNBOUNDED)
+            }),
+    )
 }
 
 fn document_validation_report(errors: Vec<String>, warnings: Vec<String>) -> ValidationReport {
