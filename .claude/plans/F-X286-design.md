@@ -652,3 +652,689 @@ reported0defects and0smells. This is a reviewed engineering correction under
 Q-S961-05. Source-file and compiler leases, genuine public predecessor proof,
 implementation and all remaining qualification are pending. No current worker
 source, comparator, failure receipt or completion state changes with adoption.
+
+## F-X286 amendment 1, BindingPieces context and fact guards and two comparator reclassifications
+
+Revision 4 (SHA256 `9de6abd1`), adopted by the claude INT on 2026-11-12 after contract review pass 4 found 0 defects, 0 smells and 0 nitpicks. The four passes are retained as `.claude/reviews/F-X286-amendment-contract-pass-1.md` to `-pass-4.md`. Adoption supplies no implementation, execution or qualification. G1 and G2 are implemented in the overlay rebuild after F-X298. Revision 1
+(`PLAN_AMENDMENT.v1.md`, SHA256 `deb89978`) received contract review pass 1
+(`reviews/F-X286-amendment-contract-pass-1.md`) with 5 defects, 4 smells and
+6 nitpicks. Revision 2 (`PLAN_AMENDMENT.v2.md`, SHA256 `fb894f2e`) received
+pass 2 (`reviews/F-X286-amendment-contract-pass-2.md`), which closed 14 of
+those 15, left D3 partly open, and raised D6 to D8, S5 to S7 and N7 to N9.
+Revision 3 (`PLAN_AMENDMENT.v3.md`, SHA256 `8b9f0658`) received pass 3
+(`reviews/F-X286-amendment-contract-pass-3.md`), which closed every pass 2
+finding and raised D9, S8 and S9. Sections 11 to 13 answer every finding by ID. No plan, tracker or source was
+edited to produce this revision, and no build ran.
+
+Base plan: `.claude/plans/F-X286-design.md`, 654 lines, SHA256
+`f40836f2b08ecc433325a20698e7c666ed5c1c694ffb2fe670f84b65a9e7a398`. The
+canonical copy and the claude worker copy are byte equal. Every product line
+cited below was read at HEAD 90905bb6, whose `crates/` tree is identical to
+0d3b0698. The base plan's own line numbers (for example WordPieces at 5550)
+refer to an earlier pinned source. This amendment cites current lines and does
+not renumber the base plan.
+
+Line citations for the private overlay are **diagnostic export lines** in
+`/private/tmp/s961-f286-remaining-investigation-1/EXPORT_FULL.diff` (SHA256
+prefix `5468fd3cfe7758b4`). That export is the held `PRIVATE.patch`
+(`3acda926`) plus throwaway probe instrumentation. The held patch has its own
+numbering, and probe additions such as the `probe_s961_*` events are not part
+of it. The counters `FX297_CELL_PROPERTY_CALLBACKS` and
+`FX297_CELL_LOCAL_RESULTS` are canonical source (`crates/rdocx-py/src/document.rs`
+11, 12, 16 and 27, called at `table.rs` 2738 to 2833 and 2103), not overlay
+additions.
+
+Evidence inputs. Investigation
+`/private/tmp/s961-f286-remaining-investigation-1` (REPORT.md, SUMMARY.json,
+RUNS.json, evidence runs 15 to 20 on binary 2 `37bdd2ce`) and probe findings
+`/private/tmp/s961-f286-probes-1/FINDINGS.txt`. Both are diagnostic debug
+lib-test runs over a throwaway export. Neither is acceptance evidence.
+
+### Binding user decisions, 2026-11-12
+
+- **Q-S961-INT-03.** Internal binding recomputation that executes no user
+  code counts as disclosed work, not as the callback comparator. This covers
+  the closure of a direct candidate dropped on a local decline and then
+  replayed on the checked path. Callbacks that run user code still compare
+  exactly.
+- **Q-S961-INT-04.** A286-2 parts equivalence compares the save-equivalent
+  package, meaning what the save would write, the same view public
+  `part_names` and `part_xml` read. The private in-memory main part,
+  superseded by the live model, is non-semantic. All other mandatory state
+  comparisons are unchanged.
+- **Q-S961-INT-05.** Add one small mandatory published-context field so the
+  BindingPieces adapter can reproduce Normal's context guard (G2). Add the
+  G1 fact-alignment guard using existing mandatory authority. Both go
+  through this independently reviewed amendment.
+
+This amendment applies them and does not widen them. Section 4 narrows INT-04
+to the histories where the source shows the superseded main part is in fact
+non-semantic.
+
+### 1. Superseded plan text, and only for these rules
+
+| Plan line | Current text, abridged | Superseded only for |
+|---|---|---|
+| 70, A286-2 | "Complete ZIP/parts/live/reopened/state/error/resource equivalence ... source/private/callback/refusal" | "parts" reads as section 4, and only inside its coverage conditions. "callback" excludes the closed internal class of section 5. Every other A286-2 term stands |
+| 221 | `memory_mandatory_mismatches` performs the 31-field and named Native checks, "allocates only a vector of static mismatch names ... Complete ZIP/member comparison ... not this field helper's scope" | Its raw `package.parts` check is split as in section 4. The helper now also stages one save-equivalent package per side and enumerates its ZIP entries, so it allocates beyond static names. It still runs only in semantic companions, never in deciding RSS. Under `cfg(debug_assertions)` the staging runs inside the existing `without_staging_work` (Native 9262 to 9265), so staging counters are not perturbed. In release builds `note_staging_work` counts nothing (9088 to 9095). The 31/30 identifier comparison is untouched |
+| 259 | "It must reproduce all ordinary physical table/namespace/source guards" | Made concrete. The context guard is G2 and the block-alignment guard is G1 (sections 2 and 3). Not weakened |
+| 265 | "Repair the private adapter's admission using existing mandatory authority, or mark BindingPieces/PythonAll unqualified" | The context guard alone uses the new mandatory field of section 2, as INT-05 authorizes. G1 uses existing mandatory authority. Under this line's authority the publisher branch becomes a compared observation for three scenarios (section 6, a tightening). The "or mark unqualified" outcome stays for every residual difference |
+| 315, LocalCell row | "The established checked editor retains same callbacks, source/error/resource verdict and scope policy" | "same callbacks" excludes the INT-03 class of section 5. Source, error, resource and scope stay exact |
+| 366 | "Other mandatory comparisons include current package/model/source bytes ... binding RevisionCounter and owner/index/scope/retirement state" | "current package bytes" reads as section 4. The binding list gains exactly one item, `published_context` |
+| 370 | "rather than changing a Source allowance, callback, scope or error policy" | "callback" only for the INT-03 class of section 5 |
+| 382 | "Binding BodyItemContext can mechanically move once, but the earlier complete block alignment/availability witness remains unresolved" | The context half is resolved by section 2 under INT-05. The alignment half is resolved by G1 for real fact changes and by sections 4 and 5 for cache-only declines. The LocalCellSource sentence is unchanged |
+| 384, 394 | "changes no ... comparator" and "no comparator or source/error/ownership rule is relaxed" | Only the two reclassifications of sections 4 and 5, each a user decision. No other comparator, source, error or ownership rule changes |
+| 526 to 527, F307 | "Compare COMPLETE ZIP bytes and literal mandatory state, values, errors, callbacks and held results" | "literal mandatory state" reads as section 4 for the main part only. "callbacks" excludes the INT-03 class. Complete ZIP bytes stay exact |
+| 623 to 626, Related amendment | "Normal activation/omission/raw/model/31-field 30-mandatory/Field/source/error/callback/held ... comparisons remain required before whole LocalCell qualification" | "raw" reads as section 4 and "callback" as section 5, for the Body and Cell routes named there. Every other term stays |
+
+Not superseded, checked: line 604 ("one callback, same actual paragraph
+result") concerns the Related route, which never reaches the three INT-03
+sites (`paragraph.rs` 976 excludes Related). Line 611 ("literal complete
+bytes/mandatory state") concerns the Related checked operation, where both
+sides publish through the checked path, so no superseded main part arises.
+
+Nothing else in the plan is superseded. The 25 Native endpoints, the separate
+BindingPieces endpoint, the 31-field and 30-mandatory identifier comparison,
+the shipping boundary at line 149, the source owner list at line 145, every
+F301, F306, F307, F300/F308 and Related-dispatch composition amendment, every
+retained failure receipt, the held NativeAll and PythonAll states,
+calibration, N/4N history, lifetime and three-pair RSS protocols remain as
+written.
+
+**F-X298 plan line 32.** It says "Moving an optional custody
+certificate/model alignment root to mandatory storage is not omission" and
+requires the final overlay to "preserve the exact Normal/Omit31-state,
+output, callback, scope and first-error contract". For the F-X286 private
+overlay the user decisions govern both clauses. INT-05 authorizes moving the
+context half of the optional `WordPieces.context` into mandatory storage, and
+section 2 records that move openly. `published_context` holds a
+`BodyItemContext` value from real mandatory producers (`install_inner` and
+`ensure_word_authority` on the live document). It holds no model, block,
+byte-custody proof or alignment root, so the block alignment witness stays
+omitted. INT-03 narrows "callback" as section 5 states. Output, scope,
+first-error and the 31-state contract stay exact. Proposed matching note for
+the F-X298 plan, to be adopted only through F-X298's own process: "For the
+F-X286 private overlay, Q-S961-INT-03 and Q-S961-INT-05 and F-X286 amendment 1
+govern the callback and context clauses of this paragraph."
+
+### 2. G2, the mandatory published context
+
+**Why a field is needed.** Normal's local cell publisher declines at
+`crates/rdocx-py/src/document.rs:11791` when
+`pieces.context.as_ref() != Some(&self.inner.body_item_context())`. The
+context lives only in the optional `WordPieces.context` (5616). Mandatory
+owner keys carry the story part name and never the namespace context
+(`PropertyOwnerKey`, 8023 to 8060), so no existing mandatory state can
+reproduce the guard. Investigation row item4_shading_changed-context: Normal
+`decline:context`, BindingPieces `local_publish:commit`.
+
+**Field.** `published_context: Option<rdocx::BodyItemContext>` on the
+existing `PyDocument` (8480), placed after `snapshot_scope`. Meaning: the body
+item context of the live document as of the last whole-candidate publication
+or authority install that published the mandatory owner inventory. `None`
+exactly while Word authority is dormant (`snapshot_scope` is `None`). No
+product code sets `snapshot_scope` back to `None`.
+
+**Shipping boundary.** The field and its writes exist only in the private
+overlay of line 149. Private Normal and every omission compile the same
+patched source, so the field is present, written and compared identically in
+Normal, BindingPieces, NativeAll and PythonAll. Ordinary shipping source
+gains nothing. Its fixed cost (a part name, the root attributes vector, four
+namespace declaration or binding vectors and one bool per document, per
+`body_item_context` at Native 38031 to 38043) is mandatory in every private
+mode, is never credited as an omission saving, and is part of the existing
+A286-4 ordinary versus private Normal calibration.
+
+**Set points.** Exactly the points where Normal re-derives
+`WordPieces.context` from a whole document.
+
+| Point | Source | Write |
+|---|---|---|
+| Construction, open, reopen and every private clone or reopen bridge | Sole constructor `from_document` 12509 to 12535, reached by 10441, 13322, 13327, 13334 and by `_memory_clone`, `_memory_reopen_copy`, `_memory_saved_reopen` | `None`. A new PyDocument is dormant. Nothing is copied from a source PyDocument |
+| Authority install | `ensure_word_authority` 12537, beside `self.pieces = Some(pieces)` at 12581, after the last recoverably fallible step at 12565 to 12568 | `Some(self.inner.body_item_context())` |
+| Whole-candidate install | `install_inner` 11647 to 11655. 88 product callers across `document.rs`, `paragraph.rs`, `run.rs` and `table.rs` | Before `self.inner = candidate`, write `self.snapshot_scope.is_some().then(\|\| candidate.body_item_context())`, mirroring the `pieces` branch at 11648 to 11653. `body_item_context` is infallible |
+| Commit | `commit_word_revision` 11636 to 11645 | No write. All 84 product commits are followed by `install_inner` on the next line, with no local-edit read between them |
+
+**Deliberately unchanged**, mirroring where Normal leaves `WordPieces.context`
+unchanged, so both modes compare the same stale witness with the same live
+context:
+
+- in-place splice publishers, body splice 7269 and direct paragraph removal
+  11053, through `WordPieces::splice`, whose contract at 5805 to 5809 says
+  "Context is unchanged",
+- the local cell commit, `commit_direct_body_table` at 12224 (Native 41721 to
+  41733 changes only the table, layout and unsavable memo),
+- Python `save` and `to_bytes`, reaching Native `to_bytes` 29567, which may
+  replace the live document in place at 29576 to 29578 with normalized scopes
+  (written at 31787 to 31790),
+- any other in-place Native mutation of `self.inner`.
+
+A changed context component (part name, `extra_namespaces`, `root_attributes`,
+root and body namespace declarations, body bindings,
+`plain_local_edit_blocked`) is then detected at the next local edit in both
+modes.
+
+**Read points.** Exactly three.
+
+1. The G2 guard, first statement of the omission branch of
+   `apply_local_cell_edit_retaining` (current Normal guard 11788 to 11795),
+   reached whenever binding pieces are omitted (BindingPieces and PythonAll):
+   `if self.published_context.as_ref() != Some(&self.inner.body_item_context()) { return Ok(false) }`.
+2. In Normal only, under `cfg(any(test, debug_assertions))` at the same point,
+   the assertion "Normal's context guard passes implies
+   `published_context == Some(current)`". Normal's decision still reads
+   `pieces.context`.
+3. The comparators below.
+
+No publication, inventory, `assemble`, `prepare_word_revision` or Native path
+reads the field.
+
+**Block-count guard mapping (N5).** Normal also declines when
+`pieces.blocks.len() != body_children().len()` (11792). The omission branch
+has no blocks and resolves `body_children().get(body_slot)` by checked get.
+The mandatory owners and indexes are maintained by the same publishers that
+splice Normal's blocks, so a count mismatch in Normal arises only from the
+cache resets listed under "Known asymmetry". It is a cache-only decline.
+
+**Lifetime.** Owned by the PyDocument. Replaced, with the old value dropped,
+at each authority install and whole-candidate install. Dropped with the
+PyDocument. Never carried into a clone, reopen, PreparedWordRevision or Native
+document.
+
+**Equality and comparator.** `BodyItemContext` derives `Debug, Clone,
+PartialEq, Eq` unconditionally (Native 1880), so release overlay builds use
+plain `==`. G2 uses exact equality, matching 11791, not
+`read_facts_compatible` (1898). The field is binding state. The Native
+`DocumentIdentifiers` inventory stays at 31 fields and 30 mandatory. The
+binding mandatory list of plan line 366 grows by exactly one item. Two
+comparators carry it. `PyDocument::_memory_mandatory_mismatches` (diagnostic
+export 555 to 561) pushes `"binding.published_context"` on inequality before
+appending the Native list. `memory_binding_state` (diagnostic export 580),
+which feeds `paired_boundaries`, emits the field's `Debug` form, so the
+controller assertion `actual['paired_boundaries'] == normal_binding['paired_boundaries']`
+(`owned_controller.py:222`, SHA256 `3ce19089`) compares it across policies.
+
+**Known asymmetry, not hidden.** Normal can hold a `WordPieces.context` that
+differs from `published_context` only through optional cache state:
+
+- a form, modern form or signing publication resets pieces to default
+  (`prepare_word_revision` 11327 to 11339, then 11643),
+- an install with no pending pieces resets them to default (11649). The four
+  product installs without a commit are document.rs 10765, 12314 and 13009,
+  and table.rs 788,
+- `assemble` bails out and keeps its old pieces when `story_part_sources`
+  fails or names collide (5647, 5656),
+- a splice length mismatch clears blocks (5819 to 5822).
+
+In each case Normal declines and G2 may pass. These are cache-only declines
+(section 7). One reverse case is possible in principle, where G2 declines and
+Normal passes. It needs an `assemble` success, then a later bail-out that
+keeps that old context, then an in-place mutation that restores it. A document
+that bails out at authority install keeps context `None` through
+`validate_word_facts` (8463) and every later `self.clone()`, so Normal always
+declines there. Read point 2 fails loudly if any history reaches the reverse
+case.
+
+### 3. G1, fact alignment against the published owners
+
+**What it replaces.** Normal declines at `aligned_block` (11799), which
+compares the cached block model with the live block. The cached model is the
+omitted payload. G1 reproduces the fact-changing part of that decline from
+mandatory authority. Investigation row item4_shading_direct-fact-change shows
+the RED (Normal `decline:aligned_block`, BindingPieces `local_publish:commit`),
+and the prototype under flag 4 shows `decline:omission_fact_alignment`.
+
+**Inputs, all mandatory or freshly computed.**
+
+- `before`, the fresh `word_block_owners(&self.inner, current_block)` result
+  already required by plan line 259, bound as a call-local
+  `Option<WordBlockOwners>`.
+- `self.owners` and the indexed table subtree walk over
+  `self.indexes.{cells,paragraphs,runs,tables}_by_parent` from `table_index`,
+  the same walk as 11940 to 11974, giving call-local old addresses with
+  subtree-local parents.
+- The existing `place` and `placed_story` with `(item_base, stories)`, as
+  applied to `after` at 11920 to 11938.
+- The existing key `(property_owner_key(addresses, index), paragraph
+  projection ordinal)` as at 11976 to 11986. `PropertyOwnerKey` derives
+  `PartialEq, Eq, Hash` unconditionally (8023).
+
+**Rule.** Place a clone of `before.facts` like `after`, build `published =
+word_piece_owner_addresses(placed, 0)` (5228), then decline with `Ok(false)`
+unless all hold: equal lengths, every published entry pairs with a distinct
+old entry of the same key using the same bucket and cursor matching as the
+publisher's own join at 11987 onward, every old entry is consumed, and
+`read_facts` are equal for every pair.
+
+**Non-debug equality.** `WordReadFacts` (4468 to 4470) derives `PartialEq, Eq`
+only under `cfg(any(test, debug_assertions))`. In the private overlay, move
+`PartialEq, Eq` into the unconditional derive and keep `Debug` under the cfg.
+`WordReadFacts` is a private rdocx-py enum, derives do not change layout, and
+Normal and omissions share the overlay, so no mode-only layout change and no
+shipping change arise. `WordOwnerAddress` keeps its debug-only derive.
+
+**Placement.** After the text-box and link guard (11885 to 11887) and before
+`pending_block` is set (11889) and before the fallible
+`word_block_owners(after)` (11895, which propagates with `?`). Every guard
+between Normal's 11799 and 11887 is a side-effect-free `Ok(false)`, so a G1
+decline returns the untouched `pending_candidate` and the same first error as
+Normal's `aligned_block` decline. The prototype ran after the key at 11986.
+That proved decline reproduction only. A286-8 leg (b) discriminates the two
+placements.
+
+**Scope.** G1 runs whenever binding pieces are omitted (BindingPieces and
+PythonAll, the held predicate `memory_omits(MemoryPolicy::BindingPieces)`).
+G1's own subtree walk calls `note_visited_owner_record` (114 to 119). Under
+omission that is real disclosed work. In Normal, under `cfg(debug_assertions)`
+and only after all Normal guards pass, G1 is evaluated as an assertion that it
+passes, inside the existing `guarded` helper (86 to 96), so its walk does not
+count as Normal work. Normal's assertion uses the cached `piece.owners` as
+`before`, which equals the fresh value once the context guard and
+`aligned_block` pass, so Normal performs no extra `body_item_owners` read. Its
+vectors and maps are call-local. G1 creates no retained state, no model clone
+and no piece.
+
+**What G1 does not reproduce.** A direct change that leaves read facts equal,
+such as a direct property change (item4 property-only-direct) or a public
+in-place alignment edit (item4 public-alignment, item1
+success_after_public_alignment), still makes Normal decline at
+`aligned_block` while G1 passes. Those are cache-only declines (section 7).
+
+### 4. INT-04, the save-equivalent main part comparison
+
+**Code changed.** Overlay Native `Document::memory_mandatory_mismatches`
+(diagnostic export 3298 onward). Only its raw `package.parts` check (3524 to
+3526) changes.
+
+**Main part key (D5).** On each side, let `S = package.get_part_shared(&doc_part_name)`.
+`get_part_shared` resolves through `deterministic_part_key` (`oxml-opc`
+package.rs 1181 to 1184 and 2055 to 2068), which selects the lexicographic
+minimum among keys with the same part identity. That function is
+module-private in `oxml-opc` package.rs, so the overlay recovers the selected key the way
+`LocalCellSource::classified` already does (Native 8131 to 8135): the keys of
+`package.parts` whose stored `Arc` is pointer-equal to `S`. The selected key
+`K` is defined only when exactly one key matches. If no key or more than one
+key matches (two keys sharing one allocation), `K` is undefined on that side.
+
+**Checks.**
+
+1. `"package.main_part_key"`. Both sides define `K` and the two `K` strings
+   are equal. Otherwise this is a mismatch, and no key is excluded on that
+   pair.
+2. `"package.parts.other"`. Raw `package.parts` compared exactly for every key
+   except `K`, including key-set equality. Case-equivalent duplicates of the
+   main part, other spellings and every non-main part are compared raw. The
+   exclusion is never wider than the one key `K`.
+3. `"package.save_equivalent"`. The existing private `staged_output_package`
+   (Native 44940 to 44949), the same view as public `part_names` (44958) and
+   `part_xml` (44978), on both sides. Both `Ok`: `zip_entries()` equal in
+   name, order and bytes. Both `Err`: error strings equal. Mixed: mismatch.
+4. `"package.parts.main"`. When `K` is defined and C2 or C3 below does not
+   hold, the raw bytes at `K` are compared exactly, as before this amendment.
+   Check 4 does not run when `K` is undefined. In that case check 1 reports
+   the mismatch, no key is excluded, and check 2 compares every key raw,
+   including the main part and any key sharing its allocation, under
+   `"package.parts.other"`.
+
+The existing `F286_MANDATORY_IDS` stderr line (diagnostic export 3628) gains
+`"raw_main_part_equal"`, `"main_part_key"` and `"int04_applied"`, so the split
+stays visible in every receipt.
+
+**Coverage conditions.** INT-04 excludes the raw bytes at `K` only when all
+three hold. Each is checked by the comparator on the pair it compares.
+
+- **C1, single key.** Check 1 holds.
+- **C2, owner-free on both sides.** Each side's raw main part classifies as
+  owner-free under the existing `plain_local_edit_facts` (Native 4632 onward),
+  the same test that makes `LocalCellSource` eligible (8126 to 8129): no root
+  or body serializer shadow, no unsafe serializer prefix and an empty nested
+  modeled owner scan. The comparator tests both sides. A main part
+  superseded by a direct commit is owner-free, because the commit requires an
+  applicable `LocalCellSource` (41722 to 41726). A main part can also be
+  superseded by a binding install of an unflushed clone in every mode (table
+  style at `table.rs` 788, cell Paragraph.text at `paragraph.rs` 981 to 990,
+  property adopt at `table.rs` 2120 to 2148), and those opened bytes need not
+  be owner-free. On a checked side that was reopened (28726, 29060 to 29065)
+  or had its main story source installed (17640 to 17650), owner-freedom is
+  already backed by the compared mandatory field `plain_local_edit_blocked`,
+  which is set from the same `plain_local_edit_facts` predicate while the
+  direct side keeps `false`. That backing does not hold after a flush-only
+  path, where 31790 sets the field from a different predicate, so C2 is
+  tested directly in every case.
+- **C3, no self-target.** No internal relationship other than the
+  package-level officeDocument relationship resolves to `K`. Test by
+  resolving every internal relationship in `package_rels` and `part_rels`
+  with the existing `OpcPackage::resolve_rel_target` (`oxml-opc` package.rs
+  1302) and comparing the `get_part_shared` pointer of each target with `S`.
+
+Outside these conditions any raw difference stays a failure. Check 4
+compares the main part when C2 or C3 fails, and check 2 compares every key,
+the main part included, when C1 fails.
+
+**Reader classification (D1).** Done from source for this revision. Notation:
+A is a document after a Normal direct commit (raw main part is the opened
+bytes R_open, opening and block records describe R_open). B is the same model
+published through the checked path (raw main part R_flush is the writer output
+of the model, records describe R_flush). Classes: (a) reached only after a
+flush, staging or reopen in the same operation, so both read writer output.
+(b) gated by a model proof that fails on A, so A runs the authoritative path
+and B may take a shortcut. (c) can expose a difference. (d) never reads the
+main part in a well-formed package. Three read-only source passes produced the
+rows, and I spot-checked `LocalCellSource`, `kept_main_part`, the main flush,
+the opaque-id scan and the bibliography readers myself.
+
+Two source facts drive the result. First, A's R_open has no nested modeled
+namespace owners and no serializer shadow, because a direct commit needs an
+applicable `LocalCellSource`, which needs `owner_free` (8128, from
+`plain_local_edit_facts`). For an empty owner list,
+`replay_nested_namespace_declarations_in` returns `namespace_replay_copy` of
+its input (4811 to 4813). Second, `kept_main_part` (31805 to 31811) passes on
+both A and B, because it only checks that the raw part still holds the
+opening bytes. The proofs that fail on A sit one level down:
+`opened_main_still_serializes` (27172), the flush's `parsed == model` (31600)
+and `writer_bytes_match` in `serialized_main_part_in` (30137).
+
+| Reader family | Sites (Native document.rs unless named) | Class | Effect of a superseded R_open |
+|---|---|---|---|
+| Opening and reopen | `from_package_reusing` 28696 to 28985, `scan_reusing` 6014, `new_with_profile` 26330 and 26352, `from_fragment_read` 11036 and 11076, `from_part_source` 1553 | (a) or never on A | Run only on a fresh package or after staging. Reuse needs byte equality (6022 to 6032, 28701 to 28707, contract at 29052 to 29054) |
+| Kept opening and model proofs | `kept_main_part` 31805, `main_part_xml` 8541, `main_document` 8547, `opened_main_still_serializes` 27163, `unchanged_main_part` 27183, `serialized_main_part_in` 30136, `source_blocks` 30297 to 30308 | (b) | A always runs the authoritative writer. B may reuse a requalified proof (comment 30140 to 30141, debug check at 17615 to 17628). Work and provenance differ, output equal by an explicit requalification |
+| Opened plain paragraph facts | `opened_plain_body_paragraph_facts` 37169 to 37236 (via `kept_main_part` at 37180), called by the binding's `WordPieces::assemble` (rdocx-py 5662) | (b) | `kept_main_part` passes on A, then the edited table slot fails "every opening item must match", so Normal's binding takes the full inventory where a reopened checked side may take the opened batch. Branch and work differ, results are advisory by the doc comment at 37165 to 37166. Nothing is hidden |
+| Drawing and relationship canonicalization | `canonicalize_all_drawing_ids` 27340, 27350, 27750, 27865, `canonicalize_beside_unchanged_main_part` 27312, `canonicalize_related_story_relationships` and `canonicalize_image_parts` 28128 to 28399 | (b) or (d) | A takes the full path, B may take the shortcut, with `assert_same_canonicalization` (defined 9286, used at 27150 to 27158) in debug. Related-part sites never read the main part |
+| Opaque relationship ids | `opaque_relationship_ids_from_serialized_story` 26863 to 26945 | (b), owners equal under C2 | A uses its canonical source with R_open owners `[]`. B reads R_flush. Both inventory the writer bytes of the model. Equal by construction, not asserted |
+| Main flush | `flush_document_to_package_in` 31573, 31574, 31724, 31782 | (b), equal under C2 | A serializes the model and replays `[]`. B keeps R_flush through the unchanged branch. Saved bytes equal by construction, not asserted, and compared exactly by check 3 and by saved bytes |
+| Direct cell eligibility | `LocalCellSource::classified` 8121 to 8135, `applies` 8149 to 8153, gates 41691 to 41697 and 41722 to 41726 | **(c) unless C2** | A stays eligible (same Arc). B is eligible only if R_flush classifies owner-free at 29060 or 31791. If not, B's next direct edit returns `Ok(None)` before its closure runs. Converges at A's next flush |
+| Unsavable diagnosis | `compute_unsavable_body_edit` 41527, `proved_unsavable_body_edit` 41563 | **(c) unless C2** | A computes from R_open (owners `[]`, so `None`). B computes from R_flush. Public `unsavable_body_edit` and the checked body-edit refusal text can differ |
+| Plain paragraph removal | `plain_removable_paragraph` 37513 and 37516 | **(c) unless C2** | Not reached on A. Reached on B only if R_flush is blocked |
+| Story source install | `set_story_source_xml_in` 17574 (17699 is (a)) | **(c) unless C2** | Reads raw only for `root_default_namespace_is_used`. B can raise the shadowed `default` error when R_flush uses the root default namespace |
+| Comment anchoring on an unflushed clone | `comment_move_source_with_namespaces` 33655, reached by `add_story_comment[_with_date]` (anchor at 33264) and `add_comment_on_text` (34392) | **(c) unless C2** | A replays R_open owners `[]`, B replays R_flush owners. B can raise "comment move has ambiguous retained namespace owner" or commit different bytes |
+| Comment and fragment sources after staging | `comment_literal_range_text` 34401, `namespace_restored_main_source` 34415, `prepare_comment_move_source` 33307, `project_fragment_part_content` 32869, `fragment_story_source_from_canonical` 32933 | (a) | Every caller flushes or stages first (comments.rs 880, 990, 3248, 3308, and document.rs 1510, 1615, 32785, 39248, 51196) |
+| Generated tables and bibliography | `generated_table_story_sources` 32367, `generated_table_paragraph_positions` 32323 | (a) | Raw main part read directly, but every caller stages first: `rebuild_generated_tables` (field.rs 27434), `remove_bibliography_source` (bibliography.rs 1972), `set_bibliography_options` (2451), `update_bibliography_transaction` (16242) |
+| Edit operations that flush first | `paragraph_visibility` 39541, `add_hyperlink_to_story` 35919 to 35920, `insert_picture_candidate` 35442 to 35444, `main_part_parses_to_model` 30651 to 30661, `install_carried_blocks` 30713, `remove_note` 40847, `story_revisions` 40924, `accepted_form_regions` 34143, `audit_accessibility` 54776, replace and regex replace 52572 to 52840, `rewrite_note_parts` 52737, numbering references 45914 and 45973, `clone_header_footer_story_part` 47330, `package_main_part_blocks` 30637 | (a) | Read after `flush_to_package` or `prepare_staged_package` in the same operation. `insert_picture_candidate` takes a kept-parse shortcut only on B, with agreement asserted in debug only (31586 to 31606) |
+| Root-only read on an unflushed clone | `set_page_color` 39497 | No difference | Reads only the root start tag through `document_namespace_scopes`, which equals `root_namespace_declarations`, a compared mandatory field |
+| Typed non-main parts | styles, settings, notes, comments, numbering, theme, fonts, charts, headers and footers, glossary, template branches guarded by `part != doc_part_name` (for example 29853, 30802, 30920, 30984 to 31305, 31377 to 31541, 31822, 31839, 39626, 40019 to 40779, 42571 to 42718, 49164, 49460, 51927 to 52308, 54479) | (d) | Part names come from typed relationships or reservations. Content-type or root checks refuse the main part where present |
+| Readers through a self-targeting relationship | `image_data` 43184, `image_data_for_story` 36594, `build_layout_input` 53945 to 54069, `build_html_input` 53520 and 53540, `apply_watermark` 43948, `prune_unreachable_authored_section_stories` 47766 through `remove_section`, `document_references_style` 46744 through `remove_style`, `related_story_sources` 32453 to 32495 through `stories()` | **(c) unless C3** | Only when an image, header, footer, chart, note or comment relationship resolves to the main part. Opening does not refuse such packages. Rendered images, HTML data URIs, watermarks, `remove_section` (which can reparse R_open and revert A's edit), `remove_style` and `stories()` can differ |
+| Template rendering | `template_word_record_inputs` 51640, `template_programs_scoped` 51705, `template_note_identities` 51761, `template_chart_parts` 52294 | (a) or (b) | Read after the template flush. B sources the frozen original part, A the writer. Same bytes, with provenance and work differing. Under a self-targeting header, `take_related_source` (11113 to 11120) differs, which C3 excludes |
+
+**What INT-04 does not cover.** These stay failures whenever they differ, and
+the main part is compared raw for them, by check 4 for items 1 and 2 and by
+check 2 for item 3:
+
+1. Any history where the checked side's main part is not owner-free (C2
+   fails). The affected public operations are a later direct cell edit,
+   `unsavable_body_edit`, checked body-edit refusal, direct paragraph removal,
+   story source installs on the main part, `add_story_comment[_with_date]`
+   and `add_comment_on_text`. Q-AMD-1 (section 8) found no Cell API path
+   that makes C2 fail, within a bounded search, and a C2 failure fails closed.
+2. Any package with a self-targeting relationship (C3 fails). The affected
+   operations are `image_data`, `image_data_for_story`, render and layout,
+   HTML and Markdown export, `set_text_watermark`, `set_image_watermark`,
+   `remove_section`, `remove_style` and `stories()`.
+3. Any pair where the main part key is ambiguous or differs (C1 fails).
+   Check 1 reports it and check 2 compares the main part raw.
+
+Inside C1 to C3 the remaining reader differences are (b) branch, provenance
+and work differences. Each of their outputs (saved and staged bytes,
+identifiers, the model, mandatory fields, errors) is still compared exactly,
+and the rows marked "equal by construction, not asserted" are exactly the
+places where a real difference would surface as a failure. Their work stays
+disclosed.
+
+### 5. INT-03, internal recomputation in the callback observation
+
+**Code changed.** The binding callback observation in the overlay
+`memory_binding_admission_case` (diagnostic export 941 to 1110), whose
+`paired_boundaries` the controller compares at `owned_controller.py:222`. This
+amendment adds per-operation callback records and one test-only classifier in
+the same overlay test module. No product code changes.
+
+**Record shape (S3).** One record per closure invocation group per operation:
+
+```rust
+struct CallbackRecord {
+    operation: &'static str,           // "Paragraph.text", "Cell.text", "Cell property edit", ...
+    construction_site: CallbackSite,   // where the closure was built
+    native_entry: &'static str,        // the Native function it was passed to
+    n: u64,                            // invocations
+    n_measured: bool,                  // false when n is derived
+    d: u64,                            // dropped direct invocations
+}
+enum CallbackSite {
+    ParagraphTextDirect,   // rdocx-py document.rs 11724
+    CellPropertyDirect,    // rdocx-py table.rs 2087
+    CellTextDirect,        // rdocx-py table.rs 2598
+    Caller(&'static str),  // any other closure, including Native callers and Python callables
+}
+```
+
+**Counters.**
+
+| Site | `n` | `d` |
+|---|---|---|
+| `ParagraphTextDirect` | Derived, `n = d + 1` when a final invocation ran, `n_measured = false` | A new `cfg(test)` decline counter in `apply_local_cell_edit_retaining`, keyed by operation name |
+| `CellPropertyDirect` | Measured, existing `FX297_CELL_PROPERTY_CALLBACKS` | `d = n - 1`. With reuse, `n = 1` and `d = 0` (`table.rs` 2113 to 2125) |
+| `CellTextDirect` | Derived, as Paragraph.text | As Paragraph.text |
+
+New counters live only in the existing `cfg(test)` thread-local block at
+`document.rs` 8 to 13. No `table.rs` or `paragraph.rs` change is needed, so
+plan line 145 stands.
+
+**Classifier.** Keyed on `construction_site`, never on `native_entry`. A
+count difference is disclosed work, not a mismatch, only when all hold:
+
+- the site is one of the three internal sites, whose closures are built inside
+  rdocx-py from binding-owned values and invoke no Python object and no
+  caller-supplied closure,
+- `d` is 0 or 1 in each mode, and a dropped invocation's table was declined
+  and dropped or returned unused, with no revision, scope, error or live
+  document change (`direct_body_table_cell_candidate` takes `&self`, Native
+  41674),
+- where `n_measured` is true, `n - d == 1` in each mode,
+- every other observation of the operation is equal: result, first error,
+  revision serial, scopes, generations and first causes, owners and indexes,
+  `published_context`, held and fresh outcomes, identifiers, the section 4
+  checks, and saved and reopened bytes.
+
+For the two derived sites the classifier cannot see a second replay at the
+checked construction sites (`paragraph.rs` 983 for Paragraph.text, the
+`table.rs` 2615 to 2626 checked path for Cell.text). INT-03 makes any such
+binding-built recomputation disclosed work, and those closures run no user
+code, so this blind spot hides no user-code difference. The classifier records
+`d` for both modes in the receipt. Inventory work counters
+(`word_whole_body_work`, 103) stay disclosed work.
+
+**Still exact.** Every `Caller` record: Python stream `write` and `read`
+(`document.rs` 13496 and 18991), Python class and constructor calls, and every
+closure supplied to a Native public or `doc(hidden)` entry point by any caller
+other than the three binding sites, including Native tests acting as users
+(`edit_story_table` 37919, `edit_cell_paragraph` 38748, `edit_story_paragraph`
+38881, `direct_body_table_cell_candidate` 41674). Every Native callback count
+stays exact.
+
+**What this admits.** Cell paragraph with U+0001: Normal `d = 1`, LocalCell
+`d = 0`. Normal after a forms publication or a public alignment: Normal
+`d = 1`, BindingPieces `d = 0`. The investigation found every other
+observation equal in those rows. The canonical Normal assertions
+`[0, 0, 2, 0, 0]` in `fx297_owned_cell_decline_join_legs` (20602 and 20648)
+stay unchanged as Normal facts.
+
+### 6. Acceptance
+
+The plan's last A-ID is A286-7. Rows run under Native and installed Python
+where the location supports it, and again on the rebuilt overlay of section 9.
+The `direct-fact-change` and `changed-context` perturbations are the existing
+crate-internal inputs of the companion (diagnostic export 975 to 978), not
+public routes. Every leg named "precondition" asserts its precondition before
+the edit. A failed precondition fails the row. It stays failed until a
+reviewed replacement leg exists. No rejection claim is withdrawn
+automatically.
+
+**Compared publisher branch (D2).** `memory_binding_admission_case` records
+`local_results_success_decline` (the canonical `FX297_CELL_LOCAL_RESULTS`) on
+every leg. Only the **candidate** legs (`reference == false`) of `ordinary`,
+`direct-fact-change` and `changed-context` put it into `paired_boundaries`.
+There Normal gives `[1, 0]`, `[0, 1]` and `[0, 1]`. The candidate leg of
+`cache-only-negative` and every reference leg, which clear Normal's blocks
+(diagnostic export 979 to 989), go into a separate
+`disclosed_publisher_branch` field that the controller does not compare.
+LocalCell runs record the branch as disclosed too, because LocalCell omits the
+direct publisher by definition (plan line 315).
+
+| ID | Location | RED | GREEN | Wrong implementation rejected |
+|---|---|---|---|---|
+| A286-8, G1 | `memory_binding_admission_case`, `direct-fact-change` candidate leg. (b) adds a `cfg(test)` thread-local fault toggle `F286_FAIL_AFTER_FACTS` in the overlay, modeled on `FX283_REFUSE_LOCAL_COMMIT` (`document.rs` 9, used at 12212). It is consumed only by the `word_block_owners(after)` call expression at 11895, through `F286_FAIL_AFTER_FACTS.replace(false)` at that call site, never inside `word_block_owners` itself, so the fresh `before` read and `assemble` cannot consume it. Each leg arms it before the edit and records whether it was consumed | (a) Overlay without G1: Normal `[0, 1]`, BindingPieces `[1, 0]`. (b) G1 placed after 11895: the toggle is consumed, BindingPieces raises the injected error, Normal declines at 11799 and publishes through the checked path | (a) and (b): both `[0, 1]`, same result and first error, every paired field equal. (b): the toggle is armed and unconsumed in both policies. Full against piece inventory work disclosed | (a) omitting G1 or comparing keys without `read_facts`. (b) placing G1 after the fallible `after` read. Whether a natural `Err` at 11895 is reachable after a real fact change is undecided, so (b) uses injection |
+| A286-9, G2 | Same companion. (a) `changed-context` candidate leg. (b) `context-reordered` input: `p1-table.docx` with only its first two root declarations swapped, `xmlns:r` before `xmlns:w`, installed like `changed-context`. Precondition, decided from source: `xmlns:w`, `xmlns:r` and `xmlns:mc` are skipped from `extra_namespaces` and nothing is added to `root_attributes` (rdocx-oxml document.rs 14156 to 14183), so `root[0]`, `root[1]` and `root[3]` are unchanged. `plain_local_edit_blocked` is unchanged because `unsafe_serializer_namespace_prefix` (Native 3257 to 3281) finds no non-canonical root declaration in either order, and the part name is unchanged. `root[2]` is the ordered root declaration list (`document_namespace_scopes`, Native 2835 to 2860), so the contexts are unequal. `read_facts_compatible` accepts any permutation of `root[2]` and `root[4]` with unique `xmlns` names (1898 to 1933), so they are compatible. The leg asserts `old != new` and `old.read_facts_compatible(&new)`. (c) Structural check, run on the final overlay rebuilt after F-X298, not on the held patch. It counts every place expression that mutates `published_context` (assignment, `as_mut`, `take`, `replace`, `get_or_insert` and similar, and every `&mut` borrow of the field passed on), and every struct literal or whole-value write of `PyDocument`. The expected set is exactly the set points of the section 2 table as re-derived from the F-X298 splice roster (section 9), today `from_document`, `ensure_word_authority` and `install_inner`. (d) `changed-context` replacement, then Python `add_paragraph`, asserting the body splice ran (`note_splice_packet_work`, 7277), then the cell edit | (a) Without G2: Normal `[0, 1]`, BindingPieces `[1, 0]`. (b) G2 using `read_facts_compatible`: commits. (c) Any mutation or whole-value write outside the re-derived set points. (d) Field written at splice: commits | (a), (b) and (d): both `[0, 1]`, `published_context` equal across modes. (c): exactly the re-derived set points | (a) no G2. (b) compatible instead of exact equality. (c) a write at `to_bytes`, a splice or any other in-place mutation. (d) a write at splice. A runtime `to_bytes` leg was dropped: Native `to_bytes` replaces the live document only when `prepare_current_field_models` (29419) reports a changed Field model (29568 to 29578), and no input and binding edit was found from source that takes that branch and also changes a context component. That is a bounded search, not a proof. One unverified candidate path: a flush-only publication sets `plain_local_edit_blocked` false at 31790 (`typed_document_is_unchanged && unsafe_prefix.is_some()`), and a normalized `to_bytes` reopen could recompute it true at 28726 (`plain_local_edit_facts`) for a document with a compatible nested owner and a Field needing normalization. The structural check (c) guards the named hazard either way, and section 9 adds a rebuild check for this path |
+| A286-10, no over-decline | Same companion, `ordinary` candidate leg, plus the PLAN:265 controls (controlled, mixed, nested, shadowed and body namespace, q prefix, failed closure, changed-context source) under Normal and BindingPieces | None. GREEN before and after | `ordinary` stays `[1, 0]` in both. The Normal G1 and G2 assertions hold on every leg | A G1 or G2 that declines where Normal commits |
+| A286-11, INT-04 comparator | (a) Same companion, Normal only: Cell.text after a real internal FormValues publication against the same edit with none. (b) The same pair with different cell text. (c) Native `memory_native_same_operation_error_controls` (diagnostic export 8960), precondition: the A286-7 duplicate-part input opens and both sides' `staged_output_package` fail with equal text. One side's non-selected case-equivalent duplicate key gets different raw bytes. (d) Same Native location, a synthetic checked side whose raw main part carries a nested namespace declaration on a run. (e) C3: the split pair of `memory_native_local_cell_observation` (direct commit against story edit), precondition `raw_main_part_equal` false, then both sides get the same added internal image relationship from the main part whose target resolves to the main part. (f) C1: the same split pair, then both sides get an extra key `/word/alias.xml` that shares the main part's `Arc` on that side | (a) Old comparator reports `package.parts`, raw main part 864 against 878 | (a) New set equals the old set minus `package.parts`, `raw_main_part_equal` false, `int04_applied` true, saved bytes equal. (b) reports `package.save_equivalent`. (c) reports `package.parts.other`. (d) `int04_applied` false and `package.parts.main` reported. (e) `int04_applied` false and `package.parts.main` reported. (f) `package.main_part_key` and `package.parts.other` reported, `int04_applied` false, and `package.parts.main` not reported, because check 4 does not run when `K` is undefined | (a) none. (b) dropping the main part without a save-equivalent check. (c) excluding every case-equivalent key, or dropping the raw non-main comparison. (d) skipping C2. (e) skipping C3. (f) skipping check 1 or the pointer-uniqueness rule |
+| A286-12, user-code callbacks stay exact | (a) Native `memory_native_local_cell_observation` (diagnostic export 7817 to 7943). (b) Python leg in `memory_binding_admission_case`: a stream object counting `write` calls. (c) New `u0001-cell-paragraph` leg in the binding companion, run under Normal, BindingPieces and LocalCell. For LocalCell, the companion's policy checks `policy == "Normal"` and `policy == "BindingPieces"` are reworded to `!memory_binding_pieces_omitted()` and `memory_binding_pieces_omitted()`. The controller adds a LocalCell against Normal comparison through the classifier | (a) A Native caller that replays its own closure through `direct_body_table_cell_candidate` (2 calls against 1) and (b) a stream whose `write` runs twice against once: the classifier must report a mismatch | (a) The existing `calls == 1`, `failure_calls == 1` and `rejected_calls == 0` hold in Normal and LocalCell. (c) Normal `d = 1` against LocalCell `d = 0`, classified as disclosed, every other observation equal | (a) a classifier keyed on `native_entry` instead of `construction_site`, which would absorb (a). (b) any classifier that absorbs a `Caller` count |
+| A286-13, raw main part readers after a direct commit | Native: `memory_native_local_cell_observation`, Normal against LocalCell, after the existing direct commit. Binding: a new `cache-only-negative-cell-text` candidate leg in `memory_binding_admission_case`, the existing `cache-only-negative` setup with a Cell.text edit instead of shading, so Normal declines and publishes through Native `try_set_cell_text` (reopen) while BindingPieces publishes direct, as in investigation row `item2_cell_text_main_part_forms`. Both legs first assert `raw_main_part_equal` false. Then, in both policies: a second direct cell edit, `unsavable_body_edit`, direct paragraph removal, a Related story edit on the main part, `add_comment_on_text`, `part_names` and `part_xml`, a no-op `saves_as` publication, `to_bytes`, a clone and reopen, `to_html` and render | None | Every observation equal except disclosed branch and work, with `int04_applied` true and C1 to C3 recorded as holding. Any other difference is a failure that INT-04 does not cover | None claimed beyond coverage. This leg detects a reader misclassified as (a) or (b) among the readers it exercises, which shows as an observable difference and fails the row. Skipping C1, C2 or C3 is rejected by A286-11 (f), (d) and (e) |
+
+### 7. Cache-only declines and what remains exact
+
+After G1 and G2, Normal can still decline locally where omission commits.
+This happens after forms, modern forms or signing, a public in-place
+alignment, a direct property-only change, an install with no pending pieces,
+an `assemble` bail-out, a splice length reset, and on two-run cell paragraphs.
+Sections 4 and 5 absorb only the dropped internal closure count and, inside
+C1 to C3, the superseded raw main part. Any other difference in such a row
+remains a failure under line 265: serial, scopes, first cause, held or fresh
+outcome, identifiers, save-equivalent package, saved or reopened bytes, or
+first error. It keeps BindingPieces and PythonAll unqualified until repaired.
+The diagnostic rows observed so far show none, but the two-run guard was not
+instrumented and no installed wheel ran.
+
+### 8. Q-AMD-1, answered
+
+**Question.** Can a Cell API edit on an owner-free opened main part publish a
+checked main part that is not owner-free, so that C2 fails?
+
+**INT answer, 2026-11-12, from contract pass 2.** No source path was found.
+Only Cell.text changes the raw main part on the checked side, through Native
+`try_set_cell_text` (41434 to 41443). The cell property and cell
+Paragraph.text checked paths install unflushed clones and leave the raw main
+part byte-identical. Every writer namespace emission found in `rdocx-oxml`
+sits on a non-owner element (`borders.rs` 100, `run_properties.rs` 2314,
+`paragraph_properties.rs` 649 to 660, `header_footer.rs` 56 to 59, part
+roots), while the owner predicate covers `p`, `tbl`, `tc`, `sdt`,
+`hyperlink` and `r` (Native 3392 to 3401, 2912 to 2922). **Caveat:** this is
+a bounded search of writer namespace emissions and the owner predicate, not a
+proof. The answer does not affect soundness. C2 is checked per pair and fails
+closed to the exact raw comparison, and on a reopened checked side a C2
+failure also shows in the compared field `plain_local_edit_blocked`. Such a
+history is recorded as a failure. No exclusion from qualification is
+selected.
+
+### 9. Dependence on F-X298
+
+The overlay is rebuilt on settled source after F-X298, and G1, G2 and the
+section 4 and 5 comparators are implemented in that rebuild, not on the
+current held patch. These parts depend on the F-X298 representation and must
+be re-pinned then:
+
+- `body_children` becomes a slice of `Arc<BodyContent>` (F-X298 Q07). The G1
+  `before` read and the current-block checked get dereference the slot Arc.
+  The input of `word_block_owners`, `WordBlockOwners` and `WordReadFacts` must
+  be re-read.
+- F-X298 keeps six shipping prepared-splice paths with interval re-inventory
+  (F-X298 line 341). Each must be classified as a whole-candidate install that
+  writes `published_context` or an in-place splice that leaves it unchanged,
+  matching what that path does to `WordPieces.context`. The section 2
+  set-point table is re-derived from that roster.
+- F-X298 selects the minimum matching physical index in collision buckets
+  (line 368). G1 must use the rebuilt publisher join's pairing rule.
+- `DocumentModel.value` becomes `Arc<CT_Document>` (F-X298 line 225 onward).
+  The section 4 reader classification must be rechecked for any reader whose
+  proof changes from model equality to pointer identity.
+- Check the candidate path named under A286-9 (c): after an install of a
+  flushed candidate whose `plain_local_edit_blocked` was set at 31790, can a
+  normalized `to_bytes` reopen (29568 to 29578, then 28726) change that field
+  in place? If it can, add a runtime A286-9 leg on that path through review
+  before evidence. If it cannot, record the source reason.
+- Re-derive the expected set of the A286-9 (c) structural check from the
+  rebuilt set-point table, and run the check on the final rebuilt overlay.
+- All cited line numbers move.
+
+These parts do not depend on F-X298: the field's type, owner, meaning and
+lifetime, the exact-equality G2 rule, the key and `read_facts` rule of G1, the
+section 4 key rule and coverage conditions, the section 5 classifier, and the
+acceptance rows. G1 compares fresh facts with mandatory published `read_facts`
+and only adds declines, so it is not the "recomputation of old eligibility
+from equal current model" that F-X298 line 32 rejects. Section 1 reconciles
+the other two clauses of that line.
+
+### 10. HLD impact, hash harness, output, risk routing and acknowledgments
+
+HLD, within the existing F-X286 list of 03, 04, 10 and 12:
+
+- `docs/hld/12-testing-strategy.md`, in the Word document-operation parity
+  controls: the INT-03 classifier and record shape, the INT-04 key rule and
+  C1 to C3, the uncovered operations, and A286-8 to A286-13.
+- `docs/hld/10-bindings-spec.md`, under private qualification: the
+  private-overlay-only `published_context`, its set and read points, and G1.
+- `docs/hld/04-opc-and-packaging.md`, one sentence: after a direct cell
+  commit the opened main part is superseded until staging, and public
+  `part_names` and `part_xml` read the staged output.
+- `docs/hld/03-architecture.md`, unchanged by this amendment.
+
+Ordinary output: no change. Ordinary shipping source is untouched. Every
+change lives in the private overlay and its tests. Hash harness: expected
+unchanged. The final harness must confirm it, and any delta blocks.
+
+Risk routing. Cached facts and shared semantics: the set-point and read-point
+tables and A286-8 to A286-10. Comparator integrity: independent review of
+sections 4 and 5 against A286-11 to A286-13. Parser and serializer: none
+touched. PyO3: private methods only, existing converters, and installed
+runtime for the Python legs. Performance and memory: `published_context` is a
+fixed retained cost in every private mode and goes into A286-4 calibration.
+G1 adds call-local subtree work under omission only, disclosed.
+`staged_output_package` in the comparator runs only in semantic companions. No
+deciding RSS subject, threshold or allowance changes.
+
+Acknowledgments required before any overlay or plan change: the running
+F-X286 worker (`/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x286-claude`,
+claude) in its progress record, and the F-X298 worker
+(`/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x298-claude`,
+claude), because the reading of F-X298 line 32 changes for the F-X286 overlay.
+
+### 11. Disposition of contract review pass 1
+
+| ID | Disposition |
+|---|---|
+| D1 | Fixed. Section 4 now classifies every main-part reader family from source, covering all `get_part` and `get_part_shared` sites on the main part name, `LocalCellSource::classified` and `applies` with their gates, the `kept_main_part` callers (nine in product code, since 37362 is `cfg(test)`, with the `opened_plain_body_paragraph_facts` row added in revision 3), the candidate readers 35919, 39497, 39541, 40847 and 54776, and part-name readers that can receive the main part. The "hides no real difference" claim is replaced by coverage conditions C1 to C3, checked per pair. The operations INT-04 cannot cover are listed and stay failures. A286-13 runs the readers after a direct commit in both policies |
+| D2 | Fixed. The counter enters `paired_boundaries` only on the candidate legs of `ordinary`, `direct-fact-change` and `changed-context`. `cache-only-negative` and every reference leg are disclosed. Line 265 is cited as the authority (section 1) |
+| D3 | Fixed. A286-8 (b) discriminates placement with a `cfg(test)` injected `Err`, because a natural `Err` is undecided. A286-9 (b), (c) and (d) add a compatible-but-unequal context, a context-changing `to_bytes` and a splice. Each carries a precondition, and its claim is withdrawn if the precondition fails |
+| D4 | Fixed. Section 1 adds lines 221 (whole paragraph), 315, 526 to 527 and 623 to 626, checks 604 and 611, reconciles F-X298 line 32 with a proposed matching note, and names the F-X298 worker for acknowledgment |
+| D5 | Fixed. Section 4 defines `K` through `deterministic_part_key`'s selection, recovered by pointer, undefined when ambiguous, required equal on both sides, and never wider than one key. A286-11 (c) covers case-equivalent duplicates |
+| S1 | Fixed. `n` is marked derived for the two text sites, the `n - d == 1` check applies only where `n` is measured, and the blind spot is stated with its INT-03 justification |
+| S2 | Fixed. Normal's G1 assertion runs inside `guarded` and uses the cached `piece.owners` |
+| S3 | Fixed. Section 5 defines the record shape with both `construction_site` and `native_entry`. A286-12 (c) names the LocalCell binding run, the reworded policy checks and the controller comparison |
+| S4 | Fixed. A286-11 (c) adds a non-main raw difference with an equal save outcome, using the duplicate-part input where both saves fail with equal text |
+| N1 | Fixed. The product region ends at `mod tests` (56835). 56594 is a `cfg(test)` helper, and the reader inventory no longer depends on that boundary |
+| N2 | Fixed. "Whenever binding pieces are omitted", covering BindingPieces and PythonAll |
+| N3 | Fixed. The cost now lists the root attributes vector separately from the four namespace vectors |
+| N4 | Fixed. Overlay citations are labelled diagnostic export lines, and the canonical counters are distinguished |
+| N5 | Fixed. Section 2 maps the block-count guard |
+| N6 | Fixed. Section 2 states the bail-out-at-install case and strengthens "possible in principle" |
+
+### 12. Disposition of contract review pass 2
+
+| ID | Disposition |
+|---|---|
+| D3 | Closed together with D8. A286-8 keeps the injected fault with S6's scoping. A286-9 (b)'s precondition is decided from source. The runtime `to_bytes` leg is dropped with its reason, and a structural three-site check replaces it |
+| D6 | Fixed. A286-11 (e) adds a self-targeting relationship (C3) and (f) an ambiguous main part key (C1). Both expect `int04_applied` false and the exact raw comparison |
+| D7 | Fixed. The A286-13 binding leg uses Cell.text on the cache-only decline and asserts `raw_main_part_equal` false first. The rejection column now claims only reader misclassification and points to A286-11 for the stretching cases |
+| D8 | Fixed. A failed precondition fails the row until a reviewed replacement exists |
+| S5 | Fixed. Section 4 adds the `opened_plain_body_paragraph_facts` row, and the D1 disposition counts nine product `kept_main_part` callers |
+| S6 | Fixed. The toggle is consumed only at the 11895 call expression, and the receipt records armed and consumed state. GREEN shows it unconsumed in both policies, and the late-placement mutant consumes it |
+| S7 | Fixed. C2 no longer says the superseded side always meets it. It names the unflushed-clone installs and tests both sides |
+| N7 | Fixed. `deterministic_part_key` is module-private |
+| N8 | Fixed. The Related exclusion is cited at `paragraph.rs` 976 |
+| N9 | Fixed. C2 states the `plain_local_edit_blocked` backing on reopened and story-source-installed checked sides, and its absence after a flush-only path |
+| Q-AMD-1 | Recorded in section 8 as the INT answer, with the bounded-search caveat |
+
+### 13. Disposition of contract review pass 3
+
+| ID | Disposition |
+|---|---|
+| D9 | Fixed by aligning the GREEN with section 4. Check 4 now states it does not run when `K` is undefined. A286-11 (f) expects `package.main_part_key` and `package.parts.other`, `int04_applied` false and no `package.parts.main` |
+| S8 | Fixed. The structural check counts every mutation form of the field and every whole `PyDocument` write. Its expected set comes from the set-point table re-derived after the F-X298 rebuild, and it runs on the final rebuilt overlay |
+| S9 | Fixed. A286-9 states that dropping leg (c) rests on a bounded search, names the 31790 then 28726 candidate path, and section 9 adds a rebuild check for it |
