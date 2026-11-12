@@ -9371,11 +9371,35 @@ Inventory every writer and reader of an external hyperlink target, determine whe
 ### F-X313, Return an error instead of panicking when Python hyperlink appends exhaust relationship ids
 
 **Sprint**: S96.1
-**Size**: S
+**Size**: M
 **Depends on**: F-X311
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md relationship id allocation, 10-bindings-spec.md Python story links and error mapping.
 
 Python `Paragraph.add_hyperlink` on a body or cell paragraph raises PanicException when the opened document's main relationships already hold `rId4294967295`. The bytes stay unchanged, but a panic is the wrong error. `Document.add_hyperlink_to_story` raises RdocxError in the same case. The defect was found by the F-X311 design probe on 2026-11-12.
 
-Inventory every Python writer that reaches an infallible relationship writer, including the picture and image facades, and return the admission error through the existing error mapping instead of panicking, before any change. Keep the existing refusal order, including the tooltip and nesting refusals and the F-X310 and F-X311 character checks. Use the non-panicking helpers F-X311 adds where they apply. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.
+Inventory every Python writer that reaches an infallible relationship writer, including the picture and image facades, and return the admission error through the existing error mapping instead of panicking, before any change. Keep the existing refusal order, including the tooltip and nesting refusals and the F-X310 and F-X311 character checks. Use the non-panicking helpers F-X311 adds where they apply. Under Q-S961-INT-16 this includes the Python `Document.from_markdown` and `open_markdown` template routes for links, images and lists, and `Document.insert_html` lists, which reach `html.rs` infallible writers, with crate-private non-panicking helpers and no new public API. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.
+
+### F-X314, Preserve tab, line feed and carriage return in Word part attribute values
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X312
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md preserved XML and attribute values, 10-bindings-spec.md Python story links.
+
+A Word part attribute value such as `w:tooltip` that holds a tab, line feed or carriage return is written literally, and XML 1.0 attribute value normalization reads it back as a space. The F-X312 design probe saw this on 2026-11-12. The user routed it under Q-S961-INT-15.
+
+Inventory the Word part attribute writers that can receive these characters from public input, write them as character references so the exact value round-trips, and keep every other byte unchanged. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. Any hash delta must be declared. No new public API, file or module is selected by registration.
+
+### F-X315, Return an error instead of panicking when rich mail merge exhausts template relationship ids
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X313
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md relationship id allocation, 10-bindings-spec.md Native mail merge.
+
+Native `mail_merge_rich` and `mail_merge_sections_rich` return Result but, by source, can panic through `embed_image` (crates/rdocx/src/field.rs 8139) when the template's relationship ids are exhausted. Python cannot reach them. The F-X313 design found this on 2026-11-12. The user routed it under Q-S961-INT-19.
+
+Reproduce the panic, then return the admission error through the existing Result using the non-panicking image helper F-X313 adds, before any change. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.

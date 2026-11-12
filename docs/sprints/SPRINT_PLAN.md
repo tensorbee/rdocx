@@ -3563,7 +3563,9 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S |
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | M |
 | F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S |
-| F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | S |
+| F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | M |
+| F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | S |
+| F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -3601,6 +3603,10 @@ The same intake includes Issue446 comment6739409618, whose four dense/sparse run
 
 All five selected issues have full remaining acceptance owners. New intake alone supplies no public reply, status change, code, passing reproduction or feature completion. Issue446 requires the union of its four repair owners. Original body and new comment bytes, public record identities, request receipts and local source pins are retained under `.claude/scratch/S96.1-github-intake-20261109-2`.
 
+
+### S96.1 F-X314 and F-X315 intake
+
+The F-X312 design probe on 2026-11-12 saw `w:tooltip` and other Word part attributes written with a literal tab that reads back as a space. The user routed it under Q-S961-INT-15 to new story F-X314. The F-X313 design found, by source, that Native `mail_merge_rich` and `mail_merge_sections_rich` can panic through `embed_image` at field.rs 8139 on an exhausted template although they return Result, unreachable from Python. The user routed it under Q-S961-INT-19 to new story F-X315. Under Q-S961-INT-16 F-X313 also repairs the Python Markdown and HTML importer panics and grows from S to M. This raises the registered list from 30 to 32. It changes no other design, dependency, protocol or completion credit.
 
 ### S96.1 F-X313 relationship exhaustion panic intake
 
