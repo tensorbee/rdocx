@@ -3560,7 +3560,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M |
 | F-X308 | Reduce binary size and tune build profiles | L |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M |
-| F-X310 | Refuse unsavable characters in body Paragraph.text before publication | S |
+| F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 

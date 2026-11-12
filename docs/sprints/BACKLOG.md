@@ -889,7 +889,7 @@ HLD14 contract before adopting contributor changes.
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | S96.1 | M | in-progress |
 | F-X308 | Reduce binary size and tune build profiles | S96.1 | L | pending |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | S96.1 | M | in-progress |
-| F-X310 | Refuse unsavable characters in body Paragraph.text before publication | S96.1 | S | in-progress |
+| F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S96.1 | S | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 
