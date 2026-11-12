@@ -1365,3 +1365,19 @@ So the in-place path list is no longer taken from method names. Before the A286-
 - **Native side.** Start from the writes to the fields that make up the body item context and to `local_cell_source`. Follow call edges only where the receiver is `self`.
 
 Every whole-replacement and in-place flush site the sweep finds is probed on a fixture with a picture and a hyperlink, both in the body and in a cell paragraph. The leg is then revised so that its preconditions concern the input and Normal only, and its `published_context` check moves into GREEN. The revised leg needs another independent review. The re-pin record gets a revision 3 after the sweep. The rebuilt overlay is built in a throwaway export with its own target, not left as uncommitted edits in the worker tree, and it records its base hash.
+
+## INT clarification, overlay mutant helper and owner files, 2026-11-12
+
+Recorded by the claude INT from review pass 4 of the rebuild (`~/rdocx-temp-custody-20261112/s961-f286-rebuild-1/reviews/REPIN-review-pass-4.md`, sha256 567cf8a8, 0 defects, 1 smell, 4 nitpicks) on overlay patch m4 (sha256 f1197f51). No user decision changes.
+
+**Owner files.** The line 145 overlay owner list gains `crates/rdocx-py/src/paragraph.rs` and `crates/rdocx-py/src/formatting.rs`. The addition covers only calls to the single mutant helper `f286_mutant_write_published_context`, each placed after the success `?` of an existing live edit. It adds no file, module, feature or cfg, and the calls compile to nothing outside test builds. Amendment 1 section 5 cites line 145 only to say no `table.rs` or `paragraph.rs` change is needed. That sentence now reads "no callback or counter change": the helper calls create no closure, run no user code and move none of the section 5 construction sites or counters.
+
+**Structural check shape.** Besides its expected set of three set points plus the helper's single assignment and the count of eight helper call sites, the A286-9 (c) check pins the helper's shape:
+- the assignment sits alone under a `cfg(test)` `if f286_mutant(mutant)` block.
+- the non-test helper body is exactly `let _ = mutant;`.
+- the non-test `f286_mutant` returns the literal `false`.
+- `F286_MUTANT` is declared only inside the `cfg(test)` thread-local block.
+
+**Leg adoption.** The A286-9 (e) leg revision 3 (sha256 fb2dee5a) is adopted, with REPIN section 7 carrying the shape rule above. Each RED run arms exactly one mutant, in a fresh process or under a guard that resets the selector on drop, and its receipt records the armed selector.
+
+**Composition.** The rebuild produces its acceptance evidence on the build base 861b1090, composed at 0487c379. Canonical commits after that base, including F-X292 at b78cd1fc, touch none of the overlay owner files' overlay hunks. The worker composes with the current canonical once at completion, and affected rows are rerun on the composed tree under its composition review.
