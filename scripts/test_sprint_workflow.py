@@ -270,7 +270,11 @@ def f295_catalogue_contract(family, text):
         raise ValueError("F295 catalogue source envelope is missing or duplicated")
     code = text.split(begin, 1)[1].split(end, 1)[0]
     tree = ast.parse(code)
-    if hashlib.sha256(ast.dump(tree, include_attributes=False).encode()).hexdigest() != recipe_hash:
+    # Python 3.13 omits empty fields from ast.dump by default. show_empty keeps
+    # the pinned 3.12 dump on every supported interpreter.
+    dump_options = {"show_empty": True} if sys.version_info >= (3, 13) else {}
+    dump = ast.dump(tree, include_attributes=False, **dump_options)
+    if hashlib.sha256(dump.encode()).hexdigest() != recipe_hash:
         raise ValueError("F295 original recipe/helper/protocol AST changed")
     prefix = "_f295_" + family + "_"
     names = (prefix + "TIMED", prefix + "READS_TIMED")
@@ -2763,9 +2767,12 @@ class SprintWorkflowTests(unittest.TestCase):
             )
 
             test_step = self.yaml_step(job, "Run full workspace suite")
+            # F-X295 wraps the test job's workspace run in its literal
+            # f295_cargo_members block. MSRV keeps the folded command.
+            run_style = "run: |" if job_name == "test" else "run: >-"
             self.assertEqual(
                 self.yaml_direct_lines(test_step, 8),
-                ("env:", "run: >-"),
+                ("env:", run_style),
             )
             environment = self.yaml_block(test_step, "        env:")
             self.assertEqual(
@@ -2779,7 +2786,7 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assert_no_success_short_circuit(self.operative_lines(test_step))
             self.assertLess(job.index(setup), job.index(test_step))
             self.assertNotIn("continue-on-error", setup + test_step)
-        self.assertEqual(self.yaml_mapping_key_count(ci, "RUST_MIN_STACK"), 4)
+        self.assertEqual(self.yaml_mapping_key_count(ci, "RUST_MIN_STACK"), 6)
 
     def assert_python_pr_job_contract(self, ci: str) -> None:
         triggers = self.yaml_block(ci, "on:")
@@ -3915,6 +3922,8 @@ class SprintWorkflowTests(unittest.TestCase):
         for job_name in ("test", "msrv"):
             job = self.yaml_block(ci, f"  {job_name}:")
             test_step = self.yaml_step(job, "Run full workspace suite")
+            run_header = "        run: |\n" if job_name == "test" else "        run: >-\n"
+            self.assertIn(run_header, test_step, job_name)
             mutations.update(
                 {
                     f"{job_name}-wrong-action": ci.replace(
@@ -3944,8 +3953,8 @@ class SprintWorkflowTests(unittest.TestCase):
                         1,
                     ),
                     f"{job_name}-default-stack": ci.replace(
-                        job,
-                        job.replace(
+                        test_step,
+                        test_step.replace(
                             '          RUST_MIN_STACK: "8388608"\n', "", 1
                         ),
                         1,
@@ -3953,8 +3962,8 @@ class SprintWorkflowTests(unittest.TestCase):
                     f"{job_name}-exit-zero": ci.replace(
                         test_step,
                         test_step.replace(
-                            "        run: >-\n",
-                            "        run: >-\n          exit 0\n",
+                            run_header,
+                            run_header + "          exit 0\n",
                             1,
                         ),
                         1,
@@ -3962,6 +3971,7 @@ class SprintWorkflowTests(unittest.TestCase):
                 }
             )
         for label, mutated in mutations.items():
+            self.assertNotEqual(mutated, ci, label)
             with self.subTest(mutation=label), self.assertRaises(AssertionError):
                 self.assert_workspace_oracle_environment_contract(mutated)
 
@@ -5245,13 +5255,16 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assert_native_font_tool_routes(ci)
         job = self.yaml_block(ci, "  msrv:")
         step = self.yaml_step(job, "Prepare independent native font tools")
+        animation = self.yaml_step(self.yaml_block(ci, "  test:"), "Run deterministic animation golden")
         mutations = {
             "missing": ci.replace(step, ""),
             "commented": ci.replace('--native-tools-only', '# --native-tools-only', 1),
             "swallowed": ci.replace('--native-tools-only', '--native-tools-only || true', 1),
             "wrong-version": ci.replace('meson==1.9.1', 'meson==1.9.0', 1),
             "late": ci.replace(step, "").replace(job.replace(step, ""), job.replace(step, "") + step),
-            "missing-stack": ci.replace('          RUST_MIN_STACK: "8388608"\n', '', 2),
+            "missing-stack": ci.replace(
+                animation, animation.replace('          RUST_MIN_STACK: "8388608"\n', '', 1), 1
+            ),
         }
         for name, value in mutations.items():
             self.assertNotEqual(ci, value, name)
@@ -11131,6 +11144,7 @@ Pedro Assumpcao and the rdocx maintainers.
 
     def assert_f295_provider_ci(self, ci):
         native = self.yaml_step(self.yaml_block(ci, "  test:"), "Collect exact F295 Native LOCAL members")
+        self.assertEqual(self.yaml_direct_lines(self.yaml_block(native, "        env:"), 10), ('RUST_MIN_STACK: "8388608"',))
         self.assertIn("f295_cargo_members('native')", native)
         self.assertNotIn("continue-on-error", native)
         self.assert_no_success_short_circuit(self.yaml_run_lines(native))
@@ -11208,6 +11222,7 @@ Pedro Assumpcao and the rdocx maintainers.
                 self.assert_f295_provider_ci(ci.replace(retained, changed, 1))
         mutations = (
             ("Collect exact F295 Native LOCAL members", "Removed F295 Native membership"),
+            ('Collect exact F295 Native LOCAL members\n        env:\n          RUST_MIN_STACK: "8388608"\n', "Collect exact F295 Native LOCAL members\n"),
             ("f295_cargo_members('binding')", "f295_cargo_members('native')"),
             ('-m "not f295_final_growth"', '-m "f295_final_growth"'),
             ("f295_installed_members", "print"),
