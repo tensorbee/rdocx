@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 340 | 303 | 20 | 13 |
-| **Total** | **671** | **585** | **20** | **62** |
+| X, Cross-cutting | 340 | 304 | 19 | 13 |
+| **Total** | **671** | **586** | **19** | **62** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -891,7 +891,7 @@ HLD14 contract before adopting contributor changes.
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | S96.1 | M | in-progress |
 | F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S96.1 | S | in-progress |
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | S96.1 | M | done |
-| F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S96.1 | S | in-progress |
+| F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S96.1 | S | done |
 | F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | S96.1 | M | pending |
 | F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | S96.1 | L | pending |
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S96.1 | S | pending |
