@@ -9367,3 +9367,15 @@ Inventory every Python and Native writer of an external hyperlink target on ever
 A hyperlink URL that holds a tab, line feed or carriage return is legal XML 1.0 but is not preserved. Through Python `Paragraph.add_hyperlink` on a body paragraph the stored target reads back with a space. On a story route the call fails with "authored hyperlink relationship was lost". The defect was found by the F-X311 design inventory on 2026-11-12.
 
 Inventory every writer and reader of an external hyperlink target, determine where the characters are normalized (attribute value normalization on read, or missing character references on write), and make each route either round-trip the exact target or refuse it consistently before any change. Routes that already behave correctly keep their behaviour. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. Any hash delta must be declared. No new public API, file or module is selected by registration.
+
+### F-X313, Return an error instead of panicking when Python hyperlink appends exhaust relationship ids
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X311
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md relationship id allocation, 10-bindings-spec.md Python story links and error mapping.
+
+Python `Paragraph.add_hyperlink` on a body or cell paragraph raises PanicException when the opened document's main relationships already hold `rId4294967295`. The bytes stay unchanged, but a panic is the wrong error. `Document.add_hyperlink_to_story` raises RdocxError in the same case. The defect was found by the F-X311 design probe on 2026-11-12.
+
+Inventory every Python writer that reaches an infallible relationship writer, including the picture and image facades, and return the admission error through the existing error mapping instead of panicking, before any change. Keep the existing refusal order, including the tooltip and nesting refusals and the F-X310 and F-X311 character checks. Use the non-panicking helpers F-X311 adds where they apply. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.

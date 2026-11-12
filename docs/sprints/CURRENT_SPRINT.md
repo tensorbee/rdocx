@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 29 registered stories comprise three S, twelve M, thirteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
+**Sizing**: the 30 registered stories comprise four S, twelve M, thirteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -50,8 +50,11 @@
 | F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S | in-progress | claude |
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | M | pending | - |
 | F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S | pending | - |
+| F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | S | pending | - |
 
 ## Sequencing note
+
+F-X313 is a separate pending repair routed by the user under Q-S961-INT-12. Python hyperlink appends must return an error rather than panic when relationship ids are exhausted, keeping the existing refusal order. It builds on the non-panicking helpers F-X311 adds and is sequenced after it. It needs a closed approved design before claim and changes no other story contract.
 
 F-X312 is a separate pending preservation repair routed by the user under Q-S961-INT-11. Hyperlink relationship targets holding a tab, line feed or carriage return must round-trip or be handled consistently on every route. It shares relationship target code with F-X311 and is sequenced after it. It needs a closed approved design before claim and changes no other story contract.
 

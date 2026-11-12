@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 337 | 302 | 19 | 12 |
-| **Total** | **668** | **584** | **19** | **61** |
+| X, Cross-cutting | 338 | 302 | 19 | 13 |
+| **Total** | **669** | **584** | **19** | **62** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -892,8 +892,11 @@ HLD14 contract before adopting contributor changes.
 | F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S96.1 | S | in-progress |
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | S96.1 | M | pending |
 | F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S96.1 | S | pending |
+| F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
+
+F-X313 registers a defect found by the F-X311 design on 2026-11-12. Python body and cell `Paragraph.add_hyperlink` raise PanicException on an opened package whose main relationships already hold `rId4294967295`, while `Document.add_hyperlink_to_story` raises RdocxError. The user routed it to a new S96.1 story under Q-S961-INT-12. It is pending, undesigned and unclaimed. Registration is not a reproduction, source fix or completion.
 
 F-X312 registers a defect found by the F-X311 design inventory on 2026-11-12. A hyperlink URL holding a tab, line feed or carriage return, which XML 1.0 can carry, is not preserved. A body paragraph reads it back as a space and a story route fails with "authored hyperlink relationship was lost". The user routed it to a new S96.1 story under Q-S961-INT-11. It is pending, undesigned and unclaimed. Registration is not a reproduction, source fix or completion.
 
