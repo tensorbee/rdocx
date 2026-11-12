@@ -1338,3 +1338,17 @@ claude), because the reading of F-X298 line 32 changes for the F-X286 overlay.
 | D9 | Fixed by aligning the GREEN with section 4. Check 4 now states it does not run when `K` is undefined. A286-11 (f) expects `package.main_part_key` and `package.parts.other`, `int04_applied` false and no `package.parts.main` |
 | S8 | Fixed. The structural check counts every mutation form of the field and every whole `PyDocument` write. Its expected set comes from the set-point table re-derived after the F-X298 rebuild, and it runs on the final rebuilt overlay |
 | S9 | Fixed. A286-9 states that dropping leg (c) rests on a bounded search, names the 31790 then 28726 candidate path, and section 9 adds a rebuild check for it |
+
+## INT clarification, rebuild re-pin after F-X298, 2026-11-12
+
+Recorded by the claude INT from the Stage 1 re-pin record (`~/rdocx-temp-custody-20261112/s961-f286-rebuild-1/REPIN.md`, sha256 7fe05440) of the worker composed at 861b1090 on canonical 0487c379, and its independent review (`reviews/REPIN-review-pass-1.md` in the same directory, sha256 abc16720, 0 defects, 4 smells, 9 nitpicks). No user decision changes. Every amendment 1 pin re-derived on the settled source holds.
+
+**Section 9, the flush-only candidate path.** The leg that section 9 requires is required only where the BindingPieces publisher stays reachable. On the flush-only path `plain_local_edit_blocked` can turn true in place through the flush and a normalized `to_bytes` or `save` reopen, but the flush already leaves `LocalCellSource` as `None` and the reopen clears it again, so every local cell producer returns `Ok(None)` before G1 or G2 runs and no leg can tell a wrong write apart. No runtime leg is added for it. The structural check of A286-9 (c) still guards the field.
+
+**Section 9, the root-reorder path.** A normalized reopen re-serializes the root declarations in the writer's fixed order and can change `root[2]` in place while the document stays owner-free, so the publisher stays reachable. The binding paths that replace the live Native document without `install_inner`, `try_remove_content`, `remove_content_range` and `set_picture_sizes_for_relationship`, re-serialize through the same root writer without needing a Field. Stage 2 opens with a diagnostic-only probe of both the `to_bytes` route and those staged paths. Any path the probe shows reaching the publisher with a changed context gets a runtime A286-9 leg, drafted and independently reviewed before it produces evidence.
+
+**Counts.** The settled source has 89 product installs and 85 commits, at the amendment pin as well. The amendment's 88 and 84 were a miscount. Nothing depends on the count.
+
+**Line 261 paragraph.** After F-X298 the BindingPieces local cell commit moves the table into the commit, and Normal's replacement piece shares the installed slot. The phrases "extract/clone the same Native table required for commit" and "The mandatory final table clone is disclosed" therefore describe no clone in either mode. They are read as "commit the same Native table". Nothing else in the paragraph changes. The amendment's listing of the pin at B 12412 as an install with no pending pieces is also corrected: B 12409 sets the pieces first.
+
+**Structural check scope.** The A286-9 (c) check scans every file under `crates/rdocx-py/src`, `cfg(test)` code included, unless `published_context` is made module-private, in which case its own module suffices.
