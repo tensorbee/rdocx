@@ -47,7 +47,7 @@
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | in-progress | claude |
 | F-X308 | Reduce binary size and tune build profiles | L | pending | - |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M | in-progress | codex |
-| F-X310 | Refuse unsavable characters in body Paragraph.text before publication | S | pending | - |
+| F-X310 | Refuse unsavable characters in body Paragraph.text before publication | S | in-progress | claude |
 
 ## Sequencing note
 

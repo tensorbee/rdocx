@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 335 | 302 | 18 | 11 |
-| **Total** | **666** | **584** | **18** | **60** |
+| X, Cross-cutting | 335 | 302 | 19 | 10 |
+| **Total** | **666** | **584** | **19** | **59** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -889,7 +889,7 @@ HLD14 contract before adopting contributor changes.
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | S96.1 | M | in-progress |
 | F-X308 | Reduce binary size and tune build profiles | S96.1 | L | pending |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | S96.1 | M | in-progress |
-| F-X310 | Refuse unsavable characters in body Paragraph.text before publication | S96.1 | S | pending |
+| F-X310 | Refuse unsavable characters in body Paragraph.text before publication | S96.1 | S | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 
