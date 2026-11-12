@@ -34,7 +34,7 @@
 | F-X294 | Repair default and sparse comparison throughput regression | L | in-progress | codex |
 | F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | M | done | - |
 | F-X296 | Linearize cell paragraph location and keyed package lookups | M | in-progress | codex |
-| F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | L | in-progress | codex |
+| F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | L | done | - |
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | pending | - |
 | F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | in-progress | codex |
 | F-X300 | Reuse bundled fonts and index shaping and layout caches | M | in-progress | codex |
@@ -245,3 +245,16 @@ publication follows merely from this planning checkpoint.
 ## F-X295 local provider checkpoint
 
 F-X295 is done only at its approved genuine LOCAL provider implementation checkpoint, integrated at `fb62fc2fbef085958196976a4f07c579eea81fda`. Its31 selected runtime cases, seven policies, scoped type/lint and independent source review apply. Collection500+2 and source8 custody retain their separate scopes. The plan stays approved with complete catalogue functionality, all original numerical, memory, Native and risk riders pending. AS_BUILT and SPRINT_TRACKER wait for final acceptance. Its integrated source is an ancestor of the canonical Base used to claim its consumers. No final delivery or issue closure follows.
+
+## F-X297 local provider checkpoint
+
+F-X297 is done only at its approved genuine LOCAL provider implementation
+checkpoint for F-X298, integrated at `cbccc10ed9e620cef8667a10599c3b82cf016faf`
+after the completed F-X295 provider. The eight named LOCAL gate cases passed on
+the composed source, and focused merged-tree checks passed Native42, binding9
+and OPC17 with format, check and strict Clippy. The whole-feature independent
+microscope is clean at pass 5. The worker branch keeps the mechanism and the
+separately labelled Body-key behavior change as distinct commits. The plan
+stays approved. F-X295 work budgets for the new sites, installed public and
+typing, F-X286 combined repair, the full Native lib, timing, RSS and every final
+union obligation remain pending, with no AS_BUILT or SPRINT_TRACKER entry.

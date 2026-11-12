@@ -419,3 +419,8 @@ controls with a separate RED, mutant-backed remediation, format, check and
 strict Clippy, and a clean whole-feature review chain. The ordinary Body-key
 conversion lands in its own labelled commit. Final union obligations remain
 pending.
+
+The local provider source is integrated at
+`cbccc10ed9e620cef8667a10599c3b82cf016faf`, the squash of the reviewed worker
+commits. It is an ancestor of the canonical Base used by F-X298. The final
+sprint checklist item stays unticked.
