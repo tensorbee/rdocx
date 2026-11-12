@@ -29,7 +29,7 @@
 | F-X289 | Requalify historical native kerning and right-edge coverage | L | in-progress | codex |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | L | in-progress | claude |
 | F-X291 | Preserve whole-word runs in word-granularity comparison | M | done | - |
-| F-X292 | Move complete comment-thread anchors with their root | L | in-progress | codex |
+| F-X292 | Move complete comment-thread anchors with their root | L | in-progress | claude |
 | F-X293 | Align grid-span and cell-merge empty-cell handling | M | in-progress | codex |
 | F-X294 | Repair default and sparse comparison throughput regression | L | in-progress | codex |
 | F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | M | done | - |
@@ -290,6 +290,10 @@ Under Q-S961-INT-30 the user chose claude to remediate all four stories on new c
 ## F-X290 remediation transfer
 
 On 2026-11-12 the user routed the F-X290 remediation to claude under Q-S961-INT-30 and withdrew its body baseline rule under Q-S961-INT-31. F-X290 ownership moves from codex to claude on a new worker branch `work/f-x290-claude` cut from the current sprint head. The codex branch `work/f-x290-codex`, its integration at 78a3c9dc and its held worktree stay untouched as retained history. The remediation removes only the body rule, keeps the rest of the integrated F-X290 source and restores the eleven failing tests without changing their expectations. No other F-X290 obligation or acceptance row changes with this transfer.
+
+## F-X292 remediation transfer
+
+On 2026-11-12 the user routed the F-X292 remediation to claude under Q-S961-INT-30. Since F-X292, `Document::move_comment_to_text` compares the caller's literal, in which tabs and breaks have zero width, with the projected anchor text that keeps them, so a literal move across a tab or break is refused. The F-X292 plan keeps the existing literal finder and exact shown-text check (plan lines 33, 45, 56 and C7), so this is a regression. The repair passes the projected anchor text, as the range route does (evidence in the temp custody directory `s961-f292-rc-1`). F-X292 ownership moves from codex to claude on a new worker branch `work/f-x292-claude` cut from the current sprint head. The codex branch, its integration at 64d0cdd9 and any held worktree stay untouched as retained history. No other F-X292 obligation or acceptance row changes.
 
 ## F-X300 claim transfer
 
