@@ -858,8 +858,8 @@ impl IdAllocator {
     }
 
     fn revision_with_id(kind: &str, author: &str, timestamp: &str, inner: &str, id: i32) -> String {
-        let author = quick_xml::escape::escape(author);
-        let timestamp = quick_xml::escape::escape(timestamp);
+        let author = crate::escape_word_attribute(author);
+        let timestamp = crate::escape_word_attribute(timestamp);
         format!(
             r#"<w:{kind} w:id="{id}" w:author="{author}" w:date="{timestamp}">{inner}</w:{kind}>"#
         )
@@ -871,8 +871,8 @@ impl IdAllocator {
     }
 
     fn marker_with_id(kind: &str, author: &str, timestamp: &str, id: i32) -> String {
-        let author = quick_xml::escape::escape(author);
-        let timestamp = quick_xml::escape::escape(timestamp);
+        let author = crate::escape_word_attribute(author);
+        let timestamp = crate::escape_word_attribute(timestamp);
         format!(r#"<w:{kind} w:id="{id}" w:author="{author}" w:date="{timestamp}"/>"#)
     }
 }
@@ -3436,7 +3436,8 @@ fn story_wrapper(inner: &str, namespace_bindings: &[(String, String)]) -> Result
     let mut document = BytesStart::new(document_name.as_str());
     document.push_attribute((binding_name.as_str(), W_NS));
     for (name, value) in namespace_bindings {
-        document.push_attribute((name.as_str(), value.as_str()));
+        let escaped = crate::escape_word_attribute(value);
+        document.push_attribute((name.as_bytes(), escaped.as_bytes()));
     }
     writer.write_event(Event::Start(document))?;
     writer.write_event(Event::Start(BytesStart::new(body_name.as_str())))?;
@@ -6674,7 +6675,8 @@ fn note_fragment_envelope(xml: &str, bindings: &NamespaceBindings, note: bool) -
     let mut root = BytesStart::new(name.as_str());
     root.push_attribute((binding.as_str(), W_NS));
     for (key, value) in bindings {
-        root.push_attribute((key.as_str(), value.as_str()));
+        let escaped = crate::escape_word_attribute(value);
+        root.push_attribute((key.as_bytes(), escaped.as_bytes()));
     }
     let mut writer = Writer::new(Vec::new());
     writer.write_event(Event::Start(root))?;
@@ -13999,7 +14001,8 @@ fn source_content_envelope(xml: &str, context: &[(String, String)]) -> Result<Ve
     let mut writer = Writer::new(Vec::new());
     let mut root = BytesStart::new(name.as_str());
     for (key, value) in context {
-        root.push_attribute((key.as_str(), value.as_str()));
+        let escaped = crate::escape_word_attribute(value);
+        root.push_attribute((key.as_bytes(), escaped.as_bytes()));
     }
     writer.write_event(Event::Start(root))?;
     writer.get_mut().extend_from_slice(xml.as_bytes());

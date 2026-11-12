@@ -36475,6 +36475,2541 @@ fn author_mail_merge_mappings_use_word_slots() {
     );
 }
 
+// F-X314. Word attribute values round-trip markup and tab, LF and CR on every
+// writer, decode once on every reader, and keep their source bytes until the
+// owning element is regenerated.
+const FX314_WHITESPACE: [(&str, &str); 6] = [
+    ("a\tb", "a&#9;b"),
+    ("a\nb", "a&#10;b"),
+    ("a\rb", "a&#13;b"),
+    ("a\r\nb", "a&#13;&#10;b"),
+    ("a\t\tb", "a&#9;&#9;b"),
+    ("\tab\t", "&#9;ab&#9;"),
+];
+const FX314_MARKUP: [&str; 3] = ["R&D", "a<b>c", "q\"u'o"];
+const FX314_GOOD: &str = "https://example.com/ok";
+const FX314_FMTID: &str = "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}";
+#[allow(clippy::type_complexity)]
+const FX314_A14: &[(&str, &[(&str, &[&str])])] = &[
+    (
+        "tooltip",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "internal_tooltip",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "heading_tooltip",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "comment_author",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "comment_initials",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "reply_author",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "set_tag",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b>c"]),
+            ("pqq\"u'o", &["pqq&quot;u'o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "set_alias",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b>c"]),
+            ("pqq\"u'o", &["pqq&quot;u'o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "drop_down_display",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b>c"]),
+            ("pqq\"u'o", &["pqq&quot;u'o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "drop_down_value",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b>c"]),
+            ("pqq\"u'o", &["pqq&quot;u'o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "combo_display",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b>c"]),
+            ("pqq\"u'o", &["pqq&quot;u'o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "insert_tag",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "insert_alias",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "legacy_name",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "legacy_default",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "legacy_format",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "legacy_help",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "legacy_choice",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "permission_editor",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "permission_group",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "picture_name",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "picture_description",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "picture_title",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "field_instruction",
+        &[
+            ("AUTHOR pqR&Dz", &["AUTHOR pqR&amp;Dz"]),
+            ("AUTHOR pqa<b>cz", &["AUTHOR pqa&lt;b&gt;cz"]),
+            ("AUTHOR pqPlainz", &["AUTHOR pqPlainz"]),
+        ],
+    ),
+    (
+        "compare_author",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "list_level_text",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "list_level_font",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "watermark_text",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "drawingml_watermark_font_family",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "custom_xml_schema_uri",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b>c"]),
+            ("pqq\"u'o", &["pqq&quot;u'o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "font_ascii",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "font_east_asia",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "font_complex_script",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "default_font_name",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "style_font_name",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "style_name",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "style_id",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "style_based_on",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "style_next",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "style_link",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "paragraph_style",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "run_style",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "table_style",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "document_variable",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "compatibility_name",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "compatibility_uri",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "compatibility_value",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "building_block_name",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "building_block_name_update",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "building_block_category",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "building_block_category_update",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "building_block_description",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "building_block_description_update",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+    (
+        "custom_property_name",
+        &[
+            ("pqR&D", &["pqR&amp;D"]),
+            ("pqa<b>c", &["pqa&lt;b&gt;c"]),
+            ("pqq\"u'o", &["pqq&quot;u&apos;o"]),
+            ("pqPlain", &["pqPlain"]),
+        ],
+    ),
+];
+
+// A14: the first-save spelling of every markup and plain value per route,
+// captured from the predecessor run (`FX314_CAPTURE=1`). Only tab, LF and CR
+// change bytes.
+fn fx314_a14(route: &str) -> Option<&'static [(&'static str, &'static [&'static str])]> {
+    FX314_A14
+        .iter()
+        .find(|(name, _)| *name == route)
+        .map(|(_, rows)| *rows)
+}
+
+/// Markup and plain controls first, then every whitespace sample, each after
+/// the fixed prefix `pq`.
+fn fx314_values(prefix: &str) -> Vec<(String, Option<String>)> {
+    fx314_values_around(prefix, "")
+}
+
+fn fx314_values_around(prefix: &str, suffix: &str) -> Vec<(String, Option<String>)> {
+    let mut values = FX314_MARKUP
+        .iter()
+        .map(|value| (format!("{prefix}{value}{suffix}"), None))
+        .collect::<Vec<_>>();
+    values.push((
+        format!("{prefix}Plain{suffix}"),
+        Some(format!("{prefix}Plain{suffix}")),
+    ));
+    // A space stays a literal space, never `&#32;`. Its written form is
+    // pinned directly, so it has no A14 capture row.
+    values.push((
+        format!("{prefix}Sp ace{suffix}"),
+        Some(format!("{prefix}Sp ace{suffix}")),
+    ));
+    values.extend(FX314_WHITESPACE.iter().map(|(value, written)| {
+        (
+            format!("{prefix}{value}{suffix}"),
+            Some(format!("{prefix}{written}{suffix}")),
+        )
+    }));
+    values
+}
+
+/// `(part, attribute, raw, read)` for every attribute of every XML part, read
+/// as an XML 1.0 reader reads it.
+fn fx314_attributes(bytes: &[u8]) -> Vec<(String, String, String, String)> {
+    let package = OpcPackage::from_reader(std::io::Cursor::new(bytes.to_vec())).unwrap();
+    let mut names = package.parts.keys().cloned().collect::<Vec<_>>();
+    names.sort();
+    let mut found = Vec::new();
+    for name in names {
+        if !(name.ends_with(".xml") || name.ends_with(".rels")) {
+            continue;
+        }
+        let Some(data) = package.get_part(&name) else {
+            continue;
+        };
+        let mut reader = quick_xml::Reader::from_reader(data);
+        let mut buffer = Vec::new();
+        loop {
+            match reader.read_event_into(&mut buffer).unwrap() {
+                quick_xml::events::Event::Start(element)
+                | quick_xml::events::Event::Empty(element) => {
+                    for attribute in element.attributes() {
+                        let attribute = attribute.unwrap();
+                        let raw = String::from_utf8(attribute.value.to_vec()).unwrap();
+                        let read = attribute
+                            .decoded_and_normalized_value(
+                                quick_xml::XmlVersion::Implicit1_0,
+                                element.decoder(),
+                            )
+                            .map(Cow::into_owned)
+                            .unwrap_or_else(|_| raw.clone());
+                        found.push((
+                            name.clone(),
+                            String::from_utf8_lossy(attribute.key.as_ref()).into_owned(),
+                            raw,
+                            read,
+                        ));
+                    }
+                }
+                quick_xml::events::Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+    }
+    found
+}
+
+/// The raw spellings of the attributes read as exactly `value`.
+fn fx314_saved(bytes: &[u8], value: &str, written: Option<&str>) -> Vec<String> {
+    let attributes = fx314_attributes(bytes);
+    let mut hits = attributes
+        .iter()
+        .filter(|(_, _, _, read)| read == value)
+        .map(|(_, _, raw, _)| raw.clone())
+        .collect::<Vec<_>>();
+    let near = attributes
+        .iter()
+        .filter(|(_, _, raw, _)| raw.contains("pq"))
+        .collect::<Vec<_>>();
+    assert!(!hits.is_empty(), "{value:?} not read back: {near:?}");
+    if let Some(written) = written {
+        assert!(
+            hits.iter().any(|raw| raw == written),
+            "{value:?} as {written:?}: {hits:?}"
+        );
+    }
+    for raw in &hits {
+        assert!(!raw.contains(['\t', '\n', '\r']), "{value:?}: {hits:?}");
+        assert!(
+            !raw.contains("&amp;amp;") && !raw.contains("&amp;#"),
+            "{value:?}: {hits:?}"
+        );
+    }
+    hits.sort();
+    hits.dedup();
+    hits
+}
+
+type Fx314Getter<'a> = &'a dyn Fn(&Document) -> Option<String>;
+
+/// Author every value through one route, then compare the saved bytes, an XML
+/// 1.0 reader, the live and reread getter, and a second regenerating save.
+fn fx314_route(route: &str, build: &dyn Fn(&str) -> Document, getter: Option<Fx314Getter<'_>>) {
+    fx314_route_with(route, ("pq", ""), &|_| false, build, getter);
+}
+
+/// `fx314_route` with a route-specific prefix and suffix, for a value that
+/// must start with a token and is trimmed, such as a field instruction.
+fn fx314_route_with(
+    route: &str,
+    (prefix, suffix): (&str, &str),
+    refused: &dyn Fn(&str) -> bool,
+    build: &dyn Fn(&str) -> Document,
+    getter: Option<Fx314Getter<'_>>,
+) {
+    fx314_leg(&format!("A6 {route}"), || {
+        let capture = std::env::var_os("FX314_CAPTURE").is_some();
+        for (value, written) in fx314_values_around(prefix, suffix) {
+            if refused(&value) {
+                continue;
+            }
+            let mut document = build(&value);
+            let bytes = document.to_bytes().unwrap();
+            if capture {
+                if written.is_none() || !value.contains(['\t', '\n', '\r']) {
+                    let mut raws = fx314_attributes(&bytes)
+                        .into_iter()
+                        .filter(|(_, _, raw, read)| raw.starts_with(prefix) && read == &value)
+                        .map(|(_, _, raw, _)| raw)
+                        .collect::<Vec<_>>();
+                    raws.sort();
+                    raws.dedup();
+                    println!("FX314-A14 {route} {value:?} {raws:?}");
+                }
+                continue;
+            }
+            if let Some(getter) = getter {
+                assert_eq!(
+                    getter(&document).as_deref(),
+                    Some(value.as_str()),
+                    "{route} live"
+                );
+            }
+            let raws = fx314_saved(&bytes, &value, written.as_deref());
+            if !value.contains(['\t', '\n', '\r'])
+                && !value.contains("Sp ace")
+                && let Some(rows) = fx314_a14(route)
+            {
+                let pinned = rows
+                    .iter()
+                    .find(|(pinned, _)| *pinned == value)
+                    .map(|(_, raws)| raws.iter().map(|raw| (*raw).to_owned()).collect::<Vec<_>>());
+                assert_eq!(pinned.as_ref(), Some(&raws), "{route} A14 {value:?}");
+            }
+            let mut reread = Document::from_bytes(&bytes).unwrap();
+            if let Some(getter) = getter {
+                assert_eq!(
+                    getter(&reread).as_deref(),
+                    Some(value.as_str()),
+                    "{route} reread"
+                );
+            }
+            reread.add_paragraph("later");
+            let again = reread.to_bytes().unwrap();
+            // Whitespace keeps its written form. Markup may move to the model
+            // writer's own escape when the element is regenerated.
+            fx314_saved(&again, &value, written.as_deref());
+            if let Some(getter) = getter {
+                let third = Document::from_bytes(&again).unwrap();
+                assert_eq!(
+                    getter(&third).as_deref(),
+                    Some(value.as_str()),
+                    "{route} second"
+                );
+            }
+        }
+    });
+}
+
+fn fx314_held(text: &str) -> Document {
+    let mut document = Document::new();
+    document.add_paragraph(text);
+    document
+}
+
+fn fx314_first_run_range() -> RunRange {
+    RunRange {
+        start: RunPosition {
+            body_index: 0,
+            run_index: 0,
+        },
+        end: RunPosition {
+            body_index: 0,
+            run_index: 1,
+        },
+    }
+}
+
+fn fx314_story_range(document: &Document) -> rdocx::StoryRunRange {
+    let body = body_story(document);
+    let location = document
+        .story_items(&body)
+        .unwrap()
+        .into_iter()
+        .find(|item| item.kind() == StoryItemKind::Paragraph)
+        .unwrap()
+        .location()
+        .clone();
+    rdocx::StoryRunRange {
+        start: rdocx::StoryRunPosition {
+            location: location.clone(),
+            run_index: 0,
+        },
+        end: rdocx::StoryRunPosition {
+            location,
+            run_index: 1,
+        },
+    }
+}
+
+fn fx314_png() -> Vec<u8> {
+    fn chunk(kind: &[u8], data: &[u8]) -> Vec<u8> {
+        let mut crc_input = kind.to_vec();
+        crc_input.extend_from_slice(data);
+        let mut out = (data.len() as u32).to_be_bytes().to_vec();
+        out.extend_from_slice(&crc_input);
+        out.extend_from_slice(&fx314_crc32(&crc_input).to_be_bytes());
+        out
+    }
+    let mut ihdr = Vec::new();
+    ihdr.extend_from_slice(&1u32.to_be_bytes());
+    ihdr.extend_from_slice(&1u32.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+    let idat = miniz_oxide::deflate::compress_to_vec_zlib(&[0, 255, 0, 0], 6);
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    png.extend(chunk(b"IHDR", &ihdr));
+    png.extend(chunk(b"IDAT", &idat));
+    png.extend(chunk(b"IEND", b""));
+    png
+}
+
+fn fx314_crc32(bytes: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for byte in bytes {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+/// Reopen `document` with literal replacements applied to its XML parts.
+fn fx314_rewritten(document: &mut Document, replacements: &[(&str, &str)]) -> Document {
+    Document::from_bytes(&fx314_rewritten_bytes(document, replacements)).unwrap()
+}
+
+/// The package bytes of `document` with literal replacements applied to its
+/// XML parts.
+fn fx314_rewritten_bytes(document: &mut Document, replacements: &[(&str, &str)]) -> Vec<u8> {
+    let mut package = package_of(document);
+    let mut used = vec![false; replacements.len()];
+    let names = package.parts.keys().cloned().collect::<Vec<_>>();
+    for name in names {
+        if !name.ends_with(".xml") {
+            continue;
+        }
+        let mut data = package.get_part(&name).unwrap().to_vec();
+        let mut changed = false;
+        for (index, (old, new)) in replacements.iter().enumerate() {
+            if fx314_contains(&data, old.as_bytes()) {
+                data = fx314_replace(&data, old.as_bytes(), new.as_bytes());
+                used[index] = true;
+                changed = true;
+            }
+        }
+        if changed {
+            package.set_part(&name, data);
+        }
+    }
+    assert!(used.iter().all(|used| *used), "{replacements:?} {used:?}");
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    bytes.into_inner()
+}
+
+fn fx314_contains(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle)
+}
+
+fn fx314_replace(haystack: &[u8], old: &[u8], new: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(haystack.len());
+    let mut index = 0;
+    while index < haystack.len() {
+        if haystack[index..].starts_with(old) {
+            out.extend_from_slice(new);
+            index += old.len();
+        } else {
+            out.push(haystack[index]);
+            index += 1;
+        }
+    }
+    out
+}
+
+fn fx314_xml_parts(bytes: &[u8]) -> BTreeMap<String, Vec<u8>> {
+    let package = OpcPackage::from_reader(std::io::Cursor::new(bytes.to_vec())).unwrap();
+    package
+        .parts
+        .iter()
+        .filter(|(name, _)| name.ends_with(".xml"))
+        .map(|(name, data)| (name.clone(), data.to_vec()))
+        .collect()
+}
+
+/// The `/BaseFont` names of the deterministic, bundled-font-only PDF.
+fn fx314_pdf_fonts(document: &Document) -> Vec<String> {
+    let pdf = document.to_pdf_deterministic().unwrap();
+    let text = String::from_utf8_lossy(&pdf).into_owned();
+    let mut fonts = text
+        .split("/BaseFont")
+        .skip(1)
+        .filter_map(|rest| {
+            let rest = rest.trim_start().strip_prefix('/')?;
+            Some(
+                rest.chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '_'))
+                    .collect::<String>(),
+            )
+        })
+        .collect::<Vec<_>>();
+    fonts.sort();
+    fonts.dedup();
+    fonts
+}
+
+fn fx314_style_name(document: &Document, style_id: &str) -> Option<String> {
+    document
+        .style(style_id)
+        .and_then(|style| style.name().map(str::to_owned))
+}
+
+fn fx314_styled(id: &str, name: &str, bold: bool) -> Document {
+    let mut document = Document::new();
+    let mut builder = StyleBuilder::paragraph(id, name);
+    if bold {
+        builder = builder.run_properties(CT_RPr {
+            bold: Some(true),
+            ..Default::default()
+        });
+    }
+    document.add_style(builder).unwrap();
+    document.add_paragraph("Target").style(id);
+    document
+}
+
+fn fx314_writer_routes() {
+    let first_run_font = |slot: rdocx::RunFontSlot| {
+        move |document: &Document| {
+            document.paragraphs()[0]
+                .runs()
+                .next()
+                .and_then(|run| run.slot_font(slot).map(str::to_owned))
+        }
+    };
+    // Hyperlinks.
+    fx314_route(
+        "tooltip",
+        &|value| {
+            let mut document = Document::new();
+            let rid = document.add_hyperlink_relationship(FX314_GOOD);
+            document
+                .add_paragraph("")
+                .add_hyperlink_with_tooltip("link", &rid, Some(value))
+                .unwrap();
+            document
+        },
+        None,
+    );
+    fx314_route(
+        "internal_tooltip",
+        &|value| {
+            let mut document = Document::new();
+            document
+                .add_paragraph("")
+                .add_internal_hyperlink("link", "target", Some(value));
+            document
+        },
+        None,
+    );
+    fx314_route(
+        "heading_tooltip",
+        &|value| {
+            let mut document = Document::new();
+            document.add_paragraph("Target").set_style("Heading1");
+            document.add_paragraph("See ");
+            let heading = document.paragraph_story_location(0).unwrap().unwrap();
+            let source = document.paragraph_story_location(1).unwrap().unwrap();
+            document
+                .add_heading_hyperlink_at(&source, &heading, "target", Some(value))
+                .unwrap();
+            document
+        },
+        None,
+    );
+    // Comments.
+    let author = |value: &str| {
+        let mut document = fx314_held("held text");
+        document
+            .add_comment(fx314_first_run_range(), value, Some(value), "c")
+            .unwrap();
+        document
+    };
+    fx314_route(
+        "comment_author",
+        &author,
+        Some(&|document: &Document| document.comments()[0].author().map(str::to_owned)),
+    );
+    fx314_route(
+        "comment_initials",
+        &author,
+        Some(&|document: &Document| document.comments()[0].initials().map(str::to_owned)),
+    );
+    fx314_route(
+        "reply_author",
+        &|value| {
+            let mut document = fx314_held("held text");
+            let parent = document
+                .add_comment(fx314_first_run_range(), "A", None, "c")
+                .unwrap();
+            document.reply_to(parent, value, "r").unwrap();
+            document
+        },
+        Some(&|document: &Document| {
+            document
+                .comments()
+                .last()
+                .and_then(|comment| comment.author().map(str::to_owned))
+        }),
+    );
+    // Content controls.
+    let control_getter = |tag: bool| {
+        move |document: &Document| {
+            let controls = document.content_controls();
+            let control = controls.first()?;
+            if tag { control.tag() } else { control.alias() }.map(str::to_owned)
+        }
+    };
+    fx314_route(
+        "set_tag",
+        &|value| {
+            let mut document = rich_shell("ctl");
+            let location = control_by_tag(&document, "ctl");
+            document
+                .set_content_control_tag(&location, Some(value))
+                .unwrap();
+            document
+        },
+        Some(&control_getter(true)),
+    );
+    fx314_route(
+        "set_alias",
+        &|value| {
+            let mut document = rich_shell("ctl");
+            let location = control_by_tag(&document, "ctl");
+            document
+                .set_content_control_alias(&location, Some(value))
+                .unwrap();
+            document
+        },
+        Some(&control_getter(false)),
+    );
+    for (route, combo, display) in [
+        ("drop_down_display", false, true),
+        ("drop_down_value", false, false),
+        ("combo_display", true, true),
+    ] {
+        fx314_route(
+            route,
+            &|value| {
+                let mut document = rich_shell("ctl");
+                let location = control_by_tag(&document, "ctl");
+                let items = vec![if display {
+                    (value.to_owned(), "v".to_owned())
+                } else {
+                    ("D".to_owned(), value.to_owned())
+                }];
+                let payload = if combo {
+                    rdocx::ContentControlTypePayload::ComboBox { items }
+                } else {
+                    rdocx::ContentControlTypePayload::DropDownList { items }
+                };
+                document
+                    .set_content_control_type(&location, payload)
+                    .unwrap();
+                document
+            },
+            None,
+        );
+    }
+    for (route, tag) in [("insert_tag", true), ("insert_alias", false)] {
+        fx314_route(
+            route,
+            &|value| {
+                let mut document = Document::new();
+                let mut spec = content_control_spec(
+                    rdocx::ContentControlPlacement::Block,
+                    rdocx_oxml::content_control::SdtType::RichText,
+                    "t",
+                );
+                if tag {
+                    spec.tag = Some(value.to_owned());
+                } else {
+                    spec.alias = Some(value.to_owned());
+                }
+                document
+                    .insert_content_control(
+                        &rdocx::ContentLocation::end(body_story(&document)),
+                        spec,
+                    )
+                    .unwrap();
+                document
+            },
+            Some(&control_getter(tag)),
+        );
+    }
+    // Legacy form fields.
+    let legacy = |options: rdocx::LegacyFormFieldOptions,
+                  definition: rdocx::LegacyFormFieldDefinition| {
+        let mut document = Document::new();
+        let field = rdocx::Field::from_legacy_form(options, definition).unwrap();
+        document
+            .add_paragraph("")
+            .add_run("")
+            .add_field_value(field)
+            .unwrap();
+        document
+    };
+    let text_input =
+        |default: Option<&str>, format: Option<&str>| rdocx::LegacyFormFieldDefinition::TextInput {
+            input_type: rdocx::LegacyTextInputType::Regular,
+            default: default.map(str::to_owned),
+            value: "v".to_owned(),
+            max_length: None,
+            format: format.map(str::to_owned),
+        };
+    fx314_route(
+        "legacy_name",
+        &|value| {
+            legacy(
+                rdocx::LegacyFormFieldOptions {
+                    name: Some(value.to_owned()),
+                    ..Default::default()
+                },
+                text_input(None, None),
+            )
+        },
+        Some(&|document: &Document| document.legacy_form_fields().unwrap()[0].name.clone()),
+    );
+    fx314_route(
+        "legacy_default",
+        &|value| legacy(Default::default(), text_input(Some(value), None)),
+        None,
+    );
+    fx314_route(
+        "legacy_format",
+        &|value| legacy(Default::default(), text_input(None, Some(value))),
+        None,
+    );
+    fx314_route(
+        "legacy_help",
+        &|value| {
+            legacy(
+                rdocx::LegacyFormFieldOptions {
+                    help_text: Some(rdocx::LegacyFormInfoText::Text(value.to_owned())),
+                    status_text: Some(rdocx::LegacyFormInfoText::Text(value.to_owned())),
+                    ..Default::default()
+                },
+                text_input(None, None),
+            )
+        },
+        None,
+    );
+    fx314_route(
+        "legacy_choice",
+        &|value| {
+            legacy(
+                Default::default(),
+                rdocx::LegacyFormFieldDefinition::DropDownList {
+                    choices: vec![value.to_owned(), "b".to_owned()],
+                    default_index: 0,
+                    selected_index: 0,
+                },
+            )
+        },
+        Some(&|document: &Document| {
+            document.legacy_form_fields().unwrap()[0]
+                .choices
+                .first()
+                .cloned()
+        }),
+    );
+    // Permission ranges.
+    for (route, editor) in [("permission_editor", true), ("permission_group", false)] {
+        fx314_route(
+            route,
+            &|value| {
+                let mut document = fx314_held("Anchor");
+                let range = fx314_story_range(&document);
+                let (editor, group) = if editor {
+                    (Some(value), None)
+                } else {
+                    (None, Some(value))
+                };
+                document
+                    .add_story_permission_range(editor, group, range)
+                    .unwrap();
+                document
+            },
+            None,
+        );
+    }
+    // Pictures.
+    let picture = |value: &str| {
+        let mut document = Document::new();
+        let body = body_story(&document);
+        document
+            .add_picture_with_options(
+                &body,
+                &fx314_png(),
+                "a.png",
+                rdocx::PictureOptions {
+                    width: Length::emu(9525),
+                    height: Length::emu(9525),
+                    crop: None,
+                    anchor: None,
+                    name: Some(value.to_owned()),
+                    description: Some(value.to_owned()),
+                    title: Some(value.to_owned()),
+                    decorative: false,
+                },
+            )
+            .unwrap();
+        document
+    };
+    fx314_route(
+        "picture_name",
+        &picture,
+        Some(&|document: &Document| document.pictures().unwrap()[0].name.clone()),
+    );
+    fx314_route(
+        "picture_description",
+        &picture,
+        Some(&|document: &Document| document.pictures().unwrap()[0].description.clone()),
+    );
+    fx314_route(
+        "picture_title",
+        &picture,
+        Some(&|document: &Document| document.pictures().unwrap()[0].title.clone()),
+    );
+    // Field instruction.
+    // An instruction holding an unbalanced quote is accepted by `add_field`
+    // and refused by the save today. F-X314 keeps that refusal and message,
+    // so the route leaves that value out.
+    let mut document = Document::new();
+    document
+        .add_paragraph("")
+        .add_run("")
+        .add_field("AUTHOR pqq\"u'o", "x")
+        .unwrap();
+    assert_eq!(
+        document.to_bytes().unwrap_err().to_string(),
+        "OXML parsing error: invalid value: unbalanced field instruction quotes"
+    );
+    fx314_route_with(
+        "field_instruction",
+        ("AUTHOR pq", "z"),
+        &|value| value.contains('"'),
+        &|value| {
+            let mut document = Document::new();
+            document
+                .add_paragraph("")
+                .add_run("")
+                .add_field(value, "x")
+                .unwrap();
+            document
+        },
+        None,
+    );
+    // Comparison authors.
+    fx314_route(
+        "compare_author",
+        &|value| {
+            let mut original = fx314_held("one two");
+            let edited = fx314_held("one three");
+            original
+                .compare(&edited, value, "2026-11-12T00:00:00Z")
+                .unwrap();
+            original
+        },
+        Some(&|document: &Document| {
+            document
+                .revisions()
+                .first()
+                .map(|revision| revision.author().to_owned())
+        }),
+    );
+    // Numbering.
+    fx314_route(
+        "list_level_text",
+        &|value| {
+            let mut document = Document::new();
+            document
+                .add_numbering_definition(&[ListLevel::bullet().level_text(value)])
+                .unwrap();
+            document
+        },
+        None,
+    );
+    fx314_route(
+        "list_level_font",
+        &|value| {
+            let mut document = Document::new();
+            document
+                .add_numbering_definition(&[ListLevel::bullet().level_text("-").marker_properties(
+                    CT_RPr {
+                        font_ascii: Some(value.to_owned()),
+                        ..Default::default()
+                    },
+                )])
+                .unwrap();
+            document
+        },
+        None,
+    );
+    // Watermarks.
+    fx314_route(
+        "watermark_text",
+        &|value| {
+            let mut document = fx314_held("x");
+            document.set_text_watermark(value).unwrap();
+            document
+        },
+        None,
+    );
+    fx314_route(
+        "drawingml_watermark_font_family",
+        &|value| {
+            let mut document = fx314_held("x");
+            document
+                .set_drawingml_text_watermark_for(
+                    0,
+                    HdrFtrType::Default,
+                    "W",
+                    rdocx::TextWatermarkOptions {
+                        font_family: Some(value.to_owned()),
+                        ..Default::default()
+                    },
+                    Length::pt(36.0),
+                )
+                .unwrap();
+            document
+        },
+        None,
+    );
+    // Custom XML schema references.
+    fx314_route(
+        "custom_xml_schema_uri",
+        &|value| {
+            let mut document = Document::new();
+            document
+                .add_custom_xml_store(br#"<ns:root xmlns:ns="urn:example"/>"#, &[value])
+                .unwrap();
+            document
+        },
+        None,
+    );
+    // Fonts.
+    for (route, slot) in [
+        ("font_ascii", rdocx::RunFontSlot::Ascii),
+        ("font_east_asia", rdocx::RunFontSlot::EastAsia),
+        ("font_complex_script", rdocx::RunFontSlot::ComplexScript),
+    ] {
+        fx314_route(
+            route,
+            &|value| {
+                let mut document = Document::new();
+                document
+                    .add_paragraph("")
+                    .add_run("x")
+                    .set_slot_font(slot, Some(value));
+                document
+            },
+            Some(&first_run_font(slot)),
+        );
+    }
+    fx314_route(
+        "default_font_name",
+        &|value| {
+            let mut document = Document::new();
+            document.set_default_font_name_value(Some(value)).unwrap();
+            document
+        },
+        Some(&|document: &Document| document.default_font_name().map(str::to_owned)),
+    );
+    fx314_route(
+        "style_font_name",
+        &|value| {
+            let mut document = Document::new();
+            document
+                .add_style(StyleBuilder::paragraph("FX314Font", "FX314 font").font(value))
+                .unwrap();
+            document
+        },
+        None,
+    );
+    // Styles: names, ids and references.
+    fx314_route(
+        "style_name",
+        &|value| {
+            let mut document = Document::new();
+            document
+                .add_style(StyleBuilder::paragraph("FX314", value))
+                .unwrap();
+            document
+        },
+        Some(&|document: &Document| fx314_style_name(document, "FX314")),
+    );
+    let identified = |value: &str| {
+        let mut document = Document::new();
+        let run_id = format!("{value}Run");
+        let table_id = format!("{value}Table");
+        document
+            .add_style(StyleBuilder::paragraph(value, "FX314 id"))
+            .unwrap();
+        document
+            .add_style(StyleBuilder::character(&run_id, "FX314 run"))
+            .unwrap();
+        document
+            .add_style(
+                StyleBuilder::paragraph("FX314Child", "FX314 child")
+                    .based_on(value)
+                    .next_style(value)
+                    .linked_style(&run_id),
+            )
+            .unwrap();
+        document
+            .add_style(StyleBuilder::table(&table_id, "FX314 table"))
+            .unwrap();
+        document
+            .add_paragraph("")
+            .style(value)
+            .add_run("x")
+            .style(&run_id);
+        document.add_table(1, 1).style(&table_id);
+        document
+    };
+    let child = |field: u8| {
+        move |document: &Document| {
+            let style = document.style("FX314Child")?;
+            match field {
+                0 => style.based_on(),
+                1 => style.next_style(),
+                _ => style.linked_style().and_then(|id| id.strip_suffix("Run")),
+            }
+            .map(str::to_owned)
+        }
+    };
+    fx314_route(
+        "style_id",
+        &identified,
+        Some(&|document: &Document| {
+            document
+                .styles()
+                .iter()
+                .find(|style| style.name() == Some("FX314 id"))
+                .map(|style| style.style_id().to_owned())
+        }),
+    );
+    fx314_route("style_based_on", &identified, Some(&child(0)));
+    fx314_route("style_next", &identified, Some(&child(1)));
+    fx314_route("style_link", &identified, Some(&child(2)));
+    fx314_route(
+        "paragraph_style",
+        &identified,
+        Some(&|document: &Document| document.paragraphs()[0].style_id().map(str::to_owned)),
+    );
+    fx314_route(
+        "run_style",
+        &identified,
+        Some(&|document: &Document| {
+            document.paragraphs()[0].runs().next().and_then(|run| {
+                run.style_id()
+                    .and_then(|id| id.strip_suffix("Run"))
+                    .map(str::to_owned)
+            })
+        }),
+    );
+    fx314_route(
+        "table_style",
+        &identified,
+        Some(&|document: &Document| {
+            document.tables()[0]
+                .style_id()
+                .and_then(|id| id.strip_suffix("Table"))
+                .map(str::to_owned)
+        }),
+    );
+    fx314_leg("A6 lookup by decoded id after reopen", || {
+        // Lookup by the decoded id and name after a reopen.
+        let lookups = if std::env::var_os("FX314_CAPTURE").is_some() {
+            Vec::new()
+        } else {
+            fx314_values("pq")
+        };
+        for (value, _) in lookups {
+            let mut document = identified(&value);
+            let reopened = reopen_document(&mut document);
+            assert!(reopened.style(&value).is_some(), "{value:?}");
+            assert_eq!(
+                reopened.style("FX314Child").unwrap().based_on(),
+                Some(value.as_str())
+            );
+        }
+    });
+    // Native-only settings and building blocks.
+    fx314_route(
+        "document_variable",
+        &|value| {
+            let mut document = Document::new();
+            document.set_document_variable(value, value).unwrap();
+            document
+        },
+        Some(&|document: &Document| {
+            let names = ["pqR&D", "pqa<b>c", "pqq\"u'o", "pqPlain", "pqSp ace"]
+                .into_iter()
+                .map(str::to_owned)
+                .chain(
+                    FX314_WHITESPACE
+                        .iter()
+                        .map(|(value, _)| format!("pq{value}")),
+                )
+                .collect::<Vec<_>>();
+            names
+                .iter()
+                .find_map(|name| document.document_variable(name).map(str::to_owned))
+        }),
+    );
+    for (route, field) in [
+        ("compatibility_name", 0),
+        ("compatibility_uri", 1),
+        ("compatibility_value", 2),
+    ] {
+        fx314_route(
+            route,
+            &|value| {
+                let mut document = Document::new();
+                let mut values = ["fx314Name", "urn:fx314", "15"];
+                values[field] = value;
+                document
+                    .set_compatibility_setting(values[0], values[1], values[2])
+                    .unwrap();
+                document
+            },
+            Some(&|document: &Document| {
+                document.compatibility_settings().last().map(|setting| {
+                    match field {
+                        0 => &setting.name,
+                        1 => &setting.uri,
+                        _ => &setting.value,
+                    }
+                    .clone()
+                })
+            }),
+        );
+    }
+    let block = |name: &str, category: &str, description: &str| rdocx::BuildingBlock {
+        name: name.to_owned(),
+        kind: rdocx::BuildingBlockKind::BuildingBlock,
+        category: Some(category.to_owned()),
+        description: Some(description.to_owned()),
+        guid: None,
+        gallery: Some("docParts".to_owned()),
+        behaviors: Vec::new(),
+        body: {
+            let mut body = rdocx_oxml::document::CT_Body::new();
+            body.sect_pr = None;
+            body.content.push(std::sync::Arc::new(
+                rdocx_oxml::document::BodyContent::Paragraph(Box::default()),
+            ));
+            body
+        },
+    };
+    for (route, field) in [
+        ("building_block_name", 0),
+        ("building_block_category", 1),
+        ("building_block_description", 2),
+    ] {
+        let fields = move |value: &str| {
+            let mut values = ["block", "category", "description"];
+            values[field] = value;
+            values.map(str::to_owned)
+        };
+        fx314_route(
+            route,
+            &|value| {
+                let mut document = Document::new();
+                let [name, category, description] = fields(value);
+                document
+                    .create_building_block(block(&name, &category, &description))
+                    .unwrap();
+                document
+            },
+            Some(&|document: &Document| {
+                let info = document.building_blocks().unwrap().into_iter().next()?;
+                Some(match field {
+                    0 => info.block.name,
+                    1 => info.block.category?,
+                    _ => info.block.description?,
+                })
+            }),
+        );
+        fx314_route(
+            &format!("{route}_update"),
+            &|value| {
+                let mut document = Document::new();
+                let created = document
+                    .create_building_block(block("block", "category", "description"))
+                    .unwrap();
+                let [name, category, description] = fields(value);
+                document
+                    .update_building_block(&created, block(&name, &category, &description))
+                    .unwrap();
+                document
+            },
+            Some(&|document: &Document| {
+                let info = document.building_blocks().unwrap().into_iter().next()?;
+                Some(match field {
+                    0 => info.block.name,
+                    1 => info.block.category?,
+                    _ => info.block.description?,
+                })
+            }),
+        );
+    }
+    // The building block gallery is an enumeration. Record what each value
+    // does today, refusal and message included.
+    fx314_leg("A6 building_block_gallery", || {
+        let outcomes = fx314_values("pq")
+            .into_iter()
+            .map(|(value, _)| {
+                let mut document = Document::new();
+                let mut entry = block("block", "category", "description");
+                entry.gallery = Some(value.clone());
+                let outcome = document
+                    .create_building_block(entry)
+                    .map(|_| "accepted".to_owned())
+                    .unwrap_or_else(|error| error.to_string());
+                (value, outcome)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(outcomes.len(), fx314_values("pq").len());
+        for (value, outcome) in outcomes {
+            assert_eq!(
+                outcome, "a building block gallery must be a schema enumeration",
+                "{value:?}"
+            );
+        }
+    });
+    // Custom document property names.
+    fx314_route(
+        "custom_property_name",
+        &|value| {
+            let mut document = Document::new();
+            document
+                .set_custom_property(rdocx::CustomProperty {
+                    fmtid: FX314_FMTID.to_owned(),
+                    pid: 2,
+                    name: Some(value.to_owned()),
+                    value: rdocx::CustomPropertyValue::Lpwstr("v".to_owned()),
+                })
+                .unwrap();
+            document
+        },
+        Some(&|document: &Document| document.custom_properties().first()?.name.clone()),
+    );
+}
+
+/// A7: fonts reach resolution decoded, and an embedded alias is matched.
+fn fx314_font_matching() {
+    let twin = |spelling: &str| {
+        let mut seed = fx314_held("");
+        seed.paragraph_mut(0)
+            .unwrap()
+            .add_run("iiiiWWWW font twin")
+            .set_font("SeedFont");
+        fx314_rewritten(
+            &mut seed,
+            &[(r#"w:ascii="SeedFont""#, &format!(r#"w:ascii="{spelling}""#))],
+        )
+    };
+    let reference = twin("Courier&#32;New");
+    let literal = twin("Courier New");
+    assert_eq!(
+        reference.paragraphs()[0].runs().next().unwrap().font_name(),
+        Some("Courier New")
+    );
+    let fonts = fx314_pdf_fonts(&reference);
+    assert_eq!(fonts, fx314_pdf_fonts(&literal));
+    assert!(
+        fonts.iter().any(|font| font.contains("LiberationMono")),
+        "{fonts:?}"
+    );
+    // Equal layout bounds: every glyph run has the same text, origin,
+    // advances and face family in the deterministic bundled-font layout.
+    let runs = fx314_layout_runs(&reference);
+    assert!(!runs.is_empty());
+    assert_eq!(runs, fx314_layout_runs(&literal));
+    assert!(
+        runs.iter()
+            .any(|run| run.0.contains("twin") && run.3 == "Liberation Mono"),
+        "{runs:?}"
+    );
+
+    let mono = include_bytes!("../../oxml-layout/fonts/LiberationMono-Regular.ttf");
+    let mut document = fx314_held("");
+    document
+        .paragraph_mut(0)
+        .unwrap()
+        .add_run("iiiiWWWW embedded")
+        .set_font("R&D");
+    document
+        .embed_font(
+            "R&D",
+            rdocx::EmbeddedFont::new(
+                rdocx::EmbeddedFontKind::Regular,
+                mono.to_vec(),
+                "{00112233-4455-6677-8899-AABBCCDDEEFF}",
+                rdocx::FontEmbeddingLicense::new(true, "Liberation fonts SIL OFL 1.1"),
+            ),
+        )
+        .unwrap();
+    let fresh = fx314_pdf_fonts(&document);
+    let reopened = reopen_document(&mut document);
+    assert_eq!(
+        reopened.paragraphs()[0].runs().next().unwrap().font_name(),
+        Some("R&D")
+    );
+    let fonts = fx314_pdf_fonts(&reopened);
+    assert_eq!(fonts, fresh);
+    assert!(
+        !fonts.iter().any(|font| font.contains("Carlito")),
+        "{fonts:?}"
+    );
+    // The reopened run is laid out with the embedded face itself. No bundled
+    // mapping exists for the name `R&D`, so only the embedded alias supplies
+    // these bytes.
+    let layout = reopened.layout_deterministic().unwrap();
+    let mut faces = Vec::new();
+    for page in &layout.layout.pages {
+        oxml_layout::walk(&page.elements, &mut |element, _| {
+            if let oxml_layout::PositionedElement::Text(run) = element
+                && run.text.contains("embedded")
+            {
+                faces.push(run.font_id);
+            }
+        });
+    }
+    assert!(!faces.is_empty());
+    for face in faces {
+        let data = &layout
+            .layout
+            .fonts
+            .iter()
+            .find(|font| font.id == face)
+            .unwrap()
+            .data;
+        assert_eq!(&data[..], &mono[..]);
+    }
+    assert_eq!(fx314_layout_runs(&reopened), fx314_layout_runs(&document));
+}
+
+/// `(text, origin, total advance, face family)` of every glyph run in the
+/// deterministic bundled-font layout.
+fn fx314_layout_runs(document: &Document) -> Vec<(String, String, String, String)> {
+    let layout = document.layout_deterministic().unwrap();
+    let mut runs = Vec::new();
+    for page in &layout.layout.pages {
+        oxml_layout::walk(&page.elements, &mut |element, _| {
+            if let oxml_layout::PositionedElement::Text(run) = element {
+                let family = layout
+                    .layout
+                    .fonts
+                    .iter()
+                    .find(|font| font.id == run.font_id)
+                    .map(|font| font.family.clone())
+                    .unwrap_or_default();
+                runs.push((
+                    run.text.clone(),
+                    format!("{:?}", run.origin),
+                    format!("{:.3}", run.advances.iter().sum::<f64>()),
+                    family,
+                ));
+            }
+        });
+    }
+    runs
+}
+
+/// One entry of a ZIP archive, located through its central directory.
+fn fx314_zip_entry(archive: &[u8], wanted: &str) -> Vec<u8> {
+    let u16_at = |at: usize| u16::from_le_bytes([archive[at], archive[at + 1]]) as usize;
+    let u32_at = |at: usize| {
+        u32::from_le_bytes([
+            archive[at],
+            archive[at + 1],
+            archive[at + 2],
+            archive[at + 3],
+        ]) as usize
+    };
+    let end = (0..=archive.len() - 22)
+        .rev()
+        .find(|at| archive[*at..].starts_with(b"PK\x05\x06"))
+        .unwrap();
+    let mut at = u32_at(end + 16);
+    for _ in 0..u16_at(end + 10) {
+        assert!(archive[at..].starts_with(b"PK\x01\x02"));
+        let method = u16_at(at + 10);
+        let compressed = u32_at(at + 20);
+        let (name_len, extra_len, comment_len) =
+            (u16_at(at + 28), u16_at(at + 30), u16_at(at + 32));
+        let local = u32_at(at + 42);
+        let name = &archive[at + 46..at + 46 + name_len];
+        if name == wanted.as_bytes() {
+            let data = local + 30 + u16_at(local + 26) + u16_at(local + 28);
+            let raw = &archive[data..data + compressed];
+            return match method {
+                0 => raw.to_vec(),
+                8 => miniz_oxide::inflate::decompress_to_vec(raw).unwrap(),
+                other => panic!("zip method {other}"),
+            };
+        }
+        at += 46 + name_len + extra_len + comment_len;
+    }
+    panic!("missing zip entry {wanted}")
+}
+
+/// A8: a reopened document exports what the fresh one exports.
+fn fx314_exports() {
+    let build = || {
+        let mut document = Document::new();
+        document
+            .add_style(StyleBuilder::paragraph("RD", "R&D").font("F&G"))
+            .unwrap();
+        document
+            .add_paragraph("")
+            .style("RD")
+            .add_run("styled text")
+            .set_font("F&G");
+        document
+    };
+    let mut fresh = build();
+    let reread = reopen_document(&mut fresh);
+    for document in [&fresh, &reread] {
+        let odt = document.to_odt_bytes().unwrap().bytes;
+        let content = fx314_zip_entry(&odt, "content.xml");
+        assert!(fx314_contains(&content, br#"fo:font-family="F&amp;G""#));
+        assert!(!fx314_contains(&content, b"F&amp;amp;G"));
+        let rtf = document.to_rtf_bytes().unwrap().bytes;
+        assert!(fx314_contains(&rtf, b"F&G") && !fx314_contains(&rtf, b"F&amp;G"));
+    }
+    assert_eq!(
+        reread.to_odt_bytes().unwrap().bytes,
+        fresh.to_odt_bytes().unwrap().bytes
+    );
+    assert_eq!(
+        reread.to_rtf_bytes().unwrap().bytes,
+        fresh.to_rtf_bytes().unwrap().bytes
+    );
+    assert_eq!(reread.to_html(), fresh.to_html());
+    assert_eq!(reread.to_markdown(), fresh.to_markdown());
+
+    let mut seed = fx314_held("");
+    seed.paragraph_mut(0)
+        .unwrap()
+        .add_run("accent")
+        .set_font("SeedFont");
+    let opened = fx314_rewritten(
+        &mut seed,
+        &[(r#"w:ascii="SeedFont""#, r#"w:ascii="&#233;cole""#)],
+    );
+    assert_eq!(
+        opened.paragraphs()[0].runs().next().unwrap().font_name(),
+        Some("\u{e9}cole")
+    );
+    assert!(
+        opened.to_html().contains("\u{e9}cole"),
+        "{}",
+        opened.to_html()
+    );
+}
+
+/// A9: every consumer compares decoded ids and names.
+fn fx314_consumers() {
+    fx314_leg("A9 numbering", || {
+        // Numbering cross-checks.
+        let mut document = fx314_styled("R&D", "R&D", false);
+        let definition = document
+            .add_numbering_definition(&[ListLevel::decimal().level_text("%1.")])
+            .unwrap();
+        let instance = document.add_numbering_instance(definition, &[]).unwrap();
+        document
+            .link_style_to_numbering("R&D", instance, 0)
+            .unwrap();
+        let reopened = reopen_document(&mut document);
+        reopened.validate_numbering_graph().unwrap();
+        assert_eq!(
+            reopened
+                .numbering_level(instance, 0)
+                .unwrap()
+                .paragraph_style,
+            Some("R&D")
+        );
+    });
+    fx314_leg("A9 remove_style header reference", || {
+        // remove_style sees a header reference.
+        let mut document = Document::new();
+        document
+            .add_style(StyleBuilder::character("R&D", "R&D"))
+            .unwrap();
+        document.add_paragraph("body");
+        document.set_header("held header");
+        let mut package = package_of(&mut document);
+        let header = package
+            .parts
+            .keys()
+            .find(|name| name.contains("/word/header"))
+            .cloned()
+            .unwrap();
+        replace_in_part(
+            &mut package,
+            &header,
+            "<w:r>",
+            r#"<w:r><w:rPr><w:rStyle w:val="R&amp;D"/></w:rPr>"#,
+        );
+        let mut reopened = reopen_package(package);
+        assert!(reopened.remove_style("R&D").is_err());
+        assert!(reopened.style("R&D").is_some());
+    });
+    fx314_leg("A9 fragment closure and rename", || {
+        // Fragment closure keeps a used style, and a conflicting style is renamed
+        // with every reference renamed and well formed.
+        let mut source = fx314_styled("R&D", "R&D", true);
+        let source = reopen_document(&mut source);
+        let mut target = Document::new();
+        fx265_import_body(
+            &mut target,
+            &source,
+            rdocx::FragmentConflictPolicy::default(),
+        );
+        assert!(target.style("R&D").is_some());
+        let mut target = fx314_styled("R&D", "R&D", false);
+        fx265_import_body(
+            &mut target,
+            &source,
+            rdocx::FragmentConflictPolicy::default(),
+        );
+        let styles = part_text(&mut target, "/word/styles.xml");
+        assert!(styles.contains(r#"w:styleId="R&amp;DMerge1""#), "{styles}");
+        let body = part_text(&mut target, "/word/document.xml");
+        assert!(body.contains(r#"w:val="R&amp;DMerge1""#), "{body}");
+        let reopened = reopen_document(&mut target);
+        assert_eq!(
+            reopened
+                .paragraphs()
+                .iter()
+                .filter_map(|paragraph| paragraph.style_id().map(str::to_owned))
+                .collect::<Vec<_>>(),
+            ["R&D", "R&DMerge1"]
+        );
+    });
+    fx314_leg("A9 tab leg", || {
+        // Tab leg: a literal tab in the id and the reference reads `T 1` on both.
+        let mut seed = fx314_styled("Tseed1", "T seed", false);
+        let source = fx314_rewritten(&mut seed, &[("Tseed1", "T\t1")]);
+        assert!(source.style("T 1").is_some());
+        let mut target = Document::new();
+        fx265_import_body(
+            &mut target,
+            &source,
+            rdocx::FragmentConflictPolicy::default(),
+        );
+        assert!(target.style("T 1").is_some());
+        assert_eq!(target.paragraphs().last().unwrap().style_id(), Some("T 1"));
+    });
+    fx314_leg("A9 hyperlink unwrap", || {
+        // Removing a hyperlink clears the Hyperlink character style, found by
+        // name, from its runs, comparing decoded ids on both sides.
+        let mut document = Document::new();
+        document
+            .add_style(StyleBuilder::character("H&L", "Hyperlink"))
+            .unwrap();
+        let rid = document.add_hyperlink_relationship(FX314_GOOD);
+        document
+            .add_paragraph("")
+            .add_hyperlink_with_tooltip("link", &rid, None)
+            .unwrap()
+            .style("H&L");
+        // The run spells the reference differently from the style part, so
+        // only a decoded comparison matches them.
+        let mut reopened = fx314_rewritten(
+            &mut document,
+            &[(
+                r#"<w:rStyle w:val="H&amp;L"/>"#,
+                r#"<w:rStyle w:val="H&#38;L"/>"#,
+            )],
+        );
+        let body = body_story(&reopened);
+        reopened.remove_hyperlink(&body, 0).unwrap();
+        let reread = reopen_document(&mut reopened);
+        assert_eq!(
+            reread.paragraphs()[0].runs().next().unwrap().style_id(),
+            None
+        );
+        assert_eq!(
+            reopen_document(&mut document).paragraphs()[0]
+                .runs()
+                .next()
+                .unwrap()
+                .style_id(),
+            Some("H&L")
+        );
+    });
+    fx314_leg("A9 TOC custom style switch", || {
+        // `\t "R&D,1"` names a style whose name is spelled with a reference
+        // in the saved part, so a reopened document finds its paragraph.
+        let mut seed = Document::new();
+        seed.add_paragraph("TOCSEED");
+        seed.add_style(StyleBuilder::paragraph("RD", "R&D"))
+            .unwrap();
+        seed.add_paragraph("Target").style("RD");
+        let mut reopened = fx314_rewritten(
+            &mut seed,
+            &[(
+                "<w:r><w:t>TOCSEED</w:t></w:r></w:p>",
+                concat!(
+                    r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+                    r#"<w:r><w:instrText xml:space="preserve"> TOC \t "R&amp;D,1" \h </w:instrText></w:r>"#,
+                    r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p>"#,
+                    r#"<w:p><w:r><w:t>stale entry</w:t></w:r></w:p>"#,
+                    r#"<w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#,
+                ),
+            )],
+        );
+        let report = reopened.rebuild_toc().unwrap();
+        assert_eq!(report.entry_count, 1, "{report:?}");
+    });
+    fx314_leg("A9 malformed fragment reference (control)", || {
+        // Behaviour control (INT clarification 3). The fragment closure reads
+        // regenerated bytes, so a source `w:pStyle` of `x&nbsp;y` reaches it
+        // as `x&amp;nbsp;y`, which decodes. This pins the successful import
+        // and the inserted paragraph's kept source span on Base and fixed
+        // alike. The refusal and its exact text are discriminated by the
+        // function-level closure leg `style_closure_reads_word_values_like_the_model`
+        // in `field.rs`.
+        let mut seed = fx314_styled("SeedRef", "Seed", false);
+        let source = fx314_rewritten(
+            &mut seed,
+            &[(
+                r#"w:pStyle w:val="SeedRef""#,
+                r#"w:pStyle w:val="x&nbsp;y""#,
+            )],
+        );
+        let mut target = Document::new();
+        fx265_import_body(
+            &mut target,
+            &source,
+            rdocx::FragmentConflictPolicy::default(),
+        );
+        let body = part_text(&mut target, "/word/document.xml");
+        assert!(body.contains(r#"<w:pStyle w:val="x&nbsp;y"/>"#), "{body}");
+    });
+    fx314_leg("A9 STYLEREF layout", || {
+        // The layout resolver builds its aliases from style names and ids,
+        // so a reopened STYLEREF "R&D" shows the referenced paragraph's text
+        // in the deterministic bundled-font layout, as in the fresh document.
+        let mut document = fx314_styled("RD", "R&D", false);
+        document
+            .add_paragraph("")
+            .add_run("")
+            .add_field("STYLEREF \"R&D\"", "OLD")
+            .unwrap();
+        let fresh = fx314_layout_runs(&document);
+        let reopened = reopen_document(&mut document);
+        let runs = fx314_layout_runs(&reopened);
+        let text = runs.iter().map(|run| run.0.as_str()).collect::<String>();
+        assert_eq!(text.matches("Target").count(), 2, "{text:?}");
+        assert!(!text.contains("OLD"), "{text:?}");
+        assert_eq!(runs, fresh);
+    });
+    fx314_leg("A9 STYLEREF", || {
+        // STYLEREF finds a style named with a reference.
+        let mut document = fx314_styled("RD", "R&D", false);
+        document
+            .add_paragraph("")
+            .add_run("")
+            .add_field("STYLEREF \"R&D\"", "OLD")
+            .unwrap();
+        let mut reopened = reopen_document(&mut document);
+        reopened
+            .update_fields(&rdocx::FieldEvaluationContext::default())
+            .unwrap();
+        assert!(
+            reopened.paragraphs()[1].text().contains("Target"),
+            "{}",
+            reopened.paragraphs()[1].text()
+        );
+    });
+    fx314_leg("A9 comparison", || {
+        // Comparison of two reopened documents records what the fresh pair
+        // records, so no spurious formatting revision comes from decoding.
+        let pair = || {
+            let mut original = fx314_styled("RD", "R&D", false);
+            original
+                .paragraph_mut(0)
+                .unwrap()
+                .add_run(" font")
+                .set_font("F&G");
+            let mut edited = fx314_styled("RD", "R&D", false);
+            edited
+                .paragraph_mut(0)
+                .unwrap()
+                .add_run(" font")
+                .set_font("F&G");
+            edited.add_paragraph("added");
+            (original, edited)
+        };
+        let kinds = |original: &mut Document, edited: &Document| {
+            original
+                .compare(edited, "A", "2026-11-12T00:00:00Z")
+                .unwrap();
+            original
+                .revisions()
+                .iter()
+                .map(|revision| revision.kind())
+                .collect::<Vec<_>>()
+        };
+        let (mut fresh_original, fresh_edited) = pair();
+        let fresh = kinds(&mut fresh_original, &fresh_edited);
+        let (mut original, mut edited) = pair();
+        let mut original = reopen_document(&mut original);
+        let edited = reopen_document(&mut edited);
+        assert_eq!(kinds(&mut original, &edited), fresh);
+    });
+}
+
+/// A10: Flat OPC carries the same values.
+fn fx314_flat_opc() {
+    let value = "pqR&D\tx";
+    let mut document = fx314_held("held text");
+    let rid = document.add_hyperlink_relationship(FX314_GOOD);
+    document
+        .add_paragraph("")
+        .add_hyperlink_with_tooltip("link", &rid, Some(value))
+        .unwrap();
+    document
+        .add_comment(fx314_first_run_range(), value, None, "c")
+        .unwrap();
+    document
+        .add_style(StyleBuilder::paragraph("FX314", value))
+        .unwrap();
+    let flat = document.to_flat_opc_bytes().unwrap();
+    let mut imported = Document::from_flat_opc_bytes(&flat).unwrap();
+    assert_eq!(imported.comments()[0].author(), Some(value));
+    assert_eq!(fx314_style_name(&imported, "FX314").as_deref(), Some(value));
+    let bytes = imported.to_bytes().unwrap();
+    fx314_saved(&bytes, value, Some("pqR&amp;D&#9;x"));
+}
+
+/// A11 and A15: opened attributes spelled with references.
+fn fx314_opened() {
+    let mut seed = fx314_held("held text");
+    let rid = seed.add_hyperlink_relationship(FX314_GOOD);
+    seed.paragraph_mut(0)
+        .unwrap()
+        .add_hyperlink_with_tooltip("link", &rid, Some("SeedTip"))
+        .unwrap();
+    seed.add_comment(fx314_first_run_range(), "SeedAuthor", None, "c")
+        .unwrap();
+    seed.insert_content_control(
+        &rdocx::ContentLocation::end(body_story(&seed)),
+        rdocx::ContentControlSpec {
+            tag: Some("SeedTag".to_owned()),
+            alias: Some("SeedAlias".to_owned()),
+            ..content_control_spec(
+                rdocx::ContentControlPlacement::Block,
+                rdocx_oxml::content_control::SdtType::RichText,
+                "t",
+            )
+        },
+    )
+    .unwrap();
+    seed.add_numbering_definition(&[ListLevel::bullet().level_text("SeedLvl")])
+        .unwrap();
+    seed.add_style(StyleBuilder::paragraph("SeedStyleId", "SeedStyle"))
+        .unwrap();
+    seed.paragraph_mut(0)
+        .unwrap()
+        .add_run(" font")
+        .set_font("SeedFont");
+    seed.set_custom_property(rdocx::CustomProperty {
+        fmtid: FX314_FMTID.to_owned(),
+        pid: 2,
+        name: Some("SeedProp".to_owned()),
+        value: rdocx::CustomPropertyValue::Lpwstr("v".to_owned()),
+    })
+    .unwrap();
+    let opened_with = |seed: &mut Document, replacements: &[(&str, &str)]| {
+        let mut all = replacements.to_vec();
+        all.push((r#"w:ascii="SeedFont""#, r#"w:ascii="F&apos;G""#));
+        fx314_rewritten_bytes(seed, &all)
+    };
+    let replacements = [
+        (r#""SeedTip""#, r#""t&#9;ip""#),
+        (r#""SeedAuthor""#, r#""a&#9;uthor""#),
+        (r#""SeedTag""#, r#""t&#10;ag""#),
+        (r#""SeedAlias""#, r#""a&#13;&#10;lias""#),
+        (r#""SeedLvl""#, r#""l&#9;vl""#),
+        (r#""SeedStyle""#, r#""R&#38;D""#),
+        (r#""SeedProp""#, r#""p&#9;rop""#),
+        ("<w:p>", r#"<w:p xmlns:x="urn:x" x:keep="k&#9;eep">"#),
+    ];
+    let rewritten = opened_with(&mut seed, &replacements);
+    let mut opened = Document::from_bytes(&rewritten).unwrap();
+    let expected = [
+        "t\tip",
+        "a\tuthor",
+        "t\nag",
+        "a\r\nlias",
+        "l\tvl",
+        "R&D",
+        "F'G",
+        "p\trop",
+        "k\teep",
+    ];
+    fx314_leg("A11 opened", || {
+        // (a) The first save of the opened package keeps every XML part of
+        // the rewritten package byte for byte, references included.
+        let source = opened.to_bytes().unwrap();
+        assert_eq!(fx314_xml_parts(&source), fx314_xml_parts(&rewritten));
+        let again = Document::from_bytes(&source).unwrap();
+        assert_eq!(
+            fx314_style_name(&again, "SeedStyleId").as_deref(),
+            Some("R&D")
+        );
+        // (b) to (f) Every regenerating edit keeps every value exact.
+        type Edit = fn(&mut Document);
+        let edits: [(&str, Edit); 5] = [
+            ("paragraph", |document| {
+                document.add_paragraph("later");
+            }),
+            ("comment", |document| {
+                document
+                    .add_comment_on_text("held", 0, "B", None, "d", None)
+                    .unwrap();
+            }),
+            ("numbering", |document| {
+                document
+                    .add_numbering_definition(&[ListLevel::bullet().level_text("-")])
+                    .unwrap();
+            }),
+            ("style", |document| {
+                document
+                    .add_style(StyleBuilder::paragraph("Other", "Other"))
+                    .unwrap();
+            }),
+            ("custom_property", |document| {
+                document
+                    .set_custom_property(rdocx::CustomProperty {
+                        fmtid: FX314_FMTID.to_owned(),
+                        pid: 3,
+                        name: Some("Later".to_owned()),
+                        value: rdocx::CustomPropertyValue::Lpwstr("w".to_owned()),
+                    })
+                    .unwrap();
+            }),
+        ];
+        for (label, edit) in edits {
+            let mut document = Document::from_bytes(&source).unwrap();
+            edit(&mut document);
+            let bytes = document.to_bytes().unwrap();
+            for value in expected {
+                fx314_saved(&bytes, value, None);
+            }
+            let reread = Document::from_bytes(&bytes).unwrap();
+            assert_eq!(
+                fx314_style_name(&reread, "SeedStyleId").as_deref(),
+                Some("R&D"),
+                "{label}"
+            );
+            assert_eq!(reread.comments()[0].author(), Some("a\tuthor"), "{label}");
+            assert_eq!(reread.content_controls()[0].tag(), Some("t\nag"), "{label}");
+            assert!(
+                reread
+                    .custom_properties()
+                    .iter()
+                    .any(|property| property.name.as_deref() == Some("p\trop")),
+                "{label}"
+            );
+        }
+        // An untouched style name keeps its source spelling, because the
+        // retained-scalar comparison decodes both sides.
+        let mut document = Document::from_bytes(&source).unwrap();
+        document
+            .add_style(StyleBuilder::paragraph("Other", "Other"))
+            .unwrap();
+        let styles = part_text(&mut document, "/word/styles.xml");
+        assert!(styles.contains(r#"<w:name w:val="R&#38;D"/>"#), "{styles}");
+        assert!(!styles.contains("&amp;#38;"), "{styles}");
+        // A changed name is written once from the decoded model.
+        document
+            .set_style(StyleBuilder::paragraph("SeedStyleId", "R&D\t2"))
+            .unwrap();
+        let mut reread = reopen_document(&mut document);
+        let styles = part_text(&mut reread, "/word/styles.xml");
+        assert_eq!(
+            styles.matches(r#"w:val="R&amp;D&#9;2""#).count(),
+            1,
+            "{styles}"
+        );
+        assert_eq!(
+            fx314_style_name(&reread, "SeedStyleId").as_deref(),
+            Some("R&D\t2")
+        );
+        reread.add_paragraph("later");
+        let again = part_text(&mut reread, "/word/styles.xml");
+        assert_eq!(
+            again.matches(r#"w:val="R&amp;D&#9;2""#).count(),
+            1,
+            "{again}"
+        );
+        let _ = &mut opened;
+    });
+    fx314_leg("A15 literal whitespace", || {
+        // A15: an opened literal tab, LF, CR or CRLF reads as one space each, and
+        // a regenerating edit writes the space.
+        let mut literal = fx314_rewritten(
+            &mut seed,
+            &[
+                (r#""SeedTip""#, "\"t\ti\np\""),
+                (r#""SeedAuthor""#, "\"a\ru\r\nth\""),
+                (r#""SeedTag""#, "\"t\tag\""),
+                (r#""SeedStyle""#, "\"s\tty\""),
+            ],
+        );
+        assert_eq!(literal.comments()[0].author(), Some("a u th"));
+        assert_eq!(literal.content_controls()[0].tag(), Some("t ag"));
+        assert_eq!(
+            fx314_style_name(&literal, "SeedStyleId").as_deref(),
+            Some("s ty")
+        );
+        literal.add_paragraph("later");
+        literal
+            .add_style(StyleBuilder::paragraph("Other", "Other"))
+            .unwrap();
+        literal
+            .add_comment_on_text("held", 0, "B", None, "d", None)
+            .unwrap();
+        let bytes = literal.to_bytes().unwrap();
+        let read = fx314_attributes(&bytes)
+            .into_iter()
+            .map(|(_, _, _, read)| read)
+            .collect::<Vec<_>>();
+        for value in ["t i p", "a u th", "t ag", "s ty"] {
+            assert!(read.iter().any(|read| read == value), "{value:?}");
+        }
+        let reread = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(reread.comments()[0].author(), Some("a u th"));
+        assert_eq!(reread.content_controls()[0].tag(), Some("t ag"));
+        assert_eq!(
+            fx314_style_name(&reread, "SeedStyleId").as_deref(),
+            Some("s ty")
+        );
+    });
+}
+
+/// A16: refusals newly reachable from opened documents, in the classes
+/// Q-S961-INT-25 accepted, each atomic.
+fn fx314_refusals() {
+    let opened_font = |spelling: &str| {
+        let mut seed = fx314_held("");
+        seed.paragraph_mut(0)
+            .unwrap()
+            .add_run("x")
+            .set_font("SeedFont");
+        fx314_rewritten(
+            &mut seed,
+            &[(r#"w:ascii="SeedFont""#, &format!(r#"w:ascii="{spelling}""#))],
+        )
+    };
+    let fresh_font = |name: &str| {
+        let mut document = fx314_held("");
+        document
+            .paragraph_mut(0)
+            .unwrap()
+            .add_run("x")
+            .set_font(name);
+        document
+    };
+    fx314_leg("A16 (a) (c) (d) ODT font family", || {
+        let family = "ODT cannot preserve font family at body[0]/run[0]/rPr/font";
+        let invalid = "invalid XML character at body[0]/run[0]/rPr/font";
+        for (spelling, name, message) in [
+            ("&#9;X", "\tX", family),
+            ("&#32;X", " X", family),
+            ("&#1;X", "\u{1}X", invalid),
+        ] {
+            for mut document in [opened_font(spelling), fresh_font(name)] {
+                // A fresh `\u{1}X` cannot be saved either, so atomicity compares
+                // the save outcome before and after.
+                let before = document.to_bytes().map_err(|error| error.to_string());
+                match document.to_odt_bytes() {
+                    Err(rdocx::Error::Odt {
+                        part,
+                        offset,
+                        message: actual,
+                    }) => {
+                        assert_eq!(
+                            (part.as_deref(), offset, actual.as_str()),
+                            (Some("content.xml"), 0, message),
+                            "{spelling}"
+                        );
+                    }
+                    other => panic!("{spelling}: {:?}", other.map(|result| result.bytes.len())),
+                }
+                assert_eq!(
+                    document.to_bytes().map_err(|error| error.to_string()),
+                    before,
+                    "{spelling}"
+                );
+            }
+        }
+    });
+    fx314_leg("A16 (b) style name and R1 control", || {
+        // (b) A decoded non-XML character in a style name refuses the save after
+        // an edit, like the R1 comment author control.
+        let mut seed = Document::new();
+        seed.add_style(StyleBuilder::paragraph("SeedStyleId", "SeedStyle"))
+            .unwrap();
+        seed.add_paragraph("held text");
+        seed.add_comment_on_text("held", 0, "SeedAuthor", None, "c", None)
+            .unwrap();
+        let mut opened = fx314_rewritten(
+            &mut seed,
+            &[
+                (r#""SeedStyle""#, r#""a&#1;b""#),
+                (r#""SeedAuthor""#, r#""a&#1;b""#),
+            ],
+        );
+        assert_eq!(
+            fx314_style_name(&opened, "SeedStyleId").as_deref(),
+            Some("a\u{1}b")
+        );
+        let unchanged = opened.to_bytes().unwrap();
+        assert_eq!(
+            Document::from_bytes(&unchanged)
+                .unwrap()
+                .to_bytes()
+                .unwrap(),
+            unchanged
+        );
+        // The untouched name keeps its source spelling through a styles edit,
+        // because the retained-scalar comparison decodes both sides, so this
+        // route reaches no save refusal (INT observation P4).
+        opened
+            .add_style(StyleBuilder::paragraph("Other", "Other"))
+            .unwrap();
+        let edited = opened.to_bytes().unwrap();
+        let styles = String::from_utf8(
+            OpcPackage::from_reader(std::io::Cursor::new(edited.clone()))
+                .unwrap()
+                .get_part("/word/styles.xml")
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(styles.contains(r#"<w:name w:val="a&#1;b"/>"#), "{styles}");
+        assert_eq!(
+            fx314_style_name(&Document::from_bytes(&edited).unwrap(), "SeedStyleId").as_deref(),
+            Some("a\u{1}b")
+        );
+        let mut control = Document::from_bytes(&unchanged).unwrap();
+        control
+            .add_comment_on_text("held", 0, "B", None, "d", None)
+            .unwrap();
+        match control.to_bytes() {
+            Err(rdocx::Error::Opc(oxml_opc::OpcError::InvalidXmlCharacter { part, .. })) => {
+                assert_eq!(part, "/word/comments.xml")
+            }
+            other => panic!("{:?}", other.map(|bytes| bytes.len())),
+        }
+    });
+    fx314_leg("A16 (b) regenerated run font refuses the save", || {
+        // The route that does regenerate a decoded R3 value: an opened run
+        // font `&#1;X` reads `\u{1}X`, and a run property edit rewrites the
+        // `w:rFonts` element, so the save refuses with the accepted error and
+        // keeps the destination unchanged.
+        let mut seed = fx314_held("");
+        seed.paragraph_mut(0)
+            .unwrap()
+            .add_run("x")
+            .set_font("SeedFont");
+        let mut opened = fx314_rewritten(
+            &mut seed,
+            &[(r#"w:ascii="SeedFont""#, r#"w:ascii="&#1;X""#)],
+        );
+        assert_eq!(
+            opened.paragraphs()[0].runs().next().unwrap().font_name(),
+            Some("\u{1}X")
+        );
+        let unchanged = opened.to_bytes().unwrap();
+        assert_eq!(
+            Document::from_bytes(&unchanged)
+                .unwrap()
+                .to_bytes()
+                .unwrap(),
+            unchanged
+        );
+        opened
+            .paragraph_mut(0)
+            .unwrap()
+            .run_mut(0)
+            .unwrap()
+            .set_bold(true);
+        let destination =
+            std::env::temp_dir().join(format!("fx314-a16b-{}.docx", std::process::id()));
+        std::fs::write(&destination, b"existing bytes").unwrap();
+        for _ in 0..2 {
+            match opened.to_bytes() {
+                Err(rdocx::Error::Opc(oxml_opc::OpcError::InvalidXmlCharacter {
+                    part,
+                    code_point,
+                    ..
+                })) => assert_eq!((part.as_str(), code_point), ("/word/document.xml", 1)),
+                other => panic!("{:?}", other.map(|bytes| bytes.len())),
+            }
+            assert!(opened.save(&destination).is_err());
+            assert_eq!(std::fs::read(&destination).unwrap(), b"existing bytes");
+        }
+        std::fs::remove_file(&destination).unwrap();
+    });
+    fx314_leg("A16 (e) EPUB style id", || {
+        // (e) A decoded non-XML character in a style id refuses EPUB.
+        let mut seed = fx314_styled("SeedStyleId", "Seed", false);
+        let opened = fx314_rewritten(&mut seed, &[(r#""SeedStyleId""#, r#""a&#1;b""#)]);
+        let mut fresh = fx314_styled("a\u{1}b", "Seed", false);
+        for document in [&opened, &fresh] {
+            match document.to_epub_bytes() {
+                Err(rdocx::Error::Other(message)) => assert_eq!(
+                    message,
+                    "EPUB export error: style identifier contains a character forbidden by XML 1.0"
+                ),
+                other => panic!("{:?}", other.map(|result| result.bytes.len())),
+            }
+        }
+        let _ = fresh.to_bytes();
+    });
+}
+
+thread_local! {
+    static FX314_FAILURES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Run one acceptance leg, print its outcome and keep going, so a single run
+/// records every leg's RED or GREEN. The test fails at the end if any failed.
+fn fx314_leg(name: &str, leg: impl FnOnce()) {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(leg)) {
+        Ok(()) => println!("FX314 GREEN {name}"),
+        Err(panic) => {
+            let message = panic
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| panic.downcast_ref::<&str>().map(|text| (*text).to_owned()))
+                .unwrap_or_default();
+            let first = message.lines().next().unwrap_or_default().to_owned();
+            println!("FX314 RED {name}: {first}");
+            FX314_FAILURES.with(|failures| failures.borrow_mut().push(format!("{name}: {first}")));
+        }
+    }
+}
+
+#[test]
+fn word_attribute_values_round_trip_markup_and_whitespace_on_every_writer() {
+    fx314_writer_routes();
+    if std::env::var_os("FX314_CAPTURE").is_none() {
+        fx314_leg("A7 font matching", fx314_font_matching);
+        fx314_leg("A8 exports", fx314_exports);
+        fx314_consumers();
+        fx314_leg("A10 Flat OPC", fx314_flat_opc);
+        fx314_opened();
+        fx314_refusals();
+    }
+    let failures = FX314_FAILURES.with(|failures| failures.borrow().clone());
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
 fn fx268_document_with_xml(xml: &str) -> Document {
     let seed = Document::new().to_bytes().unwrap();
     let mut package = OpcPackage::from_reader(std::io::Cursor::new(seed)).unwrap();

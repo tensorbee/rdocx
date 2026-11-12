@@ -6,9 +6,10 @@ use quick_xml::{Reader, Writer, XmlVersion};
 use crate::error::{OxmlError, Result};
 use crate::namespace::{W_NS, matches_local_name};
 use crate::numbering::{parse_scoped_ppr, parse_scoped_rpr, word_prefixes_at};
-use crate::properties::{CT_PPr, CT_RPr, is_word_attribute, is_word_element};
+use crate::properties::{CT_PPr, CT_RPr, attribute_text, is_word_attribute, is_word_element};
 use crate::raw_xml::{capture_element, capture_empty_element};
 use crate::table::{CT_TblPr, CT_TcPr, CT_TrPr};
+use crate::text::push_attribute_value;
 
 /// The type of a style.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,12 +264,12 @@ impl CT_Style {
             let attr = attr?;
             let key = attr.key.as_ref();
             if is_word_attribute(key, b"styleId", word_prefixes) {
-                style_id = std::str::from_utf8(&attr.value)?.to_string();
+                style_id = attribute_text(&attr, attrs.decoder())?;
             } else if is_word_attribute(key, b"type", word_prefixes) {
-                style_type = StyleType::from_str(std::str::from_utf8(&attr.value)?)?;
+                style_type = StyleType::from_str(&attribute_text(&attr, attrs.decoder())?)?;
             } else if is_word_attribute(key, b"default", word_prefixes) {
-                is_default = std::str::from_utf8(&attr.value)? == "1"
-                    || std::str::from_utf8(&attr.value)? == "true";
+                let value = attribute_text(&attr, attrs.decoder())?;
+                is_default = value == "1" || value == "true";
             }
         }
 
@@ -548,7 +549,7 @@ impl CT_Style {
     pub fn to_xml<W: std::io::Write>(&self, writer: &mut Writer<W>) -> Result<()> {
         let mut e = BytesStart::new("w:style");
         e.push_attribute(("w:type", self.style_type.to_str()));
-        e.push_attribute(("w:styleId", self.style_id.as_str()));
+        push_attribute_value(&mut e, "w:styleId", self.style_id.as_str());
         if self.is_default {
             e.push_attribute(("w:default", "1"));
         }
@@ -2170,7 +2171,7 @@ fn reject_conflicting_style_bindings(bindings: &[(String, String)]) -> Result<()
 
 fn push_style_attributes(element: &mut BytesStart<'_>, attributes: &[(String, String)]) {
     for (name, value) in attributes {
-        element.push_attribute((name.as_str(), value.as_str()));
+        push_attribute_value(element, name.as_str(), value.as_str());
     }
 }
 
@@ -2408,7 +2409,7 @@ fn get_word_attr(e: &BytesStart, local: &[u8], word_prefixes: &[String]) -> Resu
     for attr in e.attributes() {
         let attr = attr?;
         if is_word_attribute(attr.key.as_ref(), local, word_prefixes) {
-            return Ok(Some(std::str::from_utf8(&attr.value)?.to_string()));
+            return attribute_text(&attr, e.decoder()).map(Some);
         }
     }
     Ok(None)
@@ -2471,14 +2472,14 @@ fn rewritten_style_scalar_start(
         let key = std::str::from_utf8(attribute.key.as_ref())?.to_owned();
         if is_word_attribute(attribute.key.as_ref(), b"val", &prefixes) {
             if !wrote_value {
-                rewritten.push_attribute((key.as_str(), value));
+                push_attribute_value(&mut rewritten, key.as_str(), value);
                 wrote_value = true;
             }
         } else {
             let attribute_value = attribute
                 .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?
                 .into_owned();
-            rewritten.push_attribute((key.as_str(), attribute_value.as_str()));
+            push_attribute_value(&mut rewritten, key.as_str(), attribute_value.as_str());
         }
     }
     if !wrote_value {
@@ -2507,7 +2508,7 @@ fn rewritten_style_scalar_start(
             candidate
         });
         let key = format!("{prefix}:val");
-        rewritten.push_attribute((key.as_str(), value));
+        push_attribute_value(&mut rewritten, key.as_str(), value);
     }
     Ok(rewritten.into_owned())
 }
@@ -2558,7 +2559,7 @@ fn write_style_string<W: std::io::Write>(
         return write_rewritten_style_scalar(writer, raw, value);
     }
     let mut element = BytesStart::new(name);
-    element.push_attribute(("w:val", value));
+    push_attribute_value(&mut element, "w:val", value);
     writer.write_event(Event::Empty(element))?;
     Ok(())
 }
@@ -2623,7 +2624,7 @@ fn write_style_priority<W: std::io::Write>(
         return write_rewritten_style_scalar(writer, raw, &value);
     }
     let mut element = BytesStart::new("w:uiPriority");
-    element.push_attribute(("w:val", value.as_str()));
+    push_attribute_value(&mut element, "w:val", value.as_str());
     writer.write_event(Event::Empty(element))?;
     Ok(())
 }
@@ -2706,6 +2707,163 @@ mod tests {
 
         let h1 = parsed.get_by_id("Heading1").unwrap();
         assert_eq!(h1.based_on, Some("Normal".to_string()));
+    }
+
+    // F-X314 A3. Style ids, names and references decode once on read, are
+    // written once, and keep their source spelling until regenerated. A value
+    // that cannot be decoded keeps its raw text and reaches a fixed point after
+    // its first regeneration.
+    #[test]
+    fn style_identity_attributes_decode_once_and_write_once() {
+        let pieces = [
+            r#"<w:style w:type="paragraph" w:styleId="R&amp;D">"#,
+            r#"<w:name w:val="R&#38;D"/>"#,
+            r#"<w:aliases w:val="A&lt;B"/>"#,
+            r#"<w:basedOn w:val="B&amp;C"/>"#,
+            r#"<w:next w:val="N&lt;X"/>"#,
+            r#"<w:link w:val="L&lt;K"/>"#,
+            r#"<w:style w:type="paragraph" w:styleId="B&amp;C">"#,
+            "<w:name w:val=\"tab\x09name\"/>",
+            r#"<w:style w:type="paragraph" w:styleId="Fallback1">"#,
+            r#"<w:name w:val="a&nbsp;b"/>"#,
+            r#"<w:style w:type="paragraph" w:styleId="Fallback2">"#,
+            r#"<w:name w:val="a&b"/>"#,
+            r#"<w:style w:type="paragraph" w:styleId="Fallback3">"#,
+            "<w:name w:val=\"a&b\x09c\"/>",
+        ];
+        let source = format!(
+            concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:styles xmlns:w="{w}">"#,
+                "{0}{1}{2}{3}{4}{5}</w:style>",
+                "{6}{7}</w:style>",
+                "{8}{9}</w:style>",
+                "{10}{11}</w:style>",
+                "{12}{13}</w:style>",
+                "</w:styles>"
+            ),
+            pieces[0],
+            pieces[1],
+            pieces[2],
+            pieces[3],
+            pieces[4],
+            pieces[5],
+            pieces[6],
+            pieces[7],
+            pieces[8],
+            pieces[9],
+            pieces[10],
+            pieces[11],
+            pieces[12],
+            pieces[13],
+            w = W_NS,
+        );
+        let parsed = CT_Styles::from_xml(source.as_bytes()).unwrap();
+        let main = parsed.get_by_id("R&D").expect("decoded style id");
+        assert_eq!(main.name.as_deref(), Some("R&D"));
+        assert_eq!(main.based_on.as_deref(), Some("B&C"));
+        assert_eq!(main.next_style.as_deref(), Some("N<X"));
+        assert_eq!(main.linked_style.as_deref(), Some("L<K"));
+        assert_eq!(
+            parsed.get_by_id("B&C").unwrap().name.as_deref(),
+            Some("tab name")
+        );
+        // Fallback: the raw text, with a literal tab kept.
+        for (id, name) in [
+            ("Fallback1", "a&nbsp;b"),
+            ("Fallback2", "a&b"),
+            ("Fallback3", "a&b\tc"),
+        ] {
+            assert_eq!(parsed.get_by_id(id).unwrap().name.as_deref(), Some(name));
+        }
+
+        // `CT_Styles::to_xml` regenerates every scalar it has no retained
+        // source for, so the first write is the canonical form: the decoded
+        // model escaped once, with references for tab, LF and CR. A value
+        // that could not be decoded is escaped once. The rdocx package keeps
+        // an unchanged part's source bytes instead (A11 and A13).
+        let first = String::from_utf8(parsed.to_xml().unwrap()).unwrap();
+        for expected in [
+            r#"<w:style w:type="paragraph" w:styleId="R&amp;D">"#,
+            r#"<w:name w:val="R&amp;D"/>"#,
+            r#"<w:aliases w:val="A&lt;B"/>"#,
+            r#"<w:basedOn w:val="B&amp;C"/>"#,
+            r#"<w:next w:val="N&lt;X"/>"#,
+            r#"<w:link w:val="L&lt;K"/>"#,
+            r#"<w:style w:type="paragraph" w:styleId="B&amp;C"><w:name w:val="tab name"/>"#,
+            r#"<w:name w:val="a&amp;nbsp;b"/>"#,
+            r#"<w:name w:val="a&amp;b"/>"#,
+            r#"<w:name w:val="a&amp;b&#9;c"/>"#,
+        ] {
+            assert!(first.contains(expected), "{expected} in {first}");
+        }
+        assert!(!first.contains("&amp;amp;"), "{first}");
+        let reread = CT_Styles::from_xml(first.as_bytes()).unwrap();
+        assert_eq!(
+            reread.get_by_id("R&D").unwrap().name.as_deref(),
+            Some("R&D")
+        );
+        for (id, name) in [
+            ("Fallback1", "a&nbsp;b"),
+            ("Fallback2", "a&b"),
+            ("Fallback3", "a&b\tc"),
+        ] {
+            assert_eq!(reread.get_by_id(id).unwrap().name.as_deref(), Some(name));
+        }
+        assert_eq!(reread.to_xml().unwrap(), first.as_bytes());
+
+        // A retained scalar is kept byte for byte while its decoded value is
+        // unchanged, because both sides of the comparison decode.
+        let retained = source.replace(
+            r#"<w:name w:val="R&#38;D"/>"#,
+            r#"<w:name xmlns:x="urn:x" w:val="R&#38;D" x:keep="1"/>"#,
+        );
+        let parsed_retained = CT_Styles::from_xml(retained.as_bytes()).unwrap();
+        assert_eq!(
+            parsed_retained.get_by_id("R&D").unwrap().name.as_deref(),
+            Some("R&D")
+        );
+        let written = String::from_utf8(parsed_retained.to_xml().unwrap()).unwrap();
+        assert!(
+            written.contains(r#"<w:name xmlns:x="urn:x" w:val="R&#38;D" x:keep="1"/>"#),
+            "{written}"
+        );
+
+        // Changing one scalar writes the decoded model once, with references.
+        let mut changed = parsed.clone();
+        let index = changed
+            .styles
+            .iter()
+            .position(|style| style.style_id == "R&D")
+            .unwrap();
+        changed.styles[index].linked_style = Some("R&D\tL".to_owned());
+        let written = String::from_utf8(changed.to_xml().unwrap()).unwrap();
+        assert!(written.contains(r#"w:val="R&amp;D&#9;L""#), "{written}");
+        assert!(!written.contains("&amp;amp;"), "{written}");
+        let reread = CT_Styles::from_xml(written.as_bytes()).unwrap();
+        let main = reread.get_by_id("R&D").expect("decoded style id");
+        assert_eq!(main.name.as_deref(), Some("R&D"));
+        assert_eq!(main.linked_style.as_deref(), Some("R&D\tL"));
+        assert_eq!(reread.to_xml().unwrap(), written.as_bytes());
+
+        // A style id that cannot be decoded is refused today by the strict
+        // decode in `raw_style_attributes`, which reads every attribute of
+        // the style element before filtering the modelled ones. F-X314 keeps
+        // that refusal unchanged.
+        let fallback_id = format!(
+            concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:styles xmlns:w="{w}">"#,
+                r#"<w:style w:type="paragraph" w:styleId="x&nbsp;y"><w:name w:val="xy"/></w:style>"#,
+                "</w:styles>"
+            ),
+            w = W_NS,
+        );
+        let error = CT_Styles::from_xml(fallback_id.as_bytes()).unwrap_err();
+        assert_eq!(
+            format!("{error:?}"),
+            r#"Xml(Escape(UnrecognizedEntity(2..6, "nbsp")))"#
+        );
     }
 
     #[test]

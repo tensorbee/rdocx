@@ -2968,7 +2968,8 @@ fn retain_styles_root_attributes(source: &[u8], serialized: Vec<u8>) -> Result<V
     start.push_attribute(("xmlns:w", rdocx_oxml::namespace::W_NS));
     start.push_attribute(("xmlns:r", drawing_ns::R));
     for (name, value) in &retained {
-        start.push_attribute((name.as_str(), value.as_str()));
+        let escaped = crate::escape_word_attribute(value);
+        start.push_attribute((name.as_bytes(), escaped.as_bytes()));
     }
     let mut writer = Writer::new(Vec::new());
     writer
@@ -4986,7 +4987,8 @@ fn replay_nested_namespace_declarations_in(
                         // quick_xml attribute producer retains its escaping.
                         let mut attributes = BytesStart::new("x");
                         for (name, value) in missing {
-                            attributes.push_attribute((name.as_str(), value.as_str()));
+                            let escaped = crate::escape_word_attribute(value);
+                            attributes.push_attribute((name.as_bytes(), escaped.as_bytes()));
                         }
                         let attribute_bytes: &[u8] = attributes.as_ref();
                         let emitted = template
@@ -5017,7 +5019,8 @@ fn replay_nested_namespace_declarations_in(
                         continue;
                     }
                     for (name, value) in missing {
-                        element.push_attribute((name.as_str(), value.as_str()));
+                        let escaped = crate::escape_word_attribute(value);
+                        element.push_attribute((name.as_bytes(), escaped.as_bytes()));
                     }
                 }
                 writer.write_event(if starts_scope {
@@ -21837,7 +21840,7 @@ fn external_story_hyperlink_start(
     rewritten.extend_from_slice(
         format!(
             " {prefix}:id=\"{}\"",
-            quick_xml::escape::escape(relationship_id)
+            crate::escape_word_attribute(relationship_id)
         )
         .as_bytes(),
     );
@@ -44579,7 +44582,7 @@ impl Document {
             "<wps:bodyPr vert=\"horz\"><a:prstTxWarp prst=\"textPlain\"><a:avLst/></a:prstTxWarp></wps:bodyPr>",
         );
         let family = options.font_family.as_deref().unwrap_or("Calibri");
-        let family = quick_xml::escape::escape(family);
+        let family = crate::escape_word_attribute(family);
         let color = &options.color;
         let alpha = (options.opacity * 100_000.0).round() as u32;
         let size = font_emu / 6350;

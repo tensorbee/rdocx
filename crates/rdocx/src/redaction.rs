@@ -1174,6 +1174,9 @@ fn escape_attribute_value(value: &str, quote: u8) -> Vec<u8> {
             '<' => escaped.extend_from_slice(b"&lt;"),
             '"' if quote == b'"' => escaped.extend_from_slice(b"&quot;"),
             '\'' if quote == b'\'' => escaped.extend_from_slice(b"&apos;"),
+            '\t' => escaped.extend_from_slice(b"&#9;"),
+            '\n' => escaped.extend_from_slice(b"&#10;"),
+            '\r' => escaped.extend_from_slice(b"&#13;"),
             _ => {
                 let mut bytes = [0; 4];
                 escaped.extend_from_slice(character.encode_utf8(&mut bytes).as_bytes());

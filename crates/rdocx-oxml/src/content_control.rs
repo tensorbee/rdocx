@@ -18,6 +18,7 @@ use crate::revision::CT_Revision;
 use crate::table::{CT_Row, CT_Tbl, CT_Tc};
 use crate::text::{
     AcceptedRunPath, AcceptedRunPathSegment, CT_P, CT_R, Field, LegacyFormFieldValue, RunContent,
+    push_attribute_value,
 };
 
 #[cfg(test)]
@@ -356,7 +357,7 @@ impl CT_SdtPr {
             })?;
             let mut start = BytesStart::new(element.name.as_str());
             for (name, value) in &element.attributes {
-                start.push_attribute((name.as_str(), value.as_str()));
+                push_attribute_value(&mut start, name.as_str(), value.as_str());
             }
             let prefixes = word_prefixes_at(&start, &self.source_prefixes)?;
             let matching: Vec<_> = element
@@ -385,7 +386,7 @@ impl CT_SdtPr {
             .map(|element| -> Result<Option<String>> {
                 let mut start = BytesStart::new(element.name.as_str());
                 for (name, value) in &element.attributes {
-                    start.push_attribute((name.as_str(), value.as_str()));
+                    push_attribute_value(&mut start, name.as_str(), value.as_str());
                 }
                 let prefixes = word_prefixes_at(&start, &self.source_prefixes)?;
                 let local = element
@@ -873,7 +874,7 @@ impl CT_SdtPr {
             {
                 let mut root = BytesStart::new("w:sdtPr");
                 for (name, value) in &self.extra_attributes {
-                    root.push_attribute((name.as_str(), value.as_str()));
+                    push_attribute_value(&mut root, name.as_str(), value.as_str());
                 }
                 root
             },
@@ -908,7 +909,7 @@ impl CT_SdtPr {
         {
             let mut start = BytesStart::new(element.name.as_str());
             for (name, value) in &element.attributes {
-                start.push_attribute((name.as_str(), value.as_str()));
+                push_attribute_value(&mut start, name.as_str(), value.as_str());
             }
             let mut writer = Writer::new(Vec::new());
             if element.children.is_empty() {
@@ -2787,7 +2788,7 @@ impl CT_Sdt {
             {
                 let mut root = BytesStart::new("w:sdt");
                 for (name, value) in &self.extra_attributes {
-                    root.push_attribute((name.as_str(), value.as_str()));
+                    push_attribute_value(&mut root, name.as_str(), value.as_str());
                 }
                 root
             },
@@ -2804,7 +2805,7 @@ impl CT_Sdt {
             {
                 let mut root = BytesStart::new("w:sdtContent");
                 for (name, value) in &self.content_attributes {
-                    root.push_attribute((name.as_str(), value.as_str()));
+                    push_attribute_value(&mut root, name.as_str(), value.as_str());
                 }
                 root
             },

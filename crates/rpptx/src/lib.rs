@@ -21389,6 +21389,17 @@ fn custom_value_xml(value: &CustomPropertyValue) -> Result<String> {
     ))
 }
 
+// The pinned quick-xml escape plus tab, line feed and carriage return as
+// decimal references, the rule `oxml_core` custom property writing follows,
+// because attribute value normalization on read turns each literal one into a
+// space.
+fn escape_attribute_value(value: &str) -> String {
+    quick_xml::escape::escape(value)
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
+}
+
 fn patch_custom_property(
     source: &[u8],
     name: &str,
@@ -21435,9 +21446,9 @@ fn patch_custom_property(
         if let Some((property, value)) = replacement {
             let xml = format!(
                 "<property xmlns=\"{NS}\" fmtid=\"{}\" pid=\"{}\" name=\"{}\">{value}</property>",
-                quick_xml::escape::escape(&property.fmtid),
+                escape_attribute_value(&property.fmtid),
                 property.pid,
-                quick_xml::escape::escape(name)
+                escape_attribute_value(name)
             );
             let mut result = source[..insertion].to_vec();
             result.extend(xml.as_bytes());

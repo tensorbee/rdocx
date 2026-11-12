@@ -7,6 +7,7 @@ use quick_xml::{Reader, Writer, XmlVersion};
 
 use crate::error::{OxmlError, Result};
 use crate::raw_xml::{capture_element, capture_empty_element};
+use crate::text::push_attribute_value;
 
 /// Namespace used by the Microsoft comments-extended extension.
 pub const W15_NS: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
@@ -157,9 +158,9 @@ fn write_comment_ex<W: Write>(
     inherited_prefixes: &[String],
 ) -> Result<()> {
     let mut element = BytesStart::new("w15:commentEx");
-    element.push_attribute(("w15:paraId", comment.para_id.as_str()));
+    push_attribute_value(&mut element, "w15:paraId", comment.para_id.as_str());
     if let Some(parent) = &comment.para_id_parent {
-        element.push_attribute(("w15:paraIdParent", parent.as_str()));
+        push_attribute_value(&mut element, "w15:paraIdParent", parent.as_str());
     }
     if let Some(done) = comment.done {
         element.push_attribute(("w15:done", if done { "1" } else { "0" }));
@@ -169,7 +170,7 @@ fn write_comment_ex<W: Write>(
         if comment.done.is_some() && is_extension_attribute(name.as_bytes(), b"done", &prefixes) {
             continue;
         }
-        element.push_attribute((name.as_str(), value.as_str()));
+        push_attribute_value(&mut element, name.as_str(), value.as_str());
     }
     writer.write_event(Event::Empty(element))?;
     Ok(())
@@ -293,7 +294,7 @@ fn push_preserved_attributes(
         if root && name == "xmlns:w15" {
             continue;
         }
-        start.push_attribute((name.as_str(), value.as_str()));
+        push_attribute_value(start, name.as_str(), value.as_str());
     }
 }
 

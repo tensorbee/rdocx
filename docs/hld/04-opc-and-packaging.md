@@ -156,6 +156,28 @@ drawing with content type `application/vnd.openxmlformats-officedocument.vmlDraw
 is one such non-XML part. Fallible free-text entry points refuse earlier,
 naming the one-based character position. DrawingML `a:t` setters retain their
 existing `_xHHHH_` text encoding. A legitimate literal `_x0001_` is preserved.
+Word part, custom property and relationship writers write a tab, line feed or
+carriage return in an attribute value as `&#9;`, `&#10;` or `&#13;`, because
+attribute value normalization on read turns a literal one into a space.
+Namespace declaration values keep their literal form in the `rdocx-oxml`
+writers. The `rdocx` comparison and document facades that replay namespace
+bindings write them through the Word attribute escaper instead. Word attribute
+readers fall into three classes. R1 readers decode character and entity
+references and apply attribute value normalization, so a font name, style name,
+style identifier or style reference written as `R&amp;D` reads as `R&D` and is
+written back unchanged. R2 readers unescape references and keep literal
+whitespace. They read legacy form field values, field instructions (`w:instr`),
+glossary values and the facade's resolved element attributes. Table captions and
+descriptions read as R1. The repaired font and `w:val` readers, the style
+`w:name`, `w:basedOn`, `w:next` and `w:link` readers, the paragraph property
+`w:pStyle`, `w:rStyle` and `w:tblStyle` references and the table caption and
+description readers read a value they cannot decode, such as one holding
+`&nbsp;` or a bare `&`, as its raw text, and its first regeneration writes that
+text escaped once. Style `w:aliases` is not modelled and is replayed byte for
+byte. An undecodable attribute of the `w:style` element itself, such as
+`w:styleId`, refuses the styles part as before, and so do the other R1 readers,
+such as the comment reader, the numbering level `w:pStyle` and the fragment
+style closure.
 
 **Saves are deterministic.** Both `part_rels` and `parts` are emitted in sorted
 key order, so writing the same package twice produces byte-identical output.

@@ -21,7 +21,7 @@ use crate::shared::{ST_PageOrientation, ST_SectionType};
 use crate::table::{CT_Tbl, ST_VerticalJc};
 use crate::text::{
     CT_P, ROOT_MC_BINDING, ROOT_R_BINDING, ROOT_WP_BINDING, capture_root_attribute_record,
-    declare_w14_on_part_root, is_root_attribute_record,
+    declare_w14_on_part_root, is_root_attribute_record, push_attribute_value,
 };
 use crate::units::Twips;
 
@@ -14716,7 +14716,7 @@ impl CT_Document {
         // Replay captured extra namespaces, then the root attributes that
         // may name their prefixes, such as `mc:Ignorable`.
         for (key, val) in self.extra_namespaces.iter().chain(&self.root_attributes) {
-            doc_start.push_attribute((key.as_str(), val.as_str()));
+            push_attribute_value(&mut doc_start, key.as_str(), val.as_str());
         }
         doc_start
     }

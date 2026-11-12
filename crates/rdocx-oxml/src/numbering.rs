@@ -11,6 +11,7 @@ use crate::namespace::{MC_NS, W_NS, matches_local_name};
 use crate::properties::{CT_PPr, CT_RPr};
 use crate::raw_xml::{capture_element, capture_empty_element};
 use crate::shared::ST_Jc;
+use crate::text::push_attribute_value;
 
 const R_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PRESERVED_PROPERTY_NS: &str = "urn:rdocx:preserved-property";
@@ -374,10 +375,10 @@ impl PreservationPrefixes {
                     .as_ref()
                     .is_some_and(|(first, _)| *first == index)
                 {
-                    marked.push_attribute((name.as_str(), merged_ignorable.as_str()));
+                    push_attribute_value(&mut marked, name.as_str(), merged_ignorable.as_str());
                 }
             } else {
-                marked.push_attribute((name.as_str(), value.as_str()));
+                push_attribute_value(&mut marked, name.as_str(), value.as_str());
             }
         }
 
@@ -394,7 +395,7 @@ impl PreservationPrefixes {
                 marked.push_attribute((mc_declaration.as_str(), MC_NS));
             }
             let ignorable = qualified(&self.markup_compatibility, "Ignorable");
-            marked.push_attribute((ignorable.as_str(), merged_ignorable.as_str()));
+            push_attribute_value(&mut marked, ignorable.as_str(), merged_ignorable.as_str());
         }
         Ok(marked)
     }
@@ -1001,7 +1002,7 @@ fn root_raw_boundary(name: &[u8], modelled_count: usize, word_prefixes: &[String
 
 fn push_extra_attributes(start: &mut BytesStart<'_>, attributes: &[(String, String)]) {
     for (name, value) in attributes {
-        start.push_attribute((name.as_str(), value.as_str()));
+        push_attribute_value(start, name.as_str(), value.as_str());
     }
 }
 
@@ -1268,7 +1269,7 @@ fn projected_word_start(
         let value = attribute
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?
             .into_owned();
-        projected.push_attribute((name.as_str(), value.as_str()));
+        push_attribute_value(&mut projected, name.as_str(), value.as_str());
     }
     Ok(projected.into_owned())
 }
@@ -1973,7 +1974,7 @@ fn producer_only_property(
             let value = attribute
                 .decoded_and_normalized_value(XmlVersion::Implicit1_0, original_start.decoder())?
                 .into_owned();
-            start.push_attribute((name.as_str(), value.as_str()));
+            push_attribute_value(&mut start, name.as_str(), value.as_str());
             has_producer |= producer;
         }
     }
@@ -2143,7 +2144,7 @@ fn producer_only_occurrence_property(
             let value = attribute
                 .decoded_and_normalized_value(XmlVersion::Implicit1_0, original_start.decoder())?
                 .into_owned();
-            start.push_attribute((name.as_str(), value.as_str()));
+            push_attribute_value(&mut start, name.as_str(), value.as_str());
             has_producer |= producer;
         }
     }
@@ -3591,7 +3592,7 @@ impl CT_Lvl {
         start.push_attribute((ilvl_name.as_str(), buf.format(self.ilvl)));
         if let Some(template_code) = &self.template_code {
             let name = qualified(word_prefix, "tplc");
-            start.push_attribute((name.as_str(), template_code.as_str()));
+            push_attribute_value(&mut start, name.as_str(), template_code.as_str());
         }
         if let Some(tentative) = self.tentative {
             let name = qualified(word_prefix, "tentative");
@@ -3665,7 +3666,7 @@ impl CT_Lvl {
             let name = qualified(word_prefix, "pStyle");
             let val_name = qualified(word_prefix, "val");
             let mut element = BytesStart::new(name.as_str());
-            element.push_attribute((val_name.as_str(), style.as_str()));
+            push_attribute_value(&mut element, val_name.as_str(), style.as_str());
             writer.write_event(Event::Empty(element))?;
         }
         write_extras_at(writer, &self.extra_xml, 4)?;
@@ -3722,7 +3723,7 @@ impl CT_Lvl {
             let name = qualified(word_prefix, "lvlText");
             let val_name = qualified(word_prefix, "val");
             let mut e = BytesStart::new(name.as_str());
-            e.push_attribute((val_name.as_str(), text.as_str()));
+            push_attribute_value(&mut e, val_name.as_str(), text.as_str());
             writer.write_event(Event::Empty(e))?;
         }
 
@@ -4032,7 +4033,7 @@ impl CT_AbstractNum {
             let name = qualified(word_prefix, "nsid");
             let val_name = qualified(word_prefix, "val");
             let mut element = BytesStart::new(name.as_str());
-            element.push_attribute((val_name.as_str(), nsid.as_str()));
+            push_attribute_value(&mut element, val_name.as_str(), nsid.as_str());
             writer.write_event(Event::Empty(element))?;
         }
         write_extras_at(writer, &self.extra_xml, 1)?;
@@ -4052,7 +4053,7 @@ impl CT_AbstractNum {
             let name = qualified(word_prefix, "multiLevelType");
             let val_name = qualified(word_prefix, "val");
             let mut e = BytesStart::new(name.as_str());
-            e.push_attribute((val_name.as_str(), mlt.as_str()));
+            push_attribute_value(&mut e, val_name.as_str(), mlt.as_str());
             writer.write_event(Event::Empty(e))?;
         }
 
@@ -4067,7 +4068,7 @@ impl CT_AbstractNum {
             let name = qualified(word_prefix, "tmpl");
             let val_name = qualified(word_prefix, "val");
             let mut element = BytesStart::new(name.as_str());
-            element.push_attribute((val_name.as_str(), tmpl.as_str()));
+            push_attribute_value(&mut element, val_name.as_str(), tmpl.as_str());
             writer.write_event(Event::Empty(element))?;
         }
         for boundary in 3..=6 {
@@ -4721,7 +4722,7 @@ impl CT_Numbering {
             start.push_attribute((relationship_declaration.as_str(), R_NS));
         }
         for (name, value) in &self.root_attributes {
-            start.push_attribute((name.as_str(), value.as_str()));
+            push_attribute_value(&mut start, name.as_str(), value.as_str());
         }
         let _binding_scope = crate::text::emitted_root_binding_scope(&start, 0, false)?;
         writer.write_event(Event::Start(start))?;

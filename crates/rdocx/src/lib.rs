@@ -177,6 +177,17 @@ pub use table::{
     TableTextDistance, TableWidth, VMerge, VerticalAlignment,
 };
 
+/// Escapes a Word part attribute value: the pinned quick-xml escape, then tab,
+/// line feed and carriage return as decimal references, because attribute
+/// value normalization on read turns each literal one into a space. F-X312
+/// writes relationship values the same way.
+pub(crate) fn escape_word_attribute(value: &str) -> String {
+    quick_xml::escape::escape(value)
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
+}
+
 #[cfg(test)]
 mod tests {
     use super::Length;

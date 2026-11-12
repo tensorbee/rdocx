@@ -2338,6 +2338,9 @@ fn xml_attr(value: &str) -> String {
         .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('"', "&quot;")
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
 }
 
 fn parse_control(xml: &str) -> Result<CT_Sdt> {

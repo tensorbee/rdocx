@@ -14,6 +14,7 @@ use crate::namespace::W_NS;
 use crate::numbering::word_prefixes_at;
 use crate::properties::{is_word_attribute, is_word_element};
 use crate::raw_xml::{capture_element, capture_empty_element};
+use crate::text::{append_escaped_attribute, push_attribute_value};
 
 /// Bytes and invocation-only companions follow the same existing glossary edit
 /// recipe. Legacy callers keep no maps or events.
@@ -351,7 +352,7 @@ fn write_value<W: std::io::Write>(
 ) -> Result<()> {
     let qname = format!("{prefix}:{name}");
     let mut element = BytesStart::new(qname);
-    element.push_attribute((format!("{prefix}:val").as_str(), value));
+    push_attribute_value(&mut element, format!("{prefix}:val").as_str(), value);
     writer.write_event(Event::Empty(element))?;
     Ok(())
 }
@@ -1337,8 +1338,9 @@ fn patch_root_word_value(
                 match (attribute_key, value) {
                     (Some(key), Some(value)) => {
                         if let Some(range) = lexical_attribute_value_range(&tag, &key) {
-                            let escaped = quick_xml::escape::escape(value);
-                            tag.splice(range, escaped.as_bytes().iter().copied());
+                            let mut escaped = Vec::new();
+                            append_escaped_attribute(&mut escaped, value);
+                            tag.splice(range, escaped);
                         }
                     }
                     (Some(_), None) => unreachable!("handled before parsing the element"),
@@ -1352,11 +1354,10 @@ fn patch_root_word_value(
                         } else {
                             tag.len() - 1
                         };
-                        let escaped = quick_xml::escape::escape(value);
-                        tag.splice(
-                            insert_at..insert_at,
-                            format!(" {prefix}:val=\"{escaped}\"").bytes(),
-                        );
+                        let mut attribute = format!(" {prefix}:val=\"").into_bytes();
+                        append_escaped_attribute(&mut attribute, value);
+                        attribute.push(b'"');
+                        tag.splice(insert_at..insert_at, attribute);
                     }
                     (None, None) => unreachable!("handled before parsing the element"),
                 }
@@ -1610,8 +1611,9 @@ fn declare_word_prefix(tag: &mut Vec<u8>, prefix: &str) -> Result<()> {
 }
 
 fn write_value_bytes(output: &mut Vec<u8>, name: &str, value: &str, prefix: &str) {
-    let value = quick_xml::escape::escape(value);
-    output.extend_from_slice(format!("<{prefix}:{name} {prefix}:val=\"{value}\"/>").as_bytes());
+    output.extend_from_slice(format!("<{prefix}:{name} {prefix}:val=\"").as_bytes());
+    append_escaped_attribute(output, value);
+    output.extend_from_slice(b"\"/>");
 }
 
 fn start_tag_has_attribute(tag: &[u8], wanted: &[u8]) -> bool {

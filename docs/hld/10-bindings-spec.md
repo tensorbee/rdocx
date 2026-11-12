@@ -1835,6 +1835,16 @@ relationship is staged, after the handle and argument refusals and before the
 tooltip, route, text and URL refusals, with the document unchanged, as
 related-story links, `Document.add_hyperlink_to_story` and
 `Document.set_hyperlink_url` already do.
+Attribute strings round-trip exactly, including tab, line feed and carriage
+return. This covers hyperlink tooltips, comment authors and initials, content
+control tags, aliases and list items, legacy form field values, permission
+editors and groups, picture properties, field instructions, comparison
+authors, list level text and fonts, watermark text, custom XML schema URIs,
+document variables, compatibility settings, building block properties, font
+names, style names, identifiers and references, and custom property names. A
+field instruction keeps interior whitespace, and the instruction model still
+trims trailing whitespace. A style named `R&D` keeps that name after a reopen
+and is found by it.
 `Document::set_hyperlink_url` and `remove_hyperlink` edit the link at one
 position of a story's `story_links` list in any story, through the relationship
 set of that story's part. A relationship that only this link references is

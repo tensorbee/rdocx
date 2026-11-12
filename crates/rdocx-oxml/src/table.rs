@@ -628,21 +628,6 @@ pub struct CT_TblGridCol {
     pub width: Twips,
 }
 
-/// Read a `w:val` attribute that carries free text rather than a token.
-///
-/// `get_word_val_attr` returns the attribute exactly as written, which is
-/// right for an enumeration or an identifier and wrong for prose. A caption
-/// or a description can contain `&` or `<`, so the writer escapes it and the
-/// reader has to put it back. A malformed entity is kept verbatim rather than
-/// failing the parse.
-fn unescaped_word_val_attr(e: &BytesStart, word_prefixes: &[String]) -> Result<Option<String>> {
-    Ok(get_word_val_attr(e, word_prefixes)?.map(|value| {
-        quick_xml::escape::unescape(&value)
-            .map(|unescaped| unescaped.into_owned())
-            .unwrap_or(value)
-    }))
-}
-
 // ---- Floating table position ----
 
 /// `ST_TblAnchor` — what a floating table's offset is measured from.
@@ -1076,9 +1061,11 @@ impl CT_TblPr {
                         pr.cell_spacing =
                             Some(CT_TblWidth::from_xml_attrs_with_prefixes(e, &prefixes)?);
                     } else if is_word_element(name.as_ref(), b"tblCaption", &prefixes) {
-                        pr.caption = unescaped_word_val_attr(e, &prefixes)?;
+                        // Free text, decoded once. A malformed entity is kept
+                        // verbatim rather than failing the parse.
+                        pr.caption = get_word_val_attr(e, &prefixes)?;
                     } else if is_word_element(name.as_ref(), b"tblDescription", &prefixes) {
-                        pr.description = unescaped_word_val_attr(e, &prefixes)?;
+                        pr.description = get_word_val_attr(e, &prefixes)?;
                     } else if is_word_element(name.as_ref(), b"tblStyleRowBandSize", &prefixes) {
                         if let Some(val) = get_word_val_attr(e, &prefixes)? {
                             pr.row_band_size = Some(TableScalar::Unsigned.unsigned(&val)?);
@@ -4030,6 +4017,39 @@ mod tests {
 
     fn parse_table(xml: &str) -> CT_Tbl {
         parse_table_result(xml).unwrap()
+    }
+
+    // F-X314 A4. The table style reference decodes once, the caption is not
+    // decoded twice, and a malformed caption keeps its raw text.
+    #[test]
+    fn table_style_and_caption_decode_once() {
+        let tbl = parse_table(concat!(
+            r#"<w:tblPr><w:tblStyle w:val="T&amp;S"/>"#,
+            r#"<w:tblCaption w:val="a&amp;amp;b"/><w:tblDescription w:val="c&#9;d"/></w:tblPr>"#,
+            r#"<w:tblGrid><w:gridCol w:w="2500"/></w:tblGrid>"#,
+            r#"<w:tr><w:tc><w:p><w:r><w:t>A1</w:t></w:r></w:p></w:tc></w:tr>"#,
+        ));
+        let properties = tbl.properties.unwrap();
+        assert_eq!(properties.caption.as_deref(), Some("a&amp;b"));
+        assert_eq!(properties.description.as_deref(), Some("c\td"));
+        assert_eq!(properties.style_id.as_deref(), Some("T&S"));
+        let mut output = Vec::new();
+        properties.to_xml(&mut Writer::new(&mut output)).unwrap();
+        let written = String::from_utf8(output).unwrap();
+        for expected in [
+            r#"<w:tblStyle w:val="T&amp;S"/>"#,
+            r#"<w:tblCaption w:val="a&amp;amp;b"/>"#,
+            r#"<w:tblDescription w:val="c&#9;d"/>"#,
+        ] {
+            assert!(written.contains(expected), "{expected} in {written}");
+        }
+
+        let tbl = parse_table(concat!(
+            r#"<w:tblPr><w:tblCaption w:val="m&nbsp;n"/></w:tblPr>"#,
+            r#"<w:tblGrid><w:gridCol w:w="2500"/></w:tblGrid>"#,
+            r#"<w:tr><w:tc><w:p><w:r><w:t>A1</w:t></w:r></w:p></w:tc></w:tr>"#,
+        ));
+        assert_eq!(tbl.properties.unwrap().caption.as_deref(), Some("m&nbsp;n"));
     }
 
     fn parse_scoped_table(xml: &str) -> Result<CT_Tbl> {

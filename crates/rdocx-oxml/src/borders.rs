@@ -12,6 +12,7 @@ use crate::namespace::{W_NS, matches_local_name};
 use crate::numbering::word_prefixes_at;
 use crate::properties::parse_integer_measurement;
 use crate::shared::{ST_Border, ST_TabJc, ST_TabLeader};
+use crate::text::push_attribute_value;
 use crate::units::Twips;
 
 const MAX_TAB_XML_DEPTH: usize = 64;
@@ -219,7 +220,7 @@ impl CT_BorderEdge {
             .into_iter()
             .flatten()
         {
-            e.push_attribute((format!("{word_prefix}:{name}").as_str(), value));
+            push_attribute_value(e, format!("{word_prefix}:{name}").as_str(), value);
         }
     }
 

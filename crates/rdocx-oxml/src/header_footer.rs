@@ -10,7 +10,9 @@ use crate::namespace::{W_NS, matches_local_name};
 use crate::numbering::{namespace_bindings, word_prefixes_at};
 use crate::properties::is_word_element;
 use crate::raw_xml::{capture_element, capture_empty_element};
-use crate::text::{CT_P, ROOT_R_BINDING, ROOT_WP_BINDING, declare_w14_on_part_root};
+use crate::text::{
+    CT_P, ROOT_R_BINDING, ROOT_WP_BINDING, declare_w14_on_part_root, push_attribute_value,
+};
 
 const VML_NS: &str = "urn:schemas-microsoft-com:vml";
 const OFFICE_NS: &str = "urn:schemas-microsoft-com:office:office";
@@ -88,10 +90,14 @@ impl VmlWatermark {
             Self::Image { .. } => (IMAGE_WATERMARK_SHAPE_TYPE_ID, "75", false),
         };
         let mut shape_type = BytesStart::new("v:shapetype");
-        shape_type.push_attribute(("id", shape_type_id));
-        shape_type.push_attribute(("coordsize", "21600,21600"));
-        shape_type.push_attribute(("o:spt", shape_type_number));
-        shape_type.push_attribute(("path", "m0,0l21600,0,21600,21600,0,21600xe"));
+        push_attribute_value(&mut shape_type, "id", shape_type_id);
+        push_attribute_value(&mut shape_type, "coordsize", "21600,21600");
+        push_attribute_value(&mut shape_type, "o:spt", shape_type_number);
+        push_attribute_value(
+            &mut shape_type,
+            "path",
+            "m0,0l21600,0,21600,21600,0,21600xe",
+        );
         if !text_path {
             shape_type.push_attribute(("filled", "f"));
             shape_type.push_attribute(("stroked", "f"));
@@ -131,10 +137,10 @@ impl VmlWatermark {
                 Self::Image { .. } => "#rdocx-watermark-type-image",
             },
         ));
-        shape.push_attribute(("style", style.as_str()));
+        push_attribute_value(&mut shape, "style", style.as_str());
         shape.push_attribute(("stroked", "f"));
         if let Self::Text { color, .. } = self {
-            shape.push_attribute(("fillcolor", color.as_str()));
+            push_attribute_value(&mut shape, "fillcolor", color.as_str());
         }
         writer
             .write_event(Event::Start(shape))
@@ -142,7 +148,7 @@ impl VmlWatermark {
 
         let mut fill = BytesStart::new("v:fill");
         let opacity = compact_number(opacity);
-        fill.push_attribute(("opacity", opacity.as_str()));
+        push_attribute_value(&mut fill, "opacity", opacity.as_str());
         writer
             .write_event(Event::Empty(fill))
             .expect("writing VML to memory cannot fail");
@@ -156,8 +162,8 @@ impl VmlWatermark {
                 let mut textpath = BytesStart::new("v:textpath");
                 textpath.push_attribute(("on", "t"));
                 textpath.push_attribute(("fitshape", "t"));
-                textpath.push_attribute(("style", text_style.as_str()));
-                textpath.push_attribute(("string", text.as_str()));
+                push_attribute_value(&mut textpath, "style", text_style.as_str());
+                push_attribute_value(&mut textpath, "string", text.as_str());
                 writer
                     .write_event(Event::Empty(textpath))
                     .expect("writing VML to memory cannot fail");
@@ -166,7 +172,7 @@ impl VmlWatermark {
                 relationship_id, ..
             } => {
                 let mut image = BytesStart::new("v:imagedata");
-                image.push_attribute(("r:id", relationship_id.as_str()));
+                push_attribute_value(&mut image, "r:id", relationship_id.as_str());
                 image.push_attribute(("o:title", ""));
                 writer
                     .write_event(Event::Empty(image))
@@ -386,7 +392,7 @@ impl CT_HdrFtr {
         // Replay captured extra namespaces, then the root attributes that
         // may name their prefixes, such as `mc:Ignorable`.
         for (key, val) in self.extra_namespaces.iter().chain(&self.root_attributes) {
-            start.push_attribute((key.as_str(), val.as_str()));
+            push_attribute_value(&mut start, key.as_str(), val.as_str());
         }
 
         let _binding_scope = crate::text::emitted_root_binding_scope(

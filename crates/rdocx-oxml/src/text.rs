@@ -1008,31 +1008,12 @@ impl RootMergeAttribute<'_> {
             Self::Encoded(attribute) => {
                 Ok(attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, decoder)?)
             }
-            Self::Decoded { value, .. } => {
-                // The removed metadata writer emitted referenced whitespace as
-                // literal whitespace. Publication decoded that canonical record
-                // once more, while Source copied it verbatim. Use the same
-                // normalizer with only literal whitespace selected: decoded
-                // ampersands are plain text, not new entity references.
-                Ok(quick_xml::escape::normalize_attribute_value(
-                    value,
-                    1,
-                    |byte| matches!(*byte, b'\t' | b'\r' | b'\n'),
-                    |output, text, index, replacement| {
-                        output.push(replacement);
-                        index
-                            + if text.as_bytes()[index] == b'\r'
-                                && text.as_bytes().get(index + 1) == Some(&b'\n')
-                            {
-                                2
-                            } else {
-                                1
-                            }
-                    },
-                    |_| None,
-                )
-                .map_err(quick_xml::Error::from)?)
-            }
+            // The removed metadata writer is emulated here: Publication decoded
+            // the canonical record once more, while Source copied it verbatim.
+            // That record writes tab, line feed and carriage return as
+            // references, so the decode gives back the exact value. Decoded
+            // ampersands are plain text, not new entity references.
+            Self::Decoded { value, .. } => Ok(Cow::Borrowed(value)),
         }
     }
     fn push_source(
@@ -1042,7 +1023,9 @@ impl RootMergeAttribute<'_> {
     ) -> Result<()> {
         let value_len = match self {
             Self::Encoded(attribute) => attribute.value.len(),
-            Self::Decoded { value, .. } => escaped_source_len(value)?,
+            Self::Decoded { name, value } => {
+                escaped_attribute_value_len(std::str::from_utf8(name)?, value)?
+            }
         };
         let length = self
             .name()
@@ -1058,7 +1041,7 @@ impl RootMergeAttribute<'_> {
         match self {
             Self::Encoded(attribute) => target.push_attribute(attribute.clone()),
             Self::Decoded { name, value } => {
-                target.push_attribute((std::str::from_utf8(name)?, *value))
+                push_attribute_value(target, std::str::from_utf8(name)?, value)
             }
         }
         Ok(())
@@ -1225,8 +1208,13 @@ impl RootAttributePlan {
             visit(b" ");
             visit(name);
             visit(b"=\"");
+            let piece = if namespace_declaration(name) {
+                escaped_source_piece
+            } else {
+                escaped_attribute_piece
+            };
             for &byte in value.as_bytes() {
-                visit(escaped_source_piece(byte).unwrap_or(std::slice::from_ref(&byte)));
+                visit(piece(byte).unwrap_or(std::slice::from_ref(&byte)));
             }
             visit(b"\"");
         }
@@ -1495,7 +1483,10 @@ fn merge_root_attributes(
             } else {
                 Some(name.len())
             };
-            let escaped = escaped_source_len(&value)?;
+            let escaped = match producer {
+                Some(_) => escaped_attribute_len(&value)?,
+                None => escaped_attribute_value_len(name, &value)?,
+            };
             let length = key
                 .and_then(|n| n.checked_add(4))
                 .and_then(|n| n.checked_add(escaped))
@@ -1505,9 +1496,9 @@ fn merge_root_attributes(
             emission.reserve_inner_xml(length)?;
         }
         if let Some((prefix, local)) = producer {
-            target.push_attribute((format!("{prefix}:{local}").as_str(), value.as_ref()));
+            push_attribute_value(target, &format!("{prefix}:{local}"), &value);
         } else {
-            target.push_attribute((name, value.as_ref()));
+            push_attribute_value(target, name, &value);
         }
     }
     Ok(())
@@ -1587,7 +1578,7 @@ fn root_attribute_record_without_w14_identities(raw: &[u8]) -> Result<Option<Vec
     }
     let mut record = BytesStart::new(std::str::from_utf8(ROOT_ATTRIBUTES_ELEMENT)?);
     for (name, value) in &attributes {
-        record.push_attribute((name.as_str(), value.as_str()));
+        push_attribute_value(&mut record, name.as_str(), value.as_str());
     }
     // The record declares exactly the prefixes its attributes use, so a
     // declaration only the dropped identities used goes with them.
@@ -1598,7 +1589,7 @@ fn root_attribute_record_without_w14_identities(raw: &[u8]) -> Result<Option<Vec
                 .split_once(':')
                 .is_some_and(|(used, _)| used == prefix)
         }) {
-            record.push_attribute((name.as_str(), value.as_str()));
+            push_attribute_value(&mut record, name.as_str(), value.as_str());
         }
     }
     let mut writer = Writer::new(Vec::new());
@@ -5201,6 +5192,64 @@ fn append_escaped_source(output: &mut Vec<u8>, value: &str) {
     output.extend_from_slice(&value.as_bytes()[start..]);
 }
 
+// Attribute values. The pinned quick-xml selector plus tab, line feed and
+// carriage return as decimal references, because attribute value
+// normalization on read turns each literal one into a space. F-X312 writes
+// relationship values the same way. Namespace declaration values keep the
+// text selector, see `push_attribute_value`.
+fn escaped_attribute_piece(byte: u8) -> Option<&'static [u8]> {
+    match byte {
+        b'\t' => Some(b"&#9;"),
+        b'\n' => Some(b"&#10;"),
+        b'\r' => Some(b"&#13;"),
+        _ => escaped_source_piece(byte),
+    }
+}
+
+/// Bytes one attribute value occupies once `append_escaped_attribute` writes it.
+fn escaped_attribute_len(value: &str) -> Result<usize> {
+    value
+        .bytes()
+        .try_fold(0usize, |sum, byte| {
+            sum.checked_add(escaped_attribute_piece(byte).map_or(1, <[u8]>::len))
+        })
+        .ok_or_else(|| OxmlError::InvalidValue("escaped attribute length overflow".into()))
+}
+
+/// Bytes one attribute named `name` occupies once `push_attribute_value`
+/// writes it.
+fn escaped_attribute_value_len(name: &str, value: &str) -> Result<usize> {
+    if namespace_declaration(name.as_bytes()) {
+        escaped_source_len(value)
+    } else {
+        escaped_attribute_len(value)
+    }
+}
+
+pub(crate) fn append_escaped_attribute(output: &mut Vec<u8>, value: &str) {
+    let mut start = 0;
+    for (index, byte) in value.bytes().enumerate() {
+        if let Some(escaped) = escaped_attribute_piece(byte) {
+            output.extend_from_slice(&value.as_bytes()[start..index]);
+            output.extend_from_slice(escaped);
+            start = index + 1;
+        }
+    }
+    output.extend_from_slice(&value.as_bytes()[start..]);
+}
+
+/// Pushes one attribute through the attribute selector, or through the text
+/// selector for `xmlns` and `xmlns:*`.
+pub(crate) fn push_attribute_value(start: &mut BytesStart<'_>, name: &str, value: &str) {
+    let mut escaped = Vec::with_capacity(value.len());
+    if namespace_declaration(name.as_bytes()) {
+        append_escaped_source(&mut escaped, value);
+    } else {
+        append_escaped_attribute(&mut escaped, value);
+    }
+    start.push_attribute((name.as_bytes(), escaped.as_slice()));
+}
+
 /// Output work supplied only by an actual parent Field producer.
 /// The metadata-only Arc does not own a model or source buffer.
 pub(crate) struct FieldXmlEmission {
@@ -5446,7 +5495,9 @@ fn field_source_pieces_equal(pieces: &[FieldSourcePiece<'_>], raw: &[u8]) -> boo
             }
             FieldSourcePiece::Escaped(value) => {
                 for byte in value.bytes() {
-                    if !matches(escaped_source_piece(byte).unwrap_or(std::slice::from_ref(&byte))) {
+                    if !matches(
+                        escaped_attribute_piece(byte).unwrap_or(std::slice::from_ref(&byte)),
+                    ) {
                         return false;
                     }
                 }
@@ -5565,7 +5616,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         local: &str,
         value: &str,
     ) -> Result<()> {
-        let escaped = escaped_source_len(value)?;
+        let escaped = escaped_attribute_len(value)?;
         let length = plan
             .prefix_len()
             .checked_add(1)
@@ -5582,8 +5633,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
         })?;
         let prefix = plan.render();
-        self.start
-            .push_attribute((format!("{prefix}:{local}").as_str(), value));
+        push_attribute_value(&mut self.start, &format!("{prefix}:{local}"), value);
         Ok(())
     }
 
@@ -5617,7 +5667,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
             .len()
             .checked_add(4)
             .and_then(|n| {
-                escaped_source_len(value)
+                escaped_attribute_value_len(name, value)
                     .ok()
                     .and_then(|value| n.checked_add(value))
             })
@@ -5630,7 +5680,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
         })?;
-        self.start.push_attribute((name, value));
+        push_attribute_value(&mut self.start, name, value);
         #[cfg(test)]
         if value.len() >= 4096 {
             WORD_LARGE_EVENT_ATTRIBUTE_MATERIALIZATIONS
@@ -5721,7 +5771,8 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
             .ok_or_else(|| {
                 OxmlError::InvalidValue("normalized attribute QName length overflow".into())
             })?;
-        let escaped = escaped_source_len(value)?;
+        let name = format!("{prefix}:{local}");
+        let escaped = escaped_attribute_value_len(&name, value)?;
         let length = key
             .checked_add(4)
             .and_then(|n| n.checked_add(escaped))
@@ -5734,8 +5785,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
         })?;
-        self.start
-            .push_attribute((format!("{prefix}:{local}").as_str(), value));
+        push_attribute_value(&mut self.start, &name, value);
         #[cfg(test)]
         if value.len() >= 4096 {
             WORD_LARGE_EVENT_ATTRIBUTE_MATERIALIZATIONS
@@ -5871,7 +5921,7 @@ impl FieldXmlEmission {
         let length = pieces.iter().try_fold(0usize, |sum, piece| {
             let length = match piece {
                 FieldSourcePiece::Raw(bytes) | FieldSourcePiece::Literal(bytes) => bytes.len(),
-                FieldSourcePiece::Escaped(value) => escaped_source_len(value)?,
+                FieldSourcePiece::Escaped(value) => escaped_attribute_len(value)?,
             };
             sum.checked_add(length)
                 .ok_or_else(|| OxmlError::InvalidValue("field XML recipe length overflow".into()))
@@ -5895,7 +5945,7 @@ impl FieldXmlEmission {
                 FieldSourcePiece::Escaped(value) => {
                     let mut start = 0;
                     for (index, byte) in value.bytes().enumerate() {
-                        if let Some(escaped) = escaped_source_piece(byte) {
+                        if let Some(escaped) = escaped_attribute_piece(byte) {
                             write(&value.as_bytes()[start..index])?;
                             write(escaped)?;
                             start = index + 1;
@@ -5987,7 +6037,7 @@ impl FieldXmlEmission {
                 .ok_or_else(overflow)?;
         }
         for (name, value) in attributes.iter().flatten() {
-            let value_len = escaped_source_len(value)?;
+            let value_len = escaped_attribute_len(value)?;
             length = length
                 .checked_add(prefix_len)
                 .and_then(|n| n.checked_add(1))
@@ -6003,7 +6053,7 @@ impl FieldXmlEmission {
             element.push_attribute((format!("xmlns:{prefix}").as_str(), crate::namespace::W_NS));
         }
         for (name, value) in attributes.iter().flatten() {
-            element.push_attribute((format!("{prefix}:{name}").as_str(), *value));
+            push_attribute_value(&mut element, &format!("{prefix}:{name}"), value);
         }
         #[cfg(test)]
         if local == "rFonts" {
@@ -6080,14 +6130,14 @@ impl FieldXmlEmission {
             .and_then(|n| n.checked_add(local.len()))
             .ok_or_else(overflow)?;
         let key = prefix.len().checked_add(4).ok_or_else(overflow)?;
-        let length = escaped_source_len(value)?
+        let length = escaped_attribute_len(value)?
             .checked_add(name)
             .and_then(|n| n.checked_add(key))
             .and_then(|n| n.checked_add(4))
             .ok_or_else(overflow)?;
         let prepaid = self.reserve_inner_xml(length)?;
         let mut element = BytesStart::new(format!("{prefix}:{local}"));
-        element.push_attribute((format!("{prefix}:val").as_str(), value));
+        push_attribute_value(&mut element, &format!("{prefix}:val"), value);
         #[cfg(test)]
         WORD_VALUE_EVENT_MATERIALIZATIONS.set(WORD_VALUE_EVENT_MATERIALIZATIONS.get() + 1);
         let _transport = prepaid
@@ -19990,14 +20040,20 @@ impl CT_P {
                     + 1
                     + 2
                     + 2
-                    + escaped_source_len(rel_id)?
+                    + escaped_attribute_len(rel_id)?
                     + 1)?;
             }
             if let Some(anchor) = &hyperlink.anchor {
-                add(1 + word_prefix.prefix_len() + 1 + 6 + 2 + escaped_source_len(anchor)? + 1)?;
+                add(1 + word_prefix.prefix_len() + 1 + 6 + 2 + escaped_attribute_len(anchor)? + 1)?;
             }
             if let Some(tooltip) = &hyperlink.tooltip {
-                add(1 + word_prefix.prefix_len() + 1 + 7 + 2 + escaped_source_len(tooltip)? + 1)?;
+                add(1
+                    + word_prefix.prefix_len()
+                    + 1
+                    + 7
+                    + 2
+                    + escaped_attribute_len(tooltip)?
+                    + 1)?;
             }
             if let Some(doc_location) = &hyperlink.doc_location {
                 add(1
@@ -20005,11 +20061,11 @@ impl CT_P {
                     + 1
                     + 11
                     + 2
-                    + escaped_source_len(doc_location)?
+                    + escaped_attribute_len(doc_location)?
                     + 1)?;
             }
             for (name, value) in &hyperlink.extra_attributes {
-                add(name.len() + 2 + escaped_source_len(value)? + 1 + 1)?;
+                add(name.len() + 2 + escaped_attribute_value_len(name, value)? + 1 + 1)?;
             }
             for (_, _, raw) in &hyperlink.extra_xml {
                 add(raw.len())?;
@@ -20419,7 +20475,7 @@ impl CT_P {
         let mut value = itoa::Buffer::new();
         let mut element = BytesStart::new("w:bookmarkStart");
         element.push_attribute(("w:id", value.format(id)));
-        element.push_attribute(("w:name", name));
+        push_attribute_value(&mut element, "w:name", name);
         let mut raw = Vec::new();
         if Writer::new(&mut raw)
             .write_event(Event::Empty(element))
@@ -24065,7 +24121,7 @@ fn write_field_with_result_properties<W: std::io::Write>(
                                 }
                             }
                             FieldSourcePiece::Escaped(value) => {
-                                crate::document::WordSourceMap::generated(escaped_source_len(
+                                crate::document::WordSourceMap::generated(escaped_attribute_len(
                                     value,
                                 )?)
                             }
@@ -27854,7 +27910,7 @@ fn write_simple_field<W: std::io::Write>(
     let length = pieces.iter().flatten().try_fold(0usize, |total, piece| {
         let size = match piece {
             FieldSourcePiece::Literal(bytes) | FieldSourcePiece::Raw(bytes) => bytes.len(),
-            FieldSourcePiece::Escaped(value) => escaped_source_len(value)?,
+            FieldSourcePiece::Escaped(value) => escaped_attribute_len(value)?,
         };
         total
             .checked_add(size)
@@ -27867,7 +27923,7 @@ fn write_simple_field<W: std::io::Write>(
             FieldSourcePiece::Literal(bytes) | FieldSourcePiece::Raw(bytes) => {
                 body.extend_from_slice(bytes)
             }
-            FieldSourcePiece::Escaped(value) => append_escaped_source(&mut body, value),
+            FieldSourcePiece::Escaped(value) => append_escaped_attribute(&mut body, value),
         }
     }
     let element = BytesStart::from_content(
@@ -28245,7 +28301,7 @@ impl<'a> FieldSourceEdit<'a> {
         for piece in &replacement {
             let bytes = match piece {
                 FieldSourcePiece::Raw(bytes) | FieldSourcePiece::Literal(bytes) => bytes.len(),
-                FieldSourcePiece::Escaped(value) => escaped_source_len(value)?,
+                FieldSourcePiece::Escaped(value) => escaped_attribute_len(value)?,
             };
             replacement_bytes = replacement_bytes.checked_add(bytes).ok_or_else(overflow)?;
         }
@@ -28268,7 +28324,7 @@ impl<'a> FieldSourceEdit<'a> {
                 FieldSourcePiece::Raw(bytes) | FieldSourcePiece::Literal(bytes) => {
                     output.extend_from_slice(bytes)
                 }
-                FieldSourcePiece::Escaped(value) => append_escaped_source(output, value),
+                FieldSourcePiece::Escaped(value) => append_escaped_attribute(output, value),
             }
         }
     }
@@ -28617,22 +28673,22 @@ fn range_marker_xml(anchor: RangeAnchor<'_>, start: bool) -> Option<Vec<u8>> {
                 ("gram", false) => "gramEnd",
                 _ => return None,
             };
-            element.push_attribute(("w:type", value));
+            push_attribute_value(&mut element, "w:type", value);
         }
     }
     if let RangeAnchor::Bookmark { name, .. } = anchor
         && start
     {
-        element.push_attribute(("w:name", name));
+        push_attribute_value(&mut element, "w:name", name);
     }
     if let RangeAnchor::Permission { editor, group, .. } = anchor
         && start
     {
         if let Some(editor) = editor {
-            element.push_attribute(("w:ed", editor));
+            push_attribute_value(&mut element, "w:ed", editor);
         }
         if let Some(group) = group {
-            element.push_attribute(("w:edGrp", group));
+            push_attribute_value(&mut element, "w:edGrp", group);
         }
     }
     let mut raw = Vec::new();
@@ -33115,17 +33171,17 @@ mod tests {
             (
                 "q:default q:val='old' keep=\"x\"",
                 true,
-                "<q:default q:val='&amp;&lt;&gt;&apos;&quot;\rλ' keep=\"x\"/>",
+                "<q:default q:val='&amp;&lt;&gt;&apos;&quot;&#13;λ' keep=\"x\"/>",
             ),
             (
                 "q:default q:val='old' malformed",
                 false,
-                "<q:default q:val='&amp;&lt;&gt;&apos;&quot;\rλ' malformed>",
+                "<q:default q:val='&amp;&lt;&gt;&apos;&quot;&#13;λ' malformed>",
             ),
             (
                 "q:default keep='x'",
                 true,
-                "<q:default keep='x' q:val=\"&amp;&lt;&gt;&apos;&quot;\rλ\"/>",
+                "<q:default keep='x' q:val=\"&amp;&lt;&gt;&apos;&quot;&#13;λ\"/>",
             ),
         ] {
             let element = quick_xml::events::BytesStart::from_content(payload, "q:default".len());
@@ -39158,8 +39214,8 @@ mod tests {
         assert_eq!(
             transcripts,
             [
-                r###"Source: Ok("<w:r z:opaque=\"a&amp;&lt;&quot;\té\" xmlns:z=\"urn:opaque\"/>")"###,
-                r###"Publication: Ok("<w:r z:opaque=\"a&amp;&lt;&quot; é\" xmlns:z=\"urn:opaque\"/>")"###,
+                r###"Source: Ok("<w:r z:opaque=\"a&amp;&lt;&quot;&#9;é\" xmlns:z=\"urn:opaque\"/>")"###,
+                r###"Publication: Ok("<w:r z:opaque=\"a&amp;&lt;&quot;&#9;é\" xmlns:z=\"urn:opaque\"/>")"###,
                 r###"Source: Ok("<w:r q:id=\"x\" xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:foreign&amp;uri\"/>")"###,
                 r###"Publication: Ok("<w:r q:id=\"x\" xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"/>")"###,
                 r###"Source: Ok("<w:r q:id=\"x\" xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:foreign&amp;uri\"/>")"###,
@@ -46492,6 +46548,147 @@ mod tests {
             String::from_utf8_lossy(placeholder)
         );
         assert_eq!(paragraph.text(), "after");
+    }
+
+    // F-X314 A1. The attribute selector writes tab, LF and CR as decimal
+    // references, keeps every other byte of the text selector, measures what
+    // it writes, and leaves namespace declaration values on the text selector.
+    #[test]
+    fn attribute_values_write_whitespace_as_decimal_references() {
+        let samples = [
+            ("a\tb", "a&#9;b"),
+            ("a\nb", "a&#10;b"),
+            ("a\rb", "a&#13;b"),
+            ("a\r\nb", "a&#13;&#10;b"),
+            ("a\t\tb", "a&#9;&#9;b"),
+            ("\tab\t", "&#9;ab&#9;"),
+        ];
+        for (value, written) in samples {
+            let mut output = Vec::new();
+            super::append_escaped_attribute(&mut output, value);
+            assert_eq!(output, written.as_bytes(), "{value:?}");
+            assert_eq!(super::escaped_attribute_len(value).unwrap(), output.len());
+            let mut start = BytesStart::new("w:x");
+            super::push_attribute_value(&mut start, "w:val", value);
+            assert_eq!(
+                start.as_ref(),
+                format!(r#"w:x w:val="{written}""#).as_bytes()
+            );
+        }
+        let control = "a&b<c>d\"e'f g";
+        let mut attribute = Vec::new();
+        super::append_escaped_attribute(&mut attribute, control);
+        let mut text = Vec::new();
+        super::append_escaped_source(&mut text, control);
+        assert_eq!(attribute, text);
+        assert_eq!(attribute, b"a&amp;b&lt;c&gt;d&quot;e&apos;f g");
+        assert_eq!(
+            super::escaped_attribute_len(control).unwrap(),
+            attribute.len()
+        );
+        let mut start = BytesStart::new("w:x");
+        super::push_attribute_value(&mut start, "xmlns:x", "urn:a\tb");
+        super::push_attribute_value(&mut start, "xmlns", "urn:c\td");
+        assert_eq!(
+            start.as_ref(),
+            "w:x xmlns:x=\"urn:a\tb\" xmlns=\"urn:c\td\"".as_bytes()
+        );
+    }
+
+    // F-X314 A2. Regenerated hyperlink attributes, an unmodelled extra and run
+    // properties write tab, LF and CR as decimal references and markup once,
+    // reparse exactly, and the collapsed reservation charges those bytes.
+    #[test]
+    fn attribute_values_round_trip_and_are_reserved() {
+        let source = concat!(
+            r#"<w:hyperlink xmlns:x="urn:producer" w:anchor="a&#x9;b" w:tooltip="c&#13;&#10;d" w:docLocation="e&#10;f" x:keep="g&#9;h">"#,
+            r#"<w:r><w:rPr><w:rStyle w:val="R&amp;D"/><w:rFonts w:ascii="F&#9;G"/></w:rPr><w:t>ab</w:t></w:r><x:raw/></w:hyperlink>"#,
+            r#"<w:r><w:t>after</w:t></w:r>"#,
+        );
+        let mut paragraph = parse_paragraph(source);
+        let hyperlink = &paragraph.hyperlinks[0];
+        assert_eq!(hyperlink.anchor.as_deref(), Some("a\tb"));
+        assert_eq!(hyperlink.tooltip.as_deref(), Some("c\r\nd"));
+        assert_eq!(hyperlink.doc_location.as_deref(), Some("e\nf"));
+        assert!(
+            hyperlink
+                .extra_attributes
+                .iter()
+                .any(|(name, value)| name == "x:keep" && value == "g\th"),
+            "{:?}",
+            hyperlink.extra_attributes
+        );
+        // Regenerate the run and the hyperlink start tag.
+        paragraph.runs[0].properties.as_mut().unwrap().bold = Some(true);
+        paragraph.hyperlinks[0].tooltip = Some("c\r\nd".to_owned());
+        let written = serialized_paragraph(&paragraph);
+        for expected in [
+            r#"w:anchor="a&#9;b""#,
+            r#"w:tooltip="c&#13;&#10;d""#,
+            r#"w:docLocation="e&#10;f""#,
+            r#"x:keep="g&#9;h""#,
+            r#"w:val="R&amp;D""#,
+            r#"w:ascii="F&#9;G""#,
+        ] {
+            assert!(written.contains(expected), "{expected} in {written}");
+        }
+        assert!(
+            !written
+                .bytes()
+                .any(|byte| matches!(byte, b'\t' | b'\n' | b'\r')),
+            "{written}"
+        );
+        let inner = written
+            .strip_prefix("<w:p>")
+            .and_then(|rest| rest.strip_suffix("</w:p>"))
+            .unwrap_or_else(|| panic!("paragraph wrapper in {written}"));
+        let reparsed = parse_paragraph(inner);
+        let hyperlink = &reparsed.hyperlinks[0];
+        assert_eq!(hyperlink.anchor.as_deref(), Some("a\tb"));
+        assert_eq!(hyperlink.tooltip.as_deref(), Some("c\r\nd"));
+        assert_eq!(hyperlink.doc_location.as_deref(), Some("e\nf"));
+        assert!(
+            hyperlink
+                .extra_attributes
+                .iter()
+                .any(|(name, value)| name == "x:keep" && value == "g\th"),
+            "{:?}",
+            hyperlink.extra_attributes
+        );
+        let properties = reparsed.runs[0].properties.as_ref().unwrap();
+        assert_eq!(properties.style_id.as_deref(), Some("R&D"));
+        assert_eq!(properties.font_ascii.as_deref(), Some("F\tG"));
+
+        // The collapsed path charges the referenced bytes before construction.
+        let mut paragraph = parse_paragraph(source);
+        let context = [("w", crate::namespace::W_NS)];
+        let total = paragraph
+            .collapsed_hyperlink_source_total(&[0], Some(&context))
+            .unwrap();
+        let mut removed = vec![false; paragraph.runs.len()];
+        removed[0] = true;
+        paragraph
+            .remove_runs_core(&removed, Some(&context))
+            .unwrap();
+        let placeholder = paragraph
+            .extra_xml
+            .iter()
+            .map(|(_, raw)| raw)
+            .find(|raw| !raw.is_empty())
+            .expect("collapsed hyperlink placeholder");
+        let placeholder_text = String::from_utf8_lossy(placeholder);
+        for expected in [
+            r#"w:anchor="a&#9;b""#,
+            r#"w:tooltip="c&#13;&#10;d""#,
+            r#"w:docLocation="e&#10;f""#,
+            r#"x:keep="g&#9;h""#,
+        ] {
+            assert!(
+                placeholder_text.contains(expected),
+                "{expected} in {placeholder_text}"
+            );
+        }
+        assert_eq!(total, placeholder.len(), "{placeholder_text}");
     }
 
     #[test]

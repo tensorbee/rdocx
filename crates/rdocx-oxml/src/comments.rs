@@ -10,7 +10,7 @@ use crate::namespace::{W_NS, matches_local_name};
 use crate::numbering::word_prefixes_at;
 use crate::properties::is_word_element;
 use crate::raw_xml::{capture_element, capture_empty_element};
-use crate::text::{CT_P, declare_w14_on_part_root};
+use crate::text::{CT_P, declare_w14_on_part_root, push_attribute_value};
 
 const W14_NS: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
 
@@ -490,13 +490,13 @@ fn write_comment<W: Write>(
 ) -> Result<()> {
     let mut start = BytesStart::new("w:comment");
     if let Some(author) = &comment.author {
-        start.push_attribute(("w:author", author.as_str()));
+        push_attribute_value(&mut start, "w:author", author.as_str());
     }
     if let Some(date) = &comment.date {
-        start.push_attribute(("w:date", date.as_str()));
+        push_attribute_value(&mut start, "w:date", date.as_str());
     }
     if let Some(initials) = &comment.initials {
-        start.push_attribute(("w:initials", initials.as_str()));
+        push_attribute_value(&mut start, "w:initials", initials.as_str());
     }
     let mut id = itoa::Buffer::new();
     start.push_attribute(("w:id", id.format(comment.id)));
@@ -543,7 +543,7 @@ fn validate_writer_bindings(attributes: &[(String, String)], location: &str) -> 
 
 fn push_preserved_attributes(start: &mut BytesStart<'_>, attributes: &[(String, String)]) {
     for (name, value) in attributes {
-        start.push_attribute((name.as_str(), value.as_str()));
+        push_attribute_value(start, name.as_str(), value.as_str());
     }
 }
 

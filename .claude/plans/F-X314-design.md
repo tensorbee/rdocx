@@ -632,21 +632,23 @@ Declared deltas to recorded evidence, each a rerun the implementer records:
 
 ## Implementation checklist
 
-- [ ] Recheck the claim Base and every re-pin in Dependency readiness
-- [ ] Predecessor RED on the five Native commands and the Python test. A14 literals captured, wheel hash recorded
-- [ ] `attribute_text` and reader repairs 1 to 5, with `unescaped_word_val_attr` folded into `get_word_val_attr` and both style reads changed together. Then `word_value_text` at the two `field.rs` closure sites, with `resolved_element_attribute` unchanged
-- [ ] The `field.rs:7173` rename splice escaped
-- [ ] `text.rs` selector, length, append and `push_attribute_value`. Switch the `FieldXmlStart`, emitter, recipe, root-merge and reservation users, with measurement and emission changed together
-- [ ] The 89 free-string tuple pushes, including `settings.rs:3044`, the glossary splices, and removal of the `font_table.rs` forwarding wrapper
-- [ ] `rdocx` `lib.rs` `escape_word_attribute`, its facade callers including every former `xml_escape_attribute` caller, removal of that forwarder, and the three extended local escapers
-- [ ] `escape_property_attribute` in `oxml-core` `custom_properties.rs` at `:384-389`, with `:156` unchanged
-- [ ] Tests A1 to A16 in the named modules, with samples as ASCII escapes
-- [ ] GREEN on the fixed source and on a fresh fixed wheel. Then mutants M1 to M18, each in its own export and target
-- [ ] Rerun the existing controls, A17, the F-X311 digests and the attribute site TSVs, and account for every free-string site
-- [ ] Record the `oxml-core` release-family obligation in the progress file for `/release-notes` and `/release`
-- [ ] HLD 04, HLD 08, HLD 10 and the HLD 14 F-X314 sentence
+- [x] Recheck the claim Base and every re-pin in Dependency readiness
+- [x] Predecessor RED on the five Native commands and the Python test. A14 literals captured, wheel hash recorded
+- [x] `attribute_text` and reader repairs 1 to 5, with `unescaped_word_val_attr` folded into `get_word_val_attr` and both style reads changed together. Then `word_value_text` at the two `field.rs` closure sites, with `resolved_element_attribute` unchanged
+- [x] The `field.rs:7173` rename splice escaped
+- [x] `text.rs` selector, length, append and `push_attribute_value`. Switch the `FieldXmlStart`, emitter, recipe, root-merge and reservation users, with measurement and emission changed together
+- [x] The 89 free-string tuple pushes, including `settings.rs:3044`, the glossary splices, and removal of the `font_table.rs` forwarding wrapper
+- [x] `rdocx` `lib.rs` `escape_word_attribute`, its facade callers including every former `xml_escape_attribute` caller, removal of that forwarder, and the three extended local escapers
+- [x] `escape_property_attribute` in `oxml-core` `custom_properties.rs` at `:384-389`, with `:156` unchanged
+- [x] Tests A1 to A16 in the named modules, with samples as ASCII escapes
+- [x] GREEN on the fixed source and on a fresh fixed wheel. Then mutants M1 to M18, each in its own export and target
+- [x] Rerun the existing controls, A17, the F-X311 digests and the attribute site TSVs, and account for every free-string site
+- [x] Record the `oxml-core` release-family obligation in the progress file for `/release-notes` and `/release`
+- [x] HLD 04, HLD 08, HLD 10 and the HLD 14 F-X314 sentence
 - [ ] Final gate harness evidence as Hash harness states
-- [ ] Labelled behaviour commit `F-X314, round-trip Word attribute values with markup and whitespace`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Labelled behaviour commit `F-X314, round-trip Word attribute values with markup and whitespace`, with `Tests,` and `Harness, unchanged` trailer lines
+
+Checklist note, 2026-11-12, claude INT at batch integration: the local items are implemented and evidenced in the worker records (`~/rdocx-temp-custody-20261112/s961-f314-impl-1`). The labelled behaviour commit landed as c3dd5e7c with the subject `F-X314, preserve tab, line feed and carriage return in Word part attribute values`. The final gate harness item and every final sprint check stay pending.
 
 ## Contract closure
 

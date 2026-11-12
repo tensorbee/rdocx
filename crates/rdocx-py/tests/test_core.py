@@ -15540,6 +15540,1085 @@ def test_python_writers_return_id_exhaustion_instead_of_panicking(leg, tmp_path)
                 print(f"FX313-A6 {label} | {name} | {digest}")
 
 
+_FX314_WHITESPACE = [
+    ("a\x09b", "a&#9;b"),
+    ("a\x0ab", "a&#10;b"),
+    ("a\x0db", "a&#13;b"),
+    ("a\x0d\x0ab", "a&#13;&#10;b"),
+    ("a\x09\x09b", "a&#9;&#9;b"),
+    ("\x09ab\x09", "&#9;ab&#9;"),
+]
+_FX314_MARKUP = ["R&D", "a<b>c", "q\"u'o"]
+_FX314_GOOD = "https://example.com/ok"
+_FX314_TAG = re.compile(rb"<[A-Za-z](?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
+_FX314_ATTR = re.compile(rb"([\w:.-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')")
+# A14: the first-save spelling of every markup and plain value on every route,
+# captured from the predecessor run. The writer change touches only tab, LF and CR.
+_FX314_A14 = {
+    'tooltip': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'internal_tooltip': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'heading_tooltip': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'header_tooltip': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'comment_author': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'comment_initials': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'reply_author': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'comment_on_text_author': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'set_tag': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'set_alias': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'drop_down_display': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'drop_down_value': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'combo_display': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'insert_tag': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'insert_alias': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_default': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_format': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_help': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_status': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_choice': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'permission_editor': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'permission_group': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'picture_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'picture_description': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'picture_title': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'field_instruction': {
+        'AUTHOR pqR&Dz': ['AUTHOR pqR&amp;Dz'],
+        'AUTHOR pqa<b>cz': ['AUTHOR pqa&lt;b&gt;cz'],
+        'AUTHOR pqPlainz': ['AUTHOR pqPlainz'],
+    },
+    'compare_author': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'list_level_text': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'list_level_font': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'watermark_text': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'watermark_font_family': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'custom_xml_schema_uri': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'font_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'font_name_east_asia': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'font_name_complex_script': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'default_font_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'style_font_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'style_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'style_id': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'style_based_on': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'style_next': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'paragraph_style': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'run_style': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'table_style': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'custom_property_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+}
+
+
+def _fx314_values(prefix="pq", suffix=""):
+    """Markup and plain controls, then every whitespace sample with its written form."""
+    values = [(prefix + value + suffix, None) for value in _FX314_MARKUP]
+    values.append((prefix + "Plain" + suffix, prefix + "Plain" + suffix))
+    # A space stays a literal space, never "&#32;". Its written form is pinned
+    # directly, so it has no A14 capture row.
+    values.append((prefix + "Sp ace" + suffix, prefix + "Sp ace" + suffix))
+    values += [(prefix + value + suffix, prefix + written + suffix) for value, written in _FX314_WHITESPACE]
+    return values
+
+
+def _fx314_attributes(data):
+    """(part, attribute, raw, expat) for every attribute of every XML part."""
+    import xml.parsers.expat
+
+    found = []
+    with zipfile.ZipFile(io.BytesIO(data)) as package:
+        for name in sorted(package.namelist()):
+            if not (name.endswith(".xml") or name.endswith(".rels")):
+                continue
+            part = package.read(name)
+            raw = [
+                (key.decode(), (double if double is not None else single).decode())
+                for tag in _FX314_TAG.findall(part)
+                for key, double, single in _FX314_ATTR.findall(tag)
+            ]
+            read = []
+            parser = xml.parsers.expat.ParserCreate()
+            parser.ordered_attributes = True
+
+            def start(_tag, attributes, read=read):
+                read.extend(zip(attributes[0::2], attributes[1::2]))
+
+            parser.StartElementHandler = start
+            parser.Parse(part, True)
+            assert [key for key, _ in raw] == [key for key, _ in read], name
+            found += [(name, key, value, read[index][1]) for index, (key, value) in enumerate(raw)]
+    return found
+
+
+def _fx314_saved(data, value, written=None):
+    """The raw spellings of the attributes an XML 1.0 reader reads as exactly `value`."""
+    attributes = _fx314_attributes(data)
+    hits = [(part, key, raw) for part, key, raw, read in attributes if read == value]
+    near = [(part, key, raw, read) for part, key, raw, read in attributes if "pq" in raw]
+    assert hits, (value, near)
+    if written is not None:
+        assert any(raw == written for _, _, raw in hits), (value, written, hits)
+    for _, _, raw in hits:
+        assert not any(character in raw for character in "\t\n\r"), (value, hits)
+        assert "&amp;amp;" not in raw and "&amp;#" not in raw, (value, hits)
+    return sorted({raw for _, _, raw in hits})
+
+
+def _fx314_route(route, build, getter=None, values=None):
+    """Author every value through one public route, then check saved bytes,
+    an independent reader, the live and reread getter, and a regenerating save.
+
+    With FX314_CAPTURE set, print the first-save spelling of every markup and
+    plain value instead (A14 capture on the predecessor)."""
+    import rdocx
+
+    for value, written in values or _fx314_values():
+        document = build(value)
+        data = document.to_bytes()
+        if os.environ.get("FX314_CAPTURE"):
+            if not any(character in value for character in "\t\n\r"):
+                raws = sorted({raw for _, _, raw, read in _fx314_attributes(data) if read == value})
+                print("FX314-A14", route, repr(value), raws)
+            continue
+        if getter is not None:
+            assert getter(document) == value, (route, value, getter(document))
+        raws = _fx314_saved(data, value, written)
+        if not any(character in value for character in "\t\n\r") and "Sp ace" not in value and route in _FX314_A14:
+            assert raws == _FX314_A14[route].get(value), (route, value, raws)
+        reread = rdocx.Document.from_bytes(data)
+        if getter is not None:
+            assert getter(reread) == value, (route, value, getter(reread))
+        reread.add_paragraph("later")
+        again = reread.to_bytes()
+        # Whitespace keeps its written form. Markup may move to the model
+        # writer's own escape when the element is regenerated.
+        _fx314_saved(again, value, written)
+        if getter is not None:
+            assert getter(rdocx.Document.from_bytes(again)) == value, (route, value)
+
+
+def _fx314_body(document):
+    return next(story for story in document.stories if story.kind == "body")
+
+
+def _fx314_run_range(document, text="held text"):
+    import rdocx
+
+    document.add_paragraph(text)
+    return rdocx.RunRange(
+        start=rdocx.RunPosition(body_index=0, run_index=0),
+        end=rdocx.RunPosition(body_index=0, run_index=1),
+    )
+
+
+def _fx314_story_range(document):
+    import rdocx
+
+    document.add_paragraph("Anchor")
+    item = next(i for i in document.story_items if i.kind == "paragraph" and i.story.kind == "body")
+    return rdocx.StoryRunRange(
+        start=rdocx.StoryRunPosition(item=item, run_index=0),
+        end=rdocx.StoryRunPosition(item=item, run_index=1),
+    )
+
+
+def _fx314_control(document, tag="ctl"):
+    import rdocx
+
+    document.insert_content_control(rdocx.ContentLocation.end(_fx314_body(document)), "block", "rich_text", tag=tag)
+    needle = f'w:val="{tag}"'.encode()
+    item = next(
+        i for i in document.story_items
+        if i.kind == "content_control" and needle in i.xml.split(b"<w:sdtContent", 1)[0]
+    )
+    return rdocx.ContentLocation(item.story, item.kind, item.index_path)
+
+
+def _fx314_png():
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00"))
+        + chunk(b"IEND", b"")
+    )
+
+
+def _fx314_rewritten(document, replacements):
+    """Reopen `document` with literal byte replacements applied to its XML parts."""
+    return type(document).from_bytes(_fx314_rewritten_bytes(document, replacements))
+
+
+def _fx314_rewritten_bytes(document, replacements):
+    """The package bytes of `document` with literal replacements applied to its XML parts."""
+    used = set()
+    result = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as source_zip:
+        with zipfile.ZipFile(result, "w") as result_zip:
+            for info in source_zip.infolist():
+                data = source_zip.read(info.filename)
+                for old, new in replacements:
+                    if old in data:
+                        data = data.replace(old, new)
+                        used.add(old)
+                result_zip.writestr(info, data)
+    assert used == {old for old, _ in replacements}, used
+    return result.getvalue()
+
+
+def _fx314_part(data, name):
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return archive.read(name)
+
+
+def _fx314_parts(data):
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return {
+            name: archive.read(name)
+            for name in archive.namelist()
+            if name.endswith(".xml") or name.endswith(".rels")
+        }
+
+
+def _fx314_bounds(document):
+    """Body fragment bounds of the bundled-font layout."""
+    return [
+        (fragment.bounds.x, fragment.bounds.y, fragment.bounds.width, fragment.bounds.height)
+        for fragment in document.layout(system_fonts=False)
+    ]
+
+
+def _fx314_pdf_fonts(document):
+    """The /BaseFont names of the bundled-font-only PDF (no system font discovery)."""
+    pdf = document.to_pdf(system_fonts=False)
+    return sorted(set(re.findall(rb"/BaseFont\s*/([A-Za-z0-9+_-]+)", pdf)))
+
+
+@pytest.mark.parametrize(
+    "leg",
+    [
+        "ws_hyperlink", "ws_comment", "ws_control", "ws_insert_control", "ws_legacy", "ws_markers",
+        "ws_picture", "ws_field", "ws_compare", "ws_numbering", "ws_watermark", "ws_custom_xml",
+        "ws_fonts", "ws_styles", "ws_custom_properties", "ws_opened", "ws_exports",
+        "ws_font_matching", "ws_int25", "ws_fallback",
+    ],
+)
+def test_word_attribute_values_round_trip_markup_and_whitespace_on_every_writer(leg, tmp_path):
+    from pathlib import Path
+
+    import rdocx
+
+    if leg == "ws_hyperlink":
+        def external(value):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.paragraphs[0].add_hyperlink("link", _FX314_GOOD, tooltip=value)
+            return document
+
+        def internal(value):
+            document = rdocx.Document()
+            document.add_bookmark("bm", _fx314_run_range(document))
+            document.paragraphs[0].add_internal_hyperlink("link", "bm", tooltip=value)
+            return document
+
+        def heading(value):
+            document = rdocx.Document()
+            target = document.add_heading("Head", 1)
+            paragraph = document.add_paragraph("x")
+            document.add_heading_hyperlink(paragraph, target, "go", tooltip=value)
+            return document
+
+        def header(value):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.set_header("held header")
+            document.section(0).header.paragraphs[0].add_hyperlink("link", _FX314_GOOD, tooltip=value)
+            return document
+
+        for route, build in (("tooltip", external), ("internal_tooltip", internal),
+                             ("heading_tooltip", heading), ("header_tooltip", header)):
+            _fx314_route(route, build)
+    elif leg == "ws_comment":
+        def author(value):
+            document = rdocx.Document()
+            document.add_comment(_fx314_run_range(document), author=value, text="c", initials=value)
+            return document
+
+        def reply(value):
+            document = rdocx.Document()
+            parent = document.add_comment(_fx314_run_range(document), author="A", text="c")
+            document.reply_to(parent, author=value, text="r", initials="I")
+            return document
+
+        def on_text(value):
+            document = rdocx.Document()
+            document.add_paragraph("find me")
+            document.add_comment_on_text("find", author=value, text="c")
+            return document
+
+        _fx314_route("comment_author", author, lambda d: d.comments[0].author)
+        _fx314_route("comment_initials", author, lambda d: d.comments[0].initials)
+        _fx314_route("reply_author", reply, lambda d: d.comments[-1].author)
+        _fx314_route("comment_on_text_author", on_text, lambda d: d.comments[0].author)
+    elif leg == "ws_control":
+        def tag(value):
+            document = rdocx.Document()
+            document.set_content_control_tag(_fx314_control(document), value)
+            return document
+
+        def alias(value):
+            document = rdocx.Document()
+            document.set_content_control_alias(_fx314_control(document), value)
+            return document
+
+        def items(kind, display):
+            def build(value):
+                document = rdocx.Document()
+                pair = (value, "v") if display else ("D", value)
+                payload = getattr(rdocx.ContentControlTypePayload, kind)([pair])
+                document.set_content_control_type(_fx314_control(document), payload)
+                return document
+
+            return build
+
+        _fx314_route("set_tag", tag, lambda d: d.content_controls()[0].tag)
+        _fx314_route("set_alias", alias, lambda d: d.content_controls()[0].alias)
+        _fx314_route("drop_down_display", items("drop_down_list", True))
+        _fx314_route("drop_down_value", items("drop_down_list", False))
+        _fx314_route("combo_display", items("combo_box", True))
+    elif leg == "ws_insert_control":
+        def insert(field):
+            def build(value):
+                document = rdocx.Document()
+                options = {"tag": value} if field == "tag" else {"tag": "t", "alias": value}
+                document.insert_content_control(
+                    rdocx.ContentLocation.end(_fx314_body(document)), "block", "rich_text", **options
+                )
+                return document
+
+            return build
+
+        _fx314_route("insert_tag", insert("tag"), lambda d: d.content_controls()[0].tag)
+        _fx314_route("insert_alias", insert("alias"), lambda d: d.content_controls()[0].alias)
+    elif leg == "ws_legacy":
+        def legacy(definition):
+            def build(value):
+                document = rdocx.Document()
+                document.add_paragraph("x")
+                document.paragraphs[0].runs[0].add_legacy_form_field(definition(value))
+                return document
+
+            return build
+
+        text = rdocx.LegacyFormFieldDefinition.text_input
+        _fx314_route("legacy_name", legacy(lambda v: text(value="v", name=v)), lambda d: d.legacy_form_fields()[0].name)
+        _fx314_route(
+            "legacy_default", legacy(lambda v: text(value="v", default=v)), lambda d: d.legacy_form_fields()[0].default_value
+        )
+        _fx314_route("legacy_format", legacy(lambda v: text(value="v", format=v)))
+        _fx314_route("legacy_help", legacy(lambda v: text(value="v", help_text=("text", v))))
+        _fx314_route("legacy_status", legacy(lambda v: text(value="v", status_text=("text", v))))
+        _fx314_route(
+            "legacy_choice",
+            legacy(lambda v: rdocx.LegacyFormFieldDefinition.drop_down_list([v, "b"])),
+            lambda d: d.legacy_form_fields()[0].choices[0],
+        )
+    elif leg == "ws_markers":
+        for field in ("editor", "group"):
+            def build(value, field=field):
+                document = rdocx.Document()
+                document.add_story_permission_range(_fx314_story_range(document), **{field: value})
+                return document
+
+            _fx314_route(f"permission_{field}", build)
+    elif leg == "ws_picture":
+        def picture(value):
+            document = rdocx.Document()
+            options = rdocx.PictureOptions(name=value, description=value, title=value)
+            document.add_picture(_fx314_png(), "a.png", options=options)
+            return document
+
+        _fx314_route("picture_name", picture, lambda d: d.pictures()[0].name)
+        _fx314_route("picture_description", picture, lambda d: d.pictures()[0].description)
+        _fx314_route("picture_title", picture, lambda d: d.pictures()[0].title)
+    elif leg == "ws_field":
+        def field(value):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.paragraphs[0].runs[0].add_field(value)
+            return document
+
+        # An unbalanced quote is accepted by add_field and refused by the save
+        # today, and a trailing tab is trimmed, so the route uses a field name
+        # prefix, a suffix and leaves the quote value out.
+        quoted = rdocx.Document()
+        quoted.add_paragraph("x")
+        quoted.paragraphs[0].runs[0].add_field("AUTHOR pqq\"u'o")
+        with pytest.raises(rdocx.RdocxError, match="unbalanced field instruction quotes"):
+            quoted.to_bytes()
+        _fx314_route(
+            "field_instruction", field,
+            values=[pair for pair in _fx314_values("AUTHOR pq", "z") if '"' not in pair[0]],
+        )
+    elif leg == "ws_compare":
+        def compare(value):
+            original = rdocx.Document()
+            original.add_paragraph("one two")
+            edited = rdocx.Document()
+            edited.add_paragraph("one three")
+            original.compare(edited, value, "2026-11-12T00:00:00Z")
+            return original
+
+        _fx314_route("compare_author", compare, lambda d: d.revisions[0].author)
+    elif leg == "ws_numbering":
+        def text(value):
+            document = rdocx.Document()
+            document.add_numbering_definition([rdocx.ListLevel(format="bullet", text=value)])
+            return document
+
+        def font(value):
+            document = rdocx.Document()
+            document.add_numbering_definition([rdocx.ListLevel(format="bullet", text="-", font=value)])
+            return document
+
+        _fx314_route("list_level_text", text)
+        _fx314_route("list_level_font", font)
+    elif leg == "ws_watermark":
+        def text(value):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.set_text_watermark(value)
+            return document
+
+        def family(value):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.section(0).set_text_watermark(
+                "W", width=1000000, height=1000000, font_size=457200, font_family=value
+            )
+            return document
+
+        _fx314_route("watermark_text", text)
+        _fx314_route("watermark_font_family", family)
+    elif leg == "ws_custom_xml":
+        def store(value):
+            document = rdocx.Document()
+            document.add_custom_xml_store(b'<ns:root xmlns:ns="urn:example"/>', [value])
+            return document
+
+        _fx314_route("custom_xml_schema_uri", store)
+    elif leg == "ws_fonts":
+        def run_font(attribute):
+            def build(value):
+                document = rdocx.Document()
+                document.add_paragraph("x")
+                setattr(document.paragraphs[0].runs[0].font, attribute, value)
+                return document
+
+            return build
+
+        for attribute in ("name", "name_east_asia", "name_complex_script"):
+            _fx314_route(
+                f"font_{attribute}", run_font(attribute),
+                lambda d, attribute=attribute: getattr(d.paragraphs[0].runs[0].font, attribute),
+            )
+
+        def default(value):
+            document = rdocx.Document()
+            document.default_font_name = value
+            return document
+
+        def style_font(value):
+            document = rdocx.Document()
+            document.add_style("FX314 font", "paragraph", style_id="FX314Font", font_name=value)
+            return document
+
+        _fx314_route("default_font_name", default, lambda d: d.default_font_name)
+        _fx314_route("style_font_name", style_font)
+    elif leg == "ws_styles":
+        def style(document, style_id):
+            return next(style for style in document.styles if style.style_id == style_id)
+
+        def named(value):
+            document = rdocx.Document()
+            document.add_style(value, "paragraph", style_id="FX314")
+            return document
+
+        _fx314_route("style_name", named, lambda d: style(d, "FX314").name)
+
+        def identified(value):
+            document = rdocx.Document()
+            document.add_style("FX314 id", "paragraph", style_id=value)
+            document.add_style("FX314 child", "paragraph", style_id="FX314Child", based_on=value, next_style=value)
+            document.add_style("FX314 run", "character", style_id=value + "Run")
+            document.add_style("FX314 table", "table", style_id=value + "Table")
+            document.add_paragraph("x")
+            document.paragraphs[0].style = value
+            document.paragraphs[0].runs[0].style_id = value + "Run"
+            document.add_table(1, 1).style = value + "Table"
+            return document
+
+        _fx314_route("style_id", identified, lambda d: next(s.style_id for s in d.styles if s.name == "FX314 id"))
+        _fx314_route("style_based_on", identified, lambda d: style(d, "FX314Child").based_on)
+        _fx314_route("style_next", identified, lambda d: style(d, "FX314Child").next_style)
+        _fx314_route("paragraph_style", identified, lambda d: d.paragraphs[0].style)
+        _fx314_route("run_style", identified, lambda d: (d.paragraphs[0].runs[0].style_id or "")[: -len("Run")])
+        _fx314_route("table_style", identified, lambda d: (d.tables[0].style or "")[: -len("Table")])
+        # After a reopen, a style named R&D is found by that name.
+        for value, _ in _fx314_values():
+            opened = rdocx.Document.from_bytes(named(value).to_bytes())
+            opened.add_paragraph("y")
+            opened.paragraphs[-1].style = value
+            assert opened.paragraphs[-1].style == "FX314", value
+            assert rdocx.Document.from_bytes(opened.to_bytes()).paragraphs[-1].style == "FX314", value
+    elif leg == "ws_custom_properties":
+        def custom(value):
+            document = rdocx.Document()
+            document.custom_properties[value] = "v"
+            return document
+
+        _fx314_route("custom_property_name", custom, lambda d: next(iter(d.custom_properties)).name)
+    elif leg == "ws_opened":
+        # A11 and A15. Seed every carrier, then spell the opened values with references.
+        seed = rdocx.Document()
+        seed.add_paragraph("held text")
+        seed.paragraphs[0].add_hyperlink("link", _FX314_GOOD, tooltip="SeedTip")
+        seed.add_comment(
+            rdocx.RunRange(start=rdocx.RunPosition(body_index=0, run_index=0),
+                           end=rdocx.RunPosition(body_index=0, run_index=1)),
+            author="SeedAuthor", text="c",
+        )
+        seed.insert_content_control(
+            rdocx.ContentLocation.end(_fx314_body(seed)), "block", "rich_text", tag="SeedTag", alias="SeedAlias"
+        )
+        seed.add_numbering_definition([rdocx.ListLevel(format="bullet", text="SeedLvl")])
+        seed.add_style("SeedStyle", "paragraph", style_id="SeedStyleId", font_name="SeedFont")
+        seed.paragraphs[0].runs[0].font.name = "SeedFont"
+        seed.custom_properties["SeedProp"] = "v"
+        seeded = seed.to_bytes()
+        assert b"<w:p>" in _fx314_part(seeded, "word/document.xml") or b"<w:p " in _fx314_part(seeded, "word/document.xml")
+        replacements = [
+            (b'"SeedTip"', b'"t&#9;ip"'),
+            (b'"SeedAuthor"', b'"a&#9;uthor"'),
+            (b'"SeedTag"', b'"t&#10;ag"'),
+            (b'"SeedAlias"', b'"a&#13;&#10;lias"'),
+            (b'"SeedLvl"', b'"l&#9;vl"'),
+            (b'"SeedStyle"', b'"R&#38;D"'),
+            (b'w:ascii="SeedFont"', b'w:ascii="F&apos;G"'),
+            (b'"SeedProp"', b'"p&#9;rop"'),
+            (b"<w:p>", b'<w:p xmlns:x="urn:x" x:keep="k&#9;eep">'),
+        ]
+        rewritten = _fx314_rewritten_bytes(seed, replacements)
+        opened = rdocx.Document.from_bytes(rewritten)
+        expected = {"t\tip", "a\tuthor", "t\nag", "a\r\nlias", "l\tvl", "R&D", "F'G", "p\trop", "k\teep"}
+        # (a) The first save of the opened package keeps every XML part of the
+        # rewritten package byte for byte, references included.
+        assert _fx314_parts(opened.to_bytes()) == _fx314_parts(rewritten)
+        again = rdocx.Document.from_bytes(opened.to_bytes())
+        assert next(s for s in again.styles if s.style_id == "SeedStyleId").name == "R&D"
+        assert again.comments[0].author == "a\tuthor"
+        assert again.content_controls()[0].tag == "t\nag"
+
+        # (b) to (f) Each regenerating edit writes references or one markup escape.
+        edits = {
+            "paragraph": lambda d: d.add_paragraph("later"),
+            "comment": lambda d: d.add_comment_on_text("held", author="B", text="d"),
+            "numbering": lambda d: d.add_numbering_definition([rdocx.ListLevel(format="bullet", text="-")]),
+            "style": lambda d: d.add_style("Other", "paragraph", style_id="Other"),
+            "custom_property": lambda d: d.custom_properties.__setitem__("Later", "w"),
+        }
+        for label, edit in edits.items():
+            document = rdocx.Document.from_bytes(opened.to_bytes())
+            edit(document)
+            data = document.to_bytes()
+            read = {value for _, _, _, value in _fx314_attributes(data)}
+            assert expected <= read, (label, expected - read)
+            for value in expected:
+                _fx314_saved(data, value)
+            reread = rdocx.Document.from_bytes(data)
+            assert next(s for s in reread.styles if s.style_id == "SeedStyleId").name == "R&D", label
+            assert reread.paragraphs[0].runs[0].font.name == "F'G", label
+            assert reread.comments[0].author == "a\tuthor", label
+            assert {p.name for p in reread.custom_properties} >= {"p\trop"}, label
+        # An untouched style name keeps its source spelling, because the
+        # retained-scalar comparison decodes both sides.
+        document = rdocx.Document.from_bytes(opened.to_bytes())
+        document.add_style("Other", "paragraph", style_id="Other")
+        style_part = _fx314_part(document.to_bytes(), "word/styles.xml")
+        assert b'<w:name w:val="R&#38;D"/>' in style_part, style_part
+        assert b"&amp;#38;" not in style_part
+
+        # A15: an opened literal tab, LF, CR or CRLF reads as one space each.
+        literal = _fx314_rewritten(seed, [
+            (b'"SeedTip"', b'"t\x09i\x0ap"'),
+            (b'"SeedAuthor"', b'"a\x0du\x0d\x0ath"'),
+            (b'"SeedTag"', b'"t\x09ag"'),
+            (b'"SeedStyle"', b'"s\x09ty"'),
+        ])
+        assert literal.comments[0].author == "a u th"
+        assert literal.content_controls()[0].tag == "t ag"
+        assert next(s for s in literal.styles if s.style_id == "SeedStyleId").name == "s ty"
+        literal.add_paragraph("later")
+        literal.add_style("Other", "paragraph", style_id="Other")
+        literal.add_comment_on_text("held", author="B", text="d")
+        regenerated = literal.to_bytes()
+        read = {value for _, _, _, value in _fx314_attributes(regenerated)}
+        assert {"t i p", "a u th", "t ag", "s ty"} <= read, read
+        reread = rdocx.Document.from_bytes(regenerated)
+        assert reread.comments[0].author == "a u th"
+        assert next(s for s in reread.styles if s.style_id == "SeedStyleId").name == "s ty"
+    elif leg == "ws_exports":
+        # A8: a reopened document exports what the fresh one exports.
+        def build():
+            document = rdocx.Document()
+            document.add_style("R&D", "paragraph", style_id="RD", font_name="F&G")
+            document.add_paragraph("styled text")
+            document.paragraphs[0].style = "R&D"
+            document.paragraphs[0].runs[0].font.name = "F&G"
+            return document
+
+        fresh = build()
+        reread = rdocx.Document.from_bytes(fresh.to_bytes())
+        for document in (fresh, reread):
+            content = _fx314_part(document.to_odt().bytes, "content.xml")
+            assert b'fo:font-family="F&amp;G"' in content, content
+            assert b"F&amp;amp;G" not in content
+            rtf = document.to_rtf().bytes
+            assert b"F&G" in rtf and b"F&amp;G" not in rtf, rtf
+        assert reread.to_odt().bytes == fresh.to_odt().bytes
+        assert reread.to_rtf().bytes == fresh.to_rtf().bytes
+        assert reread.to_html() == fresh.to_html()
+        assert reread.to_markdown() == fresh.to_markdown()
+        # An opened font spelled with a safe reference is emitted decoded.
+        seed = rdocx.Document()
+        seed.add_paragraph("accent")
+        seed.paragraphs[0].runs[0].font.name = "SeedFont"
+        opened = _fx314_rewritten(seed, [(b'w:ascii="SeedFont"', b'w:ascii="&#233;cole"')])
+        assert opened.paragraphs[0].runs[0].font.name == "école"
+        assert "école" in opened.to_html(), opened.to_html()
+    elif leg == "ws_font_matching":
+        # A7: a reference-spelled font resolves like its literal twin.
+        def twin(spelling):
+            seed = rdocx.Document()
+            seed.add_paragraph("iiiiWWWW font twin")
+            seed.paragraphs[0].runs[0].font.name = "SeedFont"
+            return _fx314_rewritten(seed, [(b'w:ascii="SeedFont"', b'w:ascii="' + spelling + b'"')])
+
+        reference = twin(b"Courier&#32;New")
+        literal = twin(b"Courier New")
+        assert reference.paragraphs[0].runs[0].font.name == "Courier New"
+        assert _fx314_pdf_fonts(reference) == _fx314_pdf_fonts(literal)
+        assert any(b"LiberationMono" in name for name in _fx314_pdf_fonts(reference)), _fx314_pdf_fonts(reference)
+        assert reference.to_pdf_with_diagnostics(system_fonts=False)[1] == literal.to_pdf_with_diagnostics(system_fonts=False)[1]
+        # Equal layout bounds in the bundled-font layout.
+        bounds = _fx314_bounds(reference)
+        assert bounds and bounds == _fx314_bounds(literal)
+        # A font embedded as R&D is matched by a run using it after a reopen.
+        mono = (Path(__file__).resolve().parents[2] / "oxml-layout/fonts/LiberationMono-Regular.ttf").read_bytes()
+        document = rdocx.Document()
+        document.add_paragraph("iiiiWWWW embedded")
+        document.paragraphs[0].runs[0].font.name = "R&D"
+        document.embed_font("R&D", mono, license=rdocx.FontEmbeddingLicense(authorized=True, identity="OFL"))
+        reopened = rdocx.Document.from_bytes(document.to_bytes())
+        assert reopened.paragraphs[0].runs[0].font.name == "R&D"
+        assert _fx314_pdf_fonts(reopened) == _fx314_pdf_fonts(document)
+        assert not any(b"Carlito" in name for name in _fx314_pdf_fonts(reopened)), _fx314_pdf_fonts(reopened)
+        # The embedded face is used: no bundled mapping exists for "R&D", so a
+        # substitution would name it, and the reopened layout equals the fresh one.
+        assert any(b"LiberationMono" in name for name in _fx314_pdf_fonts(reopened)), _fx314_pdf_fonts(reopened)
+        assert not any("R&D" in fact for fact in reopened.to_pdf_with_diagnostics(system_fonts=False)[1])
+        assert _fx314_bounds(reopened) == _fx314_bounds(document)
+    elif leg == "ws_int25":
+        # A16 (a), (c), (d): an opened font that decodes to a name ODT cannot carry.
+        def opened_font(spelling):
+            seed = rdocx.Document()
+            seed.add_paragraph("x")
+            seed.paragraphs[0].runs[0].font.name = "SeedFont"
+            return _fx314_rewritten(seed, [(b'w:ascii="SeedFont"', b'w:ascii="' + spelling + b'"')])
+
+        def fresh_font(name):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.paragraphs[0].runs[0].font.name = name
+            return document
+
+        family = "ODT import error in Some(\"content.xml\") at byte 0: ODT cannot preserve font family at body[0]/run[0]/rPr/font"
+        invalid = "ODT import error in Some(\"content.xml\") at byte 0: invalid XML character at body[0]/run[0]/rPr/font"
+        for spelling, name, message in (
+            (b"&#9;X", "\x09X", family),
+            (b"&#32;X", " X", family),
+            (b"&#1;X", "\x01X", invalid),
+        ):
+            for document in (opened_font(spelling), fresh_font(name)):
+                # A fresh "\x01X" cannot be saved either, so atomicity compares
+                # the save outcome before and after.
+                def outcome(document=document):
+                    try:
+                        return document.to_bytes()
+                    except rdocx.RdocxError as error:
+                        return f"{type(error).__name__}: {error}"
+
+                before = outcome()
+                with pytest.raises(rdocx.RdocxError) as refused:
+                    document.to_odt()
+                assert type(refused.value) is rdocx.RdocxError, spelling
+                assert str(refused.value) == message, (spelling, str(refused.value))
+                assert outcome() == before
+        # A16 (b): an opened style name holding a non-XML reference saves refused after an edit.
+        seed = rdocx.Document()
+        seed.add_style("SeedStyle", "paragraph", style_id="SeedStyleId")
+        seed.add_paragraph("held text")
+        seed.add_comment_on_text("held", author="SeedAuthor", text="c")
+        opened = _fx314_rewritten(seed, [(b'"SeedStyle"', b'"a&#1;b"'), (b'"SeedAuthor"', b'"a&#1;b"')])
+        assert next(s for s in opened.styles if s.style_id == "SeedStyleId").name == "a\x01b"
+        unchanged = opened.to_bytes()
+        assert rdocx.Document.from_bytes(unchanged).to_bytes() == unchanged
+        # The untouched name keeps its source spelling through a styles edit,
+        # so this route reaches no save refusal (INT observation P4).
+        opened.add_style("Other", "paragraph", style_id="Other")
+        edited = opened.to_bytes()
+        assert b'<w:name w:val="a&#1;b"/>' in _fx314_part(edited, "word/styles.xml")
+        assert next(s for s in rdocx.Document.from_bytes(edited).styles if s.style_id == "SeedStyleId").name == "a\x01b"
+        # The R1 comment control refuses the same way for the comments part.
+        control = rdocx.Document.from_bytes(unchanged)
+        control.add_comment_on_text("held", author="B", text="d")
+        destination = tmp_path / "existing.docx"
+        destination.write_bytes(b"existing bytes")
+        for _ in range(2):
+            with pytest.raises(rdocx.PackageError) as refused:
+                control.to_bytes()
+            message = str(refused.value)
+            assert type(refused.value) is rdocx.PackageError
+            assert message.startswith("OPC package error: /word/comments.xml holds U+0001 at line "), message
+            assert message.endswith(", a character XML 1.0 cannot carry"), message
+            with pytest.raises(rdocx.PackageError) as saved:
+                control.save(destination)
+            assert str(saved.value) == message
+            assert destination.read_bytes() == b"existing bytes"
+        # A16 (b), the route that does regenerate a decoded R3 value: an opened
+        # run font "&#1;X" reads "\x01X", and a run property edit rewrites
+        # w:rFonts, so the save refuses with the accepted error, atomically.
+        seed = rdocx.Document()
+        seed.add_paragraph("x")
+        seed.paragraphs[0].runs[0].font.name = "SeedFont"
+        opened = _fx314_rewritten(seed, [(b'w:ascii="SeedFont"', b'w:ascii="&#1;X"')])
+        assert opened.paragraphs[0].runs[0].font.name == "\x01X"
+        unchanged = opened.to_bytes()
+        assert rdocx.Document.from_bytes(unchanged).to_bytes() == unchanged
+        opened.paragraphs[0].runs[0].font.bold = True
+        destination = tmp_path / "regenerated.docx"
+        destination.write_bytes(b"existing bytes")
+        for _ in range(2):
+            with pytest.raises(rdocx.PackageError) as refused:
+                opened.to_bytes()
+            message = str(refused.value)
+            assert message.startswith("OPC package error: /word/document.xml holds U+0001 at line "), message
+            assert message.endswith(", a character XML 1.0 cannot carry"), message
+            with pytest.raises(rdocx.PackageError) as saved:
+                opened.save(destination)
+            assert str(saved.value) == message
+            assert destination.read_bytes() == b"existing bytes"
+        # A16 (e): an opened style id holding a non-XML reference refuses EPUB.
+        seed = rdocx.Document()
+        seed.add_style("Seed", "paragraph", style_id="SeedStyleId")
+        seed.add_paragraph("x")
+        seed.paragraphs[0].style = "SeedStyleId"
+        opened = _fx314_rewritten(seed, [(b'"SeedStyleId"', b'"a&#1;b"')])
+        fresh = rdocx.Document()
+        fresh.add_style("Seed", "paragraph", style_id="a\x01b")
+        fresh.add_paragraph("x")
+        fresh.paragraphs[0].style = "a\x01b"
+        for document in (opened, fresh):
+            def outcome(document=document):
+                try:
+                    return document.to_bytes()
+                except rdocx.RdocxError as error:
+                    return f"{type(error).__name__}: {error}"
+
+            before = outcome()
+            with pytest.raises(rdocx.RdocxError) as refused:
+                document.to_epub()
+            assert str(refused.value) == "EPUB export error: style identifier contains a character forbidden by XML 1.0"
+            assert outcome() == before
+    elif leg == "ws_fallback":
+        # A3 and A4 through Python: a value that cannot be decoded keeps its raw text.
+        seed = rdocx.Document()
+        for index in range(3):
+            seed.add_style(f"Seed{index}", "paragraph", style_id=f"SeedId{index}")
+        seed.add_paragraph("x")
+        seed.paragraphs[0].runs[0].font.name = "SeedFont"
+        names = [b"a&nbsp;b", b"a&b", b"a&b\x09c"]
+        replacements = [(f'"Seed{index}"'.encode(), b'"' + name + b'"') for index, name in enumerate(names)]
+        replacements.append((b'w:ascii="SeedFont"', b'w:ascii="a&b\x09c"'))
+        opened = _fx314_rewritten(seed, replacements)
+        expected = ["a&nbsp;b", "a&b", "a&b\tc"]
+        assert [next(s for s in opened.styles if s.style_id == f"SeedId{i}").name for i in range(3)] == expected
+        assert opened.paragraphs[0].runs[0].font.name == "a&b\tc"
+        unchanged = opened.to_bytes()
+        assert rdocx.Document.from_bytes(unchanged).to_bytes() == unchanged
+        assert b'w:val="a&nbsp;b"' in _fx314_part(unchanged, "word/styles.xml")
+        def regenerate(data, style_id):
+            document = rdocx.Document.from_bytes(data)
+            document.add_style(style_id, "paragraph", style_id=style_id)
+            document.paragraphs[0].runs[0].font.bold = not document.paragraphs[0].runs[0].font.bold
+            return document.to_bytes()
+
+        first = regenerate(unchanged, "Other")
+        # The untouched names keep their source spelling through a styles
+        # edit. The regenerated run font is escaped once.
+        styles = _fx314_part(first, "word/styles.xml")
+        for kept in (b'w:val="a&nbsp;b"', b'w:val="a&b"', b'w:val="a&b\x09c"'):
+            assert kept in styles, (kept, styles)
+        assert b'w:ascii="a&amp;b&#9;c"' in _fx314_part(first, "word/document.xml")
+        reread = rdocx.Document.from_bytes(first)
+        assert [next(s for s in reread.styles if s.style_id == f"SeedId{i}").name for i in range(3)] == expected
+        assert reread.paragraphs[0].runs[0].font.name == "a&b\tc"
+        second = regenerate(first, "Another")
+        for kept in (b'w:val="a&nbsp;b"', b'w:val="a&b"', b'w:val="a&b\x09c"'):
+            assert kept in _fx314_part(second, "word/styles.xml"), kept
+        assert b'w:ascii="a&amp;b&#9;c"' in _fx314_part(second, "word/document.xml")
+        assert b"&amp;amp;" not in _fx314_part(second, "word/document.xml")
+        # A non-UTF-8 run font keeps today's open refusal.
+        def rewrite(name, data):
+            if name == "word/document.xml":
+                data = data.replace(b'w:ascii="SeedFont"', b'w:ascii="F\xffX"')
+            return data
+
+        source = io.BytesIO(seed.to_bytes())
+        result = io.BytesIO()
+        with zipfile.ZipFile(source) as source_zip, zipfile.ZipFile(result, "w") as result_zip:
+            for info in source_zip.infolist():
+                result_zip.writestr(info, rewrite(info.filename, source_zip.read(info.filename)))
+        with pytest.raises(rdocx.XmlError) as refused:
+            rdocx.Document.from_bytes(result.getvalue())
+        assert str(refused.value) == "OXML parsing error: UTF-8 error: invalid utf-8 sequence of 1 bytes from index 1"
+
+
 def _fx268_body_work():
     from rdocx import _rdocx
 

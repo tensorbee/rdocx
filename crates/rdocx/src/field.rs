@@ -7026,12 +7026,7 @@ fn word_value_attributes(xml: &[u8], elements: &[&[u8]]) -> Result<HashSet<Strin
                 let (namespace, local) = reader.resolver().resolve_element(element.name());
                 if namespace_is_word(&namespace)
                     && elements.contains(&local.as_ref())
-                    && let Some((_, value)) = resolved_element_attribute(
-                        &element,
-                        reader.resolver(),
-                        b"val",
-                        AttributeNamespace::Word,
-                    )?
+                    && let Some((_, value)) = word_value_text(&element, reader.resolver())?
                 {
                     values.insert(value);
                 }
@@ -7462,6 +7457,36 @@ fn patch_word_values(
     Ok(())
 }
 
+/// The Word `w:val` of a dependency element, read as the model reads it:
+/// references decoded and attribute value normalization applied. A value
+/// that cannot be decoded refuses with the class and prefix
+/// `resolved_element_attribute` uses, because fragment insert and rich mail
+/// merge refused it before.
+fn word_value_text(
+    element: &BytesStart<'_>,
+    resolver: &NamespaceResolver,
+) -> Result<Option<(Vec<u8>, String)>> {
+    for attribute in element.attributes() {
+        let attribute =
+            attribute.map_err(|error| Error::Other(format!("invalid XML attribute: {error}")))?;
+        let (namespace, local) = resolver.resolve_attribute(attribute.key);
+        if namespace_is_word(&namespace) && local.as_ref() == b"val" {
+            std::str::from_utf8(attribute.value.as_ref())
+                .map_err(|error| Error::Other(format!("invalid XML attribute value: {error}")))?;
+            let value = attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                .map_err(|error| match error {
+                    quick_xml::Error::Escape(error) => {
+                        Error::Other(format!("invalid XML attribute entity: {error}"))
+                    }
+                    error => Error::Other(format!("invalid XML attribute value: {error}")),
+                })?;
+            return Ok(Some((attribute.key.as_ref().to_vec(), value.into_owned())));
+        }
+    }
+    Ok(None)
+}
+
 fn word_value_edits(
     xml: &[u8],
     elements: &[&[u8]],
@@ -7483,12 +7508,7 @@ fn word_value_edits(
                 let (namespace, local) = reader.resolver().resolve_element(node.name());
                 if namespace_is_word(&namespace)
                     && elements.contains(&local.as_ref())
-                    && let Some((key, value)) = resolved_element_attribute(
-                        &node,
-                        reader.resolver(),
-                        b"val",
-                        AttributeNamespace::Word,
-                    )?
+                    && let Some((key, value)) = word_value_text(&node, reader.resolver())?
                     && let Some(new) = replacements.get(&value)
                 {
                     let Some((relative_start, relative_end)) =
@@ -7502,7 +7522,7 @@ fn word_value_edits(
                     edits.push(FieldSourceEdit {
                         start: before + relative_start,
                         end: before + relative_end,
-                        replacement: new.as_bytes().to_vec(),
+                        replacement: crate::escape_word_attribute(new).into_bytes(),
                     });
                 }
             }
@@ -9068,7 +9088,7 @@ pub(crate) fn xml_fragment_with_namespaces(
             output.extend_from_slice(prefix.as_bytes());
             output.extend_from_slice(b"=\"");
         }
-        output.extend_from_slice(xml_escape_attribute(namespace).as_bytes());
+        output.extend_from_slice(crate::escape_word_attribute(namespace).as_bytes());
         output.push(b'"');
     }
     output.extend_from_slice(&raw[insertion..]);
@@ -10393,7 +10413,7 @@ fn dynamic_hyperlink_plan(
             scoped.extend_from_slice(prefix.as_bytes());
             scoped.extend_from_slice(b"=\"");
         }
-        scoped.extend_from_slice(xml_escape_attribute(namespace).as_bytes());
+        scoped.extend_from_slice(crate::escape_word_attribute(namespace).as_bytes());
         scoped.push(b'"');
     }
     scoped.push(b'>');
@@ -11026,7 +11046,7 @@ fn append_with_inherited_namespaces(
             output.extend_from_slice(prefix.as_bytes());
             output.extend_from_slice(b"=\"");
         }
-        output.extend_from_slice(xml_escape_attribute(namespace).as_bytes());
+        output.extend_from_slice(crate::escape_word_attribute(namespace).as_bytes());
         output.push(b'"');
     }
     output.extend_from_slice(&raw[insertion..]);
@@ -12420,7 +12440,7 @@ fn insert_toc_bookmarks_xml(
                 format!(
                     "<w:bookmarkStart w:id=\"{}\" w:name=\"{}\" xmlns:w=\"{W_NS}\"/>",
                     bookmark.id,
-                    xml_escape_attribute(&bookmark.name)
+                    crate::escape_word_attribute(&bookmark.name)
                 )
                 .as_bytes(),
             );
@@ -12623,7 +12643,7 @@ fn render_toc_entries(
             ))
         })?;
         output.push_str("<w:p><w:pPr><w:pStyle w:val=\"");
-        output.push_str(&xml_escape_attribute(&entry_style.style_id));
+        output.push_str(&crate::escape_word_attribute(&entry_style.style_id));
         output.push_str("\"/>");
         // Word gives the entry of a heading numbered with a tab its own left
         // stop after the number, so the title does not go to the page number
@@ -12654,7 +12674,7 @@ fn render_toc_entries(
         output.push_str("</w:pPr>");
         if toc.hyperlink {
             output.push_str("<w:hyperlink w:anchor=\"");
-            output.push_str(&xml_escape_attribute(
+            output.push_str(&crate::escape_word_attribute(
                 &bookmark.expect("required above").name,
             ));
             output.push_str("\">");
@@ -12697,7 +12717,7 @@ fn render_toc_entries(
             let bookmark = &bookmark.expect("required above").name;
             let token = collision_safe_toc_page_token(source_xml, output.as_bytes(), placeholders);
             output.push_str("<w:fldSimple w:instr=\" PAGEREF ");
-            output.push_str(&xml_escape_attribute(bookmark));
+            output.push_str(&crate::escape_word_attribute(bookmark));
             output.push_str(" \\h \" w:dirty=\"0\"><w:r><w:t>");
             output.push_str(&token);
             output.push_str("</w:t></w:r></w:fldSimple>");
@@ -12776,10 +12796,6 @@ fn xml_escape_text(value: &str) -> String {
     quick_xml::escape::escape(value).into_owned()
 }
 
-fn xml_escape_attribute(value: &str) -> String {
-    quick_xml::escape::escape(value).into_owned()
-}
-
 fn end_boundary_bookmark_starts(
     toc_index: usize,
     span: &DynamicTocSpan,
@@ -12797,7 +12813,7 @@ fn end_boundary_bookmark_starts(
             format!(
                 "<w:bookmarkStart w:id=\"{}\" w:name=\"{}\" xmlns:w=\"{W_NS}\"/>",
                 repair.id,
-                xml_escape_attribute(&repair.name)
+                crate::escape_word_attribute(&repair.name)
             )
             .as_bytes(),
         );
@@ -12819,7 +12835,7 @@ fn end_boundary_bookmark_starts(
             format!(
                 "<w:bookmarkStart w:id=\"{}\" w:name=\"{}\" xmlns:w=\"{W_NS}\"/>",
                 bookmark.id,
-                xml_escape_attribute(&bookmark.name)
+                crate::escape_word_attribute(&bookmark.name)
             )
             .as_bytes(),
         );
@@ -13093,7 +13109,7 @@ fn toc_fragment_scan(
             }
             .as_bytes(),
         );
-        wrapper.extend_from_slice(format!("=\"{}\"", xml_escape_attribute(uri)).as_bytes());
+        wrapper.extend_from_slice(format!("=\"{}\"", crate::escape_word_attribute(uri)).as_bytes());
     }
     wrapper.push(b'>');
     let origin = wrapper.len();
@@ -13536,7 +13552,7 @@ fn toc_retarget_style(
             let (_, start, end) = attribute_source_span(original, attribute.key.as_ref())
                 .ok_or_else(|| Error::Other("TOC style source value is unavailable".to_owned()))?;
             let mut output = original[..start].to_vec();
-            output.extend_from_slice(xml_escape_attribute(value).as_bytes());
+            output.extend_from_slice(crate::escape_word_attribute(value).as_bytes());
             output.extend_from_slice(&original[end..]);
             return Ok(output);
         }
@@ -15135,9 +15151,7 @@ fn add_attribute_value_edit(
         ));
     };
     let replacement = if escape {
-        quick_xml::escape::escape(replacement)
-            .into_owned()
-            .into_bytes()
+        crate::escape_word_attribute(replacement).into_bytes()
     } else {
         replacement.as_bytes().to_vec()
     };
@@ -24500,6 +24514,62 @@ mod tests {
         assert_eq!(typed[2][0], 3, "every slot is copied");
     }
 
+    // F-X314 A9, closure function leg. The fragment and rich mail merge
+    // dependency readers read `w:val` as the model does, keep today's refusal
+    // for a malformed reference, and keep today's UTF-8 error.
+    #[test]
+    fn style_closure_reads_word_values_like_the_model() {
+        let paragraph = |value: &[u8]| {
+            let mut xml =
+                format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:pPr><w:pStyle w:val=""#)
+                    .into_bytes();
+            xml.extend_from_slice(value);
+            xml.extend_from_slice(b"\"/></w:pPr></w:p></w:body></w:document>");
+            xml
+        };
+        let replacements = |key: &str| {
+            let mut map = BTreeMap::new();
+            map.insert(key.to_owned(), "U".to_owned());
+            map
+        };
+
+        let non_utf8 = paragraph(b"x\xffy");
+        for error in [
+            word_value_attributes(&non_utf8, &[b"pStyle"]).unwrap_err(),
+            word_value_edits(&non_utf8, &[b"pStyle"], &replacements("x"))
+                .err()
+                .expect("refused"),
+        ] {
+            assert_eq!(
+                error.to_string(),
+                "invalid XML attribute value: invalid utf-8 sequence of 1 bytes from index 1"
+            );
+        }
+
+        let tab = paragraph(b"T\t1");
+        assert_eq!(
+            word_value_attributes(&tab, &[b"pStyle"]).unwrap(),
+            HashSet::from(["T 1".to_owned()])
+        );
+        let edits = word_value_edits(&tab, &[b"pStyle"], &replacements("T 1")).unwrap();
+        assert_eq!(edits.len(), 1);
+        assert_eq!(&tab[edits[0].start..edits[0].end], b"T\t1");
+        assert_eq!(edits[0].replacement, b"U");
+
+        let malformed = paragraph(b"x&nbsp;y");
+        for error in [
+            word_value_attributes(&malformed, &[b"pStyle"]).unwrap_err(),
+            word_value_edits(&malformed, &[b"pStyle"], &replacements("x"))
+                .err()
+                .expect("refused"),
+        ] {
+            assert_eq!(
+                error.to_string(),
+                "invalid XML attribute entity: at 2..6: unrecognized entity `nbsp`"
+            );
+        }
+    }
+
     #[test]
     fn issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates() {
         let paragraph = issue289_simple(
@@ -24640,7 +24710,7 @@ mod tests {
     fn issue289_simple(properties: &str, gap: &str, instruction: &str, cache: &str) -> String {
         format!(
             r#"<w:p>{properties}{gap}<w:fldSimple w:instr="{}">{cache}</w:fldSimple></w:p>"#,
-            xml_escape_attribute(instruction)
+            crate::escape_word_attribute(instruction)
         )
     }
 
@@ -28319,7 +28389,7 @@ fn generated_story_inventory(
             } else {
                 wrapper.push_str(&format!(" xmlns:{prefix}=\""));
             }
-            wrapper.push_str(&xml_escape_attribute(&namespace));
+            wrapper.push_str(&crate::escape_word_attribute(&namespace));
             wrapper.push('"');
         }
         wrapper.push_str(&format!("><{word_prefix}:body>"));
@@ -30277,7 +30347,7 @@ fn bibliography_instruction_source(
             } else {
                 wrapper.push_str(&format!(" xmlns:{prefix}=\""));
             }
-            wrapper.push_str(&xml_escape_attribute(namespace));
+            wrapper.push_str(&crate::escape_word_attribute(namespace));
             wrapper.push('"');
         }
         wrapper.push('>');
@@ -30467,10 +30537,7 @@ pub(crate) fn patch_bibliography_instruction_options(
                         Error::Other("bibliography code insertion boundary disappeared".into())
                     })?)?;
                     let replacement = if source.attribute {
-                        xml_escape_attribute(&replacement)
-                            .replace('\r', "&#13;")
-                            .replace('\n', "&#10;")
-                            .replace('\t', "&#9;")
+                        crate::escape_word_attribute(&replacement)
                     } else {
                         xml_escape_text(&replacement).replace('\r', "&#13;")
                     };
@@ -30936,8 +31003,10 @@ pub(crate) fn update_bibliography_caches(
                         } else {
                             format!("xmlns:{prefix}")
                         };
-                        end_start
-                            .push_str(&format!(" {name}=\"{}\"", xml_escape_attribute(namespace)));
+                        end_start.push_str(&format!(
+                            " {name}=\"{}\"",
+                            crate::escape_word_attribute(namespace)
+                        ));
                     }
                     end_start.push('>');
                     replacement.extend_from_slice(end_start.as_bytes());

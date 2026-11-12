@@ -11,6 +11,7 @@ use crate::namespace::W_NS;
 use crate::numbering::{namespace_bindings, word_prefixes_at};
 use crate::properties::{is_word_attribute, is_word_element, parse_integer_measurement};
 use crate::raw_xml::capture_element;
+use crate::text::push_attribute_value;
 
 /// The editing operation permitted by `w:documentProtection`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2977,7 +2978,7 @@ fn parse_compatibility_setting(
 pub(crate) fn write_valued_setting(name: &str, value: &str) -> Result<Vec<u8>> {
     let mut writer = Writer::new(Vec::new());
     let mut element = BytesStart::new(name);
-    element.push_attribute(("w:val", value));
+    push_attribute_value(&mut element, "w:val", value);
     writer.write_event(Event::Empty(element))?;
     Ok(writer.into_inner())
 }
@@ -2986,11 +2987,11 @@ fn write_zoom(value: &DocumentZoom) -> Result<Vec<u8>> {
     let mut writer = Writer::new(Vec::new());
     let mut element = BytesStart::new("w:zoom");
     if let Some(kind) = value.kind {
-        element.push_attribute(("w:val", kind.as_str()));
+        push_attribute_value(&mut element, "w:val", kind.as_str());
     }
     let percent = value.percent.map(|percent| percent.to_string());
     if let Some(percent) = &percent {
-        element.push_attribute(("w:percent", percent.as_str()));
+        push_attribute_value(&mut element, "w:percent", percent.as_str());
     }
     writer.write_event(Event::Empty(element))?;
     Ok(writer.into_inner())
@@ -3000,10 +3001,10 @@ fn write_proof_state(value: &DocumentProofState) -> Result<Vec<u8>> {
     let mut writer = Writer::new(Vec::new());
     let mut element = BytesStart::new("w:proofState");
     if let Some(spelling) = value.spelling {
-        element.push_attribute(("w:spelling", spelling.as_str()));
+        push_attribute_value(&mut element, "w:spelling", spelling.as_str());
     }
     if let Some(grammar) = value.grammar {
-        element.push_attribute(("w:grammar", grammar.as_str()));
+        push_attribute_value(&mut element, "w:grammar", grammar.as_str());
     }
     writer.write_event(Event::Empty(element))?;
     Ok(writer.into_inner())
@@ -3013,13 +3014,13 @@ fn write_theme_font_language(language: &ThemeFontLanguage) -> Result<Vec<u8>> {
     let mut writer = Writer::new(Vec::new());
     let mut element = BytesStart::new("w:themeFontLang");
     if let Some(value) = &language.latin {
-        element.push_attribute(("w:val", value.as_str()));
+        push_attribute_value(&mut element, "w:val", value.as_str());
     }
     if let Some(value) = &language.east_asia {
-        element.push_attribute(("w:eastAsia", value.as_str()));
+        push_attribute_value(&mut element, "w:eastAsia", value.as_str());
     }
     if let Some(value) = &language.bidi {
-        element.push_attribute(("w:bidi", value.as_str()));
+        push_attribute_value(&mut element, "w:bidi", value.as_str());
     }
     writer.write_event(Event::Empty(element))?;
     Ok(writer.into_inner())
@@ -3029,8 +3030,8 @@ fn write_document_variables(variables: &[DocumentVariable]) -> Result<Vec<u8>> {
     let mut writer = Writer::new(Vec::new());
     for variable in variables {
         let mut element = BytesStart::new("w:docVar");
-        element.push_attribute(("w:name", variable.name.as_str()));
-        element.push_attribute(("w:val", variable.value.as_str()));
+        push_attribute_value(&mut element, "w:name", variable.name.as_str());
+        push_attribute_value(&mut element, "w:val", variable.value.as_str());
         writer.write_event(Event::Empty(element))?;
     }
     Ok(writer.into_inner())
@@ -3040,9 +3041,9 @@ fn write_compatibility_settings(settings: &[CompatibilitySetting]) -> Result<Vec
     let mut writer = Writer::new(Vec::new());
     for setting in settings {
         let mut element = BytesStart::new("w:compatSetting");
-        element.push_attribute(("w:name", setting.name.as_str()));
-        element.push_attribute(("w:uri", setting.uri.as_str()));
-        element.push_attribute(("w:val", setting.value.as_str()));
+        push_attribute_value(&mut element, "w:name", setting.name.as_str());
+        push_attribute_value(&mut element, "w:uri", setting.uri.as_str());
+        push_attribute_value(&mut element, "w:val", setting.value.as_str());
         writer.write_event(Event::Empty(element))?;
     }
     Ok(writer.into_inner())
@@ -3696,7 +3697,7 @@ pub(crate) fn parse_on_off(value: &str) -> Option<bool> {
 fn write_document_protection(protection: &DocumentProtection) -> Result<Vec<u8>> {
     let mut writer = Writer::new(Vec::new());
     let mut element = BytesStart::new("w:documentProtection");
-    element.push_attribute(("w:edit", protection.mode.as_str()));
+    push_attribute_value(&mut element, "w:edit", protection.mode.as_str());
     if let Some(formatting) = protection.formatting {
         element.push_attribute(("w:formatting", if formatting { "1" } else { "0" }));
     }
@@ -3704,27 +3705,35 @@ fn write_document_protection(protection: &DocumentProtection) -> Result<Vec<u8>>
         element.push_attribute(("w:enforcement", if enforcement { "1" } else { "0" }));
     }
     if let Some(provider_type) = protection.provider_type {
-        element.push_attribute(("w:cryptProviderType", provider_type.as_str()));
+        push_attribute_value(&mut element, "w:cryptProviderType", provider_type.as_str());
     }
     if let Some(algorithm_class) = protection.algorithm_class {
-        element.push_attribute(("w:cryptAlgorithmClass", algorithm_class.as_str()));
+        push_attribute_value(
+            &mut element,
+            "w:cryptAlgorithmClass",
+            algorithm_class.as_str(),
+        );
     }
     if let Some(algorithm_type) = protection.algorithm_type {
-        element.push_attribute(("w:cryptAlgorithmType", algorithm_type.as_str()));
+        push_attribute_value(
+            &mut element,
+            "w:cryptAlgorithmType",
+            algorithm_type.as_str(),
+        );
     }
     let algorithm_sid = protection.algorithm_sid.map(|value| value.to_string());
     if let Some(value) = &algorithm_sid {
-        element.push_attribute(("w:cryptAlgorithmSid", value.as_str()));
+        push_attribute_value(&mut element, "w:cryptAlgorithmSid", value.as_str());
     }
     let spin_count = protection.spin_count.map(|value| value.to_string());
     if let Some(value) = &spin_count {
-        element.push_attribute(("w:cryptSpinCount", value.as_str()));
+        push_attribute_value(&mut element, "w:cryptSpinCount", value.as_str());
     }
     if let Some(value) = &protection.hash {
-        element.push_attribute(("w:hash", value.as_str()));
+        push_attribute_value(&mut element, "w:hash", value.as_str());
     }
     if let Some(value) = &protection.salt {
-        element.push_attribute(("w:salt", value.as_str()));
+        push_attribute_value(&mut element, "w:salt", value.as_str());
     }
     writer.write_event(Event::Empty(element))?;
     Ok(writer.into_inner())

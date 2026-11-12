@@ -9,15 +9,17 @@ use crate::borders::CT_BorderEdge;
 use crate::error::{OxmlError, Result};
 use crate::namespace::matches_local_name;
 use crate::properties::{
-    CT_Shd, get_word_val_attr, is_word_attribute, is_word_element, parse_integer_measurement,
-    parse_uchar_hex, parse_word_toggle, raw_is_modeled_attribute_carrier, raw_occurrence,
-    record_modeled_toggle_candidate, remove_redundant_modeled_toggle_candidate,
-    replay_modeled_toggle_raw, toggle_element_is_explicitly_empty,
-    toggle_has_unsupported_attributes, word_prefixes_at, write_toggle,
+    CT_Shd, attribute_text, get_word_val_attr, is_word_attribute, is_word_element,
+    parse_integer_measurement, parse_uchar_hex, parse_word_toggle,
+    raw_is_modeled_attribute_carrier, raw_occurrence, record_modeled_toggle_candidate,
+    remove_redundant_modeled_toggle_candidate, replay_modeled_toggle_raw,
+    toggle_element_is_explicitly_empty, toggle_has_unsupported_attributes, word_prefixes_at,
+    write_toggle,
 };
 use crate::raw_xml::{capture_element, capture_empty_element};
 use crate::revision::CT_Revision;
 use crate::shared::{ST_HighlightColor, ST_Underline};
+use crate::text::push_attribute_value;
 use crate::units::{HalfPoint, Twips};
 
 /// The Empty-event bold action shared by construction and source qualification.
@@ -1090,7 +1092,7 @@ impl CT_RPr {
                         for attr in e.attributes() {
                             let attr = attr?;
                             let key = attr.key.as_ref();
-                            let val = std::str::from_utf8(&attr.value)?.to_string();
+                            let val = attribute_text(&attr, e.decoder())?;
                             if is_word_attribute(key, b"ascii", &prefixes) {
                                 rpr.font_ascii = Some(val);
                             } else if is_word_attribute(key, b"hAnsi", &prefixes) {
@@ -1110,8 +1112,12 @@ impl CT_RPr {
                             } else if is_word_attribute(key, b"hint", &prefixes) {
                                 rpr.font_hint = Some(val);
                             } else {
-                                rpr.font_extra_attributes
-                                    .push((std::str::from_utf8(key)?.to_owned(), val));
+                                // Replayed through `push_raw`, so the source
+                                // spelling is kept.
+                                rpr.font_extra_attributes.push((
+                                    std::str::from_utf8(key)?.to_owned(),
+                                    std::str::from_utf8(&attr.value)?.to_owned(),
+                                ));
                             }
                         }
                     } else if let Some(bold) = empty_bold_value(e, &prefixes)? {
@@ -2563,7 +2569,7 @@ fn write_word_value<W: std::io::Write>(
         return emission.write_word_value(writer, prefix, local, value);
     }
     let mut element = BytesStart::new(format!("{prefix}:{local}"));
-    element.push_attribute((format!("{prefix}:val").as_str(), value));
+    push_attribute_value(&mut element, format!("{prefix}:val").as_str(), value);
     #[cfg(test)]
     crate::text::WORD_VALUE_EVENT_MATERIALIZATIONS
         .set(crate::text::WORD_VALUE_EVENT_MATERIALIZATIONS.get() + 1);
@@ -3030,6 +3036,96 @@ mod tests {
                 .decode(b"w:spacing", Some("-1"))
                 .is_ok()
         );
+    }
+
+    // F-X314 A4. Run fonts decode references once, normalize literal
+    // whitespace, and keep the raw text of a value that cannot be decoded.
+    // A non-UTF-8 value keeps today's error class and message.
+    #[test]
+    fn run_fonts_decode_references_once() {
+        let written = |rpr: &CT_RPr| {
+            let mut output = Vec::new();
+            rpr.to_xml(&mut Writer::new(&mut output)).unwrap();
+            String::from_utf8(output).unwrap()
+        };
+        let inner = |xml: &str| {
+            xml.strip_prefix("<w:rPr>")
+                .and_then(|rest| rest.strip_suffix("</w:rPr>"))
+                .unwrap_or_else(|| panic!("rPr wrapper in {xml}"))
+                .to_owned()
+        };
+        fn parse_after<'a>(source: &'a [u8], local: &[u8]) -> Reader<&'a [u8]> {
+            let mut reader = Reader::from_reader(source);
+            let mut buf = Vec::new();
+            loop {
+                match reader.read_event_into(&mut buf) {
+                    Ok(Event::Start(ref e)) if matches_local_name(e.name().as_ref(), local) => {
+                        break;
+                    }
+                    Ok(Event::Eof) => panic!("no start tag"),
+                    _ => {}
+                }
+                buf.clear();
+            }
+            reader
+        }
+        let rpr = parse_rpr(
+            "<w:rStyle w:val=\"R&amp;D\"/><w:rFonts w:ascii=\"Courier&#32;New\" w:hAnsi=\"F&amp;G\" w:eastAsia=\"E\x09A\"/>",
+        );
+        assert_eq!(rpr.style_id.as_deref(), Some("R&D"));
+        assert_eq!(rpr.font_ascii.as_deref(), Some("Courier New"));
+        assert_eq!(rpr.font_hansi.as_deref(), Some("F&G"));
+        assert_eq!(rpr.font_east_asia.as_deref(), Some("E A"));
+        let first = written(&rpr);
+        assert!(first.contains(r#"w:val="R&amp;D""#), "{first}");
+        assert!(first.contains(r#"w:hAnsi="F&amp;G""#), "{first}");
+        assert!(!first.contains("&amp;amp;"), "{first}");
+        let reread = parse_rpr(&inner(&first));
+        assert_eq!(reread.style_id.as_deref(), Some("R&D"));
+        assert_eq!(reread.font_hansi.as_deref(), Some("F&G"));
+        assert_eq!(written(&reread), first);
+
+        // Fallback: raw text kept, a literal tab included, escaped once on
+        // the first regeneration and stable after.
+        let fallback = "<w:rFonts w:ascii=\"a&nbsp;b\" w:hAnsi=\"a&b\" w:cs=\"a&b\x09c\"/>";
+        let rpr = parse_rpr(fallback);
+        assert_eq!(rpr.font_ascii.as_deref(), Some("a&nbsp;b"));
+        assert_eq!(rpr.font_hansi.as_deref(), Some("a&b"));
+        assert_eq!(rpr.font_cs.as_deref(), Some("a&b\tc"));
+        let first = written(&rpr);
+        for expected in [
+            r#"w:ascii="a&amp;nbsp;b""#,
+            r#"w:hAnsi="a&amp;b""#,
+            r#"w:cs="a&amp;b&#9;c""#,
+        ] {
+            assert!(first.contains(expected), "{expected} in {first}");
+        }
+        let reread = parse_rpr(&inner(&first));
+        assert_eq!(reread.font_ascii.as_deref(), Some("a&nbsp;b"));
+        assert_eq!(reread.font_hansi.as_deref(), Some("a&b"));
+        assert_eq!(reread.font_cs.as_deref(), Some("a&b\tc"));
+        assert_eq!(written(&reread), first);
+
+        // A token read through `get_word_val_attr` degrades as it does today.
+        let ppr = crate::properties::CT_PPr::from_xml(&mut parse_after(
+            br#"<w:pPr><w:jc w:val="&nbsp;"/></w:pPr>"#,
+            b"pPr",
+        ))
+        .unwrap();
+        assert_eq!(ppr.jc, None);
+
+        // Non-UTF-8 keeps today's error class and message.
+        for source in [
+            &b"<w:rPr><w:rFonts w:ascii=\"F\xffX\"/></w:rPr>"[..],
+            &b"<w:rPr><w:rStyle w:val=\"F\xffX\"/></w:rPr>"[..],
+        ] {
+            let error = CT_RPr::from_xml(&mut parse_after(source, b"rPr")).unwrap_err();
+            assert!(matches!(error, OxmlError::Utf8(_)), "{error:?}");
+            assert_eq!(
+                error.to_string(),
+                "UTF-8 error: invalid utf-8 sequence of 1 bytes from index 1"
+            );
+        }
     }
 
     #[test]

@@ -1882,6 +1882,9 @@ fn xml_attribute(value: &str) -> String {
         .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('"', "&quot;")
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
 }
 
 fn create_collection(candidate: &mut Document) -> Result<String> {
@@ -2380,10 +2383,13 @@ fn attach_style_metadata(candidate: &mut Document, style: BibliographyStyle) -> 
                 .ok_or_else(|| bibliography_error("style attribute source range disappeared"))?;
             edits.push((
                 root.full.start + begin..root.full.start + end,
-                quick_xml::escape::escape(value).as_bytes().to_vec(),
+                crate::escape_word_attribute(value).into_bytes(),
             ));
         } else {
-            appended.push_str(&format!(" {name}=\"{}\"", quick_xml::escape::escape(value)));
+            appended.push_str(&format!(
+                " {name}=\"{}\"",
+                crate::escape_word_attribute(value)
+            ));
         }
     }
     if !appended.is_empty() {

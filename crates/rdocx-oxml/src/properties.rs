@@ -1,5 +1,7 @@
 //! Paragraph properties (`CT_PPr`) and run properties (`CT_RPr`).
 
+use quick_xml::encoding::Decoder;
+use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, Writer, XmlVersion};
 
@@ -510,10 +512,23 @@ pub(crate) fn get_word_val_attr(
     for attr in e.attributes() {
         let attr = attr?;
         if is_word_attribute(attr.key.as_ref(), b"val", word_prefixes) {
-            return Ok(Some(std::str::from_utf8(&attr.value)?.to_string()));
+            return attribute_text(&attr, e.decoder()).map(Some);
         }
     }
     Ok(None)
+}
+
+/// Reads one attribute value as XML character data: references decoded and
+/// attribute value normalization applied. A value quick-xml cannot decode,
+/// such as `&nbsp;`, a bare `&` or `&#0;`, keeps its raw text, as these
+/// readers did before, so every document that opened before still opens.
+pub(crate) fn attribute_text(attribute: &Attribute<'_>, decoder: Decoder) -> Result<String> {
+    let raw = std::str::from_utf8(&attribute.value)?;
+    match attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, decoder) {
+        Ok(value) => Ok(value.into_owned()),
+        Err(quick_xml::Error::Escape(_)) => Ok(raw.to_owned()),
+        Err(error) => Err(error.into()),
+    }
 }
 
 /// Parse an integer measurement attribute, such as an `ST_TwipsMeasure`,

@@ -3456,3 +3456,6 @@ face-selection verdict. HLD12 defines the evidence boundary.
 
 Neither that native limit nor fallback weakens genuine regular, bold, italic
 and bold-italic selection in our renderer or caller overrides.
+
+Font names reach resolution decoded, so
+`w:rFonts w:ascii="Courier&#32;New"` resolves as `Courier New`.

@@ -18046,6 +18046,110 @@ fn opened_whitespace_hyperlink_targets_survive_slide_relationship_regeneration()
     assert!(saved.validate().is_empty(), "{:?}", saved.validate());
 }
 
+// F-X314 A12, rpptx leg. Custom property names holding tab, LF or CR are
+// written with decimal references through the shared oxml-core writer and
+// read back exactly after a save, a reopen and a regenerating save.
+#[test]
+fn custom_property_names_keep_whitespace_through_presentation_save() {
+    let samples = [
+        ("a\tb", "a&#9;b"),
+        ("a\nb", "a&#10;b"),
+        ("a\rb", "a&#13;b"),
+        ("a\r\nb", "a&#13;&#10;b"),
+        ("a\t\tb", "a&#9;&#9;b"),
+        ("\tab\t", "&#9;ab&#9;"),
+    ];
+    let custom_part = |bytes: &[u8]| {
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        let mut entry = archive.by_name("docProps/custom.xml").unwrap();
+        let mut data = Vec::new();
+        std::io::Read::read_to_end(&mut entry, &mut data).unwrap();
+        String::from_utf8(data).unwrap()
+    };
+    let mut presentation = Presentation::new().unwrap();
+    for (index, (name, _)) in samples.iter().enumerate() {
+        presentation
+            .set_custom_property(rpptx::CustomProperty {
+                fmtid: "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}".to_owned(),
+                pid: i32::try_from(index).unwrap() + 2,
+                name: Some((*name).to_owned()),
+                value: rpptx::CustomPropertyValue::Lpwstr("v".to_owned()),
+            })
+            .unwrap();
+    }
+    let names = |presentation: &Presentation| {
+        presentation
+            .custom_properties()
+            .iter()
+            .map(|property| property.name.clone().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let expected = samples
+        .iter()
+        .map(|(name, _)| (*name).to_owned())
+        .collect::<Vec<_>>();
+    let deck = presentation.to_bytes().unwrap();
+    let part = custom_part(&deck);
+    for (_, written) in samples {
+        assert!(
+            part.contains(&format!(r#" name="{written}">"#)),
+            "{written} in {part}"
+        );
+    }
+    let mut reopened = Presentation::from_bytes(&deck).unwrap();
+    assert_eq!(names(&reopened), expected);
+    reopened
+        .set_custom_property(rpptx::CustomProperty {
+            fmtid: "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}".to_owned(),
+            pid: 100,
+            name: Some("later".to_owned()),
+            value: rpptx::CustomPropertyValue::Lpwstr("w".to_owned()),
+        })
+        .unwrap();
+    let regenerated = reopened.to_bytes().unwrap();
+    let again = Presentation::from_bytes(&regenerated).unwrap();
+    let mut with_later = expected.clone();
+    with_later.push("later".to_owned());
+    assert_eq!(names(&again), with_later);
+    assert!(
+        !custom_part(&regenerated)
+            .bytes()
+            .any(|byte| matches!(byte, b'\t' | b'\n' | b'\r')),
+        "{}",
+        custom_part(&regenerated)
+    );
+
+    // An opened part that also declares `xmlns:x="urn:x"` keeps that
+    // declaration byte for byte while a whitespace name is spliced in.
+    let mut package = open_opc(&regenerated, "F-X314 custom property deck");
+    let source =
+        String::from_utf8(package.get_part("/docProps/custom.xml").unwrap().to_vec()).unwrap();
+    assert_eq!(source.matches("<Properties ").count(), 1, "{source}");
+    let declared = source.replacen("<Properties ", r#"<Properties xmlns:x="urn:x" "#, 1);
+    package.set_part("/docProps/custom.xml", declared.into_bytes());
+    let mut output = Cursor::new(Vec::new());
+    package.write_to(&mut output).unwrap();
+    let mut opened = Presentation::from_bytes(output.get_ref()).unwrap();
+    opened
+        .set_custom_property(rpptx::CustomProperty {
+            fmtid: "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}".to_owned(),
+            pid: 101,
+            name: Some("x\ty".to_owned()),
+            value: rpptx::CustomPropertyValue::Lpwstr("w".to_owned()),
+        })
+        .unwrap();
+    let saved = opened.to_bytes().unwrap();
+    let part = custom_part(&saved);
+    assert!(part.contains(r#" xmlns:x="urn:x""#), "{part}");
+    assert!(part.contains(r#" name="x&#9;y">"#), "{part}");
+    let mut with_spliced = with_later.clone();
+    with_spliced.push("x\ty".to_owned());
+    assert_eq!(
+        names(&Presentation::from_bytes(&saved).unwrap()),
+        with_spliced
+    );
+}
+
 #[test]
 fn modern_comment_shape_and_text_anchors_validate_and_round_trip() {
     use rpptx::{Comment, CommentAuthor};

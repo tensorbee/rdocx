@@ -832,7 +832,8 @@ fn word_value(local: &str, value: &str) -> rdocx_oxml::error::Result<Vec<u8>> {
     let mut writer = quick_xml::Writer::new(Vec::new());
     let mut element = quick_xml::events::BytesStart::new(format!("w:{local}"));
     element.push_attribute(("xmlns:w", rdocx_oxml::namespace::W_NS));
-    element.push_attribute(("w:val", value));
+    let escaped = crate::escape_word_attribute(value);
+    element.push_attribute(("w:val".as_bytes(), escaped.as_bytes()));
     writer.write_event(quick_xml::events::Event::Empty(element))?;
     Ok(writer.into_inner())
 }
@@ -865,7 +866,8 @@ fn updated_word_value(parent: &[u8], local: &str, value: &str) -> Result<Vec<u8>
             }
             let key = std::str::from_utf8(attribute.key.as_ref())
                 .map_err(|error| Error::Other(error.to_string()))?;
-            replacement.push_attribute((key, value));
+            let escaped = crate::escape_word_attribute(value);
+            replacement.push_attribute((key.as_bytes(), escaped.as_bytes()));
             seen = true;
         } else {
             replacement.push_attribute(attribute);
