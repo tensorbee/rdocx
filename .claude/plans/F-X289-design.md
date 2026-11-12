@@ -572,3 +572,165 @@ after independent contract review `../reviews/F-X289-style-append-contract-pass-
 with 0 defects, 0 smells and 0 nitpicks. Adoption is not implementation,
 runtime or final evidence. The running worker acknowledges this revision in its
 progress record before any affected source change.
+
+## Retained TOC tab-stop namespace scope amendment
+
+Revision 4. Revision 1 (`PLAN_AMENDMENT.v1.md`, 90afbe55) received contract
+review pass 1 with 1 defect, 3 smells and 3 nitpicks. Revision 2
+(`PLAN_AMENDMENT.v2.md`, 4d7ee125) received pass 2 with 1 defect, 2 smells and
+2 nitpicks. Revision 3 (`PLAN_AMENDMENT.v3.md`, b0457a5f) received pass 3 with
+0 defects, 1 smell and 2 nitpicks. This revision answers every finding by ID.
+
+Actual installed original public run preparation-4 passed the strict
+outside-styles comparison for case 273-toc-merge0-styled0 and then failed
+repeat member identity at crates/rdocx-py/tests/test_core.py:19263. A second
+rebuild_toc grew word/document.xml from 7444 to 7586 bytes. Keep that failure
+and every byte comparison. The diagnosis at /private/tmp/s961-f289-diag-repeat-1
+binds the cause to existing F-X213 code, not to the F-X289 conversion grammar.
+
+`toc_overlay_tab_particles` in existing crates/rdocx/src/field.rs keeps a
+retained `w:tabs` root and replaces its owned `w:tab` children. Its only caller
+is the retained-tabs branch of `toc_overlay_entry_properties`. It closes each
+generated stop against the canonical `w` binding without consulting the scope
+already recorded for the retained root, so every replaced stop gains a
+redundant `xmlns:w`. The same native reproductions fail identically at
+canonical 7d950f5a without any F-X289 source, including a Word-style complex
+TOC whose entries already carry tabs. F-X289 is the first path that reaches
+this branch on the exact original four. Repeat byte identity is required by A7
+(plan line 450), A13 (repeat and reopen agreement) and the carrier assertion at
+test_core.py:19263 (N1).
+
+This amendment adopts the narrow repair inside F-X289. No other story owns the
+F-X213 overlay, F-X213 is done, and the four original inputs cannot qualify
+without it. No new story, formal edge, file, module, API or flag is selected.
+It supersedes plan lines 392 to 394 and 436 to 437 only for this one
+namespace declaration rule. The existing overlay otherwise keeps its generated
+style and tab facts. The rule reaches every complex TOC rebuild that takes the
+retained-tabs branch, including Word documents outside the heading-simple
+grammar (S3).
+
+### Mechanism
+
+When splicing generated stops into a retained `w:tabs` root, emit a namespace
+declaration on a generated stop only for a prefix whose binding in the
+retained insertion scope differs from the generated binding. The insertion
+scope is `old.namespaces`, the full in-scope map that `toc_fragment_scan`
+records for the retained root including declarations on the tabs root itself,
+not the paragraph-properties `bindings` parameter (D1). The rule is keyed on
+prefix: the generated stops use prefix `w` for the WordprocessingML URI, and a
+declaration is omitted only when the scope maps prefix `w` to exactly that URI
+(N2). When prefix `w` is unbound, shadowed or rebound to a foreign URI in the
+retained scope, including a `q:tabs` alias or a default-namespace tabs root,
+the full `xmlns:w` declaration is emitted as today. The retained `w:tabs`
+opening and closing tags and every opaque child keep their source bytes.
+
+Disposition of the other generated-content closures (S1, N5). The shared
+helpers `toc_close_fragment_namespaces` and `xml_fragment_with_namespaces`
+stay unchanged. The runs at field.rs 12678 to 12681 are regenerated on every
+rebuild from the same inputs, and the whole roots inserted at 13085 (a tabs
+root), 13093 (whole properties) and the bookmark insertions at 12092 and 12104
+are inserted once and then retained, so each is repeat-stable and stays
+unchanged.
+
+The `xmlns:w` that 13085 places on an inserted `w:tabs` root is not covered by
+the existing scan exemption at 12874 to 12884 and is classified as opaque by a
+later scan. This contract decides from source that no exemption change is made
+(D2). `keep_end_root` at 12638 to 12642 is evaluated only for one entry, two
+roots and not single, and reads only the end root. A one-entry TOC whose roots
+merge collapses to a single root on its first rebuild, so the check never runs
+again on repeat. When the end root is kept, the 13085 insertion touches only
+the begin root. A decorated end `w:tabs` appears only after a rebuild with two
+or more entries, and repeating that document keeps two or more entries.
+Repeat rebuilds of the same document therefore cannot change this topology.
+Changing the exemption would also reclassify author-written
+`<w:tabs xmlns:w=...>` roots and change their first-rebuild topology, which
+this amendment does not authorize. A source edit that later changes the entry
+count is outside this amendment and keeps today's behavior.
+
+The existing scan exemption for `xmlns:w` on a generated `w:tab` stays.
+Without it, decorated stops would block replacement. Documents decorated by
+earlier builds therefore converge once and then remain stable.
+
+### Acceptance
+
+| ID | Input/control | Required observable result | Wrong implementation rejected |
+|---|---|---|---|
+| A15 | Complex TOC whose retained entry pPr already has w:tabs: the spacing-only shell after its first rebuild, the exact first-rebuild output of 273-toc-merge0-styled0, and a Word-style two-entry tabbed TOC | Byte-identical document.xml across rebuild 1, rebuild 2 and reopen-then-rebuild, no generated w:tab carrying a redundant xmlns:w, unchanged retained w:tabs opening, closing and opaque bytes | The current redundant closure, and any rule that still declares w when the scope already binds it |
+| A16 | Fixtures stated so they reach the retained-tabs branch at field.rs 13116 (S5): (a) the WordprocessingML prefix is an alias q, the retained root is q:tabs with q:tab stops and prefix w is rebound to a foreign URI on that q:tabs root itself, (b) the converse, where the entry style is q:pStyle, the paragraph-properties scope binds w to a foreign URI and the retained q:tabs root alone rebinds w to the WordprocessingML URI, (c) a document that never binds w, using only q, like the q-only documents at regression_test.rs around 16938, (d) a default-namespace tabs root where w is not bound to the WordprocessingML URI, whose stops carry alias-qualified attributes or which is empty, because unprefixed stop attributes are in no namespace and block the overlay (N7) | The retained tabs opening and closing tags are byte-unchanged, proving the branch was reached, and generated stops carry xmlns:w for the WordprocessingML URI exactly when the full retained scope does not already provide it | Filtering against the paragraph-properties bindings parameter instead of old.namespaces, and a URI-only rule that ignores the prefix |
+| A17 | One-entry complex TOC whose first rebuild inserts a whole w:tabs root, then repeat and reopen-then-rebuild | Byte-identical document.xml across the three rebuilds | Any repair that reclassifies or rewrites the inserted tabs root on repeat. This is a stability control, GREEN before and after, not a branch decision |
+| A18 | First rebuild of each exact original four input and of the spacing-only shell | document.xml byte-identical to the current source's first rebuild | An over-broad fix inside the shared helpers or at 13085 or 13093 that changes first-insertion bytes |
+
+Carriers (S4, S6, N6). A15 and A18 for synthetic shells, the Word-style TOC
+and A16 and A17 use existing field.rs tests (N3). A15 and A18 for the exact
+original four use the existing installed public carrier in
+crates/rdocx-py/tests/test_core.py through a reviewed preparation successor,
+because the inputs live outside the repository.
+
+Their pre-repair first-rebuild references were captured before any source
+change, on 2026-11-12, with the fresh pre-repair CLI
+/private/tmp/s961-f289-public-original4-preparation-4/attempt-1/rdocx-cli
+(SHA256 `9f174cba4e5320f093718137cea18477d0e21e7a0cf5c98eede6fe8f7265331f`), built from worker source map
+`a69122c00d88360f46125c7b4d4ab8a967b6157c6430d1d0d40a624e72c22288`. All 4674 tracked worker files were re-hashed against that map
+with zero mismatches immediately before capture. Each input ran once through
+`toc rebuild <input> --output <out> --json`, exit 0. The receipt is
+/private/tmp/s961-f289-overlay-reference-1/REFERENCES.json (SHA256
+`f56803bd397d258b7342fe9f2ecfa94ce29ce11075afc468330da180dc5901db`). The
+references compare extracted word/document.xml members, not packages:
+
+- 273-toc-merge0-styled0: input `ec775d442030db38`, first-rebuild word/document.xml `d17dcd90179767075ee36b87a87e43898d69fb84b9fad2a8ec349ff6b0df89e2`
+- 273-toc-merge1-styled0: input `85c1e1a046d66f17`, first-rebuild word/document.xml `6cec86d285ed8f6800aa34ff4b4fade185616615e444dd56b6304990abe3d8c9`
+- 273-toc-merge0-styled1: input `1e8a6891de3796c2`, first-rebuild word/document.xml `e196ff9147e8c094c18784bd5e540e0738d9e5ae62175f3524dd6e6073473adf`
+- 273-toc-merge1-styled1: input `c4144afc2f2e5fdc`, first-rebuild word/document.xml `5db4a7ed754cc4abde3f48d3fda1f1ac54ad22d78e35e78ec09259567915de26`
+
+One-case bridge, already observed: the retained Python first-rebuild package
+for 273-toc-merge0-styled0 (package SHA256 `a5278e21`) has a word/document.xml
+member equal to its CLI reference. The CLI references therefore stand in for
+the public first rebuild of the other three inputs. Had the bridge failed, the
+three would have needed their own public pre-repair capture before any source
+change. The successor carrier receives the four digests by reading
+REFERENCES.json at its pinned SHA256 and compares each extracted first-rebuild
+word/document.xml member against its digest before the repeat assertions. The existing F-X213 test
+`toc_entry_boundaries_still_overlay_standard_tab_stops` at
+crates/rdocx/tests/regression_test.rs around line 402127 rebuilds twice but
+only checks reopen equality, which is why it missed this defect. Do not weaken
+it. A15 and A16 must be RED on the current source where they exercise the
+defect and GREEN after the repair. A17 and A18 must be GREEN before and after. Rerun the
+installed public original four through a reviewed preparation successor with
+fresh producers. Fresh Native and CLI outputs are needed where this change
+affects their bytes.
+
+### Behavior change, hash and riders
+
+This is an intentional ordinary raw-output behavior change and lands in its
+own labelled reviewed commit (S2). Expected raw delta: each generated stop
+spliced under a retained tabs scope that already maps prefix w to the
+WordprocessingML URI loses exactly one 71-byte xmlns:w declaration and nothing
+else changes. The first rebuild of the original four is unchanged. A Word-style
+two-entry tabbed TOC loses 142 bytes on its first rebuild. Documents decorated
+by earlier builds lose those declarations once and then stay stable. No scan
+classification or topology changes.
+
+Hash expectation: unchanged. scripts/hash_harness.py runs only
+generate_all_samples, which calls insert_toc and never rebuild_toc. The actual
+final hash harness must confirm it, and any delta is blocking unless separately
+declared and reviewed.
+
+HLD (S3): docs/hld/04-opc-and-packaging.md, in the existing TOC raw boundary
+text around lines 2176 to 2185, gains the scope-aware declaration rule, and
+docs/hld/12-testing-strategy.md gains A15 to A18. Both are already in the
+F-X289 HLD list. Riders (plan lines 197 to 199): parser/source/namespace,
+output-stability and shared-consumer riders apply to this product repair. The
+running F-X289 worker acknowledges this revision in its progress record before
+any source change. Completion metadata, including the AS_BUILT entry and any
+capability evidence, records this behavior change against the completed F-X213
+overlay (N4). All original A1 to A14, the conditional styles hash
+declaration, 45 plus 21, 0.5pt, historical50 disclosure and final
+Word/SDK/hash/pixel/timing/memory union obligations remain.
+
+Adoption: Claude INT adopted revision 4 of this amendment on 2026-11-12
+(sha256 `7183ab7e`) after four independent contract review passes, ending at
+`../reviews/F-X289-overlay-namespace-contract-pass-4.md` with 0 defects and 0
+smells. Its packet, references and diagnosis are retained under
+`.claude/scratch/S96.1-design-inputs/f-x289`. Adoption is not implementation,
+runtime or final evidence. The running worker acknowledges this revision in
+its progress record before any affected source change.
