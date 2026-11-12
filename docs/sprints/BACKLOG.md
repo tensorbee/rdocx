@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 335 | 302 | 19 | 10 |
-| **Total** | **666** | **584** | **19** | **59** |
+| X, Cross-cutting | 336 | 302 | 19 | 11 |
+| **Total** | **667** | **584** | **19** | **60** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -890,8 +890,11 @@ HLD14 contract before adopting contributor changes.
 | F-X308 | Reduce binary size and tune build profiles | S96.1 | L | pending |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | S96.1 | M | in-progress |
 | F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S96.1 | S | in-progress |
+| F-X311 | Refuse unsavable characters in hyperlink relationship targets | S96.1 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
+
+F-X311 registers a defect found by the F-X310 route inventory on 2026-11-12. An external hyperlink URL holding a character XML 1.0 cannot carry is accepted and the later save fails in the relationships part. The user routed it to a new S96.1 story under Q-S961-INT-08. It is pending, undesigned and unclaimed. Registration is not a reproduction, source fix or completion.
 
 F-X310 registers a defect found during the F-X286 investigation on 2026-11-12. Body Paragraph.text accepts a character XML 1.0 cannot carry, advances the revision and only the later save fails. The user routed it to a new S96.1 story under Q-S961-INT-06. It is pending, undesigned and unclaimed. Registration is not a reproduction, source fix or completion.
 

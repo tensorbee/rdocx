@@ -9343,3 +9343,15 @@ The approved repair uses one private exact-input0or3 displacement in the existin
 Assigning body `Paragraph.text` a string that holds a character XML 1.0 cannot carry, such as U+0001, currently succeeds. The revision advances, the held paragraph reads the new text, and only the next save fails. HLD 04 requires fallible free-text entry points to refuse earlier with the one-based character position. `add_paragraph`, `insert_paragraph`, `Cell.text`, cell paragraphs and Related story paragraphs already refuse atomically. The defect was found read-only during the F-X286 investigation and is identical in every memory policy.
 
 Refuse such text on the body route before any candidate edit or revision, with the existing add_paragraph character message, an unchanged revision serial, unchanged held text and a successful later save. Valid text keeps its bytes. Check characters only, without widening to namespace or other source admission. Use an existing carrier with actual predecessor RED and fixed GREEN, and land it as its own labelled behavior commit. The hash harness is expected unchanged. No new API, file, module or flag is selected by registration.
+
+### F-X311, Refuse unsavable characters in hyperlink relationship targets
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md XML character admission and early free-text refusal, and relationship parts, 10-bindings-spec.md Python story links.
+
+An external hyperlink URL that holds a character XML 1.0 cannot carry, such as U+0001, is accepted by `Paragraph.add_hyperlink(text, url)` on a body paragraph. The call returns a run, and the next save fails in `/word/_rels/document.xml.rels`. The relationship target admission that `add_hyperlink_relationship`, `add_hyperlink_relationship_to_story`, `add_hyperlink_to_story` and `set_hyperlink_url` share has no character check. The defect was found by the F-X310 route inventory. The Cell and Related routes and the other writers are not yet observed.
+
+Inventory every Python and Native writer of an external hyperlink target on every route, then refuse such a target before any change, naming the one-based character position, wherever it is accepted today and fails at save. Routes that already refuse keep their class and message. The Native `add_hyperlink_relationship` returns a plain String, so the design must decide the Rust API shape, such as an additive checked variant, with a semver statement. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new file or module is selected by registration.
