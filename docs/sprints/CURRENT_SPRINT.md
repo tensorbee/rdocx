@@ -281,6 +281,12 @@ stays approved. F-X295 work budgets for the new sites, installed public and
 typing, F-X286 combined repair, the full Native lib, timing, RSS and every final
 union obligation remain pending, with no AS_BUILT or SPRINT_TRACKER entry.
 
+## Canonical failure attribution and remediation routing
+
+On 2026-11-12 the INT found 19 tests failing on the sprint branch that all pass at main eb980e94. A bisect with a fresh build per commit attributes them (evidence in the temp custody directory `s961-fail19-1`). F-X290 at 78a3c9dc accounts for 11, each moving by exactly the declared Carlito baseline shift. F-X287 at 64846d79 accounts for 5: two regressions in legacy comparison custody, one stale marker pin, one test that needs a gitignored input and whose fallback fails like the regressions, and the split reference wrapper pin of Q-S961-INT-29. F-X292 at 64d0cdd9 accounts for 1 regression in comment moves across tab and break. F-X291 at d0420652 accounts for 1 stale pin. The last one passes once the rdocx CLI binary is built. The F-X287 handoff had reused integration outcomes from an earlier source.
+
+Under Q-S961-INT-30 the user chose claude to remediate all four stories on new claude worker branches, leaving the codex branches and worktrees untouched. Each fix gets actual RED and GREEN, independent microscope and its own labelled commit. Under Q-S961-INT-31 the user chose to withdraw only the F-X290 body baseline rule, because the Word 16 measurement at Calibri 48 pt in `a_first_line_puts_its_baseline_where_word_draws_it` moves from 0.10 pt to 0.79 pt from Word under it. The rest of F-X290 stays. Its declared hash and pixel delta no longer applies, and the 11 pt residual and saved-line gap return to the open F-X290 obligations.
+
 ## F-X300 claim transfer
 
 On 2026-11-12 the user chose to transfer F-X300 under Q-S961-INT-27, as F-X286 was transferred under Q-S961-INT-02. F-X300 ownership moves from codex to claude on a new worker branch `work/f-x300-claude` cut from the current sprint head, which includes the integrated F-X298 source the plan requires. The original codex claim, its immutable Base `3cb2230f`, branch `work/f-x300-codex` and its held worktree with two uncommitted files stay untouched as retained history. Any held work is ported to the new worker only after hash verification. No F-X300 obligation, acceptance row or user scope decision changes with this transfer.
