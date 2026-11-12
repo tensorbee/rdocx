@@ -45,6 +45,19 @@ writer snapshots retain their live model and require no new parse or write.
 A failed parsed-model proof remains failed and the writer error is retried
 when that parsed model requires it.
 
+Changed styles still run the complete existing style serialization, root
+retention and generated-part read before any optional reconciliation. When the
+change is a proved pure append of new style records, the shared publication
+keeps the exact current part bytes and inserts only the generated new style
+suffix after the last existing direct style. The current bytes and parsed
+model come from the classifier's existing cache hit or its mandatory read, so
+cache presence never selects the output. The final bytes are parsed again and
+must equal the generated successor. That actual read becomes the mandatory
+model and the parsed cache, with no emitted-model snapshot because those bytes
+are not the writer's literal emission. Every unproved state publishes the
+writer's exact old result. This rule is shared by ordinary and template
+publication and keeps no extra retained owner.
+
 Scalar cell paragraph location keeps its staging clone, early physical cell
 selector and real document writer before scanning source owners. It consumes
 the complete initial owner scan and first legacy route, including its required
@@ -1333,8 +1346,23 @@ raw sidecar positions retain exact serialized order. Simple TOC fields inside
 accepted insertions and move-to revisions stay unchanged and contribute one
 diagnostic each.
 
-Rebuild changes no instruction or source paragraph content. Byte-position XML
-edits insert only newly owned bookmark markers and replace only the span after
+Explicit rebuild also admits one adjacent heading-simple TOC in a paragraph
+that is directly in the main body, only when no complex TOC owner is present.
+The original package preparation and complete ownership/diagnostic scans run
+first. A finite qualified source grammar proves the sole field, absent/empty
+or single-spacing paragraph properties and ordinary text cache before a
+fallible fragment reader is called. The instruction requires one explicit
+heading range and optional argument-free h/z switches.
+Unsupported, duplicate, wrapped, locked or unproved shapes retain their old
+cache and diagnostic behavior. Exact adjacency excludes outside whitespace.
+The independent candidate converts only that simple envelope/cache to balanced
+complex markers with an empty result, preserving the decoded instruction,
+paragraph shell and neighbors. Prepared reopening feeds the existing complex
+rebuild pipeline, and only its fully successful final candidate is committed.
+
+Rebuild preserves decoded instructions and heading source content. For complex
+owners, byte-position XML edits insert newly owned bookmarks and replace only
+the span after
 the TOC separator run through the run containing its matching end marker.
 Ownership scanning requires expanded-name Word ancestors, a recognized typed
 paragraph path, and field markers as direct children of typed Word runs.
@@ -1392,8 +1420,9 @@ substituted only at their unique owned result offsets. Bookmark ids and names
 are allocated lazily, including the final representable id when it is the next
 free value.
 Unsupported valid TOCs stay unchanged and append their exact retained-display
-message to the report in physical source order. Simple TOCs contribute the
-same ordered report without mutation. The compatibility diagnostic count is
+message to the report in physical source order. Simple TOCs outside the finite
+adjacent heading form contribute the same ordered report without mutation. The
+compatibility diagnostic count is
 derived from that collection. Malformed ownership, ambiguous bookmarks,
 missing selected bookmarks,
 layout failure, or serialization failure rejects the whole staged operation.

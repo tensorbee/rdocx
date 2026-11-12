@@ -19047,6 +19047,259 @@ def test_f302_direct_literal_forward_space_unicode_and_current_consumers(tmp_pat
         stream.write(saved)
 
 
+# These exact-original controls are called by an authenticated external driver.
+# They are not pytest nodes, so ordinary CI needs no ignored input or skip flag.
+def _fx289_members(raw):
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        entries = archive.infolist()
+        assert len(entries) == len({entry.filename for entry in entries})
+        assert all(not entry.is_dir() and (entry.external_attr >> 16) & 0o170000 != 0o120000
+                   for entry in entries)
+        return {entry.filename: archive.read(entry) for entry in entries}
+
+
+def _fx289_toc_graph(raw, expected_titles):
+    import xml.etree.ElementTree as ET
+
+    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    root = ET.fromstring(_fx289_members(raw)["word/document.xml"])
+    parents = {child: parent for parent in root.iter() for child in parent}
+
+    def paragraph(node):
+        while node.tag != word + "p":
+            node = parents[node]
+        return node
+
+    starts = list(root.iter(word + "bookmarkStart"))
+    ends = list(root.iter(word + "bookmarkEnd"))
+    assert len(starts) == len(ends) == len(expected_titles)
+    ids = [node.get(word + "id") for node in starts]
+    names = [node.get(word + "name") for node in starts]
+    assert all(value is not None for value in ids + names)
+    assert len(set(ids)) == len(ids) and len(set(names)) == len(names)
+    assert all(name.startswith("_Toc") for name in names)
+    assert {node.get(word + "id") for node in ends} == set(ids)
+    destinations = {}
+    for node in starts:
+        title = "".join(text.text or "" for text in paragraph(node).iter(word + "t"))
+        destinations[node.get(word + "name")] = title
+        end = next(end for end in ends if end.get(word + "id") == node.get(word + "id"))
+        assert paragraph(node) is paragraph(end)
+        children = list(paragraph(node))
+        left, right = children.index(node), children.index(end)
+        assert left < right
+        texts = lambda nodes: "".join(text.text or "" for child in nodes for text in child.iter(word + "t"))
+        assert texts(children[:left]) == texts(children[right + 1:]) == ""
+        assert texts(children[left + 1:right]) == title
+    assert tuple(destinations.values()) == tuple(expected_titles)
+    links = list(root.iter(word + "hyperlink"))
+    assert len(links) == len(expected_titles)
+    assert [link.get(word + "anchor") for link in links] == names
+    assert ["".join(text.text or "" for text in link.iter(word + "t")) for link in links] == list(expected_titles)
+    page_fields = []
+    entry_styles = []
+    for link in links:
+        owner = paragraph(link)
+        style = owner.find(word + "pPr/" + word + "pStyle")
+        assert style is not None and style.get(word + "val").startswith("TOC")
+        entry_styles.append(style.get(word + "val"))
+        fields = list(owner.iter(word + "fldSimple"))
+        assert len(fields) == 1
+        field = fields[0]
+        assert field.get(word + "instr").split() == ["PAGEREF", link.get(word + "anchor"), r"\h"]
+        assert field.get(word + "dirty") == "0"
+        label = "".join(text.text or "" for text in field.iter(word + "t"))
+        assert label
+        page_fields.append([link.get(word + "anchor"), label])
+    assert len(list(root.iter(word + "fldSimple"))) == len(expected_titles)
+    assert [node.get(word + "fldCharType") for node in root.iter(word + "fldChar")] == ["begin", "separate", "end"]
+    instructions = [node.text or "" for node in root.iter(word + "instrText")]
+    assert len(instructions) == 1 and instructions[0].split() == ["TOC", r"\o", '"1-3"', r"\h", r"\z"]
+    return {"bookmark_ids": ids, "bookmark_names": names,
+            "ordered_titles": list(destinations.values()), "page_fields": page_fields,
+            "entry_styles": entry_styles, "instruction": instructions[0]}
+
+
+def _fx289_outside_owned_bytes(before, after, graph):
+    """Compare literal bytes outside the operation's proved owned intervals."""
+    import xml.etree.ElementTree as ET
+
+    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    old, new = _fx289_members(before), _fx289_members(after)
+    assert set(old) == set(new)
+    for name in old:
+        if name not in {"word/document.xml", "word/styles.xml"}:
+            assert new[name] == old[name], name
+    original = old["word/document.xml"]
+    current = new["word/document.xml"]
+    paragraphs = lambda data: list(re.finditer(rb"<w:p\b[^>]*>.*?</w:p>", data, re.S))
+    original_paragraphs = paragraphs(original)
+    owners = [match for match in original_paragraphs if b"<w:fldSimple" in match[0]]
+    assert len(owners) == 1 and b"TOC " in owners[0][0]
+    assert b"<w:bookmarkStart" not in original and b"<w:bookmarkEnd" not in original
+    current_paragraphs = paragraphs(current)
+    begin = next(index for index, match in enumerate(current_paragraphs)
+                 if b'<w:fldChar w:fldCharType="begin"' in match[0])
+    end = next(index for index, match in enumerate(current_paragraphs)
+               if b'<w:fldChar w:fldCharType="end"' in match[0])
+    assert end - begin + 1 == len(graph["ordered_titles"])
+    first, last = current_paragraphs[begin], current_paragraphs[end]
+    original_root = ET.fromstring(original)
+    current_root = ET.fromstring(current)
+    old_owner = next(node for node in original_root.iter(word + "p")
+                     if any(field.get(word + "instr", "").lstrip().startswith("TOC ")
+                            for field in node.iter(word + "fldSimple")))
+    first_entry = next(node for node in current_root.iter(word + "p")
+                       if any((text.text or "").lstrip().startswith("TOC ")
+                              for text in node.iter(word + "instrText")))
+    old_spacing = old_owner.find(word + "pPr/" + word + "spacing")
+    new_spacing = first_entry.find(word + "pPr/" + word + "spacing")
+    assert old_spacing is not None and new_spacing is not None
+    assert old_spacing.attrib == new_spacing.attrib
+    raw_spacing = re.search(rb"<w:spacing\b[^>]*/>", owners[0][0])
+    assert raw_spacing is not None and first[0].count(raw_spacing[0]) == 1
+    # No XML serialization or generic cleanup: only declared generated owners
+    # can be excluded, and the complete output graph was checked before this.
+    outside_current = current[:first.start()] + current[last.end():]
+    owned_ids = {value.encode() for value in graph["bookmark_ids"]}
+    removed = []
+
+    def owned_marker(match):
+        identity = re.search(rb'\bw:id="([^"]+)"', match[0])
+        assert identity is not None and identity[1] in owned_ids
+        removed.append(identity[1])
+        return b""
+
+    outside_current = re.sub(rb"<w:bookmark(?:Start|End)\b[^>]*/>", owned_marker, outside_current)
+    assert len(removed) == 2 * len(owned_ids)
+    assert all(removed.count(identity) == 2 for identity in owned_ids)
+    assert outside_current == original[:owners[0].start()] + original[owners[0].end():]
+    old_styles = old["word/styles.xml"]
+    new_styles = new["word/styles.xml"]
+    old_style_ids = {node.get(word + "styleId") for node in ET.fromstring(old_styles).iter(word + "style")}
+    new_owned_styles = set(graph["entry_styles"]) - old_style_ids
+    assert new_owned_styles
+    removed_styles = []
+
+    def owned_style(match):
+        identity = re.search(rb'\bw:styleId="([^"]+)"', match[0])
+        assert identity is not None
+        name = identity[1].decode()
+        if name in new_owned_styles:
+            removed_styles.append(name)
+            return b""
+        return match[0]
+
+    outside_styles = re.sub(rb"<w:style\b[^>]*>.*?</w:style>", owned_style, new_styles, flags=re.S)
+    assert set(removed_styles) == new_owned_styles and len(removed_styles) == len(new_owned_styles)
+    assert outside_styles == old_styles
+
+
+def _fx289_original_selected_toc_public_case(input_path, expected_titles, output_dir):
+    """One exact source supplied by the guarded external-original driver."""
+    import hashlib
+    import json
+    from pathlib import Path
+    import rdocx
+
+    source, output = Path(input_path), Path(output_dir)
+    assert source.is_file() and not source.is_symlink() and not output.exists()
+    output.mkdir()
+    raw = source.read_bytes()
+    source_hash = hashlib.sha256(raw).hexdigest()
+    phases = []
+
+    def record(phase, **facts):
+        phases.append({"phase": phase, **facts})
+        (output / "PHASES.json").write_text(json.dumps(phases, indent=2) + "\n")
+
+    def report_tuple(report):
+        assert isinstance(report.diagnostics, tuple)
+        return report.entry_count, report.bookmark_count, report.diagnostics, report.diagnostic_count
+
+    record("ordinary-no-action-open-save")
+    baseline = rdocx.Document.open(str(source))
+    baseline_held = baseline.paragraphs[0]
+    baseline_text = baseline_held.text
+    destination = output / "operation.docx"
+    baseline.save(str(destination))
+    before = destination.read_bytes()
+    (output / "no-action.docx").write_bytes(before)
+    assert baseline_held.text == baseline_text
+    document = rdocx.Document.from_bytes(raw)
+    assert _fx289_members(document.to_bytes()) == _fx289_members(before)
+    first = document.paragraphs[0]
+    run = first.runs[0]
+    table = document.tables[0]
+    cell = table.cell(0, 1)
+    held_cell_paragraph = cell.paragraphs[0]
+    first_text, run_text, cell_text = first.text, run.text, held_cell_paragraph.text
+    record("installed-python-rebuild-begin", source_sha256=source_hash)
+    report = document.rebuild_toc()
+    record("installed-python-rebuild-returned", report=list(report_tuple(report)))
+    assert report_tuple(report) == (len(expected_titles), len(expected_titles), (), 0)
+    for read in (lambda: first.text, lambda: run.text, lambda: table.xml,
+                 lambda: cell.text, lambda: held_cell_paragraph.text):
+        with pytest.raises(rdocx.StaleElementError):
+            read()
+    assert document.paragraphs[0].text == first_text
+    assert document.paragraphs[0].runs[0].text == run_text
+    assert document.tables[0].cell(0, 1).paragraphs[0].text == cell_text
+    assert tuple(p.text.split("\t")[0] for p in document.paragraphs
+                 if (p.style or "").upper().startswith("TOC")) == tuple(expected_titles)
+    document.save(str(destination))  # SAME output target/stage as no action.
+    saved = destination.read_bytes()
+    assert _fx289_members(saved) != _fx289_members(before)
+    graph = _fx289_toc_graph(saved, expected_titles)
+    _fx289_outside_owned_bytes(before, saved, graph)
+    (output / "first-rebuild.docx").write_bytes(saved)
+    record("saved-full-target-graph", graph=graph, output_sha256=hashlib.sha256(saved).hexdigest())
+    fresh = document.paragraphs[0]
+    fresh_run = fresh.runs[0]
+    repeat_before = document.to_bytes()
+    repeat = document.rebuild_toc()
+    repeat_after = document.to_bytes()
+    assert report_tuple(repeat) == (len(expected_titles), 0, (), 0)
+    assert _fx289_members(repeat_before) == _fx289_members(repeat_after) == _fx289_members(saved)
+    if repeat_before == repeat_after:
+        assert fresh.text == first_text and fresh_run.text == run_text
+        repeat_held = "live-unchanged-serialized-candidate"
+    else:
+        for read in (lambda: fresh.text, lambda: fresh_run.text):
+            with pytest.raises(rdocx.StaleElementError):
+                read()
+        repeat_held = "retired-changed-serialized-candidate"
+    (output / "repeat-rebuild.docx").write_bytes(repeat_after)
+    assert _fx289_toc_graph(repeat_after, expected_titles) == graph
+    reopened = rdocx.Document.open(str(destination))
+    assert tuple(p.text.split("\t")[0] for p in reopened.paragraphs
+                 if (p.style or "").upper().startswith("TOC")) == tuple(expected_titles)
+    reopened_held = reopened.paragraphs[0]
+    reopened_before = reopened.to_bytes()
+    reopened_report = reopened.rebuild_toc()
+    reopened_after = reopened.to_bytes()
+    assert report_tuple(reopened_report) == (len(expected_titles), 0, (), 0)
+    assert _fx289_members(reopened_after) == _fx289_members(saved)
+    if reopened_before == reopened_after:
+        assert reopened_held.text == first_text
+    else:
+        with pytest.raises(rdocx.StaleElementError):
+            _ = reopened_held.text
+    reopened.save(str(output / "reopened-repeat.docx"))
+    assert _fx289_members((output / "reopened-repeat.docx").read_bytes()) == _fx289_members(saved)
+    assert _fx289_toc_graph(reopened_after, expected_titles) == graph
+    assert source.read_bytes() == raw
+    record("complete", repeat_held=repeat_held, graph=graph)
+    result = {"source_sha256": source_hash, "expected_titles": list(expected_titles),
+              "report": {"entry_count": report.entry_count, "bookmark_count": report.bookmark_count,
+                         "diagnostics": list(report.diagnostics)}, "graph": graph,
+              "saved": str(output / "first-rebuild.docx"), "saved_sha256": hashlib.sha256(saved).hexdigest(),
+              "outside_owned_bytes_exact": True, "same_target_no_action_recorded": True,
+              "held_changed_retired": True, "repeat_held": repeat_held, "save_reopen_repeat": True}
+    (output / "RESULT.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result
+
+
 # F295 original word catalogue. Final growth selector, not LOCAL execution.
 # F295_WORD_CATALOGUE_BEGIN
 import io as _f295_word_builder_io

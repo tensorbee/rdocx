@@ -2125,8 +2125,22 @@ external fragment edges.
 Dynamic table-of-contents rebuild uses the same staged package rule. It scans
 the relationship-resolved main document by expanded WordprocessingML names,
 correlates the existing complex TOC begin, separator, and end markers, and
-records exact byte offsets for the owned cached-result range. Bookmark markers
-are inserted at schema-valid unowned boundaries by byte-position edits. Source
+records exact byte offsets for the owned cached-result range. A lone qualified
+heading-simple owner may first be converted on that unpublished candidate.
+Its fldSimple start must be the paragraph content start after the opening or
+admitted pPr, and its end must immediately precede the paragraph close. Only
+that complete field span and its proven ordinary cache are replaced. No
+whitespace, paragraph property, opaque neighbor or part-root declaration is
+removed to manufacture eligibility. Generated begin/instruction/separator/end
+runs declare their local Word binding, XML-escape the exact decoded instruction
+and carry valid dirty/false-lock semantics. The admitted paragraph and converted
+main part are validated, then the prepared package reopens before ordinary
+complex rebuilding. All errors before final publication leave the receiver
+unchanged. Negative shape admission precedes those additional fallible helpers
+and cannot suppress any error from the original complete scans.
+
+Bookmark markers are inserted at schema-valid unowned boundaries by
+byte-position edits. Source
 selection retains paragraph, run, and raw-child positions for bookmark scope.
 Each required built-in entry level resolves a paragraph style by the
 case-insensitive built-in name `toc N` and retains the producer's style id. A
@@ -2154,6 +2168,21 @@ source order. An edit by repeated ID changes its first definition, while
 removal deletes every definition with that ID. A newly introduced defect, or
 an additional occurrence of an existing defect, rejects the candidate. Strict
 whole-graph validation remains available to report producer defects.
+
+Styles-part publication preserves original bytes for a proved pure append,
+including TOC entry styles, public style addition and other appended styles.
+The predicate requires unchanged defaults, opaque children and every old style
+record in both the authored and generated models, one explicit canonical
+`w:styles` root with identical decoded namespace declarations in source and
+generated output, no byte order mark or non-UTF-8 declaration, and direct
+`w:style` spans whose counts match both parsed models. Root aliases, locally
+rescoped or alias-spelled direct styles, root text, a root child after the
+style run and nonappend edits keep the exact full-writer result. Insertion
+follows the last original style, else the last pre-style child, else the root
+opening. The result must not exceed the generated length, so the suffix move
+and the original prefix and tail copies happen in place in the generated
+buffer. Comments, processing instructions, whitespace, declarations and
+authored namespace spellings of the original part therefore survive.
 Old-result exclusion adds a total nested-run order within each accepted
 revision or content-control owner, so fields on opposite sides of a marker in
 one wrapper remain distinguishable. The outer coordinate is the typed
@@ -2179,7 +2208,16 @@ qualified owned source elements in schema order. Started style elements are
 removed as complete elements. Namespace aliases and default bindings identify
 Word owners by URI, while foreign and rebound lookalikes remain opaque. End
 runs and suffix siblings close their inherited namespaces when moved from a
-removed paragraph root. Duplicate or malformed owned properties refuse before
+removed paragraph root. Generated stops spliced into a retained tabs root
+declare the `w` prefix only when the full scope of that root, including its own
+declarations, does not already bind `w` to the WordprocessingML namespace. The
+outcome depends only on that binding, whatever prefix spells the tabs root, so
+when `w` is unbound, shadowed or bound to a foreign URI the stops keep the full
+declaration, including under an alias or default-namespace tabs root. The retained tabs tags and opaque children
+keep their source bytes, so repeat rebuilds are byte stable. Whole inserted
+tabs and property roots and moved roots keep their full first-insertion
+closure. On the next rebuild the stops of an inserted tabs root follow the same
+rule, and stops decorated by earlier builds converge once. Duplicate or malformed owned properties refuse before
 publication. Unsafe boundary overlays retain the existing safe generic layout,
 with a named atomic refusal for an unsupported single-paragraph boundary.
 Generated entry paragraphs replace only the recorded range. The instruction

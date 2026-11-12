@@ -1956,6 +1956,28 @@ explicit output and reports the counts through a schema-1 main-story record.
 Python exposes the same operation and returns diagnostics as an immutable tuple
 with a derived `diagnostic_count` property. WASM does not expose this operation.
 
+The same existing rebuild methods and CLI command support one finite
+heading-simple form, without new arguments, defaults or report fields. It is
+an unlocked qualified fldSimple exactly adjacent inside a direct main-body
+paragraph, with absent/empty or one valid spacing property and an ordinary
+qualified text cache. One explicit o range and optional argument-free h/z
+switches are required. Cache run properties are limited to admitted empty
+rFonts/sz leaves, including the modeled complex-script theme slot. Unknown,
+duplicate, opaque, wrapped, related/table/control, whitespace-separated or
+otherwise unproved simple shapes keep their old cache/diagnostics. Broader
+existing complex-field support is unchanged. Native staging owns conversion
+and final atomic publication. Python retains its Conservative preparation,
+commit/install and actual changed/no-change held-handle policy. CLI no-change
+publication is compared with an independent no-action open/save of the same
+input and target stage, not assumed raw ZIP identity.
+
+Native save, bytes, Flat OPC, Python and CLI publication share the qualified
+styles append rule with unchanged signatures, callbacks and held-handle policy.
+A proved pure style append keeps every existing styles byte and adds only the
+generated new styles. Other style changes keep the existing full writer.
+`CT_Styles::to_xml` stays the standalone full writer, and explicit fragment
+pruning publication is unchanged.
+
 `Document::insert_toc(index, max_level)` writes a refreshable table of contents at
 a direct body index: a title paragraph and one entry per `Heading1` to
 `HeadingN` paragraph, each linked to a new `_TocN` bookmark on its heading. It

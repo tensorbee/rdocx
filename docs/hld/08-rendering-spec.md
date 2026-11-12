@@ -2861,6 +2861,19 @@ The inserted field therefore uses the same rebuild and pagination path as a
 producer-authored dynamic TOC after headings change. The generated right tab
 uses the section text width, falling back to the Letter default when the width
 is absent, non-positive, or outside the supported twip range.
+Explicit rebuild can convert a positively admitted adjacent main-body
+heading-simple owner to an empty balanced complex envelope before this same
+pipeline. Its explicit heading range and optional h/z switches use the existing
+field evaluator. The conversion is not an ordinary save, field-update or layout
+normalization, and does not admit INDEX, TOA or other simple selectors. Heading
+discovery, accepted source/omission rules, bookmark allocation, entry styles,
+section geometry, deterministic bundled-font pagination and placed PAGEREF
+substitution remain the existing authorities. Conversion never predicts a
+bookmark, page or formatted label, changes nominal fonts or relaxes geometry.
+A missing entry style is appended to the original styles bytes when the shared
+append predicate holds. Its final read must equal the generated successor, so
+style resolution, fonts and layout receive the same model inputs.
+
 When field boundaries occupy TOC entries, rebuild places begin and separator
 in the first generated entry and end in the last, without adding blank entry
 paragraphs. One entry owns both boundaries. Zero entries retain balanced

@@ -8,7 +8,7 @@ The additional release exception is limited to the observed note-plus-body-text 
 
 The separate ordinary-frame release exception is limited to seven observed F273 A3 cases owned by pending S96.1 F-X288: header and footer margin/omitted/page controls with0.551202pt edge errors, and the explicit-text footer control with an off-page frame and144pt following-flow difference. The original0.5pt criterion and failed raw comparisons remain unchanged. Nominal source fonts and authored offsets remain authoritative. Issue424 remains open. This is the user's bounded release carry, not matching native qualification or a source-supported intentional parity disposition. It creates no general body-frame/drop-cap, schema or other native waiver. The row-split observation is separate. The finite ordinary-frame implementation must prove actual positive complete-group admission for all seven source shapes, authored exact-height response with unchanged nominal fonts, distinct header/footer declared-height response, actual-width own-story reservation and one rectangle through real reflow/paint/body clearance. Real-reader absent/false/unknown/true anchor-lock controls preserve the typed false/unknown collision and decline every present value. Mixed or unavailable line facts, unsupported attributes/content and nonexact/oversized/aligned/negative cases retain the old path. Same-owner spacing/frame edits compare immutable held results, warm/cold output and reparsed story models. Local source regressions and additive metadata controls remain separate from original native edge qualification. The original seven same-source0.5pt, public saved/reopen, schema, resource and deterministic integrated gates remain pending. All unaffected correctness, safety and release gates remain required.
 
-F-X289 is pending design and unclaimed in S96.1. It owns only the user-approved historical native kerning/right-edge qualification limit: fresh checks do not prove equivalence to all50older measurement instances. These are not50named files. Original tests, failed/absent measurements, the0.5pt metric and fresh reported-case checks remain intact. Recover/authenticate the original logical instance map or explicitly review a replacement finite qualification contract before closing that debt. No other current failure, source policy, public reproduction, A8 operation union or native/runtime/release gate is waived. Other approved carries and all existing statuses/caps remain separate.
+Historical native kerning/right-edge qualification distinguishes source-bound fresh checks from equivalence to the50older measurement instances. These are not50named files. The approved replacement contract below does not reconstruct their identity. Original tests, failed/absent measurements, unchanged0.5pt metric and fresh reported-case checks remain intact. No other current failure, source policy, public reproduction, A8 operation union or native/runtime/release gate is waived. Other approved carries and acceptance bounds remain separate.
 
 F-X290 is pending design and unclaimed in S96.1. It owns only the user-approved three measured legacy Word compatibility kerning/superscript cases and one measured line-number edge. The legacy cases are k1-threshold-1, k1-threshold-3 and k1-threshold-4 under the original mode12/default-compatibility profile, with maxima3.715936pt,3.715936pt and4.946208pt. The fourth case is label3bottom in native-line-style-enabled-explicit-defaults at0.511225pt against0.5pt. Preserve every failed outcome and the unchanged0.5pt metric. The single mode15direct-enabled control passes, but does not qualify all threshold/superscript variants. Historical50instance recovery remains separately owned by F-X289. No other current failure, source policy, native/runtime/release gate, provider status, completion count or review cap changes.
 
@@ -856,6 +856,62 @@ through an existing content-control payload, and saves and reopens the result.
 A mixed simple and unsupported complex TOC case asserts exact diagnostic text
 in physical source order, the derived native count, the immutable Python tuple,
 strict typing, and runtime stub agreement.
+
+Finite heading-simple controls pair absent, empty and single-spacing
+paragraph properties with zero/one/many entry outcomes. Exact adjacency is
+paired with an otherwise identical newline-prefix retained owner. Alias/local-shadow cases
+check qualified names and unchanged outside source. Duplicate expanded
+attributes/properties, invalid measurements, unknown declarations, locked or
+unsupported instructions and nonordinary caches must decline before added
+fragment/layout/reopen helpers. A modeled cstheme cache is a positive beside
+unknown/foreign font attributes. A later malformed complex field must retain
+its original mandatory-scan first error. A positively admitted simple owner
+with duplicate bookmarks must match the actual existing complex-path cause
+and preserve the receiver model, complete package and main source on refusal.
+No arbitrary error can stand for that late-phase discriminator.
+
+The four original merge/style TOC archives remain unchanged across Native,
+installed Python and CLI operation checks. Required ordered entry sets are
+2/2/3/2, with literal cell10 only in merge0/styled1, plus real bookmark targets,
+formatted page labels, save/reopen/repeat and outside-owner preservation.
+Source authentication, local counts and internal consumer agreement do not
+supply actual Word/SDK or physical-font/occurrence qualification. The selected45
+source contract, independent21 obligations, unchanged applicable0.5pt limits
+and permanent historical50 non-equivalence disclosure remain required. Old
+zero-entry and absent/failed observations retain their actual provenance.
+
+Retained tab-stop overlay controls rebuild the spacing-only shell after its
+first rebuild and a Word-style two-entry tabbed TOC, plain and with opaque
+tabs-root bytes. Rebuild, repeat and reopen-then-rebuild must be byte
+identical, and no generated stop may carry a redundant `w` declaration. Scope
+controls cover a foreign `w` on an alias tabs root, the converse rebinding on
+the tabs root alone, a document that never binds `w` and a default-namespace
+tabs root. Each keeps its tabs tags and declares `w` on a stop exactly when
+the retained scope lacks that binding. A one-entry shell keeps its inserted
+tabs root across repeat and reopen. The first rebuild of both spacing-only
+shells keeps its pinned pre-repair bytes. The exact original four compare
+their first-rebuild members with the pinned references through the installed
+public carrier before the repeat assertions.
+
+Qualified styles append controls open a real source with defaults, opaque and
+lookalike children, authored declarations, comments, a processing instruction,
+duplicate IDs and trailing trivia. A public style addition must publish the
+literal original bytes plus only the generated new style suffix, bind the
+final actual read as model and cache, keep a repeat flush free of styles work,
+agree after save and reopen, and remain prefix-preserving for a later append.
+Zero old styles, cache hit and forced cache miss join the positive side.
+Fallback controls compare exact full-writer output for defaults, reciprocal
+link, removal, reorder and existing-property edits, root alias, default
+namespace root, missing relationship binding, alias and locally rescoped
+direct styles, a late root child, root text, a byte order mark, a declared
+non-UTF-8 encoding and a result longer than the generated part. A failed
+writer and a malformed source replacement keep their old first error and
+unchanged part. Private counters record attempted, qualified, declined, failed
+and pending helper calls plus probe, reader, copy and equality work. The seven
+sample styles hash keys are conditional candidates only. Each changed key needs
+its own positive append witness and exact preserved-prefix relation, and an
+unqualified key must stay unchanged.
+
 Block-owner coverage keeps a direct body `sdtContent` opaque. It also places
 invalid control paragraphs before a valid TOC to prove the byte scanner and
 typed projection retain identical paragraph coordinates, and keeps invalidly

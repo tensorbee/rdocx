@@ -216,6 +216,8 @@ No unrelated, font, geometry or unexplained baseline delta is authorized.
 ## Implementation checklist
 
 - [x] Select the explicit user-approved45-source replacement, Q-S961-01.
+- [x] Implement and locally qualify the finite heading-simple TOC support, the append-only styles publication and the retained tab-stop namespace repair, including the installed public original four, recorded in `../reviews/F-X289-scoped-verification.md`.
+- [x] Adopt accurate feature-local metadata, pass affected cheap checks and validate the actual scoped final-acceptance handoff against source Head `e383f21b11b64e9a02a37564f76863bf7df67c3e`.
 - [ ] Freeze per-instance/consumer registry and actual eligibility rules.
 - [ ] Preserve old failures and unknowns in the durable evidence index.
 - [ ] Qualify actual applicable final producer without arbitrary extra cases.

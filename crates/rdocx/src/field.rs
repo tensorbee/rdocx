@@ -2752,6 +2752,9 @@ pub struct MailMergePreparedData {
 #[cfg(test)]
 thread_local! {
     static NAVIGATION_OWNER_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    // Admission makes an evaluator refusal of a converted simple owner
+    // unreachable from input, so the commit guard needs this refusal seam.
+    static FORCE_TOC_KEEP_STORED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 impl Document {
@@ -3386,6 +3389,12 @@ impl Document {
     /// markers placed on them are dropped with them. A comment anchored only
     /// there stays in the comments part without an anchor.
     pub fn rebuild_toc(&mut self) -> Result<TocRebuildReport> {
+        self.rebuild_toc_reporting_rebuilt()
+            .map(|(report, _)| report)
+    }
+
+    /// The report, and whether a dynamic field was actually rebuilt and committed.
+    fn rebuild_toc_reporting_rebuilt(&mut self) -> Result<(TocRebuildReport, bool)> {
         let mut candidate = self.clone_for_staging();
         candidate.prepare_staged_package(None)?;
         let document_xml = candidate
@@ -3396,13 +3405,30 @@ impl Document {
         let toc_spans = scan_dynamic_table_spans(&document_xml, DynamicOwnerPolicy::Toc)?;
         let mut diagnostics = collect_simple_toc_diagnostics(&document_xml)?;
         if toc_spans.is_empty() {
-            return Ok(TocRebuildReport {
-                diagnostics: diagnostics
-                    .into_iter()
-                    .map(|(_, diagnostic)| diagnostic)
-                    .collect(),
-                ..Default::default()
-            });
+            if let Some(edit) = simple_heading_toc_edit(&document_xml, &diagnostics)? {
+                let mut converted = document_xml;
+                converted.splice(edit.start..edit.end, edit.replacement);
+                CT_Document::from_xml(&converted)?;
+                candidate
+                    .package
+                    .set_part(&candidate.doc_part_name, converted);
+                let mut normalized = reopen_staged_document(candidate)?;
+                let (report, rebuilt) = normalized.rebuild_toc_reporting_rebuilt()?;
+                if rebuilt {
+                    self.commit_staged_mutation(normalized);
+                    return Ok((report, true));
+                }
+            }
+            return Ok((
+                TocRebuildReport {
+                    diagnostics: diagnostics
+                        .into_iter()
+                        .map(|(_, diagnostic)| diagnostic)
+                        .collect(),
+                    ..Default::default()
+                },
+                false,
+            ));
         }
 
         let (toc_fields, mut dynamic_diagnostics) =
@@ -3414,10 +3440,13 @@ impl Document {
             .map(|(_, diagnostic)| diagnostic)
             .collect::<Vec<_>>();
         if toc_fields.iter().all(Option::is_none) {
-            return Ok(TocRebuildReport {
-                diagnostics,
-                ..Default::default()
-            });
+            return Ok((
+                TocRebuildReport {
+                    diagnostics,
+                    ..Default::default()
+                },
+                false,
+            ));
         }
         // Layout and dynamic-instruction parsing prepare their own clones.
         // Source discovery below consumes this actual staged body instead.
@@ -3507,9 +3536,9 @@ impl Document {
                 .set_part(&candidate.doc_part_name, renamed_xml);
             let mut renamed = reopen_staged_document(candidate)?;
             restore_toc_bookmark_provenance(&mut renamed, &bookmark_by_paragraph);
-            let report = renamed.rebuild_toc()?;
+            let outcome = renamed.rebuild_toc_reporting_rebuilt()?;
             self.commit_staged_mutation(renamed);
-            return Ok(report);
+            return Ok(outcome);
         }
         let bookmark_count = bookmark_by_paragraph
             .values()
@@ -3661,11 +3690,14 @@ impl Document {
         completed.invalidate_layout();
         self.commit_staged_mutation(completed);
 
-        Ok(TocRebuildReport {
-            entry_count,
-            bookmark_count,
-            diagnostics,
-        })
+        Ok((
+            TocRebuildReport {
+                entry_count,
+                bookmark_count,
+                diagnostics,
+            },
+            true,
+        ))
     }
 
     fn update_fields_with_policy(
@@ -9281,6 +9313,372 @@ fn scan_dynamic_table_spans(
     Ok(spans)
 }
 
+/// The new support domain is a source grammar, not a lossy typed projection.
+/// The original full TOC and diagnostic scans must succeed before this runs.
+#[derive(Default)]
+struct SimpleHeadingTocCandidate {
+    valid: bool,
+    paragraph_start: usize,
+    bindings: BTreeMap<String, String>,
+    field_start: Option<usize>,
+    field_end: Option<usize>,
+    instruction: Option<String>,
+    dirty: Option<bool>,
+    locked: Option<bool>,
+}
+
+fn simple_heading_toc_edit(
+    xml: &[u8],
+    diagnostics: &[(usize, String)],
+) -> Result<Option<FieldSourceEdit>> {
+    let [(target, _)] = diagnostics else {
+        return Ok(None);
+    };
+    let mut reader = NsReader::from_reader(xml);
+    reader.config_mut().trim_text(false);
+    let mut buffer = Vec::new();
+    // Qualified ancestor identity, and the finite child-order bits of each node.
+    let mut nodes = Vec::<(bool, Vec<u8>, u8)>::new();
+    let mut body_bindings = BTreeMap::new();
+    let mut candidate: Option<SimpleHeadingTocCandidate> = None;
+    loop {
+        let before = reader.buffer_position() as usize;
+        let (namespace, event) = reader
+            .read_resolved_event_into(&mut buffer)
+            .map_err(|error| Error::Other(format!("invalid simple heading TOC XML: {error}")))?;
+        let word = namespace_is_word(&namespace);
+        let after = reader.buffer_position() as usize;
+        match event {
+            Event::Start(ref element) | Event::Empty(ref element) => {
+                let empty = matches!(event, Event::Empty(_));
+                let name = element.name();
+                let local = local_name(name.as_ref());
+                if word
+                    && ((nodes.is_empty() && local == b"document")
+                        || (nodes.len() == 1
+                            && nodes[0].0
+                            && nodes[0].1 == b"document"
+                            && local == b"body"))
+                {
+                    for attribute in element.attributes() {
+                        let attribute = attribute.map_err(|error| {
+                            Error::Other(format!("invalid simple heading TOC namespace: {error}"))
+                        })?;
+                        let key = attribute.key.as_ref();
+                        let prefix = if key == b"xmlns" {
+                            Some("")
+                        } else {
+                            key.strip_prefix(b"xmlns:")
+                                .and_then(|prefix| std::str::from_utf8(prefix).ok())
+                        };
+                        if let Some(prefix) = prefix {
+                            let value = attribute
+                                .decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    element.decoder(),
+                                )
+                                .map_err(|error| {
+                                    Error::Other(format!(
+                                        "invalid simple heading TOC namespace: {error}"
+                                    ))
+                                })?;
+                            body_bindings.insert(prefix.to_owned(), value.into_owned());
+                        }
+                    }
+                }
+                if word
+                    && local == b"p"
+                    && nodes.len() == 2
+                    && nodes[0].0
+                    && nodes[0].1 == b"document"
+                    && nodes[1].0
+                    && nodes[1].1 == b"body"
+                {
+                    candidate = Some(SimpleHeadingTocCandidate {
+                        valid: true,
+                        paragraph_start: before,
+                        bindings: body_bindings.clone(),
+                        ..Default::default()
+                    });
+                }
+                if let Some(candidate) = &mut candidate {
+                    if before == *target && word && local == b"fldSimple" {
+                        candidate.field_start = Some(before);
+                    }
+                    if nodes.len() > 2 {
+                        let parent = nodes.last_mut().unwrap();
+                        let bit = match (parent.1.as_slice(), local) {
+                            (b"p", b"pPr") if parent.2 == 0 => Some(1),
+                            (b"p", b"fldSimple") if parent.2 <= 1 => Some(2),
+                            (b"pPr", b"spacing") if parent.2 == 0 => Some(1),
+                            (b"fldSimple", b"r") => Some(1),
+                            (b"r", b"rPr") if parent.2 == 0 => Some(1),
+                            (b"r", b"t") if parent.2 <= 1 => Some(2),
+                            (b"rPr", b"rFonts") if parent.2 == 0 => Some(1),
+                            (b"rPr", b"sz") if parent.2 <= 1 => Some(2),
+                            _ => None,
+                        };
+                        if let Some(bit) = bit.filter(|_| word && parent.0) {
+                            parent.2 |= bit;
+                            if !simple_heading_toc_attributes(
+                                element,
+                                reader.resolver(),
+                                local,
+                                candidate,
+                            ) {
+                                candidate.valid = false;
+                            }
+                        } else {
+                            candidate.valid = false;
+                        }
+                    }
+                    if empty && local == b"r" {
+                        candidate.valid = false;
+                    }
+                    if empty && before == *target {
+                        candidate.field_end = Some(after);
+                    }
+                }
+                if !empty {
+                    nodes.push((word, local.to_vec(), 0));
+                } else if nodes.len() == 2 && word && local == b"p" {
+                    candidate = None;
+                }
+            }
+            Event::End(_) => {
+                let closed = nodes
+                    .pop()
+                    .ok_or_else(|| Error::Other("unmatched simple heading TOC close".into()))?;
+                if let Some(current) = &mut candidate {
+                    if closed.0 && closed.1 == b"r" && closed.2 & 2 == 0 {
+                        current.valid = false;
+                    }
+                    if closed.0
+                        && closed.1 == b"fldSimple"
+                        && nodes.len() == 3
+                        && current.field_start == Some(*target)
+                    {
+                        current.field_end = Some(after);
+                    }
+                    if nodes.len() == 2 && closed.0 && closed.1 == b"p" {
+                        let current = candidate.take().unwrap();
+                        if current.field_start == Some(*target) {
+                            if !current.valid || current.field_end != Some(before) {
+                                return Ok(None);
+                            }
+                            let Some(instruction) = current.instruction else {
+                                return Ok(None);
+                            };
+                            if !simple_heading_toc_instruction(&instruction)
+                                || current.locked == Some(true)
+                            {
+                                return Ok(None);
+                            }
+                            // Only positive source admission reaches the real paragraph reader.
+                            // It owns no outside bytes and supplies no other operation's Source.
+                            let paragraph = xml_fragment_with_namespaces(
+                                &xml[current.paragraph_start..after],
+                                &current.bindings,
+                                "simple heading TOC paragraph",
+                            )?;
+                            CT_P::from_xml_fragment(&paragraph)?;
+                            let mut begin = format!(
+                                "<w:r xmlns:w=\"{W_NS}\"><w:fldChar w:fldCharType=\"begin\""
+                            );
+                            if current.locked.is_some() {
+                                begin.push_str(" w:fldLock=\"0\"");
+                            }
+                            if let Some(dirty) = current.dirty {
+                                begin.push_str(if dirty {
+                                    " w:dirty=\"1\""
+                                } else {
+                                    " w:dirty=\"0\""
+                                });
+                            }
+                            begin.push_str("/></w:r>");
+                            let replacement = format!("{begin}<w:r xmlns:w=\"{W_NS}\"><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r xmlns:w=\"{W_NS}\"><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r xmlns:w=\"{W_NS}\"><w:fldChar w:fldCharType=\"end\"/></w:r>", xml_escape_text(&instruction)).into_bytes();
+                            return Ok(Some(FieldSourceEdit {
+                                start: *target,
+                                end: before,
+                                replacement,
+                            }));
+                        }
+                    }
+                }
+            }
+            Event::Text(_) | Event::CData(_) | Event::GeneralRef(_) => {
+                if let Some(candidate) = &mut candidate
+                    && !nodes
+                        .last()
+                        .is_some_and(|(word, local, _)| *word && local == b"t")
+                {
+                    // Even whitespace between the property root and owner is outside
+                    // the admitted span and cannot be deleted to force adjacency.
+                    candidate.valid = false;
+                }
+            }
+            Event::Eof => break,
+            _ => {
+                if let Some(candidate) = &mut candidate {
+                    candidate.valid = false;
+                }
+            }
+        }
+        buffer.clear();
+    }
+    Ok(None)
+}
+
+fn simple_heading_toc_attributes(
+    element: &BytesStart<'_>,
+    resolver: &NamespaceResolver,
+    local: &[u8],
+    candidate: &mut SimpleHeadingTocCandidate,
+) -> bool {
+    let mut seen = HashSet::new();
+    let mut declarations = HashSet::new();
+    let mut attributes = element.attributes();
+    attributes.with_checks(false);
+    for attribute in attributes {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        let Ok(value) =
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+        else {
+            return false;
+        };
+        let key = attribute.key.as_ref();
+        if key == b"xmlns" || key.starts_with(b"xmlns:") {
+            let valid = if key == b"xmlns:xml" {
+                value == "http://www.w3.org/XML/1998/namespace"
+            } else {
+                key != b"xmlns:xmlns" && value == W_NS
+            };
+            if !declarations.insert(key.to_vec()) || !valid {
+                return false;
+            }
+            continue;
+        }
+        let (namespace, name) = resolver.resolve_attribute(attribute.key);
+        let ResolveResult::Bound(Namespace(uri)) = namespace else {
+            return false;
+        };
+        if !seen.insert((uri.to_vec(), name.as_ref().to_vec())) {
+            return false;
+        }
+        let valid = if local == b"t" {
+            uri == b"http://www.w3.org/XML/1998/namespace"
+                && name.as_ref() == b"space"
+                && matches!(value.as_ref(), "preserve" | "default")
+        } else if uri == W_NS.as_bytes() {
+            match (local, name.as_ref()) {
+                (b"fldSimple", b"instr") => {
+                    candidate.instruction = Some(value.into_owned());
+                    true
+                }
+                (b"fldSimple", b"dirty" | b"fldLock") => {
+                    let parsed = match value.as_ref() {
+                        "true" | "1" | "on" => true,
+                        "false" | "0" | "off" => false,
+                        _ => return false,
+                    };
+                    if name.as_ref() == b"dirty" {
+                        candidate.dirty = Some(parsed);
+                    } else {
+                        candidate.locked = Some(parsed);
+                    }
+                    true
+                }
+                (b"spacing", b"before" | b"after" | b"line") => {
+                    simple_heading_toc_measurement(&value, true)
+                }
+                (b"spacing", b"lineRule") => matches!(value.as_ref(), "auto" | "exact" | "atLeast"),
+                (b"rFonts", b"ascii" | b"hAnsi" | b"eastAsia" | b"cs") => true,
+                (b"rFonts", b"asciiTheme" | b"hAnsiTheme" | b"eastAsiaTheme" | b"cstheme") => {
+                    matches!(
+                        value.as_ref(),
+                        "majorAscii"
+                            | "majorHAnsi"
+                            | "majorEastAsia"
+                            | "majorBidi"
+                            | "minorAscii"
+                            | "minorHAnsi"
+                            | "minorEastAsia"
+                            | "minorBidi"
+                    )
+                }
+                (b"rFonts", b"hint") => matches!(value.as_ref(), "default" | "eastAsia" | "cs"),
+                (b"sz", b"val") => simple_heading_toc_measurement(&value, false),
+                _ => false,
+            }
+        } else {
+            false
+        };
+        if !valid {
+            return false;
+        }
+    }
+    true
+}
+
+// Same decimal grammar and exact pre-rounding range as the existing signed
+// paragraph / unsigned run measurement readers. This is a negative-admission
+// predicate, so an invalid property never reaches a fallible conversion helper.
+fn simple_heading_toc_measurement(value: &str, signed: bool) -> bool {
+    let (negative, unsigned) = match value.as_bytes().first() {
+        Some(b'-') => (true, &value[1..]),
+        Some(b'+') => (false, &value[1..]),
+        _ => (false, value),
+    };
+    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, "0"));
+    if whole.is_empty()
+        || fraction.is_empty()
+        || !whole.bytes().all(|byte| byte.is_ascii_digit())
+        || !fraction.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return false;
+    }
+    let whole = whole.trim_start_matches('0');
+    if whole.len() > 18 {
+        return false;
+    }
+    let magnitude = whole
+        .bytes()
+        .fold(0u64, |sum, digit| sum * 10 + u64::from(digit - b'0'))
+        + u64::from(fraction.bytes().any(|digit| digit != b'0'));
+    let limit = match (signed, negative) {
+        (true, true) => i32::MAX as u64 + 1,
+        (true, false) => i32::MAX as u64,
+        (false, true) => 0,
+        (false, false) => u32::MAX as u64,
+    };
+    magnitude <= limit
+}
+
+fn simple_heading_toc_instruction(raw: &str) -> bool {
+    let instruction = Field::new(raw, "").instruction;
+    if instruction.name != "TOC"
+        || !instruction.arguments.is_empty()
+        || !instruction.quotes_are_balanced()
+    {
+        return false;
+    }
+    let mut seen = HashSet::new();
+    for switch in &instruction.switches {
+        if !seen.insert(switch.name.as_str()) {
+            return false;
+        }
+        match (switch.name.as_str(), &switch.argument) {
+            ("o", Some(FieldArgument::Text(range)))
+                if parse_level_range(range, "TOC heading").is_ok() => {}
+            ("h" | "z", None) => {}
+            _ => return false,
+        }
+    }
+    seen.contains("o")
+}
+
 fn collect_simple_toc_diagnostics(xml: &[u8]) -> Result<Vec<(usize, String)>> {
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
@@ -10142,7 +10540,15 @@ fn parse_dynamic_toc_fields(
         let field = parse_dynamic_toc_field(xml, span)?;
         let mut evaluator = Evaluator::new(document, &context);
         evaluator.ensure_numbering_layout_for_field(&field)?;
-        match evaluator.evaluate_field(&field, "main", &paragraphs, span.begin_paragraph, None) {
+        let outcome =
+            evaluator.evaluate_field(&field, "main", &paragraphs, span.begin_paragraph, None);
+        #[cfg(test)]
+        let outcome = if FORCE_TOC_KEEP_STORED.get() {
+            keep("forced test refusal")
+        } else {
+            outcome
+        };
+        match outcome {
             FieldOutcome::TableOfContents(toc) => output.push(Some(toc)),
             FieldOutcome::KeepStored { diagnostic } => {
                 diagnostics.push((span.field_start, diagnostic));
@@ -12827,8 +13233,16 @@ fn toc_overlay_tab_particles(
         .as_ref()
         .ok_or_else(|| Error::Other("generated TOC tabs have no owned root".to_owned()))?;
     let _ = (start, new_start);
+    // The generated stops are spliced inside the retained tabs root, whose
+    // full scope is `old.namespaces`. Declare `w` on each stop only when that
+    // scope does not already bind the prefix `w` to WordprocessingML.
+    let declared = if old.namespaces.get("w").is_some_and(|uri| uri == W_NS) {
+        BTreeMap::new()
+    } else {
+        canonical
+    };
     let replacement =
-        toc_close_fragment_namespaces(&generated[*new_opening..*new_closing], &canonical)?;
+        toc_close_fragment_namespaces(&generated[*new_opening..*new_closing], &declared)?;
     let empty = *opening == *end && *closing == *start;
     let mut output = Vec::new();
     if empty {
@@ -23348,6 +23762,860 @@ fn decode_merge_table(xml: &[u8]) -> Result<MailMergePackageSource> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates() {
+        let paragraph = issue289_simple(
+            r#"<w:pPr><w:spacing w:before="-0.5" w:line="240.0"/></w:pPr>"#,
+            "",
+            r#" TOC \o "1-3" \h \z "#,
+            r#"<w:r><w:rPr><w:rFonts w:ascii="A"/><w:sz w:val="22.0"/></w:rPr><w:t xml:space="preserve"> cache </w:t></w:r>"#,
+        );
+        let xml = format!(r#"<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}"><w:body>{paragraph}<w:p><w:r><w:t>OUTSIDE</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#).into_bytes();
+        let diagnostics = collect_simple_toc_diagnostics(&xml).unwrap();
+        let edit = simple_heading_toc_edit(&xml, &diagnostics)
+            .unwrap()
+            .expect("positive grammar");
+        let raw = &xml[edit.start..edit.end];
+        assert!(raw.starts_with(b"<w:fldSimple"));
+        assert!(raw.ends_with(b"</w:fldSimple>"));
+        let mut changed = xml.clone();
+        changed.splice(edit.start..edit.end, edit.replacement.clone());
+        assert_eq!(&changed[..edit.start], &xml[..edit.start]);
+        assert_eq!(
+            &changed[edit.start + edit.replacement.len()..],
+            &xml[edit.end..]
+        );
+        assert!(
+            String::from_utf8_lossy(&edit.replacement)
+                .contains(&xml_escape_text(r#" TOC \o "1-3" \h \z "#))
+        );
+        assert_eq!(
+            scan_dynamic_table_spans(&changed, DynamicOwnerPolicy::Toc)
+                .unwrap()
+                .len(),
+            1
+        );
+        let themed_paragraph = paragraph.replace(
+            r#"<w:rFonts w:ascii="A"/>"#,
+            r#"<w:rFonts w:cstheme="minorBidi"/>"#,
+        );
+        let mut themed = issue289_document(&themed_paragraph);
+        let report = themed.rebuild_toc().unwrap();
+        assert_eq!(
+            (
+                report.entry_count,
+                report.bookmark_count,
+                report.diagnostic_count()
+            ),
+            (0, 0, 0)
+        );
+        let themed_xml = themed.package.get_part(&themed.doc_part_name).unwrap();
+        assert!(
+            collect_simple_toc_diagnostics(themed_xml)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            scan_dynamic_table_spans(themed_xml, DynamicOwnerPolicy::Toc)
+                .unwrap()
+                .len(),
+            1
+        );
+        for fonts in [
+            r#"<w:rFonts w:unknown="minorBidi"/>"#,
+            r#"<w:rFonts xmlns:p="urn:producer" p:cstheme="minorBidi"/>"#,
+        ] {
+            let unsupported = paragraph.replace(r#"<w:rFonts w:ascii="A"/>"#, fonts);
+            let mut retained = issue289_document(&unsupported);
+            let before = retained
+                .package
+                .get_part(&retained.doc_part_name)
+                .unwrap()
+                .to_vec();
+            let report = retained.rebuild_toc().unwrap();
+            assert_eq!(
+                (
+                    report.entry_count,
+                    report.bookmark_count,
+                    report.diagnostic_count()
+                ),
+                (0, 0, 1),
+                "{fonts}"
+            );
+            assert_eq!(
+                retained.package.get_part(&retained.doc_part_name).unwrap(),
+                before,
+                "{fonts}"
+            );
+        }
+        for replacement in [
+            r#"<w:spacing w:before="0" q:before="1"/>"#,
+            r#"<w:spacing w:before="2147483647.1"/>"#,
+            r#"<w:spacing w:before="not-a-number"/>"#,
+            r#"<w:spacing xmlns:p="urn:unknown" w:before="0"/>"#,
+        ] {
+            let text = String::from_utf8(xml.clone()).unwrap().replace(
+                r#"<w:spacing w:before="-0.5" w:line="240.0"/>"#,
+                replacement,
+            );
+            // These are lexical admission units, not a claim that every
+            // duplicated or malformed scalar survives ordinary document opening.
+            let offset = text.find("<w:fldSimple").unwrap();
+            assert!(
+                simple_heading_toc_edit(text.as_bytes(), &[(offset, String::new())])
+                    .unwrap()
+                    .is_none(),
+                "{replacement}"
+            );
+        }
+        for (value, signed, expected) in [
+            ("-2147483648", true, true),
+            ("2147483647", true, true),
+            ("-2147483648.1", true, false),
+            ("4294967295", false, true),
+            ("4294967295.1", false, false),
+            ("-0", false, true),
+            ("-0.1", false, false),
+            ("1e2", true, false),
+        ] {
+            assert_eq!(
+                simple_heading_toc_measurement(value, signed),
+                expected,
+                "{value}"
+            );
+        }
+    }
+
+    fn issue289_document(body: &str) -> Document {
+        let mut seed = Document::new();
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body>{body}<w:sectPr/></w:body></w:document>"#
+        );
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        Document::from_bytes(bytes.get_ref()).unwrap()
+    }
+
+    fn issue289_simple(properties: &str, gap: &str, instruction: &str, cache: &str) -> String {
+        format!(
+            r#"<w:p>{properties}{gap}<w:fldSimple w:instr="{}">{cache}</w:fldSimple></w:p>"#,
+            xml_escape_attribute(instruction)
+        )
+    }
+
+    fn issue289_package_bytes(document: &Document) -> Vec<u8> {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        document.package.write_to(&mut bytes).unwrap();
+        bytes.into_inner()
+    }
+
+    fn issue289_titles(xml: &[u8]) -> Vec<String> {
+        CT_Document::from_xml(xml)
+            .unwrap()
+            .body
+            .content
+            .iter()
+            .filter_map(|content| {
+                let BodyContent::Paragraph(paragraph) = content else {
+                    return None;
+                };
+                paragraph
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.style_id.as_deref())
+                    .filter(|style| style.starts_with("TOC"))
+                    .map(|_| paragraph.text().split('\t').next().unwrap().to_owned())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn issue289_adjacent_simple_heading_toc_rebuilds_zero_one_many_and_reopens() {
+        let shells = [
+            "",
+            "<w:pPr/>",
+            r#"<w:pPr><w:spacing w:before="0" w:after="12" w:line="240" w:lineRule="exact"/></w:pPr>"#,
+        ];
+        for (properties, count) in shells.into_iter().zip([0, 1, 3]) {
+            let mut body = issue289_simple(
+                properties,
+                "",
+                r#" TOC \o "1-3" \h \z "#,
+                "<w:r><w:t>STORED</w:t></w:r>",
+            );
+            let expected = (0..count)
+                .map(|index| format!("Heading {index}"))
+                .collect::<Vec<_>>();
+            for title in &expected {
+                body.push_str(&format!(r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>{title}</w:t></w:r></w:p>"#));
+            }
+            body.push_str(r#"<w:p><w:r><w:t>NEIGHBOR</w:t><p:opaque xmlns:p="urn:producer" p:flag="keep"/></w:r></w:p>"#);
+            let mut document = issue289_document(&body);
+            assert_eq!(
+                collect_simple_toc_diagnostics(
+                    document.package.get_part(&document.doc_part_name).unwrap()
+                )
+                .unwrap()
+                .len(),
+                1
+            );
+            let report = document.rebuild_toc().unwrap();
+            assert_eq!((report.entry_count, report.bookmark_count), (count, count));
+            assert!(report.diagnostics.is_empty(), "{:?}", report.diagnostics);
+            let xml = document.package.get_part(&document.doc_part_name).unwrap();
+            assert_eq!(issue289_titles(xml), expected);
+            assert!(!String::from_utf8_lossy(xml).contains("STORED"));
+            assert!(
+                String::from_utf8_lossy(xml)
+                    .contains(r#"<p:opaque xmlns:p="urn:producer" p:flag="keep"/>"#)
+            );
+            assert_eq!(
+                scan_dynamic_table_spans(xml, DynamicOwnerPolicy::Toc)
+                    .unwrap()
+                    .len(),
+                1
+            );
+            let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+            let repeat = reopened.rebuild_toc().unwrap();
+            assert_eq!(repeat.entry_count, count);
+            assert!(repeat.diagnostics.is_empty());
+            assert_eq!(
+                issue289_titles(reopened.package.get_part(&reopened.doc_part_name).unwrap()),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn issue289_simple_toc_negative_shells_retain_source_and_diagnostics() {
+        let instruction = r#"TOC \o "1-3" \h \z"#;
+        let cache = "<w:r><w:t>STORED</w:t></w:r>";
+        for properties in [
+            r#"<w:pPr><w:pStyle w:val="Normal"/></w:pPr>"#,
+            r#"<w:pPr><w:pStyle w:val="Normal"/><w:pStyle w:val="Normal"/></w:pPr>"#,
+            "<w:pPr><w:spacing/><w:spacing/></w:pPr>",
+            "<w:pPr/><w:pPr/>",
+            "<w:pPr><w:keepNext/></w:pPr>",
+            r#"<w:pPr><w:spacing w:lineRule="unknown"/></w:pPr>"#,
+            r#"<w:pPr><w:spacing xmlns:p="urn:producer" p:before="0"/></w:pPr>"#,
+        ] {
+            let mut document =
+                issue289_document(&issue289_simple(properties, "", instruction, cache));
+            let before = document
+                .package
+                .get_part(&document.doc_part_name)
+                .unwrap()
+                .to_vec();
+            let report = document.rebuild_toc().unwrap();
+            assert_eq!(
+                (
+                    report.entry_count,
+                    report.bookmark_count,
+                    report.diagnostic_count()
+                ),
+                (0, 0, 1),
+                "{properties}"
+            );
+            assert_eq!(
+                document.package.get_part(&document.doc_part_name).unwrap(),
+                before
+            );
+        }
+        let mut document =
+            issue289_document(&issue289_simple("<w:pPr/>", "\n  ", instruction, cache));
+        let before = document
+            .package
+            .get_part(&document.doc_part_name)
+            .unwrap()
+            .to_vec();
+        assert_eq!(document.rebuild_toc().unwrap().diagnostic_count(), 1);
+        assert_eq!(
+            document.package.get_part(&document.doc_part_name).unwrap(),
+            before
+        );
+    }
+
+    #[test]
+    fn issue289_simple_toc_instruction_lock_cache_and_owner_boundaries_retain() {
+        let ordinary = issue289_simple("", "", r#"TOC \o "1-3""#, "<w:r><w:t>STORED</w:t></w:r>");
+        let mut cases = vec![
+            issue289_simple("", "", "TOC", "<w:r><w:t>STORED</w:t></w:r>"),
+            issue289_simple("", "", r#"TOC \o "1-3" \o "1-2""#, ""),
+            issue289_simple("", "", r#"TOC \o "1-3" \u"#, ""),
+            issue289_simple("", "", r#"TOC \o "1-3""#, "<w:r><w:tab/></w:r>"),
+            issue289_simple(
+                "",
+                "",
+                r#"TOC \o "1-3""#,
+                "<!--opaque--><w:r><w:t>STORED</w:t></w:r>",
+            ),
+            ordinary.replace(" w:instr=", " w:fldLock=\"true\" w:instr="),
+            ordinary.replace(
+                " w:instr=",
+                " xmlns:p=\"urn:producer\" p:flag=\"keep\" w:instr=",
+            ),
+            format!("<w:tbl><w:tr><w:tc>{ordinary}</w:tc></w:tr></w:tbl>"),
+            format!("{ordinary}{ordinary}"),
+        ];
+        cases.push(format!(r#"<w:sdt><w:sdtPr><w:id w:val="9"/></w:sdtPr><w:sdtContent>{ordinary}</w:sdtContent></w:sdt>"#));
+        for body in cases {
+            let mut document = issue289_document(&body);
+            let before = document
+                .package
+                .get_part(&document.doc_part_name)
+                .unwrap()
+                .to_vec();
+            let report = document.rebuild_toc().unwrap();
+            assert_eq!(
+                (report.entry_count, report.bookmark_count),
+                (0, 0),
+                "{body}"
+            );
+            assert_eq!(
+                document.package.get_part(&document.doc_part_name).unwrap(),
+                before,
+                "{body}"
+            );
+        }
+    }
+
+    #[test]
+    fn issue289_simple_toc_resolves_aliases_and_local_foreign_w_shadow() {
+        let paragraph = format!(
+            r#"<q:p xmlns:q="{W_NS}" xmlns:w="urn:producer" w:flag="keep"><q:pPr><q:spacing q:after="0"/></q:pPr><q:fldSimple q:instr='TOC \o "1-3" \h \z' q:dirty="true" q:fldLock="false"><q:r><q:rPr><q:rFonts q:ascii="Any face" q:hAnsi="Other face"/><q:sz q:val="22"/></q:rPr><q:t xml:space="preserve"> old &amp; cache </q:t></q:r></q:fldSimple></q:p><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Actual title</w:t></w:r></w:p>"#
+        );
+        let mut document = issue289_document(&paragraph);
+        let report = document.rebuild_toc().unwrap();
+        assert_eq!(
+            (
+                report.entry_count,
+                report.bookmark_count,
+                report.diagnostic_count()
+            ),
+            (1, 1, 0)
+        );
+        let xml = document.package.get_part(&document.doc_part_name).unwrap();
+        let text = String::from_utf8_lossy(xml);
+        assert!(
+            text.contains(r#"xmlns:w="urn:producer" w:flag="keep""#),
+            "{text}"
+        );
+        assert_eq!(issue289_titles(xml), ["Actual title"]);
+        assert_eq!(
+            scan_dynamic_table_spans(xml, DynamicOwnerPolicy::Toc)
+                .unwrap()
+                .len(),
+            1
+        );
+        let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(reopened.rebuild_toc().unwrap().entry_count, 1);
+    }
+
+    #[test]
+    fn issue289_simple_toc_does_not_mask_mandatory_late_scan_error() {
+        let retained = issue289_simple("", "\n", r#"TOC \o "1-3""#, "");
+        let broken = "<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>TOC</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r></w:p>";
+        let mut control = issue289_document(broken);
+        let expected = control.rebuild_toc().unwrap_err().to_string();
+        assert!(expected.contains("missing its end marker"), "{expected}");
+        let mut document = issue289_document(&format!("{retained}{broken}"));
+        let before = document
+            .package
+            .get_part(&document.doc_part_name)
+            .unwrap()
+            .to_vec();
+        assert_eq!(document.rebuild_toc().unwrap_err().to_string(), expected);
+        assert_eq!(
+            document.package.get_part(&document.doc_part_name).unwrap(),
+            before
+        );
+    }
+
+    #[test]
+    fn issue289_simple_toc_positive_late_bookmark_failure_is_atomic() {
+        let simple = issue289_simple("", "", r#"TOC \o "1-3""#, "<w:r><w:t>STORED</w:t></w:r>");
+        let bad_heading = r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:bookmarkStart w:id="7" w:name="duplicate"/><w:bookmarkStart w:id="8" w:name="duplicate"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="8"/><w:bookmarkEnd w:id="7"/></w:p>"#;
+        // The existing complex route establishes the exact late phase/cause.
+        // A conversion, namespace or prepared-reopen error cannot satisfy this.
+        let complex = r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o "1-3"</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
+        let expected = "table of contents source has ambiguous duplicate bookmarks";
+        let mut control = issue289_document(&format!("{complex}{bad_heading}"));
+        let control_error = control.rebuild_toc().unwrap_err();
+        assert!(
+            matches!(&control_error, Error::Other(cause) if cause == expected),
+            "{control_error}"
+        );
+        let mut document = issue289_document(&format!("{simple}{bad_heading}"));
+        let before = document
+            .package
+            .get_part(&document.doc_part_name)
+            .unwrap()
+            .to_vec();
+        let model_before = format!("{:?}", document.document);
+        let package_before = issue289_package_bytes(&document);
+        let error = document.rebuild_toc().unwrap_err();
+        assert!(
+            matches!(&error, Error::Other(cause) if cause == expected),
+            "{error}"
+        );
+        assert_eq!(
+            document.package.get_part(&document.doc_part_name).unwrap(),
+            before
+        );
+        assert_eq!(format!("{:?}", document.document), model_before);
+        assert_eq!(issue289_package_bytes(&document), package_before);
+        assert_eq!(collect_simple_toc_diagnostics(&before).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn issue289_simple_toc_conversion_commits_only_an_actually_rebuilt_owner() {
+        let simple = issue289_simple(
+            "",
+            "",
+            r#"TOC \o "1-3" \h \z"#,
+            "<w:r><w:t>STORED</w:t></w:r>",
+        );
+        let heading = r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Heading</w:t></w:r></w:p>"#;
+        let mut document = issue289_document(&format!("{simple}{heading}"));
+        let before = document
+            .package
+            .get_part(&document.doc_part_name)
+            .unwrap()
+            .to_vec();
+        let model_before = format!("{:?}", document.document);
+        let package_before = issue289_package_bytes(&document);
+        let retained = collect_simple_toc_diagnostics(&before)
+            .unwrap()
+            .into_iter()
+            .map(|(_, diagnostic)| diagnostic)
+            .collect::<Vec<_>>();
+        assert_eq!(retained.len(), 1);
+        // The converted owner is admitted, then the inner complex rebuild declines it.
+        FORCE_TOC_KEEP_STORED.set(true);
+        let report = document.rebuild_toc();
+        FORCE_TOC_KEEP_STORED.set(false);
+        let after = document.package.get_part(&document.doc_part_name).unwrap();
+        assert!(String::from_utf8_lossy(after).contains("STORED"));
+        assert_eq!(after, before);
+        assert_eq!(format!("{:?}", document.document), model_before);
+        assert_eq!(issue289_package_bytes(&document), package_before);
+        assert_eq!(
+            report.unwrap(),
+            TocRebuildReport {
+                diagnostics: retained,
+                ..Default::default()
+            }
+        );
+        // Control: the same receiver converts and rebuilds once nothing refuses.
+        let report = document.rebuild_toc().unwrap();
+        assert_eq!((report.entry_count, report.diagnostic_count()), (1, 0));
+        let xml = document.package.get_part(&document.doc_part_name).unwrap();
+        assert!(!String::from_utf8_lossy(xml).contains("STORED"));
+        assert_eq!(issue289_titles(xml), ["Heading"]);
+    }
+
+    /// A complete document part around `body`, with the root bindings given.
+    fn issue289_scoped_document(prefix: &str, declarations: &str, body: &str) -> Document {
+        let mut seed = Document::new();
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let xml = format!(
+            r#"<{prefix}:document {declarations}><{prefix}:body>{body}<{prefix}:sectPr/></{prefix}:body></{prefix}:document>"#
+        );
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        Document::from_bytes(bytes.get_ref()).unwrap()
+    }
+
+    fn issue289_rebuilt_xml(document: &mut Document, entries: usize) -> Vec<u8> {
+        assert_eq!(document.rebuild_toc().unwrap().entry_count, entries);
+        document
+            .package
+            .get_part(&document.doc_part_name)
+            .unwrap()
+            .to_vec()
+    }
+
+    fn issue289_reopened(document: &mut Document) -> Document {
+        Document::from_bytes(&document.to_bytes().unwrap()).unwrap()
+    }
+
+    /// Two Heading1 sources that already carry the anchors a tabbed TOC names.
+    fn issue289_anchored_headings(prefix: &str) -> String {
+        [("1", "First section"), ("2", "Second section")]
+            .iter()
+            .map(|(id, title)| {
+                format!(
+                    r#"<{prefix}:p><{prefix}:pPr><{prefix}:pStyle {prefix}:val="Heading1"/></{prefix}:pPr><{prefix}:bookmarkStart {prefix}:id="{id}" {prefix}:name="_Toc{id}"/><{prefix}:r><{prefix}:t>{title}</{prefix}:t></{prefix}:r><{prefix}:bookmarkEnd {prefix}:id="{id}"/></{prefix}:p>"#
+                )
+            })
+            .collect()
+    }
+
+    /// A Word-style two-root complex TOC whose entry roots already hold
+    /// `TOC1` and the given retained tabs particle, then its two sources.
+    fn issue289_tabbed_toc(prefix: &str, properties: &str, tabs: &str) -> String {
+        let p = prefix;
+        let entry = |title: &str, id: &str| {
+            format!(
+                r#"<{p}:hyperlink {p}:anchor="_Toc{id}"><{p}:r><{p}:t>{title}</{p}:t></{p}:r></{p}:hyperlink><{p}:r><{p}:tab/></{p}:r><{p}:r><{p}:t>1</{p}:t></{p}:r>"#
+            )
+        };
+        let opening = format!(r#"<{properties}><{p}:pStyle {p}:val="TOC1"/>{tabs}</{p}:pPr>"#);
+        format!(
+            r#"<{p}:p>{opening}<{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve">TOC \o "1-3" \h \z</{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r>{}</{p}:p><{p}:p>{opening}{}<{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
+            entry("First section", "1"),
+            entry("Second section", "2"),
+            issue289_anchored_headings(p)
+        )
+    }
+
+    /// A complex TOC with a spacing-only paragraph and an empty result, the
+    /// exact shape a converted simple field leaves for its complex rebuild.
+    fn issue289_spacing_shell(titles: &[&str]) -> String {
+        let mut body = r#"<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve">TOC \o "1-3" \h \z</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#.to_owned();
+        for title in titles {
+            body.push_str(&format!(
+                r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>{title}</w:t></w:r></w:p>"#
+            ));
+        }
+        body
+    }
+
+    /// Every generated `w:tab` stop opening tag, in document order. Run tabs
+    /// are `<w:tab/>` and carry no attribute.
+    fn issue289_generated_stops(xml: &[u8]) -> Vec<String> {
+        byte_match_offsets(xml, b"<w:tab ")
+            .into_iter()
+            .map(|at| {
+                let end = at + xml[at..].iter().position(|byte| *byte == b'>').unwrap();
+                String::from_utf8_lossy(&xml[at..=end]).into_owned()
+            })
+            .collect()
+    }
+
+    /// Number of `w:tab` elements that do not resolve to WordprocessingML.
+    fn issue289_unresolved_word_tabs(xml: &[u8]) -> usize {
+        let mut reader = NsReader::from_reader(xml);
+        let mut buffer = Vec::new();
+        let mut unresolved = 0;
+        loop {
+            let (namespace, event) = reader.read_resolved_event_into(&mut buffer).unwrap();
+            match event {
+                Event::Start(ref element) | Event::Empty(ref element)
+                    if element.name().as_ref() == b"w:tab" && !namespace_is_word(&namespace) =>
+                {
+                    unresolved += 1;
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        unresolved
+    }
+
+    fn issue289_sha256(bytes: &[u8]) -> String {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    /// A15. A retained `w:tabs` root under a scope that already binds `w`
+    /// keeps its tags and opaque bytes, and its generated stops gain no
+    /// redundant declaration, so repeat and reopened rebuilds are identical.
+    #[test]
+    fn issue289_retained_tab_overlay_is_byte_stable_without_redundant_stop_scope() {
+        let mut verdicts = Vec::new();
+        // The spacing-only shell after its first rebuild. That rebuild inserts
+        // whole tabs roots, so every later rebuild overlays retained tabs.
+        let shell = std::panic::catch_unwind(|| {
+            let mut document = issue289_document(&issue289_spacing_shell(&[
+                "First section",
+                "Second section",
+            ]));
+            let first = issue289_rebuilt_xml(&mut document, 2);
+            let mut document = issue289_reopened(&mut document);
+            let rebuild_1 = issue289_rebuilt_xml(&mut document, 2);
+            let rebuild_2 = issue289_rebuilt_xml(&mut document, 2);
+            let mut reopened = issue289_reopened(&mut document);
+            let rebuild_3 = issue289_rebuilt_xml(&mut reopened, 2);
+            println!(
+                "A15 shell lengths first={} rebuild_1={} rebuild_2={} reopened={}",
+                first.len(),
+                rebuild_1.len(),
+                rebuild_2.len(),
+                rebuild_3.len()
+            );
+            let inserted = format!(r#"<w:tabs xmlns:w="{W_NS}">"#);
+            // The first rebuild inserts a whole tabs root into the reused begin
+            // root. The second entry is a generated paragraph with its own tabs.
+            assert_eq!(
+                (
+                    byte_match_offsets(&first, inserted.as_bytes()).len(),
+                    byte_match_offsets(&first, b"<w:tabs").len(),
+                ),
+                (1, 2),
+                "{}",
+                String::from_utf8_lossy(&first)
+            );
+            for (label, xml) in [
+                ("rebuild 1", &rebuild_1),
+                ("rebuild 2", &rebuild_2),
+                ("reopened", &rebuild_3),
+            ] {
+                let decorated = issue289_generated_stops(xml)
+                    .into_iter()
+                    .filter(|stop| stop.contains("xmlns:w="))
+                    .count();
+                assert_eq!(
+                    decorated,
+                    0,
+                    "shell {label}: {}",
+                    String::from_utf8_lossy(xml)
+                );
+                assert_eq!(&first, xml, "shell {label} changed the first rebuild bytes");
+            }
+        });
+        verdicts.push(("shell".to_owned(), shell.is_ok()));
+
+        // A Word-style two-entry tabbed TOC, plain and with opaque bytes on
+        // and inside the retained tabs root.
+        let stop = r#"<w:tab w:val="right" w:leader="dot" w:pos="9360"/>"#;
+        for (opening, opaque) in [
+            ("<w:tabs>", ""),
+            (
+                r#"<w:tabs xmlns:p="urn:producer" p:mark="keep">"#,
+                "<!--keep-->",
+            ),
+        ] {
+            let tabs = format!("{opening}{stop}{opaque}</w:tabs>");
+            let word_style = std::panic::catch_unwind(|| {
+                let mut document = issue289_document(&issue289_tabbed_toc("w", "w:pPr", &tabs));
+                let input = document
+                    .package
+                    .get_part(&document.doc_part_name)
+                    .unwrap()
+                    .to_vec();
+                let rebuild_1 = issue289_rebuilt_xml(&mut document, 2);
+                let rebuild_2 = issue289_rebuilt_xml(&mut document, 2);
+                let mut reopened = issue289_reopened(&mut document);
+                let rebuild_3 = issue289_rebuilt_xml(&mut reopened, 2);
+                println!(
+                    "A15 word-style {opening} lengths input={} rebuild_1={} rebuild_2={} reopened={}",
+                    input.len(),
+                    rebuild_1.len(),
+                    rebuild_2.len(),
+                    rebuild_3.len()
+                );
+                let text = String::from_utf8_lossy(&rebuild_1);
+                assert_eq!(text.matches(opening).count(), 2, "{text}");
+                assert_eq!(text.matches("</w:tabs>").count(), 2, "{text}");
+                if !opaque.is_empty() {
+                    assert_eq!(text.matches(opaque).count(), 2, "{text}");
+                }
+                let stops = issue289_generated_stops(&rebuild_1);
+                assert_eq!(stops.len(), 2, "{text}");
+                assert!(
+                    stops.iter().all(|stop| !stop.contains("xmlns:w=")),
+                    "redundant stop declaration: {stops:?}"
+                );
+                assert_eq!(
+                    rebuild_1, rebuild_2,
+                    "{opening} repeat changed document.xml"
+                );
+                assert_eq!(
+                    rebuild_2, rebuild_3,
+                    "{opening} reopen changed document.xml"
+                );
+            });
+            verdicts.push((format!("word-style {opening}"), word_style.is_ok()));
+        }
+        println!("A15 verdicts {verdicts:?}");
+        assert!(verdicts.iter().all(|(_, passed)| *passed), "{verdicts:?}");
+    }
+
+    /// A16. Generated stops spliced into a retained tabs root declare `w`
+    /// exactly when that root's full scope does not bind `w` to
+    /// WordprocessingML. The retained tags prove the overlay branch ran.
+    #[test]
+    fn issue289_retained_tab_overlay_declares_w_from_the_retained_tabs_scope() {
+        let both = format!(r#"xmlns:w="{W_NS}" xmlns:q="{W_NS}""#);
+        let only_q = format!(r#"xmlns:q="{W_NS}""#);
+        let foreign_w = format!(r#"xmlns:q="{W_NS}" xmlns:w="urn:not-word""#);
+        let alias_stop = r#"<q:tab q:val="right" q:leader="dot" q:pos="9360"/>"#;
+        let fixtures = [
+            // (a) The tabs root alone rebinds w to a foreign URI, under a
+            // paragraph scope that binds w to WordprocessingML.
+            (
+                "a",
+                "w",
+                both.clone(),
+                "w:pPr".to_owned(),
+                r#"<q:tabs xmlns:w="urn:foreign">"#.to_owned(),
+                "</q:tabs>",
+                alias_stop,
+                true,
+            ),
+            // (b) The converse. The paragraph properties bind w to a foreign
+            // URI and only the retained tabs root binds it to WordprocessingML.
+            (
+                "b",
+                "q",
+                both.clone(),
+                r#"q:pPr xmlns:w="urn:foreign""#.to_owned(),
+                format!(r#"<q:tabs xmlns:w="{W_NS}">"#),
+                "</q:tabs>",
+                alias_stop,
+                false,
+            ),
+            // (c) A document that never binds w.
+            (
+                "c",
+                "q",
+                only_q,
+                "q:pPr".to_owned(),
+                "<q:tabs>".to_owned(),
+                "</q:tabs>",
+                alias_stop,
+                true,
+            ),
+            // (d) A default-namespace tabs root while w names another URI.
+            // Its stop attributes are alias-qualified, because unprefixed
+            // attributes are in no namespace and block the overlay.
+            (
+                "d",
+                "q",
+                foreign_w,
+                "q:pPr".to_owned(),
+                format!(r#"<tabs xmlns="{W_NS}">"#),
+                "</tabs>",
+                r#"<tab q:val="right" q:leader="dot" q:pos="9360"/>"#,
+                true,
+            ),
+        ];
+        let mut verdicts = Vec::new();
+        for (label, prefix, declarations, properties, opening, closing, old_stop, declares) in
+            fixtures
+        {
+            let fixture = std::panic::catch_unwind(|| {
+                let tabs = format!("{opening}{old_stop}{closing}");
+                let body = issue289_tabbed_toc(prefix, &properties, &tabs);
+                let mut document = issue289_scoped_document(prefix, &declarations, &body);
+                let xml = issue289_rebuilt_xml(&mut document, 2);
+                let text = String::from_utf8_lossy(&xml);
+                println!("A16 ({label}) length={} {text}", xml.len());
+                assert_eq!(
+                    text.matches(opening.as_str()).count(),
+                    2,
+                    "({label}) {text}"
+                );
+                assert_eq!(text.matches(closing).count(), 2, "({label}) {text}");
+                assert!(
+                    !text.contains(old_stop),
+                    "({label}) stop not overlaid: {text}"
+                );
+                let mut inside = Vec::new();
+                for at in byte_match_offsets(&xml, opening.as_bytes()) {
+                    let start = at + opening.len();
+                    let end = start + find_bytes(&xml[start..], closing.as_bytes()).unwrap();
+                    inside.extend(issue289_generated_stops(&xml[start..end]));
+                }
+                assert_eq!(inside.len(), 2, "({label}) {text}");
+                let declaration = format!(r#"xmlns:w="{W_NS}""#);
+                for stop in &inside {
+                    assert_eq!(
+                        stop.contains(&declaration),
+                        declares,
+                        "({label}) stop declaration: {stop}"
+                    );
+                    assert_eq!(
+                        stop.matches("xmlns:").count(),
+                        usize::from(declares),
+                        "({label}) stop scope: {stop}"
+                    );
+                }
+                assert_eq!(issue289_unresolved_word_tabs(&xml), 0, "({label}) {text}");
+                issue289_reopened(&mut document);
+            });
+            verdicts.push((label, fixture.is_ok()));
+        }
+        println!("A16 verdicts {verdicts:?}");
+        assert!(verdicts.iter().all(|(_, passed)| *passed), "{verdicts:?}");
+    }
+
+    /// A17. A one-entry TOC whose first rebuild inserts a whole tabs root
+    /// keeps that root and stays byte identical on repeat and reopen.
+    #[test]
+    fn issue289_inserted_tabs_root_is_stable_on_repeat_and_reopen() {
+        let mut document = issue289_document(&issue289_spacing_shell(&["Only section"]));
+        let rebuild_1 = issue289_rebuilt_xml(&mut document, 1);
+        let rebuild_2 = issue289_rebuilt_xml(&mut document, 1);
+        let mut reopened = issue289_reopened(&mut document);
+        let rebuild_3 = issue289_rebuilt_xml(&mut reopened, 1);
+        println!(
+            "A17 lengths rebuild_1={} rebuild_2={} reopened={}",
+            rebuild_1.len(),
+            rebuild_2.len(),
+            rebuild_3.len()
+        );
+        let inserted = format!(r#"<w:tabs xmlns:w="{W_NS}">"#);
+        assert_eq!(
+            byte_match_offsets(&rebuild_1, inserted.as_bytes()).len(),
+            1,
+            "{}",
+            String::from_utf8_lossy(&rebuild_1)
+        );
+        assert_eq!(
+            rebuild_1, rebuild_2,
+            "repeat changed the inserted tabs root"
+        );
+        assert_eq!(
+            rebuild_2, rebuild_3,
+            "reopen changed the inserted tabs root"
+        );
+    }
+
+    /// A18. The first rebuild of the spacing-only shells, which inserts
+    /// whole roots rather than overlaying retained tabs, keeps the exact
+    /// bytes the pre-repair source produced.
+    #[test]
+    fn issue289_spacing_shell_first_rebuild_is_unchanged() {
+        for (titles, length, digest) in [
+            (
+                &["First section", "Second section"][..],
+                2326,
+                "5fb3151f0f2ac8669d5723c8263c67a363f3d14a68ccff0e732dd1dee33c2122",
+            ),
+            (
+                &["Only section"][..],
+                1363,
+                "927ac4f1793cce410a07fe6f28b0cbcefc9b570aa30f092b738e191c3df7d7f1",
+            ),
+        ] {
+            let mut document = issue289_document(&issue289_spacing_shell(titles));
+            let xml = issue289_rebuilt_xml(&mut document, titles.len());
+            println!(
+                "A18 {} entries length={} sha256={}",
+                titles.len(),
+                xml.len(),
+                issue289_sha256(&xml)
+            );
+            assert_eq!(
+                (xml.len(), issue289_sha256(&xml).as_str()),
+                (length, digest),
+                "{}",
+                String::from_utf8_lossy(&xml)
+            );
+        }
+    }
+
     #[test]
     fn merge_table_codec_round_trips_cells_names_and_limits() {
         let columns = vec!["a\tb\r\nc\"d".to_owned(), "héllo".to_owned()];
