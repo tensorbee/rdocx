@@ -24,7 +24,7 @@
 | F-X284 | Review performance and memory and rank optimization work | M | done | - |
 | F-X285 | Complete carried numerical performance targets | L | in-progress | codex |
 | F-X286 | Qualify and reduce memory footprint and retained history | L | in-progress | claude |
-| F-X287 | Repair note comparison after Word-save normalization | L | in-progress | codex |
+| F-X287 | Repair note comparison after Word-save normalization | L | in-progress | claude |
 | F-X288 | Repair seven native ordinary furniture-frame differences | L | in-progress | codex |
 | F-X289 | Requalify historical native kerning and right-edge coverage | L | in-progress | codex |
 | F-X290 | Repair measured legacy Word kerning and line-number edge differences | L | in-progress | claude |
@@ -294,6 +294,10 @@ On 2026-11-12 the user routed the F-X290 remediation to claude under Q-S961-INT-
 ## F-X292 remediation transfer
 
 On 2026-11-12 the user routed the F-X292 remediation to claude under Q-S961-INT-30. Since F-X292, `Document::move_comment_to_text` compares the caller's literal, in which tabs and breaks have zero width, with the projected anchor text that keeps them, so a literal move across a tab or break is refused. The F-X292 plan keeps the existing literal finder and exact shown-text check (plan lines 33, 45, 56 and C7), so this is a regression. The repair passes the projected anchor text, as the range route does (evidence in the temp custody directory `s961-f292-rc-1`). F-X292 ownership moves from codex to claude on a new worker branch `work/f-x292-claude` cut from the current sprint head. The codex branch, its integration at 64d0cdd9 and any held worktree stay untouched as retained history. No other F-X292 obligation or acceptance row changes.
+
+## F-X287 remediation transfer
+
+On 2026-11-12 the user routed the F-X287 remediation to claude under Q-S961-INT-30. The root cause investigation (temp custody `s961-f287-rc-1`) and the F-X287 plan clarification at 8d2ae2b5 name two regressions, two fallback fixtures that re-serialize the main part and two stale pins. F-X287 ownership moves from codex to claude on a new worker branch `work/f-x287-claude` cut from the current sprint head. The codex branch `work/f-x287-codex`, its integration at 64846d79 and its held worktree stay untouched as retained history. No other F-X287 obligation or acceptance row changes.
 
 ## F-X300 claim transfer
 
