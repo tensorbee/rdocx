@@ -402,6 +402,35 @@ WASM/typing/archive/schema/SDK/Word/hash and F286 all-mode mandatory/private/
 error/history/loan/calibration/RSS obligations remain pending. The known302-byte
 and28-ID failures and held All states remain, with repair-before-close required.
 
+## INT engineering clarification, 2026-11-12, root Arc sequencing
+
+Stage 1a implementation evidence (/private/tmp/s961-f298-impl-1 run 005)
+showed that the private whole-document root Arc is not a compatible
+preliminary factor while the body is still owned. A root detach on a shared
+staging copy moves every body payload, so a cell pointer captured before the
+existing mutable step no longer matches afterwards, and 19 existing cell route
+and work controls failed. The root change was backed out. Claude INT selects
+landing the root Arc in the same stage as the authorized shared per-item body
+vector migration (Q-S961-07), so shared slot payloads keep their addresses
+when the root is copied. The mutable step stays exactly where it is. Outcomes,
+public behavior and every acceptance row are unchanged. Only stage order
+changes.
+
+## INT engineering clarification, 2026-11-12, inapplicable alias namespacing
+
+Stage 2 source inspection (/private/tmp/s961-f298-impl-1 runs 086 to 115)
+found two planned alias defences unreachable in shipping source. Every
+comparison SourceSnapshots body is freshly parsed through story_document,
+CT_Document::from_xml and comparison_input, and the successful-reader model is
+a fresh operation source parse. A shared slot therefore cannot reach the
+comparison maps in either role or the read model, and no genuine RED exists.
+Claude INT records the (input_role, root_slot, address) comparison namespacing
+and the successful-reader per-index overlay as not applicable to current
+source rather than adding dead code. The aliased comparison control
+fx298_alias_comparison_matches_independent_occurrences is retained as the
+guard that would fail if a future change let a shared slot reach comparison.
+Every acceptance row is unchanged.
+
 ## INT clarification 1, 2026-11-12
 
 Recorded by the claude INT under the authorized /run-sprint workflow from implementation evidence and independent review. It changes no other clause.
