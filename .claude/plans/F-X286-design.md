@@ -1352,3 +1352,16 @@ Recorded by the claude INT from the Stage 1 re-pin record (`~/rdocx-temp-custody
 **Line 261 paragraph.** After F-X298 the BindingPieces local cell commit moves the table into the commit, and Normal's replacement piece shares the installed slot. The phrases "extract/clone the same Native table required for commit" and "The mandatory final table clone is disclosed" therefore describe no clone in either mode. They are read as "commit the same Native table". Nothing else in the paragraph changes. The amendment's listing of the pin at B 12412 as an install with no pending pieces is also corrected: B 12409 sets the pieces first.
 
 **Structural check scope.** The A286-9 (c) check scans every file under `crates/rdocx-py/src`, `cfg(test)` code included, unless `published_context` is made module-private, in which case its own module suffices.
+
+## INT correction to the rebuild re-pin clarification, 2026-11-12
+
+Recorded by the claude INT from the Stage 2 probe (`~/rdocx-temp-custody-20261112/s961-f286-rebuild-1/PROBE.md`, sha256 087f2ae9) and its independent review (`reviews/REPIN-review-pass-2.md`, sha256 ba4e913a, 2 defects, 4 smells, 6 nitpicks). No user decision changes.
+
+The previous clarification listed `try_remove_content` and `remove_content_range` among the binding paths that replace the live Native document without `install_inner`. They do not reach the publisher: `plan_body_splice` admits only plain removable slots, which always take Native's fast path, and a slot that is not plain falls back to an install. `set_picture_sizes_for_relationship` does replace the live document in place, as listed, and `set_hyperlink_url` does too, although the earlier list did not name it. By source reading, `ParagraphLocation::edit`, reached from `Paragraph.alignment`, the font setters, `Run.style_id`, the paragraph format setters, `Paragraph.style` and `Paragraph.numbering`, can reach `replace_story_content` on a cell paragraph whose fragment holds a relationship id, which also replaces the live document without an install. That path has not been probed.
+
+So the in-place path list is no longer taken from method names. Before the A286-9 (e) leg is adopted or produces evidence, a typed sweep must enumerate the paths, by two methods:
+
+- **Binding side.** A throwaway export changes `PyDocument.inner` to a deref-only newtype with one mutable route through `install_inner`, so the compiler lists every mutable use.
+- **Native side.** Start from the writes to the fields that make up the body item context and to `local_cell_source`. Follow call edges only where the receiver is `self`.
+
+Every whole-replacement and in-place flush site the sweep finds is probed on a fixture with a picture and a hyperlink, both in the body and in a cell paragraph. The leg is then revised so that its preconditions concern the input and Normal only, and its `published_context` check moves into GREEN. The revised leg needs another independent review. The re-pin record gets a revision 3 after the sweep. The rebuilt overlay is built in a throwaway export with its own target, not left as uncommitted edits in the worker tree, and it records its base hash.
