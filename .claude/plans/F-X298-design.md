@@ -401,3 +401,11 @@ independent implementation microscope and integrated final Native/Python/CLI/
 WASM/typing/archive/schema/SDK/Word/hash and F286 all-mode mandatory/private/
 error/history/loan/calibration/RSS obligations remain pending. The known302-byte
 and28-ID failures and held All states remain, with repair-before-close required.
+
+## INT clarification 1, 2026-11-12
+
+Recorded by the claude INT under the authorized /run-sprint workflow from implementation evidence and independent review. It changes no other clause.
+
+**Fragment default walk.** Plan lines 184 to 189 require `make_mut` only on the selected actual body slot, with other slot payloads kept shared. The field and template fragment import keeps one narrow exception: the defaults walk over a document freshly opened from fragment bytes. After staging, each slot has a second owner because the opening model is retained, so the walk copies every slot. Run 263 measured this and `fx298_fragment_defaults_walk_copies_every_slot` pins it. The exception is accepted because the walk changes nearly every paragraph-bearing slot, Base already deep-copied the whole model at fragment open (`opening_pair`, confirmed in git), and releasing the opening model before the walk is not proven safe while `fragment_dependency_companions`, `source_owned_numbering_remap` and the template writer's `document_source` may consult it. Total copying is no larger than Base. Independent affected review pass 5 (`F-X298-stage2g-snapshot-pass-5.md`, S9) required this record. The comparison inspection copy is not an exception. Its writes are conditional, so it moves to the lazy walker under the existing rule.
+
+**F-X286 overlay reading of line 32.** For the F-X286 private overlay, Q-S961-INT-03 and Q-S961-INT-05 and F-X286 amendment 1 (adopted at 960abae2) govern the callback and context clauses of the line 32 paragraph. The overlay's mandatory `published_context` holds a `BodyItemContext` value from real mandatory producers and no model, block, byte-custody proof or alignment root. Internal binding recomputation that runs no user code is disclosed work, not a callback. Output, scope, first-error and the 31-state contract stay exact.
