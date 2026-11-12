@@ -52,7 +52,7 @@
 | F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S | done | - |
 | F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | M | done | - |
 | F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | L | pending | - |
-| F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | pending | - |
+| F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | in-progress | claude |
 
 ## Sequencing note
 
