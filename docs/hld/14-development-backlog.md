@@ -9420,8 +9420,8 @@ Make every record's images, fragment parts and relationships survive in the comb
 
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X312
+**Depends on**: F-X312, F-X314
 **Test gate**: regression
 **Spec reference**: 06-presentationml-model.md theme part, 04-opc-and-packaging.md attribute value preservation.
 
-`Presentation::set_theme_name` and the Python `Theme.name` setter write tab, line feed and carriage return literally into the theme root `name` attribute, so every reread returns a single space. Reproduced on 2026-11-12 on both the replace and insert paths. Non-XML characters are already refused. Round-trip these characters as decimal character references, as F-X312 does for relationship targets, keeping every other byte unchanged. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.
+`Presentation::set_theme_name` and the Python `Theme.name` setter write tab, line feed and carriage return literally into the theme root `name` attribute, so every reread returns a single space. Reproduced on 2026-11-12 on both the replace and insert paths. Non-XML characters are already refused. Round-trip these characters as decimal character references, as F-X312 does for relationship targets, keeping every other byte unchanged. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration. Under Q-S961-INT-13 the approved contract writes tab, line feed and carriage return in the theme root `name` as decimal character references on the replace and insert paths and through the Python `Theme.name` setter. It reuses the single private `escape_attribute_value` that F-X314 adds to `crates/rpptx/src/lib.rs`, so F-X317 depends on F-X314 and is claimed after it integrates. The non-XML character refusal stays, and its reported line and column follow the written references.
