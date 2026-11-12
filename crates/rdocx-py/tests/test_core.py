@@ -14564,6 +14564,250 @@ def test_checked_body_insertion_index_precedes_namespace_refusal():
     assert doc.paragraphs[0].xml == held
 
 
+# Sample to the one-based character position the refusal names. The astral
+# prefix makes the character position differ from UTF-16 and byte offsets.
+_FX310_INVALID = {
+    "\x01": "U+0001 at character 1",
+    "\x00": "U+0000 at character 1",
+    "ok\x0b": "U+000B at character 3",
+    "\U0001F600\x01": "U+0001 at character 2",
+    "\ufffe": "U+FFFE at character 1",
+    "\uffff": "U+FFFF at character 1",
+}
+_FX310_VALID = ("a\tb", "a\nb", "a\rb", "a\U0001F600b", "plain BMP \u00e9\u4e2d")
+# Body appends and the label each refusal names.
+_FX310_APPENDS = (
+    ("run text", lambda paragraph, text: paragraph.add_run(text)),
+    ("hyperlink text", lambda paragraph, text: paragraph.add_hyperlink(text, "https://example.com/")),
+)
+_FX310_BOOKMARK = (
+    '<w:p><w:bookmarkStart w:id="7" w:name="bm"/><w:r><w:t>mark</w:t></w:r>'
+    '<w:bookmarkEnd w:id="7"/></w:p>'
+)
+
+
+def _fx310_body_paragraph(placement):
+    import rdocx
+
+    if placement == "direct":
+        document = rdocx.Document()
+        document.add_paragraph("held body")
+        return document, document.paragraphs[0]
+    document = _replace_document_body(
+        rdocx.Document(),
+        "<w:p><w:r><w:t>before</w:t></w:r></w:p>"
+        "<w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>held body</w:t></w:r></w:p>"
+        "</w:sdtContent></w:sdt>",
+    )
+    assert [paragraph.text for paragraph in document.paragraphs] == ["before", "held body"]
+    return document, document.paragraphs[1]
+
+
+def _fx310_valid_edit(placement, text):
+    document, paragraph = _fx310_body_paragraph(placement)
+    paragraph.text = text
+    return document, paragraph
+
+
+def _fx310_cell_or_related(owner):
+    import rdocx
+
+    if owner == "cell":
+        document = rdocx.Document()
+        document.add_table(1, 1)
+        return document, document.tables[0].rows[0].cells[0].paragraphs[0]
+    document = rdocx.Document.from_bytes(_fx286_related_p1())
+    return document, _fx286_related_item(document, "first cell").paragraph
+
+
+def _fx310_link_owner(owner):
+    import rdocx
+
+    if owner == "related":
+        return _fx310_cell_or_related(owner)
+    held = "<w:p><w:r><w:t>held body</w:t></w:r></w:p>"
+    if owner == "direct":
+        body = _FX310_BOOKMARK + held
+    elif owner == "block_control":
+        body = _FX310_BOOKMARK + "<w:sdt><w:sdtPr/><w:sdtContent>" + held + "</w:sdtContent></w:sdt>"
+    else:
+        body = (
+            _FX310_BOOKMARK + '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>'
+            "<w:tr><w:tc>" + held + "</w:tc></w:tr></w:tbl><w:p/>"
+        )
+    document = _replace_document_body(rdocx.Document(), body)
+    if owner == "cell":
+        return document, document.tables[0].rows[0].cells[0].paragraphs[0]
+    assert document.paragraphs[1].text == "held body"
+    return document, document.paragraphs[1]
+
+
+@pytest.mark.parametrize(
+    "leg",
+    [
+        "direct", "block_control", "valid", "stale", "cell", "related", "field",
+        "append_direct", "append_block_control", "append_valid", "append_order",
+        "append_cell_related", "append_internal",
+    ],
+)
+def test_body_paragraph_text_refuses_non_xml_characters(leg, tmp_path):
+    import rdocx
+
+    if leg in ("direct", "block_control"):
+        for sample, position in _FX310_INVALID.items():
+            with pytest.raises(rdocx.XmlError) as expected:
+                rdocx.Document().add_paragraph(sample)
+            document, paragraph = _fx310_body_paragraph(leg)
+            run = paragraph.runs[0]
+            before = document.to_bytes()
+            with pytest.raises(rdocx.XmlError) as refused:
+                paragraph.text = sample
+            assert str(refused.value) == str(expected.value)
+            assert f"paragraph text holds {position}," in str(refused.value)
+            assert document.to_bytes() == before
+            assert paragraph.text == run.text == "held body"
+            path = tmp_path / f"{leg}.docx"
+            document.save(path)
+            assert rdocx.Document.open(path).paragraphs[-1].text == "held body"
+    elif leg == "valid":
+        for placement in ("direct", "block_control"):
+            for text in _FX310_VALID:
+                document, paragraph = _fx310_valid_edit(placement, text)
+                assert paragraph.text == text.replace("\r", "\n")
+                saved = _document_xml(document)
+                assert _document_xml(_fx310_valid_edit(placement, text)[0]) == saved
+                reopened = rdocx.Document.from_bytes(document.to_bytes())
+                assert reopened.paragraphs[-1].text == paragraph.text
+    elif leg == "stale":
+        document, paragraph = _fx310_body_paragraph("direct")
+        document.insert_section(0)
+        before = document.to_bytes()
+        with pytest.raises(rdocx.StaleElementError):
+            paragraph.text = "\x01"
+        assert document.to_bytes() == before
+    elif leg in ("cell", "related"):
+        document, paragraph = _fx310_cell_or_related(leg)
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError) as refused:
+            paragraph.text = "\x01"
+        assert type(refused.value) is rdocx.PackageError
+        assert re.search(r"holds U\+0001 at line", str(refused.value))
+        assert "paragraph text holds" not in str(refused.value)
+        assert document.to_bytes() == before
+    elif leg == "field":
+        document = _replace_document_body(
+            rdocx.Document(),
+            '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+            '<w:r><w:instrText xml:space="preserve"> TOC \\o "1-3"</w:instrText></w:r></w:p>'
+            '<w:p><w:r><w:instrText xml:space="preserve"> \\h </w:instrText></w:r>'
+            '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+            "<w:r><w:t>Entry</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>Last entry</w:t></w:r>"
+            '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>',
+        )
+        held = list(document.paragraphs)
+        texts = [paragraph.text for paragraph in held]
+        before = document.to_bytes()
+        for paragraph in held:
+            with pytest.raises(rdocx.XmlError, match=r"paragraph text holds U\+0001 at character 1,"):
+                paragraph.text = "\x01"
+            with pytest.raises(rdocx.RdocxError, match="field") as structural:
+                paragraph.text = "Rewritten"
+            assert type(structural.value) is rdocx.RdocxError
+        assert document.to_bytes() == before
+        assert [paragraph.text for paragraph in held] == texts
+    elif leg in ("append_direct", "append_block_control"):
+        placement = leg[len("append_"):]
+        for sample, position in _FX310_INVALID.items():
+            for label, append in _FX310_APPENDS:
+                document, paragraph = _fx310_body_paragraph(placement)
+                run = paragraph.runs[0]
+                before = document.to_bytes()
+                with pytest.raises(rdocx.XmlError) as refused:
+                    append(paragraph, sample)
+                assert str(refused.value) == (
+                    f"OXML parsing error: invalid value: {label} holds {position}, "
+                    "a character XML 1.0 cannot carry"
+                )
+                assert document.to_bytes() == before
+                assert paragraph.text == run.text == "held body"
+                assert len(paragraph.runs) == 1
+                path = tmp_path / f"{leg}.docx"
+                document.save(path)
+                assert rdocx.Document.open(path).paragraphs[-1].text == "held body"
+    elif leg == "append_valid":
+        for placement in ("direct", "block_control"):
+            for _, append in _FX310_APPENDS:
+                for text in _FX310_VALID:
+                    document, paragraph = _fx310_body_paragraph(placement)
+                    assert append(paragraph, text).text == text
+                    assert paragraph.text == "held body" + text
+                    saved = _document_xml(document)
+                    again, held = _fx310_body_paragraph(placement)
+                    append(held, text)
+                    assert _document_xml(again) == saved
+                    reopened = rdocx.Document.from_bytes(document.to_bytes())
+                    assert reopened.paragraphs[-1].text == paragraph.text
+    elif leg == "append_order":
+        stale_document, stale = _fx310_body_paragraph("direct")
+        stale_document.insert_section(0)
+        stale_before = stale_document.to_bytes()
+        for _, append in _FX310_APPENDS:
+            with pytest.raises(rdocx.StaleElementError):
+                append(stale, "\x01")
+        assert stale_document.to_bytes() == stale_before
+        document, paragraph = _fx310_body_paragraph("direct")
+        before = document.to_bytes()
+        with pytest.raises(NotImplementedError, match="add_internal_hyperlink"):
+            paragraph.add_hyperlink("\x01", anchor=paragraph)
+        with pytest.raises(TypeError, match=r"add_hyperlink\(text, url\)"):
+            paragraph.add_hyperlink("\x01")
+        with pytest.raises(rdocx.XmlError, match=r"hyperlink tooltip holds U\+0002 at character 1,"):
+            paragraph.add_hyperlink("\x01", "https://example.com/", tooltip="\x02")
+        assert document.to_bytes() == before
+        deep = _replace_document_body(
+            rdocx.Document(),
+            "<w:sdt><w:sdtPr/><w:sdtContent><w:sdt><w:sdtPr/><w:sdtContent>"
+            "<w:p><w:r><w:t>deep</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt>",
+        )
+        deep_before = deep.to_bytes()
+        for _, append in _FX310_APPENDS:
+            with pytest.raises(rdocx.RdocxError, match="no checked physical owner") as routed:
+                append(deep.paragraphs[0], "\x01")
+            assert type(routed.value) is rdocx.RdocxError
+        assert deep.to_bytes() == deep_before
+        with pytest.raises(rdocx.XmlError, match=r"run text holds U\+0001 at character 1,"):
+            paragraph.add_run("\x01")
+        assert document.to_bytes() == before
+    elif leg == "append_cell_related":
+        for owner in ("cell", "related"):
+            for _, append in _FX310_APPENDS:
+                document, paragraph = _fx310_cell_or_related(owner)
+                before = document.to_bytes()
+                with pytest.raises(rdocx.RdocxError) as refused:
+                    append(paragraph, "\x01")
+                assert type(refused.value) is rdocx.PackageError
+                assert re.search(r"holds U\+0001 at line", str(refused.value))
+                assert not re.search(r"(run|hyperlink) text holds", str(refused.value))
+                assert document.to_bytes() == before
+    else:
+        expected = (
+            "OXML parsing error: invalid value: internal hyperlink holds U+0001 at character 1, "
+            "a character XML 1.0 cannot carry"
+        )
+        for owner in ("direct", "block_control", "cell", "related"):
+            for link in (
+                lambda paragraph: paragraph.add_internal_hyperlink("\x01", "bm"),
+                lambda paragraph: paragraph.add_hyperlink("\x01", "#bm"),
+            ):
+                document, paragraph = _fx310_link_owner(owner)
+                before = document.to_bytes()
+                with pytest.raises(rdocx.XmlError) as refused:
+                    link(paragraph)
+                assert str(refused.value) == expected
+                assert document.to_bytes() == before
+
+
 def _fx268_body_work():
     from rdocx import _rdocx
 

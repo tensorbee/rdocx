@@ -634,16 +634,24 @@ impl PyParagraph {
             let (run_index, run_path) = location
                 .edit(&mut candidate, append)
                 .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
-            let operation = if url.is_some() {
-                "Paragraph.add_hyperlink"
+            let (operation, label) = if url.is_some() {
+                ("Paragraph.add_hyperlink", "hyperlink text")
             } else {
-                "Paragraph.add_run"
+                ("Paragraph.add_run", "run text")
             };
             let publication = crate::document::WordPublication::ParagraphAppend(
                 location
                     .native(&document.inner)
                     .map_err(|error| crate::rdocx_to_pyerr(py, error))?,
             );
+            // Only the staging candidate has changed so far. A body append
+            // would publish and then fail at save, so refuse its text here,
+            // after the handle, argument, tooltip and route refusals. Cell and
+            // Related appends already refuse inside their checked edit.
+            if matches!(&location, ParagraphLocation::Body(_)) {
+                oxml_core::xml::reject_non_xml_characters(label, text)
+                    .map_err(|error| crate::rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
+            }
             let prepared =
                 document.prepare_word_revision(py, &candidate, operation, publication)?;
             let mut segments = self.path.segs.clone();
@@ -964,7 +972,10 @@ impl PyParagraph {
     // properties, comments and bookmarks. `None` is empty text. A success
     // advances the revision. Earlier handles follow their owner scope, so a
     // held Related paragraph such as this one stays usable while its earlier
-    // runs are stale.
+    // runs are stale. A body paragraph, direct or one level inside a block
+    // content control, refuses a character XML 1.0 cannot carry before any
+    // edit, as `add_paragraph` does. Cell and Related routes refuse at
+    // publication.
     #[setter]
     fn set_text(&self, py: Python<'_>, text: Option<&str>) -> PyResult<()> {
         let location = self.validate(py)?;
@@ -973,6 +984,10 @@ impl PyParagraph {
         let native = document
             .paragraph_route(&location, None)
             .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
+        if matches!(&location, ParagraphLocation::Body(_)) {
+            oxml_core::xml::reject_non_xml_characters("paragraph text", text)
+                .map_err(|error| crate::rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
+        }
         if !matches!(&location, ParagraphLocation::Related(_))
             && document.try_local_cell_paragraph_text(py, &native, text)?
         {

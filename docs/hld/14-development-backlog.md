@@ -9332,17 +9332,17 @@ Keep the unreduced Python open/from_bytes and Markdown reproduction, Native and 
 
 The approved repair uses one private exact-input0or3 displacement in the existing Native story, comment and revision seams. Whole-source positions and downstream physical owner comparisons share that domain. Actual-tag fragments and namespace-insertion maps translate only once. The real public nested-header edit uses a TableCell paragraph owner, separately from Native nested-control interval proof. Existing malformed, Source, resource, staged-publication and held-handle policies remain unchanged. Local functional evidence and final integrated schema, archive, binding/typing, WASM and hash acceptance remain separate. This correctness scope changes no original S96.1 performance protocol, F-X295 through F-X308 disposition or provider completion credit.
 
-### F-X310, Refuse unsavable characters in body Paragraph.text before publication
+### F-X310, Refuse unsavable characters in body paragraph text and run appends before publication
 
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none
 **Test gate**: regression
-**Spec reference**: 04-opc-and-packaging.md XML character admission and early free-text refusal, 10-bindings-spec.md Python paragraph text.
+**Spec reference**: 04-opc-and-packaging.md XML character admission and early free-text refusal, 10-bindings-spec.md Python paragraph text, 10-bindings-spec.md story links paragraph.
 
 Assigning body `Paragraph.text` a string that holds a character XML 1.0 cannot carry, such as U+0001, currently succeeds. The revision advances, the held paragraph reads the new text, and only the next save fails. HLD 04 requires fallible free-text entry points to refuse earlier with the one-based character position. `add_paragraph`, `insert_paragraph`, `Cell.text`, cell paragraphs and Related story paragraphs already refuse atomically. The defect was found read-only during the F-X286 investigation and is identical in every memory policy.
 
-Refuse such text on the body route before any candidate edit or revision, with the existing add_paragraph character message, an unchanged revision serial, unchanged held text and a successful later save. Valid text keeps its bytes. Check characters only, without widening to namespace or other source admission. Use an existing carrier with actual predecessor RED and fixed GREEN, and land it as its own labelled behavior commit. The hash harness is expected unchanged. No new API, file, module or flag is selected by registration.
+Refuse such text on the body Paragraph.text route before any candidate edit or revision, with the existing add_paragraph character message. Q-S961-INT-07 widened the story to body `Paragraph.add_run` and external `Paragraph.add_hyperlink`, which refuse after their existing pre-publication refusals and before publication, with the labels `run text` and `hyperlink text`, leaving routes that already refuse unchanged. Valid text keeps its bytes. Check characters only, without widening to namespace or other source admission. Use an existing carrier with actual predecessor RED and fixed GREEN, and land it as its own labelled behavior commit. The hash harness is expected unchanged. No new API, file, module or flag is selected by registration.
 
 ### F-X311, Refuse unsavable characters in hyperlink relationship targets
 

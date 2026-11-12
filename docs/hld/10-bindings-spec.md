@@ -680,8 +680,12 @@ ranges, bookmarks and permission ranges found anywhere in the paragraph are
 kept. Their starts move before the new run, their ends after it, and each
 comment reference follows in its own run, so a range over part of the old text
 covers the new text and no anchor loses its partner. Bookmarks are rebuilt from
-their ID and name, and permission markers keep their source XML. Two kinds of
-paragraph are rejected with `RdocxError`, since dropping part of them would
+their ID and name, and permission markers keep their source XML. Assignment to
+a body paragraph, direct or one level inside a block content control, refuses a
+character XML 1.0 cannot carry with `XmlError` before the edit, as
+`add_paragraph` does. That refusal precedes the unbalanced field and lone range
+refusals below and leaves the document unchanged. Two kinds of paragraph are
+rejected with `RdocxError`, since dropping part of them would
 unbalance the rest of the document. The first is a paragraph whose field
 characters and field code do not balance within it, such as any paragraph of a
 table of contents that spans several paragraphs. The second is a paragraph
@@ -1801,6 +1805,13 @@ existing `LinkInfo` values after checked owner-scoped resolution.
 source position. Python exposes `Document.add_hyperlink_to_story` for a `Story`
 snapshot, resolved the same way as a story item, and `Paragraph.add_hyperlink`,
 which adds a main-document link relationship and returns the new hyperlink run.
+On a body paragraph, direct or one level inside a block content control,
+`Paragraph.add_run(text)` and an external `Paragraph.add_hyperlink(text, url)`
+refuse a `text` character XML 1.0 cannot carry with `XmlError` naming
+`run text` or `hyperlink text` and the one-based character position. The
+refusal follows the handle, argument, tooltip and route refusals and leaves the
+document unchanged. Table-cell and related-story appends already refuse inside
+their checked edit, and internal links keep their `internal hyperlink` refusal.
 `Document::set_hyperlink_url` and `remove_hyperlink` edit the link at one
 position of a story's `story_links` list in any story, through the relationship
 set of that story's part. A relationship that only this link references is

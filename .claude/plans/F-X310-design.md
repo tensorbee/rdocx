@@ -242,16 +242,16 @@ Unchanged. `scripts/hash_harness.py` does not run rdocx-py, so it gives no evide
 - [x] GREEN on an installed wheel built from the fixed source, with A2 digests equal (revision 2, wheel 325a9d9d)
 - [x] A4 inventory recorded (revision 2), widened into A7 to A11 by revision 3
 - [x] HLD 10 `Paragraph.text` sentence (revision 2)
-- [ ] Microscope N1: write the six `_FX310_INVALID` keys and the `_FX310_VALID` BMP sample as ASCII escapes (`"\ufffe"`, `"\uffff"`, `"\u00e9\u4e2d"`). The worker file currently holds literal U+FFFE, U+FFFF, U+00E9 and U+4E2D, so make this edit with a byte-level writer whose own source is ASCII, and confirm `LC_ALL=C grep -n '[^ -~]'` finds nothing in the F-X310 block
-- [ ] Microscope N2: in the `valid` leg assert `paragraph.text == text.replace("\r", "\n")`
-- [ ] Microscope N3: the `set_text` comment says "direct or one level inside a block content control", matching HLD 10
-- [ ] Add the `(operation, label)` selection and the Body-only check in `PyParagraph::append_run` after the publication route and before `prepare_word_revision`, with a comment naming the placement rationale
-- [ ] Add legs `append_direct`, `append_block_control`, `append_valid`, `append_order`, `append_cell_related` and `append_internal` to the existing parametrized test, reusing `_FX310_INVALID`, `_FX310_VALID`, `_fx310_body_paragraph`, `_fx286_related_p1` and `_fx286_related_item`. Body fixtures for `append_internal` carry a `bm` bookmark
-- [ ] RED on the installed Base wheel 4513eff5 with the revised test file in a Base export, then GREEN on a fresh fixed wheel in a new target, then the two discriminating mutant wheels plus the recorded route-wide equivalence wheel, each in its own export and target
-- [ ] Microscope N5: record each pytest run's actual process exit and JUnit counts from the run itself into `RUNS.json`, not as literals
-- [ ] A8 digests recorded and equal between Base and fixed, across two runs each
-- [ ] HLD 10 append sentence and HLD 14 F-X310 entry
-- [ ] Labelled behaviour commit `F-X310, refuse non-XML characters in body paragraph text and run appends`, one commit, with the `Tests,` and `Harness,` trailer lines (pass 3 N3)
+- [x] Microscope N1: write the six `_FX310_INVALID` keys and the `_FX310_VALID` BMP sample as ASCII escapes (`"\ufffe"`, `"\uffff"`, `"\u00e9\u4e2d"`). The worker file currently holds literal U+FFFE, U+FFFF, U+00E9 and U+4E2D, so make this edit with a byte-level writer whose own source is ASCII, and confirm `LC_ALL=C grep -n '[^ -~]'` finds nothing in the F-X310 block
+- [x] Microscope N2: in the `valid` leg assert `paragraph.text == text.replace("\r", "\n")`
+- [x] Microscope N3: the `set_text` comment says "direct or one level inside a block content control", matching HLD 10
+- [x] Add the `(operation, label)` selection and the Body-only check in `PyParagraph::append_run` after the publication route and before `prepare_word_revision`, with a comment naming the placement rationale
+- [x] Add legs `append_direct`, `append_block_control`, `append_valid`, `append_order`, `append_cell_related` and `append_internal` to the existing parametrized test, reusing `_FX310_INVALID`, `_FX310_VALID`, `_fx310_body_paragraph`, `_fx286_related_p1` and `_fx286_related_item`. Body fixtures for `append_internal` carry a `bm` bookmark
+- [x] RED on the installed Base wheel 4513eff5 with the revised test file in a Base export, then GREEN on a fresh fixed wheel in a new target, then the two discriminating mutant wheels plus the recorded route-wide equivalence wheel, each in its own export and target
+- [x] Microscope N5: record each pytest run's actual process exit and JUnit counts from the run itself into `RUNS.json`, not as literals
+- [x] A8 digests recorded and equal between Base and fixed, across two runs each
+- [x] HLD 10 append sentence and HLD 14 F-X310 entry
+- [x] Labelled behaviour commit `F-X310, refuse non-XML characters in body paragraph text and run appends`, one commit, with the `Tests,` and `Harness,` trailer lines (pass 3 N3)
 
 ## Open questions
 
