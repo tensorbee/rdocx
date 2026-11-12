@@ -4848,6 +4848,25 @@ Text watermark opacity coverage includes exact named refusals for zero, one and 
 
 ## Word document-operation parity controls
 
+Related paragraph text regressions enter through the actual public
+`Document.story_items` paragraph handle. The in-tree gate compares complete
+saved and reopened members with pinned literal bytes for the same retained
+input, and the Native checked paragraph operation is pinned to those bytes.
+Comparing the public output directly with the actual Native output is an
+external runner check. Exact namespace placement, adjacent cells, immutable
+item snapshots, held paragraph refresh, stale runs, None/empty defaults and
+atomic namespace/type refusals remain distinct assertions. Native companions
+exercise callback-once success, callback-error atomicity, stale-source refusal
+before callback and both public header-publication histories with an unrelated
+resource error before callback. The historical direct-helper diagnostic is
+not a repaired generic Native endpoint or an ordinary-source pass.
+
+These local controls do not qualify full LocalCell omission or resolve the
+separate BindingPieces identity failure. Complete mandatory state, all-mode
+equivalence, ordinary/private calibration, ownership/history and original
+three-pair RSS, timing and final risk gates remain required. Additional
+checked cloning, readers, serialization and reopen work are real costs.
+
 Comparison range and alignment controls preserve complete normalized values,
 physical coordinates, raw parts, first errors and selected accepted/rejected
 destinations. Forced-prefix, unique and duplicate inputs compare every paired

@@ -962,8 +962,9 @@ impl PyParagraph {
 
     // Replace the content with one run holding `text`, keeping the paragraph
     // properties, comments and bookmarks. `None` is empty text. A success
-    // advances the revision, so every earlier handle, this one included, is
-    // stale.
+    // advances the revision. Earlier handles follow their owner scope, so a
+    // held Related paragraph such as this one stays usable while its earlier
+    // runs are stale.
     #[setter]
     fn set_text(&self, py: Python<'_>, text: Option<&str>) -> PyResult<()> {
         let location = self.validate(py)?;
@@ -972,7 +973,9 @@ impl PyParagraph {
         let native = document
             .paragraph_route(&location, None)
             .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
-        if document.try_local_cell_paragraph_text(py, &native, text)? {
+        if !matches!(&location, ParagraphLocation::Related(_))
+            && document.try_local_cell_paragraph_text(py, &native, text)?
+        {
             return Ok(());
         }
         let mut candidate = document.inner.clone_for_staging();

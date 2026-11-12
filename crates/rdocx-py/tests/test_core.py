@@ -23357,3 +23357,110 @@ def test_f295_original_issue_source_custody_is_complete(issue):
         if source["kind"] == "python":
             ast.parse(source["source"])
     # No original workload, timer, factory or product operation is executed here.
+
+
+# Exact retained P1, not a new input variant or generated RSS subject.
+FX286_RELATED_P1_B64 = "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"
+FX286_RELATED_CLOSED = b'<w:p xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:r><w:t>first cell</w:t></w:r></w:p>'
+
+
+def _fx286_related_p1():
+    import base64
+    import hashlib
+    source = base64.b64decode(FX286_RELATED_P1_B64, validate=True)
+    assert hashlib.sha256(source).hexdigest() == "6a43b7e4fdbd2c222de759e7a66a1f0b7c3391cb4383fbec7fef901418048855"
+    return source
+
+
+def _fx286_related_members(source):
+    with zipfile.ZipFile(io.BytesIO(source)) as package:
+        names = package.namelist()
+        assert len(names) == len(set(names))
+        return {name: package.read(name) for name in names}
+
+
+def _fx286_related_item(document, text):
+    selected = [item for item in document.story_items
+                if item.story.kind == "table_cell" and item.kind == "paragraph"
+                and item.text == text]
+    assert len(selected) == 1
+    return selected[0]
+
+
+def test_fx286_related_paragraph_text_uses_checked_cell_publication():
+    import rdocx
+    from pathlib import Path
+    source = _fx286_related_p1()
+    original = _fx286_related_members(source)
+    document = rdocx.Document.from_bytes(source)
+    item = _fx286_related_item(document, "first cell")
+    assert item.xml == FX286_RELATED_CLOSED
+    paragraph = item.paragraph
+    assert paragraph is not None and paragraph.text == "first cell"
+    run = paragraph.runs[0]
+    assert run.text == "first cell"
+    assert document.paragraphs[0].text == "first"
+    assert document.tables[0].cell(0, 1).text == "second cell"
+    paragraph.text = "F286 direct cell changed"
+    # Observed supported Related owner policy. No blanket all-handles stale rule.
+    assert paragraph.text == "F286 direct cell changed"
+    assert item.text == "first cell" and item.xml == FX286_RELATED_CLOSED
+    with pytest.raises(rdocx.StaleElementError, match="Paragraph.text"):
+        _ = run.text
+    assert document.tables[0].cell(0, 0).text == "F286 direct cell changed"
+    assert document.tables[0].cell(0, 1).text == "second cell"
+    assert document.paragraphs[0].text == "first"
+    bare = b"<w:p><w:r><w:t>first cell</w:t></w:r></w:p>"
+    assert original["word/document.xml"].count(bare) == 1
+    expected = dict(original)
+    expected["word/document.xml"] = original["word/document.xml"].replace(
+        bare, FX286_RELATED_CLOSED.replace(b">first cell<", b">F286 direct cell changed<"), 1)
+    saved = document.to_bytes()
+    assert _fx286_related_members(saved) == expected
+    reference_dir = os.environ.get("RDOCX_FX286_NATIVE_REFERENCE_DIR")
+    if reference_dir:
+        # Local runner seals actual current-source Native output before Python.
+        assert _fx286_related_members((Path(reference_dir) / "checked.docx").read_bytes()) == expected
+    reopened = rdocx.Document.from_bytes(saved)
+    assert _fx286_related_item(reopened, "F286 direct cell changed").paragraph.text == "F286 direct cell changed"
+    assert _fx286_related_members(reopened.to_bytes()) == expected
+
+
+def test_fx286_related_paragraph_none_and_empty_keep_existing_defaults():
+    import rdocx
+    outputs = []
+    for value in (None, ""):
+        document = rdocx.Document.from_bytes(_fx286_related_p1())
+        paragraph = _fx286_related_item(document, "first cell").paragraph
+        assert paragraph is not None
+        paragraph.text = value
+        assert paragraph.text == ""
+        assert document.tables[0].cell(0, 1).text == "second cell"
+        assert document.paragraphs[0].text == "first"
+        saved = document.to_bytes()
+        reopened = rdocx.Document.from_bytes(saved)
+        assert reopened.tables[0].cell(0, 0).text == ""
+        outputs.append(_fx286_related_members(saved))
+    assert outputs[0] == outputs[1]
+
+
+def test_fx286_related_namespace_and_type_refusal_preserve_current_handles():
+    import rdocx
+    document = rdocx.Document.from_bytes(_fx286_related_p1())
+    paragraph = _fx286_related_item(document, "first cell").paragraph
+    assert paragraph is not None
+    run = paragraph.runs[0]
+    before = document.to_bytes()
+    foreign = paragraph.xml.replace(
+        "http://schemas.openxmlformats.org/wordprocessingml/2006/main", "urn:f-x286:foreign")
+    with pytest.raises(rdocx.RdocxError, match="qualified Word p root"):
+        paragraph.replace_xml(foreign)
+    assert document.to_bytes() == before
+    assert paragraph.text == run.text == "first cell"
+    with pytest.raises(TypeError):
+        paragraph.text = object()
+    assert document.to_bytes() == before
+    assert paragraph.text == run.text == "first cell"
+    paragraph.text = "after refused operations"
+    assert paragraph.text == "after refused operations"
+    assert _fx286_related_item(document, "after refused operations").paragraph.text == "after refused operations"

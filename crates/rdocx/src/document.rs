@@ -56833,6 +56833,213 @@ fn annotate_undrawable_images(
 
 #[cfg(test)]
 mod tests {
+    // Exact retained P1 bytes also used by the installed public regression.
+    const FX286_RELATED_P1_B64: &str = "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";
+    const FX286_RELATED_CLOSED: &str = r#"<w:p xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:r><w:t>first cell</w:t></w:r></w:p>"#;
+
+    fn fx286_related_p1_bytes() -> Vec<u8> {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD
+            .decode(FX286_RELATED_P1_B64)
+            .unwrap()
+    }
+
+    fn fx286_related_members(bytes: &[u8]) -> BTreeMap<String, Vec<u8>> {
+        use std::io::Read;
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut result = BTreeMap::new();
+        for index in 0..archive.len() {
+            let mut entry = archive.by_index(index).unwrap();
+            let name = entry.name().unwrap().into_owned();
+            let mut data = Vec::new();
+            entry.read_to_end(&mut data).unwrap();
+            assert!(result.insert(name, data).is_none());
+        }
+        result
+    }
+
+    fn fx286_related_selected(document: &Document, text: &str) -> StoryItemSnapshot {
+        let mut selected = document
+            .standalone_story_item_snapshots()
+            .unwrap()
+            .into_iter()
+            .filter(|item| {
+                item.location().story().kind() == StoryKind::TableCell
+                    && item.location().item_kind() == StoryItemKind::Paragraph
+                    && item.text() == Some(text)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(selected.len(), 1);
+        selected.pop().unwrap()
+    }
+
+    #[test]
+    fn fx286_related_checked_reference_keeps_literal_cell_source() {
+        let input = fx286_related_p1_bytes();
+        let original = fx286_related_members(&input);
+        assert_eq!(original.len(), 10);
+        let mut document = Document::from_bytes(&input).unwrap();
+        let item = fx286_related_selected(&document, "first cell");
+        assert_eq!(item.xml(), FX286_RELATED_CLOSED.as_bytes());
+        let location = item.location().clone();
+        let callbacks = std::cell::Cell::new(0);
+        document
+            .edit_story_paragraph(&location, |paragraph| {
+                callbacks.set(callbacks.get() + 1);
+                paragraph.set_text("F286 direct cell changed")
+            })
+            .unwrap();
+        assert_eq!(callbacks.get(), 1);
+        assert_eq!(
+            document.table(0).unwrap().cell(0, 0).unwrap().text(),
+            "F286 direct cell changed"
+        );
+        assert_eq!(
+            document.table(0).unwrap().cell(0, 1).unwrap().text(),
+            "second cell"
+        );
+        assert_eq!(document.paragraph(0).unwrap().text(), "first");
+        let mut expected = original;
+        let main = String::from_utf8(expected["word/document.xml"].clone()).unwrap();
+        let bare = "<w:p><w:r><w:t>first cell</w:t></w:r></w:p>";
+        assert_eq!(main.matches(bare).count(), 1);
+        let edited = FX286_RELATED_CLOSED.replace(">first cell<", ">F286 direct cell changed<");
+        expected.insert(
+            "word/document.xml".to_owned(),
+            main.replacen(bare, &edited, 1).into_bytes(),
+        );
+        let saved = document.to_bytes().unwrap();
+        assert_eq!(fx286_related_members(&saved), expected);
+        let mut reopened = Document::from_bytes(&saved).unwrap();
+        assert_eq!(
+            reopened.table(0).unwrap().cell(0, 0).unwrap().text(),
+            "F286 direct cell changed"
+        );
+        assert_eq!(
+            fx286_related_members(&reopened.to_bytes().unwrap()),
+            expected
+        );
+        if let Some(directory) = std::env::var_os("RDOCX_FX286_NATIVE_REFERENCE_DIR") {
+            // The local runner owns this directory and seals the output after case0.
+            std::fs::write(std::path::Path::new(&directory).join("checked.docx"), saved).unwrap();
+        }
+    }
+
+    #[test]
+    fn fx286_related_checked_callback_and_source_refusals_are_atomic() {
+        let input = fx286_related_p1_bytes();
+        let mut document = Document::from_bytes(&input).unwrap();
+        let original = fx286_related_selected(&document, "first cell");
+        let location = original.location().clone();
+        let before = document.to_bytes().unwrap();
+        let before_model = document.document.clone();
+        let callbacks = std::cell::Cell::new(0);
+        let result: Result<()> = document.edit_story_paragraph(&location, |paragraph| {
+            callbacks.set(callbacks.get() + 1);
+            paragraph.set_text("must not publish")?;
+            Err(Error::Other("F286 checked callback refusal".into()))
+        });
+        assert!(
+            matches!(result, Err(Error::Other(ref text)) if text == "F286 checked callback refusal")
+        );
+        assert_eq!(callbacks.get(), 1);
+        assert_eq!(document.document, before_model);
+        assert_eq!(document.to_bytes().unwrap(), before);
+        let foreign = FX286_RELATED_CLOSED.replace(WORD_NAMESPACE, "urn:f-x286:foreign");
+        let error = document
+            .replace_paragraph_xml(&location, &foreign)
+            .unwrap_err();
+        assert!(matches!(&error, Error::Oxml(_)));
+        assert!(error.to_string().contains("qualified Word p root"));
+        assert_eq!(document.document, before_model);
+        assert_eq!(document.to_bytes().unwrap(), before);
+        document
+            .edit_story_paragraph(&location, |paragraph| paragraph.set_text("current"))
+            .unwrap();
+        let current = document.to_bytes().unwrap();
+        callbacks.set(0);
+        let refused = document.edit_story_paragraph(&location, |paragraph| {
+            callbacks.set(callbacks.get() + 1);
+            paragraph.set_text("stale must not run")
+        });
+        assert!(matches!(
+            refused,
+            Err(Error::Story(StoryError::Stale { .. }))
+        ));
+        assert_eq!(callbacks.get(), 0);
+        assert_eq!(document.to_bytes().unwrap(), current);
+    }
+
+    #[test]
+    fn fx286_related_checked_history_preserves_resource_error_before_callback() {
+        fn add_nesting(table: &mut crate::Table<'_>, remaining: usize) {
+            if remaining != 0 {
+                let mut cell = table.cell(0, 0).unwrap();
+                let mut nested = cell.add_table(1, 1);
+                add_nesting(&mut nested, remaining - 1);
+            }
+        }
+        let mut original = Document::new();
+        original
+            .add_table(1, 1)
+            .cell(0, 0)
+            .unwrap()
+            .try_set_text("target")
+            .unwrap();
+        original
+            .add_table(1, 1)
+            .cell(0, 0)
+            .unwrap()
+            .try_set_text("unrelated")
+            .unwrap();
+        original.try_set_header("header").unwrap();
+        let headers = original
+            .stories()
+            .unwrap()
+            .into_iter()
+            .filter(|story| story.kind() == StoryKind::Header)
+            .collect::<Vec<_>>();
+        assert_eq!(headers.len(), 1);
+        original
+            .add_hyperlink_to_story(&headers[0], "link", "https://example.test/f286")
+            .unwrap();
+        let mut saved_copy = original.clone_for_staging();
+        let saved = saved_copy.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        for mut document in [original, reopened] {
+            let selected = fx286_related_selected(&document, "target");
+            let calls = std::cell::Cell::new(0);
+            // A real successful checked edit is the positive before the refusal.
+            document
+                .edit_story_paragraph(selected.location(), |paragraph| {
+                    calls.set(calls.get() + 1);
+                    paragraph.set_text("checked history")
+                })
+                .unwrap();
+            assert_eq!(calls.get(), 1);
+            let current = fx286_related_selected(&document, "checked history");
+            add_nesting(&mut document.table_mut(1).unwrap(), 33);
+            let expected = Error::from(document.document.validate_resource_limits().unwrap_err());
+            let before_model = document.document.clone();
+            let before_parts = document.package.parts.clone();
+            calls.set(0);
+            let error = document
+                .edit_story_paragraph(current.location(), |_| {
+                    calls.set(calls.get() + 1);
+                    Err::<(), _>(Error::Other("callback must not run".into()))
+                })
+                .unwrap_err();
+            assert_eq!(calls.get(), 0);
+            assert_eq!(
+                std::mem::discriminant(&error),
+                std::mem::discriminant(&expected)
+            );
+            assert_eq!(error.to_string(), expected.to_string());
+            assert_eq!(document.document, before_model);
+            assert_eq!(document.package.parts, before_parts);
+        }
+    }
+
     fn fx307_png_payload(seed: u64) -> Vec<u8> {
         let mut image = b"\x89PNG\r\n\x1a\n".to_vec();
         let mut state = seed;

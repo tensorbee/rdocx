@@ -2347,6 +2347,16 @@ DrawingML text watermark compatibility preserves one WPS choice and a real VML t
 
 ## Checked Word operation source ownership
 
+Related paragraph text publication derives its fragment from the current
+source-qualified snapshot and its actual paragraph reader. The checked
+continuation preserves inherited namespace closure, physical owner metadata,
+Source admission and authoritative errors before the callback. It never
+discards a speculative read or replays an edit. Namespace declarations added
+by this checked publication are observable output, compared literally with
+the same checked operation rather than normalized away. The direct-cell
+certificate remains optional for other qualified routes and supplies no
+additional Source allowance.
+
 Save comparisons may reuse a successful settings, web settings,
 comments-extended or custom-properties parse only within the current comparison,
 on the same resolved lookup spelling and exact immutable source allocation.

@@ -4688,6 +4688,17 @@ ordered report payload.
 
 ## Python Word document operations
 
+A paragraph obtained through `Document.story_items` uses the Related text
+setter, including physical table-cell and rich main-body paragraphs. After
+validation and current-owner refresh, this setter invokes its existing
+checked Native paragraph continuation once. It does not speculate through
+the selected-table shortcut. `None` still means empty text. Publication keeps
+the established owner/revision policy: a supported held Related paragraph
+refreshes to the edited owner while its earlier run is stale. A refusal
+publishes nothing and preserves current handles. Body/Cell paragraph text,
+cell properties and `Cell.text` retain their own existing dispatch prefixes.
+No diagnostic export or private memory policy belongs to this public API.
+
 The private width, vertical alignment, shading, border and margin cell
 publishers can retain their actually computed owned table on a real local
 publication decline. Reuse additionally requires no related owner and the same

@@ -3028,6 +3028,15 @@ clone occurs on the qualified path.
 
 ## Shared Word document operations
 
+Validated Related paragraph text handles use one checked publication. This
+includes rich main-body and physical-cell handles obtained from story items.
+Their text setter skips the speculative selected-table publisher, executes the
+actual paragraph snapshot and second reader once, applies one callback and
+publishes that checked result. The generic Native direct-cell endpoint and
+Body/Cell paragraph, property and cell-text routes retain their distinct
+qualification and error prefixes. No new authority or retained history joins
+this dispatch.
+
 Comparison normalization keeps its first successful body range and borrows that
 same immutable UTF8 slice for the typed story reader and source guard. Physical
 coordinates, namespace bindings, masking and all other source checks remain.
