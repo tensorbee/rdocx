@@ -707,3 +707,11 @@ Recorded by the claude INT from independent microscope pass 1 (`~/rdocx-temp-cus
 **A9 tab leg on the predecessor (pass 1 N9).** The row called the integration tab leg GREEN on the predecessor. It is RED there, because the predecessor model reads the style id raw as `T<TAB>1`, so `source.style("T 1")` is absent (`native-base-integration6.log:293`). The fixed expectation is unchanged, and the observed RED stands as predecessor evidence.
 
 **HLD 04 wording (pass 1 S3).** The approved sentence overstated two rules. The implementation corrects the new HLD 04 paragraph so that it matches the reader classes and the writers: R1 readers decode references and apply attribute value normalization, R2 readers (legacy form field values, `w:instr`, glossary values and `resolved_element_attribute`) unescape references and keep literal whitespace, and table captions and descriptions read as R1 with their raw text fallback. Namespace declaration values keep their literal form in the `rdocx-oxml` writers (A1), while the `rdocx` comparison and document facades that replay namespace bindings write them through the Word attribute escaper. The wording is reviewed with the remediation.
+
+## INT clarification 4, 2026-11-12
+
+Recorded by the claude INT from independent microscope pass 4 (`~/rdocx-temp-custody-20261112/s961-f314-impl-1/reviews/F-X314-microscope-pass-4.md`, sha256 15940483). No user decision changes and no product source changes.
+
+**Style `w:aliases`.** The Problem section and A3 treat `w:aliases` as a decoded style scalar. It is not modelled: it is style child rank 1 (`crates/rdocx-oxml/src/styles.rs:1952`), `style_scalar_rank` admits only ranks 0 and 2 to 11 (`:1977-1979`), so the element is captured into `extra_xml` and replayed byte for byte, with no read and no regeneration. The A3 `w:aliases` value therefore proves verbatim preservation, not decoding.
+
+**Numbering level `w:pStyle`.** The numbering level `w:lvl/w:pStyle` stays an unchanged R1 reader through `typed_leaf_value` (`numbering.rs:3334`, `:3460`, `decoded_and_normalized_value` at `:788-790`) and refuses a value it cannot decode, as before. Only the paragraph property `w:pStyle` (`paragraph_properties.rs:986`) gains the raw text fallback. The HLD 04 paragraph names the readers exactly.
