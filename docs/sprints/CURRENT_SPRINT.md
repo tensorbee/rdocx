@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 32 registered stories comprise five S, thirteen M, thirteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
+**Sizing**: the 32 registered stories comprise four S, thirteen M, fourteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -51,7 +51,7 @@
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | M | done | - |
 | F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S | in-progress | claude |
 | F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | M | pending | - |
-| F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | S | pending | - |
+| F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | L | pending | - |
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | pending | - |
 
 ## Sequencing note

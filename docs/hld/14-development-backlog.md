@@ -9383,14 +9383,14 @@ Inventory every Python writer that reaches an infallible relationship writer, in
 ### F-X314, Preserve tab, line feed and carriage return in Word part attribute values
 
 **Sprint**: S96.1
-**Size**: S
+**Size**: L
 **Depends on**: F-X312
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md preserved XML and attribute values, 10-bindings-spec.md Python story links.
 
 A Word part attribute value such as `w:tooltip` that holds a tab, line feed or carriage return is written literally, and XML 1.0 attribute value normalization reads it back as a space. The F-X312 design probe saw this on 2026-11-12. The user routed it under Q-S961-INT-15.
 
-Inventory the Word part attribute writers that can receive these characters from public input, write them as character references so the exact value round-trips, and keep every other byte unchanged. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. Any hash delta must be declared. No new public API, file or module is selected by registration.
+Inventory the Word part attribute writers that can receive these characters from public input, write them as character references so the exact value round-trips, and keep every other byte unchanged. Under Q-S961-INT-22 the story also repairs the raw-byte attribute readers for font names, style names and ids, style references and font table names, which today read `R&D` back as `R&amp;D` and write `R&amp;amp;D`, and then applies the same rule to them. Under Q-S961-INT-23 it also covers custom document property names in `docProps/custom.xml`, written by the shared oxml-core crate, and the preserved attribute writers that lose character references when an opened element is regenerated. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. Any hash delta must be declared. No new public API, file or module is selected by registration.
 
 ### F-X315, Return an error instead of panicking when rich mail merge exhausts template relationship ids
 

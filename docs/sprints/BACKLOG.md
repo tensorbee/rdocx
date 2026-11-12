@@ -893,7 +893,7 @@ HLD14 contract before adopting contributor changes.
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | S96.1 | M | done |
 | F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S96.1 | S | in-progress |
 | F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | S96.1 | M | pending |
-| F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | S96.1 | S | pending |
+| F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | S96.1 | L | pending |
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
