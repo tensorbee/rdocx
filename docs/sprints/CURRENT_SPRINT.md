@@ -37,7 +37,7 @@
 | F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | L | done | - |
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | in-progress | claude |
 | F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | in-progress | codex |
-| F-X300 | Reuse bundled fonts and index shaping and layout caches | M | in-progress | codex |
+| F-X300 | Reuse bundled fonts and index shaping and layout caches | M | in-progress | claude |
 | F-X301 | Share media and caller-font bytes through layout, export and output | L | pending | - |
 | F-X302 | Prefilter and single-pass text replacement | M | in-progress | codex |
 | F-X303 | Reduce package open copies and XML capture allocations | M | in-progress | codex |
@@ -274,6 +274,10 @@ separately labelled Body-key behavior change as distinct commits. The plan
 stays approved. F-X295 work budgets for the new sites, installed public and
 typing, F-X286 combined repair, the full Native lib, timing, RSS and every final
 union obligation remain pending, with no AS_BUILT or SPRINT_TRACKER entry.
+
+## F-X300 claim transfer
+
+On 2026-11-12 the user chose to transfer F-X300 under Q-S961-INT-27, as F-X286 was transferred under Q-S961-INT-02. F-X300 ownership moves from codex to claude on a new worker branch `work/f-x300-claude` cut from the current sprint head, which includes the integrated F-X298 source the plan requires. The original codex claim, its immutable Base `3cb2230f`, branch `work/f-x300-codex` and its held worktree with two uncommitted files stay untouched as retained history. Any held work is ported to the new worker only after hash verification. No F-X300 obligation, acceptance row or user scope decision changes with this transfer.
 
 ## F-X286 claim transfer
 
