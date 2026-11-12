@@ -42984,15 +42984,23 @@ impl Document {
     /// Public so callers can pre-embed an image and then pass the returned
     /// `rel_id` to [`crate::Cell::add_picture`] for inline cell images.
     pub fn embed_image(&mut self, image_data: &[u8], filename: &str) -> String {
+        self.stage_embedded_image(image_data, filename)
+            .expect("an in-memory package cannot exhaust every relationship identifier")
+    }
+
+    pub(crate) fn stage_embedded_image(
+        &mut self,
+        image_data: &[u8],
+        filename: &str,
+    ) -> Result<String> {
         let mut candidate = self.clone_for_staging();
         let owner = candidate.doc_part_name.clone();
-        let relationship_id = candidate
-            .add_image_relationship_checked(&owner, image_data, filename)
-            .expect("an in-memory package cannot exhaust every relationship identifier");
+        let relationship_id =
+            candidate.add_image_relationship_checked(&owner, image_data, filename)?;
         candidate.register_pending_relationship(&owner, &relationship_id);
         candidate.invalidate_layout();
         self.commit_staged_mutation(candidate);
-        relationship_id
+        Ok(relationship_id)
     }
 
     /// Whether the given numbering definition renders as bullets (true)
@@ -43186,7 +43194,7 @@ impl Document {
         self.stage_hyperlink_relationship(url)
     }
 
-    fn stage_hyperlink_relationship(&mut self, url: &str) -> Result<String> {
+    pub(crate) fn stage_hyperlink_relationship(&mut self, url: &str) -> Result<String> {
         let mut candidate = self.clone_for_staging();
         candidate.invalidate_layout();
         let owner = candidate.doc_part_name.clone();
@@ -45330,28 +45338,28 @@ impl Document {
     /// doc.add_paragraph("third decimal").set_numbering(num_id, 1);
     /// ```
     pub fn add_list_definition(&mut self, levels: &[ListLevel]) -> u32 {
+        self.stage_list_definition(levels)
+            .expect("an in-memory document can add a list definition")
+    }
+
+    pub(crate) fn stage_list_definition(&mut self, levels: &[ListLevel]) -> Result<u32> {
         if levels
             .iter()
             .take(9)
             .enumerate()
             .any(|(level, value)| validate_list_level(level as u32, value).is_err())
         {
-            return 0;
+            return Ok(0);
         }
         let mut candidate = self.clone_for_staging();
-        candidate
-            .reserve_numbering_bundle()
-            .expect("an in-memory document can allocate a numbering part");
+        candidate.reserve_numbering_bundle()?;
         candidate.invalidate_layout();
         let formats: Vec<(ST_NumberFormat, Option<u32>)> = levels
             .iter()
             .take(9)
             .map(|level| (level.format.to_st(), level.start))
             .collect();
-        let (abstract_id, num_id) = candidate
-            .identifiers
-            .reserve_numbering_ids()
-            .expect("an in-memory document cannot exhaust numbering identifiers");
+        let (abstract_id, num_id) = candidate.identifiers.reserve_numbering_ids()?;
         let num_id = candidate
             .ensure_numbering()
             .add_list_with_ids(&formats, abstract_id, num_id);
@@ -45368,10 +45376,10 @@ impl Document {
             }
         }
         if candidate.validate_numbering_graph().is_err() {
-            return 0;
+            return Ok(0);
         }
         self.commit_staged_mutation(candidate);
-        num_id
+        Ok(num_id)
     }
 
     /// Inspect all abstract numbering definitions in package order.
@@ -77747,6 +77755,202 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(package_bytes(&anchored), before);
         assert_eq!(anchored.paragraph_count(), 0);
+    }
+
+    // A seeded list whose numbering part already holds w:numId="4294967295",
+    // so the next numbering instance id cannot be reserved.
+    fn fx313_numbering_exhausted_source() -> Vec<u8> {
+        let mut seed = Document::new();
+        seed.add_paragraph("held body");
+        seed.add_bullet_list_item("seed", 0);
+        let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let xml =
+            String::from_utf8(package.get_part("/word/numbering.xml").unwrap().to_vec()).unwrap();
+        let abstract_id = xml
+            .split("w:abstractNumId=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .unwrap()
+            .to_owned();
+        let xml = xml.replace(
+            "</w:numbering>",
+            &format!(
+                "<w:num w:numId=\"{}\"><w:abstractNumId w:val=\"{abstract_id}\"/></w:num></w:numbering>",
+                u32::MAX
+            ),
+        );
+        package.set_part("/word/numbering.xml", xml.into_bytes());
+        let mut output = Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        output.into_inner()
+    }
+
+    #[test]
+    fn importers_return_id_exhaustion_instead_of_panicking() {
+        let link = "relationship id range is exhausted";
+        let numbering_part =
+            "numbering relationship allocation failed: relationship id range is exhausted";
+        let instance = "numbering instance id range is exhausted";
+        let images = [crate::HtmlImageResource {
+            source: "a.png",
+            bytes: super::watermark_tests::PNG,
+            filename: "a.png",
+        }];
+
+        let source = fx311_exhausted_source();
+        let template = Document::from_bytes(&source).unwrap();
+        let before = fx311_package_bytes(&template);
+        for (markdown, images, expected) in [
+            ("[x](https://example.com/ok)", &[][..], link),
+            ("![a](a.png)", &images[..], link),
+            ("- a\n", &[][..], numbering_part),
+        ] {
+            let error = Document::from_markdown_with_options(markdown, Some(&template), images)
+                .err()
+                .unwrap();
+            assert_eq!(error.to_string(), expected, "{markdown}");
+            assert_eq!(fx311_package_bytes(&template), before);
+        }
+        let error = Document::from_html_with_options(
+            "<p><a href=\"https://example.com/ok\">x</a></p>",
+            Some(&template),
+            &[],
+        )
+        .err()
+        .unwrap();
+        assert_eq!(error.to_string(), link);
+        assert_eq!(fx311_package_bytes(&template), before);
+
+        let mut destination = Document::from_bytes(&source).unwrap();
+        let before = fx311_package_bytes(&destination);
+        let body = destination.stories().unwrap()[0].clone();
+        let error = destination
+            .insert_html_fragment(&ContentLocation::end(body), "<ul><li>a</li></ul>", &[])
+            .unwrap_err();
+        assert_eq!(error.to_string(), numbering_part);
+        assert_eq!(fx311_package_bytes(&destination), before);
+
+        let source = fx313_numbering_exhausted_source();
+        let template = Document::from_bytes(&source).unwrap();
+        let before = fx311_package_bytes(&template);
+        let error = Document::from_markdown_with_options("- a\n", Some(&template), &[])
+            .err()
+            .unwrap();
+        assert_eq!(error.to_string(), instance);
+        assert_eq!(fx311_package_bytes(&template), before);
+        let mut destination = Document::from_bytes(&source).unwrap();
+        let before = fx311_package_bytes(&destination);
+        let body = destination.stories().unwrap()[0].clone();
+        let error = destination
+            .insert_html_fragment(&ContentLocation::end(body), "<ul><li>a</li></ul>", &[])
+            .unwrap_err();
+        assert_eq!(error.to_string(), instance);
+        assert_eq!(fx311_package_bytes(&destination), before);
+    }
+
+    #[test]
+    fn infallible_image_and_list_writers_keep_their_exhaustion_panics() {
+        use sha2::{Digest, Sha256};
+        use std::io::Read;
+
+        let mut embedded = Document::from_bytes(&fx311_exhausted_source()).unwrap();
+        let before = fx311_package_bytes(&embedded);
+        let payload = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            embedded.embed_image(b"image", "image.png");
+        }))
+        .unwrap_err();
+        assert_eq!(
+            payload.downcast_ref::<String>().map(String::as_str),
+            Some(
+                r#"an in-memory package cannot exhaust every relationship identifier: Other("relationship id range is exhausted")"#
+            )
+        );
+        assert_eq!(fx311_package_bytes(&embedded), before);
+
+        // The payload text is A10's, because it changes under Q-S961-INT-18.
+        for source in [fx311_exhausted_source(), fx313_numbering_exhausted_source()] {
+            let mut document = Document::from_bytes(&source).unwrap();
+            let before = fx311_package_bytes(&document);
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                document.add_list_definition(&[ListLevel::decimal()]);
+            }));
+            assert!(result.is_err());
+            assert_eq!(fx311_package_bytes(&document), before);
+        }
+
+        // Both 0 sentinels: an invalid level, and a numbering graph failure
+        // after every staging step succeeded.
+        let mut invalid = Document::new();
+        let before = fx311_package_bytes(&invalid);
+        let level = ListLevel::decimal().indentation(
+            None,
+            Some(oxml_core::Twips(360)),
+            Some(oxml_core::Twips(360)),
+        );
+        assert_eq!(invalid.add_list_definition(&[level]), 0);
+        assert_eq!(fx311_package_bytes(&invalid), before);
+        assert!(invalid.numbering_definitions().is_empty());
+        let mut graph = Document::new();
+        let normal = std::sync::Arc::make_mut(&mut graph.styles)
+            .styles
+            .iter_mut()
+            .find(|style| style.style_id == "Normal")
+            .unwrap();
+        normal.ppr = Some(CT_PPr {
+            num_id: Some(99),
+            ..CT_PPr::default()
+        });
+        let before = fx311_package_bytes(&graph);
+        assert_eq!(graph.add_list_definition(&[ListLevel::decimal()]), 0);
+        assert_eq!(fx311_package_bytes(&graph), before);
+        assert!(graph.numbering_definitions().is_empty());
+
+        // Compared by hand between the predecessor and the fixed source.
+        let mut valid = Document::new();
+        assert_ne!(valid.add_list_definition(&[ListLevel::decimal()]), 0);
+        valid.embed_image(super::watermark_tests::PNG, "image.png");
+        let mut archive = zip::ZipArchive::new(Cursor::new(valid.to_bytes().unwrap())).unwrap();
+        for name in [
+            "word/document.xml",
+            "word/numbering.xml",
+            "word/_rels/document.xml.rels",
+        ] {
+            let mut data = Vec::new();
+            archive
+                .by_name(name)
+                .unwrap()
+                .read_to_end(&mut data)
+                .unwrap();
+            let digest = Sha256::digest(&data)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>();
+            println!("FX313 valid {name} sha256 {digest}");
+        }
+    }
+
+    #[test]
+    fn add_list_definition_panics_with_the_accepted_single_text() {
+        for (source, inner) in [
+            (
+                fx311_exhausted_source(),
+                r#"Other("numbering relationship allocation failed: relationship id range is exhausted")"#,
+            ),
+            (
+                fx313_numbering_exhausted_source(),
+                r#"Other("numbering instance id range is exhausted")"#,
+            ),
+        ] {
+            let mut document = Document::from_bytes(&source).unwrap();
+            let payload = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                document.add_list_definition(&[ListLevel::decimal()]);
+            }))
+            .unwrap_err();
+            assert_eq!(
+                payload.downcast_ref::<String>().map(String::as_str),
+                Some(format!("an in-memory document can add a list definition: {inner}").as_str())
+            );
+        }
     }
 
     #[test]

@@ -3318,18 +3318,21 @@ impl Importer<'_> {
             ));
         }
         let ordered = list.value().name() == "ol";
-        let list_id = list_id.unwrap_or_else(|| {
-            let levels: Vec<_> = (0..9)
-                .map(|_| {
-                    if ordered {
-                        ListLevel::decimal()
-                    } else {
-                        ListLevel::bullet()
-                    }
-                })
-                .collect();
-            self.document.add_list_definition(&levels)
-        });
+        let list_id = match list_id {
+            Some(id) => id,
+            None => {
+                let levels: Vec<_> = (0..9)
+                    .map(|_| {
+                        if ordered {
+                            ListLevel::decimal()
+                        } else {
+                            ListLevel::bullet()
+                        }
+                    })
+                    .collect();
+                self.document.stage_list_definition(&levels)?
+            }
+        };
         let mut spec = if ordered {
             ListLevel::decimal()
         } else {
@@ -3967,7 +3970,7 @@ impl Importer<'_> {
                             )?
                         } else {
                             self.document
-                                .embed_image(&resource.bytes, &resource.filename)
+                                .stage_embedded_image(&resource.bytes, &resource.filename)?
                         };
                         self.embedded_images
                             .insert(source.to_owned(), rel_id.clone());
@@ -4141,7 +4144,7 @@ impl Importer<'_> {
                     self.document
                         .add_html_hyperlink_relationship_to_story(story, url)?
                 } else {
-                    self.document.add_hyperlink_relationship(url)
+                    self.document.stage_hyperlink_relationship(url)?
                 };
                 hyperlink_ids.insert(url.clone(), relationship_id);
             }

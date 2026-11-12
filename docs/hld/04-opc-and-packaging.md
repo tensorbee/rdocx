@@ -1255,7 +1255,11 @@ must be unique within one physical XML part, but the same normalized value may
 occur in another part. Every accepted value joins the package-wide occupied set
 so later authored drawings remain globally fresh. Other duplicate definitions,
 exhausted ranges, and pending collisions fail before a staged candidate is
-published.
+published. Python writers and the HTML and Markdown importers return an
+exhausted relationship or numbering-instance identifier range as an error before
+any change. The documented infallible Native facades, such as
+`Document::add_hyperlink_relationship`, `embed_image` and `add_list_definition`,
+keep their panic.
 Comment ids are facade identities rather than serialization-order values.
 Authored values take the lowest unused nonnegative slot, and rdocx save and
 reopen do not renumber them or their reply links.

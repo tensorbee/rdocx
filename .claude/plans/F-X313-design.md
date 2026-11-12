@@ -197,7 +197,7 @@ Backlog promises: inventory of every Python writer reaching an infallible relati
 | C4 | Exhausted with an invalid URL | `RdocxError`, no panic | A valid-only fix with no probe (P2) |
 | C5 | Importers, link, image, list, template `Document` and path, `from_markdown` and `open_markdown`, Native `from_html_with_options`, `insert_html` after body, cell and header paragraphs, `ul` and `ol`, numbering part absent and present, numbering instance ids exhausted | Exact messages, template and destination unchanged | Any of the three call sites left infallible (H1, H3, H4), the checked `try_add_hyperlink_relationship` in the importer, which would make `from_html` U+FFFF an `XmlError` (H2) |
 | C6 | Native infallible facades on exhausted and valid input, invalid list level, numbering-graph failure | Panic conditions kept, `embed_image` payload kept, the accepted single `add_list_definition` text, both `0` sentinels, digests equal | A helper that loses the invalid-level `Ok(0)` (H5) or the graph-failure `Ok(0)` (H6), a different wrapper text (H7), a payload change on `embed_image` |
-| C7 | Already refusing routes | Unchanged | An edit that changes a shared admission or the error mapping (P4) |
+| C7 | Already refusing routes | Unchanged | An edit that changes a shared admission or the error mapping. A4 is the control for this and is GREEN on both wheels. P4 remaps only the two new binding arms and leaves this row GREEN (implementation microscope pass 1 N1) |
 
 Omitted axes: footer, first-page and even header variants share the header story path and the inventory shows them refusing. Endnote shares the footnote path. Abstract numbering id exhaustion goes through the same `reserve_numbering_ids` call as the instance case. Native-only rich mail merge is F-X315 under Q-S961-INT-19. The WASM crates expose none of these writers.
 
@@ -248,17 +248,17 @@ Unchanged. `scripts/hash_harness.py` runs `crates/rdocx/examples/generate_all_sa
 
 ## Implementation checklist
 
-- [ ] Recheck that F-X311 is still `done`, the claim Base is at or after 49753f76, and the pins above hold. If F-X312 landed first, record the A3 message and A6 digests on that Base (Dependency readiness)
-- [ ] Predecessor RED: wheel from the claim Base with the new legs, hash and A6 digests recorded, four legs failing with `PanicException`. Native A7 and A10 failing and A8 passing on a predecessor export holding only those three tests, A8 digests recorded
-- [ ] Binding: the two-arm staging in `PyParagraph::append_run` with its comment, `crates/rdocx-py/src/paragraph.rs`
-- [ ] Native: `stage_hyperlink_relationship` to `pub(crate)`, `stage_embedded_image` and `stage_list_definition` with their infallible wrappers, `crates/rdocx/src/document.rs`
-- [ ] Native: the three importer call sites in `crates/rdocx/src/html.rs`, links (`:4144`), images (`:3970`) and list definitions (`:3331`), which cover `from_markdown`, `open_markdown`, `insert_html` and the Native and CLI template importers
-- [ ] Keep `stage_embedded_image(&mut self, image_data: &[u8], filename: &str) -> Result<String>` `pub(crate)` with that signature for F-X315, and leave `field.rs:8139` unchanged
-- [ ] Tests: the three Native tests A7, A8 (with both `0` sentinels) and A10 (full accepted payloads). The Python test and helper with the link legs and the importer legs `importers` and `numbering_ids` (template `Document` and path, `open_markdown`, link, image, list, `insert_html` after body, cell and header), A7 with the Markdown, HTML and `insert_html_fragment` legs, all samples as ASCII escapes
-- [ ] GREEN on a fresh fixed wheel and the fixed Native source, then mutants P1 to P5 and H1 to H7, each in its own export and target, recording that P mutants leave the importer legs GREEN and H mutants leave the binding legs GREEN
-- [ ] Existing controls and the A9 inventory rerun, exits and counts from the runs
-- [ ] HLD 04, both HLD 10 sentences, the HLD 14 entry
-- [ ] Labelled behaviour commit `F-X313, return relationship and numbering id exhaustion as errors from Python writers`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Recheck that F-X311 is still `done`, the claim Base is at or after 49753f76, and the pins above hold. If F-X312 landed first, record the A3 message and A6 digests on that Base (Dependency readiness)
+- [x] Predecessor RED: wheel from the claim Base with the new legs, hash and A6 digests recorded, four legs failing with `PanicException`. Native A7 and A10 failing and A8 passing on a predecessor export holding only those three tests, A8 digests recorded
+- [x] Binding: the two-arm staging in `PyParagraph::append_run` with its comment, `crates/rdocx-py/src/paragraph.rs`
+- [x] Native: `stage_hyperlink_relationship` to `pub(crate)`, `stage_embedded_image` and `stage_list_definition` with their infallible wrappers, `crates/rdocx/src/document.rs`
+- [x] Native: the three importer call sites in `crates/rdocx/src/html.rs`, links (`:4144`), images (`:3970`) and list definitions (`:3331`), which cover `from_markdown`, `open_markdown`, `insert_html` and the Native and CLI template importers
+- [x] Keep `stage_embedded_image(&mut self, image_data: &[u8], filename: &str) -> Result<String>` `pub(crate)` with that signature for F-X315, and leave `field.rs:8139` unchanged
+- [x] Tests: the three Native tests A7, A8 (with both `0` sentinels) and A10 (full accepted payloads). The Python test and helper with the link legs and the importer legs `importers` and `numbering_ids` (template `Document` and path, `open_markdown`, link, image, list, `insert_html` after body, cell and header), A7 with the Markdown, HTML and `insert_html_fragment` legs, all samples as ASCII escapes
+- [x] GREEN on a fresh fixed wheel and the fixed Native source, then mutants P1 to P5 and H1 to H7, each in its own export and target, recording that P mutants leave the importer legs GREEN and H mutants leave the binding legs GREEN
+- [x] Existing controls and the A9 inventory rerun, exits and counts from the runs
+- [x] HLD 04, both HLD 10 sentences, the HLD 14 entry
+- [x] Labelled behaviour commit `F-X313, return relationship and numbering id exhaustion as errors from Python writers`, with `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 

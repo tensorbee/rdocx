@@ -611,7 +611,21 @@ impl PyParagraph {
                                 .add_hyperlink_relationship_to_story(location.story(), url)
                                 .map_err(|error| crate::rdocx_to_pyerr(py, error))?
                         }
-                        _ => candidate.add_hyperlink_relationship(url),
+                        _ if url.chars().all(oxml_core::xml::is_xml_1_0_character) => candidate
+                            .try_add_hyperlink_relationship(url)
+                            .map_err(|error| crate::rdocx_to_pyerr(py, error))?,
+                        _ => {
+                            // A URL XML 1.0 cannot carry is refused later, by the body
+                            // check or the checked cell edit. It is staged unchecked so
+                            // those refusals keep their order. The admission does not
+                            // read the URL, so it is checked first on a discarded
+                            // clone, where an exhausted range returns its error.
+                            candidate
+                                .clone_for_staging()
+                                .try_add_hyperlink_relationship("")
+                                .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
+                            candidate.add_hyperlink_relationship(url)
+                        }
                     })
                 }
                 None => None,

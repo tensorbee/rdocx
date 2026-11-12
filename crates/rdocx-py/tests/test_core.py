@@ -15226,6 +15226,320 @@ def test_external_hyperlink_url_whitespace_round_trips_on_every_route(leg):
         assert _fx312_urls(document) == _fx312_reread_urls(document) == [spaced]
 
 
+_FX313_EXHAUSTED = "relationship id range is exhausted"
+_FX313_NUMBERING_PART = "numbering relationship allocation failed: relationship id range is exhausted"
+_FX313_NUMBERING_IDS = "numbering instance id range is exhausted"
+_FX313_OK = "https://example.com/ok"
+_FX313_MAIN = "word/_rels/document.xml.rels"
+_FX313_IMAGES = (("a.png", PNG, "a.png"),)
+_FX313_DEEP = (
+    "<w:sdt><w:sdtPr/><w:sdtContent><w:sdt><w:sdtPr/><w:sdtContent>"
+    "<w:p><w:r><w:t>deep</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt>"
+)
+# The F-X311 cell refusal on a document whose range is not exhausted.
+_FX313_CELL_MESSAGE = (
+    "OPC package error: /word/_rels/document.xml.rels holds U+0001 at line 7, column 140, "
+    "a character XML 1.0 cannot carry"
+)
+
+
+def _fx313_exhausted(document, part=_FX313_MAIN):
+    """Reopen document with rId4294967295 added to the named relationship part."""
+
+    def inject(data):
+        assert b'Id="rId4294967295"' not in data
+        result = data.replace(
+            b"</Relationships>",
+            b'<Relationship Id="rId4294967295" Type="http://schemas.openxmlformats.org/'
+            b'officeDocument/2006/relationships/hyperlink" Target="https://example.com/max" '
+            b'TargetMode="External"/></Relationships>',
+        )
+        assert result != data
+        injected.append(part)
+        return result
+
+    injected = []
+    exhausted = _fx261_replace_part(document, part, inject)
+    assert injected == [part]
+    return exhausted
+
+
+def _fx313_exhaust_numbering(data):
+    abstract = data.split(b'w:abstractNumId="', 1)[1].split(b'"', 1)[0]
+    return data.replace(
+        b"</w:numbering>",
+        b'<w:num w:numId="4294967295"><w:abstractNumId w:val="' + abstract + b'"/></w:num></w:numbering>',
+    )
+
+
+def _fx313_cell(document):
+    return document.tables[0].rows[0].cells[0].paragraphs[0]
+
+
+def _fx313_placement(placement, exhausted=True):
+    """An A1 placement, its paragraph taken from the document returned."""
+    if placement in ("direct", "block_control"):
+        document = _fx310_body_paragraph(placement)[0]
+        locate = lambda document: document.paragraphs[0 if placement == "direct" else 1]  # noqa: E731
+    elif placement == "cell":
+        document, locate = _fx310_cell_or_related("cell")[0], _fx313_cell
+    else:
+        document, locate = _fx310_link_owner("cell")[0], _fx313_cell
+    if exhausted:
+        document = _fx313_exhausted(document)
+    return document, locate(document)
+
+
+def _fx313_held():
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("held body")
+    return document
+
+
+def _fx313_destination(seed_list=False):
+    """Body, table-cell and header paragraphs for insert_html."""
+    document = _fx313_held()
+    if seed_list:
+        document.add_bullet_list_item("seed")
+    document.add_table(1, 1)
+    document.section(0).header.add_paragraph("held header")
+    return document
+
+
+_FX313_DESTINATIONS = (
+    ("body", lambda document: document.paragraphs[0]),
+    ("cell", _fx313_cell),
+    ("header", lambda document: document.section(0).header.paragraphs[0]),
+)
+
+
+def _fx313_story_seeded(build, kind):
+    """A story owner gains its relationship part with its first link."""
+
+    def seeded():
+        document = build()
+        story = next(story for story in document.stories if story.kind == kind)
+        document.add_hyperlink_to_story(story, "seed", "https://example.com/seed")
+        return document
+
+    return seeded
+
+
+def _fx313_story_paragraph(document, kind, text):
+    return next(item.paragraph for item in document.story_items
+                if item.story.kind == kind and item.kind == "paragraph" and item.paragraph.text == text)
+
+
+def _fx313_assert_refused(document, action, message=_FX313_EXHAUSTED):
+    import rdocx
+
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError) as refused:
+        action()
+    assert type(refused.value) is rdocx.RdocxError, repr(refused.value)
+    assert str(refused.value) == message
+    assert document.to_bytes() == before
+
+
+def _fx313_digests(document):
+    import hashlib
+
+    archive = zipfile.ZipFile(io.BytesIO(document.to_bytes()))
+    names = set(archive.namelist())
+    return {
+        name: hashlib.sha256(archive.read(name)).hexdigest() if name in names else "absent"
+        for name in ("word/document.xml", "word/_rels/document.xml.rels", "word/numbering.xml")
+    }
+
+
+def _fx313_valid_cases(tmp_path):
+    import rdocx
+
+    cases = {}
+    for placement in ("direct", "block_control", "cell", "cell_xml"):
+        for index, url in enumerate((_FX313_OK, *_FX311_VALID_URLS)):
+            document, paragraph = _fx313_placement(placement, exhausted=False)
+            paragraph.add_hyperlink("link", url)
+            cases[f"link {placement} {index}"] = _fx313_digests(document)
+    template = _fx313_held()
+    for label, markdown, images in (
+        ("link", "[x](https://example.com/ok)", ()),
+        ("image", "![a](a.png)", _FX313_IMAGES),
+        ("list", "- a\n", ()),
+    ):
+        imported, _ = rdocx.Document.from_markdown(markdown, template=template, images=images)
+        cases[f"from_markdown {label}"] = _fx313_digests(imported)
+    markdown_path = tmp_path / "valid.md"
+    markdown_path.write_bytes(b"[x](https://example.com/ok)\n")
+    imported, _ = rdocx.Document.open_markdown(str(markdown_path), template=template)
+    cases["open_markdown link"] = _fx313_digests(imported)
+    for label, locate in _FX313_DESTINATIONS:
+        document = _fx313_destination()
+        document.insert_html("<ul><li>a</li></ul>", after=locate(document))
+        cases[f"insert_html list {label}"] = _fx313_digests(document)
+    return cases
+
+
+@pytest.mark.parametrize(
+    "leg",
+    ["exhausted_links", "exhausted_order", "cell_message", "already_refusing", "importers",
+     "numbering_ids", "valid_parity"],
+)
+def test_python_writers_return_id_exhaustion_instead_of_panicking(leg, tmp_path):
+    import rdocx
+
+    if leg == "exhausted_links":
+        for placement, held in (
+            ("direct", ("held body", 1)),
+            ("block_control", ("held body", 1)),
+            ("cell", ("", 0)),
+            ("cell_xml", ("held body", 1)),
+        ):
+            document, paragraph = _fx313_placement(placement)
+            assert (paragraph.text, len(paragraph.runs)) == held
+            _fx313_assert_refused(document, lambda paragraph=paragraph: paragraph.add_hyperlink("link", _FX313_OK))
+            assert (paragraph.text, len(paragraph.runs)) == held
+    elif leg == "exhausted_order":
+        stale_document, stale = _fx313_placement("direct")
+        stale_document.insert_section(0)
+        stale_before = stale_document.to_bytes()
+        with pytest.raises(rdocx.StaleElementError):
+            stale.add_hyperlink("link", _FX311_BAD_URL)
+        assert stale_document.to_bytes() == stale_before
+        document, paragraph = _fx313_placement("direct")
+        before = document.to_bytes()
+        with pytest.raises(NotImplementedError, match="add_internal_hyperlink"):
+            paragraph.add_hyperlink("link", _FX311_BAD_URL, anchor=paragraph)
+        assert document.to_bytes() == before
+        # Exhaustion precedes the tooltip, text and URL refusals.
+        for action in (
+            lambda: paragraph.add_hyperlink("link", _FX313_OK, tooltip="\x02"),
+            lambda: paragraph.add_hyperlink("\x01", _FX313_OK),
+            lambda: paragraph.add_hyperlink("link", _FX311_BAD_URL),
+        ):
+            _fx313_assert_refused(document, action)
+        cell_document, cell = _fx313_placement("cell")
+        for action in (
+            lambda: cell.add_hyperlink("link", _FX313_OK, tooltip="\x02"),
+            lambda: cell.add_hyperlink("link", _FX311_BAD_URL),
+        ):
+            _fx313_assert_refused(cell_document, action)
+        # And the two-level route refusal.
+        deep = _fx313_exhausted(_replace_document_body(rdocx.Document(), _FX313_DEEP))
+        for url in (_FX313_OK, _FX311_BAD_URL):
+            _fx313_assert_refused(deep, lambda url=url: deep.paragraphs[0].add_hyperlink("link", url))
+    elif leg == "cell_message":
+        document, paragraph = _fx310_cell_or_related("cell")
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError) as refused:
+            paragraph.add_hyperlink("link", _FX311_BAD_URL)
+        assert type(refused.value) is rdocx.PackageError
+        assert str(refused.value) == _FX313_CELL_MESSAGE
+        assert document.to_bytes() == before
+    elif leg == "already_refusing":
+        header = "word/_rels/header1.xml.rels"
+        cases = (
+            (lambda: rdocx.Document.from_bytes(_fx286_related_p1()), _FX313_MAIN,
+             lambda d: _fx286_related_item(d, "first cell").paragraph.add_hyperlink("link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (_fx313_story_seeded(lambda: _fx311_route_paragraph("header")[0], "header"), header,
+             lambda d: _fx313_story_paragraph(d, "header", "held header").add_hyperlink("link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (_fx313_story_seeded(lambda: _fx311_route_paragraph("footnote")[0], "footnote"),
+             "word/_rels/footnotes.xml.rels",
+             lambda d: _fx313_story_paragraph(d, "footnote", " held note").add_hyperlink("link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (_fx313_story_seeded(lambda: _fx311_route_paragraph("comment")[0], "comment"),
+             "word/_rels/comments.xml.rels",
+             lambda d: _fx313_story_paragraph(d, "comment", "note text").add_hyperlink("link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (lambda: _fx311_story("body")[0], _FX313_MAIN,
+             lambda d: d.add_hyperlink_to_story(next(s for s in d.stories if s.kind == "body"), "link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (_fx313_story_seeded(lambda: _fx311_story("header")[0], "header"), header,
+             lambda d: d.add_hyperlink_to_story(next(s for s in d.stories if s.kind == "header"), "link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (lambda: _fx311_linked("anchor")[0], _FX313_MAIN,
+             lambda d: d.set_hyperlink_url(d.hyperlinks[0], _FX313_OK), _FX313_EXHAUSTED),
+            (_fx313_held, _FX313_MAIN,
+             lambda d: d.insert_html('<p><a href="https://example.com/ok">x</a></p>', after=d.paragraphs[0]),
+             _FX313_EXHAUSTED),
+            (_fx313_held, _FX313_MAIN,
+             lambda d: d.insert_html('<p><img src="a.png"/></p>', after=d.paragraphs[0], images=_FX313_IMAGES),
+             _FX313_EXHAUSTED),
+            (_fx313_held, _FX313_MAIN, lambda d: d.add_picture(PNG, "b.png"), _FX313_EXHAUSTED),
+            (_fx313_held, _FX313_MAIN, lambda d: d.paragraphs[0].runs[0].add_picture(PNG, "b.png"),
+             _FX313_EXHAUSTED),
+            (lambda: _fx310_cell_or_related("cell")[0], _FX313_MAIN,
+             lambda d: d.tables[0].rows[0].cells[0].add_picture(PNG, "b.png"),
+             _FX313_EXHAUSTED),
+            (_fx313_held, _FX313_MAIN, lambda d: d.set_header("h"),
+             "header or footer relationship allocation failed: relationship id range is exhausted"),
+            (_fx313_held, _FX313_MAIN, lambda d: d.add_bullet_list_item("item"), _FX313_NUMBERING_PART),
+        )
+        for build, part, action, message in cases:
+            document = _fx313_exhausted(build(), part)
+            _fx313_assert_refused(document, lambda document=document, action=action: action(document), message)
+    elif leg in ("importers", "numbering_ids"):
+        if leg == "importers":
+            template = _fx313_exhausted(_fx313_held())
+            destination = lambda: _fx313_exhausted(_fx313_destination())  # noqa: E731
+            list_message = _FX313_NUMBERING_PART
+        else:
+            seeded = _fx313_held()
+            seeded.add_bullet_list_item("seed")
+            template = _fx261_replace_part(seeded, "word/numbering.xml", _fx313_exhaust_numbering)
+            destination = lambda: _fx261_replace_part(  # noqa: E731
+                _fx313_destination(seed_list=True), "word/numbering.xml", _fx313_exhaust_numbering
+            )
+            list_message = _FX313_NUMBERING_IDS
+        template_path = tmp_path / "template.docx"
+        template_path.write_bytes(template.to_bytes())
+        path_before = template_path.read_bytes()
+        calls = [
+            (lambda: rdocx.Document.from_markdown("- a\n", template=template), list_message),
+            (lambda: rdocx.Document.from_markdown("- a\n", template=str(template_path)), list_message),
+        ]
+        if leg == "importers":
+            markdown_path = tmp_path / "link.md"
+            markdown_path.write_bytes(b"[x](https://example.com/ok)\n")
+            calls += [
+                (lambda: rdocx.Document.from_markdown("[x](https://example.com/ok)", template=template),
+                 _FX313_EXHAUSTED),
+                (lambda: rdocx.Document.from_markdown("[x](https://example.com/ok)", template=str(template_path)),
+                 _FX313_EXHAUSTED),
+                (lambda: rdocx.Document.open_markdown(str(markdown_path), template=template), _FX313_EXHAUSTED),
+                (lambda: rdocx.Document.from_markdown("![a](a.png)", template=template, images=_FX313_IMAGES),
+                 _FX313_EXHAUSTED),
+            ]
+        for action, message in calls:
+            _fx313_assert_refused(template, action, message)
+            assert template_path.read_bytes() == path_before
+        for html, destinations in (
+            ("<ul><li>a</li></ul>", _FX313_DESTINATIONS),
+            ("<ol><li>a</li></ol>", _FX313_DESTINATIONS[:1]),
+        ):
+            for _label, locate in destinations:
+                document = destination()
+                held = locate(document)
+                text = held.text
+                _fx313_assert_refused(
+                    document, lambda document=document, held=held: document.insert_html(html, after=held), list_message
+                )
+                assert held.text == text
+    else:
+        (tmp_path / "first").mkdir()
+        (tmp_path / "second").mkdir()
+        first = _fx313_valid_cases(tmp_path / "first")
+        second = _fx313_valid_cases(tmp_path / "second")
+        assert first == second
+        for label, digests in sorted(first.items()):
+            for name, digest in sorted(digests.items()):
+                print(f"FX313-A6 {label} | {name} | {digest}")
+
+
 def _fx268_body_work():
     from rdocx import _rdocx
 

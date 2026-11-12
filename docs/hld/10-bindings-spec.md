@@ -1829,6 +1829,12 @@ An external `url` holding a tab, line feed or carriage return is legal and is
 stored and reread exactly on every route, body, table cell, related story,
 `Document.add_hyperlink_to_story` and `Document.set_hyperlink_url`, through the
 shared relationship writer HLD 04 describes.
+When the owner's relationship id range is exhausted, body and table-cell
+external links raise `RdocxError` naming the exhausted range where the
+relationship is staged, after the handle and argument refusals and before the
+tooltip, route, text and URL refusals, with the document unchanged, as
+related-story links, `Document.add_hyperlink_to_story` and
+`Document.set_hyperlink_url` already do.
 `Document::set_hyperlink_url` and `remove_hyperlink` edit the link at one
 position of a story's `story_links` list in any story, through the relationship
 set of that story's part. A relationship that only this link references is
@@ -2133,7 +2139,12 @@ fetch external resources. Python `Document.from_html` and `open_html` return
 message records. `from_markdown` and `open_markdown` additionally accept an
 optional loaded Document or template path. Their explicit image map contains
 source, bytes and filename triples. Inputs are bounded UTF-8. WASM gains no
-import entry point.
+import entry point. An exhausted relationship or numbering id range on a
+`from_markdown` or `open_markdown` template, met by a link, an image or a list,
+raises `RdocxError` without changing the template. On an `insert_html`
+destination a list that needs a numbering part or a numbering instance raises it
+before any change, leaving the document and handles unchanged. The Native
+template importers and `insert_html_fragment` return the same error.
 
 Python `Document.insert_html(html, *, after, images=())` accepts a required
 live paragraph of this document and returns detached diagnostics. It inserts
