@@ -682,9 +682,7 @@ impl Document {
             names.insert(name.clone());
             allocated.push(name);
         }
-        candidate
-            .identifiers
-            .observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
         let mut paragraph = CT_P::new();
         paragraph.properties = options.properties.clone();
         paragraph.add_run(&format!("{} ", options.label));
@@ -701,7 +699,7 @@ impl Document {
             (&allocated[1], 0, 2),
             (&allocated[2], 1, 2),
         ] {
-            let id = candidate.identifiers.reserve_bookmark_id()?;
+            let id = Arc::make_mut(&mut candidate.identifiers).reserve_bookmark_id()?;
             paragraph
                 .anchor_accepted_range(
                     Some(start),
@@ -1374,35 +1372,26 @@ fn append_legacy_textbox_fields(
     paragraphs: &[&CT_P],
     capture_source: bool,
 ) -> Result<()> {
-    let mut seen = std::collections::HashSet::new();
-    for paragraph in paragraphs {
-        seen.insert(std::ptr::from_ref(*paragraph) as usize);
-    }
+    // One entry per physical text-box paragraph occurrence, in the order the
+    // setter counts them. Body slots and nested text-box bodies can share one
+    // allocation, so an address does not identify an occurrence.
     let mut extra = Vec::new();
     for paragraph in paragraphs {
-        collect_unseen_textbox_paragraphs(paragraph, &mut seen, &mut extra);
+        collect_textbox_paragraphs(paragraph, &mut extra);
     }
     append_legacy_form_infos(output, source_part, &extra, capture_source)
 }
 
-fn collect_unseen_textbox_paragraphs<'a>(
-    paragraph: &'a CT_P,
-    seen: &mut std::collections::HashSet<usize>,
-    extra: &mut Vec<&'a CT_P>,
-) {
+fn collect_textbox_paragraphs<'a>(paragraph: &'a CT_P, extra: &mut Vec<&'a CT_P>) {
     for path in paragraph.accepted_run_paths() {
         let Some(run) = paragraph.accepted_run(&path) else {
             continue;
         };
-        collect_drawings_in_run(run, seen, extra);
+        collect_drawings_in_run(run, extra);
     }
 }
 
-fn collect_drawings_in_run<'a>(
-    run: &'a CT_R,
-    seen: &mut std::collections::HashSet<usize>,
-    extra: &mut Vec<&'a CT_P>,
-) {
+fn collect_drawings_in_run<'a>(run: &'a CT_R, extra: &mut Vec<&'a CT_P>) {
     for content in &run.content {
         if let RunContent::Drawing(drawing) = content
             && let Some(shape) = drawing
@@ -1414,36 +1403,37 @@ fn collect_drawings_in_run<'a>(
                 let mut nested = Vec::new();
                 collect_body_paragraphs(body, &mut nested, None);
                 for nested in nested {
-                    push_unseen_paragraph(nested, seen, extra);
+                    push_textbox_paragraph(nested, extra);
                 }
             } else {
                 for nested in &shape.text {
-                    push_unseen_paragraph(nested, seen, extra);
+                    push_textbox_paragraph(nested, extra);
                 }
             }
         }
     }
 }
 
-fn push_unseen_paragraph<'a>(
-    paragraph: &'a CT_P,
-    seen: &mut std::collections::HashSet<usize>,
-    extra: &mut Vec<&'a CT_P>,
-) {
-    let identity = std::ptr::from_ref(paragraph) as usize;
-    if seen.insert(identity) {
-        extra.push(paragraph);
-        collect_unseen_textbox_paragraphs(paragraph, seen, extra);
-    }
+fn push_textbox_paragraph<'a>(paragraph: &'a CT_P, extra: &mut Vec<&'a CT_P>) {
+    extra.push(paragraph);
+    collect_textbox_paragraphs(paragraph, extra);
 }
 
-fn set_nth_legacy_textbox_in_body(
+pub(crate) fn set_nth_legacy_textbox_in_body(
     body: &mut CT_Body,
     remaining: &mut usize,
     value: LegacyFormFieldValue,
 ) -> Result<bool> {
     for content in &mut body.content {
-        let changed = match content {
+        // A slot whose borrowed walk proves no target and no error keeps its
+        // shared payload. Any other slot detaches and runs the real walk.
+        if let Some(count) = legacy_textbox_count_in_slot(content)
+            && *remaining >= count
+        {
+            *remaining -= count;
+            continue;
+        }
+        let changed = match std::sync::Arc::make_mut(content) {
             BodyContent::Paragraph(paragraph) => {
                 set_nth_legacy_textbox_in_paragraph(paragraph, remaining, value.clone())?
             }
@@ -2029,7 +2019,13 @@ fn set_nth_legacy_form_in_shape_body(
     value: LegacyFormFieldValue,
 ) -> Result<bool> {
     for content in &mut body.content {
-        let changed = match content {
+        if let Some(count) = legacy_shape_count_in_slot(content)
+            && *remaining >= count
+        {
+            *remaining -= count;
+            continue;
+        }
+        let changed = match std::sync::Arc::make_mut(content) {
             BodyContent::Paragraph(paragraph) => {
                 set_nth_legacy_form_in_paragraph(paragraph, remaining, value.clone())?
                     || set_nth_legacy_textbox_in_paragraph(paragraph, remaining, value.clone())?
@@ -2170,13 +2166,19 @@ fn set_nth_legacy_form_in_shape_control(
     Ok(false)
 }
 
-fn set_nth_legacy_form_in_body(
+pub(crate) fn set_nth_legacy_form_in_body(
     body: &mut CT_Body,
     remaining: &mut usize,
     value: LegacyFormFieldValue,
 ) -> Result<bool> {
     for content in &mut body.content {
-        let changed = match content {
+        if let Some(count) = legacy_form_count_in_slot(content)
+            && *remaining >= count
+        {
+            *remaining -= count;
+            continue;
+        }
+        let changed = match std::sync::Arc::make_mut(content) {
             BodyContent::Paragraph(paragraph) => {
                 set_nth_legacy_form_in_paragraph(paragraph, remaining, value.clone())?
             }
@@ -2362,6 +2364,305 @@ fn set_nth_legacy_form_in_control(
         ));
     }
     Ok(false)
+}
+
+// Borrowed mirrors of the legacy form setters above. Each returns how many
+// times its setter decrements `remaining` when it reaches no target, or None
+// when its setter could fail on this subtree. A slot whose count is at most
+// `remaining` is skipped without detaching it. Every other slot detaches and
+// runs the real setter, which keeps the target, the first error and the
+// shared counter exactly as before.
+
+fn legacy_form_count_in_slot(content: &BodyContent) -> Option<usize> {
+    match content {
+        BodyContent::Paragraph(paragraph) => legacy_form_count_in_paragraph(paragraph),
+        BodyContent::Table(table) => legacy_form_count_in_table(table),
+        BodyContent::ContentControl(control) => legacy_form_count_in_control(control),
+        BodyContent::RawXml(_) => Some(0),
+    }
+}
+
+fn legacy_form_count_in_paragraph(paragraph: &CT_P) -> Option<usize> {
+    let mut count = 0usize;
+    for boundary in 0..=paragraph.runs.len() {
+        for (_, _, _, control) in paragraph
+            .content_controls
+            .iter()
+            .filter(|(position, _, _, _)| *position == boundary)
+        {
+            count += legacy_form_count_in_control(control)?;
+        }
+        if let Some(run) = paragraph.runs.get(boundary) {
+            for content in &run.content {
+                if let RunContent::Field(field) = content {
+                    count += legacy_form_count_in_field(field)?;
+                }
+            }
+        }
+    }
+    Some(count)
+}
+
+/// Mirrors `set_nth_legacy_form_value_in_source_order`. The nested fields it
+/// visits are the ones the source-order listing reads.
+fn legacy_form_count_in_field(field: &Field) -> Option<usize> {
+    field.validate_legacy_form_owner().ok()?;
+    let mut count = usize::from(field.legacy_form.is_some());
+    for nested in field.nested_fields_in_source_order() {
+        count += legacy_form_count_in_field(nested)?;
+    }
+    Some(count)
+}
+
+fn legacy_form_count_in_table(table: &CT_Tbl) -> Option<usize> {
+    let mut count = 0usize;
+    for boundary in 0..=table.rows.len() {
+        for (_, _, control) in table
+            .content_controls
+            .iter()
+            .filter(|(position, _, _)| *position == boundary)
+        {
+            count += legacy_form_count_in_control(control)?;
+        }
+        if let Some(row) = table.rows.get(boundary) {
+            count += legacy_form_count_in_row(row)?;
+        }
+    }
+    Some(count)
+}
+
+fn legacy_form_count_in_row(row: &CT_Row) -> Option<usize> {
+    let mut count = 0usize;
+    for boundary in 0..=row.cells.len() {
+        for (_, _, control) in row
+            .content_controls
+            .iter()
+            .filter(|(position, _, _)| *position == boundary)
+        {
+            count += legacy_form_count_in_control(control)?;
+        }
+        if let Some(cell) = row.cells.get(boundary) {
+            count += legacy_form_count_in_cell(cell)?;
+        }
+    }
+    Some(count)
+}
+
+fn legacy_form_count_in_cell(cell: &CT_Tc) -> Option<usize> {
+    let mut count = 0usize;
+    for content in &cell.content {
+        count += match content {
+            CellContent::Paragraph(paragraph) => legacy_form_count_in_paragraph(paragraph)?,
+            CellContent::Table(table) => legacy_form_count_in_table(table)?,
+            CellContent::ContentControl(control) => legacy_form_count_in_control(control)?,
+        };
+    }
+    Some(count)
+}
+
+fn legacy_form_count_in_control(control: &CT_Sdt) -> Option<usize> {
+    let inline_positions = control
+        .inline_legacy_form_fields_with_content_indices()
+        .ok()?
+        .into_iter()
+        .map(|(content_index, _)| content_index)
+        .collect::<Vec<_>>();
+    let mut inline_index = 0usize;
+    let mut count = 0usize;
+    for content_index in 0..control.content.len() {
+        while inline_positions
+            .get(inline_index)
+            .is_some_and(|position| *position == content_index)
+        {
+            count += 1;
+            inline_index += 1;
+        }
+        // The setter wraps a direct row or cell in an empty table, which adds
+        // no boundary control of its own.
+        count += match &control.content[content_index] {
+            SdtContent::Paragraph(paragraph) => legacy_form_count_in_paragraph(paragraph)?,
+            SdtContent::Table(table) => legacy_form_count_in_table(table)?,
+            SdtContent::Row(row) => legacy_form_count_in_row(row)?,
+            SdtContent::Cell(cell) => legacy_form_count_in_cell(cell)?,
+            SdtContent::ContentControl(control) => legacy_form_count_in_control(control)?,
+            SdtContent::Run(_) | SdtContent::RawXml(_) => 0,
+        };
+    }
+    (inline_index == inline_positions.len()).then_some(count)
+}
+
+fn legacy_textbox_count_in_slot(content: &BodyContent) -> Option<usize> {
+    match content {
+        BodyContent::Paragraph(paragraph) => legacy_textbox_count_in_paragraph(paragraph),
+        BodyContent::Table(table) => legacy_textbox_count_in_table(table),
+        BodyContent::ContentControl(control) => legacy_textbox_count_in_control(control),
+        BodyContent::RawXml(_) => Some(0),
+    }
+}
+
+fn legacy_textbox_count_in_table(table: &CT_Tbl) -> Option<usize> {
+    let mut count = 0usize;
+    for row in &table.rows {
+        for cell in &row.cells {
+            for content in &cell.content {
+                count += match content {
+                    CellContent::Paragraph(paragraph) => {
+                        legacy_textbox_count_in_paragraph(paragraph)?
+                    }
+                    CellContent::Table(table) => legacy_textbox_count_in_table(table)?,
+                    CellContent::ContentControl(control) => {
+                        legacy_textbox_count_in_control(control)?
+                    }
+                };
+            }
+        }
+    }
+    Some(count)
+}
+
+fn legacy_textbox_count_in_control(control: &CT_Sdt) -> Option<usize> {
+    let mut count = 0usize;
+    for content in &control.content {
+        count += match content {
+            SdtContent::Paragraph(paragraph) => legacy_textbox_count_in_paragraph(paragraph)?,
+            SdtContent::Table(table) => legacy_textbox_count_in_table(table)?,
+            SdtContent::ContentControl(control) => legacy_textbox_count_in_control(control)?,
+            SdtContent::Run(run) => legacy_textbox_count_in_run(run)?,
+            SdtContent::Row(_) | SdtContent::Cell(_) | SdtContent::RawXml(_) => 0,
+        };
+    }
+    Some(count)
+}
+
+fn legacy_textbox_count_in_paragraph(paragraph: &CT_P) -> Option<usize> {
+    let mut count = 0usize;
+    for path in paragraph.accepted_run_paths() {
+        if let Some(run) = paragraph.accepted_run(&path) {
+            count += legacy_textbox_count_in_run(run)?;
+        }
+    }
+    Some(count)
+}
+
+fn legacy_textbox_count_in_run(run: &CT_R) -> Option<usize> {
+    let mut count = 0usize;
+    for content in &run.content {
+        if let RunContent::Drawing(drawing) = content {
+            count += legacy_textbox_count_in_drawing(drawing)?;
+        }
+    }
+    Some(count)
+}
+
+/// Mirrors `mutate_drawing_textbox`.
+fn legacy_textbox_count_in_drawing(drawing: &CT_Drawing) -> Option<usize> {
+    let Some(shape) = drawing
+        .anchor
+        .as_ref()
+        .and_then(|anchor| anchor.shape.as_ref())
+    else {
+        return Some(0);
+    };
+    let mut count = 0usize;
+    if let Some(body) = &shape.text_body {
+        for content in &body.content {
+            count += legacy_shape_count_in_slot(content)?;
+        }
+        return Some(count);
+    }
+    for nested in &shape.text {
+        count += legacy_form_count_in_paragraph(nested)?;
+        count += legacy_textbox_count_in_paragraph(nested)?;
+    }
+    Some(count)
+}
+
+fn legacy_shape_count_in_slot(content: &BodyContent) -> Option<usize> {
+    match content {
+        BodyContent::Paragraph(paragraph) => Some(
+            legacy_form_count_in_paragraph(paragraph)?
+                + legacy_textbox_count_in_paragraph(paragraph)?,
+        ),
+        BodyContent::Table(table) => legacy_shape_count_in_table(table),
+        BodyContent::ContentControl(control) => {
+            legacy_shape_count_in_control(control, LegacyBlockOwner::Root)
+        }
+        BodyContent::RawXml(_) => Some(0),
+    }
+}
+
+fn legacy_shape_count_in_table(table: &CT_Tbl) -> Option<usize> {
+    let mut count = 0usize;
+    for boundary in 0..=table.rows.len() {
+        for (_, _, control) in table
+            .content_controls
+            .iter()
+            .filter(|(position, _, _)| *position == boundary)
+        {
+            count += legacy_shape_count_in_control(control, LegacyBlockOwner::Table)?;
+        }
+        if let Some(row) = table.rows.get(boundary) {
+            count += legacy_shape_count_in_row(row)?;
+        }
+    }
+    Some(count)
+}
+
+fn legacy_shape_count_in_row(row: &CT_Row) -> Option<usize> {
+    let mut count = 0usize;
+    for boundary in 0..=row.cells.len() {
+        for (_, _, control) in row
+            .content_controls
+            .iter()
+            .filter(|(position, _, _)| *position == boundary)
+        {
+            count += legacy_shape_count_in_control(control, LegacyBlockOwner::Row)?;
+        }
+        if let Some(cell) = row.cells.get(boundary) {
+            count += legacy_shape_count_in_cell(cell)?;
+        }
+    }
+    Some(count)
+}
+
+fn legacy_shape_count_in_cell(cell: &CT_Tc) -> Option<usize> {
+    let mut count = 0usize;
+    for content in &cell.content {
+        count += match content {
+            CellContent::Paragraph(paragraph) => {
+                legacy_form_count_in_paragraph(paragraph)?
+                    + legacy_textbox_count_in_paragraph(paragraph)?
+            }
+            CellContent::Table(table) => legacy_shape_count_in_table(table)?,
+            CellContent::ContentControl(control) => {
+                legacy_shape_count_in_control(control, LegacyBlockOwner::Cell)?
+            }
+        };
+    }
+    Some(count)
+}
+
+fn legacy_shape_count_in_control(control: &CT_Sdt, owner: LegacyBlockOwner) -> Option<usize> {
+    let mut count = 0usize;
+    for content in &control.content {
+        count += match (owner, content) {
+            (LegacyBlockOwner::Root | LegacyBlockOwner::Cell, SdtContent::Paragraph(paragraph)) => {
+                legacy_form_count_in_paragraph(paragraph)?
+                    + legacy_textbox_count_in_paragraph(paragraph)?
+            }
+            (LegacyBlockOwner::Root | LegacyBlockOwner::Cell, SdtContent::Table(table)) => {
+                legacy_shape_count_in_table(table)?
+            }
+            (LegacyBlockOwner::Table, SdtContent::Row(row)) => legacy_shape_count_in_row(row)?,
+            // The setter wraps the cell in an empty row.
+            (LegacyBlockOwner::Row, SdtContent::Cell(cell)) => legacy_shape_count_in_cell(cell)?,
+            (_, SdtContent::ContentControl(control)) => {
+                legacy_shape_count_in_control(control, owner)?
+            }
+            _ => 0,
+        };
+    }
+    Some(count)
 }
 
 /// A deterministic civil date and time supplied to field evaluation.
@@ -3512,7 +3813,7 @@ impl Document {
                     },
                 );
             } else {
-                let allocated = allocator.allocate(&mut candidate.identifiers)?;
+                let allocated = allocator.allocate(Arc::make_mut(&mut candidate.identifiers))?;
                 bookmark_by_paragraph.insert(
                     source.paragraph_index,
                     TocBookmark {
@@ -3807,7 +4108,7 @@ impl Document {
         let mut comment_copies = Vec::new();
         let mut occupied_comments = original
             .comments
-            .as_ref()
+            .as_deref()
             .map(|comments| {
                 comments
                     .comments
@@ -4083,11 +4384,11 @@ impl Document {
         }
         for (part_name, kind, xml) in staged {
             if matches!(kind, PackageStoryKind::Footnotes) {
-                self.footnotes = CT_Footnotes::from_xml(&xml)?;
+                self.footnotes = Arc::new(CT_Footnotes::from_xml(&xml)?);
                 self.footnotes_dirty = false;
             }
             if matches!(kind, PackageStoryKind::Comments) {
-                self.comments = Some(CT_Comments::from_xml(&xml)?);
+                self.comments = Some(Arc::new(CT_Comments::from_xml(&xml)?));
                 self.comments_dirty = false;
             }
             self.package.set_part(&part_name, xml);
@@ -4148,7 +4449,9 @@ impl Document {
             .content
             .iter()
             .enumerate()
-            .filter_map(|(index, item)| (!matches!(item, BodyContent::RawXml(_))).then_some(index))
+            .filter_map(|(index, item)| {
+                (!matches!(item.as_ref(), BodyContent::RawXml(_))).then_some(index)
+            })
             .collect::<Vec<_>>();
         let mut paragraphs = Vec::new();
         let mut paths = Vec::new();
@@ -4523,7 +4826,7 @@ impl Document {
         self.reject_unproved_settings_owner()?;
         let graph = self
             .settings
-            .as_ref()
+            .as_deref()
             .map(|settings| inspect_merge_xml(&settings.to_xml()?))
             .transpose()?
             .map(|inspection| inspection.graph)
@@ -4827,7 +5130,11 @@ impl Document {
             .identifiers
             .clone();
         for candidate in candidates.iter_mut().skip(1) {
-            remap_body_identities(candidate, &mut identifiers, &mut identity_state)?;
+            remap_body_identities(
+                candidate,
+                Arc::make_mut(&mut identifiers),
+                &mut identity_state,
+            )?;
         }
         combine_mail_merge_sections(candidates)
     }
@@ -4868,7 +5175,10 @@ impl Document {
                 &mut output_sequence_number,
                 &mut identity_state,
                 &mut formatter,
-            )?;
+            )?
+            .into_iter()
+            .map(Arc::new)
+            .collect();
             candidate.invalidate_layout();
             outputs.push(candidate.prepare_and_reopen_staged()?);
         }
@@ -4892,7 +5202,11 @@ impl Document {
             .identifiers
             .clone();
         for candidate in candidates.iter_mut().skip(1) {
-            remap_body_identities(candidate, &mut identifiers, &mut identity_state)?;
+            remap_body_identities(
+                candidate,
+                Arc::make_mut(&mut identifiers),
+                &mut identity_state,
+            )?;
         }
         combine_mail_merge_sections(candidates)
     }
@@ -4922,8 +5236,7 @@ fn restore_toc_bookmark_provenance(
     bookmarks: &BTreeMap<usize, TocBookmark>,
 ) {
     for bookmark in bookmarks.values().filter(|bookmark| bookmark.authored) {
-        document
-            .identifiers
+        Arc::make_mut(&mut document.identifiers)
             .restore_authored_bookmark(bookmark.id, &bookmark.name);
     }
 }
@@ -4960,7 +5273,9 @@ fn combine_mail_merge_sections(mut candidates: Vec<Document>) -> Result<Document
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(paragraph)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    paragraph,
+                ))));
         }
     }
     combined.invalidate_layout();
@@ -5045,10 +5360,10 @@ fn paragraph_has_raw_content(paragraph: &CT_P) -> bool {
     })
 }
 
-fn find_body_region_end(items: &[BodyContent], start: usize, name: &str) -> Result<usize> {
+fn find_body_region_end(items: &[Arc<BodyContent>], start: usize, name: &str) -> Result<usize> {
     let mut stack = vec![name.to_owned()];
     for (index, item) in items.iter().enumerate().skip(start) {
-        let BodyContent::Paragraph(paragraph) = item else {
+        let BodyContent::Paragraph(paragraph) = item.as_ref() else {
             continue;
         };
         match rich_region_marker(paragraph) {
@@ -5075,7 +5390,7 @@ fn find_body_region_end(items: &[BodyContent], start: usize, name: &str) -> Resu
 #[allow(clippy::too_many_arguments)]
 fn expand_rich_body(
     document: &mut Document,
-    items: &[BodyContent],
+    items: &[Arc<BodyContent>],
     data: &MailMergeData,
     scopes: &[&MailMergeRecord],
     source_name: &str,
@@ -5088,7 +5403,7 @@ fn expand_rich_body(
     let mut output = Vec::new();
     let mut index = 0;
     while index < items.len() {
-        if let BodyContent::Paragraph(paragraph) = &items[index]
+        if let BodyContent::Paragraph(paragraph) = items[index].as_ref()
             && let Some(marker) = rich_region_marker(paragraph)
         {
             match marker {
@@ -5130,14 +5445,15 @@ fn expand_rich_body(
                 }
             }
         }
-        if let BodyContent::Paragraph(paragraph) = &items[index]
+        if let BodyContent::Paragraph(paragraph) = items[index].as_ref()
             && let Some(fragment) = whole_paragraph_fragment(paragraph, scopes)?
         {
             output.extend(import_rich_fragment(document, fragment, identity_state)?);
             index += 1;
             continue;
         }
-        let mut item = items[index].clone();
+        // The generated record owns a real copy, as before.
+        let mut item = BodyContent::clone(&items[index]);
         replace_rich_body_item(
             document,
             &mut item,
@@ -5403,7 +5719,7 @@ fn prepare_fragment_body_effective_defaults(fragment: &mut Document) -> Result<(
     let mut style_only = CT_Styles::clone(styles);
     style_only.doc_defaults = None;
     for item in &mut fragment.document.body.content {
-        match item {
+        match std::sync::Arc::make_mut(item) {
             BodyContent::Paragraph(p) => paragraph(p, styles, &style_only, None),
             BodyContent::Table(t) => prepare_table(t, styles, &style_only),
             BodyContent::ContentControl(control) => {
@@ -5532,7 +5848,9 @@ fn import_fragment_content_with_state(
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
     }
     let model_xml = if policy.preserves_source_effective_defaults() {
         fragment_xml.clone()
@@ -5685,9 +6003,9 @@ fn import_fragment_content_with_state(
     if let Some(comment_xml) = Document::fragment_comment_dependency_xml(
         fragment
             .comments
-            .as_ref()
+            .as_deref()
             .filter(|_| !policy.native_body_only()),
-        fragment.comments_extended.as_ref(),
+        fragment.comments_extended.as_deref(),
         companion_comment_ids,
     )? {
         for store_item_id in fragment_store_item_ids(&comment_xml)? {
@@ -5747,10 +6065,10 @@ fn import_fragment_content_with_state(
     } else {
         fragment_note_references(&dependency_xml)?
     };
-    if let Some(comments) = fragment.comments.as_ref()
+    if let Some(comments) = fragment.comments.as_deref()
         && let Some(xml) = Document::fragment_comment_dependency_xml(
             Some(comments),
-            fragment.comments_extended.as_ref(),
+            fragment.comments_extended.as_deref(),
             companion_comment_ids,
         )?
     {
@@ -5949,7 +6267,7 @@ fn import_fragment_content_with_state(
             edits,
         )?;
     }
-    if let Some(comments) = fragment.comments.as_mut() {
+    if let Some(comments) = fragment.comments.as_mut().map(Arc::make_mut) {
         *comments = CT_Comments::from_xml(&patch_fragment_note_ids(
             &comments.to_xml()?,
             &note_id_maps,
@@ -6073,16 +6391,13 @@ fn import_fragment_content_with_state(
         {
             equivalent_fragment_leaf_part(&fragment.package, document, &source_part).map_or_else(
                 || {
-                    document
-                        .identifiers
+                    Arc::make_mut(&mut document.identifiers)
                         .reserve_fragment_part_name(&source_part)
                 },
                 Ok,
             )?
         } else {
-            document
-                .identifiers
-                .reserve_fragment_part_name(&source_part)?
+            Arc::make_mut(&mut document.identifiers).reserve_fragment_part_name(&source_part)?
         };
         part_map.insert(source_part, destination_part);
     }
@@ -6250,7 +6565,7 @@ fn import_fragment_content_with_state(
                 )?;
             }
         }
-        if let Some(comments) = fragment.comments.as_mut() {
+        if let Some(comments) = fragment.comments.as_mut().map(Arc::make_mut) {
             let comments_xml = comments.to_xml()?;
             if fragment_store_item_ids(&comments_xml)?.contains(&store_item_id) {
                 *comments = CT_Comments::from_xml(&replace_fragment_store_id(
@@ -6312,25 +6627,25 @@ fn import_fragment_content_with_state(
     if let Some(comments) = Document::fragment_comment_dependency_xml(
         fragment
             .comments
-            .as_ref()
+            .as_deref()
             .filter(|_| !policy.native_body_only()),
-        fragment.comments_extended.as_ref(),
+        fragment.comments_extended.as_deref(),
         companion_comment_ids,
     )? {
         identity_xml.extend(comments);
     }
     let (_, mut identity_remap) = remap_fragment_xml_identities(
         &wrap_fragment_companion(&identity_xml),
-        &mut document.identifiers,
+        Arc::make_mut(&mut document.identifiers),
         identity_state,
         false,
     )?;
     let patched_comments = Document::fragment_comment_dependency_xml(
         fragment
             .comments
-            .as_ref()
+            .as_deref()
             .filter(|_| !policy.native_body_only()),
-        fragment.comments_extended.as_ref(),
+        fragment.comments_extended.as_deref(),
         companion_comment_ids,
     )?
     .map(|xml| -> Result<CT_Comments> {
@@ -6347,8 +6662,8 @@ fn import_fragment_content_with_state(
         BTreeMap::new()
     } else {
         document.import_fragment_comments_staged(
-            patched_comments.as_ref().or(fragment.comments.as_ref()),
-            fragment.comments_extended.as_ref(),
+            patched_comments.as_ref().or(fragment.comments.as_deref()),
+            fragment.comments_extended.as_deref(),
             companion_comment_ids,
         )?
     };
@@ -6456,7 +6771,13 @@ fn import_fragment_content_with_state(
         policy.reuse_numbering(),
         source_owned_numbering,
     )?;
-    let typed = document.document.body.content.drain(insert_at..).collect();
+    let typed = document
+        .document
+        .body
+        .content
+        .drain(insert_at..)
+        .map(Arc::unwrap_or_clone)
+        .collect();
     let numbering_values = numbering_remap
         .iter()
         .map(|(old, new)| (old.to_string(), new.to_string()))
@@ -6470,7 +6791,7 @@ fn import_fragment_content_with_state(
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
     )?;
-    if let Some(comments) = document.comments.as_mut() {
+    if let Some(comments) = document.comments.as_mut().map(Arc::make_mut) {
         for comment in &mut comments.comments {
             if !comment_ids.values().any(|id| *id == comment.id.to_string()) {
                 continue;
@@ -6650,7 +6971,7 @@ fn prune_document_fragment_dependencies(
                 .filter_map(|value| value.parse::<u32>().ok()),
         );
         if let Some(numbering) = &fragment.numbering {
-            let mut retained_numbering = numbering.clone();
+            let mut retained_numbering = rdocx_oxml::numbering::CT_Numbering::clone(numbering);
             retained_numbering
                 .nums
                 .retain(|instance| used_numbering.contains(&instance.num_id));
@@ -6674,7 +6995,7 @@ fn prune_document_fragment_dependencies(
     std::sync::Arc::make_mut(&mut fragment.styles)
         .styles
         .retain(|style| used_styles.contains(&style.style_id));
-    if let Some(numbering) = fragment.numbering.as_mut() {
+    if let Some(numbering) = fragment.numbering.as_mut().map(Arc::make_mut) {
         numbering
             .nums
             .retain(|instance| used_numbering.contains(&instance.num_id));
@@ -6962,7 +7283,7 @@ fn remap_fragment_style_collisions(
             &[b"styleLink", b"numStyleLink", b"pStyle"],
             &replacements,
         )?;
-        *numbering = rdocx_oxml::numbering::CT_Numbering::from_xml(&xml)?;
+        *numbering = Arc::new(rdocx_oxml::numbering::CT_Numbering::from_xml(&xml)?);
     }
     for (old, new) in &replacements {
         for element in [b"pStyle".as_slice(), b"rStyle", b"tblStyle"] {
@@ -7024,7 +7345,7 @@ fn remap_fragment_style_collisions(
             }
         }
     }
-    if let Some(comments) = fragment.comments.as_mut() {
+    if let Some(comments) = fragment.comments.as_mut().map(Arc::make_mut) {
         let mut xml = comments.to_xml()?;
         for (old, new) in &replacements {
             for element in [b"pStyle".as_slice(), b"rStyle", b"tblStyle"] {
@@ -7078,10 +7399,21 @@ fn remap_rich_body_content(
     identity_state: &mut BodyIdentityState,
 ) -> Result<()> {
     let mut occurrence = document.clone_for_staging();
-    occurrence.document.body.content = std::mem::take(content);
+    occurrence.document.body.content = std::mem::take(content).into_iter().map(Arc::new).collect();
     occurrence.document.body.sect_pr = None;
-    remap_body_identities(&mut occurrence, &mut document.identifiers, identity_state)?;
-    *content = occurrence.document.into_inner().body.content;
+    remap_body_identities(
+        &mut occurrence,
+        Arc::make_mut(&mut document.identifiers),
+        identity_state,
+    )?;
+    *content = occurrence
+        .document
+        .into_inner()
+        .body
+        .content
+        .into_iter()
+        .map(Arc::unwrap_or_clone)
+        .collect();
     Ok(())
 }
 
@@ -7263,8 +7595,8 @@ fn fragment_dependency_companions(fragment: &Document, selected: &[u8]) -> Resul
             .filter(|id| seen_comments.insert(id.clone()))
             .collect::<Vec<_>>();
         if let Some(comments) = Document::fragment_comment_dependency_xml(
-            fragment.comments.as_ref(),
-            fragment.comments_extended.as_ref(),
+            fragment.comments.as_deref(),
+            fragment.comments_extended.as_deref(),
             &ids,
         )? {
             pending.push(comments.clone());
@@ -7817,16 +8149,13 @@ pub(crate) fn copy_fragment_part(
     destination
         .package
         .set_part(&destination_part, bytes.to_vec());
-    destination
-        .identifiers
-        .preserve_fragment_part(&destination_part);
+    Arc::make_mut(&mut destination.identifiers).preserve_fragment_part(&destination_part);
     if let Some(content_type) = source.content_types.content_type_for(source_part) {
         destination
             .package
             .content_types
             .add_override(&destination_part, content_type);
-        destination
-            .identifiers
+        Arc::make_mut(&mut destination.identifiers)
             .register_content_type_override(&destination_part);
     }
     if let Some(relationships) = source.get_part_rels(source_part) {
@@ -7845,8 +8174,8 @@ pub(crate) fn copy_fragment_part(
             let child_destination =
                 copy_fragment_part(source, destination, &child_source, part_map, copied)?;
             let target = relative_fragment_target(&destination_part, &child_destination);
-            let destination_id = destination
-                .identifiers
+            let destination_id = Arc::make_mut(&mut destination
+                .identifiers)
                 .reserve_requested_relationship_id_checked(
                     &destination_part,
                     &relationship.id,
@@ -8139,7 +8468,7 @@ fn replace_rich_run(
                 let rel_id = document.stage_embedded_image(&image.data, &image.filename)?;
                 let mut inline =
                     CT_Inline::new(&rel_id, image.width.to_emu(), image.height.to_emu());
-                inline.doc_pr_id = document.identifiers.reserve_drawing_id()?;
+                inline.doc_pr_id = Arc::make_mut(&mut document.identifiers).reserve_drawing_id()?;
                 *content = RunContent::Drawing(CT_Drawing::inline(inline));
             }
             Some(MailMergeValue::Fragment(_)) => {
@@ -8782,7 +9111,7 @@ fn dynamic_content_control_is_typed(
     };
     let accepted = match owner {
         DynamicContentControlOwner::Block(LegacyBlockOwner::Root) => matches!(
-            document.body.content.first(),
+            document.body.content.first().map(std::sync::Arc::as_ref),
             Some(BodyContent::ContentControl(_))
         ),
         DynamicContentControlOwner::Block(LegacyBlockOwner::Table) => document
@@ -14460,7 +14789,11 @@ pub(crate) fn freshen_content_fragment_identities(
     };
     for value in values.bookmark_ids {
         if let std::collections::btree_map::Entry::Vacant(entry) = remap.bookmark_ids.entry(value) {
-            entry.insert(document.identifiers.reserve_bookmark_id()?.to_string());
+            entry.insert(
+                Arc::make_mut(&mut document.identifiers)
+                    .reserve_bookmark_id()?
+                    .to_string(),
+            );
         }
     }
     for value in values.content_control_ids {
@@ -14472,7 +14805,11 @@ pub(crate) fn freshen_content_fragment_identities(
     }
     for value in values.drawing_ids {
         if let std::collections::btree_map::Entry::Vacant(entry) = remap.drawing_ids.entry(value) {
-            entry.insert(document.identifiers.reserve_drawing_id()?.to_string());
+            entry.insert(
+                Arc::make_mut(&mut document.identifiers)
+                    .reserve_drawing_id()?
+                    .to_string(),
+            );
         }
     }
     for value in values.non_visual_drawing_ids {
@@ -15707,7 +16044,12 @@ fn prepare_ref_comment_copy(
     for old in body_identity_values(&body)?.drawing_ids {
         if remap
             .drawing_ids
-            .insert(old, document.identifiers.reserve_drawing_id()?.to_string())
+            .insert(
+                old,
+                Arc::make_mut(&mut document.identifiers)
+                    .reserve_drawing_id()?
+                    .to_string(),
+            )
             .is_some()
         {
             return Err(Error::Other(
@@ -15752,9 +16094,9 @@ fn publish_ref_comment_copy(document: &mut Document, copy: RefCommentCopy) -> Re
         }
         ref_comment_companion_entries(&updated, companion.kind)?;
         if matches!(companion.kind, RefCommentCompanionKind::Extended) {
-            document.comments_extended = Some(
+            document.comments_extended = Some(Arc::new(
                 rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(&updated)?,
-            );
+            ));
         }
         document.package.set_part(&companion.part, updated);
     }
@@ -15969,9 +16311,12 @@ fn prepare_ref_note_copy(
                 "REF f source has duplicate drawing IDs".into(),
             ));
         }
-        remap
-            .drawing_ids
-            .insert(old, document.identifiers.reserve_drawing_id()?.to_string());
+        remap.drawing_ids.insert(
+            old,
+            Arc::make_mut(&mut document.identifiers)
+                .reserve_drawing_id()?
+                .to_string(),
+        );
     }
     let mapped = patch_body_identity_attributes(&body, &remap)?;
     xml = mapped[wrapper.len()..mapped.len() - b"</w:body>".len()].to_vec();
@@ -17027,7 +17372,7 @@ impl<'a> Evaluator<'a> {
                         let mut occupied = self
                             .document
                             .comments
-                            .as_ref()
+                            .as_deref()
                             .map(|comments| {
                                 comments
                                     .comments
@@ -18071,7 +18416,7 @@ fn referenced_header_footer_parts(
             .body
             .content
             .iter()
-            .filter_map(|content| match content {
+            .filter_map(|content| match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => paragraph
                     .properties
                     .as_ref()
@@ -18395,11 +18740,12 @@ struct LegacyStoryParagraph {
 fn parsed_physical_field_paragraph(xml: &[u8]) -> Result<CT_P> {
     let mut body = CT_Body::default();
     body.content
-        .push(BodyContent::Paragraph(Box::new(CT_P::from_xml_fragment(
-            xml,
-        )?)));
+        .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            CT_P::from_xml_fragment(xml)?,
+        ))));
     prepare_physical_story_projection(&mut body, &mut [])?;
-    let BodyContent::Paragraph(paragraph) = body.content.remove(0) else {
+    let BodyContent::Paragraph(paragraph) = std::sync::Arc::unwrap_or_clone(body.content.remove(0))
+    else {
         unreachable!()
     };
     Ok(*paragraph)
@@ -19649,10 +19995,10 @@ fn collect_body_paragraphs<'a>(
     for (index, content) in body
         .content
         .iter()
-        .filter(|content| !matches!(content, BodyContent::RawXml(_)))
+        .filter(|content| !matches!(content.as_ref(), BodyContent::RawXml(_)))
         .enumerate()
     {
-        let kind = match content {
+        let kind = match content.as_ref() {
             BodyContent::Paragraph(_) => "p",
             BodyContent::Table(_) => "tbl",
             BodyContent::ContentControl(_) => "sdt",
@@ -19661,7 +20007,7 @@ fn collect_body_paragraphs<'a>(
         if paths.is_some() {
             path.push((kind, index));
         }
-        match content {
+        match content.as_ref() {
             BodyContent::Paragraph(paragraph) => {
                 record_field_paragraph(paragraph, output, &path, &mut paths)
             }
@@ -21395,17 +21741,14 @@ fn install_recipient_part(
             }
             let settings = resolved_settings_part(candidate)?
                 .ok_or_else(|| Error::Other("mail-merge settings part is missing".to_owned()))?;
-            candidate
-                .identifiers
-                .observe_package_graph(&candidate.package)?;
-            let part = candidate
-                .identifiers
+            Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
+            let part = Arc::make_mut(&mut candidate.identifiers)
                 .reserve_preferred_part_name("/word/recipientData.xml")?;
             candidate
                 .package
                 .content_types
                 .add_override(&part, MERGE_RECIPIENT_STANDARD);
-            candidate.identifiers.register_content_type_override(&part);
+            Arc::make_mut(&mut candidate.identifiers).register_content_type_override(&part);
             candidate
                 .package
                 .set_part(&part, encode_recipients(recipients)?);
@@ -21481,8 +21824,7 @@ fn drop_relationship_id(document: &mut Document, part: &str, relationship_id: &s
             !matched
         });
     }
-    document
-        .identifiers
+    Arc::make_mut(&mut document.identifiers)
         .retire_authored_story_relationships(&settings, removed);
     Ok(())
 }
@@ -21566,8 +21908,7 @@ fn drop_edges_of_type(document: &mut Document, part_name: &str, rel_type: &str) 
             });
         }
         if !removed.is_empty() {
-            document
-                .identifiers
+            Arc::make_mut(&mut document.identifiers)
                 .retire_authored_story_relationships(&owner, removed);
         }
     }
@@ -21577,7 +21918,7 @@ fn retire_owned_part(document: &mut Document, part_name: &str) {
     document.package.remove_part(part_name);
     document.package.remove_part_rels(part_name);
     document.package.content_types.remove_override(part_name);
-    document.identifiers.retire_authored_part(part_name);
+    Arc::make_mut(&mut document.identifiers).retire_authored_part(part_name);
 }
 
 fn clear_mail_merge_markup(candidate: &mut Document) -> Result<()> {
@@ -21586,7 +21927,7 @@ fn clear_mail_merge_markup(candidate: &mut Document) -> Result<()> {
     };
     let current = candidate
         .settings
-        .as_ref()
+        .as_deref()
         .ok_or_else(|| Error::Other("mail-merge settings part is missing".to_owned()))?
         .to_xml()?;
     let inspection = inspect_merge_xml(&current)?;
@@ -21601,7 +21942,9 @@ fn clear_mail_merge_markup(candidate: &mut Document) -> Result<()> {
         inspection.graph.odso_source.clone(),
     ];
     let rewritten = splice_cleared_mail_merge(&current, &inspection)?;
-    candidate.settings = Some(rdocx_oxml::settings::CT_Settings::from_xml(&rewritten)?);
+    candidate.settings = Some(Arc::new(rdocx_oxml::settings::CT_Settings::from_xml(
+        &rewritten,
+    )?));
     let retained = header_id.into_iter().collect::<Vec<_>>();
     if let Some(relationships) = candidate.package.get_part_rels(&part_name) {
         let remove: Vec<_> = relationships
@@ -21622,8 +21965,7 @@ fn clear_mail_merge_markup(candidate: &mut Document) -> Result<()> {
                 .get_or_create_part_rels(&part_name)
                 .items
                 .retain(|item| !remove.iter().any(|id| id == &item.id));
-            candidate
-                .identifiers
+            Arc::make_mut(&mut candidate.identifiers)
                 .retire_authored_story_relationships(&part_name, remove);
         }
     }
@@ -21749,7 +22091,7 @@ fn install_merge_source_graph(
     };
     let current = candidate
         .settings
-        .as_ref()
+        .as_deref()
         .ok_or_else(|| Error::Other("mail-merge settings part is missing".to_owned()))?
         .to_xml()?;
     let previous = inspect_merge_xml(&current)?;
@@ -21773,7 +22115,9 @@ fn install_merge_source_graph(
         recipient_id,
         options,
     )?;
-    candidate.settings = Some(rdocx_oxml::settings::CT_Settings::from_xml(&rewritten)?);
+    candidate.settings = Some(Arc::new(rdocx_oxml::settings::CT_Settings::from_xml(
+        &rewritten,
+    )?));
     let retained = source_id.into_iter().chain(header_id).collect::<Vec<_>>();
     let old_sources = [
         previous.graph.data_source.clone(),
@@ -22933,7 +23277,7 @@ fn merge_store_has_other_owner(
     if document_or_parts_bind_store(document, &expected)? {
         return Ok(true);
     }
-    if document.settings.as_ref().is_some_and(|settings| {
+    if document.settings.as_deref().is_some_and(|settings| {
         settings.document_variables().iter().any(|variable| {
             variable.name != MERGE_STORE_DOC_VAR
                 && crate::content_control::normalize_store_item_id(&variable.value) == expected
@@ -23762,6 +24106,400 @@ fn decode_merge_table(xml: &[u8]) -> Result<MailMergePackageSource> {
 
 #[cfg(test)]
 mod tests {
+    // F-X298 stage 2d, review pass 2 S5. Each borrowed legacy count mirror
+    // must equal the decrements its mutable twin performs, so an undercount
+    // that would skip a target slot fails here.
+    use super::{
+        CT_Body, CT_Document, LegacyBlockOwner, LegacyFormFieldValue, Result, SdtContent,
+        legacy_form_count_in_slot, legacy_shape_count_in_slot, legacy_textbox_count_in_slot,
+        set_nth_legacy_form_in_body, set_nth_legacy_form_in_control,
+        set_nth_legacy_form_in_paragraph, set_nth_legacy_form_in_shape_body,
+        set_nth_legacy_form_in_shape_control, set_nth_legacy_form_in_shape_table,
+        set_nth_legacy_form_in_table, set_nth_legacy_textbox_in_body,
+        set_nth_legacy_textbox_in_control, set_nth_legacy_textbox_in_paragraph,
+        set_nth_legacy_textbox_in_table,
+    };
+    use std::sync::Arc;
+
+    const FX298_KINDS: [&str; 3] = ["form", "text box", "shape body"];
+
+    fn fx298_form(name: &str) -> String {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="{name}"/><w:textInput><w:default w:val="{name}"/></w:textInput></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMTEXT </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>{name}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+        )
+    }
+
+    /// A form field whose begin character holds two direct ffData owners,
+    /// which its legacy form owner check refuses.
+    fn fx298_malformed_form() -> String {
+        r#"<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="bad"/><w:textInput/></w:ffData><w:ffData><w:name w:val="dup"/></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMTEXT </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>bad</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#.to_owned()
+    }
+
+    /// A paragraph whose anchored drawing text box holds `blocks`.
+    fn fx298_text_box(id: usize, blocks: &str) -> String {
+        format!(
+            r#"<w:p><w:r><w:t>holder</w:t></w:r><w:r><w:drawing xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="100" cy="100"/><wp:wrapNone/><wp:docPr id="{id}" name="box{id}"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:txbx><w:txbxContent>{blocks}</w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"#
+        )
+    }
+
+    /// A paragraph whose only legacy form is nested in an IF field's
+    /// instruction, so the field count recursion is exercised.
+    fn fx298_nested_field_form() -> String {
+        format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> IF 1 = 1 "</w:instrText></w:r>{}<w:r><w:instrText xml:space="preserve">" "no" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>x</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#,
+            fx298_form("n")
+        )
+    }
+
+    /// Forms a and c around a paragraph whose inline control holds form i
+    /// beside a control nested past the Word owner limit, so that control's
+    /// inline form listing fails.
+    fn fx298_failing_inline_control() -> CT_Body {
+        let mut body = fx298_body(&format!(
+            "<w:p>{}</w:p><w:p><w:r><w:t>lead</w:t></w:r><w:sdt><w:sdtPr/><w:sdtContent>{}</w:sdtContent></w:sdt></w:p><w:p>{}</w:p>",
+            fx298_form("a"),
+            fx298_form("i"),
+            fx298_form("c")
+        ));
+        let BodyContent::Paragraph(paragraph) = Arc::make_mut(&mut body.content[1]) else {
+            unreachable!("slot 1 is a paragraph");
+        };
+        let control = &mut paragraph.content_controls[0].3;
+        let mut template = control.clone();
+        template.content.clear();
+        let mut nested = template.clone();
+        for _ in 0..257 {
+            let mut outer = template.clone();
+            outer.content = vec![SdtContent::ContentControl(nested)];
+            nested = outer;
+        }
+        control.content.push(SdtContent::ContentControl(nested));
+        body
+    }
+
+    fn fx298_block_control(blocks: &str) -> String {
+        format!("<w:sdt><w:sdtPr/><w:sdtContent>{blocks}</w:sdtContent></w:sdt>")
+    }
+
+    fn fx298_cell(blocks: &str) -> String {
+        format!(
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc>{blocks}<w:p/></w:tc></w:tr></w:tbl>"#
+        )
+    }
+
+    fn fx298_body(blocks: &str) -> CT_Body {
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{blocks}</w:body></w:document>"#
+        );
+        CT_Document::from_xml(xml.as_bytes())
+            .unwrap_or_else(|error| panic!("{error}: {blocks}"))
+            .body
+    }
+
+    /// Move each direct paragraph's drawing text box body into the authored
+    /// legacy paragraph list, the shape the facade writes without a body.
+    fn fx298_authored_shapes(body: &mut CT_Body) {
+        for slot in &mut body.content {
+            let BodyContent::Paragraph(paragraph) = Arc::make_mut(slot) else {
+                continue;
+            };
+            for run in &mut paragraph.runs {
+                for content in &mut run.content {
+                    if let RunContent::Drawing(drawing) = content
+                        && let Some(shape) = drawing
+                            .anchor
+                            .as_mut()
+                            .and_then(|anchor| anchor.shape.as_mut())
+                        && let Some(text) = shape.text_body.take()
+                    {
+                        shape.text = text
+                            .content
+                            .into_iter()
+                            .filter_map(|block| match Arc::unwrap_or_clone(block) {
+                                BodyContent::Paragraph(paragraph) => Some(*paragraph),
+                                _ => None,
+                            })
+                            .collect();
+                    }
+                }
+            }
+        }
+    }
+
+    fn fx298_mirror(kind: usize, content: &BodyContent) -> Option<usize> {
+        match kind {
+            0 => legacy_form_count_in_slot(content),
+            1 => legacy_textbox_count_in_slot(content),
+            _ => legacy_shape_count_in_slot(content),
+        }
+    }
+
+    /// The mutable twin of each mirror: the slot dispatch of the body form
+    /// walk, the body text-box walk and the shape body walk.
+    fn fx298_twin(
+        kind: usize,
+        content: &mut BodyContent,
+        remaining: &mut usize,
+        value: &LegacyFormFieldValue,
+    ) -> Result<bool> {
+        let value = value.clone();
+        match (kind, content) {
+            (_, BodyContent::RawXml(_)) => Ok(false),
+            (0, BodyContent::Paragraph(paragraph)) => {
+                set_nth_legacy_form_in_paragraph(paragraph, remaining, value)
+            }
+            (0, BodyContent::Table(table)) => set_nth_legacy_form_in_table(table, remaining, value),
+            (0, BodyContent::ContentControl(control)) => {
+                set_nth_legacy_form_in_control(control, remaining, value)
+            }
+            (1, BodyContent::Paragraph(paragraph)) => {
+                set_nth_legacy_textbox_in_paragraph(paragraph, remaining, value)
+            }
+            (1, BodyContent::Table(table)) => {
+                set_nth_legacy_textbox_in_table(table, remaining, value)
+            }
+            (1, BodyContent::ContentControl(control)) => {
+                set_nth_legacy_textbox_in_control(control, remaining, value)
+            }
+            (_, BodyContent::Paragraph(paragraph)) => {
+                Ok(
+                    set_nth_legacy_form_in_paragraph(paragraph, remaining, value.clone())?
+                        || set_nth_legacy_textbox_in_paragraph(paragraph, remaining, value)?,
+                )
+            }
+            (_, BodyContent::Table(table)) => {
+                set_nth_legacy_form_in_shape_table(table, remaining, value)
+            }
+            (_, BodyContent::ContentControl(control)) => set_nth_legacy_form_in_shape_control(
+                control,
+                LegacyBlockOwner::Root,
+                remaining,
+                value,
+            ),
+        }
+    }
+
+    /// Check every slot of `body` against all three mirrors. Returns the
+    /// total mirrored count.
+    fn fx298_cross_check(label: &str, body: &CT_Body) -> usize {
+        let value = LegacyFormFieldValue::Text("set".to_owned());
+        let mut total = 0;
+        for (index, slot) in body.content.iter().enumerate() {
+            for (kind, name) in FX298_KINDS.iter().enumerate() {
+                let at = format!("{label}, slot {index}, {name} mirror");
+                let count = fx298_mirror(kind, slot)
+                    .unwrap_or_else(|| panic!("{at}: a valid slot has a count"));
+                let start = 1usize << 40;
+                let mut remaining = start;
+                let mut scratch = slot.as_ref().clone();
+                let reached = fx298_twin(kind, &mut scratch, &mut remaining, &value);
+                assert!(matches!(reached, Ok(false)), "{at}: {reached:?}");
+                assert_eq!(start - remaining, count, "{at}: twin decrements");
+                if count > 0 {
+                    // The last ordinal the mirror counts is inside this slot.
+                    let mut remaining = count - 1;
+                    let mut scratch = slot.as_ref().clone();
+                    let reached = fx298_twin(kind, &mut scratch, &mut remaining, &value);
+                    assert!(!matches!(reached, Ok(false)), "{at}: last ordinal");
+                }
+                total += count;
+            }
+        }
+        total
+    }
+
+    #[test]
+    fn fx298_legacy_count_mirrors_match_their_mutable_twins() {
+        let f = fx298_form;
+        let atoms = [
+            format!("<w:p>{}</w:p>", f("a")),
+            format!("<w:p>{}<w:r><w:t>mid</w:t></w:r>{}</w:p>", f("a"), f("b")),
+            format!(
+                "<w:p><w:r><w:t>lead</w:t></w:r><w:sdt><w:sdtPr/><w:sdtContent>{}</w:sdtContent></w:sdt>{}</w:p>",
+                f("a"),
+                f("b")
+            ),
+            fx298_block_control(&format!("<w:p>{}</w:p>", f("a"))),
+            fx298_block_control(&fx298_block_control(&format!("<w:p>{}</w:p>", f("a")))),
+            fx298_cell(&format!("<w:p>{}</w:p>", f("a"))),
+            fx298_cell(&fx298_cell(&format!("<w:p>{}</w:p>", f("a")))),
+            format!(
+                r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:sdt><w:sdtPr/><w:sdtContent><w:tr><w:tc><w:p>{}</w:p></w:tc></w:tr></w:sdtContent></w:sdt><w:tr><w:tc><w:p>{}</w:p></w:tc></w:tr></w:tbl>"#,
+                f("a"),
+                f("b")
+            ),
+            format!(
+                r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:sdt><w:sdtPr/><w:sdtContent><w:tc><w:p>{}</w:p></w:tc></w:sdtContent></w:sdt><w:tc><w:p>{}</w:p></w:tc></w:tr></w:tbl>"#,
+                f("a"),
+                f("b")
+            ),
+            fx298_text_box(1, &format!("<w:p>{}</w:p>", f("a"))),
+            "<w:p><w:r><w:t>plain</w:t></w:r></w:p>".to_owned(),
+            fx298_nested_field_form(),
+        ];
+        let nested = fx298_body(&fx298_nested_field_form());
+        assert_eq!(fx298_mirror(0, &nested.content[0]), Some(1), "nested form");
+        let contexts = [
+            (
+                "direct",
+                (|atom: &str| atom.to_owned()) as fn(&str) -> String,
+            ),
+            ("block control", fx298_block_control),
+            ("cell", fx298_cell),
+            ("text box", |atom| fx298_text_box(7, atom)),
+            ("text box cell", |atom| fx298_text_box(8, &fx298_cell(atom))),
+        ];
+        let mut fixtures = 0;
+        let mut total = 0;
+        for (atom_index, atom) in atoms.iter().enumerate() {
+            for (context, wrap) in &contexts {
+                let label = format!("atom {atom_index} in {context}");
+                let mut body = fx298_body(&format!("{}{}", wrap(atom), atoms[0]));
+                total += fx298_cross_check(&label, &body);
+                fixtures += 1;
+                if *context == "text box" {
+                    fx298_authored_shapes(&mut body);
+                    total += fx298_cross_check(&format!("{label}, authored shape"), &body);
+                    fixtures += 1;
+                }
+            }
+        }
+        let all = atoms.concat();
+        total += fx298_cross_check("every atom", &fx298_body(&all));
+        total += fx298_cross_check(
+            "every atom in a text box",
+            &fx298_body(&fx298_text_box(9, &all)),
+        );
+        eprintln!("FX298_MIRROR_CROSS_CHECK fixtures={fixtures} total={total}");
+        assert!(total > 0);
+    }
+
+    fn fx298_outcome(result: Result<bool>, remaining: usize) -> String {
+        match result {
+            Ok(changed) => format!("Ok({changed}) remaining {remaining}"),
+            Err(error) => format!("Err({error}) remaining {remaining}"),
+        }
+    }
+
+    /// The walk without any mirror skip: every slot detaches and runs its twin.
+    fn fx298_eager_walk(
+        kind: usize,
+        body: &mut CT_Body,
+        remaining: &mut usize,
+        value: &LegacyFormFieldValue,
+    ) -> Result<bool> {
+        for slot in &mut body.content {
+            if fx298_twin(kind, Arc::make_mut(slot), remaining, value)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    // F-X298 stage 2d error ordering: each mirrored legacy walk returns the
+    // same first error with and without its mirror skip.
+    #[test]
+    fn fx298_mirrored_legacy_walks_keep_the_first_error() {
+        let value = LegacyFormFieldValue::Text("set".to_owned());
+        let around = |middle: String| {
+            format!(
+                "<w:p>{}</w:p>{middle}<w:p>{}</w:p>",
+                fx298_form("a"),
+                fx298_form("c")
+            )
+        };
+        let malformed = format!("<w:p>{}</w:p>", fx298_malformed_form());
+        let forms = fx298_body(&around(malformed.clone()));
+        let boxes = fx298_body(&format!(
+            "{}{}{}",
+            fx298_text_box(1, &format!("<w:p>{}</w:p>", fx298_form("a"))),
+            fx298_text_box(2, &malformed),
+            fx298_text_box(3, &format!("<w:p>{}</w:p>", fx298_form("c")))
+        ));
+        let inline = fx298_failing_inline_control();
+        let mut outcomes = Vec::new();
+        for (kind, body) in [
+            (0, &forms),
+            (1, &boxes),
+            (2, &forms),
+            (0, &inline),
+            (2, &inline),
+        ] {
+            for ordinal in 0..4 {
+                let mut skipped = body.clone();
+                let mut with = ordinal;
+                let result = match kind {
+                    0 => set_nth_legacy_form_in_body(&mut skipped, &mut with, value.clone()),
+                    1 => set_nth_legacy_textbox_in_body(&mut skipped, &mut with, value.clone()),
+                    _ => set_nth_legacy_form_in_shape_body(&mut skipped, &mut with, value.clone()),
+                };
+                let skipped = fx298_outcome(result, with);
+                let mut eager = body.clone();
+                let mut without = ordinal;
+                let result = fx298_eager_walk(kind, &mut eager, &mut without, &value);
+                let eager = fx298_outcome(result, without);
+                assert_eq!(
+                    skipped, eager,
+                    "{} walk, ordinal {ordinal}",
+                    FX298_KINDS[kind]
+                );
+                outcomes.push(skipped);
+            }
+            assert_eq!(fx298_mirror(kind, &body.content[1]), None, "never skipped");
+        }
+        eprintln!("FX298_LEGACY_ERROR_ORDER {outcomes:?}");
+        assert!(outcomes[0].starts_with("Ok(true)"));
+        assert!(outcomes[1].contains("malformed legacy form owner"));
+        assert!(outcomes[5].contains("malformed legacy form owner"));
+        assert!(outcomes[9].contains("malformed legacy form owner"));
+        assert!(outcomes[12].starts_with("Ok(true)"));
+        assert!(
+            outcomes[13].contains("weighted limit 256"),
+            "{}",
+            outcomes[13]
+        );
+        assert!(
+            outcomes[17].contains("weighted limit 256"),
+            "{}",
+            outcomes[17]
+        );
+    }
+
+    // F-X298 stage 2g, review pass 4 D4, measured. An opened fragment owns its
+    // slots alone, but staging keeps the opening model, which then shares
+    // every slot, so the default preparation walk copies each one. At Base
+    // the opening pair deep copied the whole model at open instead.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx298_fragment_defaults_walk_copies_every_slot() {
+        use rdocx_oxml::document::{begin_model_clone_observation, end_model_clone_observation};
+        let mut seed = crate::Document::new();
+        for text in ["a", "b", "c"] {
+            seed.add_paragraph(text);
+        }
+        let mut fragment = crate::Document::from_bytes(&seed.to_bytes().unwrap()).unwrap();
+        let owners = |document: &crate::Document| {
+            document
+                .document
+                .body
+                .content
+                .iter()
+                .map(Arc::strong_count)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(owners(&fragment), [1, 1, 1], "opened");
+        fragment.prepare_staged_package(None).unwrap();
+        assert_eq!(
+            owners(&fragment),
+            [2, 2, 2],
+            "staged with the opening model"
+        );
+        assert!(begin_model_clone_observation());
+        super::prepare_fragment_body_effective_defaults(&mut fragment).unwrap();
+        let (typed, _, _) = end_model_clone_observation().unwrap();
+        assert_eq!(typed[2][0], 3, "every slot is copied");
+    }
+
     #[test]
     fn issue289_simple_toc_admission_is_span_local_and_proves_expanded_duplicates() {
         let paragraph = issue289_simple(
@@ -23919,7 +24657,7 @@ mod tests {
             .content
             .iter()
             .filter_map(|content| {
-                let BodyContent::Paragraph(paragraph) = content else {
+                let BodyContent::Paragraph(paragraph) = content.as_ref() else {
                     return None;
                 };
                 paragraph
@@ -24857,8 +25595,9 @@ mod tests {
             let numbering = format!(
                 r#"<w:numbering xmlns:w="{word}"><w:abstractNum w:abstractNumId="{abstract_id}"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="{num_id}"><w:abstractNumId w:val="{abstract_id}"/></w:num></w:numbering>"#
             );
-            document.numbering =
-                Some(rdocx_oxml::numbering::CT_Numbering::from_xml(numbering.as_bytes()).unwrap());
+            document.numbering = Some(std::sync::Arc::new(
+                rdocx_oxml::numbering::CT_Numbering::from_xml(numbering.as_bytes()).unwrap(),
+            ));
             let styles = format!(
                 r#"<w:styles xmlns:w="{word}" xmlns:f="urn:fragment"><w:style w:type="paragraph" w:styleId="ImportedNumberStyle" f:owner="same"><w:name w:val="Imported"/><w:pPr f:keep="same"><w:numPr><w:numId w:val="{num_id}" f:keep="{keep}"><f:payload value="kept&#32;exact"><w:numId w:val="9"/></f:payload></w:numId></w:numPr></w:pPr></w:style></w:styles>"#
             );
@@ -25008,7 +25747,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
         document
     }
 
@@ -25031,7 +25772,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
         document
     }
 
@@ -25176,8 +25919,7 @@ mod tests {
             closure.sort();
             let mut part_map = BTreeMap::new();
             for source_part in closure {
-                let destination_part = destination
-                    .identifiers
+                let destination_part = Arc::make_mut(&mut destination.identifiers)
                     .reserve_fragment_part_name(&source_part)
                     .unwrap();
                 part_map.insert(source_part, destination_part);
@@ -25322,7 +26064,9 @@ mod tests {
         }
 
         let mut nested = document_with_fields(&[("= 1 + 2", "stored")]);
-        let BodyContent::Paragraph(paragraph) = &mut nested.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut nested.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(formula) = &mut paragraph.runs[0].content[0] else {
@@ -25374,7 +26118,7 @@ mod tests {
             ]
         );
 
-        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
             unreachable!()
         };
         let paragraphs = [paragraph.as_ref()];
@@ -25776,7 +26520,9 @@ mod tests {
         ));
 
         let mut nested = document_with_fields(&[("DISPLAYBARCODE placeholder QR", "stored")]);
-        let BodyContent::Paragraph(paragraph) = &mut nested.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut nested.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(barcode) = &mut paragraph.runs[0].content[0] else {
@@ -25794,7 +26540,9 @@ mod tests {
         ));
 
         let mut nested_tc = document_with_fields(&[("TC placeholder", "stored")]);
-        let BodyContent::Paragraph(paragraph) = &mut nested_tc.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut nested_tc.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(tc) = &mut paragraph.runs[0].content[0] else {
@@ -25817,7 +26565,8 @@ mod tests {
             (r#"TC "Entry" \f placeholder"#, "tc"),
             (r"DISPLAYBARCODE value QR \s 100", "barcode"),
         ]);
-        let BodyContent::Paragraph(paragraph) = &mut nested_switches.document.body.content[0]
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut nested_switches.document.body.content[0])
         else {
             unreachable!()
         };
@@ -25867,7 +26616,9 @@ mod tests {
     #[test]
     fn raw_only_instruction_edits_use_the_serialized_instruction() {
         let mut document = document_with_fields(&[("DATE", "stored")]);
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
@@ -25900,7 +26651,9 @@ mod tests {
             word_namespace,
         );
         let mut document = document_with_parsed_paragraph(&xml);
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(outer) = &mut paragraph.runs[0].content[0] else {
@@ -25954,7 +26707,9 @@ mod tests {
             word_namespace,
         );
         let mut document = document_with_parsed_paragraph(&xml);
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(outer) = &mut paragraph.runs[0].content[0] else {
@@ -26032,7 +26787,9 @@ mod tests {
             word_namespace,
         );
         let mut document = document_with_parsed_paragraph(&xml);
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(outer) = &mut paragraph.runs[0].content[0] else {
@@ -26097,7 +26854,9 @@ mod tests {
     #[test]
     fn nested_if_and_comparison_operators_evaluate_recursively() {
         let mut document = document_with_fields(&[(r#"IF left = right yes no"#, "stored")]);
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(outer) = &mut paragraph.runs[0].content[0] else {
@@ -26155,7 +26914,9 @@ mod tests {
         );
 
         let mut unresolved = document_with_fields(&[(r#"IF left = right yes no"#, "outer")]);
-        let BodyContent::Paragraph(paragraph) = &mut unresolved.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut unresolved.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(outer) = &mut paragraph.runs[0].content[0] else {
@@ -26183,7 +26944,9 @@ mod tests {
             ("SEQ Figure", "STALE-CAPTION"),
             ("REF CaptionNumber", "STALE-REF"),
         ]);
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         for run in &mut paragraph.runs {
@@ -26241,7 +27004,9 @@ mod tests {
     #[test]
     fn nested_if_reuses_the_eager_effective_instruction_outcome() {
         let mut document = document_with_fields(&[(r#"IF left = 1 yes no"#, "outer")]);
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(outer) = &mut paragraph.runs[0].content[0] else {
@@ -26264,7 +27029,9 @@ mod tests {
             (r#"IF left = 1 first no"#, "first outer"),
             (r#"IF left = 2 second no"#, "second outer"),
         ]);
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         for run in &mut paragraph.runs {
@@ -26296,7 +27063,9 @@ mod tests {
     #[test]
     fn every_nested_field_is_reported_before_outer_fallback() {
         let mut document = document_with_fields(&[("UNKNOWN", "outer")]);
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(outer) = &mut paragraph.runs[0].content[0] else {
@@ -26410,7 +27179,8 @@ mod tests {
         );
 
         let story_document = document_with_fields(&[("SEQ Shared", "0")]);
-        let BodyContent::Paragraph(paragraph) = &story_document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = story_document.document.body.content[0].as_ref()
+        else {
             unreachable!()
         };
         let paragraphs = [paragraph.as_ref()];
@@ -26452,7 +27222,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(paragraph)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    paragraph,
+                ))));
         }
         assert_eq!(
             heading_restart
@@ -26509,7 +27281,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(source)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                source,
+            ))));
         let mut field = CT_P::new();
         field.runs.push(CT_R {
             properties: None,
@@ -26525,14 +27299,16 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(field)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(field))));
         let results = document
             .evaluate_fields(&FieldEvaluationContext::default())
             .unwrap();
         assert_eq!(results.len(), 1, "style fields must be reported");
         assert_eq!(results[0].outcome, FieldOutcome::Resolved("1".to_owned()));
 
-        let BodyContent::Paragraph(source) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(source) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         source.properties.as_mut().unwrap().num_id = Some(0);
@@ -26591,7 +27367,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         assert_eq!(
             document
@@ -26678,7 +27456,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         assert!(
             document
                 .add_paragraph("numbered target")
@@ -26724,7 +27502,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(field_paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                field_paragraph,
+            ))));
 
         assert_eq!(
             document
@@ -26791,7 +27571,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         assert_eq!(
             document
@@ -26861,7 +27643,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(relative)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                relative,
+            ))));
         assert_eq!(
             document
                 .evaluate_fields(&FieldEvaluationContext::default())
@@ -26902,7 +27686,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(fallback)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                fallback,
+            ))));
         assert_eq!(
             plain
                 .evaluate_fields(&FieldEvaluationContext::default())
@@ -26960,7 +27746,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(field_paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                field_paragraph,
+            ))));
         for index in 4..=5 {
             assert!(
                 document
@@ -27098,7 +27886,9 @@ mod tests {
     fn wildcard_if_matches_multiline_nested_ref_values() {
         let mut document =
             document_with_fields(&[(r#"IF left = "first*second" yes no"#, "stored")]);
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(outer) = &mut paragraph.runs[0].content[0] else {
@@ -27107,7 +27897,7 @@ mod tests {
         outer.instruction.arguments[0] =
             FieldArgument::Nested(Box::new(Field::new("REF Multi", "stored ref")));
 
-        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
             unreachable!()
         };
         let paragraphs = [paragraph.as_ref()];
@@ -27207,7 +27997,7 @@ mod tests {
                 extra_xml_positions: Vec::new(),
                 alt_drawings: Vec::new(),
             });
-            BodyContent::Paragraph(Box::new(paragraph))
+            Arc::new(BodyContent::Paragraph(Box::new(paragraph)))
         };
         let crossed = [
             marker("TableStart:Outer"),

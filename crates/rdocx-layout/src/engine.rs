@@ -124,7 +124,7 @@ pub(crate) fn body_layout_items(body: &CT_Body) -> Vec<MainStoryLayoutItem<'_>> 
     let mut items = Vec::new();
     for (body_index, content) in body.content.iter().enumerate() {
         let path = vec![body_index];
-        match content {
+        match content.as_ref() {
             BodyContent::Paragraph(paragraph) => {
                 items.push(MainStoryLayoutItem::Paragraph(paragraph, path))
             }
@@ -468,7 +468,7 @@ impl SourceRegistry {
         };
 
         for (body_index, content) in input.document.body.content.iter().enumerate() {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => {
                     let id = registry.insert_node(WordSourcePath {
                         story: WordStory::Document,
@@ -3723,7 +3723,10 @@ fn restart_body_identity(content: &BodyContent) -> Option<Vec<u8>> {
     }
     let mut document = CT_Document::new();
     document.body.sect_pr = None;
-    document.body.content.push(content.clone());
+    document
+        .body
+        .content
+        .push(std::sync::Arc::new(content.clone()));
     let mut identity = document.to_xml().ok()?;
     identity.shrink_to_fit();
     Some(identity)
@@ -4035,7 +4038,7 @@ fn paragraph_note_references(paragraph: &CT_P, view: RevisionView) -> Result<Vec
 fn body_note_references(input: &LayoutInput) -> Result<Vec<NoteRef>> {
     let mut result = Vec::new();
     for content in &input.document.body.content {
-        if let BodyContent::Paragraph(paragraph) = content {
+        if let BodyContent::Paragraph(paragraph) = content.as_ref() {
             result.extend(paragraph_note_references(paragraph, input.revision_view)?);
         }
     }
@@ -4322,7 +4325,7 @@ impl Engine {
     pub fn measure_content(
         &mut self,
         input: &LayoutInput,
-        content: &BodyContent,
+        content: &std::sync::Arc<BodyContent>,
         available_width: f64,
         related_story_scope: Option<&str>,
     ) -> Result<(f64, Vec<Diagnostic>)> {
@@ -4350,9 +4353,11 @@ impl Engine {
             None
         };
         let allow_singleton_script = related_story_scope.is_none()
+            // The physical role is the actual slot reference, never the
+            // payload allocation, which another slot or input may share.
             && matches!(input.document.body.content.as_slice(), [owner] if std::ptr::eq(owner, content))
             && singleton_script_body_paragraph(input).is_some();
-        let height = match content {
+        let height = match content.as_ref() {
             BodyContent::Paragraph(paragraph) => layout_paragraph_with_grid(
                 paragraph,
                 available_width,
@@ -5211,7 +5216,7 @@ impl Engine {
                 .content
                 .iter()
                 .zip(&sections[0].blocks)
-                .all(|(content, block)| match content {
+                .all(|(content, block)| match content.as_ref() {
                     BodyContent::Paragraph(paragraph) if block.paragraph().is_some() => {
                         paragraph_is_restart_record_source_safe(paragraph, styles)
                             && restart_record_block_is_safe(block)
@@ -5229,7 +5234,7 @@ impl Engine {
                 .iter()
                 .zip(&sections[0].blocks)
                 .all(|(content, block)| {
-                    !matches!(content, BodyContent::Paragraph(paragraph) if paragraph_has_field(paragraph))
+                    !matches!(content.as_ref(), BodyContent::Paragraph(paragraph) if paragraph_has_field(paragraph))
                         && restart_block_is_safe(block)
                 });
         let current_body_notes = body_note_references(input)?;
@@ -7176,7 +7181,10 @@ fn raw_xml_is_exact_word_bookmark(raw: &[u8], marker: &BookmarkMarker) -> bool {
     let Ok(document) = CT_Document::from_xml(&document_xml) else {
         return false;
     };
-    let [BodyContent::Paragraph(parsed)] = document.body.content.as_slice() else {
+    let [parsed] = document.body.content.as_slice() else {
+        return false;
+    };
+    let BodyContent::Paragraph(parsed) = parsed.as_ref() else {
         return false;
     };
     let [(run_index, parsed_raw)] = parsed.extra_xml.as_slice() else {
@@ -8898,7 +8906,7 @@ fn header_footer_cache_entry_bytes(
                 .saturating_add(
                     body.content
                         .iter()
-                        .map(|content| match content {
+                        .map(|content| match content.as_ref() {
                             BodyContent::Paragraph(paragraph) => {
                                 paragraph_key_retained_bytes(paragraph)
                             }
@@ -11391,7 +11399,10 @@ fn singleton_script_section(section: &CT_SectPr) -> bool {
 
 // The returned reference is the actual sole owner in THIS input, never a matching value.
 fn singleton_script_body_paragraph(input: &LayoutInput) -> Option<&CT_P> {
-    let [BodyContent::Paragraph(paragraph)] = input.document.body.content.as_slice() else {
+    let [paragraph] = input.document.body.content.as_slice() else {
+        return None;
+    };
+    let BodyContent::Paragraph(paragraph) = paragraph.as_ref() else {
         return None;
     };
     let CT_P {
@@ -14086,8 +14097,8 @@ fn cell_has_semantic_revision(cell: &CT_Tc) -> bool {
     })
 }
 
-fn body_has_semantic_revision(body: &[BodyContent]) -> bool {
-    body.iter().any(|c| match c {
+fn body_has_semantic_revision(body: &[std::sync::Arc<BodyContent>]) -> bool {
+    body.iter().any(|c| match c.as_ref() {
         BodyContent::Paragraph(p) => paragraph_has_semantic_revision(p),
         BodyContent::Table(t) => table_has_semantic_revision(t),
         BodyContent::ContentControl(c) => control_has_semantic_revision(c),
@@ -14191,9 +14202,75 @@ fn prepare_layout_cell_projection(value: &mut CT_Tc) -> rdocx_oxml::Result<()> {
     Ok(())
 }
 
-fn prepare_layout_body_projection(values: &mut [BodyContent]) -> rdocx_oxml::Result<()> {
+/// Whether `prepare_layout_body_projection` can change a slot. It changes only revisions, which it
+/// reaches through paragraphs, controls, tables, rows, cells and the text
+/// bodies of run drawings and alternate drawings. A slot holding no revision
+/// and no drawing is left exactly as it is, and no error is possible there.
+fn layout_projection_may_touch(content: &BodyContent) -> bool {
+    fn paragraph(value: &CT_P) -> bool {
+        !value.revisions.is_empty()
+            || value
+                .content_controls
+                .iter()
+                .any(|(_, _, _, value)| control(value))
+            || value.runs.iter().any(run)
+    }
+    fn run(value: &CT_R) -> bool {
+        !value.alt_drawings.is_empty()
+            || value
+                .content
+                .iter()
+                .any(|content| matches!(content, RunContent::Drawing(_)))
+    }
+    fn control(value: &CT_Sdt) -> bool {
+        !value.revisions().is_empty()
+            || value.content.iter().any(|content| match content {
+                SdtContent::Paragraph(value) => paragraph(value),
+                SdtContent::Table(value) => table(value),
+                SdtContent::Row(value) => row(value),
+                SdtContent::Cell(value) => cell(value),
+                SdtContent::Run(value) => run(value),
+                SdtContent::ContentControl(value) => control(value),
+                SdtContent::RawXml(_) => false,
+            })
+    }
+    fn table(value: &CT_Tbl) -> bool {
+        value
+            .content_controls
+            .iter()
+            .any(|(_, _, value)| control(value))
+            || value.rows.iter().any(row)
+    }
+    fn row(value: &CT_Row) -> bool {
+        value
+            .content_controls
+            .iter()
+            .any(|(_, _, value)| control(value))
+            || value.cells.iter().any(cell)
+    }
+    fn cell(value: &CT_Tc) -> bool {
+        value.content.iter().any(|content| match content {
+            CellContent::Paragraph(value) => paragraph(value),
+            CellContent::Table(value) => table(value),
+            CellContent::ContentControl(value) => control(value),
+        })
+    }
+    match content {
+        BodyContent::Paragraph(value) => paragraph(value),
+        BodyContent::Table(value) => table(value),
+        BodyContent::ContentControl(value) => control(value),
+        BodyContent::RawXml(_) => false,
+    }
+}
+
+fn prepare_layout_body_projection(
+    values: &mut [std::sync::Arc<BodyContent>],
+) -> rdocx_oxml::Result<()> {
     for value in values {
-        match value {
+        if !layout_projection_may_touch(value) {
+            continue;
+        }
+        match std::sync::Arc::make_mut(value) {
             BodyContent::Paragraph(p) => prepare_layout_paragraph_projection(p)?,
             BodyContent::Table(t) => prepare_layout_table_projection(t)?,
             BodyContent::ContentControl(c) => prepare_layout_control_projection(c)?,
@@ -14237,7 +14314,7 @@ fn document_has_page_ref(input: &LayoutInput, name: &str) -> bool {
 fn visit_document_paragraphs<'a>(input: &'a LayoutInput, visit: &mut impl FnMut(&'a CT_P)) {
     let accepted = input.revision_view == RevisionView::Accepted;
     for content in &input.document.body.content {
-        match content {
+        match content.as_ref() {
             BodyContent::Paragraph(paragraph) => visit(paragraph),
             BodyContent::Table(table) => visit_table_paragraphs(table, accepted, visit),
             BodyContent::ContentControl(control) => {
@@ -14251,7 +14328,7 @@ fn visit_document_paragraphs<'a>(input: &'a LayoutInput, visit: &mut impl FnMut(
 fn input_uses_page_note_restart(input: &LayoutInput) -> bool {
     input.note_defaults.iter().flatten().any(|policy| policy.num_restart.as_deref() == Some("eachPage"))
         || input.document.body.content.iter().any(|content| {
-            matches!(content, BodyContent::Paragraph(paragraph) if paragraph.properties.as_ref().and_then(|properties| properties.sect_pr.as_ref()).is_some_and(|section| {
+            matches!(content.as_ref(), BodyContent::Paragraph(paragraph) if paragraph.properties.as_ref().and_then(|properties| properties.sect_pr.as_ref()).is_some_and(|section| {
                 [section.footnote_pr.as_deref(), section.endnote_pr.as_deref()].into_iter().flatten().any(|policy| policy.num_restart.as_deref() == Some("eachPage"))
             }))
         })
@@ -14291,7 +14368,7 @@ fn note_labels(
         .content
         .iter()
         .enumerate()
-        .filter_map(|(index, content)| match content {
+        .filter_map(|(index, content)| match content.as_ref() {
             BodyContent::Paragraph(paragraph) => paragraph
                 .properties
                 .as_ref()
@@ -14400,7 +14477,7 @@ fn note_labels(
                     }
                 }
             };
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => visit(paragraph),
                 BodyContent::Table(table) => visit_table_paragraphs(
                     table,
@@ -14642,7 +14719,7 @@ fn document_has_wrapping_drawing(input: &LayoutInput) -> bool {
         .body
         .content
         .iter()
-        .any(|content| match content {
+        .any(|content| match content.as_ref() {
             BodyContent::Paragraph(para) => paragraph_wraps(para, input.revision_view),
             BodyContent::Table(table) => {
                 table_floats(table)
@@ -15684,7 +15761,7 @@ fn layout_header_footer_variant(
     };
     let rich_body = input.story_bodies.get(&rich_story);
     let cache_safe = rich_body.is_none_or(|body| {
-        body.content.iter().all(|content| match content {
+        body.content.iter().all(|content| match content.as_ref() {
             BodyContent::Paragraph(paragraph) => paragraph_is_cache_safe(paragraph, styles),
             _ => false,
         })
@@ -17923,12 +18000,33 @@ fn highlight_to_color(h: ST_HighlightColor) -> Option<Color> {
 
 #[cfg(test)]
 mod tests {
+    // F-X298 stage 2g, review pass 4 D1: the layout projection detaches only
+    // a slot it can change, here the paragraph holding a tracked insertion.
+    #[test]
+    fn fx298_layout_projection_detaches_only_revision_slots() {
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{}</w:body></w:document>"#,
+            r#"<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:ins w:id="1" w:author="R" w:date="2024-01-01T00:00:00Z"><w:r><w:t>b</w:t></w:r></w:ins></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p><w:p><w:r><w:t>d</w:t></w:r></w:p>"#
+        );
+        let document = rdocx_oxml::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        assert!(super::body_has_semantic_revision(&document.body.content));
+        let mut copy = document.body.content.clone();
+        super::prepare_layout_body_projection(&mut copy).unwrap();
+        let detached = (0..copy.len())
+            .filter(|slot| !std::sync::Arc::ptr_eq(&copy[*slot], &document.body.content[*slot]))
+            .collect::<Vec<_>>();
+        eprintln!("FX298_LAYOUT_PROJECTION_SEMANTIC_READY {detached:?}");
+        assert_eq!(detached, vec![1], "only the revision slot detaches");
+    }
+
     #[test]
     fn issue290_singleton_role_edits_preserve_held_work_and_take_real_old_reflow() {
         use rdocx_oxml::drawing::{AnchorAlignH, WrapType};
         let text = "AVATAR To ".repeat(16).trim_end().to_owned();
         let mut input = make_input_with_text(&text);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.runs[0].properties = Some(CT_RPr {
@@ -17999,7 +18097,7 @@ mod tests {
         );
 
         input.document.body.add_paragraph(CT_P::new());
-        let BodyContent::Paragraph(current_owner) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(current_owner) = input.document.body.content[0].as_ref() else {
             unreachable!()
         };
         let section = input.document.body.sect_pr.as_ref().unwrap();
@@ -18077,7 +18175,8 @@ mod tests {
         // synthetic reflow recipe. Its source adds an actual obstacle.
         let wrapping =
             make_wrapping_document(WrapType::Square, Some(AnchorAlignH::Left), 400.0, 60.0, 5.0);
-        let BodyContent::Paragraph(wrapping_owner) = &wrapping.document.body.content[0] else {
+        let BodyContent::Paragraph(wrapping_owner) = wrapping.document.body.content[0].as_ref()
+        else {
             unreachable!()
         };
         let drawing_run = wrapping_owner.runs.last().unwrap().clone();
@@ -18085,13 +18184,15 @@ mod tests {
             drawing_run.content.as_slice(),
             [RunContent::Drawing(_)]
         ));
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.runs.push(drawing_run);
         input.images = wrapping.images;
         let wrapping_xml = input.document.to_xml().unwrap();
-        let BodyContent::Paragraph(drawing_owner) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(drawing_owner) = input.document.body.content[0].as_ref() else {
             unreachable!()
         };
         assert!(
@@ -18135,7 +18236,9 @@ mod tests {
         );
         assert_eq!(input.document.to_xml().unwrap(), wrapping_xml);
         assert_eq!(script_runs(&held), held_runs);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.runs.pop().unwrap();
@@ -18282,7 +18385,9 @@ mod tests {
         }
         let mut input =
             make_input_with_text("Uniform ordinary lettering across more than one line of text");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.runs[0].properties = Some(CT_RPr {
@@ -18297,7 +18402,7 @@ mod tests {
         assert!(entry.paint.allow_equal_total_body_distribution);
         // Retained unwrapped blocks may discard their reflow. Recreate the
         // same actual independent paragraph through the old low-level route.
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             unreachable!()
         };
         let mut diagnostics = Vec::new();
@@ -18480,12 +18585,16 @@ mod tests {
                     .document
                     .body
                     .content
-                    .push(BodyContent::Paragraph(Box::new(CT_P::new()))),
+                    .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                        CT_P::new(),
+                    )))),
                 1 => input
                     .document
                     .body
                     .content
-                    .push(BodyContent::RawXml(Box::new(b"<w:p/>".to_vec()))),
+                    .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                        b"<w:p/>".to_vec(),
+                    )))),
                 2 => input.automatic_hyphenation = true,
                 3 => input.document.background_xml = Some("<w:background/>".into()),
                 4 => input.document.body.sect_pr.as_mut().unwrap().doc_grid = Some(Box::default()),
@@ -18494,7 +18603,8 @@ mod tests {
                         Some("tbRl".into())
                 }
                 _ => {
-                    let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0]
+                    let BodyContent::Paragraph(paragraph) =
+                        std::sync::Arc::make_mut(&mut input.document.body.content[0])
                     else {
                         unreachable!()
                     };
@@ -18551,11 +18661,14 @@ mod tests {
         cell.content = vec![CellContent::Paragraph(picture("rIdCell", false))];
         row.cells.push(cell);
         table.rows.push(row);
-        input.document.body.content.extend([
-            BodyContent::Paragraph(Box::new(picture("rIdBody", false))),
-            BodyContent::Paragraph(Box::new(picture("rIdAnchor", true))),
-            BodyContent::Table(Box::new(table)),
-        ]);
+        input.document.body.content.extend(
+            [
+                BodyContent::Paragraph(Box::new(picture("rIdBody", false))),
+                BodyContent::Paragraph(Box::new(picture("rIdAnchor", true))),
+                BodyContent::Table(Box::new(table)),
+            ]
+            .map(std::sync::Arc::new),
+        );
         for id in ["rIdBody", "rIdAnchor", "rIdCell", "rIdUnused"] {
             input.images.insert(
                 id.into(),
@@ -18605,7 +18718,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(reference)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                reference,
+            ))));
         let mut actual = crate::layout_document_with_reusable_engine(&mut engine, &input)
             .unwrap()
             .picture_draw_owners()
@@ -18662,7 +18777,9 @@ mod tests {
         let mut input = make_input_with_text("");
         input.document = CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:del w:id="0" w:author="A"><w:fldSimple w:instr="SEQ Figure"><w:r><w:delText>DELETED-OLD</w:delText></w:r></w:fldSimple></w:del><w:ins w:id="1" w:author="A"><w:fldSimple w:instr="SEQ Figure"><w:r><w:t>REVISION-OLD</w:t></w:r></w:fldSimple></w:ins><w:fldSimple w:instr="SEQ Figure"><w:r><w:t>REGISTERED-OLD</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#).unwrap();
         let original_xml = input.document.to_xml().unwrap();
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         for (_, _, revision) in &mut paragraph.revisions {
@@ -18987,7 +19104,9 @@ mod tests {
                 .collect::<String>()
         };
         assert_eq!(text(&initial), "78");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.runs[0].content = vec![RunContent::Field(Field::new(r"SEQ Figure \r 20", "OLD"))];
@@ -19020,7 +19139,9 @@ mod tests {
         let mut input = make_input_with_text("");
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="REF target \p"><w:r><w:t>OLD-BEFORE</w:t></w:r></w:fldSimple><w:bookmarkStart w:id="1" w:name="target"/><w:r><w:t>TARGET</w:t></w:r><w:bookmarkEnd w:id="1"/><w:fldSimple w:instr="REF target \p"><w:r><w:t>OLD-AFTER</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
         input.document = CT_Document::from_xml(xml).unwrap();
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         let mut locked = Field::new(r"REF missing \p", "LOCKED");
@@ -19076,7 +19197,9 @@ mod tests {
         );
         let unchanged = evaluate_sequence_fields(&input).unwrap();
         assert_eq!(snapshot, unchanged);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph
@@ -19142,7 +19265,9 @@ mod tests {
     #[test]
     fn sequence_snapshot_counts_hidden_sources_and_preserves_ancestor_locks_and_cached_results() {
         let mut input = make_input_with_text("");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.runs.clear();
@@ -19203,7 +19328,9 @@ mod tests {
             snapshot.source_field_context(FieldSource { node, index: 5 }),
             None
         );
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(outer) = &mut paragraph.runs[3].content[0] else {
@@ -19286,7 +19413,7 @@ mod tests {
     fn fx232_nested_controls_keep_inner_revision_colour_and_first_visible_bar() {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="A"><w:r><w:t/></w:r></w:ins><w:sdt><w:sdtContent><w:del w:id="2" w:author="B"><w:r><w:delText>deleted</w:delText></w:r></w:del></w:sdtContent></w:sdt><w:ins w:id="3" w:author="A"><w:sdt><w:sdtContent><w:r><w:t>inserted</w:t></w:r><w:moveTo w:id="4" w:author="C"><w:r><w:t>moved</w:t></w:r></w:moveTo></w:sdtContent></w:sdt></w:ins></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).unwrap();
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("paragraph");
         };
         let projected = project_paragraph_runs(paragraph, RevisionView::Tracked);
@@ -19342,7 +19469,7 @@ mod tests {
             <w:r><w:t>Z</w:t></w:r>
         </w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
 
@@ -19366,7 +19493,7 @@ mod tests {
             <w:r><w:t>tail</w:t></w:r>
         </w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("control document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
 
@@ -19434,7 +19561,7 @@ mod tests {
             );
             let document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes())
                 .expect("revision document parses");
-            let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
                 panic!("expected paragraph");
             };
 
@@ -19475,7 +19602,7 @@ mod tests {
             <w:ins w:id="1" w:author="Ada"><w:moveTo w:id="2" w:author="Ben"><w:r><w:t>nested</w:t></w:r></w:moveTo></w:ins>
         </w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         for view in [RevisionView::Accepted, RevisionView::Tracked] {
@@ -19494,7 +19621,7 @@ mod tests {
           </w:sdtContent></w:sdt>
         </w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
 
@@ -19518,7 +19645,7 @@ mod tests {
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
         let mut input = make_input_with_text("");
         input.document = document;
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         let media = MediaRegistry::new(&input.images);
@@ -19593,7 +19720,7 @@ mod tests {
 
         assert_eq!(bookmark_text(&input, "bad"), None);
         assert_eq!(bookmark_text(&input, "empty").as_deref(), Some(""));
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[1] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[1].as_ref() else {
             panic!("expected target paragraph");
         };
         let media = MediaRegistry::new(&input.images);
@@ -19739,7 +19866,9 @@ mod tests {
         </w:p></w:body></w:document>"#;
         let mut document =
             rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
             panic!("expected paragraph");
         };
         paragraph.hyperlinks[0].rel_id = Some("rId2".to_owned());
@@ -19777,7 +19906,9 @@ mod tests {
         </w:p></w:body></w:document>"#;
         let mut document =
             rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
             panic!("expected paragraph");
         };
         paragraph.remove_comment_anchors(&[5]);
@@ -19794,7 +19925,7 @@ mod tests {
             <w:del w:id="2" w:author="Ben"><w:r><w:delText>old</w:delText></w:r></w:del>
         </w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         assert_eq!(
@@ -19826,7 +19957,7 @@ mod tests {
         assert!(document_has_wrapping_drawing(&input));
 
         input.revision_view = RevisionView::Tracked;
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         let media = MediaRegistry::new(&input.images);
@@ -19859,7 +19990,7 @@ mod tests {
         let mut input = make_input_with_text("");
         input.document = document;
         input.revision_view = RevisionView::Tracked;
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         let media = MediaRegistry::new(&input.images);
@@ -19920,7 +20051,8 @@ mod tests {
 
         let mut accepted_input = input.clone();
         accepted_input.revision_view = RevisionView::Accepted;
-        let BodyContent::Paragraph(accepted_paragraph) = &accepted_input.document.body.content[0]
+        let BodyContent::Paragraph(accepted_paragraph) =
+            accepted_input.document.body.content[0].as_ref()
         else {
             panic!("expected paragraph");
         };
@@ -20056,7 +20188,7 @@ mod tests {
             );
             let document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes())
                 .expect("nested revision document parses");
-            let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
                 panic!("expected paragraph");
             };
             assert_eq!(
@@ -20089,7 +20221,7 @@ mod tests {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:sdt><w:sdtContent><w:r><w:rPr><w:rPrChange w:id="3" w:author="Ada"><w:rPr><w:b/></w:rPr></w:rPrChange></w:rPr><w:t>controlled property</w:t></w:r></w:sdtContent></w:sdt></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml)
             .expect("controlled property revision document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         assert_eq!(
@@ -20155,7 +20287,7 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="Ada"><w:r><w:t>added note</w:t></w:r></w:ins><w:del w:id="2" w:author="Ben"><w:r><w:delText>removed note</w:delText></w:r></w:del></w:p></w:body></w:document>"#,
         )
         .expect("note paragraph parses");
-        let BodyContent::Paragraph(paragraph) = &changed_note.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = changed_note.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         input.footnotes.as_mut().expect("footnote stream").footnotes[0].paragraphs =
@@ -20193,7 +20325,7 @@ mod tests {
     fn property_only_revisions_mark_the_tracked_paragraph() {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pPrChange w:id="1" w:author="Ada"><w:pPr><w:jc w:val="right"/></w:pPr></w:pPrChange></w:pPr><w:r><w:t>current</w:t></w:r></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         assert!(paragraph_has_visible_revision(paragraph));
@@ -20204,7 +20336,7 @@ mod tests {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="Ada"/></w:p><w:p><w:ins w:id="2" w:author="Ben"><w:r><w:t/></w:r></w:ins></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
         for content in &document.body.content {
-            let BodyContent::Paragraph(paragraph) = content else {
+            let BodyContent::Paragraph(paragraph) = content.as_ref() else {
                 panic!("expected paragraph");
             };
             assert!(!paragraph_has_visible_revision(paragraph));
@@ -20421,7 +20553,9 @@ mod tests {
         let restored = retained.as_mut().unwrap().layout(&input).unwrap();
         assert_layout_results_equal(&modern, &restored);
         // Floating tables retain their separately resolved anchor placement.
-        let BodyContent::Table(table) = &mut input.document.body.content[0] else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("table")
         };
         table.properties.as_mut().unwrap().float_position =
@@ -20528,7 +20662,9 @@ mod tests {
     fn hyphenation_input(enabled: bool, language: Option<&str>, suppressed: bool) -> LayoutInput {
         let mut input = make_input_with_text("representation");
         input.automatic_hyphenation = enabled;
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -20568,7 +20704,9 @@ mod tests {
     fn rtl_first_rich_paragraph_keeps_hyphenatable_english_in_visual_order() {
         let mut input = make_input_with_text("");
         input.automatic_hyphenation = true;
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         let mut arabic = CT_R::new("العربية");
@@ -20631,7 +20769,9 @@ mod tests {
     fn explicit_rtl_hyphenatable_latin_spans_keep_resolved_even_level_order() {
         let mut input = make_input_with_text("ABC 123");
         input.automatic_hyphenation = true;
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -20677,7 +20817,9 @@ mod tests {
     #[test]
     fn right_to_left_paragraph_resolves_start_alignment_and_indents_from_the_right() {
         let mut input = make_input_with_text("123 العربية");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -20751,7 +20893,9 @@ mod tests {
     #[test]
     fn run_level_direction_override_shapes_the_exact_source_span() {
         let mut input = make_input_with_text("");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -20793,7 +20937,7 @@ mod tests {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:bidi w:val="0"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:rtl/><w:lang w:val="en-US" w:bidi="ar-SA"/></w:rPr><w:t>99</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
         let mut input = make_input_with_text("");
         input.document = rdocx_oxml::CT_Document::from_xml(xml).expect("field document parses");
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph")
         };
         let media = MediaRegistry::new(&input.images);
@@ -20838,7 +20982,9 @@ mod tests {
 
         let mut input =
             make_wrapping_document(WrapType::Square, Some(AnchorAlignH::Left), 100.0, 40.0, 5.0);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -20860,7 +21006,7 @@ mod tests {
         pages.content = vec![RunContent::Field(Field::new("NUMPAGES", "ABC"))];
         paragraph.runs = vec![page, pages, drawing];
 
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph")
         };
         let media = MediaRegistry::new(&input.images);
@@ -20914,7 +21060,9 @@ mod tests {
         // Equal plain field values retain their own policy and old Text paint
         // beside a genuine rich sibling, with one global assembly ordinal set.
         let mut mixed = input.clone();
-        let BodyContent::Paragraph(paragraph) = &mut mixed.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut mixed.document.body.content[0])
+        else {
             unreachable!()
         };
         let drawing = paragraph.runs.pop().unwrap();
@@ -20931,7 +21079,7 @@ mod tests {
         }
         paragraph.runs.push(CT_R::new(" العربية  "));
         paragraph.runs.push(drawing);
-        let BodyContent::Paragraph(paragraph) = &mixed.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = mixed.document.body.content[0].as_ref() else {
             unreachable!()
         };
         let (block, _, _) = layout_paragraph_with_source_and_direction(
@@ -21012,7 +21160,9 @@ mod tests {
     #[test]
     fn word_positioned_runs_keep_logical_order_with_visual_origins() {
         let mut input = make_input_with_text("");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -21063,7 +21213,9 @@ mod tests {
     #[test]
     fn absent_word_bidi_infers_one_rtl_base_for_reordering_alignment_and_indents() {
         let mut input = make_input_with_text("");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -21162,7 +21314,9 @@ mod tests {
         );
 
         let mut field = hyphenation_input(true, Some("en-US"), false);
-        let BodyContent::Paragraph(paragraph) = &mut field.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut field.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.runs[0].content = vec![RunContent::Field(Field::new("DATE", "representation"))];
@@ -21199,7 +21353,8 @@ mod tests {
         table.rows.push(row);
         let mut input = make_input_with_text("");
         input.automatic_hyphenation = true;
-        input.document.body.content = vec![BodyContent::Table(Box::new(table))];
+        input.document.body.content =
+            vec![std::sync::Arc::new(BodyContent::Table(Box::new(table)))];
 
         let text = output_text(&deterministic_layout(&input));
         assert!(text.iter().any(|item| item == "-"), "{text:?}");
@@ -21403,11 +21558,11 @@ mod tests {
         }
         input.document.body.content.insert(
             0,
-            BodyContent::Paragraph({
+            std::sync::Arc::new(BodyContent::Paragraph({
                 let mut paragraph = CT_P::new();
                 paragraph.add_run("inserted body source");
                 Box::new(paragraph)
-            }),
+            })),
         );
         let (warm, warm_sources) = engine
             .layout_with_provenance(&input)
@@ -21472,11 +21627,10 @@ mod tests {
         let mut first_section_end = CT_P::new();
         first_section_end.add_run("authored section with shared variants");
         first_section_end.properties.get_or_insert_default().sect_pr = Some(inherited_section);
-        inherited_input
-            .document
-            .body
-            .content
-            .insert(0, BodyContent::Paragraph(Box::new(first_section_end)));
+        inherited_input.document.body.content.insert(
+            0,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(first_section_end))),
+        );
         let mut inherited_engine = Engine::new_deterministic().expect("bundled fonts load");
         inherited_engine
             .layout_with_provenance(&inherited_input)
@@ -21655,7 +21809,9 @@ mod tests {
             hdr_ftr_type: HdrFtrType::Default,
             rel_id: "rIdHeader".to_owned(),
         });
-        let BodyContent::Paragraph(prefix) = &mut failing_input.document.body.content[0] else {
+        let BodyContent::Paragraph(prefix) =
+            std::sync::Arc::make_mut(&mut failing_input.document.body.content[0])
+        else {
             panic!("prefix paragraph");
         };
         prefix.properties.get_or_insert_default().sect_pr = Some(section);
@@ -21814,7 +21970,7 @@ mod tests {
     #[test]
     fn word_projection_leaves_break_segmentation_to_shared_layout() {
         let input = make_input_with_text("financial planning");
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         let media = MediaRegistry::new(&input.images);
@@ -21954,7 +22110,9 @@ mod tests {
     #[test]
     fn rich_mixed_script_paragraph_retains_conditional_hyphenation() {
         let mut input = hyphenation_input(true, Some("en-US"), false);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         let mut arabic = CT_R::new(" العربية");
@@ -21980,7 +22138,9 @@ mod tests {
     fn one_mixed_text_node_uses_each_effective_word_language_slot() {
         let text = "Latin العربية 你好";
         let mut input = make_input_with_text(text);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.runs[0].properties = Some(rdocx_oxml::properties::CT_RPr {
@@ -22288,7 +22448,9 @@ mod tests {
                     make_input_with_text("")
                 };
                 if wrapped {
-                    let BodyContent::Paragraph(target) = &mut input.document.body.content[0] else {
+                    let BodyContent::Paragraph(target) =
+                        std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                    else {
                         panic!("paragraph")
                     };
                     let drawing = target.runs.pop().unwrap();
@@ -22298,7 +22460,9 @@ mod tests {
                     input.document = source.clone();
                 }
                 if exact {
-                    let BodyContent::Paragraph(target) = &mut input.document.body.content[0] else {
+                    let BodyContent::Paragraph(target) =
+                        std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                    else {
                         panic!("paragraph")
                     };
                     let properties = target.properties.as_mut().unwrap();
@@ -22496,7 +22660,9 @@ mod tests {
             .expect("cold layout succeeds");
         let after_cold = warm_engine.paragraph_cache_counts();
 
-        let BodyContent::Paragraph(changed) = &mut input.document.body.content[1] else {
+        let BodyContent::Paragraph(changed) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[1])
+        else {
             panic!("second body item is a paragraph");
         };
         changed.runs[0].content = vec![RunContent::Text(rdocx_oxml::text::CT_Text::new(
@@ -22523,7 +22689,8 @@ mod tests {
     fn paragraph_and_table_fingerprint_collisions_require_typed_equality() {
         let first = make_input_with_text("first collision candidate");
         let second = make_input_with_text("second collision candidate");
-        let BodyContent::Paragraph(second_paragraph) = &second.document.body.content[0] else {
+        let BodyContent::Paragraph(second_paragraph) = second.document.body.content[0].as_ref()
+        else {
             panic!("body item is a paragraph");
         };
         let mut engine = Engine::new_deterministic().expect("bundled fonts load");
@@ -22545,7 +22712,7 @@ mod tests {
         first.document.body.add_table(safe_table("first table"));
         let mut second = make_input_with_text("before first table");
         second.document.body.add_table(safe_table("second table"));
-        let BodyContent::Table(second_table) = &second.document.body.content[1] else {
+        let BodyContent::Table(second_table) = second.document.body.content[1].as_ref() else {
             panic!("body item is a table");
         };
         let mut engine = Engine::new_deterministic().expect("bundled fonts load");
@@ -22641,7 +22808,9 @@ mod tests {
             paragraph.add_run(&format!("note cache paragraph {index:03}"));
             input.document.body.add_paragraph(paragraph);
         }
-        let BodyContent::Paragraph(reference) = &mut input.document.body.content[20] else {
+        let BodyContent::Paragraph(reference) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[20])
+        else {
             panic!("note reference belongs to a paragraph");
         };
         let mut marker = CT_R::new("");
@@ -22684,7 +22853,9 @@ mod tests {
             for (styled, position) in [(false, 0), (true, 0), (false, 4), (true, 4), (true, -4)] {
                 let mut input = note_reference_cache_input(stream, false);
                 input.document.body.content = vec![input.document.body.content[20].clone()];
-                let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+                let BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                else {
                     unreachable!()
                 };
                 let marker = paragraph.runs.last_mut().unwrap();
@@ -22768,7 +22939,9 @@ mod tests {
         engine.layout(&input).expect("cold note layout succeeds");
         assert_eq!(engine.paragraph_cache_counts(), (0, 700));
 
-        let BodyContent::Paragraph(reference) = &mut input.document.body.content[20] else {
+        let BodyContent::Paragraph(reference) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[20])
+        else {
             panic!("note reference belongs to a paragraph");
         };
         reference.runs.last_mut().expect("marker run").content = vec![RunContent::FootnoteRef {
@@ -22936,7 +23109,7 @@ mod tests {
             .body
             .content
             .iter_mut()
-            .filter_map(|content| match content {
+            .filter_map(|content| match std::sync::Arc::make_mut(content) {
                 BodyContent::Paragraph(paragraph) => Some(paragraph),
                 BodyContent::Table(_) | BodyContent::ContentControl(_) | BodyContent::RawXml(_) => {
                     None
@@ -23002,15 +23175,16 @@ mod tests {
         let mut input = mixed_editor_input();
         let mut engine = Engine::new_deterministic().expect("bundled fonts load");
         engine.layout(&input).expect("mixed cold layout");
-        let BodyContent::Table(changed) = input
-            .document
-            .body
-            .content
-            .iter_mut()
-            .filter(|content| matches!(content, BodyContent::Table(_)))
-            .nth(7)
-            .expect("eighth mixed table")
-        else {
+        let BodyContent::Table(changed) = std::sync::Arc::make_mut(
+            input
+                .document
+                .body
+                .content
+                .iter_mut()
+                .filter(|content| matches!(content.as_ref(), BodyContent::Table(_)))
+                .nth(7)
+                .expect("eighth mixed table"),
+        ) else {
             panic!("mixed body item is a table");
         };
         changed.rows[0].cells[0].paragraphs_mut()[0].runs[0].content = vec![RunContent::Text(
@@ -23063,11 +23237,10 @@ mod tests {
             let mut input = make_input_with_text("safe cached suffix");
             let mut engine = Engine::new_deterministic().expect("bundled fonts load");
             engine.layout(&input).expect("prime safe suffix");
-            input
-                .document
-                .body
-                .content
-                .insert(0, BodyContent::Paragraph(Box::new(unsafe_paragraph)));
+            input.document.body.content.insert(
+                0,
+                std::sync::Arc::new(BodyContent::Paragraph(Box::new(unsafe_paragraph))),
+            );
 
             let warm = engine.layout(&input).expect("warm unsafe-prefix layout");
             let cold = Engine::new_deterministic()
@@ -23109,7 +23282,9 @@ mod tests {
     fn warm_relayout_rebinds_font_tables_and_ids_to_the_current_result() {
         let mut input = make_input_with_text("font identity changes");
         {
-            let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("body paragraph");
             };
             paragraph.runs[0]
@@ -23120,7 +23295,9 @@ mod tests {
 
         let mut warm_engine = Engine::new_deterministic().expect("bundled fonts load");
         warm_engine.layout(&input).expect("prime warm font state");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("body paragraph");
         };
         paragraph.runs[0]
@@ -23140,7 +23317,9 @@ mod tests {
     #[test]
     fn warm_relayout_canonicalizes_the_same_fonts_in_new_resolution_order() {
         let mut input = make_input_with_text("first family");
-        let BodyContent::Paragraph(first) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(first) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("body paragraph");
         };
         first.runs[0].properties.get_or_insert_default().font_ascii = Some("Carlito".to_owned());
@@ -23238,7 +23417,7 @@ mod tests {
         )
         .expect("contextual paragraphs parse");
         for content in &contextual.body.content {
-            let BodyContent::Paragraph(paragraph) = content else {
+            let BodyContent::Paragraph(paragraph) = content.as_ref() else {
                 continue;
             };
             assert!(!paragraph_is_cache_safe(paragraph, &input.styles));
@@ -23259,7 +23438,9 @@ mod tests {
         assert_eq!(source_engine.paragraph_cache_counts(), (0, 2));
 
         let mut receiver_input = source_input.clone();
-        let BodyContent::Paragraph(second) = &mut receiver_input.document.body.content[1] else {
+        let BodyContent::Paragraph(second) =
+            std::sync::Arc::make_mut(&mut receiver_input.document.body.content[1])
+        else {
             panic!("second body paragraph");
         };
         second.runs[0].content[0] =
@@ -23396,7 +23577,7 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><w:body><w:p><w:r><w:t>ordinary text</w:t></w:r><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:anchor behindDoc="0"><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="914400" cy="457200"/><wp:docPr id="1" name="Shape"/><a:graphic><a:graphicData><wps:wsp><wps:spPr><a:prstGeom prst="rect"/></wps:spPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:p></w:body></w:document>"#,
         )
         .expect("AlternateContent drawing parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("body paragraph");
         };
         assert!(!paragraph.runs[1].alt_drawings.is_empty());
@@ -23423,11 +23604,10 @@ mod tests {
         input.document.body.content.insert(0, moved);
         let mut inserted = CT_P::new();
         inserted.add_run("new paragraph");
-        input
-            .document
-            .body
-            .content
-            .insert(1, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            1,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let (layout, sources) = engine
             .layout_with_provenance(&input)
             .expect("warm provenance layout");
@@ -23443,7 +23623,7 @@ mod tests {
                 let path = &sources[span.node.get() as usize - 1];
                 assert_eq!(path.story, WordStory::Document);
                 let BodyContent::Paragraph(paragraph) =
-                    &input.document.body.content[path.children[0]]
+                    input.document.body.content[path.children[0]].as_ref()
                 else {
                     panic!("source path resolves to a body paragraph");
                 };
@@ -23492,11 +23672,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("inserted before heading");
-        input
-            .document
-            .body
-            .content
-            .insert(0, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            0,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let warm = engine
             .layout_with_provenance(&input)
             .expect("warm heading layout");
@@ -23514,7 +23693,9 @@ mod tests {
     #[test]
     fn complex_heading_rebinds_rich_line_and_reflow_sources() {
         let mut input = make_input_with_text("العنوان المخزن");
-        if let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] {
+        if let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        {
             paragraph.properties = Some(CT_PPr {
                 style_id: Some("Heading1".to_owned()),
                 ..CT_PPr::default()
@@ -23522,7 +23703,7 @@ mod tests {
         } else {
             panic!("expected paragraph")
         }
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             unreachable!("paragraph checked above")
         };
         let media = MediaRegistry::new(&input.images);
@@ -23573,7 +23754,7 @@ mod tests {
     #[test]
     fn cached_header_rebinds_hyphenated_reflow_sources() {
         let input = hyphenation_input(true, Some("en-US"), false);
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph")
         };
         let media = MediaRegistry::new(&input.images);
@@ -23771,7 +23952,9 @@ mod tests {
         let mut engine = Engine::new_deterministic().expect("bundled fonts load");
         engine.layout(&input).expect("initial layout succeeds");
 
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[357] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[357])
+        else {
             panic!("edited block is a paragraph")
         };
         paragraph.add_run(" changed");
@@ -23877,11 +24060,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("inserted before shared payloads");
-        input
-            .document
-            .body
-            .content
-            .insert(0, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            0,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let warm = engine
             .layout_with_provenance(&input)
             .expect("warm shared layout");
@@ -24152,7 +24334,7 @@ mod tests {
             .document
             .body
             .content
-            .insert(0, BodyContent::Table(Box::new(table)));
+            .insert(0, std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         let mut table_engine = Engine::new_deterministic().expect("bundled fonts load");
         table_engine
             .layout_with_provenance(&table_input)
@@ -24376,11 +24558,10 @@ mod tests {
             custom_mark: None,
         }];
         note_paragraph.runs.push(note_run);
-        input
-            .document
-            .body
-            .content
-            .insert(1, BodyContent::Paragraph(Box::new(note_paragraph)));
+        input.document.body.content.insert(
+            1,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(note_paragraph))),
+        );
         let warm_insert = engine.layout(&input).expect("warm insertion layout");
         let cold_insert = Engine::new_deterministic()
             .expect("bundled fonts load")
@@ -24449,7 +24630,7 @@ mod tests {
                     .document
                     .body
                     .content
-                    .push(BodyContent::Table(Box::new(table)));
+                    .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
                 let mut engine = Engine::new_deterministic().expect("bundled fonts load");
                 if provenance {
                     engine.layout_with_provenance(&input).unwrap();
@@ -24460,11 +24641,10 @@ mod tests {
 
                 let mut inserted = CT_P::new();
                 inserted.add_run("inserted before table");
-                input
-                    .document
-                    .body
-                    .content
-                    .insert(0, BodyContent::Paragraph(Box::new(inserted)));
+                input.document.body.content.insert(
+                    0,
+                    std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+                );
                 for expected_hits in 1..=2 {
                     let mut fresh = Engine::new_deterministic().expect("bundled fonts load");
                     let (warm, cold) = if provenance {
@@ -24492,9 +24672,8 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(safe_nested_table(
-                "cached outer cell",
-                "cached nested cell",
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                safe_nested_table("cached outer cell", "cached nested cell"),
             ))));
         let mut engine = Engine::new_deterministic().expect("bundled fonts load");
         let cold = engine.layout(&input).expect("cold table layout");
@@ -24509,11 +24688,10 @@ mod tests {
             .expect("prime sourced table cache");
         let mut inserted = CT_P::new();
         inserted.add_run("inserted before table");
-        provenance_input
-            .document
-            .body
-            .content
-            .insert(1, BodyContent::Paragraph(Box::new(inserted)));
+        provenance_input.document.body.content.insert(
+            1,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let (provenance_layout, sources) = provenance_engine
             .layout_with_provenance(&provenance_input)
             .expect("warm sourced table layout");
@@ -24550,9 +24728,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Table(Box::new(safe_table(&format!(
-                    "table {index}"
-                )))));
+                .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                    safe_table(&format!("table {index}")),
+                ))));
         }
         let mut bounded_engine = Engine::new_deterministic().expect("bundled fonts load");
         bounded_engine
@@ -24616,7 +24794,12 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:body><w:tbl><w:tr w:rsidR="00A1B2C3" w:rsidTr="00A1B2C4" w14:paraId="1A2B3C4D"><w:tc><w:p><w:r><w:t>identified row</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#,
         )
         .expect("identified row document parses");
-        let Some(BodyContent::Table(mut identified_row)) = document.body.content.into_iter().next()
+        let Some(BodyContent::Table(mut identified_row)) = document
+            .body
+            .content
+            .into_iter()
+            .next()
+            .map(std::sync::Arc::unwrap_or_clone)
         else {
             panic!("identified row table parses");
         };
@@ -24680,6 +24863,7 @@ mod tests {
         let mut input = make_input_with_text("");
         input.document.body.content = (0..paragraph_count)
             .map(|index| BodyContent::Paragraph(Box::new(page_spanning_prose_paragraph(index))))
+            .map(std::sync::Arc::new)
             .collect();
         input.core_properties = Some(rdocx_oxml::core_properties::CoreProperties {
             title: Some("Issue 67 page-spanning prose".to_owned()),
@@ -24692,7 +24876,9 @@ mod tests {
     }
 
     fn change_page_spanning_paragraph(input: &mut LayoutInput, index: usize, revision: usize) {
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[index] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[index])
+        else {
             panic!("page-spanning body entry is a paragraph");
         };
         let RunContent::Text(text) = &mut paragraph.runs[0].content[0] else {
@@ -24808,7 +24994,9 @@ mod tests {
 
         input.document.body.content.insert(
             160,
-            BodyContent::Paragraph(Box::new(page_spanning_prose_paragraph(999))),
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                page_spanning_prose_paragraph(999),
+            ))),
         );
         let warm_insert = engine.layout(&input).expect("warm insertion");
         let fresh_insert = Engine::new_deterministic()
@@ -24841,7 +25029,9 @@ mod tests {
         use rdocx_oxml::header_footer::{CT_HdrFtr, HdrFtrRef};
 
         let mut input = page_spanning_prose_restart_input(175);
-        let BodyContent::Paragraph(split) = &mut input.document.body.content[9] else {
+        let BodyContent::Paragraph(split) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[9])
+        else {
             panic!("split body entry is a paragraph");
         };
         let mut marker = CT_R::new("");
@@ -25047,7 +25237,9 @@ mod tests {
     #[test]
     fn restart_candidate_uses_available_aggregate_cache_budget() {
         let mut input = make_input_with_text("aggregate candidate");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("body entry is a paragraph");
         };
         paragraph.properties = Some(CT_PPr {
@@ -25119,11 +25311,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("ordinary inserted paragraph");
-        input
-            .document
-            .body
-            .content
-            .insert(640, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            640,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let warm_insert = engine.layout(&input).expect("warm insertion");
         assert!(
             engine.page_layout_invocation_count() <= 3,
@@ -25175,11 +25366,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("ordinary inserted paragraph");
-        input
-            .document
-            .body
-            .content
-            .insert(640, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            640,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let (warm_insert, warm_insert_sources) = engine
             .layout_with_provenance(&input)
             .expect("warm sourced insertion");
@@ -25218,11 +25408,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("inserted paragraph shifts every later source path");
-        input
-            .document
-            .body
-            .content
-            .insert(640, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            640,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let (warm, warm_sources) = engine
             .layout_with_provenance(&input)
             .expect("warm sourced insertion");
@@ -25267,11 +25456,10 @@ mod tests {
         set_body_paragraph_text(&mut input, 640, "ordinary prose before enter");
         let mut after_enter = CT_P::new();
         after_enter.add_run("ordinary prose after enter");
-        input
-            .document
-            .body
-            .content
-            .insert(641, BodyContent::Paragraph(Box::new(after_enter)));
+        input.document.body.content.insert(
+            641,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(after_enter))),
+        );
         let (warm_enter, warm_enter_sources) = engine
             .layout_with_provenance(&input)
             .expect("warm sourced Enter");
@@ -25361,7 +25549,9 @@ mod tests {
         };
 
         let mut numbered = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut numbered.document.body.content[20] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut numbered.document.body.content[20])
+        else {
             panic!("numbered body entry is a paragraph");
         };
         paragraph.properties.get_or_insert_default().num_id = Some(1);
@@ -25369,7 +25559,9 @@ mod tests {
 
         for instruction in ["PAGE", "DATE", "REF missing", "UNSUPPORTED"] {
             let mut field = restart_input();
-            let BodyContent::Paragraph(paragraph) = &mut field.document.body.content[20] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut field.document.body.content[20])
+            else {
                 panic!("field body entry is a paragraph");
             };
             let mut run = CT_R::new("");
@@ -25379,7 +25571,9 @@ mod tests {
         }
 
         let mut drawing = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut drawing.document.body.content[20] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut drawing.document.body.content[20])
+        else {
             panic!("drawing body entry is a paragraph");
         };
         let mut run = CT_R::new("");
@@ -25391,14 +25585,17 @@ mod tests {
         assert_no_checkpoints("drawing", drawing);
 
         let mut raw = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut raw.document.body.content[20] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut raw.document.body.content[20])
+        else {
             panic!("raw body entry is a paragraph");
         };
         paragraph.extra_xml.push((0, br#"<w:unknown/>"#.to_vec()));
         assert_no_checkpoints("raw child", raw);
 
         let mut foreign_bookmark = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut foreign_bookmark.document.body.content[20]
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut foreign_bookmark.document.body.content[20])
         else {
             panic!("bookmark body entry is a paragraph");
         };
@@ -25420,7 +25617,7 @@ mod tests {
         ] {
             let mut duplicate_bookmark = restart_input();
             let BodyContent::Paragraph(paragraph) =
-                &mut duplicate_bookmark.document.body.content[20]
+                std::sync::Arc::make_mut(&mut duplicate_bookmark.document.body.content[20])
             else {
                 panic!("bookmark body entry is a paragraph");
             };
@@ -25431,7 +25628,8 @@ mod tests {
         }
 
         let mut nested_bookmark = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut nested_bookmark.document.body.content[20]
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut nested_bookmark.document.body.content[20])
         else {
             panic!("bookmark body entry is a paragraph");
         };
@@ -25442,7 +25640,8 @@ mod tests {
         assert_no_checkpoints("non-empty bookmark root", nested_bookmark);
 
         let mut trailing_bookmark = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut trailing_bookmark.document.body.content[20]
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut trailing_bookmark.document.body.content[20])
         else {
             panic!("bookmark body entry is a paragraph");
         };
@@ -25453,7 +25652,8 @@ mod tests {
         assert_no_checkpoints("trailing bookmark raw", trailing_bookmark);
 
         let mut stale_raw_before = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut stale_raw_before.document.body.content[20]
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut stale_raw_before.document.body.content[20])
         else {
             panic!("bookmark body entry is a paragraph");
         };
@@ -25466,13 +25666,15 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><x:bookmarkStart xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main" x:id="7" x:name="target"/><w:r><w:t>text</w:t></w:r><x:bookmarkEnd xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main" x:id="7"/></w:p></w:body></w:document>"#,
         )
         .expect("locally aliased bookmarks parse");
-        let BodyContent::Paragraph(aliased) = &aliased.body.content[0] else {
+        let BodyContent::Paragraph(aliased) = aliased.body.content[0].as_ref() else {
             panic!("aliased bookmark body entry is a paragraph");
         };
         assert!(paragraph_bookmark_raw_is_exact(aliased));
 
         let mut multilingual = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut multilingual.document.body.content[20] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut multilingual.document.body.content[20])
+        else {
             panic!("multilingual body entry is a paragraph");
         };
         paragraph.runs[0].content = vec![RunContent::Text(rdocx_oxml::text::CT_Text::new(
@@ -25517,7 +25719,9 @@ mod tests {
                 },
             ),
         ] {
-            let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[index] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[index])
+            else {
                 panic!("related story reference belongs to a paragraph");
             };
             let mut run = CT_R::new("");
@@ -25578,7 +25782,9 @@ mod tests {
                 r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:{kind} w:id="1" w:author="Reviewer"><w:r><w:rPr><w:rFonts w:ascii="FX232 Caller" w:hAnsi="FX232 Caller"/></w:rPr><w:t xml:space="preserve">{text}</w:t></w:r></w:{kind}></w:p></w:body></w:document>"#
             );
             let mut document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();
-            let BodyContent::Paragraph(paragraph) = document.body.content.remove(0) else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::unwrap_or_clone(document.body.content.remove(0))
+            else {
                 panic!("paragraph");
             };
             *paragraph
@@ -25688,7 +25894,7 @@ mod tests {
                 }
                 if unused {
                     for entry in &mut input.document.body.content {
-                        if let BodyContent::Paragraph(paragraph) = entry {
+                        if let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(entry) {
                             for run in &mut paragraph.runs {
                                 run.content.retain(|content| {
                                     !matches!(content, RunContent::EndnoteRef { .. })
@@ -25896,7 +26102,9 @@ mod tests {
         use rdocx_oxml::footnotes::{CT_Footnote, NoteType};
 
         let mut input = related_story_restart_input(700);
-        let BodyContent::Paragraph(last) = &mut input.document.body.content[699] else {
+        let BodyContent::Paragraph(last) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[699])
+        else {
             panic!("last body entry is a paragraph");
         };
         let mut marker = CT_R::new("");
@@ -25959,7 +26167,7 @@ mod tests {
         input.footnotes = None;
         input.endnotes = None;
         for content in &mut input.document.body.content {
-            let BodyContent::Paragraph(paragraph) = content else {
+            let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(content) else {
                 continue;
             };
             for run in &mut paragraph.runs {
@@ -26057,7 +26265,9 @@ mod tests {
         use rdocx_oxml::footnotes::{CT_Footnote, CT_Footnotes, NoteType};
 
         let mut input = make_input_with_text("body carrying a long note");
-        let BodyContent::Paragraph(first) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(first) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("first body entry is a paragraph");
         };
         let mut marker = CT_R::new("");
@@ -26102,7 +26312,9 @@ mod tests {
     }
 
     fn set_body_paragraph_text(input: &mut LayoutInput, index: usize, text: &str) {
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[index] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[index])
+        else {
             panic!("body entry is a paragraph");
         };
         paragraph.runs[0].content = vec![RunContent::Text(rdocx_oxml::text::CT_Text {
@@ -26113,7 +26325,9 @@ mod tests {
 
     fn substituted_restart_input() -> LayoutInput {
         let mut input = restart_input();
-        let BodyContent::Paragraph(fields) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(fields) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("body entry is a paragraph");
         };
         for (instruction, display) in [
@@ -26125,7 +26339,9 @@ mod tests {
             run.content = vec![RunContent::Field(Field::new(instruction, display))];
             fields.runs.push(run);
         }
-        let BodyContent::Paragraph(target) = &mut input.document.body.content[100] else {
+        let BodyContent::Paragraph(target) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[100])
+        else {
             panic!("body entry is a paragraph");
         };
         assert!(target.insert_bookmark_start(0, 46, "destination"));
@@ -26243,7 +26459,9 @@ mod tests {
         ));
 
         fn set_field_page_family(input: &mut LayoutInput, family: &str) {
-            let BodyContent::Paragraph(fields) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(fields) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("body entry is a paragraph");
             };
             for run in &mut fields.runs {
@@ -26572,7 +26790,8 @@ mod tests {
         );
 
         let note_source = make_input_with_footnote(&["note in table"]);
-        let BodyContent::Paragraph(note_paragraph) = &note_source.document.body.content[0] else {
+        let BodyContent::Paragraph(note_paragraph) = note_source.document.body.content[0].as_ref()
+        else {
             panic!("note source is a paragraph");
         };
         let mut note_table_input = make_input_with_text("before note table");
@@ -26585,7 +26804,9 @@ mod tests {
         assert_fallback("note-bearing table", note_table_input);
 
         let mut sections = restart_input();
-        let BodyContent::Paragraph(first) = &mut sections.document.body.content[20] else {
+        let BodyContent::Paragraph(first) =
+            std::sync::Arc::make_mut(&mut sections.document.body.content[20])
+        else {
             panic!("paragraph");
         };
         first.properties.get_or_insert_default().sect_pr = Some(CT_SectPr::default_letter());
@@ -26599,7 +26820,9 @@ mod tests {
         assert_fallback("page background", background);
 
         let mut field = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut field.document.body.content[20] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut field.document.body.content[20])
+        else {
             panic!("paragraph");
         };
         let mut field_run = CT_R::new("");
@@ -26662,11 +26885,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("inserted stable line");
-        input
-            .document
-            .body
-            .content
-            .insert(60, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            60,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let warm_insert = engine.layout(&input).expect("warm insertion");
         let cold_insert = Engine::new_deterministic()
             .expect("bundled fonts load")
@@ -26688,11 +26910,11 @@ mod tests {
             .expect("prime sourced restart state");
         input.document.body.content.insert(
             60,
-            BodyContent::Paragraph({
+            std::sync::Arc::new(BodyContent::Paragraph({
                 let mut paragraph = CT_P::new();
                 paragraph.add_run("inserted sourced line");
                 Box::new(paragraph)
-            }),
+            })),
         );
         let (warm_insert, warm_insert_sources) = sourced_engine
             .layout_with_provenance(&input)
@@ -26772,7 +26994,9 @@ mod tests {
             valid_bytes.to_vec(),
         )]));
         let mut failing_input = make_input_with_text("cache-safe successful prefix");
-        let BodyContent::Paragraph(prefix) = &mut failing_input.document.body.content[0] else {
+        let BodyContent::Paragraph(prefix) =
+            std::sync::Arc::make_mut(&mut failing_input.document.body.content[0])
+        else {
             panic!("prefix paragraph");
         };
         prefix.runs[0].properties.get_or_insert_default().font_ascii =
@@ -26781,9 +27005,11 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(safe_nested_table(
-                "staged outer before failure",
-                "staged nested before failure",
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                safe_nested_table(
+                    "staged outer before failure",
+                    "staged nested before failure",
+                ),
             ))));
         let mut later = CT_P::new();
         later
@@ -26941,7 +27167,7 @@ mod tests {
             grid_line_pitch_pt: None,
             paragraph_mark: None,
         }));
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("body paragraph");
         };
         let bytes = paragraph_cache_entry_bytes(paragraph, &block, Some(&paint), &[], 0);
@@ -27031,7 +27257,7 @@ mod tests {
             .block
             .as_ref()
             .clone();
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("body paragraph");
         };
         let baseline = paragraph_cache_entry_bytes(paragraph, &block, Some(&paint), &[], 0);
@@ -27379,7 +27605,7 @@ mod tests {
     fn accepted_and_tracked_views_record_projection_local_ranges() {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>A</w:t></w:r><w:del w:id="1" w:author="Ada"><w:r><w:delText>B</w:delText></w:r></w:del><w:ins w:id="2" w:author="Ada"><w:r><w:t>C</w:t></w:r></w:ins></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision XML parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
 
@@ -27429,7 +27655,7 @@ mod tests {
     fn field_projection_ownership_disambiguates_repeated_literal_ranges() {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>DATE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>a</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("complex field parses");
-        let BodyContent::Paragraph(parsed) = &document.body.content[0] else {
+        let BodyContent::Paragraph(parsed) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         let [RunContent::Field(complex)] = parsed.runs[0].content.as_slice() else {
@@ -27461,7 +27687,9 @@ mod tests {
 
         for (content, expected_projection, expected_literals) in cases {
             let mut input = make_input_with_text("");
-            let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("expected paragraph");
             };
             let mut run = CT_R::new("");
@@ -27657,7 +27885,9 @@ mod tests {
     fn fx195_cache_trace_retains_distinct_requests_sharing_one_fallback() {
         let capture = |requested: &str| {
             let mut input = make_input_with_text("same contributing text");
-            let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("expected paragraph");
             };
             paragraph.runs[0].properties = Some(rdocx_oxml::properties::CT_RPr {
@@ -27748,7 +27978,8 @@ mod tests {
                     .iter()
                     .enumerate()
                     .map(|(index, requested)| {
-                        let BodyContent::Paragraph(paragraph) = &input.document.body.content[index]
+                        let BodyContent::Paragraph(paragraph) =
+                            input.document.body.content[index].as_ref()
                         else {
                             panic!("ordinary Latin paragraph");
                         };
@@ -27844,7 +28075,9 @@ mod tests {
     #[test]
     fn fx195_cache_trace_multilingual_probe_is_not_a_contribution() {
         let mut input = make_input_with_text("कार्यालय");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("paragraph");
         };
         paragraph.runs[0].properties = Some(rdocx_oxml::properties::CT_RPr {
@@ -27853,7 +28086,7 @@ mod tests {
             font_cs: Some("Carlito".into()),
             ..Default::default()
         });
-        let paragraph = match &input.document.body.content[0] {
+        let paragraph = match input.document.body.content[0].as_ref() {
             BodyContent::Paragraph(paragraph) => paragraph,
             _ => unreachable!(),
         };
@@ -27964,7 +28197,7 @@ mod tests {
             }
         };
         for content in &mut input.document.body.content {
-            if let BodyContent::Paragraph(paragraph) = content {
+            if let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(content) {
                 request(paragraph, "Body Requested");
             }
         }
@@ -27991,7 +28224,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         let mut engine = Engine::new_deterministic().unwrap();
         let cold = engine.layout(&input).unwrap();
         let families = |events: &Vec<FontTraceEvent>| {
@@ -28062,7 +28295,7 @@ mod tests {
                 .paint,
         );
         let block = engine.paragraph_cache.front().unwrap().block.as_ref();
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             unreachable!()
         };
         let baseline = paragraph_cache_entry_bytes(paragraph, block, Some(&paint), &[], 0);
@@ -28097,7 +28330,9 @@ mod tests {
         let mut input = make_input_with_text("i");
         let mut snapshots = Vec::new();
         for kern in [None, Some(rdocx_oxml::units::HalfPoint(0))] {
-            let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 unreachable!()
             };
             paragraph.runs[0].properties = Some(CT_RPr {
@@ -28107,7 +28342,7 @@ mod tests {
             let warm = engine.layout(&input).unwrap();
             let fresh = Engine::new_deterministic().unwrap().layout(&input).unwrap();
             assert_eq!(format!("{warm:?}"), format!("{fresh:?}"));
-            let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
                 unreachable!()
             };
             let paint = engine
@@ -28838,7 +29073,7 @@ mod tests {
         let mut input = make_input_with_text("");
         input.document = CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Body Requested" w:hAnsi="Body Requested"/></w:rPr><w:t>item</w:t></w:r><w:r><w:sym w:font="Symbol Requested" w:char="0041"/></w:r><w:fldSimple w:instr="FOO"><w:r><w:rPr><w:rFonts w:ascii="Field Requested" w:hAnsi="Field Requested"/></w:rPr><w:t>field</w:t></w:r></w:fldSimple><w:ruby><w:rubyPr/><w:rt><w:r><w:rPr><w:rFonts w:ascii="Ruby Requested" w:hAnsi="Ruby Requested"/></w:rPr><w:t>ruby</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii="Base Requested" w:hAnsi="Base Requested"/></w:rPr><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:p></w:body></w:document>"#).unwrap();
         input.numbering = Some(rdocx_oxml::numbering::CT_Numbering::from_xml(br#"<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:rPr><w:rFonts w:ascii="Marker Requested" w:hAnsi="Marker Requested"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>"#).unwrap());
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             unreachable!()
         };
         assert_eq!(paragraph.rubies.len(), 1, "genuine typed ruby owner");
@@ -28885,7 +29120,9 @@ mod tests {
     #[test]
     fn caller_font_and_deterministic_provenance_variants_return_complete_maps() {
         let mut input = make_input_with_text("caller font provenance");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph");
         };
         paragraph.runs[0].properties = Some(rdocx_oxml::properties::CT_RPr {
@@ -30686,11 +30923,13 @@ mod tests {
         paragraph
             .runs
             .push(cross_reference_run("SEQ Figure", "COUNTER-OLD"));
-        input.document.body.content = vec![BodyContent::Paragraph(Box::new(paragraph))];
+        input.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            paragraph,
+        )))];
         let bytes = input.document.to_xml().unwrap();
         input.document = rdocx_oxml::document::CT_Document::from_xml(&bytes).unwrap();
         assert_eq!(input.document.to_xml().unwrap(), bytes);
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("paragraph");
         };
         assert_eq!(
@@ -31117,7 +31356,9 @@ mod tests {
         let mut input =
             make_wrapping_document(WrapType::Square, Some(AnchorAlignH::Left), 400.0, 40.0, 5.0);
         input.automatic_hyphenation = true;
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.runs[0] = rdocx_oxml::text::CT_R::new("representation representation");
@@ -31136,7 +31377,9 @@ mod tests {
 
         let mut input =
             make_wrapping_document(WrapType::Square, Some(AnchorAlignH::Left), 100.0, 40.0, 5.0);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -31171,7 +31414,9 @@ mod tests {
         let mut input =
             make_wrapping_document(WrapType::Square, Some(AnchorAlignH::Left), 100.0, 40.0, 5.0);
         input.automatic_hyphenation = true;
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -32033,7 +32278,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(fields)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                fields,
+            ))));
 
         let mut numbered = CT_P::new();
         numbered.properties = Some(CT_PPr {
@@ -32048,7 +32295,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(numbered)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                numbered,
+            ))));
 
         let mut plain = CT_P::new();
         plain.add_run("plain target");
@@ -32058,7 +32307,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(plain)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(plain))));
 
         let text = output_text(&deterministic_layout(&input));
         assert!(text.iter().any(|value| value == "1"), "{text:?}");
@@ -32104,7 +32353,8 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="Ada"><w:fldSimple w:instr="REF numbered_target \n"><w:r><w:t>stored number</w:t></w:r></w:fldSimple></w:ins></w:p></w:body></w:document>"#,
         )
         .expect("revision-wrapped field parses");
-        let BodyContent::Paragraph(field_paragraph) = &field_document.body.content[0] else {
+        let BodyContent::Paragraph(field_paragraph) = field_document.body.content[0].as_ref()
+        else {
             panic!("expected field paragraph")
         };
 
@@ -32119,7 +32369,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(field_paragraph.clone()));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(
+                    field_paragraph.clone(),
+                )));
 
             let mut target = CT_P::new();
             target.properties = Some(CT_PPr {
@@ -32134,7 +32386,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(target)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    target,
+                ))));
 
             let before = input.document.to_xml().unwrap();
             let text = output_text(&deterministic_layout(&input));
@@ -32164,7 +32418,8 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="REF numbered_target"><w:r><w:t>stored number</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#,
         )
         .expect("field document parses");
-        let BodyContent::Paragraph(mut field_paragraph) = field_document.body.content[0].clone()
+        let BodyContent::Paragraph(mut field_paragraph) =
+            std::sync::Arc::unwrap_or_clone(field_document.body.content[0].clone())
         else {
             panic!("expected field paragraph")
         };
@@ -32182,7 +32437,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(field_paragraph));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(field_paragraph)));
 
         let mut target = CT_P::new();
         target.properties = Some(CT_PPr {
@@ -32197,7 +32452,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(target)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                target,
+            ))));
 
         let text = output_text(&deterministic_layout(&input));
         let joined = text.concat();
@@ -32232,7 +32489,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(target)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    target,
+                ))));
 
             let mut note_reference = CT_P::new();
             let mut reference_run = CT_R::new("");
@@ -32251,7 +32510,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(note_reference)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    note_reference,
+                ))));
 
             let mut note_paragraph = CT_P::new();
             note_paragraph.runs.push(cross_reference_run(
@@ -32397,7 +32658,9 @@ mod tests {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:b/><w:i/></w:rPr><w:t>99</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#;
         let mut input = make_input_with_text("");
         input.document = rdocx_oxml::CT_Document::from_xml(xml).expect("field document parses");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
@@ -32439,7 +32702,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         input.document.body.add_paragraph(target_paragraph(
             &[(4, "destination", 0, 1)],
             "target",
@@ -32623,9 +32886,9 @@ mod tests {
         })];
         image_paragraph.runs.push(image_run);
         input.document.body.content = vec![
-            BodyContent::Table(Box::new(table)),
-            BodyContent::Paragraph(Box::new(image_paragraph)),
-            BodyContent::RawXml(Box::new(br#"<w:custom/>"#.to_vec())),
+            std::sync::Arc::new(BodyContent::Table(Box::new(table))),
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(image_paragraph))),
+            std::sync::Arc::new(BodyContent::RawXml(Box::new(br#"<w:custom/>"#.to_vec()))),
         ];
         input.images.insert(
             "rIdImage".to_owned(),
@@ -32663,7 +32926,9 @@ mod tests {
         assert_eq!(primed.len(), input.document.body.content.len());
         assert!(primed.iter().all(|fragments| !fragments.is_empty()));
 
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[70] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[70])
+        else {
             panic!("restart fixture body item is a paragraph");
         };
         paragraph.runs[0].content = vec![RunContent::Text(rdocx_oxml::text::CT_Text::new(
@@ -32819,6 +33084,7 @@ mod tests {
                 });
                 BodyContent::Paragraph(Box::new(paragraph))
             })
+            .map(std::sync::Arc::new)
             .collect();
         for (count_by, start, expected) in [
             (None, None, vec![]),
@@ -33375,9 +33641,9 @@ mod tests {
                 text(&initial).contains("authoritative old text"),
                 "{story:?}"
             );
-            let BodyContent::Paragraph(paragraph) =
-                &mut input.story_bodies.get_mut(&story).unwrap().content[0]
-            else {
+            let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(
+                &mut input.story_bodies.get_mut(&story).unwrap().content[0],
+            ) else {
                 panic!("rich paragraph")
             };
             paragraph.runs[0] = CT_R::new("authoritative new text");
@@ -33701,7 +33967,7 @@ mod tests {
             let mut pending = Vec::new();
             let mut output = String::new();
             for item in &mut doc.body.content {
-                let BodyContent::Paragraph(paragraph) = item else {
+                let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(item) else {
                     panic!("drawing fixture paragraphs");
                 };
                 if let Some(frame) = paragraph.properties.as_mut().and_then(|p| p.frame.take()) {
@@ -33808,7 +34074,9 @@ mod tests {
             let mut input = issue424_furniture_input("", content);
             input.document.body.sect_pr.as_mut().unwrap().margin_bottom =
                 Some(rdocx_oxml::Twips(bottom));
-            let BodyContent::Paragraph(p) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(p) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("body");
             };
             p.runs[0] = CT_R::new(&"Body line. ".repeat(4000));
@@ -34105,9 +34373,9 @@ mod tests {
                     .as_mut()
                     .unwrap()
                     .v_anchor = anchor.map(str::to_owned);
-                let BodyContent::Paragraph(paragraph) =
-                    &mut input.story_bodies.get_mut(&story).unwrap().content[0]
-                else {
+                let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(
+                    &mut input.story_bodies.get_mut(&story).unwrap().content[0],
+                ) else {
                     panic!("paragraph");
                 };
                 paragraph
@@ -34371,9 +34639,9 @@ mod tests {
                 let properties = part.paragraphs[0].properties.as_mut().unwrap();
                 properties.line_spacing = Some(rdocx_oxml::Twips(line));
                 properties.frame.as_mut().unwrap().h = Some(rdocx_oxml::Twips(height));
-                let BodyContent::Paragraph(paragraph) =
-                    &mut input.story_bodies.get_mut(&story).unwrap().content[0]
-                else {
+                let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(
+                    &mut input.story_bodies.get_mut(&story).unwrap().content[0],
+                ) else {
                     panic!("paragraph");
                 };
                 paragraph.properties = part.paragraphs[0].properties.clone();
@@ -34694,7 +34962,7 @@ mod tests {
             CT_Footnote{id:0,note_type:NoteType::ContinuationSeparator,paragraphs:vec![parse("<w:r><w:continuationSeparator/></w:r>")]},
             CT_Footnote{id:1,note_type:NoteType::Normal,paragraphs:(0..130).map(|i| {
                 let doc=CT_Document::from_xml(format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{}</w:body></w:document>"#,p(&format!("NOTE_{i:03}"))).as_bytes()).unwrap();
-                let BodyContent::Paragraph(p)=doc.body.content.into_iter().next().unwrap() else {panic!("paragraph")};*p
+                let BodyContent::Paragraph(p)=std::sync::Arc::unwrap_or_clone(doc.body.content.into_iter().next().unwrap()) else {panic!("paragraph")};*p
             }).collect()},
         ]});
         // Separator paragraphs inherit the same12pt source spacing as Normal.
@@ -35097,7 +35365,9 @@ mod tests {
         }
         // Actual public Word output must apply omitted kern as explicit off.
         let mut input = make_input_with_text("AVATAR To fi");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("paragraph")
         };
         paragraph.runs[0].properties = Some(CT_RPr {
@@ -35147,7 +35417,8 @@ mod tests {
                 kern: inherited.map(rdocx_oxml::units::HalfPoint),
                 ..Default::default()
             });
-            let BodyContent::Paragraph(paragraph) = &mut threshold_input.document.body.content[0]
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut threshold_input.document.body.content[0])
             else {
                 unreachable!()
             };
@@ -35239,8 +35510,8 @@ mod tests {
                     let mut field_paragraph = CT_P::new();
                     field_paragraph.runs.push(field_run);
                     input.document.body.content = vec![
-                        BodyContent::Paragraph(Box::new(heading)),
-                        BodyContent::Paragraph(Box::new(field_paragraph)),
+                        std::sync::Arc::new(BodyContent::Paragraph(Box::new(heading))),
+                        std::sync::Arc::new(BodyContent::Paragraph(Box::new(field_paragraph))),
                     ];
                     let source = input.document.to_xml().unwrap();
                     let mut engine = Engine::new_deterministic().unwrap();
@@ -35694,7 +35965,7 @@ mod tests {
             input.document.body.content = noted.document.body.content;
             if endnote {
                 for item in &mut input.document.body.content {
-                    if let BodyContent::Paragraph(p) = item {
+                    if let BodyContent::Paragraph(p) = std::sync::Arc::make_mut(item) {
                         for run in &mut p.runs {
                             for content in &mut run.content {
                                 if let RunContent::FootnoteRef { id, custom_mark } = content {
@@ -35844,6 +36115,7 @@ mod tests {
                     p.add_run(&format!("BODY_{i}"));
                     BodyContent::Paragraph(Box::new(p))
                 })
+                .map(std::sync::Arc::new)
                 .collect();
             let section = input.document.body.sect_pr.as_mut().unwrap();
             if columns {
@@ -35899,9 +36171,9 @@ mod tests {
         // distinct observations, rather than fitting either to LibreOffice.
         let exact_furniture = (0..5).map(|_| r#"<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr><w:r><w:t>FURNITURE</w:t></w:r></w:p>"#).collect::<String>();
         let mut bottom_input = issue424_furniture_input(&exact_furniture, &exact_furniture);
-        bottom_input.document.body.content = vec![BodyContent::Paragraph(Box::new(
+        bottom_input.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
             CT_P::from_xml_fragment(br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr><w:r><w:t>BODY_MARK</w:t></w:r></w:p>"#).unwrap(),
-        ))];
+        )))];
         bottom_input
             .document
             .body
@@ -35982,9 +36254,10 @@ mod tests {
                         } else {
                             xml
                         };
-                        input.document.body.content = vec![BodyContent::Paragraph(Box::new(
-                            CT_P::from_xml_fragment(xml.as_bytes()).unwrap(),
-                        ))];
+                        input.document.body.content =
+                            vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                                CT_P::from_xml_fragment(xml.as_bytes()).unwrap(),
+                            )))];
                         let before = format!("{input:?}");
                         let mut engine = Engine::new_deterministic().unwrap();
                         let output =
@@ -36055,8 +36328,8 @@ mod tests {
                     r#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:pPr>{border}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="{}"/></w:rPr><w:t>BODY_MARK</w:t></w:r></w:p>"#,
                     font_size * 2
                 );
-                input.document.body.content = vec![BodyContent::Paragraph(Box::new(
-                    CT_P::from_xml_fragment(xml.as_bytes()).unwrap(),
+                input.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(
+                    Box::new(CT_P::from_xml_fragment(xml.as_bytes()).unwrap()),
                 ))];
                 let mut engine = Engine::new_deterministic().unwrap();
                 let output = engine.layout(&input).unwrap();
@@ -36085,7 +36358,9 @@ mod tests {
         let mut input = issue424_furniture_input(&header, "");
         input.document.body.sect_pr.as_mut().unwrap().page_height = Some(rdocx_oxml::Twips(10800));
         let paragraph = CT_P::from_xml_fragment(br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/></w:rPr><w:t>BODY_MARK</w:t></w:r></w:p>"#).unwrap();
-        input.document.body.content = vec![BodyContent::Paragraph(Box::new(paragraph))];
+        input.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            paragraph,
+        )))];
         let mut probe = CT_P::new();
         probe.add_run("CACHE_PROBE_INITIAL");
         input.document.body.add_paragraph(probe);
@@ -36201,7 +36476,9 @@ mod tests {
                 "rotated displacement must be applied once: {direction}, {a:?}, {b:?}, {ga:?}, {gb:?}"
             );
             assert!((b.x - a.x).abs() > 100.0, "must exercise rotated movement");
-            let BodyContent::Paragraph(p) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(p) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("paragraph")
             };
             p.runs = vec![CT_R::new("BODY_MARK changed same-owner line")];
@@ -36445,7 +36722,9 @@ mod tests {
             .unwrap();
         input.sequence_snapshot = Some(Arc::new(snapshot));
         assert!(crate::layout_document_deterministic_with_provenance(&input).is_ok());
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("paragraph");
         };
         paragraph.runs[0] = CT_R::new("CHANGED");
@@ -37359,7 +37638,9 @@ mod tests {
         );
         let mut input = make_input_with_footnote(&["note body"]);
         input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("paragraph")
         };
         let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
@@ -37454,7 +37735,9 @@ mod tests {
         let mut engine = Engine::new_deterministic().unwrap();
         let first = engine.layout_with_provenance(&input).unwrap();
         assert!(output_text(&first.0).concat().contains("first"));
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("paragraph")
         };
         let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
@@ -37501,7 +37784,8 @@ mod tests {
                     inserted && deleted,
                     "stored Tracked projection retains actual inner formatting"
                 );
-                let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+                let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref()
+                else {
                     unreachable!()
                 };
                 let media = MediaRegistry::new(&input.images);

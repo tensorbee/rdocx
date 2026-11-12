@@ -58,6 +58,107 @@ are not the writer's literal emission. Every unproved state publishes the
 writer's exact old result. This rule is shared by ordinary and template
 publication and keeps no extra retained owner.
 
+The retained related Word owners share the way the styles owner does. Numbering, footnotes,
+comments, comments-extended, glossary, settings, web settings, theme, font
+table and the whole identifier registry are each held in one `Arc`, so a
+staging clone shares every unchanged part. There is no retained endnotes
+model. Each actual mutable acquisition, including callbacks, local identifier
+transactions and lazy creation, detaches only that owner after its old
+preflight. Owned working copies, such as namespace-closed note and comment
+writers, still copy the payload. Public getters keep their borrowed or owned
+return types. Parsers, Source readers, flush comparisons and reopen carries
+keep their order and error policy. Sharing is never a Source or Field receipt.
+
+The private document root and the public direct body vector share too, and
+they landed together. `DocumentModel` holds `Arc<CT_Document>`. Its mutable
+gateway first retires the opening token and then detaches the root. The
+opening proof stays the separate token, and model equality compares payloads.
+`CT_Body.content` is `Vec<Arc<BodyContent>>`, so a root detach copies only the
+root and its vector of slot handles. Every body payload keeps its address,
+which keeps pointers captured before the existing mutable step valid. A
+root-only `Arc` would not, because it would move every payload. Each mutable
+body route detaches only the slot it changes. A route that republishes the
+main story from its source instead, such as the exact-anchor guard of a
+comment on text, a staged reopen or the field-owned bookmark patch, replaces
+every slot with a newly parsed payload. Whole-slot replacement installs a new
+handle, owned removals unwrap or copy, and discard consumes only unique
+payloads. Read-shaped cell routes keep their old outer mutable model access
+and look up cells through immutable counterparts of the nth cell helpers, with
+the same branch, count and work schedule, so lookup never detaches a slot.
+Fragment-owned vectors stay owned and are wrapped when installed.
+
+Two body slots can hold one payload allocation, for example after the public
+Native append installs the other document's slot handles twice. A slot
+position is the physical occurrence and a payload address is not. Every
+Native body reader therefore selects by occurrence: paragraph and table
+indexes resolve through `CT_Body::paragraph_slots` and `table_slots`, which
+pair each item with its direct body slot, and cell routes key a cell address
+together with its body slot. Pointer comparison stays only inside one slot's
+owned subtree. Template preparation scopes its physical paragraph map to one
+actual body root and slot, and the whole-document template writer registers an
+identical clone-pair group once when one current root and one frozen root
+both repeat, while one current owner related to two frozen identities keeps
+the old refusal. Comparison captures freshly parsed input models, so its
+address maps never meet a shared slot. The legacy text-box form listing walks
+every physical occurrence, in the order its setter counts them. The legacy
+form, text-box and content-control setters count each slot on its borrowed
+payload. They detach the slot that holds their target, and any slot whose
+borrowed count cannot prove that the setter neither reaches its target nor
+fails there. Such a slot runs the unchanged setter.
+
+Whole-model paragraph visitors that usually change nothing read each paragraph
+borrowed, in the same order as the mutable walk, and detach a slot, or the
+footnotes, comments or glossary owner, only when they write a changed value.
+Field normalization, numbering canonicalization and restore, relationship
+remapping, the append numbering remap and authored drawing relationship
+remapping work this way. Body text replacement, literal and regex, checks and
+replaces each paragraph on its borrowed payload, in the same order and with the
+same first error, and detaches only a slot whose paragraph it changes. A
+changed direct paragraph slot that is still shared receives a new handle, so
+its old payload is not copied first. Bookmark
+id canonicalization computes the marker remap and its projection refresh on
+the borrowed paragraph and detaches a slot only when either would change the
+paragraph. A paragraph whose markers came from a document parse still detaches
+on its first refresh. The refresh records the isolated paragraph's Word prefix
+scope in each marker, a field that marker equality ignores and later marker
+reparses read, so it cannot be skipped. An unchanged authored id set keeps
+the identifier owner shared. When a remapped marker sits inside a retained
+legacy form field, canonicalization instead patches the serialized document
+and reparses it. The marked-paragraph prefilter also admits a paragraph that
+holds a raw bookmark record in any raw slot, including one the paragraph
+writer never emits, so the walk stays exact.
+
+The comment anchor walk searches each paragraph borrowed and detaches only
+the anchored slot. Both public comment routes still end with every body slot
+newly parsed, as at Base. `add_comment_on_text` and `move_comment_to_text`
+run the exact-anchor guard, which republishes the main story from its
+namespace-restored source, and moving also reopens the staged document.
+
+Call-local working copies follow the same rule, with one recorded exception.
+The layout input copy detaches only a section paragraph whose even references
+it strips or whose inherited header and footer references change, and its
+semantic and physical projection passes skip every slot that holds no
+revision, raw record, drawing or alternate drawing. The layout engine's
+revision projection over its input clone, and the text-box body projection
+inside revision content, skip every slot that holds no revision and no
+drawing. The comparison cleaning pass detaches only a paragraph holding its
+empty property source record, and the drawing visitor detaches only a slot
+that holds a drawing. The masked story copy used to collect opaque
+relationship ids detaches only a slot that holds a drawing, or whose
+hyperlinks or section references carry a masked relationship. The comparison
+guard records its host and field observations from each original slot without
+a copy. Its inspection copy exists only when formatting is ignored, and only a
+slot whose hyperlink ids or text-box hosts the projection rewrites detaches
+there.
+
+The exception, recorded as INT clarification 1 of the F-X298 plan, is imported
+fragment bodies. Their default preparation inserts paragraph properties where
+a paragraph has none and pins inherited run properties, so it changes nearly
+every paragraph-bearing slot. The fragment keeps its opening model through
+staging, and later fragment reads may consult that retained parse, so every
+slot is shared when the walk starts and the walk copies each one. At Base the
+opening pair copied the whole model when the fragment was opened instead.
+
 Scalar cell paragraph location keeps its staging clone, early physical cell
 selector and real document writer before scanning source owners. It consumes
 the complete initial owner scan and first legacy route, including its required
@@ -178,7 +279,7 @@ columns. Candidate revision matching indexes current owner routes and retains
 all admissible parent matches until descendant matching completes. Body-slot
 and projection fallback classes remain distinct because their pairwise match
 relation is not transitive. Earliest matching old ownership determines retained
-scopes. No historical owner registry is introduced. Active Word publication keeps a current `WordPieces` cache of one vector of body blocks and one vector of physical parts. Each record is a concrete `Arc`. Its model value is immutable shared ownership. A qualifying cold plain-paragraph batch lends an existing writer-proved model Arc only after complete current/opening/context and per-slot equality checks. A valid full writer proof without a retained block record keeps the same successful facts and original model copies. It lends no containing record, source bytes, frame, receipt or historical opening. Other producers own their actual cloned values. Retiring a piece therefore releases its value independently of unrelated old source state. Reuse requires the current body context and equal block value. A field, a tab stop or a bookmark excludes that block. A duplicate physical part or a failed piece proof uses the full inventory. Physical part identity compares resolved target names without ASCII case distinctions, matching OPC lookup. A changed existing context uses the full inventory before publication, except that read facts may survive order-only changes to unique retained root namespace declarations and effective body bindings. The part, model namespaces, root attributes, body declarations and edit-eligibility flag stay exact, and every name/value pair is unchanged. Duplicate names, changed bindings or other metadata retain the full fallback. Source and writer equality remain ordered. An initially absent context may build fresh pieces. A changed existing body context uses the old full reader before publication. A document with no cached context remains a cold piece read. A prepared publication installs the pieces assembled for that candidate. An unprepared property install clears that cache. Returned paragraph and table owners read the prepared indexes when they exist and otherwise use the existing native route. The conservative document epoch for regular runs is unchanged. An opened Word package keeps one shared record of that opening. Unchanged main reuse requires the opened bytes, the namespace context, successful serialization equality and cached parsed-model equality. A nonempty pending relationship hold for the current main owner uses the whole canonicalization, which keeps its cleanup for an expired hold, a still-live unreferenced hold, and a now-referenced hold. A checked reopen skips ZIP staging only for literal `PackageReadLimits::UNBOUNDED` on a trusted byte-opened baseline. A new document, an in-memory package, a Flat OPC first commit, a limited reopen and a failure hook keep the checked ZIP path until a later legitimate save and byte open. Reuse copies the current main parse, nested namespace owners and canonicalization, including a cached failure, into a new opening record when the main bytes, name, namespace frame and relationship dependencies match. Relationship facts and identifier categories stay checked for that opening. There is no historical chain of openings. Debug counters record namespace input bytes and reopen input bytes. A changed header story records nonzero identifier input bytes when the main part is unchanged. Child-part staging is not part of this record. Direct body addressing uses the shared document writer. `to_xml_with_body_spans` returns the same bytes and errors as `to_xml`, including the conditional `w14` declaration. The main-body address cache stores XML-only facts. Reuse requires the same head and tail and exact aligned child bytes. A scan is eligible only when one body frame covers the scanned range. A second body, or a raw span that crosses a body child boundary, uses the checked full reader. A split raw paragraph that stays inside one body frame still uses that fallback. Prefix and suffix reuse keeps occurrence and order. `MainBodyScans` is one retained address scan record. It is independent of the parsed opening record and exists for a new document that has no opening record. Both reopen routes carry that address-read memo under an exact current writer frame. Each lookup aligns exact current child bytes before reusing a fact, so a changed child is rescanned while unchanged neighbors remain eligible. A changed partition invalidates the body fingerprint. The carry step uses the existing qualified writer partition. Direct modeled paragraph lookup uses the checked direct-body route, while controlled paragraphs retain their two-segment lookup. There is no history chain. `direct_body_item_location` stays hidden. The piece cache still excludes a field, a tab stop or a bookmark by model. Addressing does not copy those typed facts. Its XML facts come from the fresh serialization. Address-scan facts remain separate from serialization and retained-source proofs. Equality-only writer checks can consume the existing record without assembling a complete output when resource limits, the exact frame, every current child and its private facts qualify. This optional comparison requires an explicit `w14` root declaration. Other cases serialize through the established path. An opening keeps its independently qualified writer record in the existing serialized slot before an older carried record. This is writer provenance and does not supply unread source facts. Owned main output may copy an existing opening normalization only after resource admission, the block-proof switch and complete current writer-byte equality succeed. It returns a writer-only record without retained-source part identity. Every failed or unavailable proof uses the established serializer. No retained output copy is added, and the actual owned-byte copy remains linear work. Each immutable body block also stores the exact case-sensitive field-token substring result for its owned bytes. Constructors compute it, byte replacements create a new block, and frame-only copies retain it with identical bytes. It avoids repeated lexical scans in writer, read, scoped and namespace qualification. It does not replace current mutable-model checks or grant parse, source, writer or namespace authority. The independent whole-item owner scanner remains unchanged. This inline fact belongs to the existing Q22 body-scan memory layer. Picture inventory reuses each current immutable source owner for embedded relationship validation, while the public relationship API still validates the story and fingerprint first. Scoped replacement selects retained physical owners from its already checked canonical view within one immutable candidate phase. Control XML indices assign dense append-position IDs and close elements through checked direct lookup. No historical inventory or cache is added.
+scopes. No historical owner registry is introduced. Active Word publication keeps a current `WordPieces` cache of one vector of body blocks and one vector of physical parts. Each record is a concrete `Arc`. Its model value is immutable shared ownership. A newly constructed body piece holds the current body slot allocation itself and copies no block model. That covers cold and changed pieces, the inserted piece of a prepared body splice, taken from the slot after the Native insertion, and the replacement piece of a local cell edit, taken from the installed slot. A qualifying cold plain-paragraph batch supplies owner facts only, after complete current/opening/context and per-slot equality checks. It lends no model, containing record, source bytes, frame, receipt or historical opening. A retained piece keeps its whole old record. When the current slot holds an equal value in a different allocation, the piece keeps its old allocation and is never rebound to the current slot. Reuse requires the current body context and equal block value. Alignment accepts the same allocation without comparing payloads only for pure primitive data, meaning raw bytes or a paragraph without properties, markers, controls or other typed children whose runs hold only text, tabs, breaks, symbols and special characters. Every other block, and an equal value in a different allocation, runs the payload equality and the old qualification guards. A shared allocation is never a Source, Field or ownership receipt. A field, a tab stop or a bookmark excludes that block. A duplicate physical part or a failed piece proof uses the full inventory. Physical part identity compares resolved target names without ASCII case distinctions, matching OPC lookup. A changed existing context uses the full inventory before publication, except that read facts may survive order-only changes to unique retained root namespace declarations and effective body bindings. The part, model namespaces, root attributes, body declarations and edit-eligibility flag stay exact, and every name/value pair is unchanged. Duplicate names, changed bindings or other metadata retain the full fallback. Source and writer equality remain ordered. An initially absent context may build fresh pieces. A changed existing body context uses the old full reader before publication. A document with no cached context remains a cold piece read. A prepared publication installs the pieces assembled for that candidate. An unprepared property install clears that cache. Returned paragraph and table owners read the prepared indexes when they exist and otherwise use the existing native route. The conservative document epoch for regular runs is unchanged. An opened Word package keeps one shared record of that opening. Unchanged main reuse requires the opened bytes, the namespace context, successful serialization equality and cached parsed-model equality. A nonempty pending relationship hold for the current main owner uses the whole canonicalization, which keeps its cleanup for an expired hold, a still-live unreferenced hold, and a now-referenced hold. A checked reopen skips ZIP staging only for literal `PackageReadLimits::UNBOUNDED` on a trusted byte-opened baseline. A new document, an in-memory package, a Flat OPC first commit, a limited reopen and a failure hook keep the checked ZIP path until a later legitimate save and byte open. Reuse copies the current main parse, nested namespace owners and canonicalization, including a cached failure, into a new opening record when the main bytes, name, namespace frame and relationship dependencies match. Relationship facts and identifier categories stay checked for that opening. There is no historical chain of openings. Debug counters record namespace input bytes and reopen input bytes. A changed header story records nonzero identifier input bytes when the main part is unchanged. Child-part staging is not part of this record. Direct body addressing uses the shared document writer. `to_xml_with_body_spans` returns the same bytes and errors as `to_xml`, including the conditional `w14` declaration. The main-body address cache stores XML-only facts. Reuse requires the same head and tail and exact aligned child bytes. A scan is eligible only when one body frame covers the scanned range. A second body, or a raw span that crosses a body child boundary, uses the checked full reader. A split raw paragraph that stays inside one body frame still uses that fallback. Prefix and suffix reuse keeps occurrence and order. `MainBodyScans` is one retained address scan record. It is independent of the parsed opening record and exists for a new document that has no opening record. Both reopen routes carry that address-read memo under an exact current writer frame. Each lookup aligns exact current child bytes before reusing a fact, so a changed child is rescanned while unchanged neighbors remain eligible. A changed partition invalidates the body fingerprint. The carry step uses the existing qualified writer partition. Direct modeled paragraph lookup uses the checked direct-body route, while controlled paragraphs retain their two-segment lookup. There is no history chain. `direct_body_item_location` stays hidden. The piece cache still excludes a field, a tab stop or a bookmark by model. Addressing does not copy those typed facts. Its XML facts come from the fresh serialization. Address-scan facts remain separate from serialization and retained-source proofs. Equality-only writer checks can consume the existing record without assembling a complete output when resource limits, the exact frame, every current child and its private facts qualify. This optional comparison requires an explicit `w14` root declaration. Other cases serialize through the established path. An opening keeps its independently qualified writer record in the existing serialized slot before an older carried record. This is writer provenance and does not supply unread source facts. Owned main output may copy an existing opening normalization only after resource admission, the block-proof switch and complete current writer-byte equality succeed. It returns a writer-only record without retained-source part identity. Every failed or unavailable proof uses the established serializer. No retained output copy is added, and the actual owned-byte copy remains linear work. Each immutable body block also stores the exact case-sensitive field-token substring result for its owned bytes. Constructors compute it, byte replacements create a new block, and frame-only copies retain it with identical bytes. It avoids repeated lexical scans in writer, read, scoped and namespace qualification. It does not replace current mutable-model checks or grant parse, source, writer or namespace authority. The independent whole-item owner scanner remains unchanged. This inline fact belongs to the existing Q22 body-scan memory layer. Picture inventory reuses each current immutable source owner for embedded relationship validation, while the public relationship API still validates the story and fingerprint first. Scoped replacement selects retained physical owners from its already checked canonical view within one immutable candidate phase. Control XML indices assign dense append-position IDs and close elements through checked direct lookup. No historical inventory or cache is added.
 
 Word checked replacement and configured picture insertion have consuming internal bridges for an already private owned candidate. The borrowing Rust route and consuming bridge share each actual checked transaction body. The bridge retains the real source package and invalidation flag and moves complete engine mutexes into temporary commit authority. Native commit and the bridge use the same signature and engine finalizer. There is no second typed model copy merely to privatize that owned candidate again. The binding still prepares the full conservative revision before installing it. A private borrowed main-read view shares actual canonical bytes, writer facts and checked spans only during the immutable scoped proof and reopened picture selection phases. It cannot cross a model, package, identifier or namespace mutation. No persistent model-success stamp or additional retained cache is introduced. Production read-phase reporting separates current writer calls, normalized opening copies, canonical record copies, namespace replay outputs, normalized retained/current/restored model outputs, masked rewrites and occurrence writers. Only the successful optional proof's audited debug whole-reference comparison is paused. Force-off and private-tab production fallbacks must expose their actual work and are not held to the qualified one-canonical-producer bound. Splice reporting requires actual successful preparation and consumption, counts every mandatory final owner index visit, and separately counts general-publication index visits. Pinned cold/warm 100/1000 six-run controls require one consumed packet, exact post-edit owner cardinality in the mandatory index, and no general-publication index work. An empty reopened document has no body-story owner, so its actual public insertion must decline the packet after classifying the section and expose all three general-publication index visits. Append paragraph and table survivors retain their existing contract while held ordinary runs become stale. Scoped normalization shares only work already executed on identical immutable bytes and frame. The first and second actual writer outputs must both equal the canonical child before repeating the right rounds can be omitted. Only the fresh producer builder can lend an actual checked source read, with complete partition and namespace provenance. Private owners and field-bearing children or frames retain the old rounds because field parsing allocates source identities. No new model cache or binding API is introduced.
 
@@ -240,6 +341,12 @@ preserved raw children are stored in boxes, so a direct removal shifts
 pointers.
 
 Python Word owner lookup uses derived indexes over the current inventory.
+A prepared revision finds its selected owner in that owner's route bucket and
+takes the lowest matching owner index. Local updates can reorder a bucket and
+hash collisions place other routes in it, so every member is compared. A route
+missing from its bucket falls back to the linear search, and debug builds
+compare both answers. Owner placement and the index rebuild after a splice
+still visit the whole inventory.
 Plain paragraph XML prepares only the selected content/property scopes and
 its exact run owners before native mutation. An empty plain paragraph can
 acquire direct runs locally, with newborn scopes, storage and route buckets

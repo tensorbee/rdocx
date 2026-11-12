@@ -1,6 +1,7 @@
 //! Native inventory and bounded replacement of Word building blocks.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use oxml_opc::OpcPackage;
 use oxml_opc::relationship::rel_types;
@@ -328,7 +329,7 @@ fn valid_guid(value: &str) -> bool {
 impl Document {
     /// Inventory relationship-owned glossary entries in source order.
     pub fn building_blocks(&self) -> Result<Vec<BuildingBlockInfo>> {
-        let Some(glossary) = self.glossary.as_ref() else {
+        let Some(glossary) = self.glossary.as_deref() else {
             return Ok(Vec::new());
         };
         let part_name = self
@@ -361,6 +362,7 @@ impl Document {
         let part = candidate
             .glossary
             .as_mut()
+            .map(Arc::make_mut)
             .and_then(|glossary| glossary.doc_parts.get_mut(ordinal))
             .ok_or_else(|| Error::Other("stale building block ordinal".to_owned()))?;
         if facade_block(part).body != block.body {
@@ -440,7 +442,7 @@ impl Document {
             rel_types::GLOSSARY_DOCUMENT,
             oxml_opc::content_types::WORD_GLOSSARY,
         )?;
-        self.glossary = Some(CT_GlossaryDocument::new()?);
+        self.glossary = Some(Arc::new(CT_GlossaryDocument::new()?));
         self.glossary_part_name = Some(part.clone());
         self.glossary_dirty = true;
         Ok(part)
@@ -454,6 +456,7 @@ impl Document {
         let glossary = self
             .glossary
             .as_mut()
+            .map(Arc::make_mut)
             .ok_or_else(|| Error::Other("glossary model is missing".to_owned()))?;
         if glossary
             .doc_parts
@@ -585,6 +588,7 @@ impl Document {
         let glossary = candidate
             .glossary
             .as_mut()
+            .map(Arc::make_mut)
             .ok_or_else(|| Error::Other("glossary model is missing".to_owned()))?;
         if glossary
             .doc_parts
@@ -619,6 +623,7 @@ impl Document {
         candidate
             .glossary
             .as_mut()
+            .map(Arc::make_mut)
             .ok_or_else(|| Error::Other("glossary model is missing".to_owned()))?
             .doc_parts
             .remove(entry.ordinal);

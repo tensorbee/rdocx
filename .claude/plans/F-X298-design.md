@@ -110,12 +110,14 @@ Expected unchanged. Retained/source/model/PDF/raster outputs must not move. Comp
 ## Implementation checklist
 
 - [ ] Root registers the two closed child contracts before claim, preserving parent scope/edges.
-- [ ] Resolve public per-leaf representation and all actual mutation gateways.
-- [ ] Prove private identity/source/error isolation before Arc reuse.
-- [ ] Close exact changed-range/earliest-owner/full-index splice.
-- [ ] Obtain meaningful old-work RED and same-consumer GREEN.
+- [x] Resolve public per-leaf representation and all actual mutation gateways.
+- [x] Prove private identity/source/error isolation before Arc reuse.
+- [x] Close exact changed-range/earliest-owner/full-index splice.
+- [x] Obtain meaningful old-work RED and same-consumer GREEN.
 - [ ] Reconcile F286 without endpoint/comparator change.
 - [ ] Update exact HLD and keep final memory/timing/full gates pending.
+
+Checklist note, 2026-11-12, claude INT at batch integration: the child-contract registration item stays open because the user-authorized vector migration under Q-S961-07 replaced the proposed split, so no child IDs were registered. The F286 reconciliation item stays open until the F-X286 overlay rebuild on this settled source applies amendment 1. The HLD is updated and the final memory, timing and full gates stay pending.
 
 ## Open questions
 

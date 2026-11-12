@@ -17013,8 +17013,11 @@ def test_fx268_cold_pieces_share_current_immutable_models(operation, root_w14, t
     assert [paragraph.text for paragraph in reopened.paragraphs] == expected
     assert reopened.paragraphs[1].runs[0].font.name == 'Arial'
     assert reopened.paragraphs[1].runs[0].bold is False
-    expected_clones = int(operation == 'insert')
-    assert observed['allphase.word_piece_model_clones'][0] == expected_clones, observed
+    # The retired word_piece_model_clones row is gone. Binding controls
+    # fx298_new_pieces_share_current_slots and
+    # fx298_piece_sharing_reduces_real_work_at_two_sizes check that every
+    # piece holds its current slot instead of a copied model.
+    assert 'allphase.word_piece_model_clones' not in observed, observed
 
 
 @pytest.mark.parametrize('operation', ['run_text', 'tab'])

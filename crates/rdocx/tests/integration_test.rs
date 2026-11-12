@@ -21458,7 +21458,7 @@ mod advanced_table_authoring_and_geometry {
             .body
             .content
             .into_iter()
-            .find_map(|item| match item {
+            .find_map(|item| match std::sync::Arc::unwrap_or_clone(item) {
                 rdocx_oxml::document::BodyContent::Table(table) => Some(*table),
                 _ => None,
             })
@@ -27454,7 +27454,9 @@ fn run_width_scale_and_position_can_restore_inheritance_after_reopen() {
         let xml = document_xml(&mut document);
         assert!(std::str::from_utf8(&xml).unwrap().contains(OPAQUE));
         let model = rdocx_oxml::CT_Document::from_xml(&xml).unwrap();
-        let rdocx_oxml::document::BodyContent::Paragraph(paragraph) = &model.body.content[0] else {
+        let rdocx_oxml::document::BodyContent::Paragraph(paragraph) =
+            model.body.content[0].as_ref()
+        else {
             panic!("expected paragraph");
         };
         let properties = paragraph.runs[0].properties.as_ref().unwrap();

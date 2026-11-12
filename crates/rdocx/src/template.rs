@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -294,7 +295,6 @@ enum TemplateWordStep {
 }
 
 enum TemplateParagraphOwner<'a> {
-    Body(&'a [rdocx_oxml::document::BodyContent]),
     Paragraph(&'a CT_P),
     Table(&'a CT_Tbl),
     Row(&'a CT_Row),
@@ -309,17 +309,6 @@ impl<'a> TemplateParagraphOwner<'a> {
         use TemplateWordStep as Step;
         let mut children = Vec::new();
         match self {
-            Self::Body(items) => {
-                for (index, item) in items.iter().enumerate() {
-                    let child = match item {
-                        rdocx_oxml::document::BodyContent::Paragraph(p) => Self::Paragraph(p),
-                        rdocx_oxml::document::BodyContent::Table(t) => Self::Table(t),
-                        rdocx_oxml::document::BodyContent::ContentControl(c) => Self::Control(c),
-                        rdocx_oxml::document::BodyContent::RawXml(_) => continue,
-                    };
-                    children.push((Step::BodyItem(index), child));
-                }
-            }
             Self::Paragraph(p) => {
                 for (index, (_, _, revision)) in p.revisions.iter().enumerate() {
                     children.push((Step::ParagraphRevision(index), Self::Revision(revision)));
@@ -462,14 +451,66 @@ fn dedup_template_pairs<T: ?Sized>(pairs: &mut Vec<(&T, &T)>) -> bool {
     valid
 }
 
+type TemplateParagraphPath<'a> = (Vec<TemplateWordStep>, &'a CT_P);
+
+/// The structured physical path of every paragraph reached from `pending`.
+/// Payloads below one root are owned, so an address names one paragraph
+/// only within the roots given together.
+fn physical_paragraphs<'a>(
+    mut pending: Vec<(Vec<TemplateWordStep>, TemplateParagraphOwner<'a>)>,
+) -> HashMap<*const CT_P, TemplateParagraphPath<'a>> {
+    let mut physical = HashMap::new();
+    while let Some((path, owner)) = pending.pop() {
+        if let TemplateParagraphOwner::Paragraph(paragraph) = owner {
+            physical.insert(std::ptr::from_ref(paragraph), (path.clone(), paragraph));
+        }
+        for (step, child) in owner.children() {
+            let mut child_path = path.clone();
+            child_path.push(step);
+            pending.push((child_path, child));
+        }
+    }
+    physical
+}
+
+/// Append the preparation record of each paragraph of one actual body root,
+/// in visitor order. Two slots, or a main and a glossary body, can hold one
+/// shared payload, so each actual slot scopes its own physical map and
+/// keeps its real `BodyItem` index.
+fn record_body_preparation<'a>(
+    root: &[TemplateWordStep],
+    content: &'a [Arc<rdocx_oxml::document::BodyContent>],
+    preparation: &mut Vec<Option<TemplateParagraphPath<'a>>>,
+) {
+    use rdocx_oxml::document::BodyContent;
+    for (slot, item) in content.iter().enumerate() {
+        let owner = match item.as_ref() {
+            BodyContent::Paragraph(p) => TemplateParagraphOwner::Paragraph(p),
+            BodyContent::Table(t) => TemplateParagraphOwner::Table(t),
+            BodyContent::ContentControl(c) => TemplateParagraphOwner::Control(c),
+            BodyContent::RawXml(_) => continue,
+        };
+        let mut path = root.to_vec();
+        path.push(TemplateWordStep::BodyItem(slot));
+        let physical = physical_paragraphs(vec![(path, owner)]);
+        crate::document::visit_body_paragraphs(
+            std::slice::from_ref(item),
+            false,
+            &mut |paragraph| {
+                preparation.push(physical.get(&std::ptr::from_ref(paragraph)).cloned());
+            },
+        );
+    }
+}
+
 pub(crate) struct TemplateWordLineage<'a> {
     pub(crate) records: Option<&'a crate::document::TemplateWordRecordInputs>,
-    main_body: &'a [rdocx_oxml::document::BodyContent],
+    main_body: &'a [Arc<rdocx_oxml::document::BodyContent>],
     frozen_notes: &'a [rdocx_oxml::footnotes::CT_Footnote],
     frozen_comments: Option<&'a rdocx_oxml::comments::CT_Comments>,
     original_main_part: Option<(&'a str, usize)>,
     original_parts: Vec<(&'a str, &'a std::sync::Arc<Vec<u8>>)>,
-    preparation: Vec<Option<(Vec<TemplateWordStep>, &'a CT_P)>>,
+    preparation: Vec<Option<TemplateParagraphPath<'a>>>,
     replaced_fields: HashSet<(
         Vec<TemplateWordStep>,
         rdocx_oxml::text::AcceptedRunPath,
@@ -482,10 +523,7 @@ impl<'a> TemplateWordLineage<'a> {
     pub(crate) fn clone_for_staging(document: &'a Document) -> (Document, Self) {
         use TemplateParagraphOwner as Owner;
         use TemplateWordStep as Step;
-        let mut pending = vec![(
-            vec![Step::Main],
-            Owner::Body(&document.document.body.content),
-        )];
+        let mut pending = Vec::new();
         for (note, model) in document.footnotes.footnotes.iter().enumerate() {
             for (index, paragraph) in model.paragraphs.iter().enumerate() {
                 pending.push((
@@ -504,42 +542,32 @@ impl<'a> TemplateWordLineage<'a> {
                 }
             }
         }
-        if let Some(glossary) = &document.glossary {
-            for (index, part) in glossary.doc_parts.iter().enumerate() {
-                pending.push((vec![Step::Glossary(index)], Owner::Body(&part.body.content)));
-            }
-        }
-        let mut physical = HashMap::new();
-        while let Some((path, owner)) = pending.pop() {
-            if let Owner::Paragraph(paragraph) = owner {
-                physical.insert(std::ptr::from_ref(paragraph), (path.clone(), paragraph));
-            }
-            for (step, child) in owner.children() {
-                let mut child_path = path.clone();
-                child_path.push(step);
-                pending.push((child_path, child));
-            }
-        }
+        let physical = physical_paragraphs(pending);
         let mut preparation = Vec::new();
-        let mut record = |paragraph: &'a CT_P| {
-            preparation.push(physical.get(&std::ptr::from_ref(paragraph)).cloned());
-        };
-        crate::document::visit_body_paragraphs(&document.document.body.content, false, &mut record);
+        record_body_preparation(
+            &[Step::Main],
+            &document.document.body.content,
+            &mut preparation,
+        );
         for note in &document.footnotes.footnotes {
             for paragraph in &note.paragraphs {
-                record(paragraph);
+                preparation.push(physical.get(&std::ptr::from_ref(paragraph)).cloned());
             }
         }
         if let Some(comments) = &document.comments {
             for comment in &comments.comments {
                 for paragraph in &comment.paragraphs {
-                    record(paragraph);
+                    preparation.push(physical.get(&std::ptr::from_ref(paragraph)).cloned());
                 }
             }
         }
         if let Some(glossary) = &document.glossary {
-            for part in &glossary.doc_parts {
-                crate::document::visit_body_paragraphs(&part.body.content, false, &mut record);
+            for (index, part) in glossary.doc_parts.iter().enumerate() {
+                record_body_preparation(
+                    &[Step::Glossary(index)],
+                    &part.body.content,
+                    &mut preparation,
+                );
             }
         }
         // This exact clone establishes the recorded path correspondence.
@@ -550,7 +578,7 @@ impl<'a> TemplateWordLineage<'a> {
                 records: None,
                 main_body: &document.document.body.content,
                 frozen_notes: &document.footnotes.footnotes,
-                frozen_comments: document.comments.as_ref(),
+                frozen_comments: document.comments.as_deref(),
                 original_main_part: document
                     .package
                     .get_part(&document.doc_part_name)
@@ -603,7 +631,7 @@ impl<'a> TemplateWordLineage<'a> {
         item: &'current rdocx_oxml::document::BodyContent,
     ) -> Option<TemplateWordInputs<'current, 'a>> {
         use rdocx_oxml::document::BodyContent;
-        let frozen = self.main_body.get(index)?;
+        let frozen = self.main_body.get(index)?.as_ref();
         let mut inputs = TemplateWordInputs::default();
         let owners = match (item, frozen) {
             (BodyContent::Paragraph(current), BodyContent::Paragraph(frozen)) => (
@@ -628,6 +656,51 @@ impl<'a> TemplateWordLineage<'a> {
             owners,
             vec![TemplateWordStep::Main, TemplateWordStep::BodyItem(index)],
         )
+    }
+
+    /// The clone pairs of every body slot of the actual current document,
+    /// for the whole-document writer. One immutable current root can occupy
+    /// two slots that also share one frozen root. Its identical pair group is
+    /// then one membership fact and is registered once. Every other repeat,
+    /// including one current owner related to two frozen identities, keeps
+    /// its own group and so the old validator refusal.
+    pub(crate) fn document_writer_inputs<'current>(
+        &self,
+        document: &'current rdocx_oxml::document::CT_Document,
+    ) -> TemplateWordInputs<'current, 'a> {
+        fn same<T: ?Sized>(left: &[(&T, &T)], right: &[(&T, &T)]) -> bool {
+            left.len() == right.len()
+                && left.iter().zip(right).all(|(left, right)| {
+                    std::ptr::eq(left.0, right.0) && std::ptr::eq(left.1, right.1)
+                })
+        }
+        let mut kept: Vec<(usize, TemplateWordInputs<'current, 'a>)> = Vec::new();
+        for (index, item) in document.body.content.iter().enumerate() {
+            let Some(inputs) = self.model_writer_inputs(index, item) else {
+                continue;
+            };
+            let repeat = kept.iter().any(|(earlier, group)| {
+                Arc::ptr_eq(&document.body.content[*earlier], item)
+                    && self
+                        .main_body
+                        .get(*earlier)
+                        .zip(self.main_body.get(index))
+                        .is_some_and(|(left, right)| Arc::ptr_eq(left, right))
+                    && same(&group.texts, &inputs.texts)
+                    && same(&group.fields, &inputs.fields)
+                    && same(&group.raw, &inputs.raw)
+            });
+            if !repeat {
+                kept.push((index, inputs));
+            }
+        }
+        let mut output = TemplateWordInputs::default();
+        for (_, group) in kept {
+            output.texts.extend(group.texts);
+            output.fields.extend(group.fields);
+            output.raw.extend(group.raw);
+        }
+        output
     }
 
     pub(crate) fn note_writer_inputs<'current>(
@@ -3605,11 +3678,9 @@ fn template_ingress_preserves_recursive_model_refusal_without_publication() {
         table = outer;
     }
     let mut document = Document::new();
-    document
-        .document
-        .body
-        .content
-        .push(rdocx_oxml::document::BodyContent::Table(Box::new(table)));
+    document.document.body.content.push(std::sync::Arc::new(
+        rdocx_oxml::document::BodyContent::Table(Box::new(table)),
+    ));
     let expected = document
         .validate_model_resource_limits()
         .unwrap_err()
@@ -4334,9 +4405,9 @@ fn scoped_template_clone_lineage_keeps_physical_body_and_field_slots() {
     row.cells.push(cell);
     table.rows.push(row);
     document.document.body.content = vec![
-        BodyContent::Table(Box::new(table)),
-        BodyContent::RawXml(Box::new(b"<w:opaque/>".to_vec())),
-        BodyContent::Paragraph(Box::new(paragraph)),
+        std::sync::Arc::new(BodyContent::Table(Box::new(table))),
+        std::sync::Arc::new(BodyContent::RawXml(Box::new(b"<w:opaque/>".to_vec()))),
+        std::sync::Arc::new(BodyContent::Paragraph(Box::new(paragraph))),
     ];
     let (candidate, mut lineage) = TemplateWordLineage::clone_for_staging(&document);
     assert_eq!(
@@ -4353,10 +4424,10 @@ fn scoped_template_clone_lineage_keeps_physical_body_and_field_slots() {
         lineage.preparation[1].as_ref().unwrap().0,
         vec![TemplateWordStep::Main, TemplateWordStep::BodyItem(2)]
     );
-    let BodyContent::Paragraph(original) = &document.document.body.content[2] else {
+    let BodyContent::Paragraph(original) = document.document.body.content[2].as_ref() else {
         unreachable!()
     };
-    let BodyContent::Paragraph(current) = &candidate.document.body.content[2] else {
+    let BodyContent::Paragraph(current) = candidate.document.body.content[2].as_ref() else {
         unreachable!()
     };
     let path = current.accepted_run_paths().remove(0);
@@ -4420,7 +4491,7 @@ fn scoped_template_initial_preparation_uses_the_existing_operation_refusal() {
             BodyContent::Paragraph(Box::new(paragraph))
         };
         let mut document = Document::new();
-        document.document.body.content = vec![item];
+        document.document.body.content = vec![std::sync::Arc::new(item)];
         let data = Value::Null;
         let mut operation = ScopedWordOperation::with_template_word_inputs(
             Vec::new(),
@@ -4493,7 +4564,9 @@ fn scoped_template_initial_preparation_preserves_ordinary_model_and_package_resu
         .push(RunContent::Field(Field::new("CUSTOM", "cache")));
     paragraph.runs.push(run);
     let mut document = Document::new();
-    document.document.body.content = vec![BodyContent::Paragraph(Box::new(paragraph))];
+    document.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+        paragraph,
+    )))];
     let data = Value::Null;
     let mut operation = ScopedWordOperation::with_template_word_inputs(
         Vec::new(),
@@ -4531,7 +4604,9 @@ fn scoped_template_initial_writer_carries_actual_main_bytes_and_preserves_legacy
         .push(RunContent::Field(Field::new("CUSTOM", "cache")));
     paragraph.runs.push(run);
     let mut document = Document::new();
-    document.document.body.content = vec![BodyContent::Paragraph(Box::new(paragraph))];
+    document.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+        paragraph,
+    )))];
     let data = Value::Null;
     let mut operation = ScopedWordOperation::with_template_word_inputs(
         Vec::new(),
@@ -4571,6 +4646,178 @@ fn scoped_template_initial_writer_carries_actual_main_bytes_and_preserves_legacy
     assert_eq!(copied.as_bytes(), source.as_bytes());
 }
 
+/// F-X298: one payload Arc in body slots 0 and 2, with an opaque sibling.
+#[cfg(test)]
+fn fx298_aliased_template_document() -> Document {
+    use rdocx_oxml::document::BodyContent;
+    use rdocx_oxml::text::{CT_R, Field};
+    let mut paragraph = CT_P::new();
+    let mut run = CT_R::new("ordinary");
+    run.content
+        .push(RunContent::Field(Field::new("CUSTOM", "cache")));
+    paragraph.runs.push(run);
+    let shared = Arc::new(BodyContent::Paragraph(Box::new(paragraph)));
+    let mut document = Document::new();
+    document.document.body.content = vec![
+        Arc::clone(&shared),
+        Arc::new(BodyContent::RawXml(Box::new(b"<w:opaque/>".to_vec()))),
+        shared,
+    ];
+    document
+}
+
+#[cfg(test)]
+#[test]
+fn fx298_template_preparation_keeps_each_aliased_slot_path() {
+    let document = fx298_aliased_template_document();
+    let body = &document.document.body.content;
+    assert!(Arc::ptr_eq(&body[0], &body[2]));
+    let (candidate, mut lineage) = TemplateWordLineage::clone_for_staging(&document);
+    assert_eq!(lineage.preparation.len(), 2);
+    let rdocx_oxml::document::BodyContent::Paragraph(current) =
+        candidate.document.body.content[2].as_ref()
+    else {
+        unreachable!()
+    };
+    let path = current.accepted_run_paths().remove(0);
+    let first = lineage.initial_field(0, &path, 1).unwrap();
+    let second = lineage.initial_field(1, &path, 1).unwrap();
+    // One frozen payload legitimately serves both occurrences.
+    assert!(std::ptr::eq(first, second));
+    eprintln!("FX298_TEMPLATE_PREPARATION_SEMANTIC_READY");
+    assert_eq!(
+        lineage.preparation[0].as_ref().unwrap().0,
+        vec![TemplateWordStep::Main, TemplateWordStep::BodyItem(0)]
+    );
+    assert_eq!(
+        lineage.preparation[1].as_ref().unwrap().0,
+        vec![TemplateWordStep::Main, TemplateWordStep::BodyItem(2)]
+    );
+    // Installing the second occurrence's Field leaves the first occurrence's
+    // initial Field in place.
+    lineage.installed_field(1, &path, 1);
+    assert!(lineage.initial_field(1, &path, 1).is_none());
+    assert!(lineage.initial_field(0, &path, 1).is_some());
+}
+
+#[cfg(test)]
+#[test]
+fn fx298_template_main_writer_publishes_repeated_shared_slots() {
+    use rdocx_oxml::document::ScopedWordOperation;
+    let document = fx298_aliased_template_document();
+    let data = Value::Null;
+    let mut operation = ScopedWordOperation::with_template_word_inputs(
+        Vec::new(),
+        Vec::new(),
+        vec![&document.document.body],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        &data,
+    )
+    .unwrap();
+    let (mut candidate, lineage) = TemplateWordLineage::clone_for_staging(&document);
+    let mut ordinary = document.clone_for_staging();
+    let expected = ordinary.template_programs().unwrap();
+    let ordinary_main = ordinary
+        .package
+        .get_part(&ordinary.doc_part_name)
+        .unwrap()
+        .to_vec();
+    assert_eq!(
+        ordinary_main
+            .windows(8)
+            .filter(|w| w == b"ordinary")
+            .count(),
+        2
+    );
+    eprintln!("FX298_TEMPLATE_WRITER_SEMANTIC_READY");
+    let mut main_sources = crate::document::TemplateMainSources::default();
+    let actual = candidate
+        .template_programs_scoped(&mut operation, &lineage, &mut main_sources)
+        .unwrap();
+    assert_eq!(actual.len(), expected.len());
+    let source = main_sources
+        .source
+        .take()
+        .expect("the actual fresh main writer returns its source");
+    assert_eq!(source.as_bytes(), ordinary_main.as_slice());
+    assert_eq!(candidate.package.parts, ordinary.package.parts);
+    // The actual whole-document fallback writer joins every slot's clone
+    // pairs. On a fresh candidate both slots still hold the one shared
+    // current root, related to the one shared frozen root, and both
+    // occurrences publish.
+    let mut operation = ScopedWordOperation::with_template_word_inputs(
+        Vec::new(),
+        Vec::new(),
+        vec![&document.document.body],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        &data,
+    )
+    .unwrap();
+    let (candidate, lineage) = TemplateWordLineage::clone_for_staging(&document);
+    let body = &candidate.document.body.content;
+    assert!(Arc::ptr_eq(&body[0], &body[2]));
+    assert!(Arc::ptr_eq(&body[0], &document.document.body.content[0]));
+    let mut sources = crate::document::TemplateMainSources::default();
+    let whole = crate::document::TemplateMainWriter {
+        operation: &mut operation,
+        lineage: &lineage,
+        sources: &mut sources,
+    }
+    .document_source(&candidate.document)
+    .unwrap();
+    assert_eq!(
+        whole.as_bytes(),
+        candidate.document.to_xml().unwrap().as_slice()
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx298_template_main_writer_keeps_refusal_for_distinct_frozen_origins() {
+    use rdocx_oxml::document::{BodyContent, ScopedWordOperation};
+    // Frozen slots 0 and 2 are independent equal payloads. The candidate
+    // then aliases its own slot 0 into slot 2, so one current owner relates
+    // to two frozen identities and the old refusal must remain.
+    let mut document = fx298_aliased_template_document();
+    let independent = document.document.body.content[0].as_ref().clone();
+    document.document.body.content[2] = Arc::new(independent);
+    let data = Value::Null;
+    let mut operation = ScopedWordOperation::with_template_word_inputs(
+        Vec::new(),
+        Vec::new(),
+        vec![&document.document.body],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        &data,
+    )
+    .unwrap();
+    let (mut candidate, lineage) = TemplateWordLineage::clone_for_staging(&document);
+    let first = Arc::clone(&candidate.document.body.content[0]);
+    candidate.document.body.content[2] = first;
+    assert!(matches!(
+        candidate.document.body.content[2].as_ref(),
+        BodyContent::Paragraph(_)
+    ));
+    let mut sources = crate::document::TemplateMainSources::default();
+    let error = crate::document::TemplateMainWriter {
+        operation: &mut operation,
+        lineage: &lineage,
+        sources: &mut sources,
+    }
+    .document_source(&candidate.document)
+    .err()
+    .expect("the old origin refusal remains");
+    assert!(
+        error.to_string().contains("frozen Word"),
+        "old origin refusal: {error}"
+    );
+}
+
 #[cfg(test)]
 #[test]
 fn scoped_template_initial_writer_uses_the_actual_exhausted_operation() {
@@ -4582,8 +4829,10 @@ fn scoped_template_initial_writer_uses_the_actual_exhausted_operation() {
         .push(RunContent::Field(Field::new("CUSTOM", "cache")));
     paragraph.runs.push(run);
     let mut document = Document::new();
-    document.document.body.content = vec![BodyContent::Paragraph(Box::new(paragraph))];
-    let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+    document.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+        paragraph,
+    )))];
+    let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
         unreachable!()
     };
     let RunContent::Field(field) = &paragraph.runs[0].content[1] else {
@@ -4631,10 +4880,12 @@ fn scoped_template_initial_writer_preserves_opaque_and_inline_control_bytes() {
     );
     let mut document = Document::new();
     document.document.body.content = vec![
-        BodyContent::RawXml(Box::new(
+        std::sync::Arc::new(BodyContent::RawXml(Box::new(
             br#"<x:unmodeled xmlns:x="urn:producer">opaque</x:unmodeled>"#.to_vec(),
-        )),
-        BodyContent::Paragraph(Box::new(CT_P::from_xml_fragment(xml.as_bytes()).unwrap())),
+        ))),
+        std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            CT_P::from_xml_fragment(xml.as_bytes()).unwrap(),
+        ))),
     ];
     let data = Value::Null;
     let mut operation = ScopedWordOperation::with_template_word_inputs(
@@ -4670,7 +4921,9 @@ fn scoped_template_initial_writer_retains_actual_checked_w14_insertion() {
     )
     .unwrap();
     let mut document = Document::new();
-    document.document.body.content = vec![BodyContent::Paragraph(Box::new(paragraph))];
+    document.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+        paragraph,
+    )))];
     let held_model = document.document.to_xml().unwrap();
     let held_package = document.package.parts.clone();
     let data = Value::Null;
@@ -4721,7 +4974,9 @@ fn scoped_template_prepared_main_reaches_actual_grammar_parser_and_sticky_guard(
     run.content = vec![RunContent::Field(Field::new("CUSTOM", "cache"))];
     paragraph.runs.push(run);
     let mut document = Document::new();
-    document.document.body.content = vec![BodyContent::Paragraph(Box::new(paragraph))];
+    document.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+        paragraph,
+    )))];
     let definition = document
         .add_numbering_definition(&[crate::document::ListLevel::decimal()])
         .unwrap();

@@ -1954,7 +1954,11 @@ pub(crate) fn discard_checked_paragraph(paragraph: CT_P) {
                 {
                     pending.push(CheckedDiscard::Revision(Box::new(revision)));
                 }
+                // A payload still shared elsewhere stays owned there.
                 for content in body.content {
+                    let Some(content) = std::sync::Arc::into_inner(content) else {
+                        continue;
+                    };
                     match content {
                         crate::document::BodyContent::Paragraph(paragraph) => {
                             pending.push(CheckedDiscard::Paragraph(paragraph))
@@ -20991,7 +20995,43 @@ impl CT_P {
         self.refresh_bookmark_projection()
     }
 
+    /// Whether [`Self::remap_authored_bookmark_ids`] would change this
+    /// paragraph's value, read on the borrowed paragraph. When no marker
+    /// bytes change, the refresh reparses this unchanged paragraph, so its
+    /// projection is compared with the stored markers field by field.
+    #[doc(hidden)]
+    pub fn authored_bookmark_remap_changes(
+        &self,
+        remap: &std::collections::HashMap<i32, i32>,
+    ) -> bool {
+        self.extra_xml
+            .iter()
+            .any(|(_, raw)| bookmark_marker_remap_changes(raw, remap))
+            || self
+                .content_controls
+                .iter()
+                .any(|(_, _, _, control)| control.authored_bookmark_remap_changes(remap))
+            || self.bookmark_projection().is_some_and(|markers| {
+                markers != self.bookmark_markers
+                    || markers
+                        .iter()
+                        .zip(&self.bookmark_markers)
+                        .any(|(new, old)| new.word_prefixes != old.word_prefixes)
+            })
+    }
+
     fn refresh_bookmark_projection(&mut self) -> bool {
+        match self.bookmark_projection() {
+            Some(markers) => {
+                self.bookmark_markers = markers;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The bookmark markers a reparse of this paragraph's own XML reads.
+    fn bookmark_projection(&self) -> Option<Vec<BookmarkMarker>> {
         let mut word_prefixes = vec![
             "w".to_owned(),
             format!("\0r\0{R_NS}"),
@@ -21015,7 +21055,7 @@ impl CT_P {
         }
         let mut raw = Vec::new();
         if self.to_xml(&mut Writer::new(&mut raw)).is_err() {
-            return false;
+            return None;
         }
         let mut reader = Reader::from_reader(raw.as_slice());
         reader.config_mut().trim_text(false);
@@ -21023,14 +21063,11 @@ impl CT_P {
         loop {
             match reader.read_event_into(&mut buffer) {
                 Ok(Event::Start(start)) if matches_local_name(start.name().as_ref(), b"p") => {
-                    let Ok(parsed) = CT_P::from_xml_with_prefixes(&mut reader, &word_prefixes)
-                    else {
-                        return false;
-                    };
-                    self.bookmark_markers = parsed.bookmark_markers;
-                    return true;
+                    return CT_P::from_xml_with_prefixes(&mut reader, &word_prefixes)
+                        .ok()
+                        .map(|parsed| parsed.bookmark_markers);
                 }
-                Ok(Event::Eof) | Err(_) => return false,
+                Ok(Event::Eof) | Err(_) => return None,
                 Ok(_) => {}
             }
             buffer.clear();
@@ -28611,30 +28648,37 @@ pub(crate) fn remap_authored_bookmark_marker(
     raw: &mut Vec<u8>,
     remap: &std::collections::HashMap<i32, i32>,
 ) {
-    let Ok(text) = std::str::from_utf8(raw) else {
-        return;
-    };
-    if !(text.starts_with("<w:bookmarkStart ") || text.starts_with("<w:bookmarkEnd ")) {
-        return;
+    if let Some(replaced) = remapped_bookmark_marker(raw, remap) {
+        *raw = replaced;
     }
-    let Some(attribute) = text.find("w:id=\"") else {
-        return;
-    };
+}
+
+/// Whether [`remap_authored_bookmark_marker`] would change these bytes.
+pub(crate) fn bookmark_marker_remap_changes(
+    raw: &[u8],
+    remap: &std::collections::HashMap<i32, i32>,
+) -> bool {
+    remapped_bookmark_marker(raw, remap).is_some_and(|replaced| replaced != raw)
+}
+
+fn remapped_bookmark_marker(
+    raw: &[u8],
+    remap: &std::collections::HashMap<i32, i32>,
+) -> Option<Vec<u8>> {
+    let text = std::str::from_utf8(raw).ok()?;
+    if !(text.starts_with("<w:bookmarkStart ") || text.starts_with("<w:bookmarkEnd ")) {
+        return None;
+    }
+    let attribute = text.find("w:id=\"")?;
     let value_start = attribute + "w:id=\"".len();
-    let Some(value_end) = text[value_start..].find('"').map(|end| value_start + end) else {
-        return;
-    };
-    let Ok(old) = text[value_start..value_end].parse::<i32>() else {
-        return;
-    };
-    let Some(updated) = remap.get(&old) else {
-        return;
-    };
+    let value_end = text[value_start..].find('"').map(|end| value_start + end)?;
+    let old = text[value_start..value_end].parse::<i32>().ok()?;
+    let updated = remap.get(&old)?;
     let mut replaced = Vec::with_capacity(raw.len());
     replaced.extend_from_slice(&raw[..value_start]);
     replaced.extend_from_slice(updated.to_string().as_bytes());
     replaced.extend_from_slice(&raw[value_end..]);
-    *raw = replaced;
+    Some(replaced)
 }
 
 /// Whether a preserved run child is a field character or field code, which
@@ -37605,7 +37649,7 @@ mod tests {
             );
             let document = crate::document::CT_Document::from_xml(raw.as_bytes()).unwrap();
             let crate::document::BodyContent::Paragraph(mut paragraph) =
-                document.body.content.into_iter().next().unwrap()
+                std::sync::Arc::unwrap_or_clone(document.body.content.into_iter().next().unwrap())
             else {
                 panic!("paragraph");
             };
@@ -39806,7 +39850,7 @@ mod tests {
             .as_ref()
             .unwrap();
         let body = shape.text_body.as_ref().unwrap();
-        let crate::document::BodyContent::Paragraph(p) = &body.content[0] else {
+        let crate::document::BodyContent::Paragraph(p) = body.content[0].as_ref() else {
             panic!("actual typed text body")
         };
         assert_eq!(p.text(), "leaf");
@@ -39870,7 +39914,8 @@ mod tests {
         for depth in [1, 17] {
             let xml = wrap(depth);
             let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
-            let crate::document::BodyContent::Paragraph(paragraph) = &document.body.content[0]
+            let crate::document::BodyContent::Paragraph(paragraph) =
+                document.body.content[0].as_ref()
             else {
                 panic!("typed paragraph")
             };
@@ -39893,7 +39938,8 @@ mod tests {
                     .any(|bytes| bytes == raw.as_bytes())
             );
             let reopened = crate::document::CT_Document::from_xml(&saved).unwrap();
-            let crate::document::BodyContent::Paragraph(p) = &reopened.body.content[0] else {
+            let crate::document::BodyContent::Paragraph(p) = reopened.body.content[0].as_ref()
+            else {
                 panic!("reopened paragraph")
             };
             assert!(p.runs.is_empty());
@@ -39906,7 +39952,8 @@ mod tests {
         ] {
             let xml = wrap(1).replace("<w:document ", &format!("<w:document {declaration} "));
             let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
-            let crate::document::BodyContent::Paragraph(p) = &document.body.content[0] else {
+            let crate::document::BodyContent::Paragraph(p) = document.body.content[0].as_ref()
+            else {
                 panic!("namespace paragraph")
             };
             if declaration.contains(crate::namespace::W_NS) {
@@ -40207,7 +40254,7 @@ mod tests {
         assert!(shape.text.is_empty(), "parsed text body is authoritative");
         let body = shape.text_body.as_ref().expect("typed shape text body");
         assert_eq!(body.content.len(), 1);
-        let crate::document::BodyContent::Paragraph(paragraph) = &body.content[0] else {
+        let crate::document::BodyContent::Paragraph(paragraph) = body.content[0].as_ref() else {
             panic!("typed shape paragraph");
         };
         assert_eq!(paragraph.text(), "boxed");
@@ -40237,9 +40284,9 @@ mod tests {
                 "explicit foreign Word prefix is not admitted"
             );
             assert!(shape.text_body.as_ref().is_none_or(|body| {
-                body.content
-                    .iter()
-                    .all(|content| !matches!(content, crate::document::BodyContent::Paragraph(_)))
+                body.content.iter().all(|content| {
+                    !matches!(content.as_ref(), crate::document::BodyContent::Paragraph(_))
+                })
             }));
             let mut preserved = Vec::new();
             foreign_paragraph
@@ -44014,7 +44061,9 @@ mod tests {
                         let drawing = p.runs.iter().flat_map(|r| &r.alt_drawings).next().unwrap();
                         let shape = drawing.anchor.as_ref().unwrap().shape.as_ref().unwrap();
                         let body = shape.text_body.as_ref().unwrap();
-                        let crate::document::BodyContent::Paragraph(text) = &body.content[0] else {
+                        let crate::document::BodyContent::Paragraph(text) =
+                            body.content[0].as_ref()
+                        else {
                             panic!("typed text box")
                         };
                         assert_eq!(text.text(), "boxed");
@@ -44674,10 +44723,9 @@ mod tests {
                     .extra_namespaces
                     .push(("xmlns:w14".into(), W14_NS.into()));
             }
-            document
-                .body
-                .content
-                .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+            document.body.content.push(std::sync::Arc::new(
+                crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+            ));
             let output = String::from_utf8(document.to_xml().unwrap()).unwrap();
             assert_eq!(
                 output.matches("xmlns:w14=").count(),
@@ -44686,7 +44734,8 @@ mod tests {
             );
             assert!(output.contains("mc:Ignorable=\"w14\""));
             let reopened = crate::document::CT_Document::from_xml(output.as_bytes()).unwrap();
-            let crate::document::BodyContent::Paragraph(paragraph) = &reopened.body.content[0]
+            let crate::document::BodyContent::Paragraph(paragraph) =
+                reopened.body.content[0].as_ref()
             else {
                 panic!("paragraph")
             };
@@ -44704,10 +44753,9 @@ mod tests {
                     .extra_namespaces
                     .push(("xmlns:w14".into(), W14_NS.into()));
             }
-            document
-                .body
-                .content
-                .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+            document.body.content.push(std::sync::Arc::new(
+                crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+            ));
             let output = String::from_utf8(document.to_xml().unwrap()).unwrap();
             assert_eq!(
                 output.matches("xmlns:w14=").count(),
@@ -44723,12 +44771,11 @@ mod tests {
             crate::namespace::W_NS
         );
         let mut document = crate::document::CT_Document::new();
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(
                 CT_P::from_xml_fragment_checked(fragment.as_bytes()).unwrap(),
-            )));
+            )),
+        ));
         let output = String::from_utf8(document.to_xml().unwrap()).unwrap();
         assert_eq!(output.matches("xmlns:w14=").count(), 1, "{output}");
         assert!(output.contains("<w:p w14:paraId=\"00A1B2C3\""), "{output}");
@@ -44937,10 +44984,9 @@ mod tests {
                         .extra_namespaces
                         .push(("xmlns".into(), default.into()));
                 }
-                document
-                    .body
-                    .content
-                    .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+                document.body.content.push(std::sync::Arc::new(
+                    crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+                ));
                 let output = document.to_xml().unwrap();
                 assert_eq!(
                     raw_names(xml.as_bytes()),
@@ -44949,7 +44995,8 @@ mod tests {
                     String::from_utf8_lossy(&output)
                 );
                 assert_eq!(document.to_xml().unwrap(), output);
-                let crate::document::BodyContent::Paragraph(current) = &document.body.content[0]
+                let crate::document::BodyContent::Paragraph(current) =
+                    document.body.content[0].as_ref()
                 else {
                     panic!("paragraph")
                 };
@@ -44964,10 +45011,9 @@ mod tests {
         document
             .extra_namespaces
             .push(("xmlns:q".into(), "urn:changed".into()));
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+        ));
         assert_eq!(
             raw_names(xml.as_bytes()),
             raw_names(&document.to_xml().unwrap())
@@ -45006,14 +45052,14 @@ mod tests {
         document
             .extra_namespaces
             .push(("xmlns".into(), "urn:changed-default".into()));
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+        ));
         let output = document.to_xml().unwrap();
         assert_eq!(raw_names(&output), vec![(b"producerOnly".to_vec(), None)]);
         let reopened = crate::document::CT_Document::from_xml(&output).unwrap();
-        let crate::document::BodyContent::Paragraph(paragraph) = &reopened.body.content[0] else {
+        let crate::document::BodyContent::Paragraph(paragraph) = reopened.body.content[0].as_ref()
+        else {
             panic!("paragraph")
         };
         assert_eq!(parsed_field(paragraph, 0).cached_result, "NEW");
@@ -45060,15 +45106,15 @@ mod tests {
         document
             .extra_namespaces
             .push(("xmlns".into(), "urn:changed-default".into()));
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+        ));
         let output = document.to_xml().unwrap();
         assert_eq!(raw_names(&output), vec![(b"producerOnly".to_vec(), None)]);
         assert!(String::from_utf8_lossy(&output).contains(deletion));
         let reopened = crate::document::CT_Document::from_xml(&output).unwrap();
-        let crate::document::BodyContent::Paragraph(paragraph) = &reopened.body.content[0] else {
+        let crate::document::BodyContent::Paragraph(paragraph) = reopened.body.content[0].as_ref()
+        else {
             panic!("paragraph")
         };
         let field = parsed_field(paragraph, 0);
@@ -45350,18 +45396,14 @@ mod tests {
         );
         let first = CT_P::from_xml_fragment_checked(first.as_bytes()).unwrap();
         let mut document = crate::document::CT_Document::new();
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(
-                first.clone(),
-            )));
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(first.clone())),
+        ));
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(
                 CT_P::from_xml_fragment_checked(later.as_bytes()).unwrap(),
-            )));
+            )),
+        ));
         let full = String::from_utf8(document.to_xml().unwrap()).unwrap();
         let start = full.find("<w:p>").unwrap();
         let end = full[start..].find("</w:p>").unwrap() + start + 6;
@@ -45402,7 +45444,8 @@ mod tests {
         let saved = String::from_utf8(document.to_xml().unwrap()).unwrap();
         assert_eq!(saved.matches(&namespace).count(), 1);
         assert_eq!(FIELD_PUBLICATION_CONSTRUCTIONS.get(), 0);
-        let crate::document::BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let crate::document::BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref()
+        else {
             panic!("paragraph")
         };
         FIELD_PUBLICATION_CONSTRUCTIONS.set(0);
@@ -45572,7 +45615,7 @@ mod tests {
             w = crate::namespace::W_NS
         );
         let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
-        let paragraph = match &document.body.content[0] {
+        let paragraph = match document.body.content[0].as_ref() {
             crate::document::BodyContent::Paragraph(paragraph) => paragraph.clone(),
             _ => panic!("expected paragraph"),
         };
@@ -50687,8 +50730,11 @@ mod tests {
         };
         let body = CT_Body {
             content: vec![
-                BodyContent::ContentControl(Box::new(control(15, SdtContent::Paragraph(first)))),
-                BodyContent::Table(Box::new(table(1, second))),
+                std::sync::Arc::new(BodyContent::ContentControl(Box::new(control(
+                    15,
+                    SdtContent::Paragraph(first),
+                )))),
+                std::sync::Arc::new(BodyContent::Table(Box::new(table(1, second)))),
             ],
             ..CT_Body::new()
         };
@@ -50728,11 +50774,11 @@ mod tests {
             // the original first diagnostic when both coordinates fail.
             let body = CT_Body {
                 content: vec![
-                    BodyContent::Table(Box::new(table(tables, branch))),
-                    BodyContent::ContentControl(Box::new(control(
+                    std::sync::Arc::new(BodyContent::Table(Box::new(table(tables, branch)))),
+                    std::sync::Arc::new(BodyContent::ContentControl(Box::new(control(
                         15,
                         SdtContent::Paragraph(benign),
-                    ))),
+                    )))),
                 ],
                 ..CT_Body::new()
             };

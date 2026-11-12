@@ -106,6 +106,93 @@ publishers, splices, resets, context changes and refusals with both fresh
 producers, without masking fingerprints. Physical Native rejection of a
 relative key remains a separate control.
 
+Related-owner sharing controls first compare every retained owner's payload,
+saved bytes, opening proof and held clone across one real public mutation per
+owner and across real refusals. Only then do they inspect payload addresses
+and typed-model clone counts. A staging clone must share every related owner,
+the root and every direct body slot, and one mutation must detach only its
+owner or slot. The F-X295 whole-model clone control now expects no typed copy
+at clone and exactly one root and one body copy at the first mutable access,
+with every slot still shared. Measurement controls offer the actual slot, a
+live alias, an equal new value and another input's slot, and only the actual
+slot of the same input qualifies. Addresses are sharing evidence only.
+
+Occurrence controls build one allocation in two body slots through the public
+Native append and compare every location, index and cell route, and every
+edit made through them, with a reference built from independently opened
+equal parts. The edit leg also checks that the first occurrence and a held
+clone stay unchanged. A binding control edits through cached Python handles
+on the same aliased document. Template controls check per-slot preparation
+paths, the whole-document writer on a repeated shared root and the retained
+refusal for one current owner with two frozen origins. Selected-route
+controls require that paragraph, table, section and last-paragraph routes
+detach only the selected slot, that an out-of-range index copies nothing and
+that whole-slot replacement copies no old payload. The same control covers the
+legacy form walk, the legacy text-box walk sharing one counter with it, a
+stale ordinal and content-control replacement.
+
+No-op controls run Field preparation and a staged save on a document holding
+every related owner and require every slot and owner to stay shared. The save
+leg with an authored bookmark that already holds its canonical id requires
+every slot to stay shared. A leg whose authored ids swap requires exactly the
+slots holding a changed marker to detach, plus the slot whose parsed marker
+the refresh rewrites. Canonicalizing the unchanged authored id set must keep
+the identifier owner shared. Replacement controls run literal, checked regex,
+regex and public text replacement with no match and require every slot to
+stay shared, and with one match require only its slot to detach. A match in a
+direct paragraph slot must copy no old payload. A comment anchor control runs
+the anchoring walk alone, before its exact-anchor guard republishes the main
+story, and requires that only the anchored slot changes and detaches. It also
+pins the Base behaviour that both public comment routes end with every slot
+newly parsed. A layout control requires that the layout input copy detaches
+exactly the slots whose value changes, none for a plain body and only the
+section paragraph whose even reference is stripped, a tracked insertion or
+an inherited header reference. Projection controls in the layout engine and in
+revision content require that only the revision slot detaches. Further
+controls require that the comparison cleaning pass copies only the marked
+paragraph, that the masking passes detach only the masked slot, that the
+drawing visitor detaches only the drawing slot and that the comparison guard
+copies only a slot whose hyperlink id it rewrites, and nothing when formatting
+is not ignored. A measured control pins that
+the fragment preparation walk copies every slot, because the retained opening
+model shares them. A bookmark gate control
+places a raw bookmark record past the last run boundary, where the paragraph
+writer never emits it, and requires the eager walk's result. An
+error-order
+control places a paragraph refused by Word model admission, holding no match,
+after a matching paragraph and requires the first error of the eager walk. The
+related-owner control pins its two known exceptions with their causes, the
+reopened building block and the comments reread after a footnote. Text-box
+listing controls compare an aliased paragraph and a cloned paragraph whose
+nested text-box slot is shared with independent references, through the
+listing, the setter walks and the checked setter.
+
+Binding owner inventory controls compare the stored owners, indexes,
+projections, held handles, refusals and saved bytes with the full producer
+before they inspect allocations or work. New pieces from a cold assembly, a
+prepared splice and a local cell edit must hold their current slot and copy no
+block model. A same-allocation pure block must align without payload equality
+and count its guard nodes. An equal value in a new allocation must miss, carry
+the old whole piece and keep missing on a repeat. Formatted, field, opaque,
+hyperlink, control and table blocks must run payload equality even on the
+same allocation. A held root must keep its bytes across a real current edit.
+The splice control runs the six prepared splice consumers and a refusal on an
+aliased body and an independent reference. A collision control reorders a
+route bucket and requires the lowest matching owner. Work controls at two body
+sizes require no piece model copy, pointer alignment of every unchanged block,
+equal selection work for the first and the last paragraph, and owner and index
+visits that still grow with the body.
+
+Mirror controls generate legacy form, text-box, drawing text-box, authored
+legacy shape, nested-field form and content-control shapes in direct,
+control, cell and text-box contexts. Each borrowed count mirror must equal the
+decrements its mutable twin performs on a scratch copy, and the last counted
+ordinal must be inside the slot, so an undercount that would skip a target
+fails. Malformed-input controls cover each mirrored walk with a refused legacy
+form owner, an inline control whose form listing fails, or a paragraph control
+placed past its runs. Each requires the same first error with and without the
+mirror skip, and the legacy walks also require the same shared counter.
+
 
 The styles regression records actual parse and serialization work after an
 open-time proof. Unchanged staged edits must do neither operation. Replaced

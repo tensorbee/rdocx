@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
+use std::sync::Arc;
 
 use oxml_opc::relationship::rel_types;
 use rdocx_oxml::content_control::{CT_Sdt, SdtContent};
@@ -128,7 +129,7 @@ impl<'a> EpubWriter<'a> {
         self.check_relationship_limits()?;
 
         let styles = render_styles(&self.document.styles)?;
-        let numbering = render_numbering(self.document.numbering.as_ref())?;
+        let numbering = render_numbering(self.document.numbering.as_deref())?;
         let (media, html_images) = self.media_items()?;
         let mut input = rdocx_html::HtmlInput {
             document: CT_Document::new(),
@@ -160,7 +161,7 @@ impl<'a> EpubWriter<'a> {
         let list_values = selected_epub_list_values(
             &body,
             &self.document.styles,
-            self.document.numbering.as_ref(),
+            self.document.numbering.as_deref(),
         );
 
         for item in &mut spine {
@@ -297,10 +298,10 @@ impl<'a> EpubWriter<'a> {
         Ok(())
     }
 
-    fn headings(&self, body: &[BodyContent]) -> Vec<Heading> {
+    fn headings(&self, body: &[Arc<BodyContent>]) -> Vec<Heading> {
         let mut headings = Vec::new();
         for (body_index, content) in body.iter().enumerate() {
-            let BodyContent::Paragraph(paragraph) = content else {
+            let BodyContent::Paragraph(paragraph) = content.as_ref() else {
                 continue;
             };
             let Some(level) = heading_level(paragraph) else {
@@ -318,7 +319,7 @@ impl<'a> EpubWriter<'a> {
         headings
     }
 
-    fn spine_items(&self, body: &[BodyContent], headings: &[Heading]) -> Vec<SpineItem> {
+    fn spine_items(&self, body: &[Arc<BodyContent>], headings: &[Heading]) -> Vec<SpineItem> {
         let roots = root_heading_indexes(headings);
         if roots.is_empty() {
             return vec![SpineItem {
@@ -652,7 +653,7 @@ impl<'a> EpubWriter<'a> {
         if detect_list(
             paragraph,
             &self.document.styles,
-            self.document.numbering.as_ref(),
+            self.document.numbering.as_deref(),
         )
         .is_some()
         {
@@ -904,14 +905,14 @@ impl<'a> EpubWriter<'a> {
                 )?;
             }
             if properties.num_id.is_some_and(|id| id != 0)
-                && list_definition(paragraph, self.document.numbering.as_ref()).is_none()
+                && list_definition(paragraph, self.document.numbering.as_deref()).is_none()
             {
                 self.diagnose(
                     format!("{path}/properties/numbering"),
                     "unresolved list definition was flattened during EPUB export".to_owned(),
                 )?;
             }
-            if let Some(level) = list_definition(paragraph, self.document.numbering.as_ref()) {
+            if let Some(level) = list_definition(paragraph, self.document.numbering.as_deref()) {
                 let producer_defined =
                     matches!(level.num_fmt.as_ref(), Some(ST_NumberFormat::Other(_)));
                 let unrendered_standard =
@@ -1882,7 +1883,7 @@ fn projected_paragraph_text(paragraph: &CT_P) -> String {
     text
 }
 
-fn referenced_drawing_ids(content: &[BodyContent]) -> Vec<String> {
+fn referenced_drawing_ids(content: &[Arc<BodyContent>]) -> Vec<String> {
     let mut ids = Vec::new();
     visit_accepted_drawings(content, &mut |drawing| {
         if let Some(id) = drawing
@@ -1897,7 +1898,7 @@ fn referenced_drawing_ids(content: &[BodyContent]) -> Vec<String> {
     ids
 }
 
-fn referenced_hyperlink_ids(content: &[BodyContent]) -> Vec<String> {
+fn referenced_hyperlink_ids(content: &[Arc<BodyContent>]) -> Vec<String> {
     let mut ids = Vec::new();
     visit_body_paragraphs(content, false, &mut |paragraph| {
         ids.extend(
@@ -2246,7 +2247,7 @@ fn build_nav_tree(headings: &[Heading]) -> Vec<NavNode> {
 
 #[allow(clippy::too_many_arguments)]
 fn emit_spine_fragment(
-    content: &[BodyContent],
+    content: &[Arc<BodyContent>],
     input: &mut rdocx_html::HtmlInput,
     source_styles: &rdocx_oxml::styles::CT_Styles,
     media: &[MediaItem],
@@ -2259,13 +2260,13 @@ fn emit_spine_fragment(
     let mut index = start;
     while index < end {
         if matches!(
-            content[index],
+            content[index].as_ref(),
             BodyContent::ContentControl(_) | BodyContent::RawXml(_)
         ) {
             index += 1;
             continue;
         }
-        if let BodyContent::Paragraph(paragraph) = &content[index]
+        if let BodyContent::Paragraph(paragraph) = content[index].as_ref()
             && let Some(list) = detect_list(paragraph, source_styles, input.numbering.as_ref())
         {
             emit_list_level(
@@ -2294,7 +2295,7 @@ fn emit_spine_fragment(
 #[allow(clippy::too_many_arguments)]
 fn emit_list_level(
     output: &mut String,
-    content: &[BodyContent],
+    content: &[Arc<BodyContent>],
     input: &mut rdocx_html::HtmlInput,
     source_styles: &rdocx_oxml::styles::CT_Styles,
     media: &[MediaItem],
@@ -2328,7 +2329,7 @@ fn emit_list_level(
     let mut item_open = false;
 
     while *index < end {
-        let BodyContent::Paragraph(paragraph) = &content[*index] else {
+        let BodyContent::Paragraph(paragraph) = content[*index].as_ref() else {
             break;
         };
         let Some(item) = detect_list(paragraph, source_styles, input.numbering.as_ref()) else {
@@ -2380,7 +2381,7 @@ fn emit_list_level(
         properties.num_ilvl = Some(item.level);
         let fragment = render_source_block(
             input,
-            &BodyContent::Paragraph(projected_paragraph),
+            &Arc::new(BodyContent::Paragraph(projected_paragraph)),
             media,
             if preserve_heading { anchor } else { None },
             preserve_heading,
@@ -2408,7 +2409,7 @@ fn emit_list_level(
 
 fn render_source_block(
     input: &mut rdocx_html::HtmlInput,
-    content: &BodyContent,
+    content: &Arc<BodyContent>,
     media: &[MediaItem],
     anchor: Option<&str>,
     suppress_numbering: bool,
@@ -2426,7 +2427,7 @@ fn render_source_block(
         properties.num_id = None;
         properties.num_ilvl = None;
     }
-    input.document.body.content = vec![content];
+    input.document.body.content = vec![std::sync::Arc::new(content)];
     input.document.body.sect_pr = None;
     let fragment = rdocx_html::to_html_fragment(
         input,
@@ -2452,30 +2453,32 @@ fn render_source_block(
 /// tables it wraps, nested controls included, so that a wrapped heading, list
 /// item or table is exported as if the control were not there. It clones what
 /// the controls wrap, so it runs after the source limits are checked.
-fn unwrap_block_controls(content: &[BodyContent]) -> Cow<'_, [BodyContent]> {
+fn unwrap_block_controls(content: &[Arc<BodyContent>]) -> Cow<'_, [Arc<BodyContent>]> {
     if !content
         .iter()
-        .any(|item| matches!(item, BodyContent::ContentControl(_)))
+        .any(|item| matches!(item.as_ref(), BodyContent::ContentControl(_)))
     {
         return Cow::Borrowed(content);
     }
     let mut unwrapped = Vec::with_capacity(content.len());
     for item in content {
-        match item {
+        match item.as_ref() {
             BodyContent::ContentControl(control) => push_control_blocks(control, &mut unwrapped),
-            item => unwrapped.push(item.clone()),
+            _ => unwrapped.push(Arc::clone(item)),
         }
     }
     Cow::Owned(unwrapped)
 }
 
-fn push_control_blocks(control: &CT_Sdt, blocks: &mut Vec<BodyContent>) {
+fn push_control_blocks(control: &CT_Sdt, blocks: &mut Vec<Arc<BodyContent>>) {
     for item in &control.content {
         match item {
-            SdtContent::Paragraph(paragraph) => {
-                blocks.push(BodyContent::Paragraph(Box::new(paragraph.clone())))
+            SdtContent::Paragraph(paragraph) => blocks.push(Arc::new(BodyContent::Paragraph(
+                Box::new(paragraph.clone()),
+            ))),
+            SdtContent::Table(table) => {
+                blocks.push(Arc::new(BodyContent::Table(Box::new(table.clone()))))
             }
-            SdtContent::Table(table) => blocks.push(BodyContent::Table(Box::new(table.clone()))),
             SdtContent::ContentControl(nested) => push_control_blocks(nested, blocks),
             SdtContent::Row(_)
             | SdtContent::Cell(_)
@@ -2856,7 +2859,7 @@ fn effective_epub_list_properties(paragraph: &CT_P, styles: &CT_Styles) -> CT_PP
 }
 
 fn selected_epub_list_values(
-    content: &[BodyContent],
+    content: &[Arc<BodyContent>],
     styles: &CT_Styles,
     numbering: Option<&CT_Numbering>,
 ) -> HashMap<usize, u32> {
@@ -2870,7 +2873,7 @@ fn selected_epub_list_values(
             if let Some(num_id) = properties.num_id.filter(|value| *value != 0) {
                 let level = properties.num_ilvl.unwrap_or(0);
                 rdocx_layout::style_resolver::generate_marker(num_id, level, numbering, &mut state);
-                if matches!(block, BodyContent::Paragraph(root) if std::ptr::eq(root.as_ref(), paragraph))
+                if matches!(block.as_ref(), BodyContent::Paragraph(root) if std::ptr::eq(root.as_ref(), paragraph))
                 {
                     values.insert(index, state.current(num_id, level));
                 }
@@ -2879,7 +2882,7 @@ fn selected_epub_list_values(
                 state.restart_after_section_break(numbering);
             }
         };
-        if let BodyContent::Table(table) = block {
+        if let BodyContent::Table(table) = block.as_ref() {
             // Reuse actual cell styles and accepted native source selection,
             // even where EPUB intentionally flattens the visual table lists.
             for (paragraph, properties) in
@@ -2977,7 +2980,7 @@ struct ImageOccurrence {
 }
 
 fn supported_image_occurrences(
-    content: &BodyContent,
+    content: &Arc<BodyContent>,
     input: &rdocx_html::HtmlInput,
 ) -> Vec<ImageOccurrence> {
     // The emitter writes the pictures of the projected block, that is of the
@@ -4484,7 +4487,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(b"<w:custom/>".to_vec())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                b"<w:custom/>".to_vec(),
+            ))));
         document.add_paragraph("after");
         let source_before = document.document.to_xml().unwrap();
 
@@ -4565,7 +4570,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
         let error = described.to_epub_bytes().err().unwrap().to_string();
         assert!(error.contains("document text exceeds the EPUB source limit"));
 
@@ -4581,7 +4588,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
         let error = formatted.to_epub_bytes().err().unwrap().to_string();
         assert!(error.contains("document text exceeds the EPUB source limit"));
     }
@@ -4606,7 +4615,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         let error = document.to_epub_bytes().err().unwrap().to_string();
         assert!(error.contains("hyperlink span is outside"), "{error}");
@@ -4629,7 +4640,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(oversized_paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                oversized_paragraph,
+            ))));
         let error = oversized_media.to_epub_bytes().err().unwrap().to_string();
         assert!(error.contains("document images exceed the EPUB media limit"));
 
@@ -4650,7 +4663,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
         let error = repeated_image.to_epub_bytes().err().unwrap().to_string();
         assert!(error.contains("too many image occurrences"));
     }
@@ -4675,7 +4690,7 @@ mod tests {
                 extra_attributes: Vec::new(),
             });
         }
-        numbering.numbering = Some(definitions);
+        numbering.numbering = Some(std::sync::Arc::new(definitions));
         let error = numbering.to_epub_bytes().err().unwrap().to_string();
         assert!(error.contains("too many numbering items"));
 
@@ -4699,7 +4714,7 @@ mod tests {
         grid.document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         let result = grid.to_epub_bytes().unwrap();
         assert!(
             result
@@ -4741,7 +4756,7 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pPrChange w:id="1" w:author="author"><w:pPr><w:spacing w:before="240"/></w:pPr></w:pPrChange></w:pPr><w:r><w:rPr><w:rPrChange w:id="2" w:author="author"><w:rPr><w:b/></w:rPr></w:rPrChange></w:rPr><w:t>text</w:t></w:r></w:p></w:body></w:document>"#,
         )
         .unwrap();
-        let BodyContent::Paragraph(source) = &parsed.body.content[0] else {
+        let BodyContent::Paragraph(source) = parsed.body.content[0].as_ref() else {
             unreachable!();
         };
         let projected = render_paragraph_projection(source);
@@ -4839,7 +4854,7 @@ mod tests {
         let unmarked = document.add_list_definition(&[ListLevel::decimal()]);
         let abstract_id = document
             .numbering
-            .as_ref()
+            .as_deref()
             .unwrap()
             .nums
             .iter()
@@ -4849,6 +4864,7 @@ mod tests {
         document
             .numbering
             .as_mut()
+            .map(std::sync::Arc::make_mut)
             .unwrap()
             .abstract_nums
             .iter_mut()
@@ -4877,7 +4893,7 @@ mod tests {
         let number = document.add_list_definition(&[ListLevel::decimal()]);
         let abstract_id = document
             .numbering
-            .as_ref()
+            .as_deref()
             .unwrap()
             .nums
             .iter()
@@ -4887,6 +4903,7 @@ mod tests {
         document
             .numbering
             .as_mut()
+            .map(std::sync::Arc::make_mut)
             .unwrap()
             .abstract_nums
             .iter_mut()
@@ -5050,7 +5067,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
 
         let result = document.to_epub_bytes().unwrap();
         assert!(result.diagnostics.iter().any(|diagnostic| {
@@ -5071,7 +5088,7 @@ mod tests {
         let number = document.add_list_definition(&[ListLevel::new(ListNumberFormat::UpperRoman)]);
         let abstract_id = document
             .numbering
-            .as_ref()
+            .as_deref()
             .unwrap()
             .nums
             .iter()
@@ -5081,6 +5098,7 @@ mod tests {
         let level = &mut document
             .numbering
             .as_mut()
+            .map(std::sync::Arc::make_mut)
             .unwrap()
             .abstract_nums
             .iter_mut()
@@ -5138,7 +5156,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
         let mut field_paragraph = CT_P::new();
         let mut field_run = CT_R::new("");
         field_run.content = vec![RunContent::Field(Field::new(
@@ -5150,7 +5170,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(field_paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                field_paragraph,
+            ))));
 
         let result = document.to_epub_bytes().unwrap();
         let entries = archive_entries(&result.bytes);
@@ -5185,9 +5207,11 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(paragraph)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    paragraph,
+                ))));
         }
-        document.numbering = Some(CT_Numbering {
+        document.numbering = Some(std::sync::Arc::new(CT_Numbering {
             abstract_nums: vec![abstract_numbering],
             nums: vec![CT_Num {
                 num_id: 9,
@@ -5199,7 +5223,7 @@ mod tests {
             }],
             root_attributes: Vec::new(),
             extra_xml: Vec::new(),
-        });
+        }));
 
         let error = document.to_epub_bytes().err().unwrap().to_string();
         assert!(error.contains("list nesting exceeds"), "{error}");
@@ -5313,7 +5337,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         let mut field_paragraph = CT_P::new();
         let mut field_run = CT_R::new("");
         field_run.content = vec![RunContent::Field(Field::new("PAGE", "cached"))];
@@ -5322,7 +5346,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(field_paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                field_paragraph,
+            ))));
 
         let result = document.to_epub_bytes().unwrap();
         let messages = result
@@ -5495,7 +5521,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
 
         let result = document.to_epub_bytes().unwrap();
         for path in [
@@ -5541,7 +5567,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         let result = document.to_epub_bytes().unwrap();
         assert_eq!(
@@ -5657,7 +5685,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         let result = document.to_epub_bytes().unwrap();
         assert_eq!(
@@ -5719,7 +5749,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         let result = document.to_epub_bytes().unwrap();
         let body = entry_text(&archive_entries(&result.bytes), "EPUB/document.xhtml");
@@ -5764,7 +5796,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         let result = document.to_epub_bytes().unwrap();
         let body = entry_text(&archive_entries(&result.bytes), "EPUB/document.xhtml");
@@ -5847,7 +5881,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         let result = document.to_epub_bytes().unwrap();
         assert_eq!(
@@ -5974,7 +6010,9 @@ mod tests {
         let mut document = Document::new();
         document.add_paragraph("Root").set_style("Heading1");
         document.add_paragraph("style-derived");
-        let BodyContent::Paragraph(style_derived) = &mut document.document.body.content[1] else {
+        let BodyContent::Paragraph(style_derived) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[1])
+        else {
             unreachable!();
         };
         style_derived.properties.get_or_insert_default().outline_lvl = Some(1);
@@ -6082,11 +6120,13 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(page_break_paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                page_break_paragraph,
+            ))));
         document.add_paragraph("Nested").set_style("Heading2");
         document.add_picture(PNG_1X1, "pixel.png", Length::pt(1.0), Length::pt(1.0));
         let BodyContent::Paragraph(image_paragraph) =
-            document.document.body.content.last_mut().unwrap()
+            std::sync::Arc::make_mut(document.document.body.content.last_mut().unwrap())
         else {
             unreachable!();
         };
@@ -6125,7 +6165,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         document
             .add_style(
                 StyleBuilder::paragraph("OracleDeep", "Oracle deep").paragraph_properties(CT_PPr {
@@ -6230,7 +6270,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(lossy)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(lossy))));
         let aliased = CT_Document::from_xml(
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:root-foreign"><w:body><w:p xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:y="urn:foreign"><y:ins/><x:ins x:id="9" x:author="oracle"><x:r><x:t>aliased revision</x:t></x:r></x:ins></w:p></w:body></w:document>"#,
         )
@@ -6474,14 +6514,16 @@ mod tests {
             // inheritance so pPrDefault cannot consume a fourth counter item.
             let direct = if layer == "direct" { num.as_str() } else { "" };
             let nested = CT_Document::from_xml(format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1440"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="720"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:sdt><w:sdtContent><w:p><w:pPr><w:pStyle w:val="Selected"/>{direct}</w:pPr><w:r><w:t>nested inherited source item</w:t></w:r></w:p></w:sdtContent></w:sdt></w:tc></w:tr></w:tbl><w:p><w:pPr><w:numPr><w:numId w:val="0"/></w:numPr></w:pPr></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#).as_bytes()).unwrap();
-            let BodyContent::Table(table) = nested.body.content.into_iter().next().unwrap() else {
+            let BodyContent::Table(table) =
+                std::sync::Arc::unwrap_or_clone(nested.body.content.into_iter().next().unwrap())
+            else {
                 panic!("qualified nested table fixture must remain a typed owner");
             };
             document
                 .document
                 .body
                 .content
-                .push(BodyContent::Table(table));
+                .push(std::sync::Arc::new(BodyContent::Table(table)));
             document
                 .add_paragraph("third source item")
                 .set_numbering(number, 0);
@@ -6642,14 +6684,16 @@ mod tests {
                 inner
             };
             let parsed = CT_Document::from_xml(format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:z="urn:table-counter-preservation"><w:body>{table_xml}</w:body></w:document>"#).as_bytes()).unwrap();
-            let BodyContent::Table(table) = parsed.body.content.into_iter().next().unwrap() else {
+            let BodyContent::Table(table) =
+                std::sync::Arc::unwrap_or_clone(parsed.body.content.into_iter().next().unwrap())
+            else {
                 panic!("typed table owner required");
             };
             document
                 .document
                 .body
                 .content
-                .push(BodyContent::Table(table));
+                .push(std::sync::Arc::new(BodyContent::Table(table)));
             document
                 .add_paragraph("third source item")
                 .set_numbering(number, 0);

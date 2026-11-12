@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
+use std::sync::Arc;
 
 use oxml_opc::OpcPackage;
 use quick_xml::XmlVersion;
@@ -17,7 +18,7 @@ use rdocx_oxml::text::{CT_P, CT_R, RangeAnchor, RunContent};
 #[cfg(test)]
 use rdocx_oxml::text::{CommentRangeMarker, HyperlinkSpan};
 
-use crate::document::{CommentParagraphValue, visit_body_paragraphs_mut};
+use crate::document::{CommentParagraphValue, visit_body_paragraphs_lazy};
 use crate::{ContentLocation, Document, Error, Result};
 
 #[cfg(test)]
@@ -765,7 +766,7 @@ impl Document {
         }
         let mut candidate = self.clone_for_staging();
         let mut identifiers = candidate.identifiers.clone();
-        let id = identifiers.reserve_bookmark_id()?;
+        let id = Arc::make_mut(&mut identifiers).reserve_bookmark_id()?;
         candidate.anchor_story_range(
             &range,
             RangeAnchor::Bookmark { id, name },
@@ -1216,13 +1217,13 @@ impl Document {
         let mut remap = BTreeMap::<String, String>::new();
         let mut paragraph_remap = HashMap::<String, String>::new();
         let mut reserved_para_ids =
-            occupied_para_ids(self.comments.as_ref(), self.comments_extended.as_ref());
+            occupied_para_ids(self.comments.as_deref(), self.comments_extended.as_deref());
         for comment in source
             .comments
             .iter()
             .filter(|comment| included_ids.contains(&comment.id))
         {
-            let new_id = self.identifiers.reserve_comment_id()?;
+            let new_id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
             remap.insert(comment.id.to_string(), new_id.to_string());
             for old_para_id in comment.paragraph_ids.iter().flatten() {
                 let new_para_id = allocate_para_id_from_occupied(&mut reserved_para_ids)?;
@@ -1253,6 +1254,7 @@ impl Document {
         }
         self.comments
             .as_mut()
+            .map(Arc::make_mut)
             .expect("fragment comment models were initialized")
             .comments
             .extend(imported_comments);
@@ -1282,6 +1284,7 @@ impl Document {
             }
             self.comments_extended
                 .as_mut()
+                .map(Arc::make_mut)
                 .expect("fragment comment extension model was initialized")
                 .comments
                 .extend(imported_extended);
@@ -1311,7 +1314,8 @@ impl Document {
         for (direct_index, item) in self.document.body.content.iter().enumerate() {
             let mut item_paragraphs = Vec::new();
             collect_main_story_paragraphs(std::slice::from_ref(item), &mut item_paragraphs);
-            let direct_index = matches!(item, BodyContent::Paragraph(_)).then_some(direct_index);
+            let direct_index =
+                matches!(item.as_ref(), BodyContent::Paragraph(_)).then_some(direct_index);
             paragraphs.extend(
                 item_paragraphs
                     .into_iter()
@@ -1479,7 +1483,7 @@ impl Document {
             return Err(Error::Other(format!("bookmark name {name} already exists")));
         }
         let mut identifiers = self.identifiers.clone();
-        let id = identifiers.reserve_bookmark_id()?;
+        let id = Arc::make_mut(&mut identifiers).reserve_bookmark_id()?;
         anchor_body_range(
             &mut self.document.body.content,
             range,
@@ -1493,7 +1497,7 @@ impl Document {
 
     /// Return comments in their package part order.
     pub fn comments(&self) -> Vec<CommentRef<'_>> {
-        let Some(comments) = self.comments.as_ref() else {
+        let Some(comments) = self.comments.as_deref() else {
             return Vec::new();
         };
         let by_para_id = comments
@@ -1507,7 +1511,7 @@ impl Document {
             .map(|comment| {
                 let extension = last_para_id(comment).and_then(|para_id| {
                     self.comments_extended
-                        .as_ref()?
+                        .as_deref()?
                         .comments
                         .iter()
                         .find(|entry| entry.para_id == para_id)
@@ -1634,7 +1638,7 @@ impl Document {
             )
         {
             let mut identifiers = self.identifiers.clone();
-            let id = identifiers.reserve_comment_id()?;
+            let id = Arc::make_mut(&mut identifiers).reserve_comment_id()?;
             self.anchor_story_range(&range, RangeAnchor::Comment(id), "comment", false)?;
             self.ensure_comment_models()?;
             self.ensure_comment_relationships()?;
@@ -1665,7 +1669,7 @@ impl Document {
         }
 
         let mut identifiers = self.identifiers.clone();
-        let id = identifiers.reserve_comment_id()?;
+        let id = Arc::make_mut(&mut identifiers).reserve_comment_id()?;
         if range.start.location == range.end.location {
             anchor_paragraph_range(
                 &mut start,
@@ -1716,7 +1720,7 @@ impl Document {
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
         let mut identifiers = self.identifiers.clone();
-        let id = identifiers.reserve_comment_id()?;
+        let id = Arc::make_mut(&mut identifiers).reserve_comment_id()?;
         self.push_comment_definition(id, author, initials, text, date)?;
         anchor_body_range(
             &mut self.document.body.content,
@@ -1781,7 +1785,7 @@ impl Document {
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
         let mut identifiers = self.identifiers.clone();
-        let id = identifiers.reserve_comment_id()?;
+        let id = Arc::make_mut(&mut identifiers).reserve_comment_id()?;
         self.anchor_existing_comment_on_text(id, anchor, occurrence)?;
         self.push_comment_definition(id, author, initials, text, date)?;
         self.identifiers = identifiers;
@@ -1798,16 +1802,35 @@ impl Document {
         anchor: &str,
         occurrence: usize,
     ) -> Result<()> {
+        self.anchor_comment_in_body(id, anchor, occurrence)?;
+        // Read actual namespace scopes after the mutable walk releases its borrow.
+        // Preserved field results count, while tabs and breaks have zero width.
+        // This guard republishes the main story from its namespace-restored
+        // source, so every body slot holds a newly parsed payload afterwards.
+        let shown = self.comment_literal_range_text(id)?.unwrap_or_default();
+        if shown != anchor {
+            return Err(Error::Other(format!(
+                "comment anchor text {anchor:?} occurrence {occurrence} cannot be anchored exactly: its range would show {shown:?}"
+            )));
+        }
+        self.invalidate_layout();
+        Ok(())
+    }
+
+    /// Split and anchor comment `id` on the selected literal occurrence. Each
+    /// paragraph is searched borrowed, so only the anchored slot detaches.
+    fn anchor_comment_in_body(&mut self, id: i32, anchor: &str, occurrence: usize) -> Result<()> {
         if anchor.is_empty() {
             return Err(Error::Other("comment anchor text must not be empty".into()));
         }
         let mut remaining = occurrence;
         let mut anchored = None;
-        visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
+        // Search each paragraph borrowed, so only the anchored slot detaches.
+        visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
             if anchored.is_some() {
                 return;
             }
-            let literal = paragraph.accepted_literal_text();
+            let literal = paragraph.get().accepted_literal_text();
             let matches = literal
                 .match_indices(anchor)
                 .map(|(byte, _)| byte)
@@ -1818,6 +1841,7 @@ impl Document {
             };
             let start = literal[..*byte].chars().count();
             let end = start + anchor.chars().count();
+            let paragraph = paragraph.get_mut();
             anchored = Some(
                 paragraph
                     .split_accepted_literal_span(start, end)
@@ -1842,17 +1866,7 @@ impl Document {
             Error::Other(format!(
                 "comment anchor text {anchor:?} has no occurrence {occurrence}: it occurs {found} {times} in the main story"
             ))
-        })??;
-        // Read actual namespace scopes after the mutable walk releases its borrow.
-        // Preserved field results count, while tabs and breaks have zero width.
-        let shown = self.comment_literal_range_text(id)?.unwrap_or_default();
-        if shown != anchor {
-            return Err(Error::Other(format!(
-                "comment anchor text {anchor:?} occurrence {occurrence} cannot be anchored exactly: its range would show {shown:?}"
-            )));
-        }
-        self.invalidate_layout();
-        Ok(())
+        })?
     }
 
     /// Append comment `id`, holding one paragraph per line of `text`, and its
@@ -1867,10 +1881,11 @@ impl Document {
     ) -> Result<()> {
         self.prepare_comment_authoring()?;
         let mut occupied =
-            occupied_para_ids(self.comments.as_ref(), self.comments_extended.as_ref());
+            occupied_para_ids(self.comments.as_deref(), self.comments_extended.as_deref());
         let (paragraphs, paragraph_ids, para_id) = comment_text_paragraphs(text, &mut occupied)?;
         self.comments
             .as_mut()
+            .map(Arc::make_mut)
             .expect("comment model was initialized")
             .comments
             .push(CT_Comment {
@@ -1885,6 +1900,7 @@ impl Document {
             });
         self.comments_extended
             .as_mut()
+            .map(Arc::make_mut)
             .expect("comments-extended model was initialized")
             .comments
             .push(CT_CommentEx {
@@ -1934,6 +1950,7 @@ impl Document {
         let attributes = &mut self
             .comments
             .as_mut()
+            .map(Arc::make_mut)
             .expect("comment model exists")
             .root_attributes;
         const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
@@ -2041,7 +2058,7 @@ impl Document {
         validate_comment_date(date)?;
         let parent_index = self
             .comments
-            .as_ref()
+            .as_deref()
             .and_then(|comments| {
                 comments
                     .comments
@@ -2054,13 +2071,13 @@ impl Document {
         let existing_parent_para_id = last_para_id(
             &self
                 .comments
-                .as_ref()
+                .as_deref()
                 .expect("parent lookup proved the model exists")
                 .comments[parent_index],
         )
         .map(str::to_owned);
         let mut occupied =
-            occupied_para_ids(self.comments.as_ref(), self.comments_extended.as_ref());
+            occupied_para_ids(self.comments.as_deref(), self.comments_extended.as_deref());
         let parent_para_id = match existing_parent_para_id {
             Some(para_id) => para_id,
             None => allocate_para_id_from_occupied(&mut occupied)?,
@@ -2069,7 +2086,11 @@ impl Document {
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
 
-        let comments = self.comments.as_mut().expect("model was initialized");
+        let comments = self
+            .comments
+            .as_mut()
+            .map(Arc::make_mut)
+            .expect("model was initialized");
         let parent = &mut comments.comments[parent_index];
         if parent.paragraphs.is_empty() {
             parent.paragraphs.push(CT_P::new());
@@ -2092,6 +2113,7 @@ impl Document {
         let extended = self
             .comments_extended
             .as_mut()
+            .map(Arc::make_mut)
             .expect("model was initialized");
         if extended
             .comments
@@ -2130,7 +2152,7 @@ impl Document {
         drop(read);
         #[cfg(test)]
         drop(parent_read_phase);
-        let id = self.identifiers.reserve_comment_id()?;
+        let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
         self.anchor_story_range(
             &StoryRunRange {
                 start: parent.start,
@@ -2189,7 +2211,7 @@ impl Document {
     fn resolve_comment_staged(&mut self, id: i32, resolved: bool) -> Result<bool> {
         let Some(comment_index) = self
             .comments
-            .as_ref()
+            .as_deref()
             .and_then(|comments| comments.comments.iter().position(|item| item.id == id))
         else {
             return Ok(false);
@@ -2197,20 +2219,21 @@ impl Document {
         let existing_para_id = last_para_id(
             &self
                 .comments
-                .as_ref()
+                .as_deref()
                 .expect("comment lookup proved the model exists")
                 .comments[comment_index],
         )
         .map(str::to_owned);
         let para_id = match existing_para_id {
             Some(para_id) => para_id,
-            None => allocate_para_id(self.comments.as_ref(), self.comments_extended.as_ref())?,
+            None => allocate_para_id(self.comments.as_deref(), self.comments_extended.as_deref())?,
         };
         self.ensure_comment_models()?;
         self.ensure_comment_relationships()?;
         let comment = &mut self
             .comments
             .as_mut()
+            .map(Arc::make_mut)
             .expect("model was initialized")
             .comments[comment_index];
         if comment.paragraphs.is_empty() {
@@ -2224,6 +2247,7 @@ impl Document {
         let extended = self
             .comments_extended
             .as_mut()
+            .map(Arc::make_mut)
             .expect("model was initialized");
         let root_para_id = thread_root_para_id(extended, &para_id);
         if let Some(entry) = extended
@@ -2314,23 +2338,23 @@ impl Document {
     }
 
     fn ensure_comment_models(&mut self) -> Result<()> {
-        self.identifiers.observe_package_graph(&self.package)?;
+        Arc::make_mut(&mut self.identifiers).observe_package_graph(&self.package)?;
         if self.comments.is_none() {
-            self.comments = Some(CT_Comments::new());
+            self.comments = Some(Arc::new(CT_Comments::new()));
         }
         if self.comments_part_name.is_none() {
             self.comments_part_name = Some(
-                self.identifiers
+                Arc::make_mut(&mut self.identifiers)
                     .reserve_preferred_part_name(DEFAULT_COMMENTS_PART)?,
             );
             self.comments_owned = true;
         }
         if self.comments_extended.is_none() {
-            self.comments_extended = Some(CT_CommentsEx::new());
+            self.comments_extended = Some(Arc::new(CT_CommentsEx::new()));
         }
         if self.comments_extended_part_name.is_none() {
             self.comments_extended_part_name = Some(
-                self.identifiers
+                Arc::make_mut(&mut self.identifiers)
                     .reserve_preferred_part_name(DEFAULT_COMMENTS_EXTENDED_PART)?,
             );
             self.comments_extended_owned = true;
@@ -2369,7 +2393,7 @@ impl Document {
     }
 
     fn remove_owned_empty_comment_parts(&mut self) {
-        if self.comments.as_ref().is_some_and(|comments| {
+        if self.comments.as_deref().is_some_and(|comments| {
             comments.comments.is_empty()
                 && comments.extra_xml.is_empty()
                 && only_authored_comment_root_attributes(&comments.root_attributes)
@@ -2381,7 +2405,7 @@ impl Document {
             self.comments = None;
             self.comments_owned = false;
         }
-        if self.comments_extended.as_ref().is_some_and(|extended| {
+        if self.comments_extended.as_deref().is_some_and(|extended| {
             extended.comments.is_empty()
                 && extended.extra_xml.is_empty()
                 && extended
@@ -2635,7 +2659,7 @@ pub(crate) fn validate_bookmark_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate_bookmark_range(content: &[BodyContent], range: RunRange) -> Result<()> {
+fn validate_bookmark_range(content: &[Arc<BodyContent>], range: RunRange) -> Result<()> {
     if range.start > range.end {
         return Err(Error::Other(
             "bookmark range start must not follow its end".to_owned(),
@@ -2660,7 +2684,7 @@ fn validate_bookmark_range(content: &[BodyContent], range: RunRange) -> Result<(
 }
 
 fn bookmark_range_text(
-    content: &[BodyContent],
+    content: &[Arc<BodyContent>],
     start_body_index: usize,
     start_run_index: usize,
     end_body_index: usize,
@@ -2689,7 +2713,7 @@ fn bookmark_range_text(
     paragraphs.join("\n")
 }
 
-fn story_paragraph(content: &[BodyContent], index: usize) -> Option<&CT_P> {
+fn story_paragraph(content: &[Arc<BodyContent>], index: usize) -> Option<&CT_P> {
     let mut remaining = index;
     for item in content {
         if let Some(paragraph) = paragraph_in_body_content(item, &mut remaining) {
@@ -2699,15 +2723,15 @@ fn story_paragraph(content: &[BodyContent], index: usize) -> Option<&CT_P> {
     None
 }
 
-fn body_paragraph_mut(content: &mut [BodyContent], index: usize) -> Option<&mut CT_P> {
-    match content.get_mut(index)? {
+fn body_paragraph_mut(content: &mut [Arc<BodyContent>], index: usize) -> Option<&mut CT_P> {
+    match std::sync::Arc::make_mut(content.get_mut(index)?) {
         BodyContent::Paragraph(paragraph) => Some(paragraph),
         BodyContent::Table(_) | BodyContent::ContentControl(_) | BodyContent::RawXml(_) => None,
     }
 }
 
-fn body_paragraph(content: &[BodyContent], index: usize) -> Option<&CT_P> {
-    match content.get(index)? {
+fn body_paragraph(content: &[Arc<BodyContent>], index: usize) -> Option<&CT_P> {
+    match content.get(index)?.as_ref() {
         BodyContent::Paragraph(paragraph) => Some(paragraph),
         BodyContent::Table(_) | BodyContent::ContentControl(_) | BodyContent::RawXml(_) => None,
     }
@@ -2716,13 +2740,13 @@ fn body_paragraph(content: &[BodyContent], index: usize) -> Option<&CT_P> {
 /// Write range markers over a validated body range. The paragraphs change
 /// only when every marker can be placed exactly.
 fn anchor_body_range(
-    content: &mut [BodyContent],
+    content: &mut [Arc<BodyContent>],
     range: RunRange,
     anchor: RangeAnchor<'_>,
     label: &str,
 ) -> Result<()> {
     let (start, end) = (range.start, range.end);
-    let paragraph = |content: &[BodyContent], index| {
+    let paragraph = |content: &[Arc<BodyContent>], index| {
         body_paragraph(content, index)
             .cloned()
             .expect("range was validated")
@@ -2761,9 +2785,9 @@ fn anchor_paragraph_range(
         .map_err(|error| Error::Other(format!("{label} range cannot be anchored: {error}")))
 }
 
-fn collect_main_story_paragraphs<'a>(content: &'a [BodyContent], output: &mut Vec<&'a CT_P>) {
+fn collect_main_story_paragraphs<'a>(content: &'a [Arc<BodyContent>], output: &mut Vec<&'a CT_P>) {
     for item in content {
-        match item {
+        match item.as_ref() {
             BodyContent::Paragraph(paragraph) => output.push(paragraph),
             BodyContent::Table(table) => collect_table_paragraphs(table, output),
             BodyContent::ContentControl(control) => {
@@ -3030,7 +3054,7 @@ fn remove_owned_part(document: &mut Document, part: &str, relationship_type: &st
     document.package.remove_part(part);
     document.package.remove_part_rels(part);
     document.package.content_types.remove_override(part);
-    document.identifiers.retire_authored_part(part);
+    Arc::make_mut(&mut document.identifiers).retire_authored_part(part);
     let owner = document.doc_part_name.clone();
     let mut removed_relationship_ids = Vec::new();
     if let Some(relationships) = document.package.get_part_rels_mut(&owner) {
@@ -3051,8 +3075,7 @@ fn remove_owned_part(document: &mut Document, part: &str, relationship_type: &st
             document.package.remove_part_rels(&owner);
         }
     }
-    document
-        .identifiers
+    Arc::make_mut(&mut document.identifiers)
         .retire_authored_story_relationships(&owner, removed_relationship_ids);
 }
 
@@ -4019,7 +4042,7 @@ impl Document {
         &mut self,
         next: &mut CT_Comments,
     ) -> Result<bool> {
-        let Some(old) = self.comments.as_ref() else {
+        let Some(old) = self.comments.as_deref() else {
             return Ok(false);
         };
         let old_by_id = old
@@ -4048,7 +4071,7 @@ impl Document {
                 "comment paragraph publication changes definition ownership".into(),
             ));
         }
-        let mut occupied = occupied_para_ids(Some(old), self.comments_extended.as_ref());
+        let mut occupied = occupied_para_ids(Some(old), self.comments_extended.as_deref());
         occupied.extend(
             next.comments
                 .iter()
@@ -4128,7 +4151,7 @@ impl Document {
             self.package.set_part(&part, xml);
         }
         if let Some(extended) = next_extended {
-            self.comments_extended = Some(extended);
+            self.comments_extended = Some(Arc::new(extended));
         }
         Ok(true)
     }
@@ -4535,13 +4558,12 @@ impl Document {
                 xml.drain(range);
             }
             if self.comments_extended_part_name.as_deref() == Some(part.as_str()) {
-                self.comments_extended = Some(CT_CommentsEx::from_xml(&xml)?);
+                self.comments_extended = Some(Arc::new(CT_CommentsEx::from_xml(&xml)?));
             }
             crate::document::set_story_source_xml(self, &part, xml)?;
         }
         if owner == self.doc_part_name {
-            self.identifiers
-                .retire_authored_comment_ids(ids.iter().copied());
+            Arc::make_mut(&mut self.identifiers).retire_authored_comment_ids(ids.iter().copied());
             self.remove_owned_empty_comment_parts();
             self.comments_dirty = false;
         }
@@ -4557,6 +4579,87 @@ mod tests {
     use std::process::Command;
 
     use super::*;
+
+    // F-X298 stage 2e, review pass 3 D1: the comment anchoring walk detaches
+    // only the slot holding the anchored paragraph. The literal guard that
+    // follows it republishes the main story and is not part of this walk.
+    #[test]
+    fn fx298_comment_anchor_walk_detaches_only_its_slot() {
+        let body = r#"<w:p><w:r><w:t>zero</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>t1</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>two</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>three</w:t></w:r></w:p></w:sdtContent></w:sdt><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>t4</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>five</w:t></w:r></w:p>"#;
+        let source = format!(
+            r#"<w:document xmlns:w="{}"><w:body>{body}</w:body></w:document>"#,
+            rdocx_oxml::namespace::W_NS
+        );
+        let mut seed = Document::new();
+        seed.document = crate::document::DocumentModel::unproved(
+            rdocx_oxml::document::CT_Document::from_xml(source.as_bytes()).unwrap(),
+        );
+        let opened = Document::from_bytes(&seed.to_bytes().unwrap()).unwrap();
+        let slots = |document: &Document| {
+            document
+                .document
+                .body
+                .content
+                .iter()
+                .map(|slot| Arc::as_ptr(slot) as usize)
+                .collect::<Vec<_>>()
+        };
+        let values = |document: &Document| {
+            document
+                .document
+                .body
+                .content
+                .iter()
+                .map(|slot| format!("{slot:?}"))
+                .collect::<Vec<_>>()
+        };
+        let mut outcomes = Vec::new();
+        for anchor in ["five", "three", "t4", "zero"] {
+            let mut candidate = opened.clone_for_staging();
+            assert_eq!(slots(&candidate), slots(&opened));
+            candidate.anchor_comment_in_body(9, anchor, 0).unwrap();
+            let (before, after) = (values(&opened), values(&candidate));
+            let changed = (0..before.len())
+                .filter(|slot| before[*slot] != after[*slot])
+                .collect::<Vec<_>>();
+            let (before, after) = (slots(&opened), slots(&candidate));
+            let detached = (0..before.len())
+                .filter(|slot| before[*slot] != after[*slot])
+                .collect::<Vec<_>>();
+            outcomes.push((anchor, changed, detached));
+        }
+        eprintln!("FX298_COMMENT_ANCHOR_WALK {outcomes:?}");
+        assert_eq!(
+            outcomes,
+            [
+                ("five", vec![5], vec![5]),
+                ("three", vec![3], vec![3]),
+                ("t4", vec![4], vec![4]),
+                ("zero", vec![0], vec![0]),
+            ],
+            "only the anchored slot changes and detaches"
+        );
+        // Base behaviour, pinned (INT clarification for stage 2f): both
+        // public routes end in the exact-anchor guard, which republishes the
+        // main story, and moving also reopens. Every slot is newly parsed.
+        let mut added = opened.clone_for_staging();
+        let id = added
+            .add_comment_on_text("five", 0, "Reviewer", None, "noted", None)
+            .unwrap();
+        let (before, after) = (slots(&opened), slots(&added));
+        assert!(
+            (0..before.len()).all(|slot| before[slot] != after[slot]),
+            "add_comment_on_text republishes every slot"
+        );
+        let mut moved = added.clone_for_staging();
+        let before = slots(&moved);
+        moved.move_comment_to_text(id, "three", 0).unwrap();
+        let after = slots(&moved);
+        assert!(
+            (0..before.len()).all(|slot| before[slot] != after[slot]),
+            "move_comment_to_text republishes every slot"
+        );
+    }
 
     #[test]
     fn story_comment_addition_after_a_crossing_reply_keeps_both_story_owners() {
@@ -4716,7 +4819,10 @@ mod tests {
                 document = Document::from_bytes(bytes.get_ref()).unwrap();
             }
             let before = document.to_bytes().unwrap();
-            let next = document.identifiers.clone().reserve_comment_id().unwrap();
+            let next = Arc::make_mut(&mut document.identifiers)
+                .clone()
+                .reserve_comment_id()
+                .unwrap();
             let target = if defect == "duplicate-reference" {
                 range(&document, 1, 1)
             } else {
@@ -4729,7 +4835,10 @@ mod tests {
             );
             assert_eq!(document.to_bytes().unwrap(), before);
             assert_eq!(
-                document.identifiers.clone().reserve_comment_id().unwrap(),
+                Arc::make_mut(&mut document.identifiers)
+                    .clone()
+                    .reserve_comment_id()
+                    .unwrap(),
                 next
             );
             assert_eq!(document.comments().len(), 2);
@@ -4752,7 +4861,7 @@ mod tests {
             .add_comment_on_text("anchor", 0, "Ada", Some("AL"), "first\nsecond", None)
             .unwrap();
         document.reply_to(root, "Ben", "reply\nline").unwrap();
-        let comments = document.comments.as_ref().unwrap();
+        let comments = document.comments.as_deref().unwrap();
         assert_eq!(comments.comments.len(), 2);
         for comment in &comments.comments {
             assert_eq!(comment.paragraphs.len(), 2);
@@ -4916,7 +5025,7 @@ mod tests {
             let parent = document
                 .add_comment_on_text("anchor", 0, "Ada", None, "root", None)
                 .unwrap();
-            let comments = document.comments.as_mut().unwrap();
+            let comments = document.comments.as_mut().map(Arc::make_mut).unwrap();
             comments.root_attributes = vec![
                 ("xmlns:mc".into(), "urn:foreign-mc".into()),
                 ("mc:opaque".into(), "preserved".into()),
@@ -4929,7 +5038,7 @@ mod tests {
                 ]);
             }
             document.reply_to(parent, "Ben", "reply").unwrap();
-            let comments = document.comments.as_ref().unwrap();
+            let comments = document.comments.as_deref().unwrap();
             assert!(
                 comments
                     .root_attributes
@@ -5948,7 +6057,10 @@ mod tests {
         let parts = document.package.parts.clone();
         let body = document.document.clone();
         let styles = std::sync::Arc::clone(&document.styles);
-        let next = document.identifiers.clone().reserve_comment_id().unwrap();
+        let next = Arc::make_mut(&mut document.identifiers)
+            .clone()
+            .reserve_comment_id()
+            .unwrap();
         for (id, range, expected) in [
             (999, out_of_range.clone(), "unknown comment 999"),
             (
@@ -5979,7 +6091,10 @@ mod tests {
         assert_eq!(document.document, body);
         assert!(std::sync::Arc::ptr_eq(&document.styles, &styles));
         assert_eq!(
-            document.identifiers.clone().reserve_comment_id().unwrap(),
+            Arc::make_mut(&mut document.identifiers)
+                .clone()
+                .reserve_comment_id()
+                .unwrap(),
             next
         );
         let stale = document.checked_movable_comment(0).unwrap();
@@ -6450,7 +6565,10 @@ mod tests {
         );
         let header_source =
             std::sync::Arc::clone(document.package.get_part_shared(&header).unwrap());
-        let next = document.identifiers.clone().reserve_comment_id().unwrap();
+        let next = Arc::make_mut(&mut document.identifiers)
+            .clone()
+            .reserve_comment_id()
+            .unwrap();
         // Unknown parent is rejected before unrelated source admission.
         assert_eq!(
             document
@@ -6481,7 +6599,10 @@ mod tests {
             &header_source
         ));
         assert_eq!(
-            document.identifiers.clone().reserve_comment_id().unwrap(),
+            Arc::make_mut(&mut document.identifiers)
+                .clone()
+                .reserve_comment_id()
+                .unwrap(),
             next
         );
         assert!(!COMMENT_PARENT_READ_ACTIVE.with(std::cell::Cell::get));
@@ -6521,7 +6642,10 @@ mod tests {
             let body = document.document.clone();
             let styles = std::sync::Arc::clone(&document.styles);
             let main = std::sync::Arc::clone(document.package.get_part_shared(&part).unwrap());
-            let next = document.identifiers.clone().reserve_comment_id().unwrap();
+            let next = Arc::make_mut(&mut document.identifiers)
+                .clone()
+                .reserve_comment_id()
+                .unwrap();
             assert!(document.reply_to(root, "Ben", "reply").is_err());
             assert_eq!(document.package.parts, parts);
             assert_eq!(document.document, body);
@@ -6531,7 +6655,10 @@ mod tests {
                 &main
             ));
             assert_eq!(
-                document.identifiers.clone().reserve_comment_id().unwrap(),
+                Arc::make_mut(&mut document.identifiers)
+                    .clone()
+                    .reserve_comment_id()
+                    .unwrap(),
                 next
             );
         }
@@ -6784,7 +6911,10 @@ mod tests {
             let comments = document.comments.clone();
             let styles = std::sync::Arc::clone(&document.styles);
             let body = document.document.clone();
-            let next = document.identifiers.clone().reserve_comment_id().unwrap();
+            let next = Arc::make_mut(&mut document.identifiers)
+                .clone()
+                .reserve_comment_id()
+                .unwrap();
             assert!(
                 document.reply_to(root, "Ben", "reply").is_err(),
                 "mode={mode}"
@@ -6794,7 +6924,10 @@ mod tests {
             assert_eq!(document.styles, styles);
             assert_eq!(document.document, body);
             assert_eq!(
-                document.identifiers.clone().reserve_comment_id().unwrap(),
+                Arc::make_mut(&mut document.identifiers)
+                    .clone()
+                    .reserve_comment_id()
+                    .unwrap(),
                 next
             );
         }
@@ -6953,7 +7086,7 @@ mod tests {
                 document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
                 assert!(!document.comments_owned);
             }
-            let comments = document.comments.as_mut().unwrap();
+            let comments = document.comments.as_mut().map(Arc::make_mut).unwrap();
             comments.comments.clear();
             if mode == 1 {
                 for (name, _) in &mut comments.root_attributes {
@@ -6999,7 +7132,7 @@ mod tests {
                 assert!(document.comments_part_name.is_none(), "mode={mode}");
             } else {
                 assert!(document.comments_part_name.is_some(), "mode={mode}");
-                assert_eq!(document.comments.as_ref(), Some(&before));
+                assert_eq!(document.comments.as_deref(), Some(&before));
             }
         }
     }
@@ -7069,7 +7202,7 @@ mod tests {
             )
             .unwrap();
 
-        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
             panic!("body item should remain a paragraph");
         };
         assert!(matches!(
@@ -7282,8 +7415,7 @@ mod tests {
                 .clone();
 
             let hyperlink = document.add_hyperlink_relationship("https://example.com");
-            let imported_part = document
-                .identifiers
+            let imported_part = Arc::make_mut(&mut document.identifiers)
                 .reserve_fragment_part_name(&extended_part)
                 .unwrap();
 
@@ -7318,12 +7450,14 @@ mod tests {
         document
             .comments
             .as_mut()
+            .map(Arc::make_mut)
             .unwrap()
             .extra_xml
             .push((1, raw.clone()));
         document
             .comments_extended
             .as_mut()
+            .map(Arc::make_mut)
             .unwrap()
             .extra_xml
             .push((1, raw.clone()));
@@ -7393,7 +7527,9 @@ mod tests {
         let mut paragraph = document.add_paragraph("");
         paragraph.add_run("left");
         paragraph.add_run("right");
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             panic!("body item should remain a paragraph");
         };
         paragraph.hyperlinks.push(HyperlinkSpan {
@@ -7426,7 +7562,7 @@ mod tests {
             )
             .unwrap();
 
-        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
             panic!("body item should remain a paragraph");
         };
         assert_eq!(paragraph.hyperlinks.len(), 2);
@@ -7531,7 +7667,7 @@ mod tests {
     fn comment_extensions(document: &Document) -> Vec<(String, Option<String>, Option<bool>)> {
         document
             .comments_extended
-            .as_ref()
+            .as_deref()
             .unwrap()
             .comments
             .iter()
@@ -7647,7 +7783,7 @@ mod tests {
         let reply = document.reply_to(root, "Cy", &read).unwrap();
         let comment = document
             .comments
-            .as_ref()
+            .as_deref()
             .unwrap()
             .comments
             .iter()
@@ -7710,7 +7846,7 @@ mod tests {
         let reply = document.reply_to(root, "Dee", text).unwrap();
         let empty = document.reply_to(root, "Eve", "").unwrap();
         let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
-        let model = reopened.comments.as_ref().unwrap();
+        let model = reopened.comments.as_deref().unwrap();
         let mut occupied = HashSet::new();
         for id in [root, found, story, reply, empty] {
             let comment = model.comments.iter().find(|item| item.id == id).unwrap();
@@ -7757,14 +7893,20 @@ mod tests {
         for reply in [false, true] {
             let mut document = multi_paragraph_threads();
             let parent = document.comments()[2].id();
-            document.comments.as_mut().unwrap().comments[2].paragraph_ids[1] = None;
+            document
+                .comments
+                .as_mut()
+                .map(Arc::make_mut)
+                .unwrap()
+                .comments[2]
+                .paragraph_ids[1] = None;
             if reply {
                 document.reply_to(parent, "Cy", "reply\nlast").unwrap();
             } else {
                 document.resolve_comment(parent, true).unwrap();
             }
             let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
-            let comment = &reopened.comments.as_ref().unwrap().comments[2];
+            let comment = &reopened.comments.as_deref().unwrap().comments[2];
             assert_eq!(comment.paragraph_ids[0].as_deref(), Some("2A000001"));
             let last = comment.paragraph_ids[1].as_deref().unwrap();
             assert_ne!(last, "2A000001");
@@ -7787,14 +7929,19 @@ mod tests {
         let mut source = multi_paragraph_threads();
         let root = source.comments()[2].id();
         let raw = br#"<x:keep xmlns:x="urn:producer" x:flag='exact'><x:child /></x:keep>"#.to_vec();
-        source.comments.as_mut().unwrap().comments[2]
+        source
+            .comments
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .comments[2]
             .extra_xml
             .push((1, raw.clone()));
         let mut destination = Document::new();
         let remap = destination
             .import_fragment_comments_staged(
-                source.comments.as_ref(),
-                source.comments_extended.as_ref(),
+                source.comments.as_deref(),
+                source.comments_extended.as_deref(),
                 &[root.to_string()],
             )
             .unwrap();
@@ -7816,7 +7963,7 @@ mod tests {
         let grandchild = document.reply_to(child, "Cy", "nested").unwrap();
         let own = document
             .comments
-            .as_ref()
+            .as_deref()
             .unwrap()
             .comments
             .last()
@@ -7827,6 +7974,7 @@ mod tests {
         let row = document
             .comments_extended
             .as_mut()
+            .map(Arc::make_mut)
             .unwrap()
             .comments
             .iter_mut()

@@ -4343,7 +4343,12 @@ impl Importer<'_> {
     }
 
     fn finish(mut self) -> Result<HtmlReadResult> {
-        self.document.document.body.content.append(&mut self.output);
+        // The fragment-owned output is wrapped as it is installed.
+        self.document
+            .document
+            .body
+            .content
+            .extend(self.output.drain(..).map(std::sync::Arc::new));
         let bytes = self.document.to_bytes()?;
         let document = Document::from_bytes(&bytes)?;
         Ok(HtmlReadResult {
@@ -5409,7 +5414,7 @@ mod tests {
                 );
             }
         }
-        let numbering = reopened.numbering.as_ref().unwrap();
+        let numbering = reopened.numbering.as_deref().unwrap();
         for definition in &old_numbering.abstract_nums {
             assert!(numbering.abstract_nums.contains(definition));
         }
@@ -5473,14 +5478,14 @@ mod tests {
             "Cell"
         );
         assert!(matches!(
-            imported.document.body.content[2],
+            imported.document.body.content[2].as_ref(),
             BodyContent::Table(_)
         ));
         assert_eq!(imported.tables().len(), 1);
-        let BodyContent::Paragraph(first) = &imported.document.body.content[0] else {
+        let BodyContent::Paragraph(first) = imported.document.body.content[0].as_ref() else {
             panic!("first item")
         };
-        let BodyContent::Paragraph(second) = &imported.document.body.content[1] else {
+        let BodyContent::Paragraph(second) = imported.document.body.content[1].as_ref() else {
             panic!("continuation")
         };
         assert!(
@@ -5523,7 +5528,8 @@ mod tests {
         .document;
         assert_eq!(imported.document.body.content.len(), 3);
         for (index, expected) in [(0, "CustomHeading"), (1, "CustomQuote")] {
-            let BodyContent::Paragraph(paragraph) = &imported.document.body.content[index] else {
+            let BodyContent::Paragraph(paragraph) = imported.document.body.content[index].as_ref()
+            else {
                 panic!("paragraph expected")
             };
             assert_eq!(

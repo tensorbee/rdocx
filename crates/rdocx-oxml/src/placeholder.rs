@@ -247,14 +247,30 @@ pub fn try_replace_in_paragraph(
     placeholder: &str,
     replacement: &str,
 ) -> crate::Result<usize> {
+    let (count, candidate) = try_prepare_replace_in_paragraph(para, placeholder, replacement)?;
+    if let Some(candidate) = candidate {
+        install_paragraph_candidate(para, candidate);
+    }
+    Ok(count)
+}
+
+/// [`try_replace_in_paragraph`] on a borrowed paragraph, with the same checks
+/// and errors in the same order. Returns the count and, only when it is
+/// positive, the replaced paragraph for [`install_paragraph_candidate`].
+#[doc(hidden)]
+pub fn try_prepare_replace_in_paragraph(
+    para: &CT_P,
+    placeholder: &str,
+    replacement: &str,
+) -> crate::Result<(usize, Option<CT_P>)> {
     if placeholder.is_empty() {
-        return Ok(0);
+        return Ok((0, None));
     }
     admit_replacement_paragraph(para)?;
-    if let Some(count) = try_direct_literal(para, placeholder, replacement)? {
-        return Ok(count);
+    if let Some(prepared) = try_direct_literal(para, placeholder, replacement)? {
+        return Ok(prepared);
     }
-    install_admitted_paragraph_replacement(para, |candidate| {
+    prepare_admitted_paragraph_replacement(para, |candidate| {
         replace_legacy_literal_matches(candidate, placeholder, replacement)
     })
 }
@@ -302,7 +318,11 @@ fn install_paragraph_replacement(
     edit: impl FnOnce(&mut CT_P) -> crate::Result<usize>,
 ) -> crate::Result<usize> {
     admit_replacement_paragraph(para)?;
-    install_admitted_paragraph_replacement(para, edit)
+    let (count, candidate) = prepare_admitted_paragraph_replacement(para, edit)?;
+    if let Some(candidate) = candidate {
+        install_paragraph_candidate(para, candidate);
+    }
+    Ok(count)
 }
 
 fn admit_replacement_paragraph(para: &CT_P) -> crate::Result<()> {
@@ -314,28 +334,30 @@ fn admit_replacement_paragraph(para: &CT_P) -> crate::Result<()> {
     admitted
 }
 
-fn install_admitted_paragraph_replacement(
-    para: &mut CT_P,
+/// Run the edit on an uninstalled copy of `para`. The copy is returned only
+/// when the edit replaced something, and is discarded otherwise.
+fn prepare_admitted_paragraph_replacement(
+    para: &CT_P,
     edit: impl FnOnce(&mut CT_P) -> crate::Result<usize>,
-) -> crate::Result<usize> {
+) -> crate::Result<(usize, Option<CT_P>)> {
     #[cfg(debug_assertions)]
     let clone_work = literal_work_enter(15);
     let mut candidate = para.clone();
     #[cfg(debug_assertions)]
     literal_work_finish(clone_work, 16);
     match edit(&mut candidate) {
-        Ok(count) if count > 0 => {
-            install_paragraph_candidate(para, candidate);
-            Ok(count)
-        }
+        Ok(count) if count > 0 => Ok((count, Some(candidate))),
         result => {
             crate::text::discard_checked_paragraph(candidate);
-            result
+            result.map(|count| (count, None))
         }
     }
 }
 
-fn install_paragraph_candidate(para: &mut CT_P, candidate: CT_P) {
+/// Install a prepared replacement paragraph over `para`, discarding the old
+/// value through the checked iterative discard.
+#[doc(hidden)]
+pub fn install_paragraph_candidate(para: &mut CT_P, candidate: CT_P) {
     let previous = std::mem::replace(para, candidate);
     crate::text::discard_checked_paragraph(previous);
 }
@@ -461,10 +483,10 @@ impl LiteralCursor {
 /// Runs only after the same real admission. None releases optional state and
 /// declines to the complete old kernel before any candidate mutation.
 fn try_direct_literal(
-    paragraph: &mut CT_P,
+    paragraph: &CT_P,
     needle: &str,
     replacement: &str,
-) -> crate::Result<Option<usize>> {
+) -> crate::Result<Option<(usize, Option<CT_P>)>> {
     if !paragraph.content_controls.is_empty()
         || !paragraph.revisions.is_empty()
         || !paragraph.extra_xml.is_empty()
@@ -618,7 +640,7 @@ fn try_direct_literal(
         from = end;
     }
     if hits == 0 {
-        return Ok(Some(0));
+        return Ok(Some((0, None)));
     }
     #[cfg(debug_assertions)]
     let clone_work = literal_work_enter(15);
@@ -657,8 +679,7 @@ fn try_direct_literal(
         crate::text::discard_checked_paragraph(candidate);
         return Err(error);
     }
-    install_paragraph_candidate(paragraph, candidate);
-    Ok(Some(hits))
+    Ok(Some((hits, Some(candidate))))
 }
 
 /// Apply prepared edits to original replaceable stretches atomically.
@@ -4983,9 +5004,25 @@ pub fn try_replace_regex_in_paragraph(
     re: &regex::Regex,
     replacement: &str,
 ) -> crate::Result<usize> {
+    let (count, candidate) = try_prepare_replace_regex_in_paragraph(para, re, replacement)?;
+    if let Some(candidate) = candidate {
+        install_paragraph_candidate(para, candidate);
+    }
+    Ok(count)
+}
+
+/// [`try_replace_regex_in_paragraph`] on a borrowed paragraph, as
+/// [`try_prepare_replace_in_paragraph`] is for literal replacement.
+#[doc(hidden)]
+pub fn try_prepare_replace_regex_in_paragraph(
+    para: &CT_P,
+    re: &regex::Regex,
+    replacement: &str,
+) -> crate::Result<(usize, Option<CT_P>)> {
+    admit_replacement_paragraph(para)?;
     // `captures_at` (rather than slicing) keeps anchors and look-around
     // evaluating against the full paragraph text.
-    install_paragraph_replacement(para, |candidate| {
+    prepare_admitted_paragraph_replacement(para, |candidate| {
         replace_matches(candidate, &mut |text, from| {
             let captures = re.captures_at(text, from)?;
             let matched = captures.get(0)?;

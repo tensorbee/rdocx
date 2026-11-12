@@ -757,7 +757,8 @@ mod tests {
             let document = CT_Document::from_xml(xml.as_bytes())
                 .unwrap_or_else(|e| panic!("a document using {value} must open, got {e}"));
 
-            let crate::document::BodyContent::Paragraph(paragraph) = &document.body.content[0]
+            let crate::document::BodyContent::Paragraph(paragraph) =
+                document.body.content[0].as_ref()
             else {
                 panic!("expected a paragraph");
             };

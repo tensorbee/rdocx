@@ -3947,7 +3947,7 @@ mod tests {
         );
         let document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();
         let rdocx_oxml::document::BodyContent::Paragraph(paragraph) =
-            document.body.content.into_iter().next().unwrap()
+            std::sync::Arc::unwrap_or_clone(document.body.content.into_iter().next().unwrap())
         else {
             panic!("paragraph fixture")
         };

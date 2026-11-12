@@ -1620,7 +1620,7 @@ impl<'a> WordOwner<'a> {
         match self {
             WordOwner::Body(body) => {
                 for child in &body.content {
-                    match child {
+                    match child.as_ref() {
                         BodyContent::Paragraph(p) => push(WordOwner::Paragraph(p)),
                         BodyContent::Table(t) => push(WordOwner::Table(t)),
                         BodyContent::ContentControl(s) => push(WordOwner::Control(s)),
@@ -1899,7 +1899,7 @@ pub(crate) fn admit_word_model_reference(root: WordOwner<'_>) -> Result<()> {
         match owner {
             WordOwner::Body(body) => {
                 for child in &body.content {
-                    match child {
+                    match child.as_ref() {
                         BodyContent::Paragraph(p) => push(WordOwner::Paragraph(p)),
                         BodyContent::Table(t) => push(WordOwner::Table(t)),
                         BodyContent::ContentControl(s) => push(WordOwner::Control(s)),
@@ -6241,7 +6241,7 @@ impl<'a> ScopedWordOperation<'a> {
             match owner {
                 WordOwner::Body(body) => {
                     for content in &body.content {
-                        if let BodyContent::RawXml(raw) = content {
+                        if let BodyContent::RawXml(raw) = content.as_ref() {
                             records.push(raw);
                         }
                     }
@@ -10189,7 +10189,7 @@ impl BodyContent {
             match owner {
                 WordOwner::Body(body) => {
                     for child in &body.content {
-                        match child {
+                        match child.as_ref() {
                             BodyContent::Paragraph(paragraph) => {
                                 pending.push(WordOwner::Paragraph(paragraph))
                             }
@@ -13398,8 +13398,10 @@ fn start_tag_attributes(raw: &[u8]) -> Option<(usize, Vec<AttributeSpans>)> {
 #[cfg_attr(not(debug_assertions), derive(Clone))]
 #[allow(non_snake_case)]
 pub struct CT_Body {
-    /// Mixed content: paragraphs and tables in document order.
-    pub content: Vec<BodyContent>,
+    /// Mixed content: paragraphs and tables in document order. Each direct
+    /// slot shares its payload. Two slots may hold the same allocation, so a
+    /// physical occurrence is the slot, never the payload address.
+    pub content: Vec<std::sync::Arc<BodyContent>>,
     pub sect_pr: Option<CT_SectPr>,
 }
 
@@ -13429,7 +13431,7 @@ impl CT_Body {
     pub fn paragraphs(&self) -> impl Iterator<Item = &CT_P> {
         let mut paragraphs = Vec::new();
         for content in &self.content {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => paragraphs.push(paragraph.as_ref()),
                 BodyContent::ContentControl(sdt) => {
                     sdt.collect_paragraphs(SdtOwner::Body, &mut paragraphs)
@@ -13440,6 +13442,27 @@ impl CT_Body {
         paragraphs.into_iter()
     }
 
+    /// [`Self::paragraphs`] paired with the direct body slot each one is
+    /// reached through, in the same order. Two slots can hold one shared
+    /// payload, so the slot, not the paragraph address, names a physical
+    /// occurrence.
+    #[doc(hidden)]
+    pub fn paragraph_slots(&self) -> impl Iterator<Item = (usize, &CT_P)> {
+        let mut paragraphs = Vec::new();
+        let mut slots = Vec::new();
+        for (slot, content) in self.content.iter().enumerate() {
+            match content.as_ref() {
+                BodyContent::Paragraph(paragraph) => paragraphs.push(paragraph.as_ref()),
+                BodyContent::ContentControl(sdt) => {
+                    sdt.collect_paragraphs(SdtOwner::Body, &mut paragraphs)
+                }
+                BodyContent::Table(_) | BodyContent::RawXml(_) => {}
+            }
+            slots.resize(paragraphs.len(), slot);
+        }
+        slots.into_iter().zip(paragraphs)
+    }
+
     /// The number of paragraphs [`Self::paragraphs`] visits in the body
     /// children before `index`.
     #[doc(hidden)]
@@ -13447,7 +13470,7 @@ impl CT_Body {
         let mut nested = Vec::new();
         self.content[..index.min(self.content.len())]
             .iter()
-            .map(|content| match content {
+            .map(|content| match content.as_ref() {
                 BodyContent::Paragraph(_) => 1,
                 BodyContent::ContentControl(sdt) => {
                     nested.clear();
@@ -13473,7 +13496,9 @@ impl CT_Body {
     /// its section break away.
     #[doc(hidden)]
     pub fn accepted_paragraph_joins_next(&self, index: usize) -> bool {
-        let Some(BodyContent::Paragraph(paragraph)) = self.content.get(index) else {
+        let Some(BodyContent::Paragraph(paragraph)) =
+            self.content.get(index).map(std::sync::Arc::as_ref)
+        else {
             return false;
         };
         let Some(properties) = paragraph.properties.as_ref() else {
@@ -13505,22 +13530,29 @@ impl CT_Body {
             || moved_away();
         removed
             && properties.sect_pr.is_none()
-            && matches!(self.content.get(index + 1), Some(BodyContent::Paragraph(_)))
+            && matches!(
+                self.content.get(index + 1).map(std::sync::Arc::as_ref),
+                Some(BodyContent::Paragraph(_))
+            )
     }
 
     /// Get a mutable iterator over only the paragraphs.
     pub fn paragraphs_mut(&mut self) -> impl Iterator<Item = &mut CT_P> {
-        self.content.iter_mut().filter_map(|c| match c {
-            BodyContent::Paragraph(p) => Some(p.as_mut()),
-            _ => None,
-        })
+        // Only the selected paragraph slots detach.
+        self.content
+            .iter_mut()
+            .filter(|c| matches!(c.as_ref(), BodyContent::Paragraph(_)))
+            .filter_map(|c| match std::sync::Arc::make_mut(c) {
+                BodyContent::Paragraph(p) => Some(p.as_mut()),
+                _ => None,
+            })
     }
 
     /// Get an iterator over only the tables.
     pub fn tables(&self) -> impl Iterator<Item = &CT_Tbl> {
         let mut tables = Vec::new();
         for content in &self.content {
-            match content {
+            match content.as_ref() {
                 BodyContent::Table(table) => tables.push(table.as_ref()),
                 BodyContent::ContentControl(sdt) => sdt.collect_tables(SdtOwner::Body, &mut tables),
                 BodyContent::Paragraph(_) | BodyContent::RawXml(_) => {}
@@ -13529,22 +13561,45 @@ impl CT_Body {
         tables.into_iter()
     }
 
+    /// [`Self::tables`] paired with the direct body slot each one is reached
+    /// through, as [`Self::paragraph_slots`] pairs paragraphs.
+    #[doc(hidden)]
+    pub fn table_slots(&self) -> impl Iterator<Item = (usize, &CT_Tbl)> {
+        let mut tables = Vec::new();
+        let mut slots = Vec::new();
+        for (slot, content) in self.content.iter().enumerate() {
+            match content.as_ref() {
+                BodyContent::Table(table) => tables.push(table.as_ref()),
+                BodyContent::ContentControl(sdt) => sdt.collect_tables(SdtOwner::Body, &mut tables),
+                BodyContent::Paragraph(_) | BodyContent::RawXml(_) => {}
+            }
+            slots.resize(tables.len(), slot);
+        }
+        slots.into_iter().zip(tables)
+    }
+
     /// Get a mutable iterator over only the tables.
     pub fn tables_mut(&mut self) -> impl Iterator<Item = &mut CT_Tbl> {
-        self.content.iter_mut().filter_map(|c| match c {
-            BodyContent::Table(t) => Some(t.as_mut()),
-            _ => None,
-        })
+        // Only the selected table slots detach.
+        self.content
+            .iter_mut()
+            .filter(|c| matches!(c.as_ref(), BodyContent::Table(_)))
+            .filter_map(|c| match std::sync::Arc::make_mut(c) {
+                BodyContent::Table(t) => Some(t.as_mut()),
+                _ => None,
+            })
     }
 
     /// Add a paragraph to the body.
     pub fn add_paragraph(&mut self, p: CT_P) {
-        self.content.push(BodyContent::Paragraph(Box::new(p)));
+        self.content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
     }
 
     /// Add a table to the body.
     pub fn add_table(&mut self, tbl: CT_Tbl) {
-        self.content.push(BodyContent::Table(Box::new(tbl)));
+        self.content
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(tbl))));
     }
 
     /// Get the number of body content elements (paragraphs + tables).
@@ -13556,16 +13611,20 @@ impl CT_Body {
     ///
     /// Panics if `index > content_count()`.
     pub fn insert_paragraph(&mut self, index: usize, p: CT_P) {
-        self.content
-            .insert(index, BodyContent::Paragraph(Box::new(p)));
+        self.content.insert(
+            index,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))),
+        );
     }
 
     /// Insert a table at the given index.
     ///
     /// Panics if `index > content_count()`.
     pub fn insert_table(&mut self, index: usize, tbl: CT_Tbl) {
-        self.content
-            .insert(index, BodyContent::Table(Box::new(tbl)));
+        self.content.insert(
+            index,
+            std::sync::Arc::new(BodyContent::Table(Box::new(tbl))),
+        );
     }
 
     /// Find the index of the first paragraph whose text contains the given substring.
@@ -13578,7 +13637,7 @@ impl CT_Body {
         let mut direct = Vec::new();
         let mut enclosing = Vec::new();
         for (index, content) in self.content.iter().enumerate() {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) if paragraph.text().contains(text) => {
                     direct.push(index);
                 }
@@ -13603,7 +13662,7 @@ impl CT_Body {
     pub fn content_controls(&self) -> Vec<&CT_Sdt> {
         let mut controls = Vec::new();
         for content in &self.content {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => paragraph.collect_controls(&mut controls),
                 BodyContent::Table(table) => table.collect_controls(&mut controls),
                 BodyContent::ContentControl(sdt) => {
@@ -13617,9 +13676,10 @@ impl CT_Body {
     }
 
     /// Remove and return the content at the given index, or `None` if out of bounds.
+    /// The owned value is the unique payload, or a copy when it is still shared.
     pub fn remove(&mut self, index: usize) -> Option<BodyContent> {
         if index < self.content.len() {
-            Some(self.content.remove(index))
+            Some(std::sync::Arc::unwrap_or_clone(self.content.remove(index)))
         } else {
             None
         }
@@ -13627,12 +13687,13 @@ impl CT_Body {
 
     /// Get a reference to the content at the given index.
     pub fn get(&self, index: usize) -> Option<&BodyContent> {
-        self.content.get(index)
+        self.content.get(index).map(std::sync::Arc::as_ref)
     }
 
-    /// Get a mutable reference to the content at the given index.
+    /// Get a mutable reference to the content at the given index. Only that
+    /// slot detaches from any other owner of its payload.
     pub fn get_mut(&mut self, index: usize) -> Option<&mut BodyContent> {
-        self.content.get_mut(index)
+        self.content.get_mut(index).map(std::sync::Arc::make_mut)
     }
 
     pub fn from_xml(reader: &mut Reader<&[u8]>) -> Result<Self> {
@@ -13900,7 +13961,10 @@ impl CT_Body {
         if let Some(output) = read_output.as_mut() {
             output.body = pending_reads;
         }
-        Ok(CT_Body { content, sect_pr })
+        Ok(CT_Body {
+            content: content.into_iter().map(std::sync::Arc::new).collect(),
+            sect_pr,
+        })
     }
 
     /// Validate borrowed owners before cloning or serializing this body.
@@ -18143,7 +18207,9 @@ mod tests {
                 ),
                 1 => {
                     let document = operation.document_block(0..raw.len(), &scope).unwrap();
-                    let super::BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+                    let super::BodyContent::Paragraph(paragraph) =
+                        document.body.content[0].as_ref()
+                    else {
                         panic!("paragraph")
                     };
                     assert_eq!(paragraph.accepted_text(), "cache");
@@ -18390,7 +18456,7 @@ mod tests {
             .body
             .content
             .iter()
-            .filter_map(|item| match item {
+            .filter_map(|item| match item.as_ref() {
                 super::BodyContent::ContentControl(control) => Some(control.as_ref()),
                 _ => None,
             })
@@ -18521,7 +18587,7 @@ mod tests {
             match owner {
                 Measured::Body(body) => {
                     for child in &body.content {
-                        pending.push(match child {
+                        pending.push(match child.as_ref() {
                             super::BodyContent::Paragraph(p) => Measured::Paragraph(p),
                             super::BodyContent::Table(t) => Measured::Table(t),
                             super::BodyContent::ContentControl(s) => Measured::Control(s),
@@ -18840,7 +18906,7 @@ mod tests {
             )
         };
         let parsed = super::CT_Document::from_xml(wrap(2).as_bytes()).unwrap();
-        let super::BodyContent::ContentControl(control) = &parsed.body.content[0] else {
+        let super::BodyContent::ContentControl(control) = parsed.body.content[0].as_ref() else {
             panic!("expected decoded qualified control");
         };
         assert!(matches!(
@@ -19149,7 +19215,13 @@ mod tests {
         );
         let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
         assert!(matches!(
-            parsed.body.content.as_slice(),
+            parsed
+                .body
+                .content
+                .iter()
+                .map(|c| c.as_ref())
+                .collect::<Vec<_>>()
+                .as_slice(),
             [super::BodyContent::RawXml(_)]
         ));
         let saved = parsed.to_xml().unwrap();
@@ -19180,7 +19252,13 @@ mod tests {
                 let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
                 assert!(
                     matches!(
-                        parsed.body.content.as_slice(),
+                        parsed
+                            .body
+                            .content
+                            .iter()
+                            .map(|c| c.as_ref())
+                            .collect::<Vec<_>>()
+                            .as_slice(),
                         [super::BodyContent::RawXml(_)]
                     ),
                     "{local}, late={late}"
@@ -19250,7 +19328,8 @@ mod tests {
                     0,
                     "no discarded nested run construction"
                 );
-                let super::BodyContent::Paragraph(paragraph) = &parsed.body.content[0] else {
+                let super::BodyContent::Paragraph(paragraph) = parsed.body.content[0].as_ref()
+                else {
                     panic!("paragraph")
                 };
                 assert!(paragraph.revisions.is_empty());
@@ -19820,7 +19899,12 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(
-            parsed.content.as_slice(),
+            parsed
+                .content
+                .iter()
+                .map(|c| c.as_ref())
+                .collect::<Vec<_>>()
+                .as_slice(),
             [super::BodyContent::ContentControl(_)]
         ));
     }
@@ -19869,7 +19953,13 @@ mod tests {
         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);
         let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
         assert!(matches!(
-            parsed.body.content.as_slice(),
+            parsed
+                .body
+                .content
+                .iter()
+                .map(|c| c.as_ref())
+                .collect::<Vec<_>>()
+                .as_slice(),
             [super::BodyContent::RawXml(_)]
         ));
         assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 0);
@@ -19895,7 +19985,13 @@ mod tests {
         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);
         let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
         assert!(matches!(
-            parsed.body.content.as_slice(),
+            parsed
+                .body
+                .content
+                .iter()
+                .map(|c| c.as_ref())
+                .collect::<Vec<_>>()
+                .as_slice(),
             [
                 super::BodyContent::RawXml(_),
                 super::BodyContent::RawXml(_),
@@ -21080,7 +21176,13 @@ mod tests {
                 let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
                 assert!(
                     matches!(
-                        parsed.body.content.as_slice(),
+                        parsed
+                            .body
+                            .content
+                            .iter()
+                            .map(|c| c.as_ref())
+                            .collect::<Vec<_>>()
+                            .as_slice(),
                         [super::BodyContent::RawXml(_)]
                     ),
                     "{element}/{attribute}, late={late}"
@@ -21345,7 +21447,13 @@ mod tests {
                 let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
                 assert!(
                     matches!(
-                        parsed.body.content.as_slice(),
+                        parsed
+                            .body
+                            .content
+                            .iter()
+                            .map(|c| c.as_ref())
+                            .collect::<Vec<_>>()
+                            .as_slice(),
                         [super::BodyContent::RawXml(_)]
                     ),
                     "{name}"
@@ -22102,7 +22210,13 @@ mod tests {
         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);
         let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
         assert!(matches!(
-            parsed.body.content.as_slice(),
+            parsed
+                .body
+                .content
+                .iter()
+                .map(|c| c.as_ref())
+                .collect::<Vec<_>>()
+                .as_slice(),
             [super::BodyContent::RawXml(_)]
         ));
         assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 0);
@@ -23424,12 +23538,14 @@ mod tests {
             .as_bytes(),
         )
         .unwrap();
-        model.body.content = vec![super::BodyContent::Table(Box::new(table))];
+        model.body.content = vec![std::sync::Arc::new(super::BodyContent::Table(Box::new(
+            table,
+        )))];
         let clone = model.clone();
         let saved = clone.to_xml().unwrap();
         let reopened = super::CT_Document::from_xml(&saved).unwrap();
         reopened.validate_resource_limits().unwrap();
-        let super::BodyContent::Table(reopened_table) = &reopened.body.content[0] else {
+        let super::BodyContent::Table(reopened_table) = reopened.body.content[0].as_ref() else {
             panic!("reopened table");
         };
         assert_eq!(count_tables(reopened_table), 32);
@@ -23437,7 +23553,9 @@ mod tests {
         println!("actual authored32 clone/save/source-parse/reopen qualified");
         drop(reopened);
         drop(clone);
-        let super::BodyContent::Table(inner) = model.body.content.remove(0) else {
+        let super::BodyContent::Table(inner) =
+            std::sync::Arc::unwrap_or_clone(model.body.content.remove(0))
+        else {
             panic!("table");
         };
         let mut table = crate::table::CT_Tbl::new();
@@ -23507,7 +23625,9 @@ mod tests {
                 if authoritative {
                     let mut body = super::CT_Body::new();
                     body.content
-                        .push(super::BodyContent::Paragraph(Box::new(paragraph)));
+                        .push(std::sync::Arc::new(super::BodyContent::Paragraph(
+                            Box::new(paragraph),
+                        )));
                     shape.text_body = Some(body);
                 } else {
                     shape.text.push(paragraph);
@@ -23557,7 +23677,9 @@ mod tests {
                 body.add_paragraph(paragraph);
             }
             let mut roots = vec![super::WordOwner::Body(&body)];
-            if let Some(super::BodyContent::Paragraph(paragraph)) = body.content.first() {
+            if let Some(super::BodyContent::Paragraph(paragraph)) =
+                body.content.first().map(std::sync::Arc::as_ref)
+            {
                 roots.push(super::WordOwner::Paragraph(paragraph));
                 roots.push(super::WordOwner::Body(&body));
             }
@@ -23592,7 +23714,9 @@ mod tests {
             body.add_paragraph(crate::text::CT_P::new());
         }
         body.content
-            .push(super::BodyContent::ContentControl(Box::new(control)));
+            .push(std::sync::Arc::new(super::BodyContent::ContentControl(
+                Box::new(control),
+            )));
         let actual = super::admit_word_model(super::WordOwner::Body(&body)).unwrap_err();
         let reference =
             super::admit_word_model_reference(super::WordOwner::Body(&body)).unwrap_err();
@@ -23634,8 +23758,10 @@ mod tests {
         {
             let body = super::CT_Body {
                 content: vec![
-                    super::BodyContent::ContentControl(Box::new(controls(weighted))),
-                    super::BodyContent::Table(Box::new(tables(table_depth))),
+                    std::sync::Arc::new(super::BodyContent::ContentControl(Box::new(controls(
+                        weighted,
+                    )))),
+                    std::sync::Arc::new(super::BodyContent::Table(Box::new(tables(table_depth)))),
                 ],
                 ..super::CT_Body::new()
             };
@@ -23652,8 +23778,8 @@ mod tests {
         }
         let body = super::CT_Body {
             content: vec![
-                super::BodyContent::ContentControl(Box::new(controls(200))),
-                super::BodyContent::ContentControl(Box::new(controls(200))),
+                std::sync::Arc::new(super::BodyContent::ContentControl(Box::new(controls(200)))),
+                std::sync::Arc::new(super::BodyContent::ContentControl(Box::new(controls(200)))),
             ],
             ..super::CT_Body::new()
         };
@@ -23680,10 +23806,9 @@ mod tests {
                     ..crate::text::CT_P::default()
                 }];
             } else {
-                shape.text_body.as_mut().unwrap().content =
-                    vec![super::BodyContent::ContentControl(Box::new(controls(
-                        depth,
-                    )))];
+                shape.text_body.as_mut().unwrap().content = vec![std::sync::Arc::new(
+                    super::BodyContent::ContentControl(Box::new(controls(depth))),
+                )];
             }
             anchor.shape = Some(shape);
             let reference = super::admit_word_model_reference(super::WordOwner::Anchor(&anchor));
@@ -23744,7 +23869,7 @@ mod tests {
         // invoke the recursive XML parser before the model guard under test.
         let mut accepted =
             super::CT_Document::from_xml(wrap(&fx211_control_xml(1)).as_bytes()).unwrap();
-        let super::BodyContent::ContentControl(template) = &accepted.body.content[0] else {
+        let super::BodyContent::ContentControl(template) = accepted.body.content[0].as_ref() else {
             panic!("expected template");
         };
         let template = template.as_ref().clone();
@@ -23754,16 +23879,22 @@ mod tests {
             outer.content = vec![crate::content_control::SdtContent::ContentControl(inner)];
             inner = outer;
         }
-        accepted.body.content = vec![super::BodyContent::ContentControl(Box::new(inner))];
+        accepted.body.content = vec![std::sync::Arc::new(super::BodyContent::ContentControl(
+            Box::new(inner),
+        ))];
         println!("authored256 constructed iteratively");
         accepted.validate_resource_limits().unwrap();
         println!("authored256 borrowed admission passed");
         let mut outer =
             super::CT_Document::from_xml(wrap(&fx211_control_xml(1)).as_bytes()).unwrap();
-        let super::BodyContent::ContentControl(control) = &mut outer.body.content[0] else {
+        let super::BodyContent::ContentControl(control) =
+            std::sync::Arc::make_mut(&mut outer.body.content[0])
+        else {
             panic!("expected control");
         };
-        let super::BodyContent::ContentControl(inner) = accepted.body.content.remove(0) else {
+        let super::BodyContent::ContentControl(inner) =
+            std::sync::Arc::unwrap_or_clone(accepted.body.content.remove(0))
+        else {
             panic!("expected inner control");
         };
         control.content = vec![crate::content_control::SdtContent::ContentControl(*inner)];
@@ -24040,7 +24171,7 @@ mod tests {
                 panic!("{name}: an unmodelled value must not fail the open, got {e}")
             });
 
-            let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
                 panic!("{name}: expected a paragraph");
             };
             let properties = paragraph
@@ -24063,7 +24194,7 @@ mod tests {
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body><w:p><w:pPr><w:jc w:val="thaiDistribute"/></w:pPr></w:p></w:body></w:document>"#;
         let document = CT_Document::from_xml(xml).expect("opens");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected a paragraph");
         };
         assert_eq!(paragraph.properties.as_ref().unwrap().jc, None);
@@ -24078,7 +24209,7 @@ mod tests {
 
         let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
         assert!(matches!(
-            document.body.content.as_slice(),
+            document.body.content.iter().map(|c| c.as_ref()).collect::<Vec<_>>().as_slice(),
             [BodyContent::Paragraph(_), BodyContent::RawXml(raw)]
                 if raw.windows(b"<w:titlePg/>".len())
                     .any(|window| window == b"<w:titlePg/>")
@@ -24257,7 +24388,7 @@ mod tests {
         );
 
         let reopened = CT_Document::from_xml(written.as_bytes()).expect("document reopens");
-        let BodyContent::Table(table) = &reopened.body.content[0] else {
+        let BodyContent::Table(table) = reopened.body.content[0].as_ref() else {
             panic!("direct table reopens as typed content");
         };
         assert_eq!(
@@ -24299,7 +24430,10 @@ mod tests {
 
         let reopened = CT_Document::from_xml(written.as_bytes()).expect("document reopens");
         assert!(
-            matches!(reopened.body.content[0], BodyContent::ContentControl(_)),
+            matches!(
+                reopened.body.content[0].as_ref(),
+                BodyContent::ContentControl(_)
+            ),
             "body control remains typed"
         );
         let rewritten = String::from_utf8(reopened.to_xml().expect("document rewrites"))
@@ -24358,13 +24492,19 @@ mod tests {
         );
         let parsed = CT_Document::from_xml(xml.as_bytes()).unwrap();
 
-        assert!(matches!(parsed.body.content[0], BodyContent::Paragraph(_)));
-        assert!(matches!(parsed.body.content[1], BodyContent::Table(_)));
-        let BodyContent::RawXml(raw) = &parsed.body.content[2] else {
+        assert!(matches!(
+            parsed.body.content[0].as_ref(),
+            BodyContent::Paragraph(_)
+        ));
+        assert!(matches!(
+            parsed.body.content[1].as_ref(),
+            BodyContent::Table(_)
+        ));
+        let BodyContent::RawXml(raw) = parsed.body.content[2].as_ref() else {
             panic!("foreign paragraph must remain raw");
         };
         assert_eq!(raw.as_slice(), br#"<ext:p ext:flag="keep"/>"#);
-        let BodyContent::RawXml(raw) = &parsed.body.content[3] else {
+        let BodyContent::RawXml(raw) = parsed.body.content[3].as_ref() else {
             panic!("foreign body must remain raw");
         };
         assert_eq!(raw.as_slice(), br#"<ext:body/>"#);
@@ -24776,11 +24916,11 @@ mod tests {
         body.insert_paragraph(0, p0);
 
         assert_eq!(body.content_count(), 2);
-        match &body.content[0] {
+        match body.content[0].as_ref() {
             BodyContent::Paragraph(p) => assert_eq!(p.text(), "Inserted"),
             _ => panic!("expected paragraph"),
         }
-        match &body.content[1] {
+        match body.content[1].as_ref() {
             BodyContent::Paragraph(p) => assert_eq!(p.text(), "First"),
             _ => panic!("expected paragraph"),
         }
@@ -24842,7 +24982,7 @@ mod tests {
         let removed = body.remove(0);
         assert!(removed.is_some());
         assert_eq!(body.content_count(), 1);
-        match &body.content[0] {
+        match body.content[0].as_ref() {
             BodyContent::Paragraph(p) => assert_eq!(p.text(), "Second"),
             _ => panic!("expected paragraph"),
         }
@@ -24957,7 +25097,7 @@ mod tests {
             cursor = child.end;
             let slice = &spanned[child.clone()];
             let empty_raw = matches!(
-                &document.body.content[index],
+                document.body.content[index].as_ref(),
                 BodyContent::RawXml(raw) if raw.is_empty()
             );
             assert!(!slice.is_empty() || empty_raw);
@@ -25058,7 +25198,10 @@ mod tests {
             r#"<w:document xmlns:w="{W_NS}"><w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="5000"/></w:tblGrid></w:tbl><w:p><w:r><w:t>after</w:t></w:r></w:p></w:body></w:document>"#
         );
         let table = CT_Document::from_xml(table.as_bytes()).unwrap();
-        assert!(matches!(table.body.content[0], BodyContent::Table(_)));
+        assert!(matches!(
+            table.body.content[0].as_ref(),
+            BodyContent::Table(_)
+        ));
         assert_body_spans_match_full_writer(&table);
 
         let control = format!(
@@ -25066,7 +25209,7 @@ mod tests {
         );
         let control = CT_Document::from_xml(control.as_bytes()).unwrap();
         assert!(matches!(
-            control.body.content[0],
+            control.body.content[0].as_ref(),
             BodyContent::ContentControl(_)
         ));
         assert_body_spans_match_full_writer(&control);
@@ -25089,13 +25232,19 @@ mod tests {
 
         let mut raw = CT_Document::new();
         raw.body.sect_pr = None;
-        raw.body.content.push(BodyContent::RawXml(Box::default()));
-        raw.body.content.push(BodyContent::RawXml(Box::new(
-            b"<ext:block>a &amp; b</ext:block>".to_vec(),
-        )));
         raw.body
             .content
-            .push(BodyContent::RawXml(Box::new(b"<ext:empty/>".to_vec())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::default())));
+        raw.body
+            .content
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                b"<ext:block>a &amp; b</ext:block>".to_vec(),
+            ))));
+        raw.body
+            .content
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                b"<ext:empty/>".to_vec(),
+            ))));
         let (bytes, content, children) = raw.to_xml_with_body_spans().unwrap();
         assert_eq!(bytes, raw.to_xml().unwrap());
         assert_eq!(children.len(), 3);
@@ -25193,7 +25342,9 @@ mod tests {
         deep.body.sect_pr = None;
         deep.body
             .content
-            .push(BodyContent::Table(Box::new(nested_tables(33))));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                nested_tables(33),
+            ))));
         assert_same_writer_error(&deep);
     }
 
@@ -25326,7 +25477,7 @@ mod tests {
         for bytes in [Vec::new(), b"<a/><b/>".to_vec(), b"<<not-xml".to_vec()] {
             let item = BodyContent::RawXml(Box::new(bytes.clone()));
             assert_eq!(raw.body_item_xml(&item).unwrap(), bytes);
-            raw.body.content.push(item);
+            raw.body.content.push(std::sync::Arc::new(item));
         }
         assert_eq!(assembled_body_frame(&raw).unwrap(), raw.to_xml().unwrap());
 
@@ -25338,7 +25489,7 @@ mod tests {
         assert!(host.body.content.is_empty());
         let mut holder = CT_Document::new();
         holder.body.sect_pr = None;
-        holder.body.content.push(item);
+        holder.body.content.push(std::sync::Arc::new(item));
         let (bytes, _, children) = holder.to_xml_with_body_spans().unwrap();
         assert_eq!(alone, bytes[children[0].clone()]);
 
@@ -25367,7 +25518,9 @@ mod tests {
         deep.body.sect_pr = None;
         deep.body
             .content
-            .push(BodyContent::Table(Box::new(nested_tables(33))));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                nested_tables(33),
+            ))));
         let full = deep.to_xml().expect_err("full writer rejects");
         let frame = deep.body_frame_xml().expect_err("frame writer rejects");
         let item = deep
@@ -26257,7 +26410,9 @@ mod tests {
         let control = CT_Sdt::from_xml(&mut reader, &start).unwrap();
         assert_eq!(control.original_resource_runs().count(), count);
         let body = super::CT_Body {
-            content: vec![super::BodyContent::ContentControl(Box::new(control))],
+            content: vec![std::sync::Arc::new(super::BodyContent::ContentControl(
+                Box::new(control),
+            ))],
             sect_pr: None,
         };
         let data = serde_json::Value::Null;
@@ -26307,10 +26462,12 @@ mod tests {
         };
         text.text = "current".to_owned();
         let body = super::CT_Body {
-            content: vec![super::BodyContent::ContentControl(Box::new(control))],
+            content: vec![std::sync::Arc::new(super::BodyContent::ContentControl(
+                Box::new(control),
+            ))],
             sect_pr: None,
         };
-        let super::BodyContent::ContentControl(control) = &body.content[0] else {
+        let super::BodyContent::ContentControl(control) = body.content[0].as_ref() else {
             unreachable!()
         };
         let SdtContent::Run(current) = &control.content[1] else {
@@ -26363,8 +26520,19 @@ mod tests {
         );
         assert_eq!(operation.template_copy_work.allowance, 0);
         assert_eq!(operation.template_copy_work.copied, 0);
-        let cloned = body.clone();
-        let super::BodyContent::ContentControl(cloned) = &cloned.content[0] else {
+        // A body clone now aliases its slots, so the membership allocation is
+        // the same one. An equal new payload is a different allocation.
+        let alias = body.clone();
+        assert!(std::sync::Arc::ptr_eq(&alias.content[0], &body.content[0]));
+        let cloned = super::CT_Body {
+            content: body
+                .content
+                .iter()
+                .map(|item| std::sync::Arc::new(super::BodyContent::clone(item)))
+                .collect(),
+            sect_pr: body.sect_pr.clone(),
+        };
+        let super::BodyContent::ContentControl(cloned) = cloned.content[0].as_ref() else {
             unreachable!()
         };
         let SdtContent::Run(cloned) = &cloned.content[1] else {
@@ -26390,14 +26558,16 @@ mod tests {
             crate::namespace::W_NS,
         );
         let mut document = super::CT_Document::from_xml(xml.as_bytes()).unwrap();
-        let super::BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+        let super::BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.rubies.push(crate::ruby::CT_Ruby {
             ruby_text: vec![CT_R::new("guide")],
             ..Default::default()
         });
-        let super::BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let super::BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             unreachable!()
         };
         let paragraph: &CT_P = paragraph;
@@ -26561,8 +26731,8 @@ mod tests {
         );
 
         let mut document = super::CT_Document::new();
-        document.body.content.push(item);
-        let super::BodyContent::Paragraph(current) = &document.body.content[0] else {
+        document.body.content.push(std::sync::Arc::new(item));
+        let super::BodyContent::Paragraph(current) = document.body.content[0].as_ref() else {
             unreachable!()
         };
         let RunContent::Text(current_text) = &current.runs[0].content[0] else {
@@ -28590,11 +28760,13 @@ mod tests {
             frame
                 .body
                 .content
-                .push(super::BodyContent::Paragraph(Box::new(paragraph)));
+                .push(std::sync::Arc::new(super::BodyContent::Paragraph(
+                    Box::new(paragraph),
+                )));
         }
         let mut events = Vec::new();
         for (item, frozen) in frame.body.content.iter().zip([&first, &second]) {
-            let super::BodyContent::Paragraph(paragraph) = item else {
+            let super::BodyContent::Paragraph(paragraph) = item.as_ref() else {
                 unreachable!()
             };
             let RunContent::Field(current) = &paragraph.runs[0].content[0] else {
@@ -28788,15 +28960,18 @@ mod tests {
         let frozen = Field::new("CUSTOM", "cache");
         let mut glossary = crate::glossary::CT_GlossaryDocument::new().unwrap();
         let mut part = crate::glossary::CT_DocPart::from_body_xml(b"<w:p/>").unwrap();
-        part.body.content = vec![super::BodyContent::Paragraph(Box::new(CT_P {
-            runs: vec![CT_R {
-                content: vec![RunContent::Field(frozen.clone())],
-                ..CT_R::new("")
-            }],
-            ..CT_P::new()
-        }))];
+        part.body.content = vec![std::sync::Arc::new(super::BodyContent::Paragraph(
+            Box::new(CT_P {
+                runs: vec![CT_R {
+                    content: vec![RunContent::Field(frozen.clone())],
+                    ..CT_R::new("")
+                }],
+                ..CT_P::new()
+            }),
+        ))];
         glossary.doc_parts.push(part);
-        let super::BodyContent::Paragraph(paragraph) = &glossary.doc_parts[0].body.content[0]
+        let super::BodyContent::Paragraph(paragraph) =
+            glossary.doc_parts[0].body.content[0].as_ref()
         else {
             unreachable!()
         };
@@ -28958,9 +29133,11 @@ mod tests {
         };
         let mut current = frozen.clone();
         current.doc_parts.truncate(1);
-        current.doc_parts[0].body.content =
-            vec![super::BodyContent::Paragraph(Box::new(frozen_body.clone()))];
-        let super::BodyContent::Paragraph(current_body) = &current.doc_parts[0].body.content[0]
+        current.doc_parts[0].body.content = vec![std::sync::Arc::new(
+            super::BodyContent::Paragraph(Box::new(frozen_body.clone())),
+        )];
+        let super::BodyContent::Paragraph(current_body) =
+            current.doc_parts[0].body.content[0].as_ref()
         else {
             unreachable!()
         };
@@ -29962,8 +30139,10 @@ mod tests {
             unreachable!()
         };
         let mut document = super::CT_Document::new();
-        document.body.content = vec![super::BodyContent::Paragraph(Box::new(frozen.clone()))];
-        let super::BodyContent::Paragraph(current) = &document.body.content[0] else {
+        document.body.content = vec![std::sync::Arc::new(super::BodyContent::Paragraph(
+            Box::new(frozen.clone()),
+        ))];
+        let super::BodyContent::Paragraph(current) = document.body.content[0].as_ref() else {
             unreachable!()
         };
         let RunContent::Field(current_field) = &current.runs[0].content[0] else {
@@ -30613,7 +30792,10 @@ mod tests {
                     .unwrap();
                 let parsed = operation.source_document(&source).unwrap();
                 assert!(
-                    !matches!(parsed.body.content[0], super::BodyContent::RawXml(_)),
+                    !matches!(
+                        parsed.body.content[0].as_ref(),
+                        super::BodyContent::RawXml(_)
+                    ),
                     "fixture {kind} must reach a typed owner"
                 );
                 assert_eq!(
@@ -30658,7 +30840,7 @@ mod tests {
             .unwrap();
         let parsed = operation.source_document(&source).unwrap();
         assert!(matches!(
-            parsed.body.content[0],
+            parsed.body.content[0].as_ref(),
             super::BodyContent::RawXml(_)
         ));
         assert_eq!(source.imported_owner_kind(&(at..at + 9)), None);
@@ -31791,7 +31973,7 @@ mod tests {
                 .to_xml()
                 .unwrap()
         );
-        let super::BodyContent::Paragraph(paragraph) = &parsed.body.content[0] else {
+        let super::BodyContent::Paragraph(paragraph) = parsed.body.content[0].as_ref() else {
             unreachable!()
         };
         let fields = paragraph.writer_field_roots();
@@ -31813,7 +31995,9 @@ mod tests {
         let mut operation = super::ScopedWordOperation::new(xml.as_bytes());
         let source = operation.source(0..xml.len(), &Default::default()).unwrap();
         let mut document = operation.source_document(&source).unwrap();
-        let super::BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+        let super::BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
             unreachable!()
         };
         operation
@@ -32665,7 +32849,9 @@ mod tests {
             let source = operation.source(0..xml.len(), &Default::default()).unwrap();
             let unread = operation.source(0..xml.len(), &Default::default()).unwrap();
             let mut document = operation.source_document(&source).unwrap();
-            let super::BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+            let super::BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut document.body.content[0])
+            else {
                 unreachable!()
             };
             let field = paragraph
@@ -33482,10 +33668,12 @@ mod tests {
         model
             .body
             .content
-            .push(super::BodyContent::Paragraph(Box::new(crate::text::CT_P {
-                runs: vec![crate::text::CT_R::new("A&\r\nB")],
-                ..crate::text::CT_P::new()
-            })));
+            .push(std::sync::Arc::new(super::BodyContent::Paragraph(
+                Box::new(crate::text::CT_P {
+                    runs: vec![crate::text::CT_R::new("A&\r\nB")],
+                    ..crate::text::CT_P::new()
+                }),
+            )));
         let expected = model.to_xml().unwrap();
         assert!(super::end_document_writer_observation().is_none());
         for copies in [1, 2, 1] {
@@ -33551,8 +33739,10 @@ mod tests {
         document
             .body
             .content
-            .push(super::BodyContent::Paragraph(Box::new(current)));
-        let super::BodyContent::Paragraph(current) = &document.body.content[0] else {
+            .push(std::sync::Arc::new(super::BodyContent::Paragraph(
+                Box::new(current),
+            )));
+        let super::BodyContent::Paragraph(current) = document.body.content[0].as_ref() else {
             unreachable!()
         };
         let crate::text::RunContent::Text(current_text) = &current.runs[0].content[0] else {
@@ -33584,7 +33774,9 @@ mod tests {
             table = outer;
         }
         let mut refused = super::CT_Document::new();
-        refused.body.content = vec![super::BodyContent::Table(Box::new(table))];
+        refused.body.content = vec![std::sync::Arc::new(super::BodyContent::Table(Box::new(
+            table,
+        )))];
         let expected_error = refused.to_xml().unwrap_err().to_string();
         assert!(super::begin_document_writer_observation());
         let error = refused.to_xml().unwrap_err();

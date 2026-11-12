@@ -2414,6 +2414,18 @@ impl CT_Sdt {
         }
     }
 
+    /// Whether [`Self::remap_authored_bookmark_ids`] would change a marker.
+    pub(crate) fn authored_bookmark_remap_changes(
+        &self,
+        remap: &std::collections::HashMap<i32, i32>,
+    ) -> bool {
+        self.content.iter().any(|content| match content {
+            SdtContent::RawXml(raw) => crate::text::bookmark_marker_remap_changes(raw, remap),
+            SdtContent::ContentControl(control) => control.authored_bookmark_remap_changes(remap),
+            _ => false,
+        })
+    }
+
     /// Remove one content child, keeping the revisions and the source bytes
     /// of the later runs at their content index.
     pub(crate) fn remove_content(&mut self, index: usize) {
@@ -4858,7 +4870,7 @@ mod tests {
         let document = parse_document(
             r#"<x:sdt xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><x:sdtPr><x:alias x:val="Customer"/><x:dataBinding x:storeItemID="{A}" x:xpath="/root/name" x:prefixMappings="xmlns:n='urn:x'"/><x:id x:val="42"/><x:tag x:val="customer"/><x:text/><x:temporary x:val="1"/></x:sdtPr><x:sdtContent><x:p/></x:sdtContent></x:sdt>"#,
         );
-        let BodyContent::ContentControl(sdt) = &document.body.content[0] else {
+        let BodyContent::ContentControl(sdt) = document.body.content[0].as_ref() else {
             panic!("content control remains opaque");
         };
         assert_eq!(document.body.paragraphs().count(), 1);
@@ -5036,7 +5048,10 @@ mod tests {
         let malformed = parse_document(
             r#"<w:sdt><w:sdtPr><w:id w:val="not-an-integer"/></w:sdtPr><w:sdtContent><w:p/></w:sdtContent></w:sdt>"#,
         );
-        assert!(matches!(malformed.body.content[0], BodyContent::RawXml(_)));
+        assert!(matches!(
+            malformed.body.content[0].as_ref(),
+            BodyContent::RawXml(_)
+        ));
     }
 
     #[test]

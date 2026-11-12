@@ -173,7 +173,7 @@ pub fn text(file: &Path, json_output: bool) -> Result<()> {
         let mut paragraphs = Vec::new();
         let mut joining = Vec::new();
         for (body_index, content) in document.body.content.iter().enumerate() {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => {
                     joining.push(paragraph.as_ref());
                     if !document.body.accepted_paragraph_joins_next(body_index) {
@@ -1164,7 +1164,7 @@ fn diff_streams(file: &Path, doc: &Document) -> Result<(Vec<DiffStream>, Vec<Str
     let mut cells = Vec::new();
     let mut table_number = 0;
     for (body_index, content) in document.body.content.iter().enumerate() {
-        if let BodyContent::Table(table) = content {
+        if let BodyContent::Table(table) = content.as_ref() {
             table_number += 1;
             let mut paragraphs = Vec::new();
             collect_table_paragraphs(body_index, &[], table, &mut paragraphs);

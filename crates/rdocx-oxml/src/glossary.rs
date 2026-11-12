@@ -415,7 +415,7 @@ impl CT_DocPart {
                 .body
                 .content
                 .iter()
-                .any(|item| matches!(item, crate::document::BodyContent::RawXml(_)))
+                .any(|item| matches!(item.as_ref(), crate::document::BodyContent::RawXml(_)))
     }
 
     fn is_unchanged(&self) -> bool {

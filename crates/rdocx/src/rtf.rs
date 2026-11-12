@@ -1280,7 +1280,7 @@ impl<'a> RtfWriter<'a> {
         if let Some(abstract_num) = self
             .document
             .numbering
-            .as_ref()
+            .as_deref()
             .and_then(|numbering| numbering.get_abstract_num_for(num_id))
         {
             for level_index in 0..9_u32 {
@@ -1645,13 +1645,11 @@ mod writer_tests {
         let mut document = Document::new();
         document.document.body.content.clear();
         for index in 0..(MAX_DIAGNOSTICS + 1) {
-            document
-                .document
-                .body
-                .content
-                .push(rdocx_oxml::document::BodyContent::RawXml(Box::new(
+            document.document.body.content.push(std::sync::Arc::new(
+                rdocx_oxml::document::BodyContent::RawXml(Box::new(
                     format!("<p:item id=\"{index}\"/>").into_bytes(),
-                )));
+                )),
+            ));
         }
 
         let written = document.to_rtf_bytes().unwrap();

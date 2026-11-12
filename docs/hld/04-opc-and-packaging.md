@@ -2387,6 +2387,13 @@ including a reuse hit, and retain floating-point PartialEq including NaN.
 Ordinary comments and all Field-producing readers remain real reads. Scoped,
 template and other nonparticipating routes supply no receipt.
 
+Shared retained related owners do not change this boundary. A shared part or
+identifier registry allocation is never proof of source, writer or private
+identity. Successful parser and Source outputs are wrapped once at their old
+installation point, and fresh parsed models still compare by payload. A
+binding piece that holds a body slot allocation reads no source through it and
+gains no source, writer or relationship authority from it.
+
 
 The scoped prepared-Field installer preserves a successful Revision owner's
 private same-operation reader companion through actual Field-slot cloning and

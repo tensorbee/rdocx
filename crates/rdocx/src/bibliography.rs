@@ -1808,11 +1808,9 @@ pub(crate) fn stage_custom_xml_store(
     if schema_uris.iter().any(|uri| uri.is_empty()) {
         return Err(Error::Other("custom XML schema URI is empty".to_owned()));
     }
-    candidate
-        .identifiers
+    std::sync::Arc::make_mut(&mut candidate.identifiers)
         .observe_package_graph(&candidate.package)?;
-    let part = candidate
-        .identifiers
+    let part = std::sync::Arc::make_mut(&mut candidate.identifiers)
         .reserve_preferred_part_name("/customXml/item1.xml")?;
     candidate
         .package
@@ -1820,8 +1818,7 @@ pub(crate) fn stage_custom_xml_store(
         .add_override(&part, "application/xml");
     let owner = candidate.doc_part_name.clone();
     candidate.add_relative_internal_relationship_checked(&owner, CUSTOM_XML_REL, &part)?;
-    let properties = candidate
-        .identifiers
+    let properties = std::sync::Arc::make_mut(&mut candidate.identifiers)
         .reserve_preferred_part_name("/customXml/itemProps1.xml")?;
     let mut occupied = HashSet::new();
     for (name, relationships) in &candidate.package.part_rels {

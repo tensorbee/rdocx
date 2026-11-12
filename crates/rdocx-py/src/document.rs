@@ -231,14 +231,6 @@ pub(crate) fn word_transaction_work() -> ([usize; 6], [usize; 8]) {
 pub(crate) fn word_transaction_outputs() -> std::collections::BTreeMap<String, [usize; 2]> {
     let mut outputs = rdocx::Document::take_transaction_outputs();
     let [all, successors] = oxml_py_support::take_scope_generation_work();
-    let model_clones = WORD_PIECE_MODEL_CLONES.swap(0, std::sync::atomic::Ordering::Relaxed);
-    outputs.insert(
-        "allphase.word_piece_model_clones".into(),
-        [
-            model_clones,
-            model_clones * std::mem::size_of::<rdocx_oxml::BodyContent>(),
-        ],
-    );
     outputs.insert("allphase.scope_generation_allocations".into(), all);
     outputs.insert(
         "allphase.scope_owner_successor_allocations".into(),
@@ -4777,6 +4769,21 @@ impl WordOwnerIndexes {
                 owners[*index].location.same_route(location)
             })
     }
+
+    /// The lowest owner index with this route, as a linear search finds it.
+    ///
+    /// Local updates can reorder a bucket, so every member is compared.
+    fn earliest(&self, owners: &[WordOwner], location: &WordOwnerLocation) -> Option<usize> {
+        self.by_route
+            .get(&location.route_hash())?
+            .iter()
+            .copied()
+            .filter(|index| {
+                note_visited_owner_record();
+                owners[*index].location.same_route(location)
+            })
+            .min()
+    }
 }
 
 pub(crate) struct PreparedPlainParagraphXml {
@@ -5594,10 +5601,6 @@ fn placed_story(story: &rdocx::StoryId, (cells, boxes): (usize, usize)) -> rdocx
     placed
 }
 
-#[cfg(debug_assertions)]
-static WORD_PIECE_MODEL_CLONES: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-
 struct WordBlockPiece {
     block: std::sync::Arc<rdocx_oxml::BodyContent>,
     owners: Option<WordBlockOwners>,
@@ -5618,15 +5621,118 @@ pub(crate) struct WordPieces {
     parts: Vec<std::sync::Arc<WordPartPiece>>,
 }
 
-fn aligned_block(piece: &WordBlockPiece, block: &rdocx_oxml::BodyContent) -> bool {
+/// Same-owner alignments decided without payload equality, then the model
+/// nodes the pure value guard visited. Debug builds only.
+#[cfg(debug_assertions)]
+static WORD_PIECE_POINTER_WORK: [std::sync::atomic::AtomicUsize; 2] =
+    [const { std::sync::atomic::AtomicUsize::new(0) }; 2];
+
+fn note_word_piece_pointer_work(index: usize) {
+    #[cfg(debug_assertions)]
+    if !WORD_GUARDING.with(std::cell::Cell::get) {
+        WORD_PIECE_POINTER_WORK[index].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = index;
+}
+
+/// Whether a block holds only primitive values, so the same allocation is
+/// equal to itself and its equality reads nothing private.
+///
+/// Raw bytes, or a paragraph with no properties, markers, controls or other
+/// typed children whose runs hold only text, tabs, breaks, symbols and
+/// special characters. Every field is destructured, so a new model field or
+/// run variant must be reviewed here before it can qualify.
+fn pure_primitive_block(block: &rdocx_oxml::BodyContent) -> bool {
+    use rdocx_oxml::text::{CT_P, CT_R, CT_Text, RunContent};
+    note_word_piece_pointer_work(1);
+    let paragraph = match block {
+        rdocx_oxml::BodyContent::RawXml(_) => return true,
+        rdocx_oxml::BodyContent::Paragraph(paragraph) => paragraph.as_ref(),
+        rdocx_oxml::BodyContent::Table(_) | rdocx_oxml::BodyContent::ContentControl(_) => {
+            return false;
+        }
+    };
+    let CT_P {
+        properties,
+        runs,
+        hyperlinks,
+        comment_ranges,
+        bookmark_markers,
+        extra_xml,
+        content_controls,
+        revisions,
+        equations,
+        rubies,
+    } = paragraph;
+    properties.is_none()
+        && hyperlinks.is_empty()
+        && comment_ranges.is_empty()
+        && bookmark_markers.is_empty()
+        && extra_xml.is_empty()
+        && content_controls.is_empty()
+        && revisions.is_empty()
+        && equations.is_empty()
+        && rubies.is_empty()
+        && runs.iter().all(|run| {
+            note_word_piece_pointer_work(1);
+            let CT_R {
+                properties,
+                content,
+                extra_xml,
+                extra_xml_positions,
+                alt_drawings,
+            } = run;
+            properties.is_none()
+                && extra_xml.is_empty()
+                && extra_xml_positions.is_empty()
+                && alt_drawings.is_empty()
+                && content.iter().all(|content| {
+                    note_word_piece_pointer_work(1);
+                    match content {
+                        RunContent::Text(CT_Text {
+                            text: _,
+                            preserve_space: _,
+                        })
+                        | RunContent::Tab
+                        | RunContent::Break(_)
+                        | RunContent::Symbol {
+                            font: _,
+                            char_code: _,
+                        }
+                        | RunContent::SpecialCharacter(_) => true,
+                        RunContent::DeletedText(_)
+                        | RunContent::Drawing(_)
+                        | RunContent::Field(_)
+                        | RunContent::FootnoteRef { .. }
+                        | RunContent::EndnoteRef { .. }
+                        | RunContent::CommentReference { .. } => false,
+                    }
+                })
+        })
+}
+
+/// Whether a cached piece still holds the value of a current body slot.
+///
+/// The cached allocation itself, when it is pure primitive data, is equal
+/// without comparing its payload. Every other case, including an equal value
+/// in a different allocation, runs the payload equality.
+fn aligned_block(piece: &WordBlockPiece, block: &std::sync::Arc<rdocx_oxml::BodyContent>) -> bool {
     #[cfg(debug_assertions)]
     if !WORD_GUARDING.with(std::cell::Cell::get) {
         WORD_PIECE_ALIGNMENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
-    piece.block.as_ref() == block
+    if std::sync::Arc::ptr_eq(&piece.block, block) && pure_primitive_block(block) {
+        note_word_piece_pointer_work(0);
+        return true;
+    }
+    piece.block.as_ref() == block.as_ref()
 }
 
-fn qualified_block(piece: &WordBlockPiece, block: &rdocx_oxml::BodyContent) -> bool {
+fn qualified_block(
+    piece: &WordBlockPiece,
+    block: &std::sync::Arc<rdocx_oxml::BodyContent>,
+) -> bool {
     aligned_block(piece, block)
         && piece
             .owners
@@ -5699,11 +5805,7 @@ impl WordPieces {
                 note_word_piece_read();
                 let owners = word_block_owners(document, block).ok().flatten();
                 pieces.blocks.push(std::sync::Arc::new(WordBlockPiece {
-                    block: std::sync::Arc::new({
-                        #[cfg(debug_assertions)]
-                        WORD_PIECE_MODEL_CLONES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        block.clone()
-                    }),
+                    block: std::sync::Arc::clone(block),
                     owners,
                 }));
             }
@@ -5713,7 +5815,7 @@ impl WordPieces {
             let owners = opened_paragraphs
                 .as_ref()
                 .and_then(|facts| facts.get(prefix + offset))
-                .map(|(_, text, runs)| {
+                .map(|(text, runs)| {
                     let story = rdocx::StoryId::new(
                         rdocx::StoryKind::Body,
                         pieces
@@ -5726,19 +5828,10 @@ impl WordPieces {
                     plain_paragraph_owners(&story, text, runs)
                 })
                 .or_else(|| word_block_owners(document, block).ok().flatten());
+            // A new piece holds the current slot itself. Opened facts supply
+            // owner facts only.
             pieces.blocks.push(std::sync::Arc::new(WordBlockPiece {
-                block: opened_paragraphs
-                    .as_ref()
-                    .and_then(|facts| facts.get(prefix + offset))
-                    .and_then(|(model, _, _)| model.clone())
-                    .unwrap_or_else(|| {
-                        std::sync::Arc::new({
-                            #[cfg(debug_assertions)]
-                            WORD_PIECE_MODEL_CLONES
-                                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                            block.clone()
-                        })
-                    }),
+                block: std::sync::Arc::clone(block),
                 owners,
             }));
         }
@@ -5752,11 +5845,7 @@ impl WordPieces {
                 note_word_piece_read();
                 let owners = word_block_owners(document, block).ok().flatten();
                 pieces.blocks.push(std::sync::Arc::new(WordBlockPiece {
-                    block: std::sync::Arc::new({
-                        #[cfg(debug_assertions)]
-                        WORD_PIECE_MODEL_CLONES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        block.clone()
-                    }),
+                    block: std::sync::Arc::clone(block),
                     owners,
                 }));
             }
@@ -5823,11 +5912,7 @@ impl WordPieces {
         }
         let piece = inserted.map(|owners| {
             std::sync::Arc::new(WordBlockPiece {
-                block: std::sync::Arc::new({
-                    #[cfg(debug_assertions)]
-                    WORD_PIECE_MODEL_CLONES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    blocks[slot].clone()
-                }),
+                block: std::sync::Arc::clone(&blocks[slot]),
                 owners: Some(owners),
             })
         });
@@ -11387,9 +11472,25 @@ impl PyDocument {
             _ => None,
         };
         let selected_index = selected.as_ref().and_then(|selected| {
-            self.owners
-                .iter()
-                .position(|owner| owner.location.same_route(selected))
+            let linear = || {
+                self.owners.iter().position(|owner| {
+                    note_visited_owner_record();
+                    owner.location.same_route(selected)
+                })
+            };
+            // A route missing from its bucket is not proof of absence, so the
+            // linear search stays the fallback.
+            let index = self
+                .indexes
+                .earliest(&self.owners, selected)
+                .or_else(linear);
+            #[cfg(debug_assertions)]
+            assert_eq!(
+                index,
+                guarded(linear),
+                "indexed selection is the first match"
+            );
+            index
         });
         if !matches!(
             publication,
@@ -12194,19 +12295,10 @@ impl PyDocument {
             let snapshot = revision
                 .as_ref()
                 .map(|revision| revision.born(born).expect("prepared snapshot"));
-            let replacement = std::sync::Arc::new(WordBlockPiece {
-                block: std::sync::Arc::new(
-                    pending_block
-                        .take()
-                        .expect("successful table publication owns its block"),
-                ),
-                owners: Some(after),
-            });
-            let owners = word_owners_with_states(addresses, &states);
-            let rdocx_oxml::BodyContent::Table(table) = replacement.block.as_ref() else {
-                unreachable!()
+            let Some(rdocx_oxml::BodyContent::Table(native_table)) = pending_block.take() else {
+                unreachable!("successful table publication owns its block")
             };
-            let native_table = (**table).clone();
+            let owners = word_owners_with_states(addresses, &states);
             if let Some(revision) = revision {
                 #[cfg(test)]
                 let revision = if FX283_REFUSE_LOCAL_COMMIT.get() {
@@ -12221,7 +12313,8 @@ impl PyDocument {
                     .map_err(revision_to_pyerr)?;
             }
             // No recoverably fallible operation follows the revision commit.
-            self.inner.commit_direct_body_table(body_slot, native_table);
+            self.inner
+                .commit_direct_body_table(body_slot, *native_table);
             for index in &previous {
                 self.indexes
                     .by_generation
@@ -12264,7 +12357,12 @@ impl PyDocument {
             if let Some(snapshot) = snapshot {
                 self.snapshot_scope = Some(snapshot);
             }
-            self.pieces.as_mut().expect("active pieces").blocks[body_slot] = replacement;
+            // The replacement piece holds the installed slot itself.
+            self.pieces.as_mut().expect("active pieces").blocks[body_slot] =
+                std::sync::Arc::new(WordBlockPiece {
+                    block: std::sync::Arc::clone(&self.inner.body_children()[body_slot]),
+                    owners: Some(after),
+                });
             Ok(true)
         })()?;
         if committed {
@@ -19353,7 +19451,8 @@ fn fx237_test_owners(locations: Vec<WordOwnerAddress>) -> Vec<WordOwner> {
 fn fx237_control_table() -> rdocx_oxml::content_control::CT_Sdt {
     let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>same</w:t></w:r></w:p><w:tbl><w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl></w:sdtContent></w:sdt></w:body></w:document>"#;
     let mut parsed = rdocx_oxml::document::CT_Document::from_xml(xml).unwrap();
-    let rdocx_oxml::document::BodyContent::ContentControl(control) = parsed.body.content.remove(0)
+    let rdocx_oxml::document::BodyContent::ContentControl(control) =
+        std::sync::Arc::unwrap_or_clone(parsed.body.content.remove(0))
     else {
         unreachable!()
     };
@@ -21272,6 +21371,587 @@ fn fx283_cell_properties_do_not_compare_unrelated_body_pieces() {
     .unwrap();
 }
 
+/// F-X298: Native append installs the other document's slot Arcs, so one
+/// part appended twice reaches one payload from two body slots. A cached
+/// Python handle on the second occurrence must edit that occurrence, exactly
+/// as on a reference holding two independently opened equal parts.
+#[cfg(test)]
+#[test]
+fn fx298_cached_handles_edit_their_own_aliased_occurrence() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let part = "<w:p><w:r><w:t>shared</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>controlled</w:t></w:r></w:p></w:sdtContent></w:sdt><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+        let lead = "<w:p><w:r><w:t>lead</w:t></w:r></w:p>";
+        let shared = fx283_native_xml(py, part);
+        let mut aliased = fx283_native_xml(py, lead);
+        aliased.append(&shared);
+        aliased.append(&shared);
+        let mut reference = fx283_native_xml(py, lead);
+        reference.append(&fx283_native_xml(py, part));
+        reference.append(&fx283_native_xml(py, part));
+        let slots = aliased.body_children();
+        let width = shared.body_children().len();
+        assert!((1..=width).all(|slot| std::sync::Arc::ptr_eq(&slots[slot], &slots[slot + width])));
+        let mut outputs = Vec::new();
+        for native in [aliased, reference] {
+            let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+            let paragraphs = document.bind(py).getattr("paragraphs")?;
+            let texts = paragraphs
+                .try_iter()?
+                .map(|paragraph| paragraph?.getattr("text")?.extract::<String>())
+                .collect::<PyResult<Vec<_>>>()?;
+            let second = |text: &str| {
+                texts
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, value)| *value == text)
+                    .nth(1)
+                    .map(|(index, _)| index)
+            };
+            // Capture every handle before any edit, so each edit is made
+            // through a cached projection.
+            let shared_handle = paragraphs.get_item(second("shared").unwrap())?;
+            let controlled_handle = second("controlled")
+                .map(|index| paragraphs.get_item(index))
+                .transpose()?;
+            let cell = document
+                .bind(py)
+                .getattr("tables")?
+                .get_item(1)?
+                .call_method1("cell", (0, 0))?;
+            eprintln!("FX298_BINDING_ALIAS_SEMANTIC_READY");
+            shared_handle.setattr("text", "second shared")?;
+            if let Some(handle) = controlled_handle {
+                handle.setattr("text", "second controlled")?;
+            }
+            cell.setattr("text", "second cell")?;
+            let borrowed = document.borrow(py);
+            let native = &borrowed.inner;
+            let paragraphs = native
+                .paragraphs()
+                .iter()
+                .map(|paragraph| paragraph.text())
+                .collect::<Vec<_>>();
+            let cells = (0..native.table_count())
+                .map(|table| native.table(table).unwrap().cell(0, 0).unwrap().text())
+                .collect::<Vec<_>>();
+            outputs.push((paragraphs, cells, format!("{:?}", native.body_children())));
+        }
+        assert_eq!(outputs[0].0[1], "shared", "the first occurrence keeps its text");
+        assert_eq!(outputs[0].1, ["cell", "second cell"]);
+        assert_eq!(outputs[0], outputs[1]);
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Alignment comparisons, same-owner pointer hits, pure guard nodes and
+/// owner rereads since the last read. Reading resets all. A piece copy of a
+/// block model shows as a piece that does not hold its current slot.
+#[cfg(all(test, debug_assertions))]
+fn fx298_piece_work() -> [usize; 4] {
+    [
+        word_piece_alignments(),
+        WORD_PIECE_POINTER_WORK[0].swap(0, std::sync::atomic::Ordering::Relaxed),
+        WORD_PIECE_POINTER_WORK[1].swap(0, std::sync::atomic::Ordering::Relaxed),
+        word_piece_work(),
+    ]
+}
+
+/// The cold piece inventory equals the full owner producer exactly.
+#[cfg(all(test, debug_assertions))]
+fn fx298_assert_full_inventory(
+    document: &rdocx::Document,
+    inventory: Option<(Vec<WordOwnerAddress>, WordIndexProjections)>,
+) {
+    let (piece, projection) = inventory.expect("piece inventory premise");
+    assert_eq!(piece, word_owner_locations(document, None).unwrap());
+    let full = WordIndexProjections::of(document);
+    assert_eq!(projection.body_paragraphs, full.body_paragraphs);
+    assert_eq!(projection.cell_paragraphs, full.cell_paragraphs);
+    assert_eq!(projection.table_slots, full.table_slots);
+}
+
+/// Every stored piece holds the value of its current slot. Returns how many
+/// hold the current slot allocation itself.
+#[cfg(all(test, debug_assertions))]
+fn fx298_pieces_on_current_slots(document: &PyDocument) -> usize {
+    let Some(pieces) = document.pieces.as_ref() else {
+        return 0;
+    };
+    let slots = document.inner.body_children();
+    if pieces.blocks.is_empty() {
+        return 0;
+    }
+    assert_eq!(pieces.blocks.len(), slots.len());
+    pieces
+        .blocks
+        .iter()
+        .zip(slots)
+        .filter(|(piece, slot)| {
+            assert_eq!(piece.block.as_ref(), slot.as_ref(), "piece value");
+            std::sync::Arc::ptr_eq(&piece.block, slot)
+        })
+        .count()
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx298_new_pieces_share_current_slots() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        // Plain opened paragraphs, where opened facts may offer a model.
+        let plain = fx283_native_xml(py, "<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p>");
+        assert!(plain.opened_plain_body_paragraph_facts().unwrap().is_some());
+        // Mixed blocks, where every block owner is read.
+        let mixed = fx283_native_xml(py, "<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:pPr><w:jc w:val='center'/></w:pPr><w:r><w:t>two</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>controlled</w:t></w:r></w:p></w:sdtContent></w:sdt><w:tbl><w:tblGrid><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:proofErr w:type='gramStart'/>");
+        assert!(matches!(mixed.body_children()[4].as_ref(), rdocx_oxml::BodyContent::RawXml(_)));
+        let mut shared = Vec::new();
+        for native in [&plain, &mixed] {
+            fx298_piece_work();
+            let (pieces, inventory) = WordPieces::default().assemble(native);
+            let work = fx298_piece_work();
+            fx298_assert_full_inventory(native, inventory);
+            let slots = native.body_children();
+            assert_eq!(pieces.blocks.len(), slots.len());
+            for (piece, slot) in pieces.blocks.iter().zip(slots) {
+                assert_eq!(piece.block.as_ref(), slot.as_ref());
+            }
+            eprintln!("FX298_NEW_PIECE_SEMANTIC_READY slots={} work={work:?}", slots.len());
+            shared.push(
+                pieces
+                    .blocks
+                    .iter()
+                    .zip(slots)
+                    .filter(|(piece, slot)| std::sync::Arc::ptr_eq(&piece.block, slot))
+                    .count(),
+            );
+        }
+        assert_eq!(shared, [2, 5], "every new piece holds its current slot");
+        // The real local cell publisher installs a new table slot. Its
+        // replacement piece holds that installed slot.
+        let document = Py::new(py, PyDocument::from_document(mixed, py)?)?;
+        let cell = document.bind(py).getattr("tables")?.get_item(0)?.call_method1("cell", (0, 0))?;
+        cell.setattr("shading", "123456")?;
+        word_whole_body_work();
+        cell.setattr("text", "local")?;
+        assert_eq!(word_whole_body_work().0, 0, "local cell publisher premise");
+        let borrowed = document.borrow(py);
+        assert_eq!(cell.getattr("text")?.extract::<String>()?, "local");
+        fx297_assert_stored_body_keys(&borrowed, true);
+        let saved = rdocx::Document::from_bytes(&borrowed.inner.clone_for_staging().to_bytes().unwrap()).unwrap();
+        assert_eq!(saved.table(0).unwrap().cell(0, 0).unwrap().text(), "local");
+        let piece = &borrowed.pieces.as_ref().unwrap().blocks[3];
+        assert!(std::sync::Arc::ptr_eq(&piece.block, &borrowed.inner.body_children()[3]));
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx298_same_owner_pure_alignment_skips_payload_equality() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        // One run with one text, two runs with four children, raw bytes.
+        let native = fx283_native_xml(py, "<w:p><w:r><w:t>alpha</w:t></w:r></w:p><w:p><w:r><w:t>beta</w:t><w:tab/><w:t>gamma</w:t></w:r><w:r><w:br/></w:r></w:p><w:proofErr w:type='gramStart'/>");
+        let (first, _) = WordPieces::default().assemble(&native);
+        fx298_piece_work();
+        let (second, inventory) = first.assemble(&native);
+        let work = fx298_piece_work();
+        fx298_assert_full_inventory(&native, inventory);
+        for ((old, new), slot) in first.blocks.iter().zip(&second.blocks).zip(native.body_children()) {
+            assert_eq!(old.block.as_ref(), slot.as_ref(), "old value reference");
+            assert!(std::sync::Arc::ptr_eq(old, new), "qualified whole piece carry");
+        }
+        eprintln!("FX298_POINTER_HIT_SEMANTIC_READY work={work:?}");
+        // Prefix and qualification each align three blocks, all by pointer.
+        // The guard visits 3, 7 and 1 nodes per alignment.
+        assert_eq!(work, [6, 6, 22, 0]);
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx298_equal_new_slot_misses_pointer_and_keeps_old_piece() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let mut native = fx283_native_xml(py, "<w:p><w:r><w:t>same</w:t></w:r></w:p><w:p><w:r><w:t>other</w:t></w:r></w:p><w:p><w:r><w:t>same</w:t></w:r></w:p>");
+        let (first, _) = WordPieces::default().assemble(&native);
+        // A mutable access copies the shared slot into an equal new value.
+        native.paragraph_mut(0).unwrap();
+        let old = std::sync::Arc::clone(&first.blocks[0].block);
+        let current = std::sync::Arc::clone(&native.body_children()[0]);
+        assert_eq!(old.as_ref(), current.as_ref());
+        assert!(!std::sync::Arc::ptr_eq(&old, &current));
+        let mut previous = first;
+        for repeat in 0..2 {
+            fx298_piece_work();
+            let (next, inventory) = previous.assemble(&native);
+            let work = fx298_piece_work();
+            fx298_assert_full_inventory(&native, inventory);
+            for (piece, slot) in next.blocks.iter().zip(native.body_children()) {
+                assert_eq!(piece.block.as_ref(), slot.as_ref());
+            }
+            eprintln!("FX298_EQUAL_NEW_SEMANTIC_READY repeat={repeat} work={work:?}");
+            // The old whole piece and its old allocation are kept.
+            assert!(std::sync::Arc::ptr_eq(&next.blocks[0], &previous.blocks[0]));
+            assert!(std::sync::Arc::ptr_eq(&next.blocks[0].block, &old));
+            assert!(!std::sync::Arc::ptr_eq(&next.blocks[0].block, &current));
+            // Slot 0 runs payload equality twice, the other two hit.
+            assert_eq!(work, [6, 4, 12, 0], "repeat {repeat}");
+            previous = next;
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx298_unsupported_same_owner_values_run_full_equality() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let blocks = [
+            "<w:p><w:pPr><w:jc w:val='center'/></w:pPr><w:r><w:t>formatted</w:t></w:r></w:p>",
+            "<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>bold</w:t></w:r></w:p>",
+            "<w:p><w:fldSimple w:instr=' PAGE '><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>",
+            "<w:p><w:r><w:t>opaque</w:t></w:r><w:proofErr w:type='spellStart'/></w:p>",
+            "<w:p><w:hyperlink w:anchor='target'><w:r><w:t>link</w:t></w:r></w:hyperlink></w:p>",
+            "<w:sdt><w:sdtContent><w:p><w:r><w:t>controlled</w:t></w:r></w:p></w:sdtContent></w:sdt>",
+            "<w:tbl><w:tblGrid><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>",
+        ];
+        let native = fx283_native_xml(py, &blocks.concat());
+        let field = native
+            .body_children()
+            .iter()
+            .position(|slot| matches!(slot.as_ref(), rdocx_oxml::BodyContent::Paragraph(p) if p.runs.iter().flat_map(|run| &run.content).any(|content| matches!(content, rdocx_oxml::text::RunContent::Field(_)))))
+            .expect("typed field premise");
+        let (first, _) = WordPieces::default().assemble(&native);
+        assert_eq!(first.blocks.len(), blocks.len());
+        assert!(first.blocks[field].owners.as_ref().is_some_and(|owners| owners.holds_field));
+        for (piece, slot) in first.blocks.iter().zip(native.body_children()) {
+            assert!(std::sync::Arc::ptr_eq(&piece.block, slot), "same-owner premise");
+            assert!(!pure_primitive_block(slot));
+        }
+        fx298_piece_work();
+        let (second, inventory) = first.assemble(&native);
+        let work = fx298_piece_work();
+        fx298_assert_full_inventory(&native, inventory);
+        for (piece, slot) in second.blocks.iter().zip(native.body_children()) {
+            assert_eq!(piece.block.as_ref(), slot.as_ref());
+        }
+        // The field holder is never carried. Its owners are read again.
+        assert!(!std::sync::Arc::ptr_eq(&first.blocks[field], &second.blocks[field]));
+        eprintln!("FX298_UNSUPPORTED_SEMANTIC_READY field={field} work={work:?}");
+        // Every alignment runs payload equality. No pointer hit.
+        assert_eq!(work[..2], [2 * blocks.len(), 0], "{work:?}");
+        assert!(work[3] >= 1, "{work:?}");
+        // Every piece holds its current slot, including the field holder
+        // rebuilt on the prefix branch.
+        for (piece, slot) in second.blocks.iter().zip(native.body_children()) {
+            assert!(std::sync::Arc::ptr_eq(&piece.block, slot), "prefix piece slot");
+        }
+        // A changed first block ends the prefix, so the field holder aligns
+        // in the suffix and is rebuilt on the suffix branch.
+        let mut changed = native.clone_for_staging();
+        changed.paragraph_mut(0).unwrap().set_text("changed").unwrap();
+        let slots = changed.body_children();
+        assert!(!std::sync::Arc::ptr_eq(&slots[0], &native.body_children()[0]));
+        assert!((1..blocks.len()).all(|slot| std::sync::Arc::ptr_eq(&slots[slot], &native.body_children()[slot])));
+        fx298_piece_work();
+        let (third, inventory) = first.assemble(&changed);
+        let work = fx298_piece_work();
+        fx298_assert_full_inventory(&changed, inventory);
+        assert_eq!(changed.paragraph(0).unwrap().text(), "changed");
+        for (piece, slot) in third.blocks.iter().zip(slots) {
+            assert_eq!(piece.block.as_ref(), slot.as_ref());
+        }
+        assert!(!std::sync::Arc::ptr_eq(&first.blocks[field], &third.blocks[field]));
+        eprintln!("FX298_UNSUPPORTED_SUFFIX_SEMANTIC_READY work={work:?}");
+        // The prefix stops at slot 0, the suffix aligns the six later blocks
+        // and stops there, and qualification compares the six again. The
+        // same-owner later blocks visit the guard (18 nodes) and decline.
+        // Slot 0 and the field holder are read again.
+        assert_eq!(work, [2 * blocks.len(), 0, 18, 2], "{work:?}");
+        for (piece, slot) in third.blocks.iter().zip(slots) {
+            assert!(std::sync::Arc::ptr_eq(&piece.block, slot), "suffix piece slot");
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx298_old_held_and_new_current_copy_on_write() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let native = fx283_native_xml(py, "<w:p><w:r><w:t>zero</w:t></w:r></w:p><w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p>");
+        let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+        document.borrow_mut(py).ensure_word_authority(py)?;
+        let held = document.borrow(py).inner.clone_for_staging();
+        let held_bytes = held.clone_for_staging().to_bytes().unwrap();
+        let handle = document.bind(py).getattr("paragraphs")?.get_item(1)?;
+        handle.setattr("text", "changed")?;
+        // Held, current, fresh and saved state first.
+        assert_eq!(held.clone_for_staging().to_bytes().unwrap(), held_bytes);
+        assert_eq!(held.paragraph(1).unwrap().text(), "one");
+        let borrowed = document.borrow(py);
+        assert_eq!(borrowed.inner.paragraph(1).unwrap().text(), "changed");
+        fx297_assert_stored_body_keys(&borrowed, true);
+        let reopened = rdocx::Document::from_bytes(&borrowed.inner.clone_for_staging().to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            reopened.paragraphs().iter().map(|p| p.text()).collect::<Vec<_>>(),
+            ["zero", "changed", "two"]
+        );
+        eprintln!("FX298_HELD_COW_SEMANTIC_READY");
+        // Then custody. Unchanged slots are one allocation in the held
+        // root, the current root and the pieces. The edited slot is new.
+        let slots = borrowed.inner.body_children();
+        let pieces = &borrowed.pieces.as_ref().unwrap().blocks;
+        for slot in [0, 2] {
+            assert!(std::sync::Arc::ptr_eq(&held.body_children()[slot], &slots[slot]));
+            assert!(std::sync::Arc::ptr_eq(&pieces[slot].block, &slots[slot]));
+        }
+        assert!(!std::sync::Arc::ptr_eq(&held.body_children()[1], &slots[1]));
+        assert!(std::sync::Arc::ptr_eq(&pieces[1].block, &slots[1]));
+        assert_eq!(fx298_pieces_on_current_slots(&borrowed), 3);
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx298_selected_owner_lookup_takes_earliest_bucket_member() {
+    // Two owners share one route. A reordered bucket with a foreign member
+    // still selects the lower index, as the linear search does.
+    let addresses = [1, 0, 2, 0]
+        .into_iter()
+        .map(|section| WordOwnerAddress {
+            location: WordOwnerLocation::Section(section),
+            parent: None,
+            body_slot: None,
+            projection_ordinal: None,
+            read_facts: WordReadFacts::None,
+        })
+        .collect::<Vec<_>>();
+    let mut revisions = RevisionCounter::new();
+    let states = revisions
+        .initialize_scopes(&[RevisionScope::Owner, RevisionScope::Text].repeat(4))
+        .unwrap();
+    let owners = word_owners_with_states(addresses, &states);
+    let mut indexes =
+        WordOwnerIndexes::prepare(&owners, WordIndexProjections::of(&rdocx::Document::new()))
+            .unwrap();
+    let selected = WordOwnerLocation::Section(0);
+    indexes
+        .by_route
+        .insert(selected.route_hash(), vec![3, 0, 1]);
+    let linear = owners
+        .iter()
+        .position(|owner| owner.location.same_route(&selected));
+    assert_eq!(linear, Some(1));
+    assert_eq!(indexes.earliest(&owners, &selected), linear);
+    assert_eq!(
+        indexes.earliest(&owners, &WordOwnerLocation::Section(3)),
+        None
+    );
+    // Through the real paragraph text publisher, the first and the last
+    // body paragraph cost the same selection work.
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let body = (0..40)
+            .map(|index| format!("<w:p><w:r><w:t>p{index}</w:t></w:r></w:p>"))
+            .collect::<String>();
+        let mut visits = Vec::new();
+        for target in [0, 39] {
+            let document = Py::new(
+                py,
+                PyDocument::from_document(fx283_native_xml(py, &body), py)?,
+            )?;
+            document.borrow_mut(py).ensure_word_authority(py)?;
+            let handle = document.bind(py).getattr("paragraphs")?.get_item(target)?;
+            {
+                // A foreign member ahead of the selected owner, as a hash
+                // collision places it.
+                let mut borrowed = document.borrow_mut(py);
+                let route = borrowed
+                    .owners
+                    .iter()
+                    .find(|owner| {
+                        owner.body_slot == Some(target)
+                            && matches!(owner.location, WordOwnerLocation::Paragraph(_))
+                    })
+                    .unwrap()
+                    .location
+                    .route_hash();
+                let foreign = if target == 0 { 1 } else { 0 };
+                borrowed
+                    .indexes
+                    .by_route
+                    .get_mut(&route)
+                    .unwrap()
+                    .insert(0, foreign);
+            }
+            word_splice_work();
+            handle.setattr("text", "edited")?;
+            let work = word_splice_work().0;
+            let borrowed = document.borrow(py);
+            assert_eq!(borrowed.inner.paragraph(target).unwrap().text(), "edited");
+            assert_eq!(borrowed.inner.paragraphs().len(), 40);
+            fx297_assert_stored_body_keys(&borrowed, true);
+            eprintln!("FX298_SELECTED_SEMANTIC_READY target={target} visits={work}");
+            visits.push(work);
+        }
+        assert_eq!(
+            visits[0], visits[1],
+            "selection work does not follow position"
+        );
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx298_owner_splice_matches_real_full_inventory() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let lead = "<w:p><w:r><w:t>lead</w:t></w:r></w:p>";
+        let part = "<w:p><w:r><w:t>same</w:t></w:r></w:p><w:p><w:r><w:t>same</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>controlled</w:t></w:r></w:p></w:sdtContent></w:sdt><w:tbl><w:tblGrid><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+        let mut outputs = Vec::new();
+        let mut shared_pieces = Vec::new();
+        for aliased in [true, false] {
+            let shared = fx283_native_xml(py, part);
+            let mut native = fx283_native_xml(py, lead);
+            native.append(&shared);
+            native.append(&if aliased { shared } else { fx283_native_xml(py, part) });
+            let slots = native.body_children();
+            assert_eq!(slots.len(), 9);
+            assert_eq!(
+                (1..5).all(|slot| std::sync::Arc::ptr_eq(&slots[slot], &slots[slot + 4])),
+                aliased
+            );
+            let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+            let bound = document.bind(py);
+            let held = bound.getattr("paragraphs")?.get_item(6)?;
+            let mut steps = Vec::new();
+            let mut record = |name: &str, result: String| -> PyResult<()> {
+                let rebuilds = word_whole_body_work().0;
+                let borrowed = document.borrow(py);
+                let keys = fx297_assert_stored_body_keys(&borrowed, true);
+                let current = fx298_pieces_on_current_slots(&borrowed);
+                let held_text = held.getattr("text").map(|text| text.extract::<String>().unwrap()).map_err(|error| error.to_string());
+                steps.push((
+                    name.to_owned(),
+                    result,
+                    rebuilds,
+                    keys,
+                    borrowed.inner.paragraphs().iter().map(|p| p.text()).collect::<Vec<_>>(),
+                    borrowed.inner.table_count(),
+                    held_text,
+                    borrowed.revisions.current(),
+                    borrowed.inner.body_children().len(),
+                ));
+                if aliased {
+                    shared_pieces.push((name.to_owned(), current));
+                }
+                // The checks above rebuild the inventory. Count only the next step.
+                word_whole_body_work();
+                Ok(())
+            };
+            word_whole_body_work();
+            let paragraph = bound.call_method1("insert_paragraph", (3, "inserted"))?;
+            record("insert_paragraph", paragraph.getattr("text")?.extract()?)?;
+            let paragraph = bound.call_method1("add_paragraph", ("tail",))?;
+            record("add_paragraph", paragraph.getattr("text")?.extract()?)?;
+            bound.call_method0("add_page_break")?;
+            record("add_page_break", String::new())?;
+            bound.call_method1("add_table", (1, 1))?;
+            record("add_table", String::new())?;
+            bound.call_method1("insert_table", (1, 1, 1))?;
+            record("insert_table", String::new())?;
+            let removed = bound.call_method1("remove_content", (7,))?;
+            record("remove_content", removed.extract::<bool>()?.to_string())?;
+            let removed = bound.call_method1("remove_content_range", (2, 4))?;
+            record("remove_content_range", removed.extract::<usize>()?.to_string())?;
+            let refused = bound.call_method1("remove_content_range", (5, 2)).expect_err("reversed range refusal").to_string();
+            record("refused_range", refused)?;
+            let saved = document.borrow(py).inner.clone_for_staging().to_bytes().unwrap();
+            let reopened = rdocx::Document::from_bytes(&saved).unwrap();
+            let reopened_text = reopened.paragraphs().iter().map(|p| p.text()).collect::<Vec<_>>();
+            eprintln!("FX298_A3_SEMANTIC_READY aliased={aliased} steps={}", steps.len());
+            outputs.push((steps, saved, reopened_text));
+        }
+        assert_eq!(outputs[0], outputs[1], "aliased slots publish as independent allocations");
+        // Splice consumers took the prepared path, and each stored piece holds
+        // its current slot afterwards.
+        let splices = outputs[0].0.iter().filter(|step| step.2 == 0).count();
+        eprintln!("FX298_A3_PIECES splices={splices} shared={shared_pieces:?}");
+        assert_eq!(splices, outputs[0].0.len(), "{:?}", outputs[0].0);
+        for ((name, current), step) in shared_pieces.iter().zip(&outputs[0].0) {
+            if step.2 == 0 && name != "refused_range" {
+                assert_eq!(*current, step.8, "{name}");
+            }
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn fx298_piece_sharing_reduces_real_work_at_two_sizes() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let mut visits = Vec::new();
+        for size in [8usize, 64] {
+            let body = (0..size).map(|index| format!("<w:p><w:r><w:t>p{index}</w:t></w:r></w:p>")).collect::<String>();
+            let document = Py::new(py, PyDocument::from_document(fx283_native_xml(py, &body), py)?)?;
+            document.borrow_mut(py).ensure_word_authority(py)?;
+            let middle = size / 2;
+            // Generic paragraph text publication, through piece alignment.
+            let handle = document.bind(py).getattr("paragraphs")?.get_item(middle)?;
+            fx298_piece_work();
+            word_splice_work();
+            handle.setattr("text", "edited")?;
+            let text_work = fx298_piece_work();
+            let text_visits = word_splice_work().0;
+            // Prepared body splice, through the real insert consumer.
+            let inserted = document.bind(py).call_method1("insert_paragraph", (middle, "inserted"))?;
+            let insert_work = fx298_piece_work();
+            let insert_visits = word_splice_work().0;
+            assert_eq!(inserted.getattr("text")?.extract::<String>()?, "inserted");
+            let borrowed = document.borrow(py);
+            let mut expected = (0..size).map(|index| format!("p{index}")).collect::<Vec<_>>();
+            expected[middle] = "edited".into();
+            expected.insert(middle, "inserted".into());
+            assert_eq!(borrowed.inner.paragraphs().iter().map(|p| p.text()).collect::<Vec<_>>(), expected);
+            fx297_assert_stored_body_keys(&borrowed, true);
+            let reopened = rdocx::Document::from_bytes(&borrowed.inner.clone_for_staging().to_bytes().unwrap()).unwrap();
+            assert_eq!(reopened.paragraphs().iter().map(|p| p.text()).collect::<Vec<_>>(), expected);
+            eprintln!("FX298_A4_SEMANTIC_READY size={size} text={text_work:?} visits={text_visits} insert={insert_work:?} visits={insert_visits}");
+            // Every piece, the edited and the inserted one included, holds its
+            // current slot, so no piece copies a block model.
+            assert_eq!(fx298_pieces_on_current_slots(&borrowed), size + 1);
+            // Every unchanged block aligns by pointer, prefix and suffix and
+            // then qualification. Only the edited block is read again. The
+            // prepared splice aligns and reads nothing.
+            assert_eq!(text_work, [2 * size, 2 * size - 2, 3 * (2 * size - 2), 1]);
+            assert_eq!(insert_work, [0; 4]);
+            visits.push((text_visits, insert_visits));
+        }
+        // The mandatory owner and index work still follows the body size.
+        assert!(visits[1].0 > visits[0].0 && visits[1].1 > visits[0].1, "{visits:?}");
+        Ok(())
+    })
+    .unwrap();
+}
+
 #[cfg(test)]
 fn fx283_native_xml(py: Python<'_>, content: &str) -> rdocx::Document {
     let seed = rdocx::Document::new().to_bytes().unwrap();
@@ -21523,7 +22203,7 @@ fn fx268_opened_rich_batch_preserves_owners_without_fragment_writers() {
             .expect("actual rich407 parsed formatting is eligible");
         assert_eq!(batch.len(), 3);
         for (block, facts) in native.body_children().iter().zip(&batch) {
-            let rdocx_oxml::BodyContent::Paragraph(paragraph) = block else {
+            let rdocx_oxml::BodyContent::Paragraph(paragraph) = block.as_ref() else {
                 unreachable!()
             };
             assert_eq!(
@@ -21531,7 +22211,7 @@ fn fx268_opened_rich_batch_preserves_owners_without_fragment_writers() {
                     .direct_body_paragraph_facts(paragraph)
                     .unwrap()
                     .as_ref(),
-                Some(&(facts.1.clone(), facts.2.clone()))
+                Some(facts)
             );
         }
         let (pieces, _) = WordPieces::default().assemble(&native);

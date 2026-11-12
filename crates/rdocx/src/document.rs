@@ -2441,7 +2441,7 @@ fn paragraph_visibility_owners(
     let mut out = Vec::new();
     let mut slot = 0;
     for child in &document.document.body.content {
-        let name: &'static [u8] = match child {
+        let name: &'static [u8] = match child.as_ref() {
             BodyContent::Paragraph(_) => b"p",
             BodyContent::Table(_) => b"tbl",
             BodyContent::ContentControl(_) => b"sdt",
@@ -2449,7 +2449,7 @@ fn paragraph_visibility_owners(
         };
         let path = vec![(name, slot)];
         slot += 1;
-        match child {
+        match child.as_ref() {
             BodyContent::Paragraph(p) => out.push((path, p.as_ref())),
             BodyContent::ContentControl(c)
                 if scope == ParagraphVisibilityScope::FacadeRecursive =>
@@ -8273,7 +8273,10 @@ impl Document {
 /// Owns model value and invalidates clone equality before mutable access.
 #[cfg_attr(not(debug_assertions), derive(Clone))]
 pub(crate) struct DocumentModel {
-    value: CT_Document,
+    // Shared immutable payload. Every mutable descent crosses DerefMut, which
+    // retires the opening token before detaching this allocation. Body slots
+    // stay shared through that detach, so their payload addresses survive.
+    value: Arc<CT_Document>,
     opening_clone: Option<Arc<()>>,
 }
 
@@ -8282,7 +8285,7 @@ impl Clone for DocumentModel {
     fn clone(&self) -> Self {
         let observation = enter_native_work(0);
         let cloned = Self {
-            value: self.value.clone(),
+            value: Arc::clone(&self.value),
             opening_clone: self.opening_clone.clone(),
         };
         leave_native_work(0, observation, true);
@@ -8293,14 +8296,14 @@ impl Clone for DocumentModel {
 impl DocumentModel {
     pub(crate) fn unproved(value: CT_Document) -> Self {
         Self {
-            value,
+            value: Arc::new(value),
             opening_clone: None,
         }
     }
 
     fn opening_pair(value: CT_Document) -> (Self, Self) {
         let current = Self {
-            value,
+            value: Arc::new(value),
             opening_clone: Some(Arc::new(())),
         };
         let opened = current.clone();
@@ -8314,28 +8317,30 @@ impl DocumentModel {
             .is_some_and(|(left, right)| Arc::ptr_eq(left, right))
     }
 
+    /// The owned model. A shared payload is copied, never returned shared.
     pub(crate) fn into_inner(self) -> CT_Document {
-        self.value
+        Arc::unwrap_or_clone(self.value)
     }
 }
 
 impl std::ops::Deref for DocumentModel {
     type Target = CT_Document;
     fn deref(&self) -> &Self::Target {
-        &self.value
+        self.value.as_ref()
     }
 }
 
 impl std::ops::DerefMut for DocumentModel {
     fn deref_mut(&mut self) -> &mut Self::Target {
         self.opening_clone = None;
-        &mut self.value
+        Arc::make_mut(&mut self.value)
     }
 }
 
 impl PartialEq for DocumentModel {
+    // Payload equality, so allocation identity never skips transitive reads.
     fn eq(&self, other: &Self) -> bool {
-        self.value == other.value
+        self.value.as_ref() == other.value.as_ref()
     }
 }
 
@@ -8384,7 +8389,7 @@ pub struct Document {
     main_part_blocks: Option<MainPartBlocks>,
     pub(crate) styles: Arc<CT_Styles>,
     styles_part_cache: Option<StylesPartCache>,
-    pub(crate) numbering: Option<CT_Numbering>,
+    pub(crate) numbering: Option<Arc<CT_Numbering>>,
     published_abstract_by_live: HashMap<u32, u32>,
     published_instance_by_live: HashMap<u32, u32>,
     /// Boxed, because debug builds keep many copies of `Document` on deep
@@ -8407,34 +8412,34 @@ pub struct Document {
     /// Part name for numbering definitions, resolved the same way.
     numbering_part_name: Option<String>,
     /// Typed document settings loaded through the main document relationship.
-    pub(crate) settings: Option<CT_Settings>,
+    pub(crate) settings: Option<Arc<CT_Settings>>,
     /// Existing settings relationship target. No conventional target is assumed.
     settings_part_name: Option<String>,
     /// Whether this facade instance created an optional settings graph.
     settings_owned: bool,
     /// Typed web settings loaded through the main document relationship.
-    web_settings: Option<CT_WebSettings>,
+    web_settings: Option<Arc<CT_WebSettings>>,
     /// Existing web settings relationship target. No conventional target is
     /// assumed.
     web_settings_part_name: Option<String>,
     /// Whether this facade instance created an optional web settings graph.
     web_settings_owned: bool,
     /// Typed shared DrawingML theme loaded through the main-document relationship.
-    theme: Option<oxml_drawing::theme::CT_OfficeStyleSheet>,
+    theme: Option<Arc<oxml_drawing::theme::CT_OfficeStyleSheet>>,
     /// Existing theme relationship target.
     theme_part_name: Option<String>,
     /// Whether the theme model must be serialized into the package.
     theme_dirty: bool,
     /// Typed font table loaded through the main-document relationship.
-    font_table: Option<FontTable>,
+    font_table: Option<Arc<FontTable>>,
     /// Existing font-table relationship target.
     font_table_part_name: Option<String>,
     /// Whether the font-table model must be serialized into the package.
     font_table_dirty: bool,
     /// Shared package and WordprocessingML identifier allocation state.
-    pub(crate) identifiers: DocumentIdentifiers,
+    pub(crate) identifiers: Arc<DocumentIdentifiers>,
     /// Typed footnotes loaded through the main document relationship.
-    pub(crate) footnotes: rdocx_oxml::footnotes::CT_Footnotes,
+    pub(crate) footnotes: Arc<rdocx_oxml::footnotes::CT_Footnotes>,
     /// Existing footnotes relationship target. No conventional target is assumed on read.
     pub(crate) footnotes_part_name: Option<String>,
     /// Producer root namespaces inherited by retained footnote raw XML.
@@ -8442,13 +8447,13 @@ pub struct Document {
     /// Whether a facade mutation requires complete typed footnote serialization.
     pub(crate) footnotes_dirty: bool,
     /// Typed comments loaded through the main document relationship.
-    pub(crate) comments: Option<rdocx_oxml::comments::CT_Comments>,
+    pub(crate) comments: Option<Arc<rdocx_oxml::comments::CT_Comments>>,
     /// Existing comments relationship target. No target is invented on read.
     pub(crate) comments_part_name: Option<String>,
     /// Whether a typed comment mutation must be published into the package.
     pub(crate) comments_dirty: bool,
     /// Typed reply linkage and resolved state for comments.
-    pub(crate) comments_extended: Option<rdocx_oxml::comments_extended::CT_CommentsEx>,
+    pub(crate) comments_extended: Option<Arc<rdocx_oxml::comments_extended::CT_CommentsEx>>,
     /// Existing comments-extended relationship target.
     pub(crate) comments_extended_part_name: Option<String>,
     /// Whether this facade created the comments part and may remove it when empty.
@@ -8460,7 +8465,7 @@ pub struct Document {
     /// Whether retained package signature evidence is known invalid.
     pub(crate) package_signatures_invalidated: bool,
     /// Relationship-resolved glossary and building-block entries.
-    pub(crate) glossary: Option<rdocx_oxml::glossary::CT_GlossaryDocument>,
+    pub(crate) glossary: Option<Arc<rdocx_oxml::glossary::CT_GlossaryDocument>>,
     /// Existing glossary relationship target.
     pub(crate) glossary_part_name: Option<String>,
     /// Whether a bounded facade replacement changed the glossary model.
@@ -9307,7 +9312,7 @@ fn assert_same_canonicalization(
         "canonicalizing beside the unchanged main part changes the package otherwise"
     );
     assert!(
-        document.identifiers == full.identifiers,
+        *document.identifiers == *full.identifiers,
         "canonicalizing beside the unchanged main part changes the identifiers otherwise"
     );
 }
@@ -10848,7 +10853,7 @@ fn same_query_namespace_bindings(left: &[(String, String)], right: &[(String, St
 fn apply_readback_replacements(
     current: &mut CT_Document,
     mut frame: CT_Document,
-    mut replacements: Vec<(usize, BodyContent)>,
+    mut replacements: Vec<(usize, Arc<BodyContent>)>,
 ) -> bool {
     if !frame.body.content.is_empty()
         || replacements
@@ -11131,21 +11136,17 @@ impl TemplateMainWriter<'_, '_> {
                 .operation
                 .source_model_document_from_read(document, source)?);
         }
-        let mut texts = Vec::new();
-        let mut fields = Vec::new();
-        let mut raw = Vec::new();
-        if self.sources.model_lineage_valid {
-            for (index, item) in document.body.content.iter().enumerate() {
-                if let Some(inputs) = self.lineage.model_writer_inputs(index, item) {
-                    texts.extend(inputs.texts);
-                    fields.extend(inputs.fields);
-                    raw.extend(inputs.raw);
-                }
-            }
-        }
-        Ok(self
-            .operation
-            .source_model_document(document, &texts, &fields, &raw)?)
+        let inputs = if self.sources.model_lineage_valid {
+            self.lineage.document_writer_inputs(document)
+        } else {
+            Default::default()
+        };
+        Ok(self.operation.source_model_document(
+            document,
+            &inputs.texts,
+            &inputs.fields,
+            &inputs.raw,
+        )?)
     }
 }
 
@@ -11306,7 +11307,7 @@ impl MainPartBlocks {
                 .body
                 .content
                 .iter()
-                .all(BodyContent::owner_facts_reusable_by_value)
+                .all(|item| item.owner_facts_reusable_by_value())
         {
             return None;
         }
@@ -11349,8 +11350,9 @@ impl MainPartBlocks {
             let Some(actual) = block.proved.get().and_then(|proof| proof.parsed.as_ref()) else {
                 return false;
             };
-            if actual != &current.body.content[index] {
-                let replacement = actual.clone();
+            if actual != current.body.content[index].as_ref() {
+                // Whole-slot replacement installs a new owner.
+                let replacement = Arc::new(actual.clone());
                 #[cfg(test)]
                 a9_lookup_read(
                     "readback.changed_child_clone_source_bytes",
@@ -11543,7 +11545,7 @@ impl MainPartBlocks {
 
     fn serialize(
         frame: &CT_Document,
-        content: &[BodyContent],
+        content: &[Arc<BodyContent>],
         kept: Option<&MainPartBlocks>,
     ) -> Result<(Vec<u8>, Self)> {
         Self::serialize_in(frame, content, kept, None)
@@ -11551,7 +11553,7 @@ impl MainPartBlocks {
 
     fn serialize_in(
         frame: &CT_Document,
-        content: &[BodyContent],
+        content: &[Arc<BodyContent>],
         kept: Option<&MainPartBlocks>,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
     ) -> Result<(Vec<u8>, Self)> {
@@ -11669,7 +11671,7 @@ impl MainPartBlocks {
                     bytes: xml,
                     owners: Vec::new(),
                     items: None,
-                    staged: Some(Arc::new(item.clone())),
+                    staged: Some(Arc::new(BodyContent::clone(item))),
                     standalone_value: OnceLock::new(),
                     proved: OnceLock::new(),
                     declares_namespace,
@@ -11901,7 +11903,7 @@ impl MainPartBlocks {
                 ),
                 Cow::Owned(_) => a9_lookup_candidate("source_model.owned_child_move"),
             }
-            content.push(child.into_owned());
+            content.push(Arc::new(child.into_owned()));
         }
         let mut document = shell.clone();
         #[cfg(test)]
@@ -11931,7 +11933,7 @@ impl MainPartBlocks {
             && content.len() == self.blocks.len();
         for (index, block) in self.blocks.iter().enumerate() {
             let child = block.read_child(&self.head, &self.tail, &scopes)?;
-            matches &= content.get(index) == Some(child.as_ref());
+            matches &= content.get(index).map(Arc::as_ref) == Some(child.as_ref());
         }
         self.store_empty_namespace_owners();
         Some(matches)
@@ -12807,7 +12809,7 @@ fn read_scoped_normalization_child(
     if parsed.body.content.len() != 1 {
         return None;
     }
-    let item = parsed.body.content.pop()?;
+    let item = Arc::unwrap_or_clone(parsed.body.content.pop()?);
     let actual_kind = if round == 1 {
         "frame_actual1"
     } else {
@@ -12896,7 +12898,7 @@ fn parse_one_child(head: &[u8], tail: &[u8], child: &[u8]) -> Option<BodyContent
     if again.as_slice() != child {
         return None;
     }
-    parsed.body.content.pop()
+    parsed.body.content.pop().map(Arc::unwrap_or_clone)
 }
 
 impl BodyBlockScan {
@@ -12952,7 +12954,7 @@ impl BodyBlockScan {
         if parsed.body.content.len() != 1 {
             return None;
         }
-        let item = parsed.body.content.pop()?;
+        let item = Arc::unwrap_or_clone(parsed.body.content.pop()?);
         note_scoped_normalization_work("source_read", "child_write", 1, 0);
         let written_child = parsed.body_item_xml(&item).ok()?;
         note_scoped_normalization_work("source_read", "child_write", 0, written_child.len());
@@ -16426,7 +16428,7 @@ fn reject_section_owning_content_fragment(fragment: &ContentFragment) -> Result<
 
 fn serialize_content_fragment(content: BodyContent) -> Result<Vec<u8>> {
     let mut document = CT_Document::new();
-    document.body.content = vec![content];
+    document.body.content = vec![std::sync::Arc::new(content)];
     document.body.sect_pr = None;
     let xml = document.to_xml()?;
     let owner = scan_story_owners(&xml, StoryKind::Body, false, None)?
@@ -17265,7 +17267,7 @@ fn validate_element_owner_relationships(
                             {
                                 if let Some(body) = &shape.text_body {
                                     for content in &body.content {
-                                        match content {
+                                        match content.as_ref() {
                                             BodyContent::Paragraph(paragraph) => {
                                                 pending.push(WordXmlOwner::Paragraph(paragraph))
                                             }
@@ -17671,23 +17673,25 @@ fn set_story_source_xml_in(
             rdocx_oxml::comments::CT_Comments::from_xml(&xml)?
         };
         let changed = document.reconcile_comment_paragraph_publication(&mut comments)?;
-        document.comments = Some(comments);
+        document.comments = Some(Arc::new(comments));
         document.package.set_part(part_name, xml);
         // Existing ordinary/scoped model writer emits the generated attributes.
         document.comments_dirty = changed;
     } else if document.footnotes_part_name.as_deref() == Some(part_name) {
-        document.footnotes = if let Some((template, source)) = scoped.as_mut() {
+        document.footnotes = Arc::new(if let Some((template, source)) = scoped.as_mut() {
             let notes = template.operation.source_notes(source)?;
             template.sources.notes_model_read = true;
             template.sources.read_note_count = notes.footnotes.len();
             notes
         } else {
             rdocx_oxml::footnotes::CT_Footnotes::from_xml(&xml)?
-        };
+        });
         document.package.set_part(part_name, xml);
         document.footnotes_dirty = false;
     } else if document.glossary_part_name.as_deref() == Some(part_name) {
-        document.glossary = Some(rdocx_oxml::glossary::CT_GlossaryDocument::from_xml(&xml)?);
+        document.glossary = Some(Arc::new(
+            rdocx_oxml::glossary::CT_GlossaryDocument::from_xml(&xml)?,
+        ));
         document.package.set_part(part_name, xml);
         document.glossary_dirty = false;
     } else {
@@ -18775,7 +18779,9 @@ fn paired_text_box_projection(
                             wrapped.extend_from_slice(b"</w:body></w:document>");
                             CT_Document::from_xml(&wrapped)?
                         };
-                        let Some(BodyContent::Table(table)) = parsed.body.content.first() else {
+                        let Some(BodyContent::Table(table)) =
+                            parsed.body.content.first().map(std::sync::Arc::as_ref)
+                        else {
                             return Err(Error::Other(
                                 "paired table is not a qualified table".into(),
                             ));
@@ -20399,9 +20405,77 @@ fn prepare_semantic_cell_projection(value: &mut CT_Tc) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn prepare_semantic_body_projection(values: &mut [BodyContent]) -> Result<()> {
+/// Whether the layout projection passes can change a slot or consume one of
+/// its drawing anchors. Both `prepare_semantic_body_projection` and
+/// `prepare_physical_story_projection` act only on revisions, raw records,
+/// drawings and alternate drawings, reached through paragraphs, runs,
+/// controls, tables, rows and cells. A slot holding none of them is left
+/// exactly as it is, with no anchor consumed and no error possible.
+fn layout_projection_may_touch(content: &BodyContent) -> bool {
+    fn paragraph(value: &CT_P) -> bool {
+        !value.revisions.is_empty()
+            || !value.extra_xml.is_empty()
+            || value
+                .content_controls
+                .iter()
+                .any(|(_, _, _, value)| control(value))
+            || value.runs.iter().any(run)
+    }
+    fn run(value: &CT_R) -> bool {
+        !value.extra_xml.is_empty()
+            || !value.alt_drawings.is_empty()
+            || value
+                .content
+                .iter()
+                .any(|content| matches!(content, RunContent::Drawing(_)))
+    }
+    fn control(value: &CT_Sdt) -> bool {
+        !value.revisions().is_empty()
+            || value.content.iter().any(|content| match content {
+                SdtContent::Paragraph(value) => paragraph(value),
+                SdtContent::Table(value) => table(value),
+                SdtContent::Row(value) => row(value),
+                SdtContent::Cell(value) => cell(value),
+                SdtContent::Run(value) => run(value),
+                SdtContent::ContentControl(value) => control(value),
+                SdtContent::RawXml(_) => true,
+            })
+    }
+    fn table(value: &CT_Tbl) -> bool {
+        value
+            .content_controls
+            .iter()
+            .any(|(_, _, value)| control(value))
+            || value.rows.iter().any(row)
+    }
+    fn row(value: &CT_Row) -> bool {
+        value
+            .content_controls
+            .iter()
+            .any(|(_, _, value)| control(value))
+            || value.cells.iter().any(cell)
+    }
+    fn cell(value: &CT_Tc) -> bool {
+        value.content.iter().any(|content| match content {
+            CellContent::Paragraph(value) => paragraph(value),
+            CellContent::Table(value) => table(value),
+            CellContent::ContentControl(value) => control(value),
+        })
+    }
+    match content {
+        BodyContent::Paragraph(value) => paragraph(value),
+        BodyContent::Table(value) => table(value),
+        BodyContent::ContentControl(value) => control(value),
+        BodyContent::RawXml(_) => true,
+    }
+}
+
+pub(crate) fn prepare_semantic_body_projection(values: &mut [Arc<BodyContent>]) -> Result<()> {
     for value in values {
-        match value {
+        if !layout_projection_may_touch(value) {
+            continue;
+        }
+        match std::sync::Arc::make_mut(value) {
             BodyContent::Paragraph(p) => prepare_semantic_paragraph_projection(p)?,
             BodyContent::Table(t) => prepare_semantic_table_projection(t)?,
             BodyContent::ContentControl(c) => prepare_semantic_control_projection(c)?,
@@ -20737,11 +20811,14 @@ pub(crate) fn prepare_physical_story_projection(
         Ok(())
     }
     fn body_content(
-        values: &mut [BodyContent],
+        values: &mut [Arc<BodyContent>],
         anchors: &mut [(Vec<u8>, Option<usize>, bool)],
     ) -> Result<()> {
         for value in values {
-            match value {
+            if !layout_projection_may_touch(value) {
+                continue;
+            }
+            match std::sync::Arc::make_mut(value) {
                 BodyContent::Paragraph(value) => paragraph(value, anchors)?,
                 BodyContent::Table(value) => table(value, anchors)?,
                 BodyContent::ContentControl(value) => control(value, anchors)?,
@@ -23445,14 +23522,123 @@ fn take_paragraph<'a>(paragraph: &'a mut CT_P, index: &mut usize) -> Option<&'a 
 }
 
 fn nth_paragraph_in_body<'a>(
-    content: &'a mut [BodyContent],
+    content: &'a mut [Arc<BodyContent>],
     index: &mut usize,
 ) -> Option<&'a mut CT_P> {
+    // Locate on borrowed slots first. Only the slot holding the target
+    // detaches, and an out-of-range index detaches nothing.
     for child in content {
+        let before = *index;
+        let found = match child.as_ref() {
+            BodyContent::Paragraph(_) => {
+                *index == 0 || {
+                    *index -= 1;
+                    false
+                }
+            }
+            BodyContent::ContentControl(control) => {
+                nth_paragraph_in_control_ref(control, index).is_some()
+            }
+            BodyContent::Table(_) | BodyContent::RawXml(_) => false,
+        };
+        if found {
+            *index = before;
+            return match std::sync::Arc::make_mut(child) {
+                BodyContent::Paragraph(paragraph) => take_paragraph(paragraph, index),
+                BodyContent::ContentControl(control) => nth_paragraph_in_control(control, index),
+                BodyContent::Table(_) | BodyContent::RawXml(_) => None,
+            };
+        }
+    }
+    None
+}
+
+// Borrowed mirrors of the nth paragraph schedule below, branch for branch.
+fn nth_paragraph_in_control_ref<'a>(control: &'a CT_Sdt, index: &mut usize) -> Option<&'a CT_P> {
+    for child in &control.content {
         let paragraph = match child {
-            BodyContent::Paragraph(paragraph) => take_paragraph(paragraph, index),
-            BodyContent::ContentControl(control) => nth_paragraph_in_control(control, index),
-            BodyContent::Table(_) | BodyContent::RawXml(_) => None,
+            SdtContent::Paragraph(paragraph) => {
+                if *index == 0 {
+                    Some(paragraph)
+                } else {
+                    *index -= 1;
+                    None
+                }
+            }
+            SdtContent::Table(table) => nth_paragraph_in_table_ref(table, index),
+            SdtContent::Row(row) => nth_paragraph_in_row_ref(row, index),
+            SdtContent::Cell(cell) => nth_paragraph_in_cell_ref(cell, index),
+            SdtContent::ContentControl(control) => nth_paragraph_in_control_ref(control, index),
+            SdtContent::Run(_) | SdtContent::RawXml(_) => None,
+        };
+        if paragraph.is_some() {
+            return paragraph;
+        }
+    }
+    None
+}
+
+fn nth_paragraph_in_table_ref<'a>(table: &'a CT_Tbl, index: &mut usize) -> Option<&'a CT_P> {
+    for boundary in 0..=table.rows.len() {
+        for (_, _, control) in table
+            .content_controls
+            .iter()
+            .filter(|(at, _, _)| *at == boundary)
+        {
+            let count = paragraph_count_in_control(control);
+            if *index < count {
+                return nth_paragraph_in_control_ref(control, index);
+            }
+            *index -= count;
+        }
+        if let Some(row) = table.rows.get(boundary) {
+            let count = paragraph_count_in_row(row);
+            if *index < count {
+                return nth_paragraph_in_row_ref(row, index);
+            }
+            *index -= count;
+        }
+    }
+    None
+}
+
+fn nth_paragraph_in_row_ref<'a>(row: &'a CT_Row, index: &mut usize) -> Option<&'a CT_P> {
+    for boundary in 0..=row.cells.len() {
+        for (_, _, control) in row
+            .content_controls
+            .iter()
+            .filter(|(at, _, _)| *at == boundary)
+        {
+            let count = paragraph_count_in_control(control);
+            if *index < count {
+                return nth_paragraph_in_control_ref(control, index);
+            }
+            *index -= count;
+        }
+        if let Some(cell) = row.cells.get(boundary) {
+            let count = paragraph_count_in_cell(cell);
+            if *index < count {
+                return nth_paragraph_in_cell_ref(cell, index);
+            }
+            *index -= count;
+        }
+    }
+    None
+}
+
+fn nth_paragraph_in_cell_ref<'a>(cell: &'a CT_Tc, index: &mut usize) -> Option<&'a CT_P> {
+    for child in &cell.content {
+        let paragraph = match child {
+            CellContent::Paragraph(paragraph) => {
+                if *index == 0 {
+                    Some(paragraph)
+                } else {
+                    *index -= 1;
+                    None
+                }
+            }
+            CellContent::ContentControl(control) => nth_paragraph_in_control_ref(control, index),
+            CellContent::Table(_) => None,
         };
         if paragraph.is_some() {
             return paragraph;
@@ -23631,7 +23817,10 @@ fn take_table<'a>(table: &'a mut CT_Tbl, index: &mut usize) -> Option<&'a mut CT
     }
 }
 
-fn nth_table_in_body_ref<'a>(content: &'a [BodyContent], index: &mut usize) -> Option<&'a CT_Tbl> {
+fn nth_table_in_body_ref<'a>(
+    content: &'a [Arc<BodyContent>],
+    index: &mut usize,
+) -> Option<&'a CT_Tbl> {
     fn take<'a>(table: &'a CT_Tbl, index: &mut usize) -> Option<&'a CT_Tbl> {
         if *index == 0 {
             Some(table)
@@ -23668,7 +23857,7 @@ fn nth_table_in_body_ref<'a>(content: &'a [BodyContent], index: &mut usize) -> O
         None
     }
     for child in content {
-        let found = match child {
+        let found = match child.as_ref() {
             BodyContent::Table(table) => take(table, index),
             BodyContent::ContentControl(control) => in_control(control, index),
             BodyContent::Paragraph(_) | BodyContent::RawXml(_) => None,
@@ -23681,17 +23870,20 @@ fn nth_table_in_body_ref<'a>(content: &'a [BodyContent], index: &mut usize) -> O
 }
 
 fn nth_table_in_body<'a>(
-    content: &'a mut [BodyContent],
+    content: &'a mut [Arc<BodyContent>],
     index: &mut usize,
 ) -> Option<&'a mut CT_Tbl> {
+    // Locate on borrowed slots first with the mirrored schedule. Only the
+    // slot holding the target detaches.
     for child in content {
-        let table = match child {
-            BodyContent::Table(table) => take_table(table, index),
-            BodyContent::ContentControl(control) => nth_table_in_control(control, index),
-            BodyContent::Paragraph(_) | BodyContent::RawXml(_) => None,
-        };
-        if table.is_some() {
-            return table;
+        let before = *index;
+        if nth_table_in_body_ref(std::slice::from_ref(child), index).is_some() {
+            *index = before;
+            return match std::sync::Arc::make_mut(child) {
+                BodyContent::Table(table) => take_table(table, index),
+                BodyContent::ContentControl(control) => nth_table_in_control(control, index),
+                BodyContent::Paragraph(_) | BodyContent::RawXml(_) => None,
+            };
         }
     }
     None
@@ -24249,45 +24441,77 @@ fn scalar_cell_routes(
     Some(routes)
 }
 
+/// The direct body slot of one [`CT_Body::paragraph_slots`] entry and, for a
+/// paragraph directly owned by the block control in that slot, its ordinal
+/// among the control's direct paragraphs. `None` marks a paragraph nested
+/// deeper. Two slots can share one payload, so the slot selects the physical
+/// occurrence. Payloads inside one slot are owned, so the address search
+/// stays within that slot's own subtree.
+fn body_paragraph_route(
+    body: &CT_Body,
+    slot: usize,
+    paragraph: &CT_P,
+) -> Option<(usize, Option<usize>)> {
+    match body.content.get(slot)?.as_ref() {
+        BodyContent::Paragraph(_) => Some((slot, None)),
+        BodyContent::ContentControl(control) => control
+            .content
+            .iter()
+            .filter_map(|child| match child {
+                SdtContent::Paragraph(paragraph) => Some(paragraph),
+                _ => None,
+            })
+            .position(|direct| std::ptr::eq(direct, paragraph))
+            .map(|ordinal| (slot, Some(ordinal))),
+        _ => None,
+    }
+}
+
+/// [`body_paragraph_route`] of every paragraph, in [`CT_Body::paragraphs`]
+/// order. Each control's direct paragraphs are indexed once.
+fn body_paragraph_occurrences(body: &CT_Body) -> Vec<Option<(usize, Option<usize>)>> {
+    let mut control: Option<(usize, HashMap<*const CT_P, usize>)> = None;
+    body.paragraph_slots()
+        .map(|(slot, paragraph)| match body.content[slot].as_ref() {
+            BodyContent::Paragraph(_) => Some((slot, None)),
+            BodyContent::ContentControl(owner) => {
+                if control.as_ref().is_none_or(|(cached, _)| *cached != slot) {
+                    let ordinals = owner
+                        .content
+                        .iter()
+                        .filter_map(|child| match child {
+                            SdtContent::Paragraph(paragraph) => Some(paragraph as *const CT_P),
+                            _ => None,
+                        })
+                        .enumerate()
+                        .map(|(ordinal, paragraph)| (paragraph, ordinal))
+                        .collect();
+                    control = Some((slot, ordinals));
+                }
+                control
+                    .as_ref()
+                    .and_then(|(_, ordinals)| ordinals.get(&(paragraph as *const CT_P)))
+                    .map(|ordinal| (slot, Some(*ordinal)))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 /// The body story path of each paragraph of `body`, in
 /// [`CT_Body::paragraphs`] order, as [`Document::paragraph_story_location`]
 /// resolves it from the body story items `items`, or `None` where it gives
 /// no location.
 fn body_paragraph_routes(body: &CT_Body, items: &[StoryItemSpan]) -> Vec<Option<Vec<usize>>> {
-    let mut targets = HashMap::new();
-    for (slot, child) in body.content.iter().enumerate() {
-        match child {
-            BodyContent::Paragraph(paragraph) => {
-                targets
-                    .entry(paragraph.as_ref() as *const CT_P)
-                    .or_insert((slot, None));
-            }
-            BodyContent::ContentControl(control) => {
-                for (ordinal, paragraph) in control
-                    .content
-                    .iter()
-                    .filter_map(|child| match child {
-                        SdtContent::Paragraph(paragraph) => Some(paragraph),
-                        _ => None,
-                    })
-                    .enumerate()
-                {
-                    targets
-                        .entry(paragraph as *const CT_P)
-                        .or_insert((slot, Some(ordinal)));
-                }
-            }
-            _ => {}
-        }
-    }
     let direct = items
         .iter()
         .enumerate()
         .filter(|(_, item)| item.direct_owner_child)
         .collect::<Vec<_>>();
-    body.paragraphs()
-        .map(|paragraph| {
-            let (slot, ordinal) = *targets.get(&(paragraph as *const CT_P))?;
+    body_paragraph_occurrences(body)
+        .into_iter()
+        .map(|occurrence| {
+            let (slot, ordinal) = occurrence?;
             let (item_index, item) = direct.get(slot)?;
             let expected_kind = if ordinal.is_some() {
                 StoryItemKind::ContentControl
@@ -24311,11 +24535,12 @@ fn cell_paragraph_routes(
     owners: &[StoryOwnerSpan],
     part_name: &str,
 ) -> Result<(HashMap<(usize, usize, usize), Vec<ContentLocation>>, bool)> {
-    let mut addresses = HashMap::<*const CT_Tc, (usize, usize, usize)>::new();
-    for (table_index, table) in body.tables().enumerate() {
+    // A cell address names a cell only within its own body slot.
+    let mut addresses = HashMap::<(usize, *const CT_Tc), (usize, usize, usize)>::new();
+    for (table_index, (slot, table)) in body.table_slots().enumerate() {
         for (row_index, row) in table.rows.iter().enumerate() {
             for (cell_index, cell) in row.cells.iter().enumerate() {
-                addresses.entry(cell as *const CT_Tc).or_insert((
+                addresses.entry((slot, cell as *const CT_Tc)).or_insert((
                     table_index,
                     row_index,
                     cell_index,
@@ -24364,19 +24589,21 @@ fn cell_paragraph_routes(
         let counter = ordinals.entry(content).or_insert(0);
         let mut ordinal = *counter;
         *counter += 1;
-        let modeled = match body.content.get_mut(content) {
-            Some(BodyContent::Table(table)) => nth_cell_in_table(table.as_mut(), &mut ordinal),
+        // The caller's mutable body access stays the gateway. Lookup borrows the
+        // slot without detaching it.
+        let modeled = match body.content.get(content).map(Arc::as_ref) {
+            Some(BodyContent::Table(table)) => nth_cell_in_table_ref(table.as_ref(), &mut ordinal),
             Some(BodyContent::ContentControl(control)) => {
-                nth_cell_in_control(control.as_mut(), &mut ordinal)
+                nth_cell_in_control_ref(control.as_ref(), &mut ordinal)
             }
             _ => None,
         };
         let Some((pointer, count)) =
-            modeled.map(|cell| (&*cell as *const CT_Tc, cell.paragraphs().len()))
+            modeled.map(|cell| (cell as *const CT_Tc, cell.paragraphs().len()))
         else {
             continue;
         };
-        let Some(address) = addresses.get(&pointer) else {
+        let Some(address) = addresses.get(&(content, pointer)) else {
             continue;
         };
         if !seen.insert(*address) {
@@ -24527,6 +24754,139 @@ fn take_cell<'a>(cell: &'a mut CT_Tc, index: &mut usize) -> Option<&'a mut CT_Tc
                 let nested = match child {
                     CellContent::Table(table) => nth_cell_in_table(table, index),
                     CellContent::ContentControl(control) => nth_cell_in_control(control, index),
+                    CellContent::Paragraph(_) => None,
+                };
+                if nested.is_some() {
+                    return nested;
+                }
+            }
+            None
+        }
+    })();
+    #[cfg(debug_assertions)]
+    leave_native_work(6, observation, result.is_some());
+    result
+}
+
+// Immutable counterparts of the nth cell helpers above, with the same branch,
+// count and work schedule. Lookup through a shared body slot must not detach
+// it, so a cell address taken from the live candidate stays that address.
+fn nth_cell_in_control_ref<'a>(control: &'a CT_Sdt, index: &mut usize) -> Option<&'a CT_Tc> {
+    for child in &control.content {
+        let cell = match child {
+            SdtContent::Table(table) => nth_cell_in_table_ref(table, index),
+            SdtContent::Row(row) => nth_cell_in_row_ref(row, index),
+            SdtContent::Cell(cell) => take_cell_ref(cell, index),
+            SdtContent::ContentControl(control) => nth_cell_in_control_ref(control, index),
+            SdtContent::Paragraph(_) | SdtContent::Run(_) | SdtContent::RawXml(_) => None,
+        };
+        if cell.is_some() {
+            return cell;
+        }
+    }
+    None
+}
+
+fn nth_cell_in_table_ref<'a>(table: &'a CT_Tbl, index: &mut usize) -> Option<&'a CT_Tc> {
+    let CT_Tbl {
+        rows,
+        content_controls,
+        ..
+    } = table;
+    let mut selected_control = None;
+    let mut selected_row = None;
+    for boundary in 0..=rows.len() {
+        for (control_index, (_, _, control)) in content_controls
+            .iter()
+            .enumerate()
+            .filter(|(_, (at, _, _))| *at == boundary)
+        {
+            let count = cell_count_in_control(control);
+            if *index < count {
+                selected_control = Some(control_index);
+                break;
+            }
+            *index -= count;
+        }
+        if selected_control.is_some() {
+            break;
+        }
+        if let Some(row) = rows.get(boundary) {
+            let count = cell_count_in_row(row);
+            if *index < count {
+                selected_row = Some(boundary);
+                break;
+            }
+            *index -= count;
+        }
+    }
+    if let Some(control_index) = selected_control {
+        nth_cell_in_control_ref(&content_controls[control_index].2, index)
+    } else if let Some(row_index) = selected_row {
+        nth_cell_in_row_ref(&rows[row_index], index)
+    } else {
+        None
+    }
+}
+
+fn nth_cell_in_row_ref<'a>(row: &'a CT_Row, index: &mut usize) -> Option<&'a CT_Tc> {
+    let CT_Row {
+        cells,
+        content_controls,
+        ..
+    } = row;
+    let mut selected_control = None;
+    let mut selected_cell = None;
+    for boundary in 0..=cells.len() {
+        for (control_index, (_, _, control)) in content_controls
+            .iter()
+            .enumerate()
+            .filter(|(_, (at, _, _))| *at == boundary)
+        {
+            let count = cell_count_in_control(control);
+            if *index < count {
+                selected_control = Some(control_index);
+                break;
+            }
+            *index -= count;
+        }
+        if selected_control.is_some() {
+            break;
+        }
+        if let Some(cell) = cells.get(boundary) {
+            let count = 1 + cell_count_in_cell(cell);
+            if *index < count {
+                selected_cell = Some(boundary);
+                break;
+            }
+            *index -= count;
+        }
+    }
+    if let Some(control_index) = selected_control {
+        nth_cell_in_control_ref(&content_controls[control_index].2, index)
+    } else if let Some(cell_index) = selected_cell {
+        take_cell_ref(&cells[cell_index], index)
+    } else {
+        None
+    }
+}
+
+fn take_cell_ref<'a>(cell: &'a CT_Tc, index: &mut usize) -> Option<&'a CT_Tc> {
+    #[cfg(debug_assertions)]
+    let observation = enter_native_work(6);
+    let result = (|| {
+        #[cfg(debug_assertions)]
+        native_work_extent(3, 1);
+        #[cfg(test)]
+        FX237_LEGACY_CELL_STEPS.set(FX237_LEGACY_CELL_STEPS.get() + 1);
+        if *index == 0 {
+            Some(cell)
+        } else {
+            *index -= 1;
+            for child in &cell.content {
+                let nested = match child {
+                    CellContent::Table(table) => nth_cell_in_table_ref(table, index),
+                    CellContent::ContentControl(control) => nth_cell_in_control_ref(control, index),
                     CellContent::Paragraph(_) => None,
                 };
                 if nested.is_some() {
@@ -24995,12 +25355,12 @@ fn insert_html_content_into_cell(
 }
 
 pub(crate) fn visit_body_paragraphs<'a>(
-    content: &'a [BodyContent],
+    content: &'a [Arc<BodyContent>],
     accepted: bool,
     visitor: &mut impl FnMut(&'a CT_P),
 ) {
     for item in content {
-        match item {
+        match item.as_ref() {
             BodyContent::Paragraph(paragraph) => visit_paragraph(paragraph, accepted, visitor),
             BodyContent::Table(table) => visit_table(table, accepted, visitor),
             BodyContent::ContentControl(control) => visit_sdt(control, accepted, visitor),
@@ -25083,10 +25443,10 @@ fn visit_sdt<'a>(control: &'a CT_Sdt, accepted: bool, visitor: &mut impl FnMut(&
 /// content controls wrap included. Tables are not entered, with or without a
 /// control around them. This is what [`Document::headings`] and
 /// [`Document::links`] read.
-fn block_paragraphs(content: &[BodyContent]) -> Vec<&CT_P> {
+fn block_paragraphs(content: &[Arc<BodyContent>]) -> Vec<&CT_P> {
     let mut paragraphs = Vec::new();
     for item in content {
-        match item {
+        match item.as_ref() {
             BodyContent::Paragraph(paragraph) => paragraphs.push(paragraph.as_ref()),
             BodyContent::ContentControl(control) => {
                 collect_block_control_paragraphs(control, &mut paragraphs);
@@ -25171,12 +25531,15 @@ fn push_control_text(control: &CT_Sdt, text: &mut String) {
     }
 }
 
+/// The eager walk, which detaches every slot. Production uses
+/// `visit_body_paragraphs_lazy`, and controls keep this as their reference.
+#[cfg(test)]
 pub(crate) fn visit_body_paragraphs_mut(
-    content: &mut [BodyContent],
+    content: &mut [Arc<BodyContent>],
     visitor: &mut impl FnMut(&mut CT_P),
 ) {
     for item in content {
-        match item {
+        match std::sync::Arc::make_mut(item) {
             BodyContent::Paragraph(paragraph) => visit_paragraph_mut(paragraph, visitor),
             BodyContent::Table(table) => visit_table_mut(table, visitor),
             BodyContent::ContentControl(control) => visit_sdt_mut(control, visitor),
@@ -25185,6 +25548,7 @@ pub(crate) fn visit_body_paragraphs_mut(
     }
 }
 
+#[cfg(test)]
 fn visit_paragraph_mut(paragraph: &mut CT_P, visitor: &mut impl FnMut(&mut CT_P)) {
     visitor(paragraph);
     for (_, _, _, control) in &mut paragraph.content_controls {
@@ -25192,6 +25556,7 @@ fn visit_paragraph_mut(paragraph: &mut CT_P, visitor: &mut impl FnMut(&mut CT_P)
     }
 }
 
+#[cfg(test)]
 fn visit_table_mut(table: &mut CT_Tbl, visitor: &mut impl FnMut(&mut CT_P)) {
     for index in 0..=table.rows.len() {
         for (_, _, control) in table
@@ -25207,6 +25572,7 @@ fn visit_table_mut(table: &mut CT_Tbl, visitor: &mut impl FnMut(&mut CT_P)) {
     }
 }
 
+#[cfg(test)]
 fn visit_row_mut(row: &mut CT_Row, visitor: &mut impl FnMut(&mut CT_P)) {
     for index in 0..=row.cells.len() {
         for (_, _, control) in row
@@ -25222,6 +25588,7 @@ fn visit_row_mut(row: &mut CT_Row, visitor: &mut impl FnMut(&mut CT_P)) {
     }
 }
 
+#[cfg(test)]
 fn visit_cell_mut(cell: &mut CT_Tc, visitor: &mut impl FnMut(&mut CT_P)) {
     for item in &mut cell.content {
         match item {
@@ -25232,6 +25599,7 @@ fn visit_cell_mut(cell: &mut CT_Tc, visitor: &mut impl FnMut(&mut CT_P)) {
     }
 }
 
+#[cfg(test)]
 fn visit_sdt_mut(control: &mut CT_Sdt, visitor: &mut impl FnMut(&mut CT_P)) {
     for item in &mut control.content {
         match item {
@@ -25242,6 +25610,415 @@ fn visit_sdt_mut(control: &mut CT_Sdt, visitor: &mut impl FnMut(&mut CT_P)) {
             SdtContent::Run(_) | SdtContent::RawXml(_) => {}
             SdtContent::ContentControl(nested) => visit_sdt_mut(nested, visitor),
         }
+    }
+}
+
+/// One step from a body slot payload toward a paragraph that
+/// `visit_body_paragraphs_lazy` reaches, in `visit_body_paragraphs_mut` order.
+#[derive(Clone, Copy)]
+pub(crate) enum ParagraphStep {
+    ParagraphControl(usize),
+    TableControl(usize),
+    Row(usize),
+    RowControl(usize),
+    Cell(usize),
+    CellItem(usize),
+    ControlItem(usize),
+}
+
+enum BodyNode<'a> {
+    Paragraph(&'a CT_P),
+    Table(&'a CT_Tbl),
+    Row(&'a CT_Row),
+    Cell(&'a CT_Tc),
+    Control(&'a CT_Sdt),
+    Other,
+}
+
+fn body_node<'a>(content: &'a BodyContent, path: &[ParagraphStep]) -> BodyNode<'a> {
+    let mut node = match content {
+        BodyContent::Paragraph(paragraph) => BodyNode::Paragraph(paragraph),
+        BodyContent::Table(table) => BodyNode::Table(table),
+        BodyContent::ContentControl(control) => BodyNode::Control(control),
+        BodyContent::RawXml(_) => BodyNode::Other,
+    };
+    for step in path {
+        node = match (node, *step) {
+            (BodyNode::Paragraph(paragraph), ParagraphStep::ParagraphControl(index)) => {
+                BodyNode::Control(&paragraph.content_controls[index].3)
+            }
+            (BodyNode::Table(table), ParagraphStep::TableControl(index)) => {
+                BodyNode::Control(&table.content_controls[index].2)
+            }
+            (BodyNode::Table(table), ParagraphStep::Row(index)) => {
+                BodyNode::Row(&table.rows[index])
+            }
+            (BodyNode::Row(row), ParagraphStep::RowControl(index)) => {
+                BodyNode::Control(&row.content_controls[index].2)
+            }
+            (BodyNode::Row(row), ParagraphStep::Cell(index)) => BodyNode::Cell(&row.cells[index]),
+            (BodyNode::Cell(cell), ParagraphStep::CellItem(index)) => match &cell.content[index] {
+                CellContent::Paragraph(paragraph) => BodyNode::Paragraph(paragraph),
+                CellContent::Table(table) => BodyNode::Table(table),
+                CellContent::ContentControl(control) => BodyNode::Control(control),
+            },
+            (BodyNode::Control(control), ParagraphStep::ControlItem(index)) => {
+                match &control.content[index] {
+                    SdtContent::Paragraph(paragraph) => BodyNode::Paragraph(paragraph),
+                    SdtContent::Table(table) => BodyNode::Table(table),
+                    SdtContent::Row(row) => BodyNode::Row(row),
+                    SdtContent::Cell(cell) => BodyNode::Cell(cell),
+                    SdtContent::ContentControl(nested) => BodyNode::Control(nested),
+                    SdtContent::Run(_) | SdtContent::RawXml(_) => BodyNode::Other,
+                }
+            }
+            _ => BodyNode::Other,
+        };
+    }
+    node
+}
+
+fn body_paragraph_mut<'a>(content: &'a mut BodyContent, path: &[ParagraphStep]) -> &'a mut CT_P {
+    enum Node<'a> {
+        Paragraph(&'a mut CT_P),
+        Table(&'a mut CT_Tbl),
+        Row(&'a mut CT_Row),
+        Cell(&'a mut CT_Tc),
+        Control(&'a mut CT_Sdt),
+    }
+    let mut node = match content {
+        BodyContent::Paragraph(paragraph) => Node::Paragraph(paragraph),
+        BodyContent::Table(table) => Node::Table(table),
+        BodyContent::ContentControl(control) => Node::Control(control),
+        BodyContent::RawXml(_) => unreachable!("a lazily visited paragraph path starts at a block"),
+    };
+    for step in path {
+        node = match (node, *step) {
+            (Node::Paragraph(paragraph), ParagraphStep::ParagraphControl(index)) => {
+                Node::Control(&mut paragraph.content_controls[index].3)
+            }
+            (Node::Table(table), ParagraphStep::TableControl(index)) => {
+                Node::Control(&mut table.content_controls[index].2)
+            }
+            (Node::Table(table), ParagraphStep::Row(index)) => Node::Row(&mut table.rows[index]),
+            (Node::Row(row), ParagraphStep::RowControl(index)) => {
+                Node::Control(&mut row.content_controls[index].2)
+            }
+            (Node::Row(row), ParagraphStep::Cell(index)) => Node::Cell(&mut row.cells[index]),
+            (Node::Cell(cell), ParagraphStep::CellItem(index)) => match &mut cell.content[index] {
+                CellContent::Paragraph(paragraph) => Node::Paragraph(paragraph),
+                CellContent::Table(table) => Node::Table(table),
+                CellContent::ContentControl(control) => Node::Control(control),
+            },
+            (Node::Control(control), ParagraphStep::ControlItem(index)) => {
+                match &mut control.content[index] {
+                    SdtContent::Paragraph(paragraph) => Node::Paragraph(paragraph),
+                    SdtContent::Table(table) => Node::Table(table),
+                    SdtContent::Row(row) => Node::Row(row),
+                    SdtContent::Cell(cell) => Node::Cell(cell),
+                    SdtContent::ContentControl(nested) => Node::Control(nested),
+                    SdtContent::Run(_) | SdtContent::RawXml(_) => {
+                        unreachable!("a lazily visited paragraph path names no run")
+                    }
+                }
+            }
+            _ => unreachable!("a lazily visited paragraph path follows its own walk"),
+        };
+    }
+    match node {
+        Node::Paragraph(paragraph) => paragraph,
+        _ => unreachable!("a lazily visited paragraph path ends at a paragraph"),
+    }
+}
+
+/// The shared body slot that holds a lazily visited paragraph.
+pub(crate) enum LazySlot<'a> {
+    Body(&'a mut Arc<BodyContent>),
+    Glossary {
+        owner: &'a mut Arc<rdocx_oxml::glossary::CT_GlossaryDocument>,
+        part: usize,
+        slot: usize,
+    },
+}
+
+impl LazySlot<'_> {
+    fn content(&self) -> &BodyContent {
+        match self {
+            Self::Body(slot) => slot,
+            Self::Glossary { owner, part, slot } => &owner.doc_parts[*part].body.content[*slot],
+        }
+    }
+
+    /// Detach the owner and the slot, and nothing else.
+    fn content_mut(&mut self) -> &mut BodyContent {
+        match self {
+            Self::Body(slot) => Arc::make_mut(slot),
+            Self::Glossary { owner, part, slot } => {
+                Arc::make_mut(&mut Arc::make_mut(owner).doc_parts[*part].body.content[*slot])
+            }
+        }
+    }
+}
+
+/// A paragraph reached by a lazy whole-model visitor. `get` borrows the
+/// current payload. Only `get_mut` detaches the owner and slot that hold it,
+/// so a visitor that changes nothing leaves every shared payload shared.
+pub(crate) enum LazyParagraph<'a, 'b> {
+    Body {
+        slot: &'a mut LazySlot<'b>,
+        path: &'a [ParagraphStep],
+    },
+    Footnote {
+        owner: &'a mut Arc<rdocx_oxml::footnotes::CT_Footnotes>,
+        note: usize,
+        paragraph: usize,
+    },
+    Comment {
+        owner: &'a mut Arc<rdocx_oxml::comments::CT_Comments>,
+        comment: usize,
+        paragraph: usize,
+    },
+}
+
+impl LazyParagraph<'_, '_> {
+    pub(crate) fn get(&self) -> &CT_P {
+        match self {
+            Self::Body { slot, path } => match body_node(slot.content(), path) {
+                BodyNode::Paragraph(paragraph) => paragraph,
+                _ => unreachable!("a lazily visited paragraph path ends at a paragraph"),
+            },
+            Self::Footnote {
+                owner,
+                note,
+                paragraph,
+            } => &owner.footnotes[*note].paragraphs[*paragraph],
+            Self::Comment {
+                owner,
+                comment,
+                paragraph,
+            } => &owner.comments[*comment].paragraphs[*paragraph],
+        }
+    }
+
+    /// Replace the whole paragraph. A shared direct body paragraph slot gets
+    /// a new handle, so its old payload is not copied only to be overwritten.
+    /// Any other paragraph detaches its owner and slot and is replaced there.
+    pub(crate) fn install(&mut self, candidate: CT_P) {
+        if let Self::Body { slot, path } = self
+            && path.is_empty()
+            && let LazySlot::Body(handle) = &mut **slot
+            && Arc::get_mut(handle).is_none()
+        {
+            **handle = Arc::new(BodyContent::Paragraph(Box::new(candidate)));
+            return;
+        }
+        rdocx_oxml::placeholder::install_paragraph_candidate(self.get_mut(), candidate);
+    }
+
+    pub(crate) fn get_mut(&mut self) -> &mut CT_P {
+        match self {
+            Self::Body { slot, path } => body_paragraph_mut(slot.content_mut(), path),
+            Self::Footnote {
+                owner,
+                note,
+                paragraph,
+            } => &mut Arc::make_mut(owner).footnotes[*note].paragraphs[*paragraph],
+            Self::Comment {
+                owner,
+                comment,
+                paragraph,
+            } => &mut Arc::make_mut(owner).comments[*comment].paragraphs[*paragraph],
+        }
+    }
+}
+
+/// `visit_body_paragraphs_mut` for a visitor that usually changes nothing.
+/// It reaches the same paragraphs in the same order, and a slot detaches only
+/// when the visitor asks for its paragraph mutably.
+pub(crate) fn visit_body_paragraphs_lazy(
+    content: &mut [Arc<BodyContent>],
+    visitor: &mut impl FnMut(&mut LazyParagraph<'_, '_>),
+) {
+    let mut path = Vec::new();
+    for slot in content {
+        visit_slot_paragraphs_lazy(&mut LazySlot::Body(slot), &mut path, visitor);
+    }
+}
+
+fn visit_slot_paragraphs_lazy(
+    slot: &mut LazySlot<'_>,
+    path: &mut Vec<ParagraphStep>,
+    visitor: &mut impl FnMut(&mut LazyParagraph<'_, '_>),
+) {
+    if matches!(body_node(slot.content(), path), BodyNode::Paragraph(_)) {
+        visitor(&mut LazyParagraph::Body {
+            slot,
+            path: path.as_slice(),
+        });
+        // The visitor may change the paragraph, so read its controls after it.
+        let controls = match body_node(slot.content(), path) {
+            BodyNode::Paragraph(paragraph) => paragraph.content_controls.len(),
+            _ => 0,
+        };
+        for index in 0..controls {
+            path.push(ParagraphStep::ParagraphControl(index));
+            visit_slot_paragraphs_lazy(slot, path, visitor);
+            path.pop();
+        }
+        return;
+    }
+    let steps = match body_node(slot.content(), path) {
+        BodyNode::Table(table) => {
+            let mut steps = Vec::new();
+            for index in 0..=table.rows.len() {
+                for (control, (at, _, _)) in table.content_controls.iter().enumerate() {
+                    if *at == index {
+                        steps.push(ParagraphStep::TableControl(control));
+                    }
+                }
+                if index < table.rows.len() {
+                    steps.push(ParagraphStep::Row(index));
+                }
+            }
+            steps
+        }
+        BodyNode::Row(row) => {
+            let mut steps = Vec::new();
+            for index in 0..=row.cells.len() {
+                for (control, (at, _, _)) in row.content_controls.iter().enumerate() {
+                    if *at == index {
+                        steps.push(ParagraphStep::RowControl(control));
+                    }
+                }
+                if index < row.cells.len() {
+                    steps.push(ParagraphStep::Cell(index));
+                }
+            }
+            steps
+        }
+        BodyNode::Cell(cell) => (0..cell.content.len())
+            .map(ParagraphStep::CellItem)
+            .collect(),
+        BodyNode::Control(control) => (0..control.content.len())
+            .map(ParagraphStep::ControlItem)
+            .collect(),
+        BodyNode::Paragraph(_) | BodyNode::Other => Vec::new(),
+    };
+    for step in steps {
+        path.push(step);
+        visit_slot_paragraphs_lazy(slot, path, visitor);
+        path.pop();
+    }
+}
+
+/// Replace every masked relationship id in a call-local story copy: authored
+/// drawing references, hyperlinks and section header and footer references.
+/// Only a slot holding a drawing, or a paragraph carrying a masked id,
+/// detaches.
+fn mask_body_relationships(body: &mut CT_Body, remap: &HashMap<String, String>) {
+    visit_authored_drawings_mut(&mut body.content, &mut |drawing| {
+        if let Some(mut drawing) = drawing
+            .inline
+            .as_mut()
+            .map(DrawingMut::Inline)
+            .or_else(|| drawing.anchor.as_mut().map(DrawingMut::Anchor))
+        {
+            drawing.remap_relationship(remap);
+        }
+    });
+    visit_body_paragraphs_lazy(&mut body.content, &mut |paragraph| {
+        let read = paragraph.get();
+        let masks = read
+            .hyperlinks
+            .iter()
+            .filter_map(|hyperlink| hyperlink.rel_id.as_ref())
+            .chain(
+                read.properties
+                    .as_ref()
+                    .and_then(|properties| properties.sect_pr.as_ref())
+                    .into_iter()
+                    .flat_map(|section| section.header_refs.iter().chain(&section.footer_refs))
+                    .map(|reference| &reference.rel_id),
+            )
+            .any(|id| remap.contains_key(id));
+        if !masks {
+            return;
+        }
+        let paragraph = paragraph.get_mut();
+        for hyperlink in &mut paragraph.hyperlinks {
+            if let Some(id) = &mut hyperlink.rel_id
+                && let Some(updated) = remap.get(id)
+            {
+                id.clone_from(updated);
+            }
+        }
+        if let Some(section) = paragraph
+            .properties
+            .as_mut()
+            .and_then(|properties| properties.sect_pr.as_mut())
+        {
+            for reference in section
+                .header_refs
+                .iter_mut()
+                .chain(&mut section.footer_refs)
+            {
+                if let Some(updated) = remap.get(&reference.rel_id) {
+                    reference.rel_id.clone_from(updated);
+                }
+            }
+        }
+    });
+    if let Some(section) = &mut body.sect_pr {
+        for reference in section
+            .header_refs
+            .iter_mut()
+            .chain(&mut section.footer_refs)
+        {
+            if let Some(updated) = remap.get(&reference.rel_id) {
+                reference.rel_id.clone_from(updated);
+            }
+        }
+    }
+}
+
+/// Whether a paragraph holds a raw bookmark marker record that the authored
+/// bookmark remap could rewrite, wherever the paragraph writer places it or
+/// skips it. Mirrors `CT_P::remap_authored_bookmark_ids`, which rewrites the
+/// paragraph's raw records and the RawXml children of its inline controls.
+fn holds_raw_bookmark_record(paragraph: &CT_P) -> bool {
+    fn marker(raw: &[u8]) -> bool {
+        raw.starts_with(b"<w:bookmarkStart ") || raw.starts_with(b"<w:bookmarkEnd ")
+    }
+    fn control(value: &CT_Sdt) -> bool {
+        value.content.iter().any(|content| match content {
+            SdtContent::RawXml(raw) => marker(raw),
+            SdtContent::ContentControl(value) => control(value),
+            _ => false,
+        })
+    }
+    paragraph.extra_xml.iter().any(|(_, raw)| marker(raw))
+        || paragraph
+            .content_controls
+            .iter()
+            .any(|(_, _, _, value)| control(value))
+}
+
+/// Count a replacement prepared on a lazily visited paragraph, detaching its
+/// slot only to install a changed paragraph, or keep its first error.
+fn install_prepared_replacement(
+    paragraph: &mut LazyParagraph<'_, '_>,
+    prepared: rdocx_oxml::Result<(usize, Option<CT_P>)>,
+    count: &mut usize,
+    failure: &mut Option<rdocx_oxml::OxmlError>,
+) {
+    match prepared {
+        Ok((found, candidate)) => {
+            *count += found;
+            if let Some(candidate) = candidate {
+                paragraph.install(candidate);
+            }
+        }
+        Err(error) => *failure = Some(error),
     }
 }
 
@@ -25577,8 +26354,8 @@ fn merge_table_style_properties(
     updated
 }
 
-fn body_references_style(content: &[BodyContent], style_id: &str) -> bool {
-    content.iter().any(|item| match item {
+fn body_references_style(content: &[Arc<BodyContent>], style_id: &str) -> bool {
+    content.iter().any(|item| match item.as_ref() {
         BodyContent::Paragraph(paragraph) => paragraph_references_style(paragraph, style_id),
         BodyContent::Table(table) => table_references_style(table, style_id),
         BodyContent::ContentControl(control) => control_references_style(control, style_id),
@@ -25695,9 +26472,9 @@ fn xml_references_style(xml: &[u8], style_id: &str) -> Result<bool> {
     }
 }
 
-fn collect_relationship_ids(content: &[BodyContent], output: &mut Vec<String>) {
+fn collect_relationship_ids(content: &[Arc<BodyContent>], output: &mut Vec<String>) {
     for item in content {
-        match item {
+        match item.as_ref() {
             BodyContent::Paragraph(paragraph) => {
                 collect_paragraph_relationship_ids(paragraph, output)
             }
@@ -25880,11 +26657,11 @@ pub(crate) enum ExportItem<'a> {
 /// The body children in document order with their source paths, `body[i]`.
 /// A block content control is transparent: what it wraps follows it at
 /// `{its path}/content[k]`, nested controls included.
-pub(crate) fn body_export_items(content: &[BodyContent]) -> Vec<(ExportItem<'_>, String)> {
+pub(crate) fn body_export_items(content: &[Arc<BodyContent>]) -> Vec<(ExportItem<'_>, String)> {
     let mut items = Vec::new();
     for (index, item) in content.iter().enumerate() {
         let path = format!("body[{index}]");
-        match item {
+        match item.as_ref() {
             BodyContent::Paragraph(paragraph) => {
                 items.push((ExportItem::Paragraph(paragraph), path))
             }
@@ -26006,7 +26783,7 @@ fn push_control_cell_content(control: &CT_Sdt, content: &mut Vec<CellContent>) {
 /// of the accepted view of every paragraph (see `CT_P::accepted_view`), in
 /// the paragraphs [`visit_body_paragraphs`] reaches.
 pub(crate) fn visit_accepted_drawings(
-    content: &[BodyContent],
+    content: &[Arc<BodyContent>],
     visitor: &mut impl FnMut(&CT_Drawing),
 ) {
     visit_body_paragraphs(content, true, &mut |paragraph| {
@@ -26016,9 +26793,12 @@ pub(crate) fn visit_accepted_drawings(
     });
 }
 
-pub(crate) fn visit_all_drawings(content: &[BodyContent], visitor: &mut impl FnMut(&CT_Drawing)) {
+pub(crate) fn visit_all_drawings(
+    content: &[Arc<BodyContent>],
+    visitor: &mut impl FnMut(&CT_Drawing),
+) {
     for item in content {
-        match item {
+        match item.as_ref() {
             BodyContent::Paragraph(paragraph) => visit_paragraph_drawings(paragraph, visitor),
             BodyContent::Table(table) => visit_table_drawings(table, visitor),
             BodyContent::ContentControl(control) => visit_sdt_drawings(control, visitor),
@@ -26028,11 +26808,18 @@ pub(crate) fn visit_all_drawings(content: &[BodyContent], visitor: &mut impl FnM
 }
 
 pub(crate) fn visit_all_drawings_mut(
-    content: &mut [BodyContent],
+    content: &mut [Arc<BodyContent>],
     visitor: &mut impl FnMut(&mut CT_Drawing),
 ) {
     for item in content {
-        match item {
+        // The borrowed twin reaches the same drawings, so a slot without one
+        // is never visited and stays shared.
+        let mut holds_drawing = false;
+        visit_all_drawings(std::slice::from_ref(item), &mut |_| holds_drawing = true);
+        if !holds_drawing {
+            continue;
+        }
+        match std::sync::Arc::make_mut(item) {
             BodyContent::Paragraph(paragraph) => visit_paragraph_drawings_mut(paragraph, visitor),
             BodyContent::Table(table) => visit_table_drawings_mut(table, visitor),
             BodyContent::ContentControl(control) => visit_sdt_drawings_mut(control, visitor),
@@ -26041,7 +26828,7 @@ pub(crate) fn visit_all_drawings_mut(
     }
 }
 
-fn visit_authored_drawings(content: &[BodyContent], visitor: &mut impl FnMut(&CT_Drawing)) {
+fn visit_authored_drawings(content: &[Arc<BodyContent>], visitor: &mut impl FnMut(&CT_Drawing)) {
     visit_all_drawings(content, &mut |drawing| {
         if authored_drawing(drawing) {
             visitor(drawing);
@@ -26050,7 +26837,7 @@ fn visit_authored_drawings(content: &[BodyContent], visitor: &mut impl FnMut(&CT
 }
 
 fn visit_authored_drawings_mut(
-    content: &mut [BodyContent],
+    content: &mut [Arc<BodyContent>],
     visitor: &mut impl FnMut(&mut CT_Drawing),
 ) {
     visit_all_drawings_mut(content, &mut |drawing| {
@@ -26058,6 +26845,25 @@ fn visit_authored_drawings_mut(
             visitor(drawing);
         }
     });
+}
+
+/// `visit_authored_drawings_mut` for a visitor that changes only drawings
+/// for which `changes` holds and has no other effect. Only a slot holding
+/// such a drawing detaches.
+fn visit_authored_drawings_changing(
+    content: &mut [Arc<BodyContent>],
+    changes: &impl Fn(&CT_Drawing) -> bool,
+    visitor: &mut impl FnMut(&mut CT_Drawing),
+) {
+    for slot in content {
+        let mut changed = false;
+        visit_authored_drawings(std::slice::from_ref(slot), &mut |drawing| {
+            changed |= changes(drawing);
+        });
+        if changed {
+            visit_authored_drawings_mut(std::slice::from_mut(slot), visitor);
+        }
+    }
 }
 
 fn close_typed_story_drawing_namespaces(paragraph: &mut CT_P) -> Result<()> {
@@ -26378,7 +27184,7 @@ impl Document {
             doc_part_name: "/word/document.xml".to_string(),
             styles_part_name: Some(DEFAULT_STYLES_PART.to_owned()),
             numbering_part_name: None,
-            settings,
+            settings: settings.map(Arc::new),
             settings_part_name: compatible.then(|| DEFAULT_SETTINGS_PART.to_owned()),
             settings_owned: false,
             // A fresh package gains no web settings part. An ordinary save
@@ -26386,17 +27192,21 @@ impl Document {
             web_settings: None,
             web_settings_part_name: None,
             web_settings_owned: false,
-            theme: compatible.then(oxml_drawing::theme::CT_OfficeStyleSheet::office_default),
+            theme: compatible
+                .then(oxml_drawing::theme::CT_OfficeStyleSheet::office_default)
+                .map(Arc::new),
             theme_part_name: compatible.then(|| DEFAULT_THEME_PART.to_owned()),
             theme_dirty: false,
             font_table: compatible.then(|| {
-                FontTable::from_xml(DEFAULT_FONT_TABLE_XML.as_bytes())
-                    .expect("fresh Word font table must parse")
+                Arc::new(
+                    FontTable::from_xml(DEFAULT_FONT_TABLE_XML.as_bytes())
+                        .expect("fresh Word font table must parse"),
+                )
             }),
             font_table_part_name: compatible.then(|| DEFAULT_FONT_TABLE_PART.to_owned()),
             font_table_dirty: false,
-            identifiers,
-            footnotes: rdocx_oxml::footnotes::CT_Footnotes::new(),
+            identifiers: Arc::new(identifiers),
+            footnotes: Arc::new(rdocx_oxml::footnotes::CT_Footnotes::new()),
             footnotes_part_name: None,
             footnotes_root_namespace_declarations: Vec::new(),
             footnotes_dirty: false,
@@ -26666,16 +27476,34 @@ impl Document {
                         crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?);
                 }
             } else {
-                visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
-                    let _ = paragraph.remap_authored_bookmark_ids(&remap);
+                visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
+                    // The remap rewrites only bookmark markers, and its
+                    // projection refresh reparses the paragraph's own XML. A
+                    // paragraph whose XML holds no marker and whose
+                    // projection is empty keeps its value. A marked paragraph
+                    // detaches only when the remap or the refresh would
+                    // actually change it, decided on the borrowed paragraph.
+                    let read = paragraph.get();
+                    let mut xml = Vec::new();
+                    let marked = !read.bookmark_markers.is_empty()
+                        || holds_raw_bookmark_record(read)
+                        || read.to_xml(&mut quick_xml::Writer::new(&mut xml)).is_err()
+                        || xml.windows(8).any(|window| window == b"bookmark");
+                    if marked && read.authored_bookmark_remap_changes(&remap) {
+                        let _ = paragraph.get_mut().remap_authored_bookmark_ids(&remap);
+                    }
                 });
             }
+            // An unchanged id set, such as after an identity remap, keeps
+            // the shared identifier owner.
+            let mut authored = self.identifiers.authored_bookmark_ids.clone();
             for old in remap.keys() {
-                self.identifiers.authored_bookmark_ids.remove(old);
+                authored.remove(old);
             }
-            self.identifiers
-                .authored_bookmark_ids
-                .extend(remap.values());
+            authored.extend(remap.values());
+            if authored != self.identifiers.authored_bookmark_ids {
+                Arc::make_mut(&mut self.identifiers).authored_bookmark_ids = authored;
+            }
         }
         self.canonicalize_toc_bookmark_ids(template)?;
         Ok(())
@@ -26736,18 +27564,30 @@ impl Document {
         for (old, new) in remap {
             let old = old.parse::<i32>().expect("bookmark remap key is numeric");
             let new = new.parse::<i32>().expect("bookmark remap value is numeric");
-            self.identifiers.bookmark_ids.remove(&old);
-            self.identifiers.bookmark_ids.insert(new);
-            self.identifiers.preserved_bookmark_ids.remove(&old);
-            self.identifiers.preserved_bookmark_ids.insert(new);
-            self.identifiers.authored_toc_bookmark_ids.remove(&old);
-            self.identifiers.authored_toc_bookmark_ids.insert(new);
+            Arc::make_mut(&mut self.identifiers)
+                .bookmark_ids
+                .remove(&old);
+            Arc::make_mut(&mut self.identifiers)
+                .bookmark_ids
+                .insert(new);
+            Arc::make_mut(&mut self.identifiers)
+                .preserved_bookmark_ids
+                .remove(&old);
+            Arc::make_mut(&mut self.identifiers)
+                .preserved_bookmark_ids
+                .insert(new);
+            Arc::make_mut(&mut self.identifiers)
+                .authored_toc_bookmark_ids
+                .remove(&old);
+            Arc::make_mut(&mut self.identifiers)
+                .authored_toc_bookmark_ids
+                .insert(new);
         }
         Ok(())
     }
 
     fn canonicalize_numbering_ids(&mut self) -> Result<(HashMap<u32, u32>, HashMap<u32, u32>)> {
-        let Some(numbering) = self.numbering.as_ref() else {
+        let Some(numbering) = self.numbering.as_deref() else {
             return Ok((HashMap::new(), HashMap::new()));
         };
         let mut semantic_nums = Vec::new();
@@ -26815,17 +27655,24 @@ impl Document {
                 );
             }
         }
-        visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
-            if let Some(id) = paragraph
-                .properties
-                .as_mut()
-                .and_then(|properties| properties.num_id.as_mut())
-                && let Some(updated) = num_remap.get(id)
+        visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
+            if let Some(id) = paragraph.get().properties.as_ref().and_then(|p| p.num_id)
+                && let Some(updated) = num_remap.get(&id)
+                && *updated != id
             {
-                *id = *updated;
+                paragraph
+                    .get_mut()
+                    .properties
+                    .as_mut()
+                    .expect("read above")
+                    .num_id = Some(*updated);
             }
         });
-        let numbering = self.numbering.as_mut().expect("checked above");
+        let numbering = self
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .expect("checked above");
         for definition in &mut numbering.abstract_nums {
             if let Some(updated) = abstract_remap.get(&definition.abstract_num_id) {
                 definition.abstract_num_id = *updated;
@@ -27053,51 +27900,7 @@ impl Document {
             remap.insert(relationship_id.clone(), sentinel);
         }
 
-        visit_authored_drawings_mut(&mut masked.body.content, &mut |drawing| {
-            if let Some(mut drawing) = drawing
-                .inline
-                .as_mut()
-                .map(DrawingMut::Inline)
-                .or_else(|| drawing.anchor.as_mut().map(DrawingMut::Anchor))
-            {
-                drawing.remap_relationship(&remap);
-            }
-        });
-        visit_body_paragraphs_mut(&mut masked.body.content, &mut |paragraph| {
-            for hyperlink in &mut paragraph.hyperlinks {
-                if let Some(id) = &mut hyperlink.rel_id
-                    && let Some(updated) = remap.get(id)
-                {
-                    id.clone_from(updated);
-                }
-            }
-            if let Some(section) = paragraph
-                .properties
-                .as_mut()
-                .and_then(|properties| properties.sect_pr.as_mut())
-            {
-                for reference in section
-                    .header_refs
-                    .iter_mut()
-                    .chain(&mut section.footer_refs)
-                {
-                    if let Some(updated) = remap.get(&reference.rel_id) {
-                        reference.rel_id.clone_from(updated);
-                    }
-                }
-            }
-        });
-        if let Some(section) = &mut masked.body.sect_pr {
-            for reference in section
-                .header_refs
-                .iter_mut()
-                .chain(&mut section.footer_refs)
-            {
-                if let Some(updated) = remap.get(&reference.rel_id) {
-                    reference.rel_id.clone_from(updated);
-                }
-            }
-        }
+        mask_body_relationships(&mut masked.body, &remap);
 
         let (masked_xml, masked_blocks) = if owners_empty {
             Self::canonical_source_from(&masked, current_blocks.as_ref())?
@@ -27127,7 +27930,7 @@ impl Document {
     /// main story references it or the id leaves the relationship registry.
     pub(crate) fn register_pending_relationship(&mut self, owner: &str, id: &str) {
         if owner == self.doc_part_name {
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .pending_relationship_ids
                 .entry(relationship_owner_identity(owner))
                 .or_default()
@@ -27299,7 +28102,7 @@ impl Document {
         template: Option<&mut TemplateMainWriter<'_, '_>>,
     ) -> Result<()> {
         let owner_identity = relationship_owner_identity(&self.doc_part_name);
-        self.identifiers
+        Arc::make_mut(&mut self.identifiers)
             .authored_nested_story_relationship_ids
             .remove(&owner_identity);
         let related_parts = self.related_story_parts();
@@ -27315,7 +28118,7 @@ impl Document {
                 occupied_drawings.extend(live_ids);
             }
         }
-        self.identifiers
+        Arc::make_mut(&mut self.identifiers)
             .authored_nested_story_drawing_ids
             .remove(&owner_identity);
         self.canonicalize_related_story_relationships(
@@ -27323,7 +28126,7 @@ impl Document {
             &mut occupied_drawings,
             template,
         )?;
-        self.identifiers.drawing_ids = occupied_drawings;
+        Arc::make_mut(&mut self.identifiers).drawing_ids = occupied_drawings;
         self.canonicalize_image_parts(true)
     }
 
@@ -27443,8 +28246,7 @@ impl Document {
         // would point that name at another relationship. A main-story
         // reference, or disappearance from the registry, ends the hold.
         // Owner-part loss alone does not.
-        if let Some(pending) = self
-            .identifiers
+        if let Some(pending) = Arc::make_mut(&mut self.identifiers)
             .pending_relationship_ids
             .get_mut(&owner_identity)
         {
@@ -27592,14 +28394,16 @@ impl Document {
             relationships.items.extend(authored);
         }
         if !relationship_remap.is_empty() {
-            if let Some(occupied) = self.identifiers.relationship_ids.get_mut(&owner_identity) {
+            if let Some(occupied) = Arc::make_mut(&mut self.identifiers)
+                .relationship_ids
+                .get_mut(&owner_identity)
+            {
                 for old in relationship_remap.keys() {
                     occupied.remove(old);
                 }
                 occupied.extend(relationship_remap.values().cloned());
             }
-            if let Some(authored) = self
-                .identifiers
+            if let Some(authored) = Arc::make_mut(&mut self.identifiers)
                 .authored_story_relationship_ids
                 .get_mut(&owner_identity)
             {
@@ -27609,8 +28413,7 @@ impl Document {
                     .collect();
                 *authored = remapped;
             }
-            if let Some(authored) = self
-                .identifiers
+            if let Some(authored) = Arc::make_mut(&mut self.identifiers)
                 .authored_bundle_relationship_ids
                 .get_mut(&owner_identity)
             {
@@ -27620,14 +28423,13 @@ impl Document {
                     .collect();
                 *authored = remapped;
             }
-            if let Some(provisional) = self
-                .identifiers
+            if let Some(provisional) = Arc::make_mut(&mut self.identifiers)
                 .provisional_relationship_ids
                 .get_mut(&owner_identity)
             {
                 provisional.retain(|id| !relationship_remap.contains_key(id));
                 if provisional.is_empty() {
-                    self.identifiers
+                    Arc::make_mut(&mut self.identifiers)
                         .provisional_relationship_ids
                         .remove(&owner_identity);
                 }
@@ -27662,17 +28464,56 @@ impl Document {
             writer.sources.model_lineage_valid = false;
         }
         if !has_live_nested_relationships {
-            visit_authored_drawings_mut(&mut self.document.body.content, &mut |drawing| {
-                if let Some(mut drawing) = drawing
-                    .inline
-                    .as_mut()
-                    .map(DrawingMut::Inline)
-                    .or_else(|| drawing.anchor.as_mut().map(DrawingMut::Anchor))
-                {
-                    drawing.remap_relationship(&relationship_remap);
+            let remaps = |id: &String| relationship_remap.get(id).is_some_and(|new| new != id);
+            visit_authored_drawings_changing(
+                &mut self.document.body.content,
+                &|drawing| {
+                    [drawing
+                        .inline
+                        .as_ref()
+                        .map(|d| (&d.embed_id, &d.chart_rel_id))]
+                    .into_iter()
+                    .chain([drawing
+                        .anchor
+                        .as_ref()
+                        .map(|d| (&d.embed_id, &d.chart_rel_id))])
+                    .flatten()
+                    .take(1)
+                    .any(|(embed, chart)| remaps(embed) || chart.as_ref().is_some_and(remaps))
+                },
+                &mut |drawing| {
+                    if let Some(mut drawing) = drawing
+                        .inline
+                        .as_mut()
+                        .map(DrawingMut::Inline)
+                        .or_else(|| drawing.anchor.as_mut().map(DrawingMut::Anchor))
+                    {
+                        drawing.remap_relationship(&relationship_remap);
+                    }
+                },
+            );
+            visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |lazy| {
+                let read = lazy.get();
+                let changes = read
+                    .hyperlinks
+                    .iter()
+                    .filter_map(|hyperlink| hyperlink.rel_id.as_ref())
+                    .any(remaps)
+                    || read
+                        .properties
+                        .as_ref()
+                        .and_then(|properties| properties.sect_pr.as_ref())
+                        .is_some_and(|section| {
+                            section
+                                .header_refs
+                                .iter()
+                                .chain(&section.footer_refs)
+                                .any(|reference| remaps(&reference.rel_id))
+                        });
+                if !changes {
+                    return;
                 }
-            });
-            visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
+                let paragraph = lazy.get_mut();
                 for hyperlink in &mut paragraph.hyperlinks {
                     if let Some(id) = &mut hyperlink.rel_id
                         && let Some(updated) = relationship_remap.get(id)
@@ -27912,11 +28753,11 @@ impl Document {
             }
         }
         if canonical_nested_drawing_ids.is_empty() {
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .authored_nested_story_drawing_ids
                 .remove(&owner_identity);
         } else {
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .authored_nested_story_drawing_ids
                 .insert(owner_identity.clone(), canonical_nested_drawing_ids);
         }
@@ -27925,7 +28766,7 @@ impl Document {
             &mut occupied_drawings,
             template,
         )?;
-        self.identifiers.drawing_ids = occupied_drawings;
+        Arc::make_mut(&mut self.identifiers).drawing_ids = occupied_drawings;
         self.canonicalize_image_parts(false)?;
         Ok(())
     }
@@ -28016,7 +28857,7 @@ impl Document {
             }
         }
         if live.is_empty() {
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .authored_nested_story_relationship_ids
                 .remove(physical_owner);
         } else {
@@ -28024,7 +28865,7 @@ impl Document {
                 .iter()
                 .map(|id| relationship_remap.get(id).unwrap_or(id).clone())
                 .collect();
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .authored_nested_story_relationship_ids
                 .insert(physical_owner.to_owned(), remapped);
         }
@@ -28314,8 +29155,7 @@ impl Document {
                 }
                 xml
             };
-            if let Some(ids) = self
-                .identifiers
+            if let Some(ids) = Arc::make_mut(&mut self.identifiers)
                 .authored_story_relationship_ids
                 .get_mut(&owner_identity)
             {
@@ -29076,7 +29916,7 @@ impl Document {
             unsavable_body_edit_cache,
             styles,
             styles_part_cache,
-            numbering,
+            numbering: numbering.map(Arc::new),
             published_abstract_by_live: HashMap::new(),
             published_instance_by_live: HashMap::new(),
             core_properties,
@@ -29089,33 +29929,33 @@ impl Document {
             doc_part_name,
             styles_part_name,
             numbering_part_name,
-            settings,
+            settings: settings.map(Arc::new),
             settings_part_name,
             settings_owned: false,
-            web_settings,
+            web_settings: web_settings.map(Arc::new),
             web_settings_part_name,
             web_settings_owned: false,
-            theme,
+            theme: theme.map(Arc::new),
             theme_part_name,
             theme_dirty: false,
-            font_table,
+            font_table: font_table.map(Arc::new),
             font_table_part_name,
             font_table_dirty: false,
-            identifiers,
-            footnotes,
+            identifiers: Arc::new(identifiers),
+            footnotes: Arc::new(footnotes),
             footnotes_part_name,
             footnotes_root_namespace_declarations,
             footnotes_dirty: false,
-            comments,
+            comments: comments.map(Arc::new),
             comments_part_name,
             comments_dirty: false,
-            comments_extended,
+            comments_extended: comments_extended.map(Arc::new),
             comments_extended_part_name,
             comments_owned: false,
             comments_extended_owned: false,
             embedded_invalidated_signatures: HashSet::new(),
             package_signatures_invalidated,
-            glossary,
+            glossary: glossary.map(Arc::new),
             glossary_part_name,
             glossary_dirty: false,
             layout_cache: Mutex::new(None),
@@ -29428,15 +30268,19 @@ impl Document {
         let mut paragraph_index = 0usize;
         let mut changed = false;
         let mut error = None;
-        let mut normalize = |paragraph: &mut CT_P, main_body: bool, comment_body: bool| {
+        // Every paragraph is read borrowed. Only a paragraph whose Field
+        // actually changes detaches its slot or related owner.
+        let mut normalize = |paragraph: &mut LazyParagraph<'_, '_>,
+                             main_body: bool,
+                             comment_body: bool| {
             let current_paragraph = paragraph_index;
             paragraph_index += 1;
             if error.is_some() {
                 return;
             }
             let result = (|| -> Result<()> {
-                for path in paragraph.accepted_run_paths() {
-                    let run = paragraph.accepted_run(&path).ok_or_else(|| {
+                for path in paragraph.get().accepted_run_paths() {
+                    let run = paragraph.get().accepted_run(&path).ok_or_else(|| {
                         Error::Other("current Field publication path is stale".into())
                     })?;
                     let mut fields = Vec::new();
@@ -29486,14 +30330,20 @@ impl Document {
                         } else {
                             lineage.initial_paragraph(current_paragraph)
                         };
-                        operation
-                            .install_template_prepared_fields(paragraph, &path, fields, frozen)?
+                        operation.install_template_prepared_fields(
+                            paragraph.get_mut(),
+                            &path,
+                            fields,
+                            frozen,
+                        )?
                     } else {
                         let mut replacement = run.clone();
                         for (slot, field) in fields {
                             replacement.content[slot] = rdocx_oxml::text::RunContent::Field(field);
                         }
-                        paragraph.replace_accepted_run(&path, replacement)?
+                        paragraph
+                            .get_mut()
+                            .replace_accepted_run(&path, replacement)?
                     };
                     if !installed {
                         return Err(Error::Other(
@@ -29513,26 +30363,48 @@ impl Document {
                 error = Some(failure);
             }
         };
-        visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
+        // The outer model gateway stays mutable, as before.
+        visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
             normalize(paragraph, true, false)
         });
-        for note in &mut self.footnotes.footnotes {
-            for paragraph in &mut note.paragraphs {
-                normalize(paragraph, false, false);
+        for note in 0..self.footnotes.footnotes.len() {
+            for paragraph in 0..self.footnotes.footnotes[note].paragraphs.len() {
+                normalize(
+                    &mut LazyParagraph::Footnote {
+                        owner: &mut self.footnotes,
+                        note,
+                        paragraph,
+                    },
+                    false,
+                    false,
+                );
             }
         }
-        if let Some(comments) = &mut self.comments {
-            for comment in &mut comments.comments {
-                for paragraph in &mut comment.paragraphs {
-                    normalize(paragraph, false, true);
+        if let Some(owner) = self.comments.as_mut() {
+            for comment in 0..owner.comments.len() {
+                for paragraph in 0..owner.comments[comment].paragraphs.len() {
+                    normalize(
+                        &mut LazyParagraph::Comment {
+                            owner,
+                            comment,
+                            paragraph,
+                        },
+                        false,
+                        true,
+                    );
                 }
             }
         }
-        if let Some(glossary) = &mut self.glossary {
-            for part in &mut glossary.doc_parts {
-                visit_body_paragraphs_mut(&mut part.body.content, &mut |paragraph| {
-                    normalize(paragraph, false, false)
-                });
+        if let Some(owner) = self.glossary.as_mut() {
+            let mut path = Vec::new();
+            for part in 0..owner.doc_parts.len() {
+                for slot in 0..owner.doc_parts[part].body.content.len() {
+                    visit_slot_paragraphs_lazy(
+                        &mut LazySlot::Glossary { owner, part, slot },
+                        &mut path,
+                        &mut |paragraph| normalize(paragraph, false, false),
+                    );
+                }
             }
         }
         if let Some(error) = error {
@@ -29657,7 +30529,7 @@ impl Document {
             .body
             .content
             .iter()
-            .filter_map(|item| match item {
+            .filter_map(|item| match item.as_ref() {
                 BodyContent::Paragraph(paragraph) => Some(WordXmlOwner::Paragraph(paragraph)),
                 BodyContent::Table(table) => Some(WordXmlOwner::Table(table)),
                 BodyContent::ContentControl(control) => Some(WordXmlOwner::Control(control)),
@@ -29978,7 +30850,7 @@ impl Document {
         reopened
             .identifiers
             .reject_new_repeated_bookmark_ids(&provenance)?;
-        reopened.identifiers.reconcile_provenance(&provenance);
+        Arc::make_mut(&mut reopened.identifiers).reconcile_provenance(&provenance);
         reopened.restore_live_numbering(
             &self.published_abstract_by_live,
             &self.published_instance_by_live,
@@ -30014,6 +30886,7 @@ impl Document {
         let numbering = self
             .numbering
             .as_mut()
+            .map(Arc::make_mut)
             .ok_or_else(|| Error::Other("published numbering model is missing".into()))?;
         for published in abstract_map.values() {
             if !numbering
@@ -30051,15 +30924,19 @@ impl Document {
             .map(|instance| instance.num_id)
             .collect::<HashSet<_>>();
         let mut missing_body_id = false;
-        visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
-            if let Some(id) = paragraph
-                .properties
-                .as_mut()
-                .and_then(|properties| properties.num_id.as_mut())
-                && let Some(live) = instance_inverse.get(id)
+        visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
+            if let Some(id) = paragraph.get().properties.as_ref().and_then(|p| p.num_id)
+                && let Some(live) = instance_inverse.get(&id)
             {
-                missing_body_id |= !published_ids.contains(id);
-                *id = *live;
+                missing_body_id |= !published_ids.contains(&id);
+                if *live != id {
+                    paragraph
+                        .get_mut()
+                        .properties
+                        .as_mut()
+                        .expect("read above")
+                        .num_id = Some(*live);
+                }
             }
         });
         if missing_body_id {
@@ -30080,19 +30957,19 @@ impl Document {
                 instance.abstract_num_id = *live;
             }
         }
-        self.identifiers.abstract_numbering_ids = numbering
+        Arc::make_mut(&mut self.identifiers).abstract_numbering_ids = numbering
             .abstract_nums
             .iter()
             .map(|definition| definition.abstract_num_id)
             .collect();
-        self.identifiers.numbering_instance_ids = numbering
+        Arc::make_mut(&mut self.identifiers).numbering_instance_ids = numbering
             .nums
             .iter()
             .map(|instance| instance.num_id)
             .collect();
-        self.identifiers.preserved_abstract_numbering_ids =
+        Arc::make_mut(&mut self.identifiers).preserved_abstract_numbering_ids =
             provenance.preserved_abstract_numbering_ids.clone();
-        self.identifiers.preserved_numbering_instance_ids =
+        Arc::make_mut(&mut self.identifiers).preserved_numbering_instance_ids =
             provenance.preserved_numbering_instance_ids.clone();
         self.published_abstract_by_live = abstract_map.clone();
         self.published_instance_by_live = instance_map.clone();
@@ -30619,7 +31496,10 @@ impl Document {
             items.push(item);
             replacement_blocks.push(Arc::new(block));
         }
-        parsed.body.content.splice(first..last, items);
+        parsed
+            .body
+            .content
+            .splice(first..last, items.into_iter().map(Arc::new));
         parsed.validate_resource_limits().ok()?;
         Arc::make_mut(&mut record.blocks).splice(first..last, replacement_blocks);
         record.part = Some(Arc::clone(xml));
@@ -30722,7 +31602,7 @@ impl Document {
                 .body
                 .content
                 .iter()
-                .all(BodyContent::owner_facts_reusable_by_value)
+                .all(|item| item.owner_facts_reusable_by_value())
             && carried.blocks.iter().all(|block| !block.reads_anew())
             && carried.proved_document_matches(current, &self.document) == Some(true)
             && self.opened_main_still_serializes()
@@ -30899,7 +31779,7 @@ impl Document {
             // Serialize numbering definitions if we have any
             if let Some(numbering_xml) = self
                 .numbering
-                .as_ref()
+                .as_deref()
                 .map(CT_Numbering::to_xml)
                 .transpose()?
             {
@@ -30920,7 +31800,7 @@ impl Document {
                     .get_part(&numbering_part)
                     .and_then(|xml| CT_Numbering::from_xml(xml).ok())
                     .as_ref()
-                    != self.numbering.as_ref();
+                    != self.numbering.as_deref();
                 if numbering_changed {
                     self.package.set_part(&numbering_part, numbering_xml);
                 }
@@ -30929,14 +31809,20 @@ impl Document {
             Ok(())
         })();
         self.numbering = numbering;
-        self.identifiers.abstract_numbering_ids = abstract_ids;
-        self.identifiers.numbering_instance_ids = instance_ids;
+        Arc::make_mut(&mut self.identifiers).abstract_numbering_ids = abstract_ids;
+        Arc::make_mut(&mut self.identifiers).numbering_instance_ids = instance_ids;
         let mut body_ids = body_ids.into_iter();
-        visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
+        visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
             let original = body_ids
                 .next()
                 .expect("publication preserves paragraph inventory");
-            if let Some(properties) = &mut paragraph.properties {
+            if paragraph
+                .get()
+                .properties
+                .as_ref()
+                .is_some_and(|properties| properties.num_id != original)
+                && let Some(properties) = &mut paragraph.get_mut().properties
+            {
                 properties.num_id = original;
             }
         });
@@ -31162,7 +32048,7 @@ impl Document {
         if self.theme_dirty {
             let theme = self
                 .theme
-                .as_ref()
+                .as_deref()
                 .ok_or_else(|| Error::Other("dirty theme model is missing".to_owned()))?;
             let part_name = self
                 .theme_part_name
@@ -31179,7 +32065,7 @@ impl Document {
         if self.font_table_dirty {
             let table = self
                 .font_table
-                .as_ref()
+                .as_deref()
                 .ok_or_else(|| Error::Other("dirty font-table model is missing".to_owned()))?;
             let part_name = self
                 .font_table_part_name
@@ -31251,7 +32137,7 @@ impl Document {
         if self.glossary_dirty {
             let glossary = self
                 .glossary
-                .as_ref()
+                .as_deref()
                 .ok_or_else(|| Error::Other("dirty glossary model is missing".to_owned()))?;
             let part_name = self
                 .glossary_part_name
@@ -31471,7 +32357,7 @@ impl Document {
                 emitted_part = Some(Arc::from(source));
                 bytes
             } else {
-                let mut footnotes = self.footnotes.clone();
+                let mut footnotes = self.footnotes.as_ref().clone();
                 for footnote in &mut footnotes.footnotes {
                     for paragraph in &mut footnote.paragraphs {
                         close_typed_story_drawing_namespaces(paragraph)?;
@@ -31524,7 +32410,7 @@ impl Document {
             let (xml, source) = if let Some((bytes, source)) = emitted {
                 (bytes, Some(source))
             } else {
-                let mut comments = comments.clone();
+                let mut comments = rdocx_oxml::comments::CT_Comments::clone(comments);
                 for comment in &mut comments.comments {
                     for paragraph in &mut comment.paragraphs {
                         close_typed_story_drawing_namespaces(paragraph)?;
@@ -31824,21 +32710,21 @@ impl Document {
             if let Some(template) = template.as_deref_mut() {
                 template.sources.notes_model_read = true;
                 if let Some(source) = template.take_related_source(part_name, xml)? {
-                    self.footnotes = template.operation.source_notes(&source)?;
+                    self.footnotes = Arc::new(template.operation.source_notes(&source)?);
                     template.sources.read_note_count = self.footnotes.footnotes.len();
                     template.sources.put_related_source(part_name, xml, source);
                 } else {
-                    self.footnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml)?;
+                    self.footnotes = Arc::new(rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml)?);
                 }
             } else {
-                self.footnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml)?;
+                self.footnotes = Arc::new(rdocx_oxml::footnotes::CT_Footnotes::from_xml(xml)?);
             }
             self.footnotes_dirty = false;
         }
         if let Some(part_name) = self.comments_part_name.as_deref()
             && let Some(xml) = self.package.get_part_shared(part_name)
         {
-            self.comments = Some(if let Some(writer) = template {
+            self.comments = Some(Arc::new(if let Some(writer) = template {
                 let source = writer.take_related_source(part_name, xml)?.ok_or_else(|| {
                     Error::Other("comments refresh lost its actual source".into())
                 })?;
@@ -31848,7 +32734,7 @@ impl Document {
                 comments
             } else {
                 rdocx_oxml::comments::CT_Comments::from_xml(xml)?
-            });
+            }));
             self.comments_dirty = false;
         }
         Ok(())
@@ -31878,14 +32764,14 @@ impl Document {
             None
         } else {
             Some(
-                self.identifiers
+                Arc::make_mut(&mut self.identifiers)
                     .reserve_relationship_id_checked(&doc_part_name)?,
             )
         };
         self.package
             .content_types
             .add_override(part_name, content_type);
-        self.identifiers.register_content_type_override(part_name);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(part_name);
         if let Some(id) = pending_id {
             // Relationship targets are relative to the source part's directory.
             let target = relative_target(&doc_part_name, part_name);
@@ -31893,7 +32779,7 @@ impl Document {
                 .get_or_create_part_rels(&doc_part_name)
                 .add_with_id(&id, rel_type, &target);
             if bundle_relationship_order(rel_type).is_some() {
-                self.identifiers
+                Arc::make_mut(&mut self.identifiers)
                     .authored_bundle_relationship_ids
                     .entry(relationship_owner_identity(&doc_part_name))
                     .or_default()
@@ -31910,10 +32796,10 @@ impl Document {
         rel_type: &str,
         content_type: &str,
     ) -> Result<String> {
-        self.identifiers.observe_package_graph(&self.package)?;
+        Arc::make_mut(&mut self.identifiers).observe_package_graph(&self.package)?;
         let part_name = match existing {
             Some(part_name) => part_name.to_owned(),
-            None => self.identifiers.reserve_preferred_part_name(preferred)?,
+            None => Arc::make_mut(&mut self.identifiers).reserve_preferred_part_name(preferred)?,
         };
         let owner = self.doc_part_name.clone();
         let already_linked = self
@@ -31930,14 +32816,14 @@ impl Document {
             None
         } else {
             Some(
-                self.identifiers
+                Arc::make_mut(&mut self.identifiers)
                     .reserve_bundle_relationship_id_checked(&owner, rel_type)?,
             )
         };
         self.package
             .content_types
             .add_override(&part_name, content_type);
-        self.identifiers.register_content_type_override(&part_name);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&part_name);
         if let Some(id) = pending_id {
             let target = relative_target(&owner, &part_name);
             self.package
@@ -31990,10 +32876,10 @@ impl Document {
         rel_type: &str,
         content_type: &str,
     ) -> Result<String> {
-        self.identifiers.observe_package_graph(&self.package)?;
+        Arc::make_mut(&mut self.identifiers).observe_package_graph(&self.package)?;
         let part_name = match existing {
             Some(part_name) => part_name.to_owned(),
-            None => self.identifiers.reserve_preferred_part_name(preferred)?,
+            None => Arc::make_mut(&mut self.identifiers).reserve_preferred_part_name(preferred)?,
         };
         let already_linked = self.package.package_rels.items.iter().any(|relationship| {
             relationship.rel_type == rel_type
@@ -32003,12 +32889,12 @@ impl Document {
         let pending_id = if already_linked {
             None
         } else {
-            Some(self.identifiers.reserve_relationship_id_checked("/")?)
+            Some(Arc::make_mut(&mut self.identifiers).reserve_relationship_id_checked("/")?)
         };
         self.package
             .content_types
             .add_override(&part_name, content_type);
-        self.identifiers.register_content_type_override(&part_name);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&part_name);
         if let Some(id) = pending_id {
             let target = part_name.strip_prefix('/').unwrap_or(&part_name);
             self.package.package_rels.add_with_id(&id, rel_type, target);
@@ -32022,7 +32908,7 @@ impl Document {
         rel_type: &str,
         target: &str,
     ) -> Result<String> {
-        let id = self.identifiers.reserve_relationship_id_checked(owner)?;
+        let id = Arc::make_mut(&mut self.identifiers).reserve_relationship_id_checked(owner)?;
         self.package
             .get_or_create_part_rels(owner)
             .add_with_id(&id, rel_type, target);
@@ -32041,7 +32927,7 @@ impl Document {
             &relative_target(owner, target_part),
         )?;
         if owner != self.doc_part_name {
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .authored_story_relationship_ids
                 .entry(relationship_owner_identity(owner))
                 .or_default()
@@ -32067,7 +32953,7 @@ impl Document {
         rel_type: &str,
         target: &str,
     ) -> Result<String> {
-        let id = self.identifiers.reserve_relationship_id_checked(owner)?;
+        let id = Arc::make_mut(&mut self.identifiers).reserve_relationship_id_checked(owner)?;
         self.package.get_or_create_part_rels(owner).items.push(
             oxml_opc::relationship::Relationship {
                 id: id.clone(),
@@ -32077,7 +32963,7 @@ impl Document {
             },
         );
         if owner != self.doc_part_name {
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .authored_story_relationship_ids
                 .entry(relationship_owner_identity(owner))
                 .or_default()
@@ -32096,7 +32982,7 @@ impl Document {
         let owner = story.part_name.clone();
         let relationship_id = self.add_image_relationship_checked(&owner, image_data, filename)?;
         if owner == self.doc_part_name && story.kind != StoryKind::Body {
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .register_nested_story_relationship(story, relationship_id.clone());
         }
         Ok(relationship_id)
@@ -32112,7 +32998,7 @@ impl Document {
         let relationship_id =
             self.add_external_relationship_checked(&owner, rel_types::HYPERLINK, url)?;
         if owner == self.doc_part_name && story.kind != StoryKind::Body {
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .register_nested_story_relationship(story, relationship_id.clone());
         }
         Ok(relationship_id)
@@ -32120,10 +33006,9 @@ impl Document {
 
     pub(crate) fn reserve_html_drawing_id(&mut self, story: &StoryId) -> Result<u32> {
         self.story_source_and_owner(story)?;
-        let drawing_id = self.identifiers.reserve_drawing_id()?;
+        let drawing_id = Arc::make_mut(&mut self.identifiers).reserve_drawing_id()?;
         if story.part_name == self.doc_part_name && story.kind != StoryKind::Body {
-            self.identifiers
-                .register_nested_story_drawing(story, drawing_id);
+            Arc::make_mut(&mut self.identifiers).register_nested_story_drawing(story, drawing_id);
         }
         Ok(drawing_id)
     }
@@ -32142,19 +33027,20 @@ impl Document {
         }
 
         let mut candidate = self.clone_for_staging();
-        candidate
-            .identifiers
-            .observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
         if matches!(&source, ChartPackageSource::Authored { .. }) {
             candidate.ensure_authored_chart_theme()?;
         }
-        let chart_part = candidate
-            .identifiers
-            .reserve_part_name("/word/charts", "chart", "xml")?;
-        let workbook_part =
-            candidate
-                .identifiers
-                .reserve_part_name("/word/embeddings", "Workbook", "xlsx")?;
+        let chart_part = Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+            "/word/charts",
+            "chart",
+            "xml",
+        )?;
+        let workbook_part = Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+            "/word/embeddings",
+            "Workbook",
+            "xlsx",
+        )?;
         let document_part = candidate.doc_part_name.clone();
         let document_relationship_id = candidate
             .add_relative_internal_relationship_checked(
@@ -32165,8 +33051,7 @@ impl Document {
             .map_err(|error| {
                 Error::Other(format!("chart relationship allocation failed: {error}"))
             })?;
-        let workbook_relationship_id = candidate
-            .identifiers
+        let workbook_relationship_id = Arc::make_mut(&mut candidate.identifiers)
             .reserve_relationship_id_checked(&chart_part)
             .map_err(|error| {
                 Error::Other(format!(
@@ -32196,7 +33081,7 @@ impl Document {
 
         let mut inline =
             CT_Inline::new_chart(&document_relationship_id, width.to_emu(), height.to_emu());
-        inline.doc_pr_id = candidate.identifiers.reserve_drawing_id()?;
+        inline.doc_pr_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
         let drawing = CT_Drawing::inline(inline);
         let run = CT_R {
             alt_drawings: Vec::new(),
@@ -32211,7 +33096,9 @@ impl Document {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
         candidate.document.to_xml()?;
 
         candidate.package.set_part(&chart_part, chart_xml);
@@ -32220,16 +33107,12 @@ impl Document {
             .package
             .content_types
             .add_override(&chart_part, content_types::CHART);
-        candidate
-            .identifiers
-            .register_content_type_override(&chart_part);
+        Arc::make_mut(&mut candidate.identifiers).register_content_type_override(&chart_part);
         candidate
             .package
             .content_types
             .add_override(&workbook_part, content_types::EMBEDDED_WORKBOOK);
-        candidate
-            .identifiers
-            .register_content_type_override(&workbook_part);
+        Arc::make_mut(&mut candidate.identifiers).register_content_type_override(&workbook_part);
 
         candidate.invalidate_layout();
         self.commit_staged_mutation(candidate);
@@ -32258,7 +33141,7 @@ impl Document {
                 let bytes = if self.theme_dirty
                     && self.theme_part_name.as_deref() == Some(part_name.as_str())
                 {
-                    self.theme.as_ref()?.to_xml().ok()?
+                    self.theme.as_deref()?.to_xml().ok()?
                 } else {
                     self.package.get_part(&part_name)?.to_vec()
                 };
@@ -32269,7 +33152,7 @@ impl Document {
             if self.theme_dirty && self.theme_part_name.as_deref() == Some(part_name.as_str()) {
                 self.package.set_part(&part_name, bytes);
             }
-            self.theme = Some(theme);
+            self.theme = Some(Arc::new(theme));
             self.theme_part_name = Some(part_name);
             return Ok(());
         }
@@ -32278,15 +33161,14 @@ impl Document {
         let theme_xml = theme
             .to_xml()
             .map_err(|error| Error::Other(format!("invalid default Office theme: {error}")))?;
-        self.identifiers.observe_package_graph(&self.package)?;
-        let theme_part = self
-            .identifiers
-            .reserve_preferred_part_name(DEFAULT_THEME_PART)?;
+        Arc::make_mut(&mut self.identifiers).observe_package_graph(&self.package)?;
+        let theme_part =
+            Arc::make_mut(&mut self.identifiers).reserve_preferred_part_name(DEFAULT_THEME_PART)?;
         self.package.set_part(&theme_part, theme_xml);
         self.package
             .content_types
             .add_override(&theme_part, content_types::THEME);
-        self.identifiers.register_content_type_override(&theme_part);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&theme_part);
 
         let target = relative_target(&document_part, &theme_part);
         let relationships = self.package.get_or_create_part_rels(&document_part);
@@ -32298,12 +33180,11 @@ impl Document {
             relationship.target = target;
             relationship.target_mode = None;
         } else {
-            let id = self
-                .identifiers
+            let id = Arc::make_mut(&mut self.identifiers)
                 .reserve_relationship_id_checked(&document_part)?;
             relationships.add_with_id(&id, rel_types::THEME, &target);
         }
-        self.theme = Some(theme);
+        self.theme = Some(Arc::new(theme));
         self.theme_part_name = Some(theme_part);
         self.theme_dirty = false;
         Ok(())
@@ -32809,8 +33690,12 @@ impl Document {
     pub(crate) fn preserve_glossary_drawing_ids_staged(&mut self) -> Result<()> {
         if let Some(glossary) = &self.glossary {
             let ids = drawing_ids_in_xml(&glossary.to_xml()?)?;
-            self.identifiers.drawing_ids.extend(ids.iter().copied());
-            self.identifiers.preserved_drawing_ids.extend(ids);
+            Arc::make_mut(&mut self.identifiers)
+                .drawing_ids
+                .extend(ids.iter().copied());
+            Arc::make_mut(&mut self.identifiers)
+                .preserved_drawing_ids
+                .extend(ids);
         }
         Ok(())
     }
@@ -33027,7 +33912,14 @@ impl Document {
         }
         match location.story.kind {
             StoryKind::Body => {
-                match (self.document.body.content.get_mut(paragraph_slot), ordinal) {
+                match (
+                    self.document
+                        .body
+                        .content
+                        .get_mut(paragraph_slot)
+                        .map(Arc::make_mut),
+                    ordinal,
+                ) {
                     (Some(BodyContent::Paragraph(paragraph)), None) => Ok(paragraph),
                     (Some(BodyContent::ContentControl(control)), Some(ordinal)) => control
                         .content
@@ -33055,7 +33947,7 @@ impl Document {
                     .content
                     .get_mut(content_index)
                     .ok_or_else(|| Error::Other("comment table container is missing".to_owned()))?;
-                let cell = match content {
+                let cell = match std::sync::Arc::make_mut(content) {
                     BodyContent::Table(table) => nth_cell_in_table(table, &mut cell_index),
                     BodyContent::ContentControl(control) => {
                         nth_cell_in_control(control, &mut cell_index)
@@ -35189,7 +36081,7 @@ impl Document {
         )?;
         let drawing = picture_drawing(
             &relationship,
-            candidate.identifiers.reserve_drawing_id()?,
+            Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?,
             &options,
         );
         let mut paragraph = CT_P::new();
@@ -35492,7 +36384,7 @@ impl Document {
         };
         let relationship_id =
             candidate.add_image_relationship_checked(&part_name, image_data, image_filename)?;
-        let drawing_id = candidate.identifiers.reserve_drawing_id()?;
+        let drawing_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
 
         let drawing = picture_drawing(&relationship_id, drawing_id, &options);
         let mut paragraph = CT_P::new();
@@ -35513,11 +36405,9 @@ impl Document {
         insert_story_fragment(&mut updated, &story_owner, boundary, fragment_xml)?;
         set_story_source_xml(&mut candidate, &part_name, updated)?;
         if part_name == candidate.doc_part_name {
-            candidate
-                .identifiers
+            Arc::make_mut(&mut candidate.identifiers)
                 .register_nested_story_relationship(story, relationship_id);
-            candidate
-                .identifiers
+            Arc::make_mut(&mut candidate.identifiers)
                 .register_nested_story_drawing(story, drawing_id);
         }
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -35602,7 +36492,7 @@ impl Document {
         let owner = story.part_name.clone();
         let relationship_id =
             candidate.add_image_relationship_checked(&owner, image_data, image_filename)?;
-        let drawing_id = candidate.identifiers.reserve_drawing_id()?;
+        let drawing_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
         let drawing = picture_drawing(&relationship_id, drawing_id, &options);
         let mut paragraph = CT_P::new();
         paragraph.runs.push(CT_R {
@@ -35614,11 +36504,9 @@ impl Document {
         });
         candidate.append_authored_paragraph_to_story(story, paragraph)?;
         if owner == candidate.doc_part_name && story.kind != StoryKind::Body {
-            candidate
-                .identifiers
+            Arc::make_mut(&mut candidate.identifiers)
                 .register_nested_story_relationship(story, relationship_id);
-            candidate
-                .identifiers
+            Arc::make_mut(&mut candidate.identifiers)
                 .register_nested_story_drawing(story, drawing_id);
         }
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -35835,7 +36723,7 @@ impl Document {
         let mut candidate = self.clone_for_staging();
         candidate.flush_to_package(None)?;
         candidate.story_source_and_owner(story)?;
-        let drawing_id = candidate.identifiers.reserve_drawing_id()?;
+        let drawing_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
         let alternate = authored_text_box_alternate_content(drawing_id, text, &options)?;
         let drawing =
             rdocx_oxml::drawing::parse_alternate_content(&alternate, &[]).ok_or_else(|| {
@@ -35851,8 +36739,7 @@ impl Document {
         });
         candidate.append_authored_paragraph_to_story(story, paragraph)?;
         if story.part_name == candidate.doc_part_name && story.kind != StoryKind::Body {
-            candidate
-                .identifiers
+            Arc::make_mut(&mut candidate.identifiers)
                 .register_nested_story_drawing(story, drawing_id);
         }
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -35870,7 +36757,9 @@ impl Document {
             self.document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(paragraph)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    paragraph,
+                ))));
         } else {
             close_typed_story_drawing_namespaces(&mut paragraph)?;
             self.append_fragment_to_story(story, ContentFragment::paragraph(paragraph)?)?;
@@ -35903,14 +36792,15 @@ impl Document {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(paragraph)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    paragraph,
+                ))));
         } else {
             let fragment = ContentFragment::paragraph(paragraph)?;
             candidate.append_fragment_to_story(story, fragment)?;
         }
         if owner == candidate.doc_part_name {
-            candidate
-                .identifiers
+            Arc::make_mut(&mut candidate.identifiers)
                 .register_nested_story_relationship(story, relationship_id);
         }
         candidate.prepare_staged_package(None)?;
@@ -35926,7 +36816,8 @@ impl Document {
             // opening and its package provenance instead of discarding them.
             candidate.package = reopened.package;
             candidate.parsed = reopened.parsed;
-            candidate.identifiers.scanned_parts = reopened.identifiers.scanned_parts;
+            Arc::make_mut(&mut candidate.identifiers).scanned_parts =
+                Arc::unwrap_or_clone(reopened.identifiers).scanned_parts;
             candidate.install_carried_blocks(reopened.main_part_blocks);
         }
         self.commit_staged_mutation(candidate);
@@ -36663,9 +37554,11 @@ impl Document {
         let new_target = if reference_count == 1 && compatible_extension {
             old_target.clone()
         } else {
-            candidate
-                .identifiers
-                .reserve_part_name("/word/media", "image", format.extension())?
+            Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+                "/word/media",
+                "image",
+                format.extension(),
+            )?
         };
 
         if new_target != old_target {
@@ -36707,7 +37600,7 @@ impl Document {
                 candidate.package.remove_part(&old_target);
                 candidate.package.remove_part_rels(&old_target);
                 candidate.package.content_types.remove_override(&old_target);
-                candidate.identifiers.retire_authored_part(&old_target);
+                Arc::make_mut(&mut candidate.identifiers).retire_authored_part(&old_target);
                 if let Some((_, extension)) = old_target.rsplit_once('.') {
                     let extension = extension.to_ascii_lowercase();
                     let default_is_used = candidate.package.parts.keys().any(|part_name| {
@@ -36717,14 +37610,12 @@ impl Document {
                             })
                     });
                     if !default_is_used
-                        && candidate
-                            .identifiers
+                        && Arc::make_mut(&mut candidate.identifiers)
                             .authored_content_type_defaults
                             .remove(&extension)
                     {
                         candidate.package.content_types.remove_default(&extension);
-                        candidate
-                            .identifiers
+                        Arc::make_mut(&mut candidate.identifiers)
                             .content_type_defaults
                             .remove(&extension);
                     }
@@ -37044,7 +37935,13 @@ impl Document {
     /// paragraph.
     #[doc(hidden)]
     pub fn direct_body_paragraph_xml(&self, slot: usize) -> Result<Option<Vec<u8>>> {
-        let Some(item @ BodyContent::Paragraph(_)) = self.document.body.content.get(slot) else {
+        let Some(item @ BodyContent::Paragraph(_)) = self
+            .document
+            .body
+            .content
+            .get(slot)
+            .map(std::sync::Arc::as_ref)
+        else {
             return Ok(None);
         };
         let (_, xml) = self.standalone_body_item(item)?;
@@ -37061,7 +37958,13 @@ impl Document {
         slot: usize,
         path: &rdocx_oxml::text::AcceptedRunPath,
     ) -> Result<Option<Vec<u8>>> {
-        let Some(item @ BodyContent::Paragraph(_)) = self.document.body.content.get(slot) else {
+        let Some(item @ BodyContent::Paragraph(_)) = self
+            .document
+            .body
+            .content
+            .get(slot)
+            .map(std::sync::Arc::as_ref)
+        else {
             return Ok(None);
         };
         // The run closes over a fixed scope, so the paragraph's own closure
@@ -37087,7 +37990,13 @@ impl Document {
     /// [`Self::table_element_xml`] up to the `w14` declaration.
     #[doc(hidden)]
     pub fn direct_body_table_xml(&self, slot: usize) -> Result<Option<Vec<u8>>> {
-        let Some(item @ BodyContent::Table(_)) = self.document.body.content.get(slot) else {
+        let Some(item @ BodyContent::Table(_)) = self
+            .document
+            .body
+            .content
+            .get(slot)
+            .map(std::sync::Arc::as_ref)
+        else {
             return Ok(None);
         };
         Ok(Some(self.standalone_body_item(item)?.1))
@@ -37104,7 +38013,13 @@ impl Document {
         row: usize,
         cell: usize,
     ) -> Result<Option<Vec<u8>>> {
-        let Some(item @ BodyContent::Table(_)) = self.document.body.content.get(slot) else {
+        let Some(item @ BodyContent::Table(_)) = self
+            .document
+            .body
+            .content
+            .get(slot)
+            .map(std::sync::Arc::as_ref)
+        else {
             return Ok(None);
         };
         let (part, _) = self.standalone_body_item(item)?;
@@ -37168,6 +38083,24 @@ impl Document {
     #[allow(clippy::type_complexity)] // Existing paragraph text and run-path facts, in physical slot order.
     pub fn opened_plain_body_paragraph_facts(
         &self,
+    ) -> Result<Option<Vec<(String, Vec<rdocx_oxml::text::AcceptedRunPath>)>>> {
+        Ok(self.opened_plain_body_paragraph_batch(false)?.map(|facts| {
+            facts
+                .into_iter()
+                .map(|(_, text, runs)| (text, runs))
+                .collect()
+        }))
+    }
+
+    /// The opened paragraph facts, each with a staged model loan when `lend`
+    /// asks for one and the complete writer record aligns.
+    ///
+    /// Only tests ask for the loan, and only test builds can grant it. The
+    /// binding piece cache holds current body slots and reads facts only.
+    #[allow(clippy::type_complexity)] // Facts with their optional staged model loan, in physical slot order.
+    fn opened_plain_body_paragraph_batch(
+        &self,
+        lend: bool,
     ) -> Result<
         Option<
             Vec<(
@@ -37237,14 +38170,27 @@ impl Document {
         // Compare and qualify each physical item while its values are in use.
         // Every opening item must match before any finite result or fallback.
         let facts = {
-            let scans = self
-                .main_body_scans
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let mut models = offered_canonical_blocks(
-                scans.serialized.as_ref().or(self.main_part_blocks.as_ref()),
-            )
-            .filter(|record| record.blocks.len() == current.len());
+            // Only tests ask for the loan. Production builds never lock the
+            // writer record, so no staged model is aligned or lent there.
+            #[cfg(test)]
+            let scans = lend.then(|| {
+                self.main_body_scans
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+            });
+            #[cfg(not(test))]
+            let scans: Option<std::sync::MutexGuard<'_, MainBodyScans>> = {
+                let _ = lend;
+                None
+            };
+            let mut models = scans
+                .as_ref()
+                .and_then(|scans| {
+                    offered_canonical_blocks(
+                        scans.serialized.as_ref().or(self.main_part_blocks.as_ref()),
+                    )
+                })
+                .filter(|record| record.blocks.len() == current.len());
             let staged_origin = same_opening
                 && models.is_some_and(|record| {
                     kept.initial_writer_blocks
@@ -37256,7 +38202,7 @@ impl Document {
             let mut facts = Some(Vec::with_capacity(current.len()));
             for (slot, (item, opened_item)) in current.iter().zip(opened_content).enumerate() {
                 let mut qualify = || {
-                    let BodyContent::Paragraph(paragraph) = item else {
+                    let BodyContent::Paragraph(paragraph) = item.as_ref() else {
                         return None;
                     };
                     if !paragraph_has_finite_plain_properties(paragraph, &mut qualified_properties)
@@ -37395,7 +38341,7 @@ impl Document {
             let mut qualified_properties: Option<&rdocx_oxml::properties::CT_RPr> = None;
             let mut facts = Vec::with_capacity(self.document.body.content.len());
             for (slot, item) in self.document.body.content.iter().enumerate() {
-                let BodyContent::Paragraph(paragraph) = item else {
+                let BodyContent::Paragraph(paragraph) = item.as_ref() else {
                     return None;
                 };
                 if paragraph.properties.is_some() || !paragraph_is_plain(paragraph) {
@@ -37496,7 +38442,7 @@ impl Document {
     #[doc(hidden)]
     pub fn plain_removable_paragraph(&self, slot: usize) -> bool {
         let plain = matches!(
-            self.document.body.content.get(slot),
+            self.document.body.content.get(slot).map(std::sync::Arc::as_ref),
             Some(BodyContent::Paragraph(paragraph))
                 if paragraph_is_plain(paragraph)
                     && paragraph
@@ -37895,7 +38841,7 @@ impl Document {
                 "rich table has ambiguous physical content".to_owned(),
             ));
         }
-        match parsed.body.content.remove(0) {
+        match std::sync::Arc::unwrap_or_clone(parsed.body.content.remove(0)) {
             BodyContent::Table(table) => Ok(*table),
             _ => Err(Error::Other(
                 "rich table source is not a qualified table".to_owned(),
@@ -37988,7 +38934,7 @@ impl Document {
     pub fn body_item_owners(&self, item: &BodyContent) -> Result<BodyItemOwners> {
         // The whole body admits each of its children alone.
         let mut alone = CT_Body {
-            content: vec![item.clone()],
+            content: vec![std::sync::Arc::new(item.clone())],
             sect_pr: None,
         };
         alone.validate_resource_limits()?;
@@ -38044,7 +38990,7 @@ impl Document {
 
     /// The direct body children, as [`Self::body_item_owners`] takes them.
     #[doc(hidden)]
-    pub fn body_children(&self) -> &[BodyContent] {
+    pub fn body_children(&self) -> &[Arc<BodyContent>] {
         &self.document.body.content
     }
 
@@ -38369,7 +39315,12 @@ impl Document {
                 wrapped.extend(closed);
                 wrapped.extend_from_slice(b"</w:body></w:document>");
                 let parsed = CT_Document::from_xml(&wrapped)?;
-                let [BodyContent::Table(table)] = parsed.body.content.as_slice() else {
+                let [table] = parsed.body.content.as_slice() else {
+                    return Err(Error::Other(
+                        "rich table has ambiguous physical content".into(),
+                    ));
+                };
+                let BodyContent::Table(table) = table.as_ref() else {
                     return Err(Error::Other(
                         "rich table has ambiguous physical content".into(),
                     ));
@@ -38553,7 +39504,12 @@ impl Document {
             wrapped.extend(closed);
             wrapped.extend_from_slice(b"</w:body></w:document>");
             let parsed = CT_Document::from_xml(&wrapped)?;
-            let [BodyContent::Table(table)] = parsed.body.content.as_slice() else {
+            let [table] = parsed.body.content.as_slice() else {
+                return Err(Error::Other(
+                    "rich table has ambiguous physical content".into(),
+                ));
+            };
+            let BodyContent::Table(table) = table.as_ref() else {
                 return Err(Error::Other(
                     "rich table has ambiguous physical content".into(),
                 ));
@@ -39057,8 +40013,7 @@ impl Document {
                             url,
                         )?;
                         if part_name == candidate.doc_part_name {
-                            candidate
-                                .identifiers
+                            Arc::make_mut(&mut candidate.identifiers)
                                 .register_nested_story_relationship(story, relationship_id.clone());
                         }
                         with_relationship(&relationship_id)?
@@ -39084,8 +40039,7 @@ impl Document {
                 if relationships.items.is_empty() {
                     candidate.package.remove_part_rels(&part_name);
                 }
-                candidate
-                    .identifiers
+                Arc::make_mut(&mut candidate.identifiers)
                     .retire_authored_story_relationships(&part_name, [old.to_owned()]);
             }
         }
@@ -39172,11 +40126,10 @@ impl Document {
             crate::html::project_html_fragment(&mut candidate, &destination.story, html, images)?;
         let inserted_count = projected.content.len();
         if destination.story.kind == StoryKind::Body && part_name == candidate.doc_part_name {
-            candidate
-                .document
-                .body
-                .content
-                .splice(direct_index..direct_index, projected.content);
+            candidate.document.body.content.splice(
+                direct_index..direct_index,
+                projected.content.into_iter().map(Arc::new),
+            );
         } else if destination.story.kind == StoryKind::TableCell
             && part_name == candidate.doc_part_name
         {
@@ -39191,7 +40144,7 @@ impl Document {
                 .ok_or_else(|| StoryError::OwnerNotFound {
                     story: destination.story.clone(),
                 })?;
-            let cell = match content {
+            let cell = match std::sync::Arc::make_mut(content) {
                 BodyContent::Table(table) => nth_cell_in_table(table, &mut cell_index),
                 BodyContent::ContentControl(control) => {
                     nth_cell_in_control(control, &mut cell_index)
@@ -39440,16 +40393,20 @@ impl Document {
     /// interleaving of paragraphs, tables, content controls, and preserved
     /// unmodelled XML.
     pub fn body_items(&self) -> impl Iterator<Item = BodyItemRef<'_>> {
-        self.document.body.content.iter().map(|item| match item {
-            BodyContent::Paragraph(paragraph) => {
-                BodyItemRef::Paragraph(ParagraphRef { inner: paragraph })
-            }
-            BodyContent::Table(table) => BodyItemRef::Table(TableRef { inner: table }),
-            BodyContent::ContentControl(control) => {
-                BodyItemRef::ContentControl(ContentControlRef { inner: control })
-            }
-            BodyContent::RawXml(raw) => BodyItemRef::UnsupportedXml(raw),
-        })
+        self.document
+            .body
+            .content
+            .iter()
+            .map(|item| match item.as_ref() {
+                BodyContent::Paragraph(paragraph) => {
+                    BodyItemRef::Paragraph(ParagraphRef { inner: paragraph })
+                }
+                BodyContent::Table(table) => BodyItemRef::Table(TableRef { inner: table }),
+                BodyContent::ContentControl(control) => {
+                    BodyItemRef::ContentControl(ContentControlRef { inner: control })
+                }
+                BodyContent::RawXml(raw) => BodyItemRef::UnsupportedXml(raw),
+            })
     }
 
     /// Iterate over paragraphs, tables, and unsupported content in body order.
@@ -39457,24 +40414,28 @@ impl Document {
     /// This compatibility view reports content controls as modeled unsupported
     /// facts without fabricating raw XML bytes.
     pub fn body_content(&self) -> impl Iterator<Item = BodyContentRef<'_>> {
-        self.document.body.content.iter().map(|item| match item {
-            BodyContent::Paragraph(paragraph) => {
-                BodyContentRef::Paragraph(ParagraphRef { inner: paragraph })
-            }
-            BodyContent::Table(table) => BodyContentRef::Table(TableRef { inner: table }),
-            BodyContent::ContentControl(control) => {
-                BodyContentRef::UnsupportedXml(UnsupportedXmlRef::modeled(
-                    "w:sdt",
-                    WORD_NAMESPACE,
-                    "sdt",
-                    control.has_child_content(),
-                ))
-            }
-            BodyContent::RawXml(raw) => BodyContentRef::UnsupportedXml(UnsupportedXmlRef::raw(
-                raw,
-                &self.body_namespace_bindings,
-            )),
-        })
+        self.document
+            .body
+            .content
+            .iter()
+            .map(|item| match item.as_ref() {
+                BodyContent::Paragraph(paragraph) => {
+                    BodyContentRef::Paragraph(ParagraphRef { inner: paragraph })
+                }
+                BodyContent::Table(table) => BodyContentRef::Table(TableRef { inner: table }),
+                BodyContent::ContentControl(control) => {
+                    BodyContentRef::UnsupportedXml(UnsupportedXmlRef::modeled(
+                        "w:sdt",
+                        WORD_NAMESPACE,
+                        "sdt",
+                        control.has_child_content(),
+                    ))
+                }
+                BodyContent::RawXml(raw) => BodyContentRef::UnsupportedXml(UnsupportedXmlRef::raw(
+                    raw,
+                    &self.body_namespace_bindings,
+                )),
+            })
     }
 
     /// Whether the document declares a page background that may affect its
@@ -39504,10 +40465,12 @@ impl Document {
                 Some(close_content_fragment_namespaces(background, &scope)?);
         }
         candidate.document.set_background_color(color)?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_display_background_shape(true)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_display_background_shape(true)?;
         candidate.invalidate_layout();
         let reopened = candidate.prepare_and_reopen_staged()?;
         self.commit_staged_mutation(reopened);
@@ -39628,7 +40591,9 @@ impl Document {
             Some(id),
         )
         .expect("an in-memory document can inspect its note specials");
-        candidate.footnotes.footnotes.extend(specials);
+        Arc::make_mut(&mut candidate.footnotes)
+            .footnotes
+            .extend(specials);
         let mut p = CT_P::new();
         let mut marker = CT_R::new("");
         marker.properties = Some(CT_RPr {
@@ -39641,11 +40606,13 @@ impl Document {
         p.runs.push(marker);
         p.add_run(" ");
         p.add_run(text);
-        candidate.footnotes.footnotes.push(CT_Footnote {
-            id,
-            note_type: rdocx_oxml::footnotes::NoteType::Normal,
-            paragraphs: vec![p],
-        });
+        Arc::make_mut(&mut candidate.footnotes)
+            .footnotes
+            .push(CT_Footnote {
+                id,
+                note_type: rdocx_oxml::footnotes::NoteType::Normal,
+                paragraphs: vec![p],
+            });
         candidate.footnotes_dirty = true;
         candidate
             .flush_dirty_related_story_models()
@@ -39712,7 +40679,9 @@ impl Document {
             StoryKind::Footnote,
             None,
         )?;
-        candidate.footnotes.footnotes.extend(specials);
+        Arc::make_mut(&mut candidate.footnotes)
+            .footnotes
+            .extend(specials);
         let occupied = candidate
             .footnotes
             .footnotes
@@ -39738,14 +40707,13 @@ impl Document {
         paragraph.runs.push(note_marker);
         paragraph.add_run(" ");
         paragraph.add_run(text);
-        candidate
-            .footnotes
-            .footnotes
-            .push(rdocx_oxml::footnotes::CT_Footnote {
+        Arc::make_mut(&mut candidate.footnotes).footnotes.push(
+            rdocx_oxml::footnotes::CT_Footnote {
                 id,
                 note_type: rdocx_oxml::footnotes::NoteType::Normal,
                 paragraphs: vec![paragraph],
-            });
+            },
+        );
         candidate.footnotes_dirty = true;
         candidate.flush_dirty_related_story_models()?;
         candidate.refresh_related_story_caches()?;
@@ -40408,7 +41376,7 @@ impl Document {
         })?;
         let comments = self
             .comments
-            .as_ref()
+            .as_deref()
             .ok_or_else(|| Error::Other("REF f annotation has no source definitions".into()))?;
         let matching = comments
             .comments
@@ -40457,7 +41425,7 @@ impl Document {
         let updated = if let Some(id) = replace_id {
             let matching = self
                 .comments
-                .as_ref()
+                .as_deref()
                 .ok_or_else(|| {
                     Error::Other("REF f cached annotation definitions are absent".into())
                 })?
@@ -40477,7 +41445,7 @@ impl Document {
                 .into_iter()
                 .filter(|story| story.kind == StoryKind::Comment && story.part_name == part)
                 .collect::<Vec<_>>();
-            if owners.len() != self.comments.as_ref().unwrap().comments.len() {
+            if owners.len() != self.comments.as_deref().unwrap().comments.len() {
                 return Err(Error::Other(
                     "REF f cached annotation physical owners differ from their definitions".into(),
                 ));
@@ -40494,7 +41462,9 @@ impl Document {
         } else {
             append_story_fragments_to_root(source, b"comments", b"comment", &[xml])?
         };
-        self.comments = Some(rdocx_oxml::comments::CT_Comments::from_xml(&updated)?);
+        self.comments = Some(Arc::new(rdocx_oxml::comments::CT_Comments::from_xml(
+            &updated,
+        )?));
         self.package.set_part(part, updated);
         self.comments_dirty = false;
         Ok(())
@@ -40862,10 +41832,10 @@ impl Document {
         self.document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
                 Self::detached_text_paragraph(text),
-            )));
-        match self.document.body.content.last_mut().unwrap() {
+            ))));
+        match std::sync::Arc::make_mut(self.document.body.content.last_mut().unwrap()) {
             BodyContent::Paragraph(p) => Paragraph { inner: p },
             _ => unreachable!(),
         }
@@ -40954,7 +41924,7 @@ impl Document {
     /// This reports author intent and password-verification metadata. It does
     /// not enforce an access-control boundary or verify a password.
     pub fn document_protection(&self) -> Option<&DocumentProtection> {
-        self.settings.as_ref()?.document_protection()
+        self.settings.as_deref()?.document_protection()
     }
 
     /// Get the plain text of body paragraphs and table cells in document order.
@@ -40975,7 +41945,7 @@ impl Document {
     pub fn text(&self) -> String {
         let mut result = String::new();
         for (index, content) in self.document.body.content.iter().enumerate() {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph)
                     if self.document.body.accepted_paragraph_joins_next(index) =>
                 {
@@ -41026,7 +41996,13 @@ impl Document {
                 "body index {body_index} is {kind}, not a paragraph"
             ))
         };
-        let original = match self.document.body.content.get(body_index) {
+        let original = match self
+            .document
+            .body
+            .content
+            .get(body_index)
+            .map(std::sync::Arc::as_ref)
+        {
             Some(BodyContent::Paragraph(paragraph)) => paragraph,
             Some(BodyContent::Table(_)) => return Err(not_a_paragraph("a table")),
             Some(BodyContent::ContentControl(_)) => {
@@ -41048,8 +42024,12 @@ impl Document {
             return Ok(boundary);
         }
 
-        let Some(BodyContent::Paragraph(paragraph)) =
-            self.document.body.content.get_mut(body_index)
+        let Some(BodyContent::Paragraph(paragraph)) = self
+            .document
+            .body
+            .content
+            .get_mut(body_index)
+            .map(std::sync::Arc::make_mut)
         else {
             unreachable!("body index {body_index} was checked to be a paragraph");
         };
@@ -41475,7 +42455,11 @@ impl Document {
             format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body>"#).into_bytes();
         wrapped.extend(closed);
         wrapped.extend_from_slice(b"</w:body></w:document>");
-        let mut content = CT_Document::from_xml(&wrapped)?.body.content.into_iter();
+        let mut content = CT_Document::from_xml(&wrapped)?
+            .body
+            .content
+            .into_iter()
+            .map(Arc::unwrap_or_clone);
         match (content.next(), content.next()) {
             (Some(BodyContent::Table(mut table)), None) if table.rows.len() == 1 => {
                 Ok(table.rows.remove(0))
@@ -41493,10 +42477,10 @@ impl Document {
         self.document
             .body
             .content
-            .push(BodyContent::Table(Box::new(Self::detached_table(
-                rows, cols,
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                Self::detached_table(rows, cols),
             ))));
-        match self.document.body.content.last_mut().unwrap() {
+        match std::sync::Arc::make_mut(self.document.body.content.last_mut().unwrap()) {
             BodyContent::Table(t) => Table { inner: t },
             _ => unreachable!(),
         }
@@ -41683,7 +42667,7 @@ impl Document {
             .body
             .content
             .get(body_slot)
-            .and_then(|item| match item {
+            .and_then(|item| match item.as_ref() {
                 BodyContent::Table(table) => Some(table),
                 _ => None,
             })
@@ -41706,11 +42690,13 @@ impl Document {
             inner: &mut table.rows[row].cells[cell],
         })?;
         let mut body = CT_Body {
-            content: vec![BodyContent::Table(Box::new(table))],
+            content: vec![std::sync::Arc::new(BodyContent::Table(Box::new(table)))],
             sect_pr: None,
         };
         body.validate_resource_limits()?;
-        let BodyContent::Table(table) = body.content.pop().expect("singleton table") else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::unwrap_or_clone(body.content.pop().expect("singleton table"))
+        else {
             unreachable!()
         };
         Ok(Some(*table))
@@ -41724,10 +42710,14 @@ impl Document {
                 .as_ref()
                 .is_some_and(|proof| proof.applies(self))
         );
-        let BodyContent::Table(existing) = &mut self.document.body.content[body_slot] else {
-            panic!("qualified direct table changed kind")
-        };
-        **existing = table;
+        let slot = &mut self.document.body.content[body_slot];
+        assert!(
+            matches!(slot.as_ref(), BodyContent::Table(_)),
+            "qualified direct table changed kind"
+        );
+        // Whole-slot replacement installs a new handle. A shared old payload
+        // stays with its other owners and is never copied to be overwritten.
+        *slot = Arc::new(BodyContent::Table(Box::new(table)));
         self.invalidate_layout();
         self.unsavable_body_edit_cache = OnceLock::from(None);
     }
@@ -41749,7 +42739,7 @@ impl Document {
         self.document
             .body
             .insert_paragraph(index, Self::detached_text_paragraph(text));
-        match &mut self.document.body.content[index] {
+        match std::sync::Arc::make_mut(&mut self.document.body.content[index]) {
             BodyContent::Paragraph(p) => Paragraph { inner: p },
             _ => unreachable!(),
         }
@@ -41769,7 +42759,7 @@ impl Document {
         self.document
             .body
             .insert_table(index, Self::detached_table(rows, cols));
-        match &mut self.document.body.content[index] {
+        match std::sync::Arc::make_mut(&mut self.document.body.content[index]) {
             BodyContent::Table(t) => Table { inner: t },
             _ => unreachable!(),
         }
@@ -41827,13 +42817,15 @@ impl Document {
     /// content controls. Returns `None` when the index is out of bounds or the
     /// direct child is not a paragraph.
     pub fn paragraph_index_of_content(&self, content_index: usize) -> Option<usize> {
-        let BodyContent::Paragraph(target) = self.document.body.content.get(content_index)? else {
+        let BodyContent::Paragraph(_) = self.document.body.content.get(content_index)?.as_ref()
+        else {
             return None;
         };
+        // The slot, not the possibly shared paragraph address.
         self.document
             .body
-            .paragraphs()
-            .position(|paragraph| std::ptr::eq(paragraph, target.as_ref()))
+            .paragraph_slots()
+            .position(|(slot, _)| slot == content_index)
     }
 
     /// Return the direct body index of the paragraph addressed by `paragraph_index`.
@@ -41841,12 +42833,13 @@ impl Document {
     /// A paragraph nested in a block content control is not a direct body child
     /// and therefore returns `None`.
     pub fn content_index_of_paragraph(&self, paragraph_index: usize) -> Option<usize> {
-        let target = self.paragraph(paragraph_index)?.inner;
-        self.document
-            .body
-            .content
-            .iter()
-            .position(|content| matches!(content, BodyContent::Paragraph(paragraph) if std::ptr::eq(paragraph.as_ref(), target)))
+        // The facade index selects the slot, not the possibly shared address.
+        let (slot, _) = self.document.body.paragraph_slots().nth(paragraph_index)?;
+        matches!(
+            self.document.body.content[slot].as_ref(),
+            BodyContent::Paragraph(_)
+        )
+        .then_some(slot)
     }
 
     /// Return the checked body story location of the paragraph addressed by
@@ -41868,9 +42861,17 @@ impl Document {
         paragraph: usize,
     ) -> Result<ContentLocation> {
         let mut candidate = self.clone_for_staging();
+        // The body slot and the cell address together select the occurrence.
         let selected = candidate
-            .table(table)
-            .and_then(|table| table.cell(row, cell).map(|cell| cell.inner as *const CT_Tc))
+            .document
+            .body
+            .table_slots()
+            .nth(table)
+            .and_then(|(slot, inner)| {
+                TableRef { inner }
+                    .cell(row, cell)
+                    .map(|cell| (slot, cell.inner as *const CT_Tc))
+            })
             .ok_or_else(|| Error::Other("cell index is out of range".to_owned()))?;
         let xml = candidate.document.to_xml()?;
         let typed_dispatch = Cell::new(false);
@@ -41959,7 +42960,9 @@ impl Document {
                     drop(cell_charge.take());
                     // The real first mutable gateway retires opening_clone at
                     // the old successful-route boundary, before address capture.
-                    let view = match candidate.document.body.content.get_mut(content) {
+                    // Lookup borrows the slot without detaching it.
+                    let body = &mut candidate.document.body;
+                    let view = match body.content.get(content).map(Arc::as_ref) {
                         Some(BodyContent::Table(table)) => {
                             physical_cell_addresses(PhysicalCellNode::Table(table))
                         }
@@ -42000,16 +43003,25 @@ impl Document {
             }
             let pointer = match direct_pointer {
                 Some(pointer) => pointer,
-                None => match candidate.document.body.content.get_mut(content) {
-                    Some(BodyContent::Table(table)) => nth_cell_in_table(table, &mut ordinal),
-                    Some(BodyContent::ContentControl(control)) => {
-                        nth_cell_in_control(control, &mut ordinal)
+                // The old mutable model access stays here. Lookup does not
+                // detach the slot.
+                None => {
+                    let body = &mut candidate.document.body;
+                    match body.content.get(content).map(Arc::as_ref) {
+                        Some(BodyContent::Table(table)) => {
+                            nth_cell_in_table_ref(table, &mut ordinal)
+                        }
+                        Some(BodyContent::ContentControl(control)) => {
+                            nth_cell_in_control_ref(control, &mut ordinal)
+                        }
+                        _ => None,
                     }
-                    _ => None,
+                    .map(|cell| cell as *const CT_Tc)
                 }
-                .map(|cell| &*cell as *const CT_Tc),
             };
-            if pointer.is_some_and(|pointer| std::ptr::eq(selected, pointer)) {
+            if content == selected.0
+                && pointer.is_some_and(|pointer| std::ptr::eq(selected.1, pointer))
+            {
                 drop(cell_view);
                 #[cfg(test)]
                 drop(cell_charge);
@@ -42056,34 +43068,16 @@ impl Document {
         &self,
         paragraph_index: usize,
     ) -> Result<Option<ContentLocation>> {
-        let Some(paragraph) = self.paragraph(paragraph_index) else {
-            return Ok(None);
-        };
-        let selected = paragraph.inner;
         // A facade handle counts recursively. The checked two-segment path
         // counts only paragraphs directly owned by the outer block control.
-        let target = self
-            .document
-            .body
-            .content
-            .iter()
-            .enumerate()
-            .find_map(|(slot, child)| match child {
-                BodyContent::Paragraph(paragraph) if std::ptr::eq(paragraph.as_ref(), selected) => {
-                    Some((slot, None))
-                }
-                BodyContent::ContentControl(control) => control
-                    .content
-                    .iter()
-                    .filter_map(|child| match child {
-                        SdtContent::Paragraph(paragraph) => Some(paragraph),
-                        _ => None,
-                    })
-                    .position(|paragraph| std::ptr::eq(paragraph, selected))
-                    .map(|ordinal| (slot, Some(ordinal))),
-                _ => None,
-            });
-        let Some((slot, ordinal)) = target else {
+        // The facade index selects the physical occurrence, never the
+        // possibly shared payload address.
+        let Some((slot, paragraph)) = self.document.body.paragraph_slots().nth(paragraph_index)
+        else {
+            return Ok(None);
+        };
+        let Some((slot, ordinal)) = body_paragraph_route(&self.document.body, slot, paragraph)
+        else {
             return Ok(None);
         };
         let story = self
@@ -42132,32 +43126,7 @@ impl Document {
     /// scan of the body, where a single lookup costs one scan per paragraph.
     #[doc(hidden)]
     pub fn paragraph_story_locations(&self) -> Result<Vec<Option<ContentLocation>>> {
-        let mut targets = HashMap::new();
-        for (slot, child) in self.document.body.content.iter().enumerate() {
-            match child {
-                BodyContent::Paragraph(paragraph) => {
-                    targets
-                        .entry(paragraph.as_ref() as *const CT_P)
-                        .or_insert((slot, None));
-                }
-                BodyContent::ContentControl(control) => {
-                    for (ordinal, paragraph) in control
-                        .content
-                        .iter()
-                        .filter_map(|child| match child {
-                            SdtContent::Paragraph(paragraph) => Some(paragraph),
-                            _ => None,
-                        })
-                        .enumerate()
-                    {
-                        targets
-                            .entry(paragraph as *const CT_P)
-                            .or_insert((slot, Some(ordinal)));
-                    }
-                }
-                _ => {}
-            }
-        }
+        let occurrences = body_paragraph_occurrences(&self.document.body);
         let story = self
             .stories()?
             .into_iter()
@@ -42170,12 +43139,10 @@ impl Document {
             .enumerate()
             .filter(|(_, item)| item.direct_owner_child)
             .collect::<Vec<_>>();
-        Ok(self
-            .document
-            .body
-            .paragraphs()
-            .map(|paragraph| {
-                let (slot, ordinal) = *targets.get(&(paragraph as *const CT_P))?;
+        Ok(occurrences
+            .into_iter()
+            .map(|occurrence| {
+                let (slot, ordinal) = occurrence?;
                 let (item_index, item) = direct.get(slot)?;
                 let expected_kind = if ordinal.is_some() {
                     StoryItemKind::ContentControl
@@ -42209,11 +43176,12 @@ impl Document {
         &self,
     ) -> Result<HashMap<(usize, usize, usize), Vec<ContentLocation>>> {
         let mut candidate = self.clone_for_staging();
-        let mut addresses = HashMap::<*const CT_Tc, (usize, usize, usize)>::new();
-        for (table_index, table) in candidate.tables().into_iter().enumerate() {
-            for (row_index, row) in table.inner.rows.iter().enumerate() {
+        // A cell address names a cell only within its own body slot.
+        let mut addresses = HashMap::<(usize, *const CT_Tc), (usize, usize, usize)>::new();
+        for (table_index, (slot, table)) in candidate.document.body.table_slots().enumerate() {
+            for (row_index, row) in table.rows.iter().enumerate() {
                 for (cell_index, cell) in row.cells.iter().enumerate() {
-                    addresses.entry(cell as *const CT_Tc).or_insert((
+                    addresses.entry((slot, cell as *const CT_Tc)).or_insert((
                         table_index,
                         row_index,
                         cell_index,
@@ -42261,19 +43229,21 @@ impl Document {
             let counter = ordinals.entry(content).or_insert(0);
             let mut ordinal = *counter;
             *counter += 1;
-            let modeled = match candidate.document.body.content.get_mut(content) {
-                Some(BodyContent::Table(table)) => nth_cell_in_table(table, &mut ordinal),
+            // The old mutable model access stays here. Lookup does not detach the slot.
+            let body = &mut candidate.document.body;
+            let modeled = match body.content.get(content).map(Arc::as_ref) {
+                Some(BodyContent::Table(table)) => nth_cell_in_table_ref(table, &mut ordinal),
                 Some(BodyContent::ContentControl(control)) => {
-                    nth_cell_in_control(control, &mut ordinal)
+                    nth_cell_in_control_ref(control, &mut ordinal)
                 }
                 _ => None,
             };
             let Some((pointer, count)) =
-                modeled.map(|cell| (&*cell as *const CT_Tc, cell.paragraphs().len()))
+                modeled.map(|cell| (cell as *const CT_Tc, cell.paragraphs().len()))
             else {
                 continue;
             };
-            let Some(address) = addresses.get(&pointer) else {
+            let Some(address) = addresses.get(&(content, pointer)) else {
                 continue;
             };
             if !seen.insert(*address) {
@@ -42310,10 +43280,13 @@ impl Document {
 
     /// Return the direct body index of the table addressed by `table_index`.
     pub fn content_index_of_table(&self, table_index: usize) -> Option<usize> {
-        let target = self.table(table_index)?.inner;
-        self.document.body.content.iter().position(
-            |content| matches!(content, BodyContent::Table(table) if std::ptr::eq(table.as_ref(), target)),
+        // The table axis slot, not the possibly shared table address.
+        let (slot, _) = self.document.body.table_slots().nth(table_index)?;
+        matches!(
+            self.document.body.content[slot].as_ref(),
+            BodyContent::Table(_)
         )
+        .then_some(slot)
     }
 
     /// Remove the content at the given body index.
@@ -42333,7 +43306,7 @@ impl Document {
                 .body
                 .content
                 .get(index)
-                .is_some_and(|content| match content {
+                .is_some_and(|content| match content.as_ref() {
                     BodyContent::Paragraph(paragraph) => paragraph_is_plain(paragraph),
                     _ => false,
                 })
@@ -42353,7 +43326,8 @@ impl Document {
             return Ok(None);
         }
         let stored = {
-            let BodyContent::Paragraph(paragraph) = &self.document.body.content[slot] else {
+            let BodyContent::Paragraph(paragraph) = self.document.body.content[slot].as_ref()
+            else {
                 return Ok(None);
             };
             paragraph.clone()
@@ -42390,8 +43364,10 @@ impl Document {
         validate_element_owner_relationships(self, &story, WordXmlOwner::Paragraph(&incoming))?;
         validate_element_xml_identity_change(self, &story, &stored_xml, xml.as_bytes())?;
         note_fx260_body(1);
-        if let BodyContent::Paragraph(paragraph) = &mut self.document.body.content[slot] {
-            **paragraph = incoming;
+        let slot = &mut self.document.body.content[slot];
+        if matches!(slot.as_ref(), BodyContent::Paragraph(_)) {
+            // A new handle replaces the whole slot without copying the old payload.
+            *slot = Arc::new(BodyContent::Paragraph(Box::new(incoming)));
         }
         self.invalidate_layout();
         Ok(Some(true))
@@ -42482,7 +43458,13 @@ impl Document {
     ) -> Paragraph<'_> {
         self.try_add_picture(image_data, image_filename, width, height)
             .expect("an in-memory document cannot exhaust image identifiers");
-        let Some(BodyContent::Paragraph(paragraph)) = self.document.body.content.last_mut() else {
+        let Some(BodyContent::Paragraph(paragraph)) = self
+            .document
+            .body
+            .content
+            .last_mut()
+            .map(std::sync::Arc::make_mut)
+        else {
             unreachable!("picture staging appends one paragraph")
         };
         Paragraph { inner: paragraph }
@@ -42499,7 +43481,7 @@ impl Document {
         let owner = candidate.doc_part_name.clone();
         let rel_id =
             candidate.add_image_relationship_checked(&owner, image_data, image_filename)?;
-        let drawing_id = candidate.identifiers.reserve_drawing_id()?;
+        let drawing_id = Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?;
 
         let mut inline = CT_Inline::new(&rel_id, width.to_emu(), height.to_emu());
         inline.doc_pr_id = drawing_id;
@@ -42519,7 +43501,7 @@ impl Document {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(p)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
         candidate.invalidate_layout();
         self.commit_staged_mutation(candidate);
         Ok(())
@@ -42700,13 +43682,13 @@ impl Document {
                 .count()
                 > 1;
         let mut candidate = self.clone_for_staging();
-        candidate
-            .identifiers
-            .observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
         let target = if shared {
-            candidate
-                .identifiers
-                .reserve_part_name("/word/charts", "chart", "xml")?
+            Arc::make_mut(&mut candidate.identifiers).reserve_part_name(
+                "/word/charts",
+                "chart",
+                "xml",
+            )?
         } else {
             part.clone()
         };
@@ -42760,7 +43742,13 @@ impl Document {
         data: &ChartData,
     ) -> Result<Paragraph<'_>> {
         self.add_chart_package(ChartPackageSource::Authored { kind, data }, width, height)?;
-        let Some(BodyContent::Paragraph(paragraph)) = self.document.body.content.last_mut() else {
+        let Some(BodyContent::Paragraph(paragraph)) = self
+            .document
+            .body
+            .content
+            .last_mut()
+            .map(std::sync::Arc::make_mut)
+        else {
             unreachable!("chart package assembly appends one paragraph");
         };
         Ok(Paragraph { inner: paragraph })
@@ -42788,7 +43776,9 @@ impl Document {
         candidate.document.body.content.insert(index, paragraph);
         candidate.document.to_xml()?;
         self.commit_staged_mutation(candidate);
-        let BodyContent::Paragraph(paragraph) = &mut self.document.body.content[index] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut self.document.body.content[index])
+        else {
             unreachable!("chart assembly creates a paragraph");
         };
         Ok(Paragraph { inner: paragraph })
@@ -42815,7 +43805,13 @@ impl Document {
             Length::emu(native_size.width_emu),
             Length::emu(native_size.height_emu),
         )?;
-        let Some(BodyContent::Paragraph(paragraph)) = self.document.body.content.last_mut() else {
+        let Some(BodyContent::Paragraph(paragraph)) = self
+            .document
+            .body
+            .content
+            .last_mut()
+            .map(std::sync::Arc::make_mut)
+        else {
             unreachable!("picture staging appends one paragraph")
         };
         Ok(Paragraph { inner: paragraph })
@@ -42855,8 +43851,7 @@ impl Document {
             .0;
 
         let mut anchor = CT_Anchor::background(&rel_id, page_width_emu, page_height_emu);
-        anchor.doc_pr_id = candidate
-            .identifiers
+        anchor.doc_pr_id = Arc::make_mut(&mut candidate.identifiers)
             .reserve_drawing_id()
             .expect("an in-memory document cannot exhaust every drawing identifier");
         let drawing = CT_Drawing::anchor(anchor);
@@ -42873,7 +43868,7 @@ impl Document {
         candidate.document.body.insert_paragraph(0, p);
         candidate.invalidate_layout();
         self.commit_staged_mutation(candidate);
-        match &mut self.document.body.content[0] {
+        match std::sync::Arc::make_mut(&mut self.document.body.content[0]) {
             BodyContent::Paragraph(p) => Paragraph { inner: p },
             _ => unreachable!(),
         }
@@ -42895,8 +43890,7 @@ impl Document {
         let rel_id = candidate.embed_image(image_data, image_filename);
 
         let mut anchor = CT_Anchor::background(&rel_id, width.to_emu(), height.to_emu());
-        anchor.doc_pr_id = candidate
-            .identifiers
+        anchor.doc_pr_id = Arc::make_mut(&mut candidate.identifiers)
             .reserve_drawing_id()
             .expect("an in-memory document cannot exhaust every drawing identifier");
         anchor.behind_doc = behind_text;
@@ -42915,7 +43909,7 @@ impl Document {
         candidate.document.body.insert_paragraph(0, p);
         candidate.invalidate_layout();
         self.commit_staged_mutation(candidate);
-        match &mut self.document.body.content[0] {
+        match std::sync::Arc::make_mut(&mut self.document.body.content[0]) {
             BodyContent::Paragraph(p) => Paragraph { inner: p },
             _ => unreachable!(),
         }
@@ -42940,9 +43934,11 @@ impl Document {
         filename: &str,
     ) -> Result<(String, oxml_media::ImageFormat)> {
         let format = oxml_media::resolve(image_data, filename);
-        let part_name =
-            self.identifiers
-                .reserve_part_name("/word/media", "image", format.extension())?;
+        let part_name = Arc::make_mut(&mut self.identifiers).reserve_part_name(
+            "/word/media",
+            "image",
+            format.extension(),
+        )?;
         Ok((part_name, format))
     }
 
@@ -42966,11 +43962,11 @@ impl Document {
                 self.package
                     .content_types
                     .add_default(extension, content_type);
-                self.identifiers.register_content_type_default(extension);
+                Arc::make_mut(&mut self.identifiers).register_content_type_default(extension);
             }
         }
         if self.package.content_types.contains_override(part_name) {
-            self.identifiers.register_content_type_override(part_name);
+            Arc::make_mut(&mut self.identifiers).register_content_type_override(part_name);
         }
 
         part_name
@@ -43006,7 +44002,7 @@ impl Document {
     /// Whether the given numbering definition renders as bullets (true)
     /// or numbers (false). None if the id is unknown.
     pub fn numbering_is_bullet(&self, num_id: u32) -> Option<bool> {
-        let numbering = self.numbering.as_ref()?;
+        let numbering = self.numbering.as_deref()?;
         let abstract_num = numbering.get_abstract_num_for(num_id)?;
         let fmt = abstract_num.levels.first()?.num_fmt.as_ref()?;
         match fmt {
@@ -43022,7 +44018,7 @@ impl Document {
         if num_id == 0 {
             return None;
         }
-        let numbering = self.numbering.as_ref()?;
+        let numbering = self.numbering.as_deref()?;
         let instance = numbering.nums.iter().find(|value| value.num_id == num_id)?;
         let definition = numbering.get_abstract_num_for(num_id)?;
         let base = definition.levels.iter().find(|value| value.ilvl == level)?;
@@ -43051,7 +44047,7 @@ impl Document {
         if num_id == 0 {
             return None;
         }
-        let numbering = self.numbering.as_ref()?;
+        let numbering = self.numbering.as_deref()?;
         let instance = numbering.nums.iter().find(|item| item.num_id == num_id)?;
         let definition = numbering
             .abstract_nums
@@ -43155,16 +44151,27 @@ impl Document {
             candidate.add_external_relationship_checked(&owner, rel_types::HYPERLINK, url)?;
 
         if !matches!(
-            candidate.document.body.content.last(),
+            candidate
+                .document
+                .body
+                .content
+                .last()
+                .map(std::sync::Arc::as_ref),
             Some(BodyContent::Paragraph(_))
         ) {
             candidate
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::default()));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::default())));
         }
-        let Some(BodyContent::Paragraph(p)) = candidate.document.body.content.last_mut() else {
+        let Some(BodyContent::Paragraph(p)) = candidate
+            .document
+            .body
+            .content
+            .last_mut()
+            .map(std::sync::Arc::make_mut)
+        else {
             unreachable!();
         };
         crate::Paragraph { inner: p }.add_hyperlink(text, &rel_id);
@@ -43208,8 +44215,13 @@ impl Document {
     /// callers interleave plain runs with `append_hyperlink` calls.
     pub fn last_paragraph_mut(&mut self) -> Option<Paragraph<'_>> {
         self.invalidate_layout();
-        match self.document.body.content.last_mut() {
-            Some(BodyContent::Paragraph(p)) => Some(Paragraph { inner: p }),
+        // Only a final paragraph slot detaches.
+        let last = self.document.body.content.last_mut()?;
+        if !matches!(last.as_ref(), BodyContent::Paragraph(_)) {
+            return None;
+        }
+        match std::sync::Arc::make_mut(last) {
+            BodyContent::Paragraph(p) => Some(Paragraph { inner: p }),
             _ => None,
         }
     }
@@ -43529,7 +44541,7 @@ impl Document {
         let owned = drawingml_watermark_span(&original)?;
         let drawing_id = match &owned {
             Some((_, id)) => *id,
-            None => candidate.identifiers.reserve_drawing_id()?,
+            None => Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?,
         };
         let box_options = TextBoxOptions {
             width: options.width,
@@ -43736,7 +44748,7 @@ impl Document {
         let owned = drawingml_watermark_span(&original)?;
         let id = match &owned {
             Some((_, id)) => *id,
-            None => candidate.identifiers.reserve_drawing_id()?,
+            None => Arc::make_mut(&mut candidate.identifiers).reserve_drawing_id()?,
         };
         // Retire only the already qualified API owner before allocating its
         // replacement. Otherwise final relationship canonicalization can reuse
@@ -43881,15 +44893,14 @@ impl Document {
                     })
                 })
                 .map(|rel| OpcPackage::resolve_rel_target(part, &rel.target));
-            if let Some(preserved) = self
-                .identifiers
+            if let Some(preserved) = Arc::make_mut(&mut self.identifiers)
                 .preserved_relationship_ids
                 .get_mut(&relationship_owner_identity(part))
             {
                 preserved.remove(&id);
             }
             if let Some(image_part) = image_part {
-                self.identifiers
+                Arc::make_mut(&mut self.identifiers)
                     .preserved_part_names
                     .remove(&part_name_identity(&image_part));
             }
@@ -43993,8 +45004,11 @@ impl Document {
                     Error::Other(format!("active header part {part_name} is missing"))
                 })?;
             let fully_authored = self.identifiers.authored_story_parts.contains(&part_name);
-            let (watermark, authored_relationship) =
-                watermark_for_part(&mut self.package, &mut self.identifiers, &part_name)?;
+            let (watermark, authored_relationship) = watermark_for_part(
+                &mut self.package,
+                Arc::make_mut(&mut self.identifiers),
+                &part_name,
+            )?;
             let updated = replace_authored_watermark(&xml, &watermark)?;
             let referenced = xml_relationship_ids_in_order(&updated)?
                 .into_iter()
@@ -44002,8 +45016,7 @@ impl Document {
             self.prune_authored_story_relationships(&part_name, &referenced);
             self.package.set_part(&part_name, updated);
             if !fully_authored {
-                let authored = self
-                    .identifiers
+                let authored = Arc::make_mut(&mut self.identifiers)
                     .authored_story_relationship_ids
                     .entry(relationship_owner_identity(&part_name))
                     .or_default();
@@ -44012,7 +45025,7 @@ impl Document {
                     authored.insert(id);
                 }
                 if authored.is_empty() {
-                    self.identifiers
+                    Arc::make_mut(&mut self.identifiers)
                         .authored_story_relationship_ids
                         .remove(&relationship_owner_identity(&part_name));
                 }
@@ -44063,7 +45076,7 @@ impl Document {
                 }
             };
             for (index, content) in self.document.body.content.iter().enumerate() {
-                if let BodyContent::Paragraph(paragraph) = content
+                if let BodyContent::Paragraph(paragraph) = content.as_ref()
                     && let Some(section) = paragraph
                         .properties
                         .as_ref()
@@ -44086,7 +45099,8 @@ impl Document {
             };
             match location {
                 Some(index) => {
-                    let BodyContent::Paragraph(paragraph) = &mut self.document.body.content[index]
+                    let BodyContent::Paragraph(paragraph) =
+                        std::sync::Arc::make_mut(&mut self.document.body.content[index])
                     else {
                         unreachable!("recorded section owner changed")
                     };
@@ -44112,7 +45126,7 @@ impl Document {
     }
 
     fn create_watermark_header_relationship(&mut self, hdr_type: HdrFtrType) -> Result<String> {
-        let part_name = self.identifiers.reserve_part_name(
+        let part_name = Arc::make_mut(&mut self.identifiers).reserve_part_name(
             "/word",
             &format!(
                 "headerWatermark{}",
@@ -44130,14 +45144,13 @@ impl Document {
             &part_name,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
         );
-        self.identifiers.register_content_type_override(&part_name);
-        self.identifiers
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&part_name);
+        Arc::make_mut(&mut self.identifiers)
             .authored_story_parts
             .insert(part_name.clone());
         let target = relative_target(&self.doc_part_name, &part_name);
         let owner = self.doc_part_name.clone();
-        let id = self
-            .identifiers
+        let id = Arc::make_mut(&mut self.identifiers)
             .reserve_relationship_id_checked(&owner)
             .map_err(|error| {
                 Error::Other(format!(
@@ -44342,7 +45355,7 @@ impl Document {
         is_header: bool,
         hdr_type: HdrFtrType,
     ) -> Result<String> {
-        self.identifiers.observe_package_graph(&self.package)?;
+        Arc::make_mut(&mut self.identifiers).observe_package_graph(&self.package)?;
         let (preferred, expected_rel_type, _) = Self::hdr_ftr_slot_metadata(is_header, hdr_type);
         let reference = self.document.body.sect_pr.as_ref().and_then(|section| {
             let references = if is_header {
@@ -44369,7 +45382,7 @@ impl Document {
         {
             return Ok(part_name);
         }
-        self.identifiers.reserve_preferred_part_name(&preferred)
+        Arc::make_mut(&mut self.identifiers).reserve_preferred_part_name(&preferred)
     }
 
     fn install_hdr_ftr_part(
@@ -44403,7 +45416,7 @@ impl Document {
         let pending_relationship = match existing {
             Some(existing) => (existing, false),
             None => (
-                self.identifiers
+                Arc::make_mut(&mut self.identifiers)
                     .reserve_relationship_id_checked(&self.doc_part_name)
                     .map_err(|error| {
                         Error::Other(format!(
@@ -44415,13 +45428,13 @@ impl Document {
         };
 
         self.package.set_part(&part_name, xml);
-        self.identifiers
+        Arc::make_mut(&mut self.identifiers)
             .authored_story_parts
             .insert(part_name.clone());
         self.package
             .content_types
             .add_override(&part_name, content_type);
-        self.identifiers.register_content_type_override(&part_name);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&part_name);
         let (rel_id, install_relationship) = pending_relationship;
         if install_relationship {
             self.package
@@ -44475,7 +45488,7 @@ impl Document {
         if relationships_are_empty {
             self.package.remove_part_rels(part_name);
         }
-        self.identifiers.retire_authored_story_relationships(
+        Arc::make_mut(&mut self.identifiers).retire_authored_story_relationships(
             part_name,
             removed.iter().map(|relationship| relationship.id.clone()),
         );
@@ -44511,8 +45524,7 @@ impl Document {
         if relationships.items.is_empty() {
             self.package.remove_part_rels(owner);
         }
-        if let Some(preserved) = self
-            .identifiers
+        if let Some(preserved) = Arc::make_mut(&mut self.identifiers)
             .preserved_relationship_ids
             .get_mut(&relationship_owner_identity(owner))
         {
@@ -44520,12 +45532,12 @@ impl Document {
                 preserved.remove(&relationship.id);
             }
         }
-        self.identifiers.retire_authored_story_relationships(
+        Arc::make_mut(&mut self.identifiers).retire_authored_story_relationships(
             owner,
             removed.iter().map(|relationship| relationship.id.clone()),
         );
         for relationship in &removed {
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .preserved_part_names
                 .remove(&part_name_identity(&OpcPackage::resolve_rel_target(
                     owner,
@@ -44563,7 +45575,7 @@ impl Document {
             self.package.remove_part(&image_part);
             self.package.remove_part_rels(&image_part);
             self.package.content_types.remove_override(&image_part);
-            self.identifiers.retire_authored_part(&image_part);
+            Arc::make_mut(&mut self.identifiers).retire_authored_part(&image_part);
             let Some((_, extension)) = image_part.rsplit_once('.') else {
                 continue;
             };
@@ -44574,13 +45586,14 @@ impl Document {
                         .is_some_and(|(_, candidate)| candidate == extension)
             });
             if !default_is_used
-                && self
-                    .identifiers
+                && Arc::make_mut(&mut self.identifiers)
                     .authored_content_type_defaults
                     .remove(extension)
             {
                 self.package.content_types.remove_default(extension);
-                self.identifiers.content_type_defaults.remove(extension);
+                Arc::make_mut(&mut self.identifiers)
+                    .content_type_defaults
+                    .remove(extension);
             }
         }
     }
@@ -44634,8 +45647,7 @@ impl Document {
         self.clear_authored_story_relationships(&part_name);
         let mut relationship_remap = HashMap::new();
         for &(rel_id, _, _) in images {
-            let allocated = self
-                .identifiers
+            let allocated = Arc::make_mut(&mut self.identifiers)
                 .reserve_requested_relationship_id_checked(&part_name, rel_id)
                 .map_err(|error| {
                     Error::Other(format!(
@@ -44705,7 +45717,7 @@ impl Document {
             })?;
 
         let mut inline = CT_Inline::new(&img_rel_id, width.to_emu(), height.to_emu());
-        inline.doc_pr_id = self.identifiers.reserve_drawing_id()?;
+        inline.doc_pr_id = Arc::make_mut(&mut self.identifiers).reserve_drawing_id()?;
         let run = CT_R {
             alt_drawings: Vec::new(),
             properties: None,
@@ -44758,26 +45770,30 @@ impl Document {
     /// [`Self::flush_to_package`], which knows the resolved part name and will
     /// not create a second numbering relationship if one already exists.
     fn ensure_numbering(&mut self) -> &mut CT_Numbering {
-        self.numbering.get_or_insert_with(CT_Numbering::new)
+        Arc::make_mut(
+            self.numbering
+                .get_or_insert_with(|| Arc::new(CT_Numbering::new())),
+        )
     }
 
     fn reserve_numbering_bundle(&mut self) -> Result<()> {
-        self.identifiers.observe_package_graph(&self.package)?;
+        Arc::make_mut(&mut self.identifiers).observe_package_graph(&self.package)?;
         if let Some(numbering) = &self.numbering {
-            self.identifiers.abstract_numbering_ids.extend(
-                numbering
-                    .abstract_nums
-                    .iter()
-                    .map(|definition| definition.abstract_num_id),
-            );
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
+                .abstract_numbering_ids
+                .extend(
+                    numbering
+                        .abstract_nums
+                        .iter()
+                        .map(|definition| definition.abstract_num_id),
+                );
+            Arc::make_mut(&mut self.identifiers)
                 .numbering_instance_ids
                 .extend(numbering.nums.iter().map(|instance| instance.num_id));
         }
         let part_name = match self.numbering_part_name.as_deref() {
             Some(part_name) => part_name.to_owned(),
-            None => self
-                .identifiers
+            None => Arc::make_mut(&mut self.identifiers)
                 .reserve_preferred_part_name(DEFAULT_NUMBERING_PART)?,
         };
         let already_linked =
@@ -44797,7 +45813,7 @@ impl Document {
             None
         } else {
             Some(
-                self.identifiers
+                Arc::make_mut(&mut self.identifiers)
                     .reserve_bundle_relationship_id_checked(
                         &self.doc_part_name,
                         rel_types::NUMBERING,
@@ -44810,7 +45826,7 @@ impl Document {
         self.package
             .content_types
             .add_override(&part_name, NUMBERING_CONTENT_TYPE);
-        self.identifiers.register_content_type_override(&part_name);
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&part_name);
         if let Some(id) = pending_id {
             let target = relative_target(&self.doc_part_name, &part_name);
             self.package
@@ -45088,7 +46104,7 @@ impl Document {
         candidate.reserve_numbering_bundle()?;
         candidate.invalidate_layout();
         // Find or create a bullet list numId
-        let existing = candidate.numbering.as_ref().and_then(|numbering| {
+        let existing = candidate.numbering.as_deref().and_then(|numbering| {
             numbering.nums.iter().find(|n| {
                 numbering
                     .get_abstract_num_for(n.num_id)
@@ -45102,7 +46118,8 @@ impl Document {
         let num_id = if let Some(existing) = existing {
             existing.num_id
         } else {
-            let (abstract_id, num_id) = candidate.identifiers.reserve_numbering_ids()?;
+            let (abstract_id, num_id) =
+                Arc::make_mut(&mut candidate.identifiers).reserve_numbering_ids()?;
             candidate.ensure_numbering().add_list_with_ids(
                 &[(rdocx_oxml::numbering::ST_NumberFormat::Bullet, Some(1))],
                 abstract_id,
@@ -45125,10 +46142,10 @@ impl Document {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(p)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
         candidate.validate_numbering_graph()?;
         self.commit_staged_mutation(candidate);
-        match self.document.body.content.last_mut().unwrap() {
+        match std::sync::Arc::make_mut(self.document.body.content.last_mut().unwrap()) {
             BodyContent::Paragraph(p) => Ok(Paragraph { inner: p }),
             _ => unreachable!(),
         }
@@ -45166,7 +46183,7 @@ impl Document {
         candidate.reserve_numbering_bundle()?;
         candidate.invalidate_layout();
         // Find or create a numbered list numId
-        let existing = candidate.numbering.as_ref().and_then(|numbering| {
+        let existing = candidate.numbering.as_deref().and_then(|numbering| {
             numbering.nums.iter().find(|instance| {
                 numbering
                     .get_abstract_num_for(instance.num_id)
@@ -45190,7 +46207,7 @@ impl Document {
             .iter()
             .rev()
             .filter_map(|item| {
-                let BodyContent::Paragraph(p) = item else {
+                let BodyContent::Paragraph(p) = item.as_ref() else {
                     return None;
                 };
                 let properties = p.properties.as_ref()?;
@@ -45200,7 +46217,7 @@ impl Document {
                 }
                 let instance = candidate
                     .numbering
-                    .as_ref()?
+                    .as_deref()?
                     .nums
                     .iter()
                     .find(|n| n.num_id == id)?;
@@ -45219,7 +46236,8 @@ impl Document {
         } else if let Some(existing) = existing {
             existing.num_id
         } else {
-            let (abstract_id, num_id) = candidate.identifiers.reserve_numbering_ids()?;
+            let (abstract_id, num_id) =
+                Arc::make_mut(&mut candidate.identifiers).reserve_numbering_ids()?;
             candidate.ensure_numbering().add_list_with_ids(
                 &[(rdocx_oxml::numbering::ST_NumberFormat::Decimal, Some(1))],
                 abstract_id,
@@ -45242,14 +46260,14 @@ impl Document {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(p)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
         if restart {
             let index = candidate.paragraph_count() - 1;
             candidate.restart_numbering(index, 1)?;
         }
         candidate.validate_numbering_graph()?;
         self.commit_staged_mutation(candidate);
-        match self.document.body.content.last_mut().unwrap() {
+        match std::sync::Arc::make_mut(self.document.body.content.last_mut().unwrap()) {
             BodyContent::Paragraph(p) => Ok(Paragraph { inner: p }),
             _ => unreachable!(),
         }
@@ -45359,16 +46377,23 @@ impl Document {
             .take(9)
             .map(|level| (level.format.to_st(), level.start))
             .collect();
-        let (abstract_id, num_id) = candidate.identifiers.reserve_numbering_ids()?;
+        let (abstract_id, num_id) =
+            Arc::make_mut(&mut candidate.identifiers).reserve_numbering_ids()?;
         let num_id = candidate
             .ensure_numbering()
             .add_list_with_ids(&formats, abstract_id, num_id);
-        if let Some(definition) = candidate.numbering.as_mut().and_then(|numbering| {
-            numbering
-                .abstract_nums
-                .iter_mut()
-                .find(|definition| definition.abstract_num_id == abstract_id)
-        }) {
+        if let Some(definition) =
+            candidate
+                .numbering
+                .as_mut()
+                .map(Arc::make_mut)
+                .and_then(|numbering| {
+                    numbering
+                        .abstract_nums
+                        .iter_mut()
+                        .find(|definition| definition.abstract_num_id == abstract_id)
+                })
+        {
             for (level, value) in levels.iter().take(9).enumerate() {
                 let existing = &definition.levels[level];
                 definition.levels[level] = merge_list_level(existing, value)
@@ -45385,7 +46410,7 @@ impl Document {
     /// Inspect all abstract numbering definitions in package order.
     pub fn numbering_definitions(&self) -> Vec<NumberingDefinition> {
         self.numbering
-            .as_ref()
+            .as_deref()
             .map(|numbering| {
                 numbering
                     .abstract_nums
@@ -45447,7 +46472,7 @@ impl Document {
     /// Inspect all numbering instances in package order.
     pub fn numbering_instances(&self) -> Vec<NumberingInstance> {
         self.numbering
-            .as_ref()
+            .as_deref()
             .map(|numbering| {
                 numbering
                     .nums
@@ -45503,7 +46528,7 @@ impl Document {
             .collect::<Result<Vec<_>>>()?;
         let mut candidate = self.clone_for_staging();
         candidate.reserve_numbering_bundle()?;
-        let id = candidate.identifiers.reserve_abstract_numbering_id()?;
+        let id = Arc::make_mut(&mut candidate.identifiers).reserve_abstract_numbering_id()?;
         let mut definition = CT_AbstractNum::new(id);
         definition.multi_level_type = Some("hybridMultilevel".to_owned());
         definition.levels = authored;
@@ -45525,6 +46550,7 @@ impl Document {
         let numbering = candidate
             .numbering
             .as_mut()
+            .map(Arc::make_mut)
             .ok_or_else(|| Error::Other(format!("numbering definition {id} does not exist")))?;
         let definition = numbering
             .abstract_nums
@@ -45562,7 +46588,7 @@ impl Document {
 
     /// Remove an abstract definition that no instance references.
     pub fn remove_numbering_definition(&mut self, id: u32) -> Result<bool> {
-        let Some(numbering) = self.numbering.as_ref() else {
+        let Some(numbering) = self.numbering.as_deref() else {
             return Ok(false);
         };
         if !numbering
@@ -45586,6 +46612,7 @@ impl Document {
         candidate
             .numbering
             .as_mut()
+            .map(Arc::make_mut)
             .expect("checked numbering part")
             .remove_abstract_num(id);
         candidate.validate_numbering_graph()?;
@@ -45616,7 +46643,7 @@ impl Document {
             .iter()
             .map(numbering_override_from_public)
             .collect::<Result<Vec<_>>>()?;
-        let id = candidate.identifiers.reserve_numbering_instance_id()?;
+        let id = Arc::make_mut(&mut candidate.identifiers).reserve_numbering_instance_id()?;
         candidate.ensure_numbering().push_num(CT_Num {
             num_id: id,
             abstract_num_id: definition_id,
@@ -45642,6 +46669,7 @@ impl Document {
         let numbering = candidate
             .numbering
             .as_mut()
+            .map(Arc::make_mut)
             .ok_or_else(|| Error::Other(format!("numbering instance {id} does not exist")))?;
         if !numbering
             .abstract_nums
@@ -45676,7 +46704,7 @@ impl Document {
 
     /// Remove an unreferenced numbering instance.
     pub fn remove_numbering_instance(&mut self, id: u32) -> Result<bool> {
-        let Some(numbering) = self.numbering.as_ref() else {
+        let Some(numbering) = self.numbering.as_deref() else {
             return Ok(false);
         };
         if !numbering.nums.iter().any(|instance| instance.num_id == id) {
@@ -45691,6 +46719,7 @@ impl Document {
         candidate
             .numbering
             .as_mut()
+            .map(Arc::make_mut)
             .expect("checked numbering part")
             .remove_num(id);
         candidate.validate_numbering_graph()?;
@@ -45701,7 +46730,7 @@ impl Document {
 
     /// Validate the complete typed numbering graph.
     pub fn validate_numbering_graph(&self) -> Result<()> {
-        let numbering = self.numbering.as_ref();
+        let numbering = self.numbering.as_deref();
         let Some(numbering) = numbering else {
             for style in &self.styles.styles {
                 if style.style_type == StyleType::Paragraph
@@ -46031,35 +47060,39 @@ impl Document {
             return false;
         }
         let mut candidate = self.clone_for_staging();
-        let updated = candidate.numbering.as_mut().is_some_and(|numbering| {
-            let Some(abstract_id) = numbering
-                .nums
-                .iter()
-                .find(|instance| instance.num_id == num_id)
-                .map(|instance| instance.abstract_num_id)
-            else {
-                return false;
-            };
-            let Some(definition) = numbering
-                .abstract_nums
-                .iter_mut()
-                .find(|definition| definition.abstract_num_id == abstract_id)
-            else {
-                return false;
-            };
-            let Some(index) = definition
-                .levels
-                .iter()
-                .position(|existing| existing.ilvl == level)
-            else {
-                return false;
-            };
-            let Ok(updated) = merge_list_level(&definition.levels[index], &spec) else {
-                return false;
-            };
-            definition.levels[index] = updated;
-            true
-        });
+        let updated = candidate
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .is_some_and(|numbering| {
+                let Some(abstract_id) = numbering
+                    .nums
+                    .iter()
+                    .find(|instance| instance.num_id == num_id)
+                    .map(|instance| instance.abstract_num_id)
+                else {
+                    return false;
+                };
+                let Some(definition) = numbering
+                    .abstract_nums
+                    .iter_mut()
+                    .find(|definition| definition.abstract_num_id == abstract_id)
+                else {
+                    return false;
+                };
+                let Some(index) = definition
+                    .levels
+                    .iter()
+                    .position(|existing| existing.ilvl == level)
+                else {
+                    return false;
+                };
+                let Ok(updated) = merge_list_level(&definition.levels[index], &spec) else {
+                    return false;
+                };
+                definition.levels[index] = updated;
+                true
+            });
         if updated {
             candidate
                 .reserve_numbering_bundle()
@@ -46107,7 +47140,7 @@ impl Document {
 
         let numbering = candidate
             .numbering
-            .as_ref()
+            .as_deref()
             .ok_or_else(|| Error::Other(format!("numbering instance {num_id} does not exist")))?;
         let instance_index = numbering
             .nums
@@ -46196,6 +47229,7 @@ impl Document {
         let numbering = candidate
             .numbering
             .as_mut()
+            .map(Arc::make_mut)
             .expect("the numbering part was resolved above");
         if let Some(index) = override_index {
             numbering.nums[instance_index].level_overrides[index]
@@ -46248,7 +47282,7 @@ impl Document {
         }
         let numbering = candidate
             .numbering
-            .as_ref()
+            .as_deref()
             .ok_or_else(|| Error::Other(format!("numbering instance {num_id} does not exist")))?;
         let instance_index = numbering
             .nums
@@ -46316,6 +47350,7 @@ impl Document {
         let numbering = candidate
             .numbering
             .as_mut()
+            .map(Arc::make_mut)
             .expect("the numbering part was resolved above");
         if let Some(index) = override_index {
             numbering.nums[instance_index].level_overrides[index]
@@ -46512,7 +47547,7 @@ impl Document {
                 "style '{style_id}' is referenced by document content"
             )));
         }
-        if self.numbering.as_ref().is_some_and(|numbering| {
+        if self.numbering.as_deref().is_some_and(|numbering| {
             numbering.abstract_nums.iter().any(|definition| {
                 definition
                     .levels
@@ -46749,14 +47784,14 @@ impl Document {
                 .iter()
                 .flat_map(|note| &note.paragraphs)
                 .any(|paragraph| paragraph_references_style(paragraph, style_id))
-            || self.comments.as_ref().is_some_and(|comments| {
+            || self.comments.as_deref().is_some_and(|comments| {
                 comments
                     .comments
                     .iter()
                     .flat_map(|comment| &comment.paragraphs)
                     .any(|paragraph| paragraph_references_style(paragraph, style_id))
             })
-            || self.glossary.as_ref().is_some_and(|glossary| {
+            || self.glossary.as_deref().is_some_and(|glossary| {
                 glossary
                     .doc_parts
                     .iter()
@@ -46905,7 +47940,7 @@ impl Document {
             return None;
         }
         self.numbering
-            .as_ref()?
+            .as_deref()?
             .get_abstract_num_for(num_id)?
             .levels
             .iter()
@@ -46913,7 +47948,7 @@ impl Document {
     }
 
     fn numbering_level_for_style(&self, num_id: u32, style_id: Option<&str>) -> Option<u32> {
-        let definition = self.numbering.as_ref()?.get_abstract_num_for(num_id)?;
+        let definition = self.numbering.as_deref()?.get_abstract_num_for(num_id)?;
         let mut style_id = style_id?;
         for _ in 0..self.styles.styles.len() {
             if let Some(level) = definition
@@ -46933,7 +47968,7 @@ impl Document {
             .body
             .content
             .iter()
-            .filter_map(|content| match content {
+            .filter_map(|content| match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => paragraph
                     .properties
                     .as_ref()
@@ -47086,10 +48121,12 @@ impl Document {
                         .inner
                         .title_pg = Some(true);
                 }
-                HdrFtrType::Even => candidate
-                    .settings
-                    .get_or_insert_with(CT_Settings::new)
-                    .set_even_and_odd_headers(true)?,
+                HdrFtrType::Even => Arc::make_mut(
+                    candidate
+                        .settings
+                        .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+                )
+                .set_even_and_odd_headers(true)?,
                 HdrFtrType::Default => {}
             }
             let reopened = candidate.prepare_and_reopen_staged()?;
@@ -47108,10 +48145,12 @@ impl Document {
             self.clone_for_staging()
         };
         if hdr_type == HdrFtrType::Even {
-            candidate
-                .settings
-                .get_or_insert_with(CT_Settings::new)
-                .set_even_and_odd_headers(true)?;
+            Arc::make_mut(
+                candidate
+                    .settings
+                    .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+            )
+            .set_even_and_odd_headers(true)?;
         }
         candidate.flush_to_package(None)?;
         let story = candidate.install_empty_section_story(section_index, kind, hdr_type)?;
@@ -47298,8 +48337,7 @@ impl Document {
         {
             return Ok(id);
         }
-        let id = self
-            .identifiers
+        let id = Arc::make_mut(&mut self.identifiers)
             .reserve_relationship_id_checked(&self.doc_part_name)?;
         let target = relative_target(&self.doc_part_name, part_name);
         self.package
@@ -47377,7 +48415,10 @@ impl Document {
             )));
         }
         let mut xml = xml.to_vec();
-        xml = rewrite_authored_doc_pr_ids(&xml, &mut self.identifiers.drawing_ids)?;
+        xml = rewrite_authored_doc_pr_ids(
+            &xml,
+            &mut Arc::make_mut(&mut self.identifiers).drawing_ids,
+        )?;
         let relationships = self.package.get_part_rels(source_part).cloned();
         self.install_header_footer_story_part(
             xml,
@@ -47392,15 +48433,17 @@ impl Document {
         copied_relationships: Option<(&str, &oxml_opc::relationship::Relationships)>,
         kind: HeaderFooterKind,
     ) -> Result<String> {
-        let part_name = self
-            .identifiers
-            .reserve_part_name("/word", kind.part_stem(), "xml")?;
+        let part_name = Arc::make_mut(&mut self.identifiers).reserve_part_name(
+            "/word",
+            kind.part_stem(),
+            "xml",
+        )?;
         self.package.set_part(&part_name, xml);
         self.package
             .content_types
             .add_override(&part_name, kind.content_type());
-        self.identifiers.register_content_type_override(&part_name);
-        self.identifiers
+        Arc::make_mut(&mut self.identifiers).register_content_type_override(&part_name);
+        Arc::make_mut(&mut self.identifiers)
             .authored_story_parts
             .insert(part_name.clone());
 
@@ -47418,11 +48461,11 @@ impl Document {
                 .iter()
                 .map(|relationship| relationship.id.clone())
                 .collect::<HashSet<_>>();
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .relationship_ids
                 .insert(owner.clone(), ids.clone());
             if !ids.is_empty() {
-                self.identifiers
+                Arc::make_mut(&mut self.identifiers)
                     .authored_story_relationship_ids
                     .insert(owner, ids);
             }
@@ -47441,22 +48484,31 @@ impl Document {
         self.invalidate_layout();
         let document = &mut *self.document;
         let mut remaining = index;
-        for content in &mut document.body.content {
-            if let BodyContent::Paragraph(paragraph) = content
+        // Count section owners on borrowed slots. Only the selected one detaches.
+        let selected = document.body.content.iter().position(|content| {
+            let owns = matches!(content.as_ref(), BodyContent::Paragraph(paragraph)
+                if paragraph.properties.as_ref().is_some_and(|properties| properties.sect_pr.is_some()));
+            if owns && remaining == 0 {
+                return true;
+            }
+            remaining -= usize::from(owns);
+            false
+        });
+        if let Some(slot) = selected {
+            if let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut document.body.content[slot])
                 && let Some(inner) = paragraph
                     .properties
                     .as_mut()
                     .and_then(|properties| properties.sect_pr.as_mut())
             {
-                if remaining == 0 {
-                    return Some(Section {
-                        ordinal: index,
-                        is_final: has_final_body_owner && index + 1 == count,
-                        inner,
-                    });
-                }
-                remaining -= 1;
+                return Some(Section {
+                    ordinal: index,
+                    is_final: has_final_body_owner && index + 1 == count,
+                    inner,
+                });
             }
+            return None;
         }
         document.body.sect_pr.as_mut().map(|inner| Section {
             ordinal: index,
@@ -47548,7 +48600,9 @@ impl Document {
             self.document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(paragraph)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    paragraph,
+                ))));
             self.document.body.sect_pr = Some(inserted);
             return Ok(());
         }
@@ -47567,10 +48621,10 @@ impl Document {
             sect_pr: Some(inserted),
             ..CT_PPr::default()
         });
-        self.document
-            .body
-            .content
-            .insert(insert_at, BodyContent::Paragraph(Box::new(paragraph)));
+        self.document.body.content.insert(
+            insert_at,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(paragraph))),
+        );
         Ok(())
     }
 
@@ -47667,7 +48721,7 @@ impl Document {
                 .expect("every non-final section has a paragraph owner");
             let remove_empty_owner = {
                 let BodyContent::Paragraph(paragraph) =
-                    &mut self.document.body.content[owner_index]
+                    std::sync::Arc::make_mut(&mut self.document.body.content[owner_index])
                 else {
                     unreachable!("recorded section owner is not a paragraph")
                 };
@@ -47690,7 +48744,7 @@ impl Document {
                 .expect("a removable final section has a preceding paragraph owner");
             let (promoted, remove_empty_owner) = {
                 let BodyContent::Paragraph(paragraph) =
-                    &mut self.document.body.content[previous_owner]
+                    std::sync::Arc::make_mut(&mut self.document.body.content[previous_owner])
                 else {
                     unreachable!("recorded section owner is not a paragraph")
                 };
@@ -47723,7 +48777,7 @@ impl Document {
             .enumerate()
             .filter(|(_, content)| {
                 matches!(
-                    content,
+                    content.as_ref(),
                     BodyContent::Paragraph(paragraph)
                         if paragraph
                             .properties
@@ -47845,7 +48899,7 @@ impl Document {
                     .items
                     .retain(|relationship| relationship.id != relationship_id);
             }
-            self.identifiers
+            Arc::make_mut(&mut self.identifiers)
                 .retire_authored_story_relationships(&self.doc_part_name, [relationship_id]);
             let target_identity = part_name_identity(&target);
             let still_referenced = self.package.part_rels.iter().any(|(owner, relationships)| {
@@ -47864,8 +48918,10 @@ impl Document {
             self.package.remove_part(&target);
             self.package.remove_part_rels(&target);
             self.package.content_types.remove_override(&target);
-            self.identifiers.authored_story_parts.remove(&target);
-            self.identifiers.retire_authored_part(&target);
+            Arc::make_mut(&mut self.identifiers)
+                .authored_story_parts
+                .remove(&target);
+            Arc::make_mut(&mut self.identifiers).retire_authored_part(&target);
         }
         Ok(())
     }
@@ -47960,19 +49016,18 @@ impl Document {
     pub fn set_auto_hyphenation(&mut self, enabled: bool) -> Result<()> {
         let mut candidate = self.clone_for_staging();
         let created = candidate.settings_part_name.is_none();
-        candidate
-            .identifiers
-            .observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
         let part_name = match &candidate.settings_part_name {
             Some(part_name) => part_name.clone(),
-            None => candidate
-                .identifiers
+            None => Arc::make_mut(&mut candidate.identifiers)
                 .reserve_preferred_part_name(DEFAULT_SETTINGS_PART)?,
         };
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_automatic_hyphenation(enabled)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_automatic_hyphenation(enabled)?;
         candidate.invalidate_layout();
         candidate.settings_part_name = Some(part_name.clone());
         candidate.settings_owned |= created;
@@ -47992,17 +49047,19 @@ impl Document {
     /// Return whether distinct even-page header and footer stories are enabled.
     pub fn even_and_odd_headers(&self) -> bool {
         self.settings
-            .as_ref()
+            .as_deref()
             .is_some_and(CT_Settings::even_and_odd_headers)
     }
 
     /// Enable or disable distinct even-page header and footer story selection.
     pub fn set_even_and_odd_headers(&mut self, enabled: bool) -> Result<()> {
         let mut candidate = self.settings_mutation_candidate()?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_even_and_odd_headers(enabled)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_even_and_odd_headers(enabled)?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -48010,12 +49067,12 @@ impl Document {
     /// Return whether the settings part asks Word to update fields when it
     /// opens the document, or `None` when the part does not say.
     pub fn update_fields_on_open(&self) -> Option<bool> {
-        self.settings.as_ref()?.update_fields()
+        self.settings.as_deref()?.update_fields()
     }
 
     /// Document-wide note policy in the relationship-resolved settings part.
     pub fn note_properties(&self, family: NoteFamily) -> Option<&CT_NoteProperties> {
-        let settings = self.settings.as_ref()?;
+        let settings = self.settings.as_deref()?;
         match family {
             NoteFamily::Footnote => settings.footnote_properties(),
             NoteFamily::Endnote => settings.endnote_properties(),
@@ -48078,10 +49135,12 @@ impl Document {
             return Ok(());
         }
         let mut candidate = self.settings_mutation_candidate()?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_update_fields(value)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_update_fields(value)?;
         candidate.prune_empty_owned_settings();
         self.commit_staged_mutation(candidate);
         Ok(())
@@ -48089,26 +49148,25 @@ impl Document {
 
     /// Return document-wide OfficeMath defaults from the settings part.
     pub fn math_properties(&self) -> Option<&MathProperties> {
-        self.settings.as_ref()?.math_properties()
+        self.settings.as_deref()?.math_properties()
     }
 
     /// Set document-wide OfficeMath defaults in the relationship-resolved settings part.
     pub fn set_math_properties(&mut self, properties: MathProperties) -> Result<()> {
         let mut candidate = self.clone_for_staging();
         let created = candidate.settings_part_name.is_none();
-        candidate
-            .identifiers
-            .observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
         let part_name = match &candidate.settings_part_name {
             Some(part_name) => part_name.clone(),
-            None => candidate
-                .identifiers
+            None => Arc::make_mut(&mut candidate.identifiers)
                 .reserve_preferred_part_name(DEFAULT_SETTINGS_PART)?,
         };
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_math_properties(properties)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_math_properties(properties)?;
         candidate.invalidate_layout();
         candidate.settings_part_name = Some(part_name.clone());
         candidate.settings_owned |= created;
@@ -48127,16 +49185,18 @@ impl Document {
 
     /// Return a document variable by name.
     pub fn document_variable(&self, name: &str) -> Option<&str> {
-        self.settings.as_ref()?.document_variable(name)
+        self.settings.as_deref()?.document_variable(name)
     }
 
     /// Set a document variable in the relationship-resolved settings part.
     pub fn set_document_variable(&mut self, name: &str, value: &str) -> Result<()> {
         let mut candidate = self.settings_mutation_candidate()?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_document_variable(name.to_owned(), value.to_owned())?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_document_variable(name.to_owned(), value.to_owned())?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -48153,6 +49213,7 @@ impl Document {
         let removed = candidate
             .settings
             .as_mut()
+            .map(Arc::make_mut)
             .expect("settings candidate retains its model")
             .remove_document_variable(name)?
             .map(|variable| variable.value);
@@ -48164,7 +49225,7 @@ impl Document {
     /// Return typed compatibility settings in package order.
     pub fn compatibility_settings(&self) -> &[CompatibilitySetting] {
         self.settings
-            .as_ref()
+            .as_deref()
             .map(CT_Settings::compatibility_settings)
             .unwrap_or_default()
     }
@@ -48172,14 +49233,16 @@ impl Document {
     /// Add or replace one compatibility setting selected by name and URI.
     pub fn set_compatibility_setting(&mut self, name: &str, uri: &str, value: &str) -> Result<()> {
         let mut candidate = self.settings_mutation_candidate()?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_compatibility_setting(CompatibilitySetting {
-                name: name.to_owned(),
-                uri: uri.to_owned(),
-                value: value.to_owned(),
-            })?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_compatibility_setting(CompatibilitySetting {
+            name: name.to_owned(),
+            uri: uri.to_owned(),
+            value: value.to_owned(),
+        })?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -48204,6 +49267,7 @@ impl Document {
         let removed = candidate
             .settings
             .as_mut()
+            .map(Arc::make_mut)
             .expect("settings candidate retains its model")
             .remove_compatibility_setting(name, uri)?;
         candidate.prune_empty_owned_settings();
@@ -48212,15 +49276,17 @@ impl Document {
     }
 
     pub fn default_tab_stop(&self) -> Option<oxml_core::Twips> {
-        self.settings.as_ref()?.default_tab_stop()
+        self.settings.as_deref()?.default_tab_stop()
     }
 
     pub fn set_default_tab_stop(&mut self, value: oxml_core::Twips) -> Result<()> {
         let mut candidate = self.settings_mutation_candidate()?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_default_tab_stop(value)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_default_tab_stop(value)?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -48233,6 +49299,7 @@ impl Document {
         let removed = candidate
             .settings
             .as_mut()
+            .map(Arc::make_mut)
             .expect("settings candidate retains its model")
             .remove_default_tab_stop()?;
         candidate.prune_empty_owned_settings();
@@ -48241,15 +49308,17 @@ impl Document {
     }
 
     pub fn character_spacing_control(&self) -> Option<CharacterSpacingControl> {
-        self.settings.as_ref()?.character_spacing_control()
+        self.settings.as_deref()?.character_spacing_control()
     }
 
     pub fn set_character_spacing_control(&mut self, value: CharacterSpacingControl) -> Result<()> {
         let mut candidate = self.settings_mutation_candidate()?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_character_spacing_control(value)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_character_spacing_control(value)?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -48262,6 +49331,7 @@ impl Document {
         let removed = candidate
             .settings
             .as_mut()
+            .map(Arc::make_mut)
             .expect("settings candidate retains its model")
             .remove_character_spacing_control()?;
         candidate.prune_empty_owned_settings();
@@ -48270,7 +49340,7 @@ impl Document {
     }
 
     pub fn theme_font_language(&self) -> Option<&ThemeFontLanguage> {
-        self.settings.as_ref()?.theme_font_language()
+        self.settings.as_deref()?.theme_font_language()
     }
 
     /// Set the default document theme languages.
@@ -48289,6 +49359,7 @@ impl Document {
         let removed = candidate
             .settings
             .as_mut()
+            .map(Arc::make_mut)
             .expect("settings candidate retains its model")
             .remove_theme_font_language()?;
         candidate.prune_empty_owned_settings();
@@ -48306,7 +49377,11 @@ impl Document {
         apply: impl FnOnce(&mut CT_Settings) -> std::result::Result<(), rdocx_oxml::OxmlError>,
     ) -> Result<()> {
         let mut candidate = self.settings_mutation_candidate()?;
-        apply(candidate.settings.get_or_insert_with(CT_Settings::new))?;
+        apply(Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        ))?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -48324,6 +49399,7 @@ impl Document {
             candidate
                 .settings
                 .as_mut()
+                .map(Arc::make_mut)
                 .expect("settings candidate retains its model"),
         )?;
         candidate.prune_empty_owned_settings();
@@ -48338,11 +49414,11 @@ impl Document {
         apply: impl FnOnce(&mut CT_WebSettings) -> std::result::Result<(), rdocx_oxml::OxmlError>,
     ) -> Result<()> {
         let mut candidate = self.web_settings_mutation_candidate()?;
-        apply(
+        apply(Arc::make_mut(
             candidate
                 .web_settings
-                .get_or_insert_with(CT_WebSettings::new),
-        )?;
+                .get_or_insert_with(|| Arc::new(CT_WebSettings::new())),
+        ))?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -48360,6 +49436,7 @@ impl Document {
             candidate
                 .web_settings
                 .as_mut()
+                .map(Arc::make_mut)
                 .expect("web settings candidate retains its model"),
         )?;
         candidate.prune_empty_owned_web_settings();
@@ -48372,14 +49449,14 @@ impl Document {
     /// A package authored entirely through this facade reports nothing.
     pub fn settings_diagnostics(&self) -> &[SettingsDiagnostic] {
         self.settings
-            .as_ref()
+            .as_deref()
             .map_or(&[][..], CT_Settings::diagnostics)
     }
 
     /// Report every supported web settings child the typed model could not own.
     pub fn web_settings_diagnostics(&self) -> &[SettingsDiagnostic] {
         self.web_settings
-            .as_ref()
+            .as_deref()
             .map_or(&[][..], CT_WebSettings::diagnostics)
     }
 
@@ -48388,7 +49465,7 @@ impl Document {
     /// A `w:divId` on a paragraph resolves only when its value appears here.
     pub fn web_division_ids(&self) -> Vec<u32> {
         self.web_settings
-            .as_ref()
+            .as_deref()
             .map(CT_WebSettings::div_ids)
             .unwrap_or_default()
     }
@@ -48411,7 +49488,7 @@ impl Document {
     /// The name carries the `_settings` suffix because `mail_merge` already
     /// names the field-merge operation on this type.
     pub fn mail_merge_settings(&self) -> Option<&MailMerge> {
-        self.settings.as_ref()?.mail_merge()
+        self.settings.as_deref()?.mail_merge()
     }
 
     /// Replace the modeled mail-merge members at their schema positions.
@@ -48427,13 +49504,13 @@ impl Document {
     /// Return every modeled `w:compat` toggle option in schema order.
     pub fn compatibility_options(&self) -> &[(CompatibilityOption, bool)] {
         self.settings
-            .as_ref()
+            .as_deref()
             .map_or(&[][..], CT_Settings::compatibility_options)
     }
 
     /// Return one `w:compat` toggle option.
     pub fn compatibility_option(&self, option: CompatibilityOption) -> Option<bool> {
-        self.settings.as_ref()?.compatibility_option(option)
+        self.settings.as_deref()?.compatibility_option(option)
     }
 
     /// Set one `w:compat` toggle option at its schema position.
@@ -48470,7 +49547,7 @@ impl Document {
 
     /// Return the document view Word opens with from the settings part.
     pub fn view(&self) -> Option<DocumentView> {
-        self.settings.as_ref()?.view()
+        self.settings.as_deref()?.view()
     }
 
     /// Set the document view Word opens with in the relationship-resolved settings part.
@@ -48485,7 +49562,7 @@ impl Document {
 
     /// Return the magnification preset and percentage from the settings part.
     pub fn zoom(&self) -> Option<DocumentZoom> {
-        self.settings.as_ref()?.zoom()
+        self.settings.as_deref()?.zoom()
     }
 
     /// Set the magnification preset and percentage in the relationship-resolved settings part.
@@ -48500,7 +49577,7 @@ impl Document {
 
     /// Return the `w:removePersonalInformation` toggle from the settings part.
     pub fn remove_personal_information(&self) -> Option<bool> {
-        self.settings.as_ref()?.remove_personal_information()
+        self.settings.as_deref()?.remove_personal_information()
     }
 
     /// Set the `w:removePersonalInformation` toggle in the relationship-resolved settings part.
@@ -48515,7 +49592,7 @@ impl Document {
 
     /// Return the `w:removeDateAndTime` toggle from the settings part.
     pub fn remove_date_and_time(&self) -> Option<bool> {
-        self.settings.as_ref()?.remove_date_and_time()
+        self.settings.as_deref()?.remove_date_and_time()
     }
 
     /// Set the `w:removeDateAndTime` toggle in the relationship-resolved settings part.
@@ -48530,7 +49607,7 @@ impl Document {
 
     /// Return the `w:mirrorMargins` toggle from the settings part.
     pub fn mirror_margins(&self) -> Option<bool> {
-        self.settings.as_ref()?.mirror_margins()
+        self.settings.as_deref()?.mirror_margins()
     }
 
     /// Set the `w:mirrorMargins` toggle in the relationship-resolved settings part.
@@ -48545,7 +49622,7 @@ impl Document {
 
     /// Return the `w:gutterAtTop` toggle from the settings part.
     pub fn gutter_at_top(&self) -> Option<bool> {
-        self.settings.as_ref()?.gutter_at_top()
+        self.settings.as_deref()?.gutter_at_top()
     }
 
     /// Set the `w:gutterAtTop` toggle in the relationship-resolved settings part.
@@ -48560,7 +49637,7 @@ impl Document {
 
     /// Return the spelling and grammar proofing state from the settings part.
     pub fn proof_state(&self) -> Option<DocumentProofState> {
-        self.settings.as_ref()?.proof_state()
+        self.settings.as_deref()?.proof_state()
     }
 
     /// Set the spelling and grammar proofing state in the relationship-resolved settings part.
@@ -48575,7 +49652,7 @@ impl Document {
 
     /// Return the `w:linkStyles` toggle from the settings part.
     pub fn link_styles(&self) -> Option<bool> {
-        self.settings.as_ref()?.link_styles()
+        self.settings.as_deref()?.link_styles()
     }
 
     /// Set the `w:linkStyles` toggle in the relationship-resolved settings part.
@@ -48590,7 +49667,7 @@ impl Document {
 
     /// Return the `w:trackRevisions` toggle from the settings part.
     pub fn track_revisions(&self) -> Option<bool> {
-        self.settings.as_ref()?.track_revisions()
+        self.settings.as_deref()?.track_revisions()
     }
 
     /// Set the `w:trackRevisions` toggle in the relationship-resolved settings part.
@@ -48605,7 +49682,7 @@ impl Document {
 
     /// Return the `w:doNotTrackMoves` toggle from the settings part.
     pub fn do_not_track_moves(&self) -> Option<bool> {
-        self.settings.as_ref()?.do_not_track_moves()
+        self.settings.as_deref()?.do_not_track_moves()
     }
 
     /// Set the `w:doNotTrackMoves` toggle in the relationship-resolved settings part.
@@ -48620,7 +49697,7 @@ impl Document {
 
     /// Return the `w:doNotTrackFormatting` toggle from the settings part.
     pub fn do_not_track_formatting(&self) -> Option<bool> {
-        self.settings.as_ref()?.do_not_track_formatting()
+        self.settings.as_deref()?.do_not_track_formatting()
     }
 
     /// Set the `w:doNotTrackFormatting` toggle in the relationship-resolved settings part.
@@ -48635,7 +49712,7 @@ impl Document {
 
     /// Return the maximum count of consecutive hyphenated lines from the settings part.
     pub fn consecutive_hyphen_limit(&self) -> Option<i32> {
-        self.settings.as_ref()?.consecutive_hyphen_limit()
+        self.settings.as_deref()?.consecutive_hyphen_limit()
     }
 
     /// Set the maximum count of consecutive hyphenated lines in the relationship-resolved settings part.
@@ -48650,7 +49727,7 @@ impl Document {
 
     /// Return the hyphenation zone width from the settings part.
     pub fn hyphenation_zone(&self) -> Option<oxml_core::Twips> {
-        self.settings.as_ref()?.hyphenation_zone()
+        self.settings.as_deref()?.hyphenation_zone()
     }
 
     /// Set the hyphenation zone width in the relationship-resolved settings part.
@@ -48665,7 +49742,7 @@ impl Document {
 
     /// Return the `w:doNotHyphenateCaps` toggle from the settings part.
     pub fn do_not_hyphenate_caps(&self) -> Option<bool> {
-        self.settings.as_ref()?.do_not_hyphenate_caps()
+        self.settings.as_deref()?.do_not_hyphenate_caps()
     }
 
     /// Set the `w:doNotHyphenateCaps` toggle in the relationship-resolved settings part.
@@ -48680,7 +49757,7 @@ impl Document {
 
     /// Return the default table style identifier from the settings part.
     pub fn default_table_style(&self) -> Option<&str> {
-        self.settings.as_ref()?.default_table_style()
+        self.settings.as_deref()?.default_table_style()
     }
 
     /// Set the default table style identifier in the relationship-resolved settings part.
@@ -48695,7 +49772,7 @@ impl Document {
 
     /// Return the `w:bookFoldRevPrinting` toggle from the settings part.
     pub fn book_fold_rev_printing(&self) -> Option<bool> {
-        self.settings.as_ref()?.book_fold_rev_printing()
+        self.settings.as_deref()?.book_fold_rev_printing()
     }
 
     /// Set the `w:bookFoldRevPrinting` toggle in the relationship-resolved settings part.
@@ -48710,7 +49787,7 @@ impl Document {
 
     /// Return the `w:bookFoldPrinting` toggle from the settings part.
     pub fn book_fold_printing(&self) -> Option<bool> {
-        self.settings.as_ref()?.book_fold_printing()
+        self.settings.as_deref()?.book_fold_printing()
     }
 
     /// Set the `w:bookFoldPrinting` toggle in the relationship-resolved settings part.
@@ -48725,7 +49802,7 @@ impl Document {
 
     /// Return the signed sheet count per book-fold booklet from the settings part.
     pub fn book_fold_printing_sheets(&self) -> Option<i32> {
-        self.settings.as_ref()?.book_fold_printing_sheets()
+        self.settings.as_deref()?.book_fold_printing_sheets()
     }
 
     /// Set the signed sheet count per book-fold booklet in the relationship-resolved settings part.
@@ -48740,7 +49817,7 @@ impl Document {
 
     /// Return the decimal separator Word uses in fields from the settings part.
     pub fn decimal_symbol(&self) -> Option<&str> {
-        self.settings.as_ref()?.decimal_symbol()
+        self.settings.as_deref()?.decimal_symbol()
     }
 
     /// Set the decimal separator Word uses in fields in the relationship-resolved settings part.
@@ -48755,7 +49832,7 @@ impl Document {
 
     /// Return the list separator Word uses in fields from the settings part.
     pub fn list_separator(&self) -> Option<&str> {
-        self.settings.as_ref()?.list_separator()
+        self.settings.as_deref()?.list_separator()
     }
 
     /// Set the list separator Word uses in fields in the relationship-resolved settings part.
@@ -48770,7 +49847,7 @@ impl Document {
 
     /// Return the character encoding Word writes web pages with from the web settings part.
     pub fn web_encoding(&self) -> Option<&str> {
-        self.web_settings.as_ref()?.encoding()
+        self.web_settings.as_deref()?.encoding()
     }
 
     /// Set the character encoding Word writes web pages with in the relationship-resolved web settings part.
@@ -48785,7 +49862,7 @@ impl Document {
 
     /// Return the `w:optimizeForBrowser` toggle from the web settings part.
     pub fn web_optimize_for_browser(&self) -> Option<bool> {
-        self.web_settings.as_ref()?.optimize_for_browser()
+        self.web_settings.as_deref()?.optimize_for_browser()
     }
 
     /// Set the `w:optimizeForBrowser` toggle in the relationship-resolved web settings part.
@@ -48800,7 +49877,7 @@ impl Document {
 
     /// Return the `w:relyOnVML` toggle from the web settings part.
     pub fn web_rely_on_vml(&self) -> Option<bool> {
-        self.web_settings.as_ref()?.rely_on_vml()
+        self.web_settings.as_deref()?.rely_on_vml()
     }
 
     /// Set the `w:relyOnVML` toggle in the relationship-resolved web settings part.
@@ -48815,7 +49892,7 @@ impl Document {
 
     /// Return the `w:allowPNG` toggle from the web settings part.
     pub fn web_allow_png(&self) -> Option<bool> {
-        self.web_settings.as_ref()?.allow_png()
+        self.web_settings.as_deref()?.allow_png()
     }
 
     /// Set the `w:allowPNG` toggle in the relationship-resolved web settings part.
@@ -48830,7 +49907,7 @@ impl Document {
 
     /// Return the `w:doNotRelyOnCSS` toggle from the web settings part.
     pub fn web_do_not_rely_on_css(&self) -> Option<bool> {
-        self.web_settings.as_ref()?.do_not_rely_on_css()
+        self.web_settings.as_deref()?.do_not_rely_on_css()
     }
 
     /// Set the `w:doNotRelyOnCSS` toggle in the relationship-resolved web settings part.
@@ -48845,7 +49922,7 @@ impl Document {
 
     /// Return the `w:doNotSaveAsSingleFile` toggle from the web settings part.
     pub fn web_do_not_save_as_single_file(&self) -> Option<bool> {
-        self.web_settings.as_ref()?.do_not_save_as_single_file()
+        self.web_settings.as_deref()?.do_not_save_as_single_file()
     }
 
     /// Set the `w:doNotSaveAsSingleFile` toggle in the relationship-resolved web settings part.
@@ -48860,7 +49937,7 @@ impl Document {
 
     /// Return the `w:doNotOrganizeInFolder` toggle from the web settings part.
     pub fn web_do_not_organize_in_folder(&self) -> Option<bool> {
-        self.web_settings.as_ref()?.do_not_organize_in_folder()
+        self.web_settings.as_deref()?.do_not_organize_in_folder()
     }
 
     /// Set the `w:doNotOrganizeInFolder` toggle in the relationship-resolved web settings part.
@@ -48875,7 +49952,7 @@ impl Document {
 
     /// Return the `w:doNotUseLongFileNames` toggle from the web settings part.
     pub fn web_do_not_use_long_file_names(&self) -> Option<bool> {
-        self.web_settings.as_ref()?.do_not_use_long_file_names()
+        self.web_settings.as_deref()?.do_not_use_long_file_names()
     }
 
     /// Set the `w:doNotUseLongFileNames` toggle in the relationship-resolved web settings part.
@@ -48890,7 +49967,7 @@ impl Document {
 
     /// Return the target pixel density for exported web pages from the web settings part.
     pub fn web_pixels_per_inch(&self) -> Option<i32> {
-        self.web_settings.as_ref()?.pixels_per_inch()
+        self.web_settings.as_deref()?.pixels_per_inch()
     }
 
     /// Set the target pixel density for exported web pages in the relationship-resolved web settings part.
@@ -48905,7 +49982,7 @@ impl Document {
 
     /// Return the target screen size, such as `800x600` from the web settings part.
     pub fn web_target_screen_size(&self) -> Option<&str> {
-        self.web_settings.as_ref()?.target_screen_size()
+        self.web_settings.as_deref()?.target_screen_size()
     }
 
     /// Set the target screen size, such as `800x600` in the relationship-resolved web settings part.
@@ -48922,7 +49999,7 @@ impl Document {
 
     /// Return the `w:saveSmartTagsAsXml` toggle from the web settings part.
     pub fn web_save_smart_tags_as_xml(&self) -> Option<bool> {
-        self.web_settings.as_ref()?.save_smart_tags_as_xml()
+        self.web_settings.as_deref()?.save_smart_tags_as_xml()
     }
 
     /// Set the `w:saveSmartTagsAsXml` toggle in the relationship-resolved web settings part.
@@ -48937,7 +50014,7 @@ impl Document {
 
     /// Return the relationship-resolved DrawingML theme.
     pub fn theme(&self) -> Option<&oxml_drawing::theme::CT_OfficeStyleSheet> {
-        self.theme.as_ref()
+        self.theme.as_deref()
     }
 
     /// Replace or create the relationship-resolved DrawingML theme atomically.
@@ -48946,13 +50023,10 @@ impl Document {
             .to_xml()
             .map_err(|error| Error::Other(format!("theme serialization failed: {error}")))?;
         let mut candidate = self.clone_for_staging();
-        candidate
-            .identifiers
-            .observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
         let part_name = match &candidate.theme_part_name {
             Some(part_name) => part_name.clone(),
-            None => candidate
-                .identifiers
+            None => Arc::make_mut(&mut candidate.identifiers)
                 .reserve_preferred_part_name(DEFAULT_THEME_PART)?,
         };
         candidate
@@ -48960,7 +50034,7 @@ impl Document {
             .map_err(|error| {
                 Error::Other(format!("theme relationship allocation failed: {error}"))
             })?;
-        candidate.theme = Some(theme);
+        candidate.theme = Some(Arc::new(theme));
         candidate.theme_part_name = Some(part_name);
         candidate.theme_dirty = true;
         candidate.invalidate_layout();
@@ -48971,10 +50045,12 @@ impl Document {
     /// Set the document-wide Latin, East Asian, and bidirectional languages.
     pub fn set_language_defaults(&mut self, value: ThemeFontLanguage) -> Result<()> {
         let mut candidate = self.settings_mutation_candidate()?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_theme_font_language(value)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_theme_font_language(value)?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -49100,7 +50176,7 @@ impl Document {
     ) -> Result<(String, usize)> {
         let reference = self
             .font_table
-            .as_ref()
+            .as_deref()
             .and_then(|table| table.fonts().get(record_index))
             .and_then(|record| record.embedded_fonts.get(face_index))
             .ok_or_else(|| Error::Other("font record or face index is out of range".to_owned()))?;
@@ -49214,7 +50290,7 @@ impl Document {
         }
         Ok(self
             .settings
-            .as_ref()
+            .as_deref()
             .map(CT_Settings::embed_true_type_fonts)
             .transpose()?
             .flatten())
@@ -49226,10 +50302,12 @@ impl Document {
             return Ok(());
         }
         let mut candidate = self.settings_mutation_candidate()?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_embed_true_type_fonts(value)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_embed_true_type_fonts(value)?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -49241,7 +50319,7 @@ impl Document {
         }
         Ok(self
             .settings
-            .as_ref()
+            .as_deref()
             .map(CT_Settings::embed_system_fonts)
             .transpose()?
             .flatten())
@@ -49253,10 +50331,12 @@ impl Document {
             return Ok(());
         }
         let mut candidate = self.settings_mutation_candidate()?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_embed_system_fonts(value)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_embed_system_fonts(value)?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -49268,7 +50348,7 @@ impl Document {
         }
         Ok(self
             .settings
-            .as_ref()
+            .as_deref()
             .map(CT_Settings::save_subset_fonts)
             .transpose()?
             .flatten())
@@ -49280,10 +50360,12 @@ impl Document {
             return Ok(());
         }
         let mut candidate = self.settings_mutation_candidate()?;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_save_subset_fonts(value)?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_save_subset_fonts(value)?;
         self.commit_staged_mutation(candidate);
         Ok(())
     }
@@ -49355,11 +50437,12 @@ impl Document {
         candidate
             .font_table
             .as_mut()
+            .map(Arc::make_mut)
             .expect("font-table mutation candidate has a model")
             .set_font(font.name, font.alternate_name, font.family, font.pitch);
         candidate
             .font_table
-            .as_ref()
+            .as_deref()
             .expect("font-table mutation candidate has a model")
             .to_xml()?;
         candidate.font_table_dirty = true;
@@ -49375,7 +50458,7 @@ impl Document {
         }
         let Some(record) = self
             .font_table
-            .as_ref()
+            .as_deref()
             .and_then(|table| table.fonts().iter().find(|font| font.name == name))
         else {
             return Ok(None);
@@ -49385,6 +50468,7 @@ impl Document {
         let references = candidate
             .font_table
             .as_mut()
+            .map(Arc::make_mut)
             .expect("font-table mutation candidate has a model")
             .remove_font(name)
             .expect("font record existed before staging")
@@ -49446,6 +50530,7 @@ impl Document {
         let table = candidate
             .font_table
             .as_mut()
+            .map(Arc::make_mut)
             .expect("font-table mutation candidate has a model");
         if table
             .fonts()
@@ -49459,7 +50544,7 @@ impl Document {
         if !table.fonts().iter().any(|font| font.name == font_name) {
             table.set_font(font_name.to_owned(), None, None, None);
         }
-        let table = candidate.font_table.as_ref().unwrap();
+        let table = candidate.font_table.as_deref().unwrap();
         let font = table
             .fonts()
             .iter()
@@ -49545,11 +50630,9 @@ impl Document {
                 existing_target.expect("reusable embedded font has a target"),
             )
         } else {
-            let part_name = candidate
-                .identifiers
+            let part_name = Arc::make_mut(&mut candidate.identifiers)
                 .reserve_preferred_part_name("/word/fonts/font1.odttf")?;
-            let relationship_id = candidate
-                .identifiers
+            let relationship_id = Arc::make_mut(&mut candidate.identifiers)
                 .reserve_relationship_id_checked(&font_table_part)?;
             let target = relative_target(&font_table_part, &part_name);
             candidate
@@ -49564,9 +50647,7 @@ impl Document {
             .package
             .content_types
             .add_override(&part_name, EMBEDDED_FONT_CONTENT_TYPE);
-        candidate
-            .identifiers
-            .register_content_type_override(&part_name);
+        Arc::make_mut(&mut candidate.identifiers).register_content_type_override(&part_name);
         let reference = EmbeddedFontReference::new(
             kind,
             relationship_id,
@@ -49578,6 +50659,7 @@ impl Document {
         let inserted = candidate
             .font_table
             .as_mut()
+            .map(Arc::make_mut)
             .expect("font-table mutation candidate has a model")
             .set_embedded_font(font_name, reference);
         debug_assert!(inserted);
@@ -49586,7 +50668,7 @@ impl Document {
         }
         candidate
             .font_table
-            .as_ref()
+            .as_deref()
             .expect("font-table mutation candidate has a model")
             .to_xml()?;
         if candidate.settings_part_name.is_some() && candidate.settings.is_none() {
@@ -49595,8 +50677,7 @@ impl Document {
         let created = candidate.settings_part_name.is_none();
         let settings_part = match &candidate.settings_part_name {
             Some(part) => part.clone(),
-            None => candidate
-                .identifiers
+            None => Arc::make_mut(&mut candidate.identifiers)
                 .reserve_preferred_part_name(DEFAULT_SETTINGS_PART)?,
         };
         candidate.ensure_part_relationship_checked(
@@ -49606,10 +50687,12 @@ impl Document {
         )?;
         candidate.settings_part_name = Some(settings_part);
         candidate.settings_owned |= created;
-        candidate
-            .settings
-            .get_or_insert_with(CT_Settings::new)
-            .set_embed_true_type_fonts(Some(true))?;
+        Arc::make_mut(
+            candidate
+                .settings
+                .get_or_insert_with(|| Arc::new(CT_Settings::new())),
+        )
+        .set_embed_true_type_fonts(Some(true))?;
         candidate.font_table_dirty = true;
         candidate.invalidate_layout();
         self.commit_staged_mutation(candidate);
@@ -49627,7 +50710,7 @@ impl Document {
         }
         let Some(reference) = self
             .font_table
-            .as_ref()
+            .as_deref()
             .and_then(|table| table.fonts().iter().find(|font| font.name == font_name))
             .and_then(|font| {
                 font.embedded_fonts
@@ -49665,6 +50748,7 @@ impl Document {
         let reference = candidate
             .font_table
             .as_mut()
+            .map(Arc::make_mut)
             .expect("font-table mutation candidate has a model")
             .remove_embedded_font(font_name, kind.into())
             .expect("embedded font existed before staging");
@@ -49677,9 +50761,7 @@ impl Document {
 
     fn font_table_mutation_candidate(&self) -> Result<Self> {
         let mut candidate = self.clone_for_staging();
-        candidate
-            .identifiers
-            .observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
         let part_name = match &candidate.font_table_part_name {
             Some(part_name) => {
                 if candidate.font_table.is_none() {
@@ -49689,8 +50771,7 @@ impl Document {
                 }
                 part_name.clone()
             }
-            None => candidate
-                .identifiers
+            None => Arc::make_mut(&mut candidate.identifiers)
                 .reserve_preferred_part_name(DEFAULT_FONT_TABLE_PART)?,
         };
         candidate
@@ -49704,7 +50785,9 @@ impl Document {
                     "font-table relationship allocation failed: {error}"
                 ))
             })?;
-        candidate.font_table.get_or_insert_with(FontTable::new);
+        candidate
+            .font_table
+            .get_or_insert_with(|| Arc::new(FontTable::new()));
         candidate.font_table_part_name = Some(part_name);
         Ok(candidate)
     }
@@ -49715,7 +50798,7 @@ impl Document {
             .clone()
             .ok_or_else(|| Error::Other("font-table part name is missing".to_owned()))?;
         let (target, _) = self.checked_embedded_font_source(reference)?;
-        if self.font_table.as_ref().is_some_and(|table| {
+        if self.font_table.as_deref().is_some_and(|table| {
             table.embedded_relationship_reference_count(&reference.relationship_id) > 0
                 || table.retained_raw_mentions_relationship(&reference.relationship_id)
         }) {
@@ -49728,7 +50811,7 @@ impl Document {
                     || !relationship_is_internal(relationship)
             });
         }
-        self.identifiers
+        Arc::make_mut(&mut self.identifiers)
             .retire_authored_story_relationships(&owner, vec![reference.relationship_id.clone()]);
         let still_referenced = std::iter::once(("/", &self.package.package_rels))
             .chain(
@@ -49748,7 +50831,7 @@ impl Document {
             self.package.remove_part(&target);
             self.package.remove_part_rels(&target);
             self.package.content_types.remove_override(&target);
-            self.identifiers.retire_authored_part(&target);
+            Arc::make_mut(&mut self.identifiers).retire_authored_part(&target);
         }
         Ok(())
     }
@@ -49756,13 +50839,10 @@ impl Document {
     fn settings_mutation_candidate(&self) -> Result<Self> {
         let mut candidate = self.clone_for_staging();
         let created = candidate.settings_part_name.is_none();
-        candidate
-            .identifiers
-            .observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
         let part_name = match &candidate.settings_part_name {
             Some(part_name) => part_name.clone(),
-            None => candidate
-                .identifiers
+            None => Arc::make_mut(&mut candidate.identifiers)
                 .reserve_preferred_part_name(DEFAULT_SETTINGS_PART)?,
         };
         candidate.invalidate_layout();
@@ -49783,13 +50863,10 @@ impl Document {
     fn web_settings_mutation_candidate(&self) -> Result<Self> {
         let mut candidate = self.clone_for_staging();
         let created = candidate.web_settings_part_name.is_none();
-        candidate
-            .identifiers
-            .observe_package_graph(&candidate.package)?;
+        Arc::make_mut(&mut candidate.identifiers).observe_package_graph(&candidate.package)?;
         let part_name = match &candidate.web_settings_part_name {
             Some(part_name) => part_name.clone(),
-            None => candidate
-                .identifiers
+            None => Arc::make_mut(&mut candidate.identifiers)
                 .reserve_preferred_part_name(DEFAULT_WEB_SETTINGS_PART)?,
         };
         candidate.web_settings_part_name = Some(part_name.clone());
@@ -49812,7 +50889,7 @@ impl Document {
         if !self.web_settings_owned
             || !self
                 .web_settings
-                .as_ref()
+                .as_deref()
                 .is_some_and(CT_WebSettings::is_empty)
         {
             return;
@@ -49833,18 +50910,18 @@ impl Document {
                 !remove
             });
         }
-        self.identifiers
+        Arc::make_mut(&mut self.identifiers)
             .retire_authored_story_relationships(&owner, removed_ids);
         self.package.remove_part(&part_name);
         self.package.remove_part_rels(&part_name);
         self.package.content_types.remove_override(&part_name);
-        self.identifiers.retire_authored_part(&part_name);
+        Arc::make_mut(&mut self.identifiers).retire_authored_part(&part_name);
         self.web_settings = None;
         self.web_settings_owned = false;
     }
 
     fn prune_empty_owned_settings(&mut self) {
-        if !self.settings_owned || !self.settings.as_ref().is_some_and(CT_Settings::is_empty) {
+        if !self.settings_owned || !self.settings.as_deref().is_some_and(CT_Settings::is_empty) {
             return;
         }
         let Some(part_name) = self.settings_part_name.take() else {
@@ -49863,12 +50940,12 @@ impl Document {
                 !remove
             });
         }
-        self.identifiers
+        Arc::make_mut(&mut self.identifiers)
             .retire_authored_story_relationships(&owner, removed_ids);
         self.package.remove_part(&part_name);
         self.package.remove_part_rels(&part_name);
         self.package.content_types.remove_override(&part_name);
-        self.identifiers.retire_authored_part(&part_name);
+        Arc::make_mut(&mut self.identifiers).retire_authored_part(&part_name);
         self.settings = None;
         self.settings_owned = false;
     }
@@ -50059,12 +51136,11 @@ impl Document {
             }
             !remove
         });
-        self.identifiers
-            .retire_authored_story_relationships("/", removed_ids);
+        Arc::make_mut(&mut self.identifiers).retire_authored_story_relationships("/", removed_ids);
         self.package.remove_part(part_name);
         self.package.remove_part_rels(part_name);
         self.package.content_types.remove_override(part_name);
-        self.identifiers.retire_authored_part(part_name);
+        Arc::make_mut(&mut self.identifiers).retire_authored_part(part_name);
     }
 
     /// Get the document title.
@@ -50181,7 +51257,7 @@ impl Document {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(p)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
         candidate
             .append_document_content(other)
             .expect("document append-with-break preflight failed");
@@ -50353,7 +51429,7 @@ impl Document {
         let Some(source) = &other.numbering else {
             return Ok(HashMap::new());
         };
-        let destination = self.numbering.as_ref().ok_or_else(|| {
+        let destination = self.numbering.as_deref().ok_or_else(|| {
             Error::Other("source-owned template numbering part disappeared".into())
         })?;
         for definition in &source.abstract_nums {
@@ -50389,7 +51465,7 @@ impl Document {
         num_id: u32,
     ) -> Option<u32> {
         let (left_numbering, right_numbering) =
-            self.numbering.as_ref().zip(other.numbering.as_ref())?;
+            self.numbering.as_deref().zip(other.numbering.as_deref())?;
         let right = right_numbering
             .nums
             .iter()
@@ -50438,7 +51514,9 @@ impl Document {
                     })
                 })
                 .map(Ok)
-                .unwrap_or_else(|| self.identifiers.reserve_abstract_numbering_id())?;
+                .unwrap_or_else(|| {
+                    Arc::make_mut(&mut self.identifiers).reserve_abstract_numbering_id()
+                })?;
             if !existing_numbering.as_ref().is_some_and(|numbering| {
                 numbering
                     .abstract_nums
@@ -50455,7 +51533,8 @@ impl Document {
             if let std::collections::hash_map::Entry::Vacant(entry) =
                 abstract_remap.entry(num.abstract_num_id)
             {
-                let allocated = self.identifiers.reserve_abstract_numbering_id()?;
+                let allocated =
+                    Arc::make_mut(&mut self.identifiers).reserve_abstract_numbering_id()?;
                 new_abstract_ids.insert(num.abstract_num_id);
                 entry.insert(allocated);
             }
@@ -50470,7 +51549,9 @@ impl Document {
                     })
                 })
                 .map(Ok)
-                .unwrap_or_else(|| self.identifiers.reserve_numbering_instance_id())?;
+                .unwrap_or_else(|| {
+                    Arc::make_mut(&mut self.identifiers).reserve_numbering_instance_id()
+                })?;
             if !existing_numbering.as_ref().is_some_and(|numbering| {
                 numbering
                     .nums
@@ -50508,14 +51589,14 @@ impl Document {
             }
         }
 
-        let numbering = self
-            .numbering
-            .get_or_insert_with(|| rdocx_oxml::numbering::CT_Numbering {
+        let numbering = Arc::make_mut(self.numbering.get_or_insert_with(|| {
+            Arc::new(rdocx_oxml::numbering::CT_Numbering {
                 abstract_nums: Vec::new(),
                 nums: Vec::new(),
                 root_attributes: Vec::new(),
                 extra_xml: Vec::new(),
-            });
+            })
+        }));
         for abs_num in &other_numbering.abstract_nums {
             if !new_abstract_ids.contains(&abs_num.abstract_num_id) {
                 continue;
@@ -50535,16 +51616,19 @@ impl Document {
             numbering.nums.push(new_num);
         }
         let incoming_count = other.document.body.content.len();
-        visit_body_paragraphs_mut(
+        visit_body_paragraphs_lazy(
             &mut self.document.body.content[start_idx..start_idx + incoming_count],
             &mut |paragraph| {
-                if let Some(num_id) = paragraph
-                    .properties
-                    .as_mut()
-                    .and_then(|properties| properties.num_id.as_mut())
-                    && let Some(updated) = num_remap.get(num_id)
+                if let Some(num_id) = paragraph.get().properties.as_ref().and_then(|p| p.num_id)
+                    && let Some(updated) = num_remap.get(&num_id)
+                    && *updated != num_id
                 {
-                    *num_id = *updated;
+                    paragraph
+                        .get_mut()
+                        .properties
+                        .as_mut()
+                        .expect("read above")
+                        .num_id = Some(*updated);
                 }
             },
         );
@@ -50609,12 +51693,14 @@ impl Document {
         if duplicate_typed_id {
             return Err(Error::Other("duplicate heading bookmark ID".to_owned()));
         }
-        identifiers.bookmark_ids.extend(typed_ids);
+        Arc::make_mut(&mut identifiers)
+            .bookmark_ids
+            .extend(typed_ids);
 
         let mut headings = Vec::new();
 
         for (idx, content) in self.document.body.content.iter().enumerate() {
-            if let BodyContent::Paragraph(p) = content
+            if let BodyContent::Paragraph(p) = content.as_ref()
                 && let Some(level) = Self::detect_heading_level_for_toc(p)
                 && level <= max_level
             {
@@ -50634,7 +51720,8 @@ impl Document {
                     else {
                         return Err(Error::Other("TOC bookmark IDs are exhausted".to_owned()));
                     };
-                    let bookmark_id = identifiers.reserve_preferred_bookmark_id(preferred_id)?;
+                    let bookmark_id = Arc::make_mut(&mut identifiers)
+                        .reserve_preferred_bookmark_id(preferred_id)?;
                     headings.push(HeadingInfo {
                         content_index: idx,
                         level,
@@ -50648,8 +51735,12 @@ impl Document {
 
         // Step 2: Insert typed bookmark markers at each heading paragraph.
         for heading in &headings {
-            if let Some(BodyContent::Paragraph(p)) =
-                self.document.body.content.get_mut(heading.content_index)
+            if let Some(BodyContent::Paragraph(p)) = self
+                .document
+                .body
+                .content
+                .get_mut(heading.content_index)
+                .map(std::sync::Arc::make_mut)
             {
                 let run_count = p.runs.len();
                 let inserted_start =
@@ -50761,10 +51852,10 @@ impl Document {
         // Step 4: Insert TOC paragraphs at the specified index
         let insert_at = index.min(self.document.body.content.len());
         for (i, p) in toc_paragraphs.into_iter().enumerate() {
-            self.document
-                .body
-                .content
-                .insert(insert_at + i, BodyContent::Paragraph(Box::new(p)));
+            self.document.body.content.insert(
+                insert_at + i,
+                std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))),
+            );
         }
         self.identifiers = identifiers;
         self.invalidate_layout();
@@ -51163,9 +52254,17 @@ impl Document {
                 coordinates: (table, row, cell),
                 paragraph,
             } => {
+                // The body slot and the cell address select the occurrence.
                 let selected = candidate
-                    .table(table)
-                    .and_then(|t| t.cell(row, cell).map(|c| c.inner as *const CT_Tc))
+                    .document
+                    .body
+                    .table_slots()
+                    .nth(table)
+                    .and_then(|(slot, inner)| {
+                        TableRef { inner }
+                            .cell(row, cell)
+                            .map(|c| (slot, c.inner as *const CT_Tc))
+                    })
                     .ok_or_else(|| {
                         Error::Other(format!("cell {table}:{row}:{cell} is out of range"))
                     })?;
@@ -51203,14 +52302,19 @@ impl Document {
                             Some(route) => route,
                             None => modeled_main_cell_route(&xml, owner, None, None)?,
                         };
-                        let modeled = match candidate.document.body.content.get_mut(content) {
-                            Some(BodyContent::Table(t)) => nth_cell_in_table(t, &mut ordinal),
+                        // The old mutable model access stays here. Lookup does
+                        // not detach the slot.
+                        let body = &mut candidate.document.body;
+                        let modeled = match body.content.get(content).map(Arc::as_ref) {
+                            Some(BodyContent::Table(t)) => nth_cell_in_table_ref(t, &mut ordinal),
                             Some(BodyContent::ContentControl(c)) => {
-                                nth_cell_in_control(c, &mut ordinal)
+                                nth_cell_in_control_ref(c, &mut ordinal)
                             }
                             _ => None,
                         };
-                        if modeled.is_some_and(|c| std::ptr::eq(selected, c)) {
+                        if content == selected.0
+                            && modeled.is_some_and(|c| std::ptr::eq(selected.1, c))
+                        {
                             found = Some(StoryId {
                                 kind: owner.kind,
                                 part_name: candidate.doc_part_name.clone(),
@@ -51655,7 +52759,7 @@ impl Document {
 
     pub(crate) fn template_numbering_reference_exists(&self, num_id: u32, level: u32) -> bool {
         self.numbering
-            .as_ref()
+            .as_deref()
             .and_then(|numbering| numbering.get_abstract_num_for(num_id))
             .is_some_and(|abstract_numbering| {
                 abstract_numbering
@@ -52023,7 +53127,9 @@ impl Document {
     }
 
     pub(crate) fn retain_pending_drawing_ids(&mut self, pending: &HashSet<u32>) {
-        self.identifiers.drawing_ids.extend(pending.iter().copied());
+        Arc::make_mut(&mut self.identifiers)
+            .drawing_ids
+            .extend(pending.iter().copied());
     }
 
     pub(crate) fn template_import_repeated_blocks(
@@ -52400,20 +53506,20 @@ impl Document {
     }
 
     /// Run the typed replacement over every body paragraph, those of tables
-    /// and content controls at every level included.
+    /// and content controls at every level included. Each paragraph is
+    /// checked and replaced on its borrowed payload, so only a slot holding a
+    /// match detaches.
     fn replace_in_body(&mut self, placeholder: &str, replacement: &str) -> Result<usize> {
         let mut failure = None;
         let mut count = 0;
-        visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
+        visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
             if failure.is_none() {
-                match rdocx_oxml::placeholder::try_replace_in_paragraph(
-                    paragraph,
+                let prepared = rdocx_oxml::placeholder::try_prepare_replace_in_paragraph(
+                    paragraph.get(),
                     placeholder,
                     replacement,
-                ) {
-                    Ok(found) => count += found,
-                    Err(error) => failure = Some(error),
-                }
+                );
+                install_prepared_replacement(paragraph, prepared, &mut count, &mut failure);
             }
         });
         match failure {
@@ -52586,12 +53692,14 @@ impl Document {
         self.flush_to_package(None)?;
         let mut count = 0;
         let mut failure = None;
-        visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
+        visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
             if failure.is_none() {
-                match placeholder::try_replace_regex_in_paragraph(paragraph, re, replacement) {
-                    Ok(found) => count += found,
-                    Err(error) => failure = Some(error),
-                }
+                let prepared = placeholder::try_prepare_replace_regex_in_paragraph(
+                    paragraph.get(),
+                    re,
+                    replacement,
+                );
+                install_prepared_replacement(paragraph, prepared, &mut count, &mut failure);
             }
         });
         if let Some(error) = failure {
@@ -52633,7 +53741,8 @@ impl Document {
             let (changed, n) = placeholder::replace_regex_in_notes_part(&xml, re, replacement)?;
             if changed != xml {
                 if self.footnotes_part_name.as_deref() == Some(part_name.as_str()) {
-                    self.footnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(&changed)?;
+                    self.footnotes =
+                        Arc::new(rdocx_oxml::footnotes::CT_Footnotes::from_xml(&changed)?);
                 }
                 self.package.set_part(&part_name, changed);
             }
@@ -52650,12 +53759,14 @@ impl Document {
 
         // Replace in body paragraphs, tables and content controls
         let mut failure = None;
-        visit_body_paragraphs_mut(&mut self.document.body.content, &mut |paragraph| {
+        visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
             if failure.is_none() {
-                match placeholder::try_replace_regex_in_paragraph(paragraph, re, replacement) {
-                    Ok(found) => count += found,
-                    Err(error) => failure = Some(error),
-                }
+                let prepared = placeholder::try_prepare_replace_regex_in_paragraph(
+                    paragraph.get(),
+                    re,
+                    replacement,
+                );
+                install_prepared_replacement(paragraph, prepared, &mut count, &mut failure);
             }
         });
         if let Some(error) = failure {
@@ -52784,7 +53895,7 @@ impl Document {
                 continue;
             }
             if self.footnotes_part_name.as_deref() == Some(part_name.as_str()) {
-                self.footnotes = rdocx_oxml::footnotes::CT_Footnotes::from_xml(&xml)?;
+                self.footnotes = Arc::new(rdocx_oxml::footnotes::CT_Footnotes::from_xml(&xml)?);
             }
             self.package.set_part(&part_name, xml);
             count += n;
@@ -53083,7 +54194,7 @@ impl Document {
             .ok_or_else(|| Error::Other("measurable story item did not parse".to_owned()))?;
         if !parsed.body.content.is_empty()
             || !matches!(
-                (&content, item.kind),
+                (content.as_ref(), item.kind),
                 (BodyContent::Paragraph(_), StoryItemKind::Paragraph)
                     | (BodyContent::Table(_), StoryItemKind::Table)
             )
@@ -53111,7 +54222,10 @@ impl Document {
         // Only this concrete reader/writer constructor domain can name the
         // input owner. The independent wrapped reader above always ran first.
         let constructor_is_plain = |document: &CT_Document| {
-            let [BodyContent::Paragraph(paragraph)] = document.body.content.as_slice() else {
+            let [paragraph] = document.body.content.as_slice() else {
+                return false;
+            };
+            let BodyContent::Paragraph(paragraph) = paragraph.as_ref() else {
                 return false;
             };
             let CT_P {
@@ -53623,7 +54737,7 @@ impl Document {
             rdocx_html::HtmlInput {
                 document: (self.document.clone()).into_inner(),
                 styles: CT_Styles::clone(&self.styles),
-                numbering: self.numbering.clone(),
+                numbering: self.numbering.as_deref().cloned(),
                 images,
                 hyperlink_urls,
             },
@@ -53942,7 +55056,7 @@ impl Document {
 
     pub(crate) fn build_layout_input(&self) -> Result<rdocx_layout::LayoutInput> {
         let embedded_fonts = self.extract_embedded_fonts()?;
-        let modern_compatibility = self.settings.as_ref().is_some_and(|settings| {
+        let modern_compatibility = self.settings.as_deref().is_some_and(|settings| {
             settings.compatibility_settings().iter().any(|setting| {
                 setting.name == "compatibilityMode"
                     && setting.uri == "http://schemas.microsoft.com/office/word"
@@ -54126,7 +55240,7 @@ impl Document {
         }
 
         let chart_theme = if self.theme_dirty {
-            self.theme.clone()
+            self.theme.as_deref().cloned()
         } else {
             self.package
                 .get_part_rels(&self.doc_part_name)
@@ -54142,7 +55256,7 @@ impl Document {
                 .as_deref()
                 .and_then(|part_name| self.package.get_part(part_name))
                 .and_then(|xml| oxml_drawing::theme::CT_OfficeStyleSheet::from_xml(xml).ok())
-                .or_else(|| self.theme.clone())
+                .or_else(|| self.theme.as_deref().cloned())
         }
         .unwrap_or_else(oxml_drawing::theme::CT_OfficeStyleSheet::office_default);
         let theme = Some(rdocx_oxml::theme::Theme::from(&chart_theme));
@@ -54150,7 +55264,21 @@ impl Document {
         let mut document = self.document.clone();
         if !even_headers_enabled {
             for content in &mut document.body.content {
-                if let BodyContent::Paragraph(paragraph) = content
+                // Detach only a section paragraph that holds an even reference.
+                let even = matches!(content.as_ref(), BodyContent::Paragraph(paragraph)
+                if paragraph
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.sect_pr.as_ref())
+                    .is_some_and(|section| {
+                        section
+                            .header_refs
+                            .iter()
+                            .chain(&section.footer_refs)
+                            .any(|reference| reference.hdr_ftr_type == HdrFtrType::Even)
+                    }));
+                if even
+                    && let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(content)
                     && let Some(section) = paragraph
                         .properties
                         .as_mut()
@@ -54367,18 +55495,18 @@ impl Document {
             document: (document).into_inner(),
             automatic_hyphenation: self
                 .settings
-                .as_ref()
+                .as_deref()
                 .is_some_and(CT_Settings::automatic_hyphenation),
             default_tab_stop: self
                 .settings
-                .as_ref()
+                .as_deref()
                 .and_then(CT_Settings::default_tab_stop),
             clamp_tabs_past_margin: modern_compatibility,
             legacy_table_positioning: !modern_compatibility,
             modern_footnote_layout: modern_compatibility,
             footnote_layout_like_word8: self
                 .settings
-                .as_ref()
+                .as_deref()
                 .and_then(|settings| {
                     settings.compatibility_option(
                         rdocx_oxml::settings::CompatibilityOption::FootnoteLayoutLikeWW8,
@@ -54387,17 +55515,17 @@ impl Document {
                 .unwrap_or(false),
             mirror_margins: self
                 .settings
-                .as_ref()
+                .as_deref()
                 .and_then(CT_Settings::mirror_margins)
                 .unwrap_or(false),
             gutter_at_top: self
                 .settings
-                .as_ref()
+                .as_deref()
                 .and_then(CT_Settings::gutter_at_top)
                 .unwrap_or(false),
             do_not_use_html_paragraph_auto_spacing: self
                 .settings
-                .as_ref()
+                .as_deref()
                 .and_then(|settings| {
                     settings
                         .compatibility_option(CompatibilityOption::DoNotUseHTMLParagraphAutoSpacing)
@@ -54405,21 +55533,21 @@ impl Document {
                 .unwrap_or(false),
             math_properties: self
                 .settings
-                .as_ref()
+                .as_deref()
                 .and_then(CT_Settings::math_properties)
                 .cloned(),
             note_defaults: [
                 self.settings
-                    .as_ref()
+                    .as_deref()
                     .and_then(CT_Settings::footnote_properties)
                     .cloned(),
                 self.settings
-                    .as_ref()
+                    .as_deref()
                     .and_then(CT_Settings::endnote_properties)
                     .cloned(),
             ],
             styles: layout_styles,
-            numbering: self.numbering.clone(),
+            numbering: self.numbering.as_deref().cloned(),
             story_part_names,
             story_bodies,
             headers,
@@ -54828,7 +55956,7 @@ impl Document {
                 let mut flags = visibility.into_iter();
                 let mut consecutive_empty = 0u32;
                 for content in &self.document.body.content {
-                    if let BodyContent::Paragraph(_) = content {
+                    if let BodyContent::Paragraph(_) = content.as_ref() {
                         if flags.next() == Some(false) {
                             consecutive_empty += 1;
                             if consecutive_empty >= 3 {
@@ -55157,23 +56285,65 @@ fn materialize_header_footer_inheritance(
         }
         sections
     }
+    fn control_sections_ref(control: &CT_Sdt) -> Vec<&CT_SectPr> {
+        let mut sections = Vec::new();
+        for content in &control.content {
+            match content {
+                SdtContent::Paragraph(paragraph) => {
+                    if let Some(section) = paragraph
+                        .properties
+                        .as_ref()
+                        .and_then(|properties| properties.sect_pr.as_ref())
+                    {
+                        sections.push(section);
+                    }
+                }
+                SdtContent::ContentControl(control) => {
+                    sections.extend(control_sections_ref(control))
+                }
+                _ => {}
+            }
+        }
+        sections
+    }
+    // Apply to borrowed copies in the same order, so the inherited state
+    // advances exactly as before, and detach only a slot whose section changes.
     for content in &mut document.body.content {
-        match content {
-            BodyContent::Paragraph(paragraph) => {
-                if let Some(section) = paragraph
-                    .properties
-                    .as_mut()
-                    .and_then(|properties| properties.sect_pr.as_mut())
-                {
-                    apply(section);
-                }
-            }
-            BodyContent::ContentControl(control) => {
-                for section in control_sections(control) {
-                    apply(section);
-                }
-            }
-            BodyContent::Table(_) | BodyContent::RawXml(_) => {}
+        let sections = match content.as_ref() {
+            BodyContent::Paragraph(paragraph) => paragraph
+                .properties
+                .as_ref()
+                .and_then(|properties| properties.sect_pr.as_ref())
+                .into_iter()
+                .collect(),
+            BodyContent::ContentControl(control) => control_sections_ref(control),
+            BodyContent::Table(_) | BodyContent::RawXml(_) => Vec::new(),
+        };
+        let mut changed = false;
+        let updated = sections
+            .into_iter()
+            .map(|section| {
+                let mut updated = section.clone();
+                apply(&mut updated);
+                changed |= updated != *section;
+                updated
+            })
+            .collect::<Vec<_>>();
+        if !changed {
+            continue;
+        }
+        let targets = match std::sync::Arc::make_mut(content) {
+            BodyContent::Paragraph(paragraph) => paragraph
+                .properties
+                .as_mut()
+                .and_then(|properties| properties.sect_pr.as_mut())
+                .into_iter()
+                .collect(),
+            BodyContent::ContentControl(control) => control_sections(control),
+            BodyContent::Table(_) | BodyContent::RawXml(_) => Vec::new(),
+        };
+        for (target, updated) in targets.into_iter().zip(updated) {
+            *target = updated;
         }
     }
     if let Some(section) = document.body.sect_pr.as_mut() {
@@ -57260,7 +58430,7 @@ mod tests {
             }
         }
         assert_eq!(document.document.body.content.len(), 1);
-        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
             panic!("one actual direct paragraph");
         };
         assert!(paragraph.properties.is_none());
@@ -57558,11 +58728,13 @@ mod tests {
             let xml = format!(
                 r#"<w:settings xmlns:w="{WORD_NAMESPACE}"><w:compat>{children}</w:compat></w:settings>"#
             );
-            document.settings = Some(CT_Settings::from_xml(xml.as_bytes()).unwrap());
-            let before = document.settings.as_ref().unwrap().to_xml().unwrap();
+            document.settings = Some(std::sync::Arc::new(
+                CT_Settings::from_xml(xml.as_bytes()).unwrap(),
+            ));
+            let before = document.settings.as_deref().unwrap().to_xml().unwrap();
             assert_eq!(document.word_open_type_pair_permission(), expected);
             assert_eq!(
-                document.settings.as_ref().unwrap().to_xml().unwrap(),
+                document.settings.as_deref().unwrap().to_xml().unwrap(),
                 before
             );
         }
@@ -57581,7 +58753,9 @@ mod tests {
             let xml = format!(
                 r#"<w:settings xmlns:w="{WORD_NAMESPACE}"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="{URI}" w:val="{mode}"/><w:compatSetting w:name="enableOpenTypeFeatures" w:uri="{URI}" w:val="{switch}"/></w:compat></w:settings>"#
             );
-            document.settings = Some(CT_Settings::from_xml(xml.as_bytes()).unwrap());
+            document.settings = Some(std::sync::Arc::new(
+                CT_Settings::from_xml(xml.as_bytes()).unwrap(),
+            ));
             assert_eq!(
                 document.word_open_type_pair_permission(),
                 expected,
@@ -57597,7 +58771,7 @@ mod tests {
             };
             let entry =
                 format!(r#"<w:compatSetting w:name="{name}" w:uri="{URI}" w:val="{value}"/>"#);
-            document.settings = Some(CT_Settings::from_xml(format!(r#"<w:settings xmlns:w="{WORD_NAMESPACE}"><w:compat>{entry}{entry}</w:compat></w:settings>"#).as_bytes()).unwrap());
+            document.settings = Some(std::sync::Arc::new(CT_Settings::from_xml(format!(r#"<w:settings xmlns:w="{WORD_NAMESPACE}"><w:compat>{entry}{entry}</w:compat></w:settings>"#).as_bytes()).unwrap()));
             assert_eq!(document.word_open_type_pair_permission(), None);
         }
     }
@@ -57632,16 +58806,55 @@ mod tests {
         let document = issue290_single_body_document(Some(11.5), true, "12");
         let input = document.build_layout_input().unwrap();
         let content = &input.document.body.content[0];
-        let clone = content.clone();
+        // A live alias shares the slot's allocation but is not the slot. An
+        // equal-new value is a separate allocation. Neither is the owner.
+        let alias = Arc::clone(content);
+        let equal_new = Arc::new(BodyContent::clone(content));
         let mut engine = rdocx_layout::engine::Engine::new_deterministic().unwrap();
         engine.set_word_open_type_pair_permission(Some(false));
         let actual = engine
             .measure_content(&input, content, 468.0, None)
             .unwrap();
-        let independent = engine.measure_content(&input, &clone, 468.0, None).unwrap();
+        let independent = engine.measure_content(&input, &alias, 468.0, None).unwrap();
         assert_ne!(
             actual.0, independent.0,
+            "an aliased allocation cannot mint direct-body role"
+        );
+        assert_eq!(
+            engine
+                .measure_content(&input, &equal_new, 468.0, None)
+                .unwrap(),
+            independent,
             "equal values cannot mint direct-body role"
+        );
+        let clone_input = input.clone();
+        assert!(Arc::ptr_eq(&clone_input.document.body.content[0], content));
+        assert_eq!(
+            engine
+                .measure_content(&input, &clone_input.document.body.content[0], 468.0, None)
+                .unwrap(),
+            independent,
+            "another input's slot is not this input's owner"
+        );
+        assert_eq!(
+            engine
+                .measure_content(
+                    &clone_input,
+                    &clone_input.document.body.content[0],
+                    468.0,
+                    None
+                )
+                .unwrap(),
+            actual,
+            "a clone's own slot can qualify"
+        );
+        assert_eq!(
+            rdocx_layout::measure_content_deterministic(&input, &alias, 468.0, None).unwrap(),
+            rdocx_layout::engine::Engine::new_deterministic()
+                .unwrap()
+                .measure_content(&input, &alias, 468.0, None)
+                .unwrap(),
+            "the facade forwards the offered slot reference unchanged"
         );
         let location = document.direct_body_item_location(0).unwrap().unwrap();
         let native = document
@@ -57653,7 +58866,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(CT_P::new())));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                CT_P::new(),
+            ))));
         let disabled = engine
             .measure_content(
                 &with_neighbor,
@@ -57692,7 +58907,9 @@ mod tests {
     #[test]
     fn issue290_singleton_different_nominal_and_multiline_measurement_match_full_height() {
         let mut document = issue290_single_body_document(Some(14.5), true, "12");
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.runs[0].properties.as_mut().unwrap().sz = Some(rdocx_oxml::units::HalfPoint(28));
@@ -57820,9 +59037,9 @@ mod tests {
         // Internal malformed typed preservation input, not a valid authoring edit.
         // Native source names/text are readable, but the actual numeric run
         // property reader must refuse before any physical owner loan.
-        document.document.body.content = vec![BodyContent::RawXml(Box::new(
+        document.document.body.content = vec![std::sync::Arc::new(BodyContent::RawXml(Box::new(
             b"<w:p><w:r><w:rPr><w:sz w:val='not-an-integer'/></w:rPr><w:t>AVATAR To</w:t></w:r></w:p>".to_vec(),
-        ))];
+        )))];
         let location = document.direct_body_item_location(0).unwrap().unwrap();
         let (source, item) = document.story_item_source(&location).unwrap();
         assert_eq!(item.kind, StoryItemKind::Paragraph);
@@ -57891,7 +59108,8 @@ mod tests {
             outer.rows = vec![row];
             table = outer;
         }
-        document.document.body.content = vec![BodyContent::Table(Box::new(table))];
+        document.document.body.content =
+            vec![std::sync::Arc::new(BodyContent::Table(Box::new(table)))];
         let expected = Error::from(document.document.validate_resource_limits().unwrap_err());
         let before_model = document.document.clone();
         let before_parts = document.package.parts.clone();
@@ -58522,10 +59740,10 @@ mod tests {
         assert_eq!(FX282_CELL_EDITS.get(), [1, 0]);
         assert!(Arc::ptr_eq(&styles, &document.styles));
         assert_eq!(document.document.body.content[1..], original[1..]);
-        let BodyContent::Table(before) = &original[0] else {
+        let BodyContent::Table(before) = original[0].as_ref() else {
             panic!("table")
         };
-        let BodyContent::Table(after) = &document.document.body.content[0] else {
+        let BodyContent::Table(after) = document.document.body.content[0].as_ref() else {
             panic!("table")
         };
         assert_eq!(before.rows[0], after.rows[0]);
@@ -58533,7 +59751,7 @@ mod tests {
         assert_eq!(after.rows[1].cells[1].paragraphs()[0].text(), "changed");
         let bytes = document.to_bytes().unwrap();
         let saved = Document::from_bytes(&bytes).unwrap();
-        let BodyContent::Table(table) = &saved.document.body.content[0] else {
+        let BodyContent::Table(table) = saved.document.body.content[0].as_ref() else {
             panic!("table")
         };
         assert_eq!(table.rows[1].cells[1].paragraphs()[0].text(), "changed");
@@ -58584,7 +59802,7 @@ mod tests {
             .unwrap();
         assert_eq!(calls.get(), 1);
         assert_eq!(FX282_CELL_EDITS.get(), [0, 1]);
-        let BodyContent::Table(table) = &document.document.body.content[0] else {
+        let BodyContent::Table(table) = document.document.body.content[0].as_ref() else {
             panic!("table")
         };
         assert_eq!(table.rows[0].cells[0].paragraphs()[0].text(), "checked");
@@ -58631,7 +59849,7 @@ mod tests {
             .edit_cell_paragraph(0, 0, 0, 2, |paragraph| paragraph.set_text("selected after"))
             .unwrap();
         assert_eq!(FX282_CELL_EDITS.get(), [0, 1]);
-        let BodyContent::Table(table) = &document.document.body.content[0] else {
+        let BodyContent::Table(table) = document.document.body.content[0].as_ref() else {
             panic!("table")
         };
         let texts = table.rows[0].cells[0]
@@ -58644,7 +59862,9 @@ mod tests {
         let mut document = Document::new();
         document.add_table(1, 1);
         let nested = Document::detached_table(1, 1);
-        let BodyContent::Table(table) = &mut document.document.body.content[0] else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             panic!("table")
         };
         table.rows[0].cells[0]
@@ -58660,7 +59880,7 @@ mod tests {
             .edit_cell_paragraph(0, 0, 0, 1, |paragraph| paragraph.set_text("outer selected"))
             .unwrap();
         assert_eq!(FX282_CELL_EDITS.get(), [1, 0]);
-        let BodyContent::Table(table) = &document.document.body.content[0] else {
+        let BodyContent::Table(table) = document.document.body.content[0].as_ref() else {
             panic!("table")
         };
         assert_eq!(
@@ -58693,7 +59913,9 @@ mod tests {
         assert_eq!(document.document, before);
         assert!(Arc::ptr_eq(&cached, &document.layout().unwrap()));
 
-        let BodyContent::Table(table) = &mut document.document.body.content[0] else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             panic!("table")
         };
         table.rows[0].cells[0].paragraphs_mut()[0].extra_xml.push((
@@ -58834,7 +60056,7 @@ mod tests {
                 "saved raw: {name}"
             );
             let reopened = Document::from_bytes(&local_bytes).unwrap();
-            let BodyContent::Table(table) = &reopened.document.body.content[0] else {
+            let BodyContent::Table(table) = reopened.document.body.content[0].as_ref() else {
                 panic!("table")
             };
             assert_eq!(table.rows[0].cells[0].paragraphs()[0].text(), "synthetic");
@@ -58869,7 +60091,7 @@ mod tests {
         let bytes = seed.to_bytes().unwrap();
         for target in 0..3 {
             let mut document = Document::from_bytes(&bytes).unwrap();
-            let BodyContent::Table(table) = &document.document.body.content[0] else {
+            let BodyContent::Table(table) = document.document.body.content[0].as_ref() else {
                 panic!("table")
             };
             let cell = &table.rows[0].cells[0];
@@ -58928,7 +60150,7 @@ mod tests {
             let saved_bytes = document.to_bytes().unwrap();
             assert_eq!(saved_bytes, bytes);
             let reopened = Document::from_bytes(&saved_bytes).unwrap();
-            let BodyContent::Table(table) = &reopened.document.body.content[0] else {
+            let BodyContent::Table(table) = reopened.document.body.content[0].as_ref() else {
                 panic!("table")
             };
             assert_eq!(
@@ -59964,13 +61186,15 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(paragraph)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    paragraph,
+                ))));
         }
         document.document.body.content.insert(
             2,
-            BodyContent::RawXml(Box::new(
+            std::sync::Arc::new(BodyContent::RawXml(Box::new(
                 br#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r></w:p>"#.to_vec(),
-            )),
+            ))),
         );
         let children = document.document.body.content.len();
         assert_eq!(children, 5);
@@ -60045,7 +61269,7 @@ mod tests {
             BodyContent::Paragraph(Box::new(paragraph))
         }
         fn replace(document: &mut Document, index: usize, text: &str) {
-            document.document.body.content[index] = child(text);
+            document.document.body.content[index] = std::sync::Arc::new(child(text));
         }
         for paragraphs in [50usize, 200] {
             let mut document = Document::new();
@@ -60054,10 +61278,18 @@ mod tests {
                     .document
                     .body
                     .content
-                    .push(child(&format!("row {index}")));
+                    .push(std::sync::Arc::new(child(&format!("row {index}"))));
             }
-            document.document.body.content.push(child("same"));
-            document.document.body.content.insert(1, child("same"));
+            document
+                .document
+                .body
+                .content
+                .push(std::sync::Arc::new(child("same")));
+            document
+                .document
+                .body
+                .content
+                .insert(1, std::sync::Arc::new(child("same")));
             #[cfg(debug_assertions)]
             let _ = take_staging_work();
             let oracle = document.document.to_xml().unwrap();
@@ -60094,7 +61326,7 @@ mod tests {
                 .body
                 .content
                 .iter()
-                .filter(|item| matches!(item, BodyContent::Paragraph(paragraph) if paragraph.text() == "same"))
+                .filter(|item| matches!(item.as_ref(), BodyContent::Paragraph(paragraph) if paragraph.text() == "same"))
                 .count();
             assert_eq!(same, 2);
 
@@ -60180,7 +61412,9 @@ mod tests {
         deep.document
             .body
             .content
-            .push(BodyContent::Table(Box::new(nested(33))));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(nested(
+                33,
+            )))));
         let full = deep
             .document
             .to_xml()
@@ -60202,12 +61436,18 @@ mod tests {
         }
         let mut document = Document::new();
         document.document.body.content.clear();
-        document.document.body.content.push(paragraph("one"));
         document
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(Document::detached_table(1, 1))));
+            .push(std::sync::Arc::new(paragraph("one")));
+        document
+            .document
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                Document::detached_table(1, 1),
+            ))));
         let written = document.main_part_xml().unwrap();
         let blocks = document.main_part_blocks.as_ref().unwrap();
         let proved = blocks.proved_document(&written).expect("safe children");
@@ -60264,7 +61504,7 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::RawXml(Box::new(raw)));
+                .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(raw))));
             let old = document
                 .document
                 .to_xml()
@@ -60304,7 +61544,7 @@ mod tests {
                     .body
                     .content
                     .iter_mut()
-                    .find_map(|item| match item {
+                    .find_map(|item| match std::sync::Arc::make_mut(item) {
                         BodyContent::Table(table) => Some(table),
                         _ => None,
                     })
@@ -60404,7 +61644,11 @@ mod tests {
 
         let mut plain_document = Document::new();
         plain_document.document.body.content.clear();
-        plain_document.document.body.content.push(plain());
+        plain_document
+            .document
+            .body
+            .content
+            .push(std::sync::Arc::new(plain()));
         assert_shell(plain_document, true);
 
         let mut background = Document::new();
@@ -60412,12 +61656,19 @@ mod tests {
             format!("<w:background>{}</w:background>", local_owner("background")).into_bytes(),
         );
         background.document.body.content.clear();
-        background.document.body.content.push(plain());
+        background
+            .document
+            .body
+            .content
+            .push(std::sync::Arc::new(plain()));
         assert_shell(background, false);
 
         let mut tail = Document::new();
         tail.document.body.content.clear();
-        tail.document.body.content.push(plain());
+        tail.document
+            .body
+            .content
+            .push(std::sync::Arc::new(plain()));
         let section = tail.document.body.sect_pr.as_mut().expect("section tail");
         section
             .extra_xml
@@ -60435,7 +61686,9 @@ mod tests {
                     .document
                     .body
                     .content
-                    .push(BodyContent::RawXml(Box::new(child.as_bytes().to_vec())));
+                    .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                        child.as_bytes().to_vec(),
+                    ))));
             }
             document
         }
@@ -60657,21 +61910,21 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
                 format!(
                     "</w:body><w:body xmlns:q=\"{}\" xmlns:s=\"{}\">",
                     drawing_ns::WP,
                     drawing_ns::R
                 )
                 .into_bytes(),
-            )));
+            ))));
         crossed
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
                 br#"<q:docPr id="37" name="opaque"/><w:custom s:id="rId7"/>"#.to_vec(),
-            )));
+            ))));
         let (crossed_xml, crossed_record) = crossed
             .canonical_source()
             .expect("cross body still has a canonical record");
@@ -60776,7 +62029,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(b"<w:p/><w:p/>".to_vec())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                b"<w:p/><w:p/>".to_vec(),
+            ))));
         let (xml, record) = split.canonical_source().unwrap();
         let record = record.unwrap();
         split
@@ -61046,7 +62301,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(inner.into_bytes())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                inner.into_bytes(),
+            ))));
         let opaque_xml = opaque.main_part_xml().expect("opaque inner part");
         let opaque_blocks = opaque.main_part_blocks.as_ref().expect("opaque blocks");
         assert!(
@@ -61079,9 +62336,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
                 br#"<w:p xmlns:localRel><w:r><w:t>bad</w:t></w:r></w:p>"#.to_vec(),
-            )));
+            ))));
         let bad_xml = malformed.main_part_xml().expect("malformed writer");
         let bad_blocks = malformed
             .main_part_blocks
@@ -62048,7 +63305,7 @@ mod tests {
                 let story = after.story.clone();
                 let before = document.document.body.content.clone();
                 let mut reference = document.clone_for_staging();
-                let target_index = before.iter().position(|item| matches!(item, BodyContent::Paragraph(paragraph) if paragraph.text() == format!("destination {index:04}"))).unwrap();
+                let target_index = before.iter().position(|item| matches!(item.as_ref(), BodyContent::Paragraph(paragraph) if paragraph.text() == format!("destination {index:04}"))).unwrap();
                 let mut returned = None;
                 let counts = a9_lookup_sample(|| {
                     returned = Some(document.insert_picture_to_story(
@@ -62064,7 +63321,7 @@ mod tests {
                 let mut remaining = document.document.body.content.clone();
                 assert_eq!(remaining.len(), before.len() + 1);
                 assert!(matches!(
-                    remaining.remove(target_index + 1),
+                    std::sync::Arc::unwrap_or_clone(remaining.remove(target_index + 1)),
                     BodyContent::Paragraph(_)
                 ));
                 // The established whole path may renumber generated drawing and
@@ -62163,12 +63420,12 @@ mod tests {
                 } else {
                     // Direct modeled body slots differ from flat projected locations.
                     let body = &document.document.body.content;
-                    let slot = body.iter().position(|item| matches!(item, BodyContent::ContentControl(control) if control.properties.as_ref().and_then(|properties| properties.tag.as_deref()) == Some(tag.as_str()))).unwrap();
+                    let slot = body.iter().position(|item| matches!(item.as_ref(), BodyContent::ContentControl(control) if control.properties.as_ref().and_then(|properties| properties.tag.as_deref()) == Some(tag.as_str()))).unwrap();
                     if step.is_multiple_of(2) {
                         assert_eq!(slot + 1, body.len());
                     } else {
                         assert!(
-                            matches!(body.get(slot + 1), Some(BodyContent::Paragraph(paragraph)) if paragraph.text() == format!("destination {index:04}"))
+                            matches!(body.get(slot + 1).map(std::sync::Arc::as_ref), Some(BodyContent::Paragraph(paragraph)) if paragraph.text() == format!("destination {index:04}"))
                         );
                     }
                 }
@@ -64051,7 +65308,7 @@ mod tests {
             let raw =
                 format!("<w:document xmlns:w=\"{W_NS}\"><w:body>{table_xml}</w:body></w:document>");
             let model = CT_Document::from_xml(raw.as_bytes()).unwrap();
-            let BodyContent::Table(table) = &model.body.content[0] else {
+            let BodyContent::Table(table) = model.body.content[0].as_ref() else {
                 panic!("missing typed table {name}")
             };
             assert!(
@@ -64489,7 +65746,9 @@ mod tests {
             "<w:document xmlns:w=\"{W_NS}\"><w:body><w:sdt><w:sdtPr/><w:sdtContent/></w:sdt></w:body></w:document>"
         );
         let mut parsed = CT_Document::from_xml(source.as_bytes()).unwrap();
-        let BodyContent::ContentControl(control) = parsed.body.content.pop().unwrap() else {
+        let BodyContent::ContentControl(control) =
+            std::sync::Arc::unwrap_or_clone(parsed.body.content.pop().unwrap())
+        else {
             unreachable!()
         };
         let template = *control;
@@ -64520,7 +65779,10 @@ mod tests {
         assert!(!apply_readback_replacements(
             &mut current,
             actual_frame,
-            vec![(0, expected.body.content[0].clone()), (1, replacement)]
+            vec![
+                (0, expected.body.content[0].clone()),
+                (1, std::sync::Arc::new(replacement))
+            ]
         ));
         assert_eq!(current, before);
         results.insert(
@@ -64600,7 +65862,9 @@ mod tests {
                     .push(br#"<x:background xmlns:x="urn:foreign"/>"#.to_vec()),
                 4 => model.body.sect_pr = Some(rdocx_oxml::document::CT_SectPr::default_letter()),
                 5 => {
-                    if let Some(BodyContent::Paragraph(p)) = model.body.content.last_mut() {
+                    if let Some(BodyContent::Paragraph(p)) =
+                        model.body.content.last_mut().map(std::sync::Arc::make_mut)
+                    {
                         p.runs.clear();
                     }
                 }
@@ -65503,7 +66767,12 @@ mod tests {
             changed.body.sect_pr = Some(rdocx_oxml::document::CT_SectPr::default_letter());
             assert_eq!(record.writer_bytes_match(&changed, &expected), None);
             changed = document.document.clone();
-            if let Some(BodyContent::Paragraph(paragraph)) = changed.body.content.last_mut() {
+            if let Some(BodyContent::Paragraph(paragraph)) = changed
+                .body
+                .content
+                .last_mut()
+                .map(std::sync::Arc::make_mut)
+            {
                 paragraph.runs.clear();
                 assert_eq!(record.writer_bytes_match(&changed, &expected), None);
             }
@@ -65771,10 +67040,13 @@ mod tests {
             .filter(|owner| owner.kind == StoryKind::TableCell)
         {
             let (content, mut ordinal) = modeled_main_cell_route(&xml, &owner, None, None)?;
-            let modeled = match candidate.document.body.content.get_mut(content) {
-                Some(BodyContent::Table(table)) => nth_cell_in_table(table, &mut ordinal),
+            // The old reference keeps its mutable model access, and lookup
+            // borrows the shared slot without detaching it.
+            let body = &mut candidate.document.body;
+            let modeled = match body.content.get(content).map(Arc::as_ref) {
+                Some(BodyContent::Table(table)) => nth_cell_in_table_ref(table, &mut ordinal),
                 Some(BodyContent::ContentControl(control)) => {
-                    nth_cell_in_control(control, &mut ordinal)
+                    nth_cell_in_control_ref(control, &mut ordinal)
                 }
                 _ => None,
             };
@@ -66054,7 +67326,8 @@ mod tests {
         let (content, _) = modeled_main_cell_route(&xml, &owner, None, None).unwrap();
         assert!(staged.document.same_opening_clone(&held_model));
         // This is the exact production mutable gateway, not an observer latch.
-        let view = match staged.document.body.content.get_mut(content) {
+        let body = &mut staged.document.body;
+        let view = match body.content.get(content).map(Arc::as_ref) {
             Some(BodyContent::Table(table)) => {
                 physical_cell_addresses(PhysicalCellNode::Table(table))
             }
@@ -66263,7 +67536,7 @@ mod tests {
         let raw = b"<w:p><w:r><w:pict><v:shape xmlns:v=\"urn:schemas-microsoft-com:vml\"><v:textbox><w:txbxContent><w:tbl><w:tr><w:tc><w:p><w:r><w:t>unrouteable</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>".to_vec();
         document.document.body.content.insert(
             if before_target { 0 } else { 1 },
-            BodyContent::RawXml(Box::new(raw)),
+            std::sync::Arc::new(BodyContent::RawXml(Box::new(raw))),
         );
         document
     }
@@ -67332,7 +68605,9 @@ mod tests {
         let id = document.document.body.sect_pr.as_ref().unwrap().header_refs[0]
             .rel_id
             .clone();
-        if let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] {
+        if let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        {
             paragraph.extra_xml.push((
                 0,
                 format!(r#"<x:opaque xmlns:x="urn:kept" r:id="{id}"/>"#).into_bytes(),
@@ -67455,9 +68730,9 @@ mod tests {
         };
         let probe = || {
             let mut document = Document::new();
-            document.document.body.content.push(BodyContent::RawXml(Box::new(
+            document.document.body.content.push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
                 br#"<w:p xmlns:unused="urn:unused"><w:hyperlink r:id="rIdActual"><w:r><w:t>text</w:t></w:r></w:hyperlink></w:p>"#.to_vec(),
-            )));
+            ))));
             let (xml, blocks) = MainPartBlocks::serialize(
                 &document.document,
                 &document.document.body.content,
@@ -67642,11 +68917,9 @@ mod tests {
         };
         let body = r#"<w:p><w:bookmarkStart w:id="0" w:name="legacy"/><w:r><q:fldChar xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" q:fldCharType="begin"><w:ffData><w:name w:val="legacy"/><w:textInput><w:default w:val="keep"/></w:textInput></w:ffData></q:fldChar></w:r><w:r><w:instrText> FORMTEXT </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>typed</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:bookmarkEnd w:id="0"/></w:p><extra:opaque xmlns:extra="urn:kept" extra:flag="keep"><extra:property/></extra:opaque><w:sdt xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w:sdtPr><w15:repeatingSection/></w:sdtPr><w:sdtContent><w:sdt><w:sdtPr><w15:repeatingSectionItem/></w:sdtPr><w:sdtContent><w:p/></w:sdtContent></w:sdt></w:sdtContent></w:sdt>"#;
         let mut seed = issue407_document(body, false);
-        assert!(
-            seed.document.body.content.iter().any(
-                |item| matches!(item, BodyContent::RawXml(bytes) if bytes.as_slice() == OPAQUE)
-            )
-        );
+        assert!(seed.document.body.content.iter().any(
+            |item| matches!(item.as_ref(), BodyContent::RawXml(bytes) if bytes.as_slice() == OPAQUE)
+        ));
         seed.set_header("single ' quote header");
         let mut producer = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
         let main = std::str::from_utf8(producer.get_part(&seed.doc_part_name).unwrap()).unwrap();
@@ -67911,7 +69184,12 @@ mod tests {
                         "new-document first commit keeps the checked ZIP path"
                     );
                 }
-                let Some(BodyContent::Paragraph(paragraph)) = document.document.body.content.last()
+                let Some(BodyContent::Paragraph(paragraph)) = document
+                    .document
+                    .body
+                    .content
+                    .last()
+                    .map(std::sync::Arc::as_ref)
                 else {
                     panic!("authored hyperlink paragraph");
                 };
@@ -68405,8 +69683,7 @@ mod tests {
                 let registered = HashSet::from([current.clone()]);
                 let next = format!("nestedRelationship{index}");
                 let remap = HashMap::from([(current, next.clone())]);
-                document
-                    .identifiers
+                Arc::make_mut(&mut document.identifiers)
                     .authored_nested_story_relationship_ids
                     .insert(owner.clone(), registered.clone());
                 let mut reference = document.clone_for_staging();
@@ -69039,7 +70316,7 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(child(&format!("row {index}")));
+                .push(std::sync::Arc::new(child(&format!("row {index}"))));
         }
         let first = document.main_part_xml().unwrap();
         assert_eq!(first, document.document.to_xml().unwrap());
@@ -69228,12 +70505,16 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(first.into_bytes())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                first.into_bytes(),
+            ))));
         document
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(second.into_bytes())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                second.into_bytes(),
+            ))));
         document.set_header("header");
         document.set_footer("footer");
         document.main_part_blocks = None;
@@ -69695,7 +70976,7 @@ mod tests {
                 .body
                 .content
                 .iter_mut()
-                .find_map(|item| match item {
+                .find_map(|item| match std::sync::Arc::make_mut(item) {
                     BodyContent::Table(table) => Some(table),
                     _ => None,
                 })
@@ -69714,19 +70995,21 @@ mod tests {
                     .document
                     .body
                     .content
-                    .push(paragraph(&format!("before {index}")));
+                    .push(std::sync::Arc::new(paragraph(&format!("before {index}"))));
             }
             source
                 .document
                 .body
                 .content
-                .push(BodyContent::Table(Box::new(Document::detached_table(1, 1))));
+                .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                    Document::detached_table(1, 1),
+                ))));
             for index in 0..count {
                 source
                     .document
                     .body
                     .content
-                    .push(paragraph(&format!("after {index}")));
+                    .push(std::sync::Arc::new(paragraph(&format!("after {index}"))));
             }
             let mut document = Document::from_bytes(&source.to_bytes().unwrap()).unwrap();
             for text in ["warm-a", "warm-b"] {
@@ -69877,7 +71160,7 @@ mod tests {
             .document
             .body
             .content
-            .push(paragraph("added"));
+            .push(std::sync::Arc::new(paragraph("added")));
         let mut local_old = local_document.clone_for_staging();
         let mut local_fast = local_document.prepare_and_reopen_staged().unwrap();
         local_old.prepare_staged_package(None).unwrap();
@@ -69910,7 +71193,11 @@ mod tests {
 
         let mut scoped = Document::new();
         scoped.document.body.content.clear();
-        scoped.document.body.content.push(paragraph("scope"));
+        scoped
+            .document
+            .body
+            .content
+            .push(std::sync::Arc::new(paragraph("scope")));
         scoped = Document::from_bytes(&scoped.to_bytes().unwrap()).unwrap();
         scoped = scoped.prepare_and_reopen_staged().unwrap();
         scoped
@@ -69937,13 +71224,18 @@ mod tests {
 
         let mut raw = Document::new();
         raw.document.body.content.clear();
-        raw.document.body.content.push(paragraph("neighbor"));
         raw.document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(b"<w:p/><w:p/>".to_vec())));
+            .push(std::sync::Arc::new(paragraph("neighbor")));
+        raw.document
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                b"<w:p/><w:p/>".to_vec(),
+            ))));
         raw = Document::from_bytes(&raw.to_bytes().unwrap()).unwrap();
-        raw.document.body.content[0] = paragraph("changed");
+        raw.document.body.content[0] = std::sync::Arc::new(paragraph("changed"));
         let mut raw_old = raw.clone_for_staging();
         let mut raw_fast = raw.prepare_and_reopen_staged().unwrap();
         raw_old.prepare_staged_package(None).unwrap();
@@ -69961,7 +71253,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::default()));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::default())));
         assert_old_body_result(&document);
         assert!(
             document
@@ -69975,9 +71267,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
                 b"<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:r><w:t>b</w:t></w:r></w:p>".to_vec(),
-            )));
+            ))));
         let xml = document.document.to_xml().expect("multi root bytes");
         let owners = scan_story_owners(&xml, StoryKind::Body, false, None).expect("multi owners");
         let body = owners
@@ -69994,9 +71286,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
                 b"<w:proofErr w:type=\"spellStart\"/>".to_vec(),
-            )));
+            ))));
         assert_old_body_result(&document);
 
         document.document.body.content.clear();
@@ -70011,16 +71303,16 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
                 b"<w:p><w:r><w:t>split".to_vec(),
-            )));
+            ))));
         document
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
                 b"</w:t></w:r></w:p>".to_vec(),
-            )));
+            ))));
         let xml = document.document.to_xml().expect("split bytes");
         let owners =
             scan_story_owners(&xml, StoryKind::Body, false, None).expect("split still scans whole");
@@ -70084,7 +71376,8 @@ mod tests {
             .direct_body_item_location(0)
             .expect("warm independent")
             .expect("present");
-        broken.document.body.content[14] = BodyContent::RawXml(Box::new(b"<w:p>".to_vec()));
+        broken.document.body.content[14] =
+            std::sync::Arc::new(BodyContent::RawXml(Box::new(b"<w:p>".to_vec())));
         #[cfg(debug_assertions)]
         let before = Document::main_body_block_scans();
         let fast = broken.direct_body_item_location(14);
@@ -70114,9 +71407,9 @@ mod tests {
         document.add_paragraph("same");
         document.add_paragraph("same");
         document.add_table(1, 1);
-        document.document.body.content.push(BodyContent::RawXml(Box::new(
+        document.document.body.content.push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
             b"<w:sdt><w:sdtContent><w:p><w:r><w:t>nest</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>inner</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt>".to_vec(),
-        )));
+        ))));
         let body = document
             .stories()
             .expect("stories")
@@ -70495,7 +71788,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(b"</w:body><w:body>".to_vec())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                b"</w:body><w:body>".to_vec(),
+            ))));
         document.add_paragraph("paragraph B");
         let xml = match document.document.to_xml() {
             Ok(xml) => xml,
@@ -70571,7 +71866,7 @@ mod tests {
             .expect("warm")
             .expect("row");
         warm.document.body.content[10] =
-            BodyContent::RawXml(Box::new(b"</w:body><w:body>".to_vec()));
+            std::sync::Arc::new(BodyContent::RawXml(Box::new(b"</w:body><w:body>".to_vec())));
         #[cfg(debug_assertions)]
         let before = Document::main_body_block_scans();
         let xml = warm
@@ -71584,7 +72879,9 @@ mod tests {
                 "<w:document xmlns:w=\"{WORD_NAMESPACE}\"><w:body><w:p><w:sdt><w:sdtContent><w:r><w:t>leaf</w:t></w:r></w:sdtContent></w:sdt></w:p></w:body></w:document>"
             );
             let mut model = CT_Document::from_xml(source.as_bytes()).unwrap();
-            let BodyContent::Paragraph(mut paragraph) = model.body.content.remove(0) else {
+            let BodyContent::Paragraph(mut paragraph) =
+                std::sync::Arc::unwrap_or_clone(model.body.content.remove(0))
+            else {
                 panic!("expected paragraph");
             };
             let template = paragraph.content_controls[0].3.clone();
@@ -71600,15 +72897,17 @@ mod tests {
             let mut document = Document::new();
             document.add_paragraph("unrelated source");
             match owner {
-                0 => document.document.body.content = vec![BodyContent::Paragraph(paragraph)],
-                1 => document
-                    .footnotes
-                    .footnotes
-                    .push(rdocx_oxml::footnotes::CT_Footnote {
+                0 => {
+                    document.document.body.content =
+                        vec![std::sync::Arc::new(BodyContent::Paragraph(paragraph))]
+                }
+                1 => Arc::make_mut(&mut document.footnotes).footnotes.push(
+                    rdocx_oxml::footnotes::CT_Footnote {
                         id: 1,
                         note_type: rdocx_oxml::footnotes::NoteType::Normal,
                         paragraphs: vec![*paragraph],
-                    }),
+                    },
+                ),
                 2 => {
                     let source = format!(
                         "<w:comments xmlns:w=\"{WORD_NAMESPACE}\"><w:comment w:id=\"1\"><w:p/></w:comment></w:comments>"
@@ -71616,7 +72915,7 @@ mod tests {
                     let mut comments =
                         rdocx_oxml::comments::CT_Comments::from_xml(source.as_bytes()).unwrap();
                     comments.comments[0].paragraphs = vec![*paragraph];
-                    document.comments = Some(comments);
+                    document.comments = Some(std::sync::Arc::new(comments));
                 }
                 3 => {
                     let source = format!(
@@ -71625,8 +72924,9 @@ mod tests {
                     let mut glossary =
                         rdocx_oxml::glossary::CT_GlossaryDocument::from_xml(source.as_bytes())
                             .unwrap();
-                    glossary.doc_parts[0].body.content = vec![BodyContent::Paragraph(paragraph)];
-                    document.glossary = Some(glossary);
+                    glossary.doc_parts[0].body.content =
+                        vec![std::sync::Arc::new(BodyContent::Paragraph(paragraph))];
+                    document.glossary = Some(std::sync::Arc::new(glossary));
                 }
                 _ => unreachable!(),
             }
@@ -71677,7 +72977,8 @@ mod tests {
             table = outer;
         }
         let mut document = Document::new();
-        document.document.body.content = vec![BodyContent::Table(Box::new(table))];
+        document.document.body.content =
+            vec![std::sync::Arc::new(BodyContent::Table(Box::new(table)))];
         assert!(document.validate_model_resource_limits().is_err());
         let mut before = std::io::Cursor::new(Vec::new());
         document.package.write_to(&mut before).unwrap();
@@ -72585,7 +73886,7 @@ mod tests {
         );
         let output = reopened.package.get_part(&reopened.doc_part_name).unwrap();
         let xml = std::str::from_utf8(output).unwrap();
-        let BodyContent::Table(table) = &reopened.document.body.content[0] else {
+        let BodyContent::Table(table) = reopened.document.body.content[0].as_ref() else {
             panic!("typed root table")
         };
         let mut table = table.as_ref();
@@ -72716,7 +74017,7 @@ mod tests {
         let output = reopened.package.get_part(&reopened.doc_part_name).unwrap();
         let xml = std::str::from_utf8(output).unwrap();
         eprintln!("FX211_OUTPUT {xml}");
-        let BodyContent::Table(table) = &reopened.document.body.content[0] else {
+        let BodyContent::Table(table) = reopened.document.body.content[0].as_ref() else {
             panic!("typed root table")
         };
         let mut table = table.as_ref();
@@ -72770,7 +74071,7 @@ mod tests {
         eprintln!("FX211_CLONE loaded");
         let check = |model: &CT_Document| {
             assert_eq!(model.body.content.len(), 1);
-            let BodyContent::Table(table) = &model.body.content[0] else {
+            let BodyContent::Table(table) = model.body.content[0].as_ref() else {
                 panic!("typed root table")
             };
             let mut table = table.as_ref();
@@ -73312,7 +74613,7 @@ mod tests {
             let start = canonical_text.find("<w:p").unwrap();
             let end = canonical_text.find("</w:p>").unwrap() + "</w:p>".len();
             record("before-canonical-paragraph.xml", &canonical[start..end]);
-            let BodyContent::Table(table) = &subject.document.body.content[0] else {
+            let BodyContent::Table(table) = subject.document.body.content[0].as_ref() else {
                 return Err("setup.expected-table".into());
             };
             let paragraphs = table.rows[0].cells[0].paragraphs();
@@ -73671,7 +74972,7 @@ mod tests {
             .location()
             .clone();
         rendered.replace_paragraph_xml(&location, &format!(r#"<q:p xmlns:q="{WORD_NAMESPACE}"><q:fldSimple q:instr="PRODUCER"><q:r><q:t>7</q:t></q:r></q:fldSimple></q:p>"#)).unwrap();
-        let BodyContent::Paragraph(paragraph) = &rendered.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = rendered.document.body.content[0].as_ref() else {
             panic!("paragraph")
         };
         let RunContent::Field(field) = &paragraph.runs[0].content[0] else {
@@ -73689,7 +74990,7 @@ mod tests {
             svg.svg.contains(">7</text>"),
             "retained custom field must render stored7"
         );
-        let BodyContent::Paragraph(paragraph) = &rendered.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = rendered.document.body.content[0].as_ref() else {
             panic!("paragraph")
         };
         let RunContent::Field(field) = &paragraph.runs[0].content[0] else {
@@ -75256,9 +76557,15 @@ mod tests {
         for numbered in [false, true] {
             let mut document = Document::new();
             document.try_add_numbered_list_item("existing", 0).unwrap();
-            let duplicate = document.numbering.as_ref().unwrap().nums[0].clone();
-            document.numbering.as_mut().unwrap().nums.push(duplicate);
-            let numbering_before = document.numbering.as_ref().unwrap().to_xml().unwrap();
+            let duplicate = document.numbering.as_deref().unwrap().nums[0].clone();
+            document
+                .numbering
+                .as_mut()
+                .map(Arc::make_mut)
+                .unwrap()
+                .nums
+                .push(duplicate);
+            let numbering_before = document.numbering.as_deref().unwrap().to_xml().unwrap();
             let count_before = document.paragraph_count();
             let error = if numbered {
                 document.try_add_numbered_list_item("bad", 0).map(|_| ())
@@ -75272,7 +76579,7 @@ mod tests {
                     .contains("duplicate numbering instance")
             );
             assert_eq!(
-                document.numbering.as_ref().unwrap().to_xml().unwrap(),
+                document.numbering.as_deref().unwrap().to_xml().unwrap(),
                 numbering_before
             );
             assert_eq!(document.paragraph_count(), count_before);
@@ -76345,8 +77652,7 @@ mod tests {
         let mut settings = reopen(settings_package);
         settings.set_auto_hyphenation(true).unwrap();
         assert_ne!(
-            settings
-                .identifiers
+            Arc::make_mut(&mut settings.identifiers)
                 .reserve_fragment_part_name(DEFAULT_SETTINGS_PART)
                 .unwrap(),
             DEFAULT_SETTINGS_PART
@@ -76386,8 +77692,7 @@ mod tests {
             .unwrap();
         for target in ["/word/comments7.xml", "/word/commentsExtended7.xml"] {
             assert_ne!(
-                comments
-                    .identifiers
+                Arc::make_mut(&mut comments.identifiers)
                     .reserve_fragment_part_name(target)
                     .unwrap(),
                 target
@@ -76406,8 +77711,7 @@ mod tests {
         let mut header = reopen(header_package);
         header.set_header("replacement");
         assert_ne!(
-            header
-                .identifiers
+            Arc::make_mut(&mut header.identifiers)
                 .reserve_fragment_part_name("/word/header1.xml")
                 .unwrap(),
             "/word/header1.xml"
@@ -76670,7 +77974,9 @@ mod tests {
         field.cached_result = "current".into();
         let mut run = CT_R::new("");
         run.content = vec![RunContent::Field(field)];
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             panic!("body paragraph");
         };
         paragraph.runs.push(run);
@@ -76700,7 +78006,9 @@ mod tests {
             ListNumberFormat::Bullet
         );
         assert_eq!(document.paragraph(0).unwrap().numbering(), Some((first, 0)));
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             panic!("body paragraph");
         };
         let field = paragraph
@@ -76974,7 +78282,8 @@ mod tests {
             .package
             .get_or_create_part_rels("/word/document.xml")
             .add_with_id("rId99", "urn:producer", "producer.bin");
-        collision.identifiers = DocumentIdentifiers::scan(&collision.package).unwrap();
+        collision.identifiers =
+            std::sync::Arc::new(DocumentIdentifiers::scan(&collision.package).unwrap());
         collision.add_list_definition(&[ListLevel::decimal()]);
         let collision_bytes = collision.to_bytes().unwrap();
         let collision_package = OpcPackage::from_reader(Cursor::new(collision_bytes)).unwrap();
@@ -76999,7 +78308,8 @@ mod tests {
             .package
             .get_or_create_part_rels("/word/document.xml")
             .add_with_id("rdocxDeferredNumbering", "urn:producer", "producer.bin");
-        producer.identifiers = DocumentIdentifiers::scan(&producer.package).unwrap();
+        producer.identifiers =
+            std::sync::Arc::new(DocumentIdentifiers::scan(&producer.package).unwrap());
         producer.add_list_definition(&[ListLevel::decimal()]);
         assert_eq!(
             producer
@@ -77455,7 +78765,8 @@ mod tests {
                 .package
                 .get_or_create_part_rels("/word/document.xml")
                 .add_with_id("rId40", "urn:producer", "producer.bin");
-            document.identifiers = DocumentIdentifiers::scan(&document.package).unwrap();
+            document.identifiers =
+                std::sync::Arc::new(DocumentIdentifiers::scan(&document.package).unwrap());
             if reverse {
                 document
                     .add_comment(
@@ -77639,7 +78950,8 @@ mod tests {
                 "urn:exhaustion",
                 "unchanged.bin",
             );
-            document.identifiers = DocumentIdentifiers::scan(&document.package).unwrap();
+            document.identifiers =
+                std::sync::Arc::new(DocumentIdentifiers::scan(&document.package).unwrap());
             let before = package_bytes(&document);
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 mutation(&mut document);
@@ -77662,8 +78974,7 @@ mod tests {
         let before = document.to_bytes().unwrap();
         let owner = document.doc_part_name.clone();
         let exhausted = format!("rId{}", u32::MAX);
-        document
-            .identifiers
+        Arc::make_mut(&mut document.identifiers)
             .preserved_relationship_ids
             .entry(owner.clone())
             .or_default()
@@ -77676,8 +78987,7 @@ mod tests {
                 .contains("relationship id range is exhausted")
         );
 
-        document
-            .identifiers
+        Arc::make_mut(&mut document.identifiers)
             .preserved_relationship_ids
             .get_mut(&owner)
             .unwrap()
@@ -78132,7 +79442,9 @@ mod tests {
         let zero_width = data(vec![record(vec![("Logo", image(Length::emu(0)))])]);
         legs.push(("A2c", rich(&open(&exhausted_logo), &zero_width).0));
         let mut both = open(&exhausted_logo);
-        both.identifiers.drawing_ids.insert(u32::MAX);
+        Arc::make_mut(&mut both.identifiers)
+            .drawing_ids
+            .insert(u32::MAX);
         legs.push(("A2d", rich(&both, &one_image).0));
 
         let plain = data(vec![record(vec![(
@@ -78171,7 +79483,9 @@ mod tests {
             digests("sections", &mut output);
         }
         let mut drawing = open(&valid_logo);
-        drawing.identifiers.drawing_ids.insert(u32::MAX);
+        Arc::make_mut(&mut drawing.identifiers)
+            .drawing_ids
+            .insert(u32::MAX);
         legs.push(("A4c", rich(&drawing, &one_image).0));
 
         let exhausted = r#"error Other("relationship id range is exhausted")"#;
@@ -78214,7 +79528,9 @@ mod tests {
     fn background_and_anchored_images_roll_back_drawing_id_exhaustion() {
         fn assert_rollback(mutation: impl FnOnce(&mut Document)) {
             let mut document = Document::new();
-            document.identifiers.drawing_ids.insert(u32::MAX);
+            Arc::make_mut(&mut document.identifiers)
+                .drawing_ids
+                .insert(u32::MAX);
             let before = document.clone_for_staging();
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 mutation(&mut document);
@@ -78243,7 +79559,9 @@ mod tests {
 
         let mut document = Document::new();
         let body = document.stories().unwrap()[0].clone();
-        document.identifiers.drawing_ids.insert(u32::MAX);
+        Arc::make_mut(&mut document.identifiers)
+            .drawing_ids
+            .insert(u32::MAX);
         let before = document.clone_for_staging();
         let result = document.add_picture_with_options(
             &body,
@@ -78275,7 +79593,9 @@ mod tests {
         source.add_paragraph("zero");
         source.add_paragraph("two");
         for (index, id) in [(0, 0), (1, 2)] {
-            let BodyContent::Paragraph(paragraph) = &mut source.document.body.content[index] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut source.document.body.content[index])
+            else {
                 panic!("paragraph");
             };
             assert!(paragraph.insert_bookmark_start(0, id, &format!("b{id}")));
@@ -78309,7 +79629,9 @@ mod tests {
             let mut cell = table.cell(0, 0).unwrap();
             cell.set_text("nested");
         }
-        let BodyContent::Table(table) = &mut document.document.body.content[0] else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             panic!("table");
         };
         let CellContent::Paragraph(paragraph) = &mut table.rows[0].cells[0].content[0] else {
@@ -78506,7 +79828,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::RawXml(Box::new(RAW.to_vec())));
+                .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                    RAW.to_vec(),
+                ))));
             document.to_bytes().unwrap()
         }
 
@@ -78646,7 +79970,7 @@ mod tests {
         destination.insert_document(0, &source);
         let inserted_id = destination
             .numbering
-            .as_ref()
+            .as_deref()
             .unwrap()
             .nums
             .first()
@@ -78946,7 +80270,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(revised)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                revised,
+            ))));
         let source_before = document.document.to_xml().unwrap();
         let source_xml = std::str::from_utf8(&source_before).unwrap();
         assert!(source_xml.contains("<w:ins ") && source_xml.contains("<w:del "));
@@ -79159,7 +80485,9 @@ mod tests {
         doc.document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(b"<w:custom/>".to_vec())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                b"<w:custom/>".to_vec(),
+            ))));
 
         let mut reader = quick_xml::Reader::from_reader(
             br#"<w:sdt xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:sdtContent><w:p><w:r><w:t>inside</w:t></w:r></w:p></w:sdtContent></w:sdt>"#
@@ -79173,7 +80501,9 @@ mod tests {
         doc.document
             .body
             .content
-            .push(BodyContent::ContentControl(Box::new(control)));
+            .push(std::sync::Arc::new(BodyContent::ContentControl(Box::new(
+                control,
+            ))));
         doc.add_paragraph("last");
 
         let items = doc
@@ -79290,7 +80620,9 @@ mod tests {
         doc.document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         reset_layout_invocations();
         doc.render_page_to_png_deterministic(0, 1.0).unwrap();
@@ -79553,8 +80885,9 @@ mod tests {
         document.document = crate::document::DocumentModel::unproved(
             CT_Document::from_xml(document_xml.as_bytes()).expect("document parses"),
         );
-        document.settings =
-            Some(CT_Settings::from_xml(settings_xml.as_bytes()).expect("math settings parse"));
+        document.settings = Some(std::sync::Arc::new(
+            CT_Settings::from_xml(settings_xml.as_bytes()).expect("math settings parse"),
+        ));
 
         let input = document.build_layout_input().unwrap();
         assert_eq!(
@@ -80107,7 +81440,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(fields)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                fields,
+            ))));
         for index in 0..140 {
             warm_document.add_paragraph(&format!("paragraph {index:03} stable line"));
         }
@@ -81240,10 +82575,9 @@ mod tests {
             .package
             .get_or_create_part_rels(&source.doc_part_name)
             .add(rel_types::THEME, "theme/custom-chart-theme.xml");
-        source.theme = Some(theme.clone());
+        source.theme = Some(std::sync::Arc::new(theme.clone()));
         source.theme_part_name = Some(part.to_owned());
-        source
-            .identifiers
+        Arc::make_mut(&mut source.identifiers)
             .observe_package_graph(&source.package)
             .expect("observe themed source");
         let mut document = source;
@@ -81419,7 +82753,9 @@ mod tests {
                 &f158_chart_data(2),
             )
             .expect("author chart");
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             panic!("chart paragraph");
         };
         let RunContent::Drawing(drawing) = &mut paragraph.runs[0].content[0] else {
@@ -81992,11 +83328,11 @@ mod tests {
             )
             .unwrap();
         assert!(matches!(
-            document.document.body.content[1],
+            document.document.body.content[1].as_ref(),
             BodyContent::Paragraph(_)
         ));
         assert!(matches!(
-            document.document.body.content[2],
+            document.document.body.content[2].as_ref(),
             BodyContent::Table(_)
         ));
         assert_eq!(document.paragraph(0).unwrap().text(), "before");
@@ -82043,7 +83379,7 @@ mod tests {
             .expect("author inline Word chart");
         assert_eq!(paragraph.run_count(), 1);
         assert_eq!(document.content_count(), 1);
-        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
             panic!("Word chart must be inline flow content");
         };
         let RunContent::Drawing(drawing) = &paragraph.runs[0].content[0] else {
@@ -82623,7 +83959,7 @@ mod tests {
             let initial_bytes = document.to_bytes().unwrap();
             let mut document = Document::from_bytes(&initial_bytes).unwrap();
             let before_parts = document.package.parts.clone();
-            let mut expected = document.document.value.clone();
+            let mut expected = document.document.value.as_ref().clone();
             let mut reference_count = 0;
             visit_body_paragraphs_mut(&mut expected.body.content, &mut |paragraph| {
                 reference_count +=
@@ -82637,7 +83973,7 @@ mod tests {
             assert_eq!(rejected, [0; 3]);
             assert!(!rejected_invalid);
             assert_eq!(count, 1);
-            assert_eq!(document.document.value, expected);
+            assert_eq!(*document.document.value, expected);
             assert_eq!(document.paragraphs().len(), unrelated + 1);
             assert_eq!(document.paragraph(0).unwrap().text(), "B");
             for (part, bytes) in &before_parts {
@@ -82765,7 +84101,7 @@ mod tests {
             document.add_paragraph("β");
             assert_eq!(document.document.body.content.len(), 2);
             for item in &document.document.body.content {
-                let BodyContent::Paragraph(paragraph) = item else {
+                let BodyContent::Paragraph(paragraph) = item.as_ref() else {
                     panic!("direct paragraph");
                 };
                 assert!(paragraph.properties.is_none());
@@ -82778,7 +84114,8 @@ mod tests {
                 ));
             }
             if mode == "properties" {
-                let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0]
+                let BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut document.document.body.content[0])
                 else {
                     unreachable!()
                 };
@@ -82791,28 +84128,20 @@ mod tests {
                     .document
                     .body
                     .content
-                    .push(BodyContent::RawXml(Box::new(RAW.to_vec())));
-                let BodyContent::RawXml(raw) = &document.document.body.content[2] else {
+                    .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                        RAW.to_vec(),
+                    ))));
+                let BodyContent::RawXml(raw) = document.document.body.content[2].as_ref() else {
                     unreachable!()
                 };
                 assert_eq!(raw.as_slice(), RAW);
                 assert_eq!(raw.len(), RAW.len());
             }
-            let frozen = document.document.value.clone();
-            let expected = [
-                1,
-                1,
-                if mode == "raw" { 3 } else { 2 },
-                2,
-                2,
-                2,
-                u64::from(mode == "properties"),
-                u64::from(mode == "properties"),
-            ];
-            let copied_expected = [
-                ("alpha".len() + "β".len()) as u64,
-                if mode == "raw" { RAW.len() as u64 } else { 0 },
-            ];
+            let frozen = document.document.value.as_ref().clone();
+            // F-X298 moved the copy from clone to the first mutable access. A
+            // root detach copies the root and the body vector of shared slot
+            // handles. No body item, paragraph, run or text payload is copied.
+            let detached = [1, 1, 0, 0, 0, 0, 0, 0];
             for copies in [1, 2, 1] {
                 assert!(Document::begin_native_work_observation());
                 assert!(begin_model_clone_observation());
@@ -82821,48 +84150,1523 @@ mod tests {
                 let second = (copies == 2).then(|| document.document.clone());
                 let (typed, copied, invalid) = end_model_clone_observation().unwrap();
                 let (native, _, native_invalid) = Document::end_native_work_observation().unwrap();
-                assert_eq!(first.value, frozen);
-                assert_eq!(document.document.value, frozen);
+                assert_eq!(*first.value, frozen);
+                assert_eq!(*document.document.value, frozen);
                 match (&first.opening_clone, &document.document.opening_clone) {
                     (Some(a), Some(b)) => assert!(Arc::ptr_eq(a, b)),
                     (None, None) => {}
                     _ => panic!("opening allocation clone"),
                 }
-                if let Some(second) = second {
-                    assert_eq!(second.value, frozen);
+                if let Some(second) = &second {
+                    assert_eq!(*second.value, frozen);
                 }
                 assert!(!invalid && !native_invalid);
-                assert_eq!(
-                    typed,
-                    expected.map(|count| [count * copies, count * copies])
-                );
-                assert_eq!(copied, copied_expected.map(|bytes| bytes * copies));
                 assert_eq!(native[0], [copies, copies, 0, 0]);
                 eprintln!("F295_MODEL_CLONE_SEMANTIC_READY mode={mode} copies={copies}");
-                let predicate = || {
-                    assert_eq!(typed[0][1], 1);
-                    assert_eq!(copied, copied_expected);
-                };
-                if copies == 2 {
-                    assert!(std::panic::catch_unwind(predicate).is_err());
-                } else {
-                    predicate();
-                }
+                assert_eq!(typed, [[0, 0]; 8], "a model clone copies no typed model");
+                assert_eq!(copied, [0, 0]);
                 assert!(end_model_clone_observation().is_none());
+                let mut first = first;
+                assert!(begin_model_clone_observation());
+                let _: &mut CT_Document = &mut first;
+                let (typed, copied, invalid) = end_model_clone_observation().unwrap();
+                assert!(!invalid);
+                assert!(first.opening_clone.is_none());
+                assert_eq!(*first.value, frozen);
+                assert_eq!(*document.document.value, frozen);
+                assert_eq!(typed, detached.map(|count| [count, count]));
+                assert_eq!(copied, [0, 0]);
+                for (left, right) in first
+                    .body
+                    .content
+                    .iter()
+                    .zip(&document.document.body.content)
+                {
+                    assert!(Arc::ptr_eq(left, right), "detached root keeps shared slots");
+                }
             }
             assert!(Document::begin_native_work_observation());
             assert!(begin_model_clone_observation());
             let staged = document.clone_for_staging();
             let (typed, copied, invalid) = end_model_clone_observation().unwrap();
             let (native, _, native_invalid) = Document::end_native_work_observation().unwrap();
-            assert_eq!(staged.document.value, frozen);
+            assert_eq!(*staged.document.value, frozen);
             assert!(staged.package.same_package_as(&document.package));
             assert!(!invalid && !native_invalid);
-            assert_eq!(typed, expected.map(|count| [count, count]));
-            assert_eq!(copied, copied_expected);
+            assert_eq!(typed, [[0, 0]; 8]);
+            assert_eq!(copied, [0, 0]);
             assert_eq!(native[0], [1, 1, 0, 0]);
             assert_eq!(native[1], [1, 1, 0, 0]);
         }
+    }
+
+    // F-X298 controls. Payload addresses go through Borrow so the same test
+    // source compiles against owned and shared retained fields. An address
+    // is sharing evidence only, never Source authority or immutability proof.
+    fn fx298_payload<X, T: std::borrow::Borrow<X>>(value: Option<&T>) -> Option<usize> {
+        value.map(|value| value.borrow() as *const X as usize)
+    }
+
+    const FX298_OWNERS: [&str; 11] = [
+        "document",
+        "numbering",
+        "footnotes",
+        "comments",
+        "comments_extended",
+        "glossary",
+        "settings",
+        "web_settings",
+        "theme",
+        "font_table",
+        "identifiers",
+    ];
+
+    fn fx298_payloads(document: &Document) -> [Option<usize>; 11] {
+        [
+            Some(&*document.document as *const CT_Document as usize),
+            fx298_payload::<CT_Numbering, _>(document.numbering.as_ref()),
+            fx298_payload::<rdocx_oxml::footnotes::CT_Footnotes, _>(Some(&document.footnotes)),
+            fx298_payload::<rdocx_oxml::comments::CT_Comments, _>(document.comments.as_ref()),
+            fx298_payload::<rdocx_oxml::comments_extended::CT_CommentsEx, _>(
+                document.comments_extended.as_ref(),
+            ),
+            fx298_payload::<rdocx_oxml::glossary::CT_GlossaryDocument, _>(
+                document.glossary.as_ref(),
+            ),
+            fx298_payload::<CT_Settings, _>(document.settings.as_ref()),
+            fx298_payload::<CT_WebSettings, _>(document.web_settings.as_ref()),
+            fx298_payload::<oxml_drawing::theme::CT_OfficeStyleSheet, _>(document.theme.as_ref()),
+            fx298_payload::<FontTable, _>(document.font_table.as_ref()),
+            fx298_payload::<DocumentIdentifiers, _>(Some(&document.identifiers)),
+        ]
+    }
+
+    fn fx298_slots(document: &Document) -> Vec<usize> {
+        fn slot<T: std::borrow::Borrow<BodyContent>>(value: &T) -> usize {
+            value.borrow() as *const BodyContent as usize
+        }
+        document.document.body.content.iter().map(slot).collect()
+    }
+
+    /// Every retained owner F-X298 shares, as actual payload values.
+    fn fx298_state(document: &Document) -> Vec<String> {
+        vec![
+            format!("{:?}", &*document.document),
+            format!("{:?}", document.numbering),
+            format!("{:?}", document.footnotes),
+            format!("{:?}", document.comments),
+            format!("{:?}", document.comments_extended),
+            format!("{:?}", document.glossary),
+            format!("{:?}", document.settings),
+            format!("{:?}", document.web_settings),
+            format!("{:?}", document.theme),
+            format!("{:?}", document.font_table),
+            format!("{:?}", document.identifiers),
+        ]
+    }
+
+    fn fx298_block(name: &str) -> crate::BuildingBlock {
+        let mut body = CT_Body::new();
+        body.sect_pr = None;
+        crate::BuildingBlock {
+            name: name.to_owned(),
+            kind: crate::BuildingBlockKind::BuildingBlock,
+            category: Some("fx298".to_owned()),
+            description: None,
+            guid: None,
+            gallery: Some("docParts".to_owned()),
+            behaviors: vec!["content".to_owned()],
+            body,
+        }
+    }
+
+    fn fx298_range(body_index: usize) -> crate::RunRange {
+        crate::RunRange {
+            start: crate::RunPosition {
+                body_index,
+                run_index: 0,
+            },
+            end: crate::RunPosition {
+                body_index,
+                run_index: 1,
+            },
+        }
+    }
+
+    /// An opened document holding every retained related owner.
+    fn fx298_related_document() -> Document {
+        let mut document = Document::new();
+        document.add_paragraph("alpha");
+        document.add_paragraph("beta");
+        document.add_numbered_list_item("listed", 0);
+        document.add_footnote("noted");
+        document
+            .add_comment(fx298_range(0), "Reviewer", Some("R"), "comment")
+            .unwrap();
+        document.set_update_fields_on_open(Some(true)).unwrap();
+        document.set_web_allow_png(true).unwrap();
+        document
+            .set_font(FontDefinition::new("FX298 Sans"))
+            .unwrap();
+        document
+            .create_building_block(fx298_block("fx298"))
+            .unwrap();
+        let bytes = document.to_bytes().unwrap();
+        let document = Document::from_bytes(&bytes).unwrap();
+        let present = fx298_payloads(&document);
+        for (owner, payload) in FX298_OWNERS.iter().zip(present) {
+            assert!(payload.is_some(), "fixture holds {owner}");
+        }
+        document
+    }
+
+    /// One real public mutation per retained owner, in FX298_OWNERS order.
+    fn fx298_mutate(document: &mut Document, owner: usize) {
+        match owner {
+            0 => {
+                document.add_paragraph("cow body");
+            }
+            1 => {
+                document.add_bullet_list_item("cow bullet", 0);
+            }
+            2 => {
+                document.add_footnote("cow note");
+            }
+            3 | 4 => {
+                document
+                    .add_comment(fx298_range(1), "Second", None, "cow comment")
+                    .unwrap();
+            }
+            5 => {
+                document.create_building_block(fx298_block("cow")).unwrap();
+            }
+            6 => document.set_update_fields_on_open(Some(false)).unwrap(),
+            7 => document.set_web_allow_png(false).unwrap(),
+            8 => {
+                let mut theme = document.theme().unwrap().clone();
+                theme.name = Some("FX298 theme".to_owned());
+                document.set_theme(theme).unwrap();
+            }
+            9 => document
+                .set_font(FontDefinition::new("FX298 Serif"))
+                .unwrap(),
+            _ => {
+                document.add_bookmark("fx298_mark", fx298_range(1)).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn fx298_word_cow_keeps_real_private_and_source_identity() {
+        let original = fx298_related_document();
+        let opening = original
+            .parsed
+            .as_ref()
+            .unwrap()
+            .main_document
+            .get()
+            .unwrap()
+            .as_ref()
+            .unwrap();
+        assert!(original.document.same_opening_clone(opening));
+        let state = fx298_state(&original);
+        let bytes = original.to_bytes_as(WordPackageClass::Document).unwrap();
+        for owner in 0..FX298_OWNERS.len() {
+            let held = original.clone_for_staging();
+            let mut candidate = original.clone_for_staging();
+            assert!(candidate.document.same_opening_clone(opening));
+            assert_eq!(candidate.document, original.document);
+            assert_eq!(fx298_state(&candidate), state);
+            fx298_mutate(&mut candidate, owner);
+            let changed = fx298_state(&candidate);
+            assert_ne!(
+                changed[owner], state[owner],
+                "{} mutation reached the candidate",
+                FX298_OWNERS[owner]
+            );
+            assert_eq!(fx298_state(&original), state, "{}", FX298_OWNERS[owner]);
+            assert_eq!(fx298_state(&held), state, "{}", FX298_OWNERS[owner]);
+            assert!(original.document.same_opening_clone(opening));
+            assert!(held.document.same_opening_clone(opening));
+            assert_eq!(
+                original.to_bytes_as(WordPackageClass::Document).unwrap(),
+                bytes
+            );
+            assert_eq!(held.to_bytes_as(WordPackageClass::Document).unwrap(), bytes);
+            let saved = candidate.to_bytes().unwrap();
+            assert_ne!(saved, bytes);
+            let reopened = Document::from_bytes(&saved).unwrap();
+            assert_eq!(
+                reopened.paragraph_count(),
+                candidate.paragraph_count(),
+                "{} body survives reopen",
+                FX298_OWNERS[owner]
+            );
+            assert_ne!(
+                reopened.to_bytes_as(WordPackageClass::Document).unwrap(),
+                bytes
+            );
+            drop(candidate);
+            assert_eq!(fx298_state(&held), state);
+            let owned = held.document.clone().into_inner();
+            assert_eq!(&owned, &*original.document);
+        }
+        let mut unique = original.clone_for_staging();
+        drop(std::mem::take(&mut unique.document));
+        let owned = original.document.clone().into_inner();
+        assert_eq!(format!("{owned:?}"), state[0]);
+    }
+
+    #[test]
+    fn fx298_cow_refusal_keeps_original_and_held() {
+        let mut document = fx298_related_document();
+        let held = document.clone_for_staging();
+        let state = fx298_state(&document);
+        let bytes = document.to_bytes_as(WordPackageClass::Document).unwrap();
+        assert!(document.set_font(FontDefinition::new("")).is_err());
+        assert!(
+            document
+                .add_comment(fx298_range(99), "Refused", None, "refused")
+                .is_err()
+        );
+        assert!(
+            document
+                .create_building_block(fx298_block("fx298"))
+                .is_err()
+        );
+        assert!(document.add_bookmark("", fx298_range(0)).is_err());
+        assert_eq!(fx298_state(&document), state);
+        assert_eq!(fx298_state(&held), state);
+        assert_eq!(
+            document.to_bytes_as(WordPackageClass::Document).unwrap(),
+            bytes
+        );
+        assert_eq!(held.to_bytes_as(WordPackageClass::Document).unwrap(), bytes);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx298_clone_for_staging_shares_root_and_related_payloads() {
+        use rdocx_oxml::document::{begin_model_clone_observation, end_model_clone_observation};
+        let original = fx298_related_document();
+        let state = fx298_state(&original);
+        let before = fx298_payloads(&original);
+        assert!(Document::begin_native_work_observation());
+        assert!(begin_model_clone_observation());
+        let candidate = original.clone_for_staging();
+        let (typed, copied, invalid) = end_model_clone_observation().unwrap();
+        let (native, _, native_invalid) = Document::end_native_work_observation().unwrap();
+        assert!(!invalid && !native_invalid);
+        assert_eq!(native[0], [1, 1, 0, 0]);
+        assert_eq!(native[1], [1, 1, 0, 0]);
+        assert_eq!(fx298_state(&candidate), state);
+        assert_eq!(fx298_payloads(&original), before);
+        eprintln!("FX298_SHARING_SEMANTIC_READY");
+        let shared = fx298_payloads(&candidate);
+        assert_eq!(shared[1..], before[1..], "every related owner is shared");
+        for owner in [0, 7, 9] {
+            let mut candidate = original.clone_for_staging();
+            fx298_mutate(&mut candidate, owner);
+            assert_eq!(fx298_state(&original), state);
+            assert_eq!(fx298_payloads(&original), before);
+            let after = fx298_payloads(&candidate);
+            assert_ne!(after[owner], before[owner], "{}", FX298_OWNERS[owner]);
+            for untouched in [1, 2, 3, 4, 5, 6, 7, 8, 9] {
+                if untouched != owner {
+                    assert_eq!(
+                        after[untouched], before[untouched],
+                        "{} stays shared after {}",
+                        FX298_OWNERS[untouched], FX298_OWNERS[owner]
+                    );
+                }
+            }
+        }
+        // The root and its body slots are shared as well, with no typed copy.
+        eprintln!("FX298_RELATED_SHARING_READY");
+        assert_eq!(
+            typed,
+            [[0, 0]; 8],
+            "clone_for_staging copies no typed model"
+        );
+        assert_eq!(copied, [0, 0]);
+        assert_eq!(shared[0], before[0], "the document root is shared");
+    }
+
+    #[test]
+    fn fx298_detached_root_keeps_unchanged_body_slots_shared() {
+        let original = fx298_related_document();
+        let slots = fx298_slots(&original);
+        let state = fx298_state(&original);
+        let mut candidate = original.clone_for_staging();
+        candidate.add_paragraph("cow tail");
+        assert_eq!(fx298_state(&original), state);
+        assert_eq!(fx298_slots(&original), slots);
+        let after = fx298_slots(&candidate);
+        assert_eq!(after.len(), slots.len() + 1);
+        eprintln!("FX298_SLOT_SEMANTIC_READY");
+        assert_eq!(
+            after[..slots.len()],
+            slots[..],
+            "unchanged direct body slots share their payloads"
+        );
+    }
+
+    // F-X298 review D1, D2 and S2: a selected mutable route detaches only the
+    // slot it reaches, and whole-slot replacement installs a new handle.
+    const FX298_SLOTS_BODY: &str = r#"<w:p><w:r><w:t>zero</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>t1</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:pPr><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:pPr><w:r><w:t>two</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>three</w:t></w:r></w:p></w:sdtContent></w:sdt><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>t4</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>five</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>"#;
+
+    /// Slots that no longer hold the opened payload, and BodyContent copies.
+    #[cfg(debug_assertions)]
+    fn fx298_detach(
+        opened: &Document,
+        mutate: impl FnOnce(&mut Document),
+    ) -> (Vec<usize>, u64, Document) {
+        use rdocx_oxml::document::{begin_model_clone_observation, end_model_clone_observation};
+        let before = fx298_slots(opened);
+        let mut candidate = opened.clone_for_staging();
+        assert_eq!(fx298_slots(&candidate), before);
+        assert!(begin_model_clone_observation());
+        mutate(&mut candidate);
+        let (typed, _, _) = end_model_clone_observation().unwrap();
+        let after = fx298_slots(&candidate);
+        let detached = (0..before.len().min(after.len()))
+            .filter(|slot| before[*slot] != after[*slot])
+            .collect();
+        (detached, typed[2][0], candidate)
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx298_selected_mutable_routes_detach_only_their_slot() {
+        let opened = fx298_open_body(FX298_SLOTS_BODY);
+        let texts = fx298_texts(&opened);
+        let (detached, copies, candidate) = fx298_detach(&opened, |document| {
+            document
+                .paragraph_mut(3)
+                .unwrap()
+                .set_text("five!")
+                .unwrap();
+        });
+        assert_eq!(fx298_texts(&candidate)[3], "five!");
+        assert_eq!(fx298_texts(&opened), texts);
+        eprintln!("FX298_SELECTED_ROUTE_SEMANTIC_READY");
+        assert_eq!((detached, copies), (vec![5], 1), "paragraph_mut");
+        let (detached, copies, candidate) = fx298_detach(&opened, |document| {
+            document
+                .paragraph_mut(2)
+                .unwrap()
+                .set_text("three!")
+                .unwrap();
+        });
+        assert_eq!(fx298_texts(&candidate)[2], "three!");
+        assert_eq!((detached, copies), (vec![3], 1), "controlled paragraph_mut");
+        let (detached, copies, candidate) = fx298_detach(&opened, |document| {
+            document
+                .table_mut(1)
+                .unwrap()
+                .cell(0, 0)
+                .unwrap()
+                .set_text("t4!");
+        });
+        assert_eq!(fx298_cell_texts(&candidate, 1), ["t4!"]);
+        assert_eq!((detached, copies), (vec![4], 1), "table_mut");
+        // A staged table edit reaches table_mut on its private candidate and
+        // then publishes a reopened model, so only its result is compared.
+        let (_, _, candidate) = fx298_detach(&opened, |document| {
+            document.try_set_cell_text(1, 0, 0, "staged t4").unwrap();
+        });
+        assert_eq!(fx298_cell_texts(&candidate, 1), ["staged t4"]);
+        let (detached, _, candidate) = fx298_detach(&opened, |document| {
+            document
+                .edit_cell_paragraph(1, 0, 0, 0, |paragraph| paragraph.set_text("local t4"))
+                .unwrap();
+        });
+        assert_eq!(fx298_cell_texts(&candidate, 1), ["local t4"]);
+        assert_eq!(detached, vec![4], "qualified local cell edit");
+        let (detached, copies, _) = fx298_detach(&opened, |document| {
+            document
+                .section_mut(0)
+                .unwrap()
+                .set_orientation(ST_PageOrientation::Landscape);
+        });
+        assert_eq!((detached, copies), (vec![2], 1), "section_mut");
+        let (detached, copies, candidate) = fx298_detach(&opened, |document| {
+            document
+                .last_paragraph_mut()
+                .unwrap()
+                .set_text("last")
+                .unwrap();
+        });
+        assert_eq!(fx298_texts(&candidate)[3], "last");
+        assert_eq!((detached, copies), (vec![5], 1), "last_paragraph_mut");
+        let (detached, copies, _) = fx298_detach(&opened, |document| {
+            assert!(document.paragraph_mut(99).is_none());
+            assert!(document.table_mut(99).is_none());
+        });
+        assert_eq!(
+            (detached, copies),
+            (vec![], 0),
+            "out of range copies nothing"
+        );
+        let table_last = fx298_open_body(
+            r#"<w:p/><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>"#,
+        );
+        let (detached, copies, _) = fx298_detach(&table_last, |document| {
+            assert!(document.last_paragraph_mut().is_none());
+        });
+        assert_eq!(
+            (detached, copies),
+            (vec![], 0),
+            "last slot is not a paragraph"
+        );
+        // Stage 2b: the legacy form walks and the content-control replacement
+        // walk locate their target on borrowed slots and detach only it.
+        let forms = fx298_open_body(&fx298_forms_body());
+        let value = |text: &str| crate::LegacyFormFieldValue::Text(text.to_owned());
+        let (detached, copies, candidate) = fx298_detach(&forms, |document| {
+            let mut remaining = 3;
+            assert!(
+                crate::field::set_nth_legacy_form_in_body(
+                    &mut document.document.body,
+                    &mut remaining,
+                    value("f5!"),
+                )
+                .unwrap()
+            );
+        });
+        assert_eq!(fx298_form_values(&candidate)[3].2, "f5!");
+        assert_eq!(fx298_form_values(&forms)[3].2, "f5");
+        assert_eq!((detached, copies), (vec![6], 1), "legacy form walk");
+        let (detached, _, candidate) = fx298_detach(&forms, |document| {
+            let mut remaining = 4;
+            let body = &mut document.document.body;
+            assert!(
+                !crate::field::set_nth_legacy_form_in_body(body, &mut remaining, value("box!"))
+                    .unwrap()
+            );
+            assert_eq!(remaining, 0, "the shared counter crosses both walks");
+            assert!(
+                crate::field::set_nth_legacy_textbox_in_body(body, &mut remaining, value("box!"))
+                    .unwrap()
+            );
+        });
+        assert_eq!(detached, vec![3], "legacy text box walk");
+        assert_eq!(fx298_form_values(&candidate)[4].2, "box!");
+        assert_eq!(fx298_form_values(&forms)[4].2, "box");
+        let (detached, copies, _) = fx298_detach(&forms, |document| {
+            let mut remaining = 5;
+            let body = &mut document.document.body;
+            assert!(
+                !crate::field::set_nth_legacy_form_in_body(body, &mut remaining, value("x"))
+                    .unwrap()
+            );
+            assert!(
+                !crate::field::set_nth_legacy_textbox_in_body(body, &mut remaining, value("x"))
+                    .unwrap()
+            );
+            assert_eq!(remaining, 0);
+        });
+        assert_eq!(
+            (detached, copies),
+            (vec![], 0),
+            "a stale ordinal copies nothing"
+        );
+        let (detached, copies, candidate) = fx298_detach(&forms, |document| {
+            assert_eq!(
+                document
+                    .set_content_control_value_by_tag("c7", "c7!")
+                    .unwrap(),
+                1
+            );
+        });
+        assert_eq!(fx298_texts(&candidate)[6], "c7!");
+        assert_eq!(fx298_texts(&forms)[6], "c7");
+        assert_eq!(
+            (detached, copies),
+            (vec![7], 1),
+            "content-control replacement"
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx298_whole_slot_replacement_installs_a_new_handle() {
+        let opened = fx298_open_body(FX298_SLOTS_BODY);
+        let location = opened.paragraph_story_location(3).unwrap().unwrap();
+        let snapshot = opened.story_range_paragraph_snapshot(&location).unwrap();
+        let xml = std::str::from_utf8(snapshot.xml())
+            .unwrap()
+            .replace(">five<", ">five replaced<");
+        let (detached, copies, candidate) = fx298_detach(&opened, |document| {
+            assert_eq!(
+                document.try_replace_plain_body_paragraph(5, &xml).unwrap(),
+                Some(true)
+            );
+        });
+        assert_eq!(fx298_texts(&candidate)[3], "five replaced");
+        eprintln!("FX298_WHOLE_SLOT_SEMANTIC_READY");
+        assert_eq!(detached, vec![5]);
+        assert_eq!(copies, 0, "the old paragraph payload is not copied");
+        let mut local = Document::from_package(opened.package.clone()).unwrap();
+        let table = local
+            .direct_body_table_cell_candidate(4, 0, 0, |cell| cell.try_set_text("t4 owned"))
+            .unwrap()
+            .unwrap();
+        let (detached, copies, candidate) = fx298_detach(&local, move |document| {
+            document.commit_direct_body_table(4, table);
+        });
+        assert_eq!(fx298_cell_texts(&candidate, 1), ["t4 owned"]);
+        assert_eq!(detached, vec![4]);
+        assert_eq!(copies, 0, "the old table payload is not copied");
+        let _ = &mut local;
+    }
+
+    #[test]
+    fn fx298_every_related_owner_detaches_alone() {
+        let original = fx298_related_document();
+        let before = fx298_payloads(&original);
+        let mut violations = Vec::new();
+        for owner in 0..FX298_OWNERS.len() {
+            let mut candidate = original.clone_for_staging();
+            assert_eq!(fx298_payloads(&candidate)[1..], before[1..]);
+            fx298_mutate(&mut candidate, owner);
+            let after = fx298_payloads(&candidate);
+            assert_ne!(after[owner], before[owner], "{}", FX298_OWNERS[owner]);
+            // One public mutation may also reach its documented companion
+            // owner: every ID reservation reaches identifiers, and a comment
+            // reaches the extended comments part with the comments part.
+            for untouched in 1..FX298_OWNERS.len() {
+                let companion = untouched == 10 || matches!((owner, untouched), (3, 4) | (4, 3));
+                if untouched != owner && !companion && after[untouched] != before[untouched] {
+                    violations.push(format!(
+                        "{} detached after {}",
+                        FX298_OWNERS[untouched], FX298_OWNERS[owner]
+                    ));
+                }
+            }
+        }
+        // Known exceptions, pinned exactly. Creating a building block
+        // publishes a reopened model, so every owner is new. Adding a footnote
+        // flushes and then refreshes the related story caches, which reread
+        // the comments part as a new model. Field normalization, which the
+        // stage 1b review suspected, detaches only an owner whose Field
+        // changes (fx298_noop_field_preparation_keeps_slots_and_owners_shared).
+        let reopened = FX298_OWNERS[1..]
+            .iter()
+            .filter(|owner| **owner != "glossary" && **owner != "identifiers")
+            .map(|owner| format!("{owner} detached after glossary"));
+        let expected = std::iter::once("comments detached after footnotes".to_owned())
+            .chain(reopened)
+            .collect::<Vec<_>>();
+        assert_eq!(violations, expected);
+    }
+
+    // Stage 2b, review S1: a whole-model visitor that changes nothing
+    // detaches no body slot and no related owner.
+    #[test]
+    fn fx298_noop_field_preparation_keeps_slots_and_owners_shared() {
+        let original = fx298_related_document();
+        let slots = fx298_slots(&original);
+        let before = fx298_payloads(&original);
+        let state = fx298_state(&original);
+        let mut candidate = original.clone_for_staging();
+        assert!(!candidate.prepare_current_field_models(None).unwrap());
+        assert_eq!(fx298_state(&candidate), state);
+        eprintln!("FX298_NOOP_FIELD_SEMANTIC_READY");
+        assert_eq!(fx298_slots(&candidate), slots, "no body slot detaches");
+        assert_eq!(
+            fx298_payloads(&candidate)[1..],
+            before[1..],
+            "no related owner detaches"
+        );
+    }
+
+    #[test]
+    fn fx298_noop_save_keeps_body_slots_shared() {
+        let original = fx298_related_document();
+        let slots = fx298_slots(&original);
+        let (candidate, normalized) = original.staged_current_output(None).unwrap();
+        assert!(!normalized);
+        assert_eq!(
+            candidate.package.get_part(&candidate.doc_part_name),
+            original.package.get_part(&original.doc_part_name)
+        );
+        eprintln!("FX298_NOOP_SAVE_SEMANTIC_READY");
+        assert_eq!(
+            fx298_slots(&candidate),
+            slots,
+            "a no-op save detaches no slot"
+        );
+        // Stage 2c, review pass 2 S1: an authored bookmark makes the save
+        // canonicalize bookmark ids. An identity remap changes no paragraph.
+        let mut authored = fx298_related_document();
+        authored.add_bookmark("fx298_mark", fx298_range(1)).unwrap();
+        let slots = fx298_slots(&authored);
+        let state = fx298_state(&authored);
+        let (candidate, _) = authored.staged_current_output(None).unwrap();
+        assert_eq!(fx298_state(&candidate)[0], state[0]);
+        eprintln!("FX298_NOOP_BOOKMARK_SAVE_SEMANTIC_READY");
+        // Stage 2d: the remap and its projection refresh are first computed
+        // on the borrowed paragraph, so an identity remap detaches nothing.
+        let after = fx298_slots(&candidate);
+        let detached = (0..slots.len())
+            .filter(|slot| after[*slot] != slots[*slot])
+            .collect::<Vec<_>>();
+        assert_eq!(detached, Vec::<usize>::new(), "an identity remap");
+        // Stage 2e, review pass 3 N4: canonicalizing an unchanged authored id
+        // set keeps the identifier owner shared. Other save steps still write
+        // identifier fields, so this checks the canonicalization step alone.
+        let mut canonical = authored.clone_for_staging();
+        let identifiers = fx298_payloads(&canonical)[10];
+        canonical.canonicalize_bookmark_ids(None).unwrap();
+        assert_eq!(
+            fx298_payloads(&canonical)[10],
+            identifiers,
+            "an identity remap keeps the identifiers owner"
+        );
+        // Ids reserved against document order swap in canonicalization, so
+        // the two paragraphs holding them detach. Slot 2 keeps its id, but
+        // its marker was parsed from the document, and the refresh reparses
+        // the isolated paragraph, which rewrites the marker's recorded Word
+        // prefix scope. That field is outside BookmarkMarker equality and
+        // Debug and is read again by later marker reparses, so the slot
+        // detaches as the eager walk changed it.
+        let mut moved = fx298_open_body(
+            r#"<w:p><w:r><w:t>zero</w:t></w:r></w:p><w:p><w:r><w:t>one</w:t></w:r><w:r><w:t>more</w:t></w:r></w:p><w:p><w:bookmarkStart w:id="0" w:name="kept"/><w:r><w:t>two</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p><w:p><w:r><w:t>three</w:t></w:r></w:p>"#,
+        );
+        let late = moved.add_bookmark("fx298_late", fx298_range(1)).unwrap();
+        let early = moved.add_bookmark("fx298_early", fx298_range(0)).unwrap();
+        assert!(late < early);
+        let slots = fx298_slots(&moved);
+        let (candidate, _) = moved.staged_current_output(None).unwrap();
+        let ids = |document: &Document| {
+            document
+                .bookmarks()
+                .iter()
+                .map(|bookmark| (bookmark.name().map(str::to_owned), bookmark.id()))
+                .collect::<Vec<_>>()
+        };
+        let expected = [
+            (Some("fx298_early".to_owned()), Some(late)),
+            (Some("fx298_late".to_owned()), Some(early)),
+            (Some("kept".to_owned()), Some(0)),
+        ];
+        assert_eq!(ids(&candidate), expected, "the remap swaps the ids");
+        let reopened =
+            Document::from_bytes(&candidate.clone_for_staging().to_bytes().unwrap()).unwrap();
+        assert_eq!(ids(&reopened), expected);
+        let after = fx298_slots(&candidate);
+        let detached = (0..slots.len())
+            .filter(|slot| after[*slot] != slots[*slot])
+            .collect::<Vec<_>>();
+        assert_eq!(detached, vec![0, 1, 2], "a changing remap or refresh");
+    }
+
+    // Stage 2d, review pass 2 S1: a body text replacement with no match
+    // detaches no slot. A match still detaches exactly its slot.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx298_noop_text_replacement_keeps_body_slots_shared() {
+        let opened = fx298_open_body(FX298_SLOTS_BODY);
+        let texts = fx298_texts(&opened);
+        let regex = regex::Regex::new("ABS[E]NT").unwrap();
+        let mut outcomes = Vec::new();
+        for route in 0..4 {
+            let (detached, copies, candidate) = fx298_detach(&opened, |document| {
+                let found = match route {
+                    0 => document.replace_in_body("ABSENT", "X").unwrap(),
+                    1 => document
+                        .replace_regex_compiled_checked(&regex, "X")
+                        .unwrap(),
+                    2 => document.replace_regex_compiled(&regex, "X").unwrap(),
+                    _ => document.try_replace_text("ABSENT", "X").unwrap(),
+                };
+                assert_eq!(found, 0);
+            });
+            assert_eq!(fx298_texts(&candidate), texts);
+            outcomes.push((route, detached, copies));
+        }
+        eprintln!("FX298_NOOP_REPLACEMENT_SEMANTIC_READY");
+        assert_eq!(
+            outcomes,
+            (0..4).map(|route| (route, vec![], 0)).collect::<Vec<_>>(),
+            "no-match replacement routes"
+        );
+        let three = regex::Regex::new("thr[e]e").unwrap();
+        for route in 0..3 {
+            let (detached, copies, candidate) = fx298_detach(&opened, |document| {
+                let found = match route {
+                    0 => document.replace_in_body("three", "3").unwrap(),
+                    1 => document
+                        .replace_regex_compiled_checked(&three, "3")
+                        .unwrap(),
+                    _ => document.replace_regex_compiled(&three, "3").unwrap(),
+                };
+                assert_eq!(found, 1);
+            });
+            assert_eq!(fx298_texts(&candidate)[2], "3");
+            assert_eq!(detached, vec![3], "matching route {route}");
+            // The regex routes also flush the changed model, which makes one
+            // working copy of its own without detaching a slot.
+            if route == 0 {
+                assert_eq!(copies, 1, "the walk copies only the matching slot");
+            }
+        }
+        // Stage 2e, review pass 3 S6: a match in a direct paragraph slot
+        // installs a new slot handle, so the old payload is never copied.
+        let zero = regex::Regex::new("z[e]ro").unwrap();
+        for route in 0..3 {
+            let (detached, copies, candidate) = fx298_detach(&opened, |document| {
+                let found = match route {
+                    0 => document.replace_in_body("zero", "0").unwrap(),
+                    1 => document.replace_regex_compiled_checked(&zero, "0").unwrap(),
+                    _ => document.replace_regex_compiled(&zero, "0").unwrap(),
+                };
+                assert_eq!(found, 1);
+            });
+            assert_eq!(fx298_texts(&candidate)[0], "0");
+            assert_eq!(fx298_texts(&opened)[0], "zero");
+            assert_eq!(detached, vec![0], "direct matching route {route}");
+            if route == 0 {
+                assert_eq!(copies, 0, "the direct slot payload is not copied");
+            }
+        }
+    }
+
+    // Stage 2f sweep: the layout input copy detaches only the slots its
+    // section and projection preparation actually changes.
+    #[test]
+    fn fx298_layout_input_shares_unchanged_slots() {
+        let opened = fx298_open_body(FX298_SLOTS_BODY);
+        let input = opened.build_layout_input().unwrap();
+        let (before, after) = (&opened.document.body.content, &input.document.body.content);
+        assert_eq!(before.len(), after.len());
+        let changed = (0..before.len())
+            .filter(|slot| format!("{:?}", before[*slot]) != format!("{:?}", after[*slot]))
+            .collect::<Vec<_>>();
+        let detached = (0..before.len())
+            .filter(|slot| !Arc::ptr_eq(&before[*slot], &after[*slot]))
+            .collect::<Vec<_>>();
+        eprintln!("FX298_LAYOUT_INPUT_SEMANTIC_READY changed={changed:?} detached={detached:?}");
+        assert_eq!(detached, changed, "only changed slots detach");
+        assert!(detached.len() < before.len());
+        // An even reference with even headers off is stripped from the copy,
+        // so exactly its section paragraph detaches there and nowhere else.
+        let mut even = fx298_open_body(FX298_SLOTS_BODY);
+        let BodyContent::Paragraph(paragraph) = Arc::make_mut(&mut even.document.body.content[2])
+        else {
+            panic!("slot 2 is the section paragraph");
+        };
+        paragraph
+            .properties
+            .as_mut()
+            .and_then(|properties| properties.sect_pr.as_mut())
+            .unwrap()
+            .header_refs
+            .push(HdrFtrRef {
+                hdr_ftr_type: HdrFtrType::Even,
+                rel_id: "rIdFx298Even".to_owned(),
+            });
+        assert!(!even.even_headers_enabled());
+        let input = even.build_layout_input().unwrap();
+        let (before, after) = (&even.document.body.content, &input.document.body.content);
+        let changed = (0..before.len())
+            .filter(|slot| format!("{:?}", before[*slot]) != format!("{:?}", after[*slot]))
+            .collect::<Vec<_>>();
+        let detached = (0..before.len())
+            .filter(|slot| !Arc::ptr_eq(&before[*slot], &after[*slot]))
+            .collect::<Vec<_>>();
+        assert_eq!((changed, detached), (vec![2], vec![2]), "even reference");
+        assert!(
+            format!("{:?}", even.document.body.content[2]).contains("rIdFx298Even"),
+            "the document itself keeps its reference"
+        );
+        // Stage 2g, review pass 4 N10: a slot the projection passes touch
+        // detaches while the plain slots beside it stay shared.
+        let tracked = fx298_open_body(
+            r#"<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:ins w:id="1" w:author="R" w:date="2024-01-01T00:00:00Z"><w:r><w:t>b</w:t></w:r></w:ins></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p><w:p><w:r><w:t>d</w:t></w:r></w:p>"#,
+        );
+        let input = tracked.build_layout_input().unwrap();
+        let (before, after) = (&tracked.document.body.content, &input.document.body.content);
+        let detached = (0..before.len())
+            .filter(|slot| !Arc::ptr_eq(&before[*slot], &after[*slot]))
+            .collect::<Vec<_>>();
+        assert_eq!(detached, vec![1], "the tracked insertion slot");
+        // Inheritance push: the second section has no header reference and
+        // inherits the first section's, so only its paragraph detaches.
+        let mut seed = Document::new();
+        for text in ["one", "two", "three"] {
+            seed.add_paragraph(text);
+        }
+        seed.set_header("inherited header");
+        let mut sections = Document::from_bytes(&seed.to_bytes().unwrap()).unwrap();
+        let referenced = sections.document.body.sect_pr.clone().unwrap();
+        assert!(!referenced.header_refs.is_empty());
+        let mut bare = referenced.clone();
+        bare.header_refs.clear();
+        bare.footer_refs.clear();
+        for (slot, section) in [(0, referenced), (1, bare)] {
+            let BodyContent::Paragraph(paragraph) =
+                Arc::make_mut(&mut sections.document.body.content[slot])
+            else {
+                panic!("slot {slot} is a paragraph");
+            };
+            paragraph
+                .properties
+                .get_or_insert_with(Default::default)
+                .sect_pr = Some(section);
+        }
+        let input = sections.build_layout_input().unwrap();
+        let (before, after) = (
+            &sections.document.body.content,
+            &input.document.body.content,
+        );
+        let changed = (0..before.len())
+            .filter(|slot| format!("{:?}", before[*slot]) != format!("{:?}", after[*slot]))
+            .collect::<Vec<_>>();
+        let detached = (0..before.len())
+            .filter(|slot| !Arc::ptr_eq(&before[*slot], &after[*slot]))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            (changed, detached),
+            (vec![1], vec![1]),
+            "inherited reference"
+        );
+    }
+
+    // Stage 2g, review pass 4 N10: the drawing visitor detaches only a slot
+    // that holds a drawing.
+    #[test]
+    fn fx298_drawing_visitor_skips_slots_without_drawings() {
+        let opened = fx298_open_body(&format!(
+            "<w:p><w:r><w:t>a</w:t></w:r></w:p>{}<w:p><w:r><w:t>c</w:t></w:r></w:p>",
+            fx298_text_box_form("box", 1)
+        ));
+        let mut copy = opened.document.body.content.clone();
+        let mut visited = 0;
+        visit_all_drawings_mut(&mut copy, &mut |_| visited += 1);
+        let detached = (0..copy.len())
+            .filter(|slot| !Arc::ptr_eq(&copy[*slot], &opened.document.body.content[*slot]))
+            .collect::<Vec<_>>();
+        assert_eq!(visited, 1);
+        assert_eq!(detached, vec![1], "only the drawing slot detaches");
+    }
+
+    // Stage 2g, review pass 4 N10: the masking passes over a call-local
+    // story copy detach only a slot that holds a drawing or a paragraph that
+    // carries a masked id.
+    #[test]
+    fn fx298_masked_copy_detaches_only_masked_slots() {
+        let mut seed = Document::new();
+        for text in ["a", "b", "c", "d"] {
+            seed.add_paragraph(text);
+            if text == "b" {
+                seed.append_hyperlink("link", "https://example.com/fx298");
+            }
+        }
+        let document = Document::from_bytes(&seed.to_bytes().unwrap()).unwrap();
+        let mut ids = Vec::new();
+        visit_body_paragraphs(&document.document.body.content, false, &mut |paragraph| {
+            ids.extend(
+                paragraph
+                    .hyperlinks
+                    .iter()
+                    .filter_map(|link| link.rel_id.clone()),
+            );
+        });
+        assert_eq!(ids.len(), 1);
+        let mut outcomes = Vec::new();
+        for modeled in [ids[0].clone(), "rIdFx298None".to_owned()] {
+            let remap = HashMap::from([(modeled, "rdocx-modeled-relationship-0".to_owned())]);
+            let mut masked = document.document.body.clone();
+            mask_body_relationships(&mut masked, &remap);
+            let detached = (0..masked.content.len())
+                .filter(|slot| {
+                    !Arc::ptr_eq(
+                        &masked.content[*slot],
+                        &document.document.body.content[*slot],
+                    )
+                })
+                .collect::<Vec<_>>();
+            outcomes.push(detached);
+        }
+        eprintln!("FX298_MASKED_COPY_SEMANTIC_READY {outcomes:?}");
+        assert_eq!(outcomes, [vec![1], vec![]], "only the masked slot detaches");
+    }
+
+    // Stage 2f, review pass 3 N2: a raw bookmark record the paragraph writer
+    // never emits is remapped exactly as the eager walk remaps it.
+    #[test]
+    fn fx298_bookmark_gate_reaches_unwritten_raw_records() {
+        let mut moved = fx298_open_body(
+            r#"<w:p><w:r><w:t>zero</w:t></w:r></w:p><w:p><w:r><w:t>one</w:t></w:r><w:r><w:t>more</w:t></w:r></w:p><w:p><w:r><w:t>raw</w:t></w:r></w:p>"#,
+        );
+        let late = moved.add_bookmark("fx298_late", fx298_range(1)).unwrap();
+        let early = moved.add_bookmark("fx298_early", fx298_range(0)).unwrap();
+        let BodyContent::Paragraph(paragraph) = Arc::make_mut(&mut moved.document.body.content[2])
+        else {
+            panic!("slot 2 is a paragraph");
+        };
+        assert!(paragraph.bookmark_markers.is_empty());
+        // Past the last run boundary, so the paragraph writer never emits it.
+        let position = paragraph.runs.len() + 3;
+        paragraph.extra_xml.push((
+            position,
+            format!(r#"<w:bookmarkStart w:id="{late}" w:name="fx298_late"/>"#).into_bytes(),
+        ));
+        let mut xml = Vec::new();
+        paragraph
+            .to_xml(&mut quick_xml::Writer::new(&mut xml))
+            .unwrap();
+        assert!(!xml.windows(8).any(|window| window == b"bookmark"));
+        // The eager walk remaps every paragraph with the canonical swap.
+        let remap = HashMap::from([(early, late), (late, early)]);
+        let mut eager = moved.document.body.content.clone();
+        visit_body_paragraphs_mut(&mut eager, &mut |paragraph| {
+            let _ = paragraph.remap_authored_bookmark_ids(&remap);
+        });
+        let mut canonical = moved.clone_for_staging();
+        canonical.canonicalize_bookmark_ids(None).unwrap();
+        let raw = |content: &[Arc<BodyContent>]| match content[2].as_ref() {
+            BodyContent::Paragraph(paragraph) => paragraph.extra_xml.last().cloned(),
+            _ => None,
+        };
+        eprintln!("FX298_BOOKMARK_GATE_SEMANTIC_READY");
+        assert_eq!(
+            raw(&canonical.document.body.content).map(|(_, raw)| String::from_utf8(raw).unwrap()),
+            Some(format!(
+                r#"<w:bookmarkStart w:id="{early}" w:name="fx298_late"/>"#
+            )),
+            "the unwritten record is remapped"
+        );
+        assert_eq!(
+            format!("{:?}", canonical.document.body.content),
+            format!("{eager:?}"),
+            "same result as the eager walk"
+        );
+    }
+
+    /// A paragraph refused by Word model admission, as the placeholder
+    /// replacers check it before matching. Its text never matches.
+    fn fx298_inadmissible_paragraph() -> CT_P {
+        let source = format!(
+            "<w:p xmlns:w=\"{WORD_NAMESPACE}\"><w:sdt><w:sdtContent><w:r><w:t>deep</w:t></w:r></w:sdtContent></w:sdt></w:p>"
+        );
+        let mut paragraph = CT_P::from_xml_fragment(source.as_bytes()).unwrap();
+        let (_, _, _, template) = paragraph.content_controls.pop().unwrap();
+        let mut nested = template.clone();
+        for _ in 1..257 {
+            let mut outer = template.clone();
+            outer.content = vec![SdtContent::ContentControl(nested)];
+            nested = outer;
+        }
+        paragraph.content_controls.push((0, 0, 0, nested));
+        paragraph
+    }
+
+    // Stage 2d error ordering: the borrowed replacement walk returns the
+    // first error of the eager walk, also when the failing paragraph holds
+    // no match and a matching paragraph precedes it.
+    #[test]
+    fn fx298_replacement_keeps_admission_error_order() {
+        let mut document = fx298_open_body(FX298_SLOTS_BODY);
+        let body = &mut document.document.body.content;
+        // Slots: zero, table, two, the inadmissible paragraph, three, t4, five.
+        body.insert(
+            3,
+            Arc::new(BodyContent::Paragraph(Box::new(
+                fx298_inadmissible_paragraph(),
+            ))),
+        );
+        let regex = regex::Regex::new("t[w]o|f[i]ve").unwrap();
+        let literal = |paragraph: &mut CT_P| {
+            rdocx_oxml::placeholder::try_replace_in_paragraph(paragraph, "zero", "0")
+        };
+        let pattern = |paragraph: &mut CT_P| {
+            rdocx_oxml::placeholder::try_replace_regex_in_paragraph(paragraph, &regex, "X")
+        };
+        // The eager reference: every paragraph in walk order, first error wins.
+        let eager = |replace: &dyn Fn(&mut CT_P) -> rdocx_oxml::Result<usize>| {
+            let mut copy = document.document.body.content.clone();
+            let mut failure = None;
+            visit_body_paragraphs_mut(&mut copy, &mut |paragraph| {
+                if failure.is_none()
+                    && let Err(error) = replace(paragraph)
+                {
+                    failure = Some(Error::from(error).to_string());
+                }
+            });
+            failure.expect("the inadmissible paragraph fails")
+        };
+        let expected = [eager(&literal), eager(&pattern)];
+        assert!(expected[0].contains("weighted limit 256"), "{expected:?}");
+        let actual = [
+            document
+                .clone_for_staging()
+                .replace_in_body("zero", "0")
+                .unwrap_err()
+                .to_string(),
+            document
+                .clone_for_staging()
+                .replace_regex_compiled(&regex, "X")
+                .unwrap_err()
+                .to_string(),
+        ];
+        eprintln!("FX298_REPLACEMENT_ERROR_ORDER_SEMANTIC_READY");
+        assert_eq!(actual, expected);
+        let before = fx298_state(&document);
+        let error = document.try_replace_text("ABSENT", "X").unwrap_err();
+        assert_eq!(error.to_string(), expected[0]);
+        assert_eq!(fx298_state(&document), before, "refusal keeps the document");
+    }
+
+    // F-X298 stage 2 occurrence controls. The public append now installs the
+    // other document's slot Arcs, so appending one part twice reaches one
+    // payload allocation from two body slots. The reference appends two
+    // independently opened equal parts, the predecessor unique-allocation
+    // case where the old pointer readers were correct.
+    const FX298_ALIAS_PART: &str = r#"<w:p><w:r><w:t>shared direct</w:t></w:r></w:p><w:sdt><w:sdtPr><w:tag w:val="fx298"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>control first</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>control cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>control second</w:t></w:r></w:p></w:sdtContent></w:sdt><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell a</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>cell b</w:t></w:r></w:p><w:p><w:r><w:t>cell b2</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+
+    fn fx298_open_body(body: &str) -> Document {
+        let source = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>"#
+        );
+        let mut document = Document::new();
+        document.document = crate::document::DocumentModel::unproved(
+            CT_Document::from_xml(source.as_bytes()).unwrap(),
+        );
+        let bytes = document.to_bytes().unwrap();
+        Document::from_bytes(&bytes).unwrap()
+    }
+
+    /// The aliased document, its independently allocated reference and the
+    /// number of slots one appended part contributes.
+    fn fx298_alias_fixture(part: &str) -> (Document, Document, usize) {
+        let lead = r#"<w:p><w:r><w:t>lead</w:t></w:r></w:p>"#;
+        let shared = fx298_open_body(part);
+        let mut aliased = fx298_open_body(lead);
+        aliased.append(&shared);
+        aliased.append(&shared);
+        let mut reference = fx298_open_body(lead);
+        reference.append(&fx298_open_body(part));
+        reference.append(&fx298_open_body(part));
+        let width = shared.document.body.content.len();
+        let slots = fx298_slots(&aliased);
+        assert_eq!(slots.len(), 1 + 2 * width);
+        assert_eq!(
+            slots[1..=width],
+            slots[1 + width..],
+            "one payload allocation is reachable from two body slots"
+        );
+        let independent = fx298_slots(&reference);
+        assert!(
+            (1..=width).all(|slot| independent[slot] != independent[slot + width]),
+            "the reference holds independent equal payloads"
+        );
+        assert_eq!(*aliased.document, *reference.document);
+        (aliased, reference, width)
+    }
+
+    fn fx298_published_main(document: &mut Document) -> Vec<u8> {
+        let bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        reopened
+            .package
+            .get_part(&reopened.doc_part_name)
+            .unwrap()
+            .to_vec()
+    }
+
+    fn fx298_texts(document: &Document) -> Vec<String> {
+        document
+            .document
+            .body
+            .paragraphs()
+            .map(CT_P::text)
+            .collect()
+    }
+
+    fn fx298_cell_texts(document: &Document, table: usize) -> Vec<String> {
+        document.table(table).unwrap().inner.rows[0]
+            .cells
+            .iter()
+            .flat_map(|cell| cell.paragraphs())
+            .map(CT_P::text)
+            .collect()
+    }
+
+    fn fx298_text_form_runs(name: &str) -> String {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="{name}"/><w:textInput><w:default w:val="{name}"/></w:textInput></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMTEXT </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>{name}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+        )
+    }
+
+    /// A paragraph whose only legacy form is inside a text box.
+    fn fx298_text_box_form(name: &str, id: usize) -> String {
+        format!(
+            r#"<w:p><w:r><w:t>holder</w:t></w:r><w:r><w:drawing xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="100" cy="100"/><wp:wrapNone/><wp:docPr id="{id}" name="{name}"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:txbx><w:txbxContent><w:p>{}</w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"#,
+            fx298_text_form_runs(name)
+        )
+    }
+
+    /// Slots: 0 form f0, 1 table form f1, 2 control form f2, 3 text-box form
+    /// box, 4 plain, 5 control c5, 6 form f5, 7 control c7. The form walk
+    /// counts f0, f1, f2 and f5, then the text-box walk counts box.
+    fn fx298_forms_body() -> String {
+        format!(
+            r#"<w:p>{}</w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p>{}</w:p></w:tc></w:tr></w:tbl><w:sdt><w:sdtPr><w:tag w:val="c2"/></w:sdtPr><w:sdtContent><w:p>{}</w:p></w:sdtContent></w:sdt>{}<w:p><w:r><w:t>plain</w:t></w:r></w:p><w:sdt><w:sdtPr><w:tag w:val="c5"/><w:text/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>c5</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p>{}</w:p><w:sdt><w:sdtPr><w:tag w:val="c7"/><w:text/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>c7</w:t></w:r></w:p></w:sdtContent></w:sdt>"#,
+            fx298_text_form_runs("f0"),
+            fx298_text_form_runs("f1"),
+            fx298_text_form_runs("f2"),
+            fx298_text_box_form("box", 1),
+            fx298_text_form_runs("f5"),
+        )
+    }
+
+    fn fx298_form_values(document: &Document) -> Vec<(Option<String>, usize, String)> {
+        document
+            .legacy_form_fields()
+            .unwrap()
+            .into_iter()
+            .map(|field| {
+                let crate::LegacyFormFieldValue::Text(text) = field.value else {
+                    panic!("text form")
+                };
+                (field.name, field.ordinal, text)
+            })
+            .collect()
+    }
+
+    // Stage 2b, review S3: two slots sharing one paragraph that holds a text
+    // box form list and set two occurrences, as two independent parts do.
+    #[test]
+    fn fx298_alias_text_box_forms_list_and_set_by_occurrence() {
+        let part = format!(
+            "<w:p>{}</w:p>{}",
+            fx298_text_form_runs("direct"),
+            fx298_text_box_form("box", 7)
+        );
+        let (mut aliased, mut reference, _) = fx298_alias_fixture(&part);
+        let expected = fx298_form_values(&reference);
+        assert_eq!(expected.len(), 4, "{expected:?}");
+        eprintln!("FX298_TEXT_BOX_ALIAS_READY");
+        assert_eq!(fx298_form_values(&aliased), expected);
+        let part_name = reference.doc_part_name.clone();
+        let value = crate::LegacyFormFieldValue::Text("second box".to_owned());
+        // Appending one part twice repeats its drawing id, which the checked
+        // setter refuses for the alias and the independent reference alike.
+        let refused = |document: &mut Document| {
+            document
+                .set_legacy_form_field_value(&part_name, 3, value.clone())
+                .unwrap_err()
+                .to_string()
+        };
+        let refusal = refused(&mut aliased);
+        assert!(
+            refusal.contains("duplicate drawing id 7"),
+            "the refusal is the repeated drawing id: {refusal}"
+        );
+        assert_eq!(refusal, refused(&mut reference));
+        // The setter's ordinal walks select the occurrence the listing names.
+        for document in [&mut aliased, &mut reference] {
+            let mut remaining = 3;
+            let body = &mut document.document.body;
+            assert!(
+                !crate::field::set_nth_legacy_form_in_body(body, &mut remaining, value.clone())
+                    .unwrap()
+            );
+            assert!(
+                crate::field::set_nth_legacy_textbox_in_body(body, &mut remaining, value.clone())
+                    .unwrap()
+            );
+        }
+        assert_eq!(fx298_form_values(&aliased), fx298_form_values(&reference));
+        assert_eq!(fx298_form_values(&aliased)[2].2, "box");
+        assert_eq!(fx298_form_values(&aliased)[3].2, "second box");
+        assert_eq!(
+            fx298_published_main(&mut aliased),
+            fx298_published_main(&mut reference)
+        );
+    }
+
+    // Review S3 text-box clone control: a cloned paragraph is a new top-level
+    // allocation whose nested text-box slots stay shared with the original.
+    #[test]
+    fn fx298_cloned_text_box_paragraph_lists_both_forms() {
+        let body = fx298_text_box_form("box", 3);
+        let mut cloned = fx298_open_body(&body);
+        let mut copy = BodyContent::clone(&cloned.document.body.content[0]);
+        // The second physical drawing takes its own id, as in the reference.
+        let BodyContent::Paragraph(paragraph) = &mut copy else {
+            panic!("paragraph")
+        };
+        let RunContent::Drawing(drawing) = &mut paragraph.runs[1].content[0] else {
+            panic!("drawing")
+        };
+        let anchor = drawing.anchor.as_mut().unwrap();
+        anchor.doc_pr_id = 4;
+        let raw = String::from_utf8(anchor.raw_xml.take().unwrap()).unwrap();
+        assert!(raw.contains(r#"<wp:docPr id="3""#));
+        anchor.raw_xml = Some(
+            raw.replace(r#"<wp:docPr id="3""#, r#"<wp:docPr id="4""#)
+                .into_bytes(),
+        );
+        cloned.document.body.content.push(Arc::new(copy));
+        let nested = |document: &Document, slot: usize| {
+            let BodyContent::Paragraph(paragraph) = document.document.body.content[slot].as_ref()
+            else {
+                panic!("paragraph")
+            };
+            let path = paragraph.accepted_run_paths().pop().unwrap();
+            let run = paragraph.accepted_run(&path).unwrap();
+            let RunContent::Drawing(drawing) = &run.content[0] else {
+                panic!("drawing")
+            };
+            let shape = drawing.anchor.as_ref().unwrap().shape.as_ref().unwrap();
+            Arc::as_ptr(&shape.text_body.as_ref().unwrap().content[0]) as usize
+        };
+        assert_ne!(fx298_slots(&cloned)[0], fx298_slots(&cloned)[1]);
+        assert_eq!(
+            nested(&cloned, 0),
+            nested(&cloned, 1),
+            "nested text-box slot is shared"
+        );
+        let mut reference = fx298_open_body(&format!("{body}{}", fx298_text_box_form("box", 4)));
+        let expected = fx298_form_values(&reference);
+        assert_eq!(expected.len(), 2);
+        eprintln!("FX298_TEXT_BOX_CLONE_READY");
+        assert_eq!(fx298_form_values(&cloned), expected);
+        let part_name = reference.doc_part_name.clone();
+        let value = crate::LegacyFormFieldValue::Text("cloned".to_owned());
+        reference
+            .set_legacy_form_field_value(&part_name, 1, value.clone())
+            .unwrap();
+        cloned
+            .set_legacy_form_field_value(&part_name, 1, value)
+            .unwrap();
+        assert_eq!(fx298_form_values(&cloned), fx298_form_values(&reference));
+        assert_eq!(
+            fx298_published_main(&mut cloned),
+            fx298_published_main(&mut reference)
+        );
+    }
+
+    #[test]
+    fn fx298_alias_paragraph_readers_select_physical_occurrence() {
+        let (aliased, reference, width) = fx298_alias_fixture(FX298_ALIAS_PART);
+        let count = reference.paragraph_count();
+        assert_eq!(aliased.paragraph_count(), count);
+        let expected = (0..count)
+            .map(|index| reference.paragraph_story_location(index).unwrap())
+            .collect::<Vec<_>>();
+        // Facade order: lead, then per part the direct paragraph and the two
+        // direct control paragraphs around the control's nested cell
+        // paragraph. Direct table cells are not on this axis.
+        assert_eq!(count, 1 + 2 * 4);
+        assert!(expected[0].is_some() && expected[1].is_some());
+        assert!(
+            expected[3].is_none(),
+            "a control-nested cell paragraph has no location"
+        );
+        assert_ne!(expected[1], expected[1 + 4], "occurrences are distinct");
+        assert_ne!(expected[4], expected[4 + 4], "occurrences are distinct");
+        assert_eq!(reference.paragraph_story_locations().unwrap(), expected);
+        eprintln!("FX298_ALIAS_PARAGRAPH_SEMANTIC_READY");
+        for (index, want) in expected.iter().enumerate() {
+            assert_eq!(
+                &aliased.paragraph_story_location(index).unwrap(),
+                want,
+                "scalar paragraph {index}"
+            );
+            assert_eq!(
+                aliased.content_index_of_paragraph(index),
+                reference.content_index_of_paragraph(index),
+                "content index of paragraph {index}"
+            );
+        }
+        assert_eq!(aliased.paragraph_story_locations().unwrap(), expected);
+        for slot in 0..=2 * width + 1 {
+            assert_eq!(
+                aliased.paragraph_index_of_content(slot),
+                reference.paragraph_index_of_content(slot),
+                "paragraph index of slot {slot}"
+            );
+        }
+    }
+
+    #[test]
+    fn fx298_alias_table_and_cell_readers_select_physical_occurrence() {
+        let (aliased, reference, _) = fx298_alias_fixture(FX298_ALIAS_PART);
+        let tables = reference.table_count();
+        assert_eq!((aliased.table_count(), tables), (4, 4));
+        let expected = reference.cell_paragraph_story_locations().unwrap();
+        assert_eq!(expected.len(), 2 + 2 * 2);
+        eprintln!("FX298_ALIAS_CELL_SEMANTIC_READY");
+        for table in 0..tables {
+            assert_eq!(
+                aliased.content_index_of_table(table),
+                reference.content_index_of_table(table),
+                "content index of table {table}"
+            );
+            let row_cells: &[(usize, usize)] = if table % 2 == 0 {
+                &[(0, 0)]
+            } else {
+                &[(0, 0), (0, 1)]
+            };
+            for (row, cell) in row_cells {
+                for (paragraph, located) in expected[&(table, *row, *cell)].iter().enumerate() {
+                    let want = reference
+                        .cell_paragraph_story_location(table, *row, *cell, paragraph)
+                        .unwrap();
+                    assert_eq!(&want, located);
+                    assert_eq!(
+                        aliased
+                            .cell_paragraph_story_location(table, *row, *cell, paragraph)
+                            .unwrap(),
+                        want,
+                        "cell {table}:{row}:{cell} paragraph {paragraph}"
+                    );
+                }
+            }
+        }
+        assert_eq!(aliased.cell_paragraph_story_locations().unwrap(), expected);
+    }
+
+    #[test]
+    fn fx298_alias_occurrence_edits_stay_isolated() {
+        let (mut aliased, mut reference, width) = fx298_alias_fixture(FX298_ALIAS_PART);
+        let held = aliased.clone_for_staging();
+        let held_slots = fx298_slots(&held);
+        let original_texts = fx298_texts(&aliased);
+        // The second occurrence's direct paragraph, then its second direct
+        // control paragraph, each through its own checked location.
+        for (index, from, to) in [
+            (5, "shared direct", "second direct"),
+            (8, "control second", "second control"),
+        ] {
+            let location = reference.paragraph_story_location(index).unwrap().unwrap();
+            assert_eq!(
+                reference
+                    .try_replace_text_at(&location, from, to, Some(1))
+                    .unwrap(),
+                Ok(1)
+            );
+            let location = aliased.paragraph_story_location(index).unwrap().unwrap();
+            assert_eq!(
+                aliased
+                    .try_replace_text_at(&location, from, to, Some(1))
+                    .unwrap(),
+                Ok(1),
+                "aliased paragraph {index}"
+            );
+        }
+        // The second occurrence's direct table cell and its controlled table cell.
+        for (table, row, cell, from, to) in [
+            (3, 0, 1, "cell b2", "second b2"),
+            (2, 0, 0, "control cell", "second control cell"),
+        ] {
+            assert_eq!(
+                reference
+                    .try_replace_text_in_cell((table, row, cell), None, from, to, Some(1))
+                    .unwrap(),
+                Ok(1)
+            );
+            assert_eq!(
+                aliased
+                    .try_replace_text_in_cell((table, row, cell), None, from, to, Some(1))
+                    .unwrap(),
+                Ok(1),
+                "aliased cell {table}:{row}:{cell}"
+            );
+        }
+        reference
+            .edit_cell_paragraph(3, 0, 0, 0, |paragraph| paragraph.set_text("second a"))
+            .unwrap();
+        aliased
+            .edit_cell_paragraph(3, 0, 0, 0, |paragraph| paragraph.set_text("second a"))
+            .unwrap();
+        eprintln!("FX298_ALIAS_EDIT_SEMANTIC_READY");
+        let texts = fx298_texts(&aliased);
+        assert_eq!(texts, fx298_texts(&reference));
+        assert_eq!(
+            texts[..5],
+            original_texts[..5],
+            "the first occurrence is unchanged"
+        );
+        assert_eq!(
+            texts[5..],
+            [
+                "second direct",
+                "control first",
+                "second control cell",
+                "second control",
+            ]
+        );
+        assert_eq!(
+            fx298_cell_texts(&aliased, 1),
+            ["cell a", "cell b", "cell b2"]
+        );
+        assert_eq!(
+            fx298_cell_texts(&aliased, 3),
+            ["second a", "cell b", "second b2"]
+        );
+        assert_eq!(*aliased.document, *reference.document);
+        assert_eq!(
+            fx298_published_main(&mut aliased),
+            fx298_published_main(&mut reference)
+        );
+        assert_eq!(fx298_texts(&held), original_texts);
+        assert_eq!(fx298_cell_texts(&held, 3), ["cell a", "cell b", "cell b2"]);
+        assert_eq!(
+            fx298_slots(&held),
+            held_slots,
+            "the held owner keeps its slots"
+        );
+        assert_eq!(held_slots[1..=width], held_slots[1 + width..]);
+    }
+
+    #[test]
+    fn fx298_alias_template_render_matches_independent_occurrences() {
+        let part = r#"<w:p><w:r><w:t>Hello {{name}}</w:t></w:r></w:p><w:p><w:r><w:t>static</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>Cell {{name}}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+        let (mut aliased, mut reference, _) = fx298_alias_fixture(part);
+        let data = serde_json::json!({"name": "Ada"});
+        let expected = reference.render_template(&data).unwrap();
+        assert_eq!(expected, 4);
+        let main = fx298_published_main(&mut reference);
+        eprintln!("FX298_ALIAS_TEMPLATE_SEMANTIC_READY");
+        assert_eq!(aliased.render_template(&data).unwrap(), expected);
+        assert_eq!(fx298_texts(&aliased), fx298_texts(&reference));
+        assert_eq!(fx298_published_main(&mut aliased), main);
+    }
+
+    #[test]
+    fn fx298_alias_comparison_matches_independent_occurrences() {
+        let (aliased, reference, _) = fx298_alias_fixture(FX298_ALIAS_PART);
+        let mut outputs = Vec::new();
+        for document in [aliased, reference] {
+            let original = document.clone_for_staging();
+            let mut edited = document.clone_for_staging();
+            let location = edited.paragraph_story_location(5).unwrap().unwrap();
+            assert_eq!(
+                edited
+                    .try_replace_text_at(&location, "shared", "changed", Some(1))
+                    .unwrap(),
+                Ok(1)
+            );
+            outputs.push((original, edited));
+        }
+        // Setup: both inputs carry the same edit in the second occurrence.
+        assert_eq!(*outputs[0].1.document, *outputs[1].1.document);
+        assert_eq!(fx298_texts(&outputs[0].1)[5], "changed direct");
+        eprintln!("FX298_ALIAS_COMPARISON_SEMANTIC_READY");
+        let mut published = Vec::new();
+        for (mut original, edited) in outputs {
+            original
+                .compare(&edited, "FX298", "2026-11-12T00:00:00Z")
+                .unwrap();
+            published.push(fx298_published_main(&mut original));
+        }
+        assert_eq!(published[0], published[1]);
     }
 
     #[test]
@@ -82928,7 +85732,9 @@ mod tests {
         doc.document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         let count = doc
             .render_template(&serde_json::json!({"profile": {"name": "Ada"}}))
@@ -83251,7 +86057,7 @@ mod tests {
             .content
             .iter()
             .find_map(|item| {
-                if let BodyContent::Table(table) = item {
+                if let BodyContent::Table(table) = item.as_ref() {
                     Some(table)
                 } else {
                     None
@@ -83276,7 +86082,9 @@ mod tests {
         table.cell(0, 0).unwrap().set_text("{% if include %}");
         table.cell(1, 0).unwrap().set_text("Kept");
         table.cell(2, 0).unwrap().set_text("{% endif %}");
-        if let BodyContent::Table(table) = &mut rejected.document.body.content[0] {
+        if let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut rejected.document.body.content[0])
+        {
             table.rows[0].extra_xml.push((0, b"<w:opaque/>".to_vec()));
         }
         let before = rejected.to_bytes().unwrap();
@@ -83303,7 +86111,9 @@ mod tests {
         document.add_paragraph("{% endfor %}");
         document.add_paragraph("AFTER");
         for index in [0, 2, 4] {
-            if let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[index] {
+            if let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut document.document.body.content[index])
+            {
                 paragraph.properties = Some(CT_PPr {
                     num_id: Some(selected),
                     num_ilvl: Some(0),
@@ -83313,20 +86123,22 @@ mod tests {
         }
         let bytes = document.to_bytes().unwrap();
         let mut document = Document::from_bytes(&bytes).unwrap();
-        let first = document.numbering.as_ref().unwrap().nums[0].num_id;
-        let selected = document.numbering.as_ref().unwrap().nums[1].num_id;
+        let first = document.numbering.as_deref().unwrap().nums[0].num_id;
+        let selected = document.numbering.as_deref().unwrap().nums[1].num_id;
         assert_ne!(first, selected);
         for index in [0, 2, 4] {
-            if let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[index] {
+            if let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut document.document.body.content[index])
+            {
                 paragraph.properties.as_mut().unwrap().num_id = Some(selected);
             }
         }
         let source = document.to_bytes().unwrap();
         let mut document = Document::from_bytes(&source).unwrap();
-        let before_numbering = document.numbering.as_ref().unwrap().to_xml().unwrap();
+        let before_numbering = document.numbering.as_deref().unwrap().to_xml().unwrap();
         let mut ordinary = document.clone_for_staging();
         let part = document.doc_part_name.clone();
-        let selected_xml = match &document.document.body.content[2] {
+        let selected_xml = match document.document.body.content[2].as_ref() {
             BodyContent::Paragraph(paragraph) => {
                 let mut writer = Writer::new(Vec::new());
                 paragraph.to_xml(&mut writer).unwrap();
@@ -83368,7 +86180,7 @@ mod tests {
             "repeated items continue the exact selected counter domain, not the first equivalent instance"
         );
         assert_eq!(
-            document.numbering.as_ref().unwrap().to_xml().unwrap(),
+            document.numbering.as_deref().unwrap().to_xml().unwrap(),
             before_numbering
         );
     }
@@ -83377,7 +86189,7 @@ mod tests {
     fn versioned_template_raw_opaque_scalars_are_original_only_and_preflighted() {
         let mut document = Document::new();
         document.add_paragraph("{{name}}");
-        document.document.body.content.push(BodyContent::RawXml(Box::new(br#"<w:custom><w:txbxContent><w:p><w:r><w:t>{{{{name}}}} / {{name}} / {{other}}</w:t></w:r></w:p></w:txbxContent></w:custom>"#.to_vec())));
+        document.document.body.content.push(std::sync::Arc::new(BodyContent::RawXml(Box::new(br#"<w:custom><w:txbxContent><w:p><w:r><w:t>{{{{name}}}} / {{name}} / {{other}}</w:t></w:r></w:p></w:txbxContent></w:custom>"#.to_vec()))));
         let data =
             serde_json::json!({"name":"{{other}}\u{e000}rdocx-template-0\u{e001}","other":"DATA"});
         let before = document.to_bytes().unwrap();
@@ -83492,7 +86304,9 @@ mod tests {
         document.add_numbering_instance(definition, &[]).unwrap();
         let selected = document.add_numbering_instance(definition, &[]).unwrap();
         document.add_paragraph("{{name}}");
-        if let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] {
+        if let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        {
             paragraph.properties = Some(CT_PPr {
                 num_id: Some(selected),
                 num_ilvl: Some(0),
@@ -83766,7 +86580,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(boundary)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                boundary,
+            ))));
         f284_export_native_input(&mut document, "mixed-seven-owner-version1-baseline");
         assert_eq!(document.render_template_versioned(&serde_json::json!({"items":[
             {"name":"One","show":true}, {"name":"Hidden","show":false}, {"name":"Three","show":true}
@@ -83928,7 +86744,7 @@ mod tests {
         document
             .add_text_box_to_story(&body, "KNOWN {{name}}", f284_text_box_options())
             .unwrap();
-        document.document.body.content.push(BodyContent::RawXml(Box::new(br#"<w:custom><w:txbxContent><w:p><w:r><w:t>OPAQUE {{name}}</w:t></w:r></w:p></w:txbxContent></w:custom>"#.to_vec())));
+        document.document.body.content.push(std::sync::Arc::new(BodyContent::RawXml(Box::new(br#"<w:custom><w:txbxContent><w:p><w:r><w:t>OPAQUE {{name}}</w:t></w:r></w:p></w:txbxContent></w:custom>"#.to_vec()))));
         assert_eq!(
             document
                 .render_template_versioned(&serde_json::json!({"name":"{{literal}}"}), 1)
@@ -83966,7 +86782,9 @@ mod tests {
             .cell(0, 0)
             .unwrap()
             .set_text("unchanged");
-        if let BodyContent::Table(table) = &mut document.document.body.content[0] {
+        if let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        {
             table
                 .extra_xml
                 .push((0, b"<w:producerPayload token=\"kept\"/>".to_vec()));
@@ -84335,10 +87153,21 @@ mod tests {
             }
         });
         assert_eq!(found, 2);
-        assert!(document.identifiers.drawing_ids.remove(&1));
-        document.identifiers.drawing_ids.insert(5);
-        if document.identifiers.preserved_drawing_ids.remove(&1) {
-            document.identifiers.preserved_drawing_ids.insert(5);
+        assert!(
+            Arc::make_mut(&mut document.identifiers)
+                .drawing_ids
+                .remove(&1)
+        );
+        Arc::make_mut(&mut document.identifiers)
+            .drawing_ids
+            .insert(5);
+        if Arc::make_mut(&mut document.identifiers)
+            .preserved_drawing_ids
+            .remove(&1)
+        {
+            Arc::make_mut(&mut document.identifiers)
+                .preserved_drawing_ids
+                .insert(5);
         }
         document
             .render_template_versioned(&serde_json::json!({"items": ["A", "B"]}), 1)
@@ -84482,9 +87311,9 @@ mod tests {
             .cell(0, 0)
             .expect("template table cell")
             .set_text("Table {{table}}");
-        doc.document.body.content.push(BodyContent::RawXml(Box::new(
+        doc.document.body.content.push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
             br#"<w:custom><w:txbxContent><w:p><w:r><w:t>Box {{box}}</w:t></w:r></w:p></w:txbxContent></w:custom>"#.to_vec(),
-        )));
+        ))));
 
         let chart_part = "/word/charts/chart99.xml";
         doc.package.set_part(
@@ -84567,7 +87396,9 @@ mod tests {
         doc.document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         assert_eq!(
             doc.render_template(&serde_json::json!({"value": "kept"}))
@@ -84576,7 +87407,7 @@ mod tests {
         );
         let reopened = Document::from_bytes(&doc.to_bytes().expect("save rendered document"))
             .expect("reopen rendered document");
-        let BodyContent::Paragraph(paragraph) = &reopened.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = reopened.document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         assert_eq!(paragraph.text(), "Value: kept");
@@ -84710,7 +87541,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(generated)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                generated,
+            ))));
         document.add_paragraph("{% endfor %}");
 
         let row = |text: &str, raw: Option<Vec<u8>>| {
@@ -84736,7 +87569,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
 
         document
             .render_template(&serde_json::json!({"items": ["one", "two"]}))
@@ -84745,7 +87578,7 @@ mod tests {
         let reopened = Document::from_bytes(&bytes).unwrap();
         assert_eq!(reopened.document.body.content.len(), 3);
         for content in &reopened.document.body.content[..2] {
-            let BodyContent::Paragraph(paragraph) = content else {
+            let BodyContent::Paragraph(paragraph) = content.as_ref() else {
                 panic!("expected generated section-ending paragraph");
             };
             assert_eq!(
@@ -84760,7 +87593,7 @@ mod tests {
                     .is_some()
             );
         }
-        let BodyContent::Table(table) = &reopened.document.body.content[2] else {
+        let BodyContent::Table(table) = reopened.document.body.content[2].as_ref() else {
             panic!("expected generated table");
         };
         assert_eq!(table.rows.len(), 2);
@@ -84808,7 +87641,9 @@ mod tests {
         let table_raw = br#"<q:tableData xmlns:q="urn:rdocx:f165" q:value="kept"/>"#.to_vec();
         let control_xml = br#"<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:sdt><w:sdtPr><w:tag w:val="row-control"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>controlled</w:t></w:r></w:p></w:sdtContent></w:sdt><w:sectPr/></w:body></w:document>"#;
         let mut control_document = CT_Document::from_xml(control_xml).unwrap();
-        let BodyContent::ContentControl(control) = control_document.body.content.remove(0) else {
+        let BodyContent::ContentControl(control) =
+            std::sync::Arc::unwrap_or_clone(control_document.body.content.remove(0))
+        else {
             panic!("expected parsed content control");
         };
 
@@ -84881,7 +87716,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
 
         assert_eq!(
             document
@@ -85020,7 +87855,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
 
         assert_eq!(
             document
@@ -85028,7 +87863,7 @@ mod tests {
                 .unwrap(),
             0
         );
-        let BodyContent::Table(table) = &document.document.body.content[0] else {
+        let BodyContent::Table(table) = document.document.body.content[0].as_ref() else {
             panic!("expected table");
         };
         assert!(table.rows.is_empty());
@@ -85065,12 +87900,12 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(outer)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(outer))));
 
         document
             .render_template(&serde_json::json!({"show": true}))
             .unwrap();
-        let BodyContent::Table(outer) = &document.document.body.content[0] else {
+        let BodyContent::Table(outer) = document.document.body.content[0].as_ref() else {
             panic!("expected outer table");
         };
         let nested = outer.rows[0].cells[0]
@@ -85121,7 +87956,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         let before = document.document.to_xml().unwrap();
 
         assert!(
@@ -85232,7 +88067,7 @@ mod tests {
             4
         );
         let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
-        let BodyContent::Table(table) = &reopened.document.body.content[0] else {
+        let BodyContent::Table(table) = reopened.document.body.content[0].as_ref() else {
             panic!("expected table");
         };
         assert_eq!(
@@ -85276,7 +88111,9 @@ mod tests {
     fn template_test_row_control(row: CT_Row) -> CT_Sdt {
         let xml = br#"<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:sdt><w:sdtContent><w:p><w:r><w:t>placeholder</w:t></w:r></w:p></w:sdtContent></w:sdt><w:sectPr/></w:body></w:document>"#;
         let mut parsed = CT_Document::from_xml(xml).unwrap();
-        let BodyContent::ContentControl(mut control) = parsed.body.content.remove(0) else {
+        let BodyContent::ContentControl(mut control) =
+            std::sync::Arc::unwrap_or_clone(parsed.body.content.remove(0))
+        else {
             panic!("expected parsed content control");
         };
         control.content = vec![SdtContent::Row(row)];
@@ -85294,7 +88131,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         document
     }
 
@@ -85563,13 +88400,13 @@ mod tests {
             .header_refs
             .pop()
             .expect("header reference");
-        let BodyContent::Paragraph(paragraph) = doc
-            .document
-            .body
-            .content
-            .last_mut()
-            .expect("first section paragraph")
-        else {
+        let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(
+            doc.document
+                .body
+                .content
+                .last_mut()
+                .expect("first section paragraph"),
+        ) else {
             panic!("expected paragraph");
         };
         paragraph.properties = Some(CT_PPr {
@@ -85963,7 +88800,9 @@ mod tests {
     fn insert_toc_avoids_an_existing_bookmark_id() {
         let mut doc = Document::new();
         doc.add_paragraph("Chapter").style("Heading1");
-        let BodyContent::Paragraph(paragraph) = &mut doc.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut doc.document.body.content[0])
+        else {
             panic!("heading paragraph");
         };
         assert!(paragraph.insert_bookmark_start(0, 100, "existing"));
@@ -85989,7 +88828,9 @@ mod tests {
     fn insert_toc_handles_a_maximum_numeric_suffix_without_panicking() {
         let mut doc = Document::new();
         doc.add_paragraph("Chapter").style("Heading1");
-        let BodyContent::Paragraph(paragraph) = &mut doc.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut doc.document.body.content[0])
+        else {
             panic!("heading paragraph");
         };
         assert!(paragraph.insert_bookmark_start(0, 9, "_Toc18446744073709551615"));
@@ -86907,11 +89748,9 @@ mod tests {
                         }
                     }
                     assert_eq!(fields, 1, "actual accepted complex-field projection");
-                    document
-                        .document
-                        .body
-                        .content
-                        .push(BodyContent::Paragraph(Box::new(paragraph)));
+                    document.document.body.content.push(std::sync::Arc::new(
+                        BodyContent::Paragraph(Box::new(paragraph)),
+                    ));
                 }
                 let before_model = document.document.to_xml().unwrap();
                 let serialized = String::from_utf8(before_model.clone()).unwrap();
@@ -87053,7 +89892,9 @@ mod tests {
         doc.document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
 
         assert_eq!(
             doc.links(),
@@ -87725,7 +90566,7 @@ mod tests {
         let bytes = doc.to_bytes().expect("document writes");
         let reopened = Document::from_bytes(&bytes).expect("document reopens");
 
-        let BodyContent::Paragraph(paragraph) = &reopened.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = reopened.document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         assert_eq!(
@@ -87733,7 +90574,7 @@ mod tests {
             Some("Example site")
         );
         assert!(paragraph.hyperlinks[0].extra_attributes.is_empty());
-        let BodyContent::Table(table) = &reopened.document.body.content[1] else {
+        let BodyContent::Table(table) = reopened.document.body.content[1].as_ref() else {
             panic!("expected table");
         };
         assert_eq!(
@@ -87815,8 +90656,7 @@ mod tests {
         document.set_auto_hyphenation(true).unwrap();
         let settings_part = document.settings_part_name.clone().unwrap();
 
-        let imported = document
-            .identifiers
+        let imported = Arc::make_mut(&mut document.identifiers)
             .reserve_fragment_part_name(&settings_part)
             .unwrap();
 
@@ -87937,7 +90777,7 @@ mod tests {
         let mut bytes = Cursor::new(Vec::new());
         comments_package.write_to(&mut bytes).unwrap();
         let mut comments = Document::from_bytes(bytes.get_ref()).unwrap();
-        comments.comments = Some(rdocx_oxml::comments::CT_Comments::new());
+        comments.comments = Some(std::sync::Arc::new(rdocx_oxml::comments::CT_Comments::new()));
         comments.comments_part_name = Some("/word/comments.xml".to_owned());
         let error = comments.to_bytes().unwrap_err();
         assert!(
@@ -88626,8 +91466,14 @@ mod tests {
             .add_numbering_definition(&[ListLevel::decimal()])
             .unwrap();
         let instance = document.add_numbering_instance(definition, &[]).unwrap();
-        document.numbering.as_mut().unwrap().abstract_nums[0].levels[0].p_style =
-            Some("Normal".to_owned());
+        document
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0]
+            .p_style = Some("Normal".to_owned());
         assert!(document.validate_numbering_graph().is_err());
         let baseline = document.to_bytes().unwrap();
         assert!(
@@ -88746,7 +91592,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(reference)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                reference,
+            ))));
         let mut package =
             OpcPackage::from_reader(Cursor::new(document.to_bytes().unwrap())).unwrap();
         let document_part = document.doc_part_name.clone();
@@ -88985,8 +91833,14 @@ mod tests {
         assert!(document.remove_numbering_definition(definition_id).is_err());
         assert_eq!(document.to_bytes().unwrap(), baseline);
 
-        document.numbering.as_mut().unwrap().abstract_nums[0].levels[0].p_style =
-            Some("MissingStyle".to_owned());
+        document
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0]
+            .p_style = Some("MissingStyle".to_owned());
         let invalid_graph = document.to_bytes().unwrap();
         assert!(
             document
@@ -88994,7 +91848,14 @@ mod tests {
                 .is_err()
         );
         assert_eq!(document.to_bytes().unwrap(), invalid_graph);
-        document.numbering.as_mut().unwrap().abstract_nums[0].levels[0].p_style = None;
+        document
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0]
+            .p_style = None;
 
         let next_definition = document
             .add_numbering_definition(&[ListLevel::decimal()])
@@ -89025,7 +91886,7 @@ mod tests {
             num_ilvl: Some(0),
             ..CT_PPr::default()
         });
-        let numbering = document.numbering.as_mut().unwrap();
+        let numbering = document.numbering.as_mut().map(Arc::make_mut).unwrap();
         numbering
             .root_attributes
             .push(("xmlns:ext".to_owned(), "urn:producer".to_owned()));
@@ -89066,7 +91927,7 @@ mod tests {
                 &instance.level_overrides,
             )
             .unwrap();
-        let after = document.numbering.as_ref().unwrap().to_xml().unwrap();
+        let after = document.numbering.as_deref().unwrap().to_xml().unwrap();
         assert_eq!(after, before);
         assert_eq!(
             document
@@ -89171,7 +92032,7 @@ mod tests {
         let levels = vec![ListLevel::decimal(); 10];
         let num_id = doc.add_list_definition(&levels);
         assert_eq!(
-            doc.numbering.as_ref().unwrap().abstract_nums[0]
+            doc.numbering.as_deref().unwrap().abstract_nums[0]
                 .levels
                 .len(),
             9
@@ -89195,7 +92056,13 @@ mod tests {
         let mut doc = Document::new();
         let num_id = doc.add_list_definition(&[ListLevel::decimal()]);
         let none_id = doc.add_list_definition(&[ListLevel::decimal()]);
-        let level = &mut doc.numbering.as_mut().unwrap().abstract_nums[0].levels[0];
+        let level = &mut doc
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0];
         level.num_fmt = Some(ST_NumberFormat::Other("producerFormat".to_owned()));
         level.start = Some(4);
         level.suffix = Some(ST_LvlSuffix::Space);
@@ -89213,7 +92080,13 @@ mod tests {
         assert!(!level.has_paragraph_presentation);
         assert!(!level.has_marker_presentation);
 
-        let level = &mut doc.numbering.as_mut().unwrap().abstract_nums[0].levels[0];
+        let level = &mut doc
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0];
         level.ppr = Some(CT_PPr {
             ind_left: Some(Twips(360)),
             ..Default::default()
@@ -89229,8 +92102,13 @@ mod tests {
         assert!(level.has_paragraph_presentation);
         assert!(level.has_marker_presentation);
 
-        doc.numbering.as_mut().unwrap().abstract_nums[1].levels[0].num_fmt =
-            Some(ST_NumberFormat::None);
+        doc.numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[1]
+            .levels[0]
+            .num_fmt = Some(ST_NumberFormat::None);
         assert_eq!(
             doc.numbering_level(none_id, 0)
                 .expect("no-numbering level")
@@ -89251,7 +92129,7 @@ mod tests {
             ] {
                 let mut source = Document::new();
                 let num_id = source.add_list_definition(&[ListLevel::bullet()]);
-                let definition_id = source.numbering.as_ref().unwrap().nums[0].abstract_num_id;
+                let definition_id = source.numbering.as_deref().unwrap().nums[0].abstract_num_id;
                 let declaration = format!(r#" {name}="{value}""#);
                 let xml = format!(
                     r#"<q:numbering xmlns:q="{WORD_NAMESPACE}"><q:abstractNum q:abstractNumId="{definition_id}"{}><q:lvl q:ilvl="0"{}><q:numFmt q:val="bullet"/><q:lvlText q:val="•"/></q:lvl></q:abstractNum><q:num q:numId="{num_id}"{}><q:abstractNumId q:val="{definition_id}"/></q:num></q:numbering>"#,
@@ -89276,7 +92154,7 @@ mod tests {
                     if level.has_unmodeled_properties {
                         mismatches.push(format!("{owner}: {name}"));
                     }
-                    let numbering = document.numbering.as_ref().unwrap();
+                    let numbering = document.numbering.as_deref().unwrap();
                     let attributes = match owner {
                         "abstractNum" => &numbering.abstract_nums[0].extra_attributes,
                         "lvl" => &numbering.abstract_nums[0].levels[0].extra_attributes,
@@ -89303,7 +92181,7 @@ mod tests {
             ] {
                 let mut source = Document::new();
                 let num_id = source.add_list_definition(&[ListLevel::bullet()]);
-                let definition_id = source.numbering.as_ref().unwrap().nums[0].abstract_num_id;
+                let definition_id = source.numbering.as_deref().unwrap().nums[0].abstract_num_id;
                 let xml = format!(
                     r#"<w:numbering xmlns:w="{WORD_NAMESPACE}"><w:abstractNum w:abstractNumId="{definition_id}" xmlns:producer="urn:producer"{}><w:lvl w:ilvl="0" xmlns:producer="urn:producer"{}><w:numFmt w:val="bullet"/><producer:fact producer:flag="kept"/></w:lvl></w:abstractNum><w:num w:numId="{num_id}" xmlns:producer="urn:producer"{}><w:abstractNumId w:val="{definition_id}"/></w:num></w:numbering>"#,
                     if owner == "abstractNum" {
@@ -89318,7 +92196,14 @@ mod tests {
                 let mut imported = Document::from_bytes(&bytes).unwrap();
                 // Check the attribute independently of the retained child.
                 let raw_children = std::mem::take(
-                    &mut imported.numbering.as_mut().unwrap().abstract_nums[0].levels[0].extra_xml,
+                    &mut imported
+                        .numbering
+                        .as_mut()
+                        .map(Arc::make_mut)
+                        .unwrap()
+                        .abstract_nums[0]
+                        .levels[0]
+                        .extra_xml,
                 );
                 assert!(
                     imported
@@ -89326,8 +92211,14 @@ mod tests {
                         .unwrap()
                         .has_unmodeled_properties
                 );
-                imported.numbering.as_mut().unwrap().abstract_nums[0].levels[0].extra_xml =
-                    raw_children.clone();
+                imported
+                    .numbering
+                    .as_mut()
+                    .map(Arc::make_mut)
+                    .unwrap()
+                    .abstract_nums[0]
+                    .levels[0]
+                    .extra_xml = raw_children.clone();
                 let saved = imported.to_bytes().unwrap();
                 let reopened = Document::from_bytes(&saved).unwrap();
                 assert!(
@@ -89336,8 +92227,8 @@ mod tests {
                         .unwrap()
                         .has_unmodeled_properties
                 );
-                let before = imported.numbering.as_ref().unwrap();
-                let after = reopened.numbering.as_ref().unwrap();
+                let before = imported.numbering.as_deref().unwrap();
+                let after = reopened.numbering.as_deref().unwrap();
                 assert_eq!(
                     before.abstract_nums[0].extra_attributes,
                     after.abstract_nums[0].extra_attributes
@@ -89356,7 +92247,7 @@ mod tests {
 
         let mut source = Document::new();
         let num_id = source.add_list_definition(&[ListLevel::bullet()]);
-        let definition_id = source.numbering.as_ref().unwrap().nums[0].abstract_num_id;
+        let definition_id = source.numbering.as_deref().unwrap().nums[0].abstract_num_id;
         let xml = format!(
             r#"<w:numbering xmlns:w="{WORD_NAMESPACE}" xmlns:q="{WORD_NAMESPACE}"><w:abstractNum w:abstractNumId="{definition_id}"><w:lvl w:ilvl="0" xmlns:q="urn:foreign" q:ilvl="7"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="{num_id}"><w:abstractNumId w:val="{definition_id}"/></w:num></w:numbering>"#
         );
@@ -89377,8 +92268,8 @@ mod tests {
                 .has_unmodeled_properties
         );
         assert_eq!(
-            imported.numbering.as_ref().unwrap().abstract_nums[0].levels[0].extra_attributes,
-            reopened.numbering.as_ref().unwrap().abstract_nums[0].levels[0].extra_attributes,
+            imported.numbering.as_deref().unwrap().abstract_nums[0].levels[0].extra_attributes,
+            reopened.numbering.as_deref().unwrap().abstract_nums[0].levels[0].extra_attributes,
         );
     }
 
@@ -89387,7 +92278,7 @@ mod tests {
         for owner in ["abstractNum", "lvl", "num"] {
             let mut source = Document::new();
             let num_id = source.add_list_definition(&[ListLevel::bullet()]);
-            let definition_id = source.numbering.as_ref().unwrap().nums[0].abstract_num_id;
+            let definition_id = source.numbering.as_deref().unwrap().nums[0].abstract_num_id;
             let payload = r#"<producer:fact producer:flag="kept"><producer:inner>opaque payload</producer:inner></producer:fact>"#;
             let xml = format!(
                 r#"<w:numbering xmlns:w="{WORD_NAMESPACE}"><w:abstractNum w:abstractNumId="{definition_id}" xmlns:producer="urn:producer"><w:lvl w:ilvl="0" xmlns:producer="urn:producer"><w:numFmt w:val="bullet"/>{}</w:lvl>{}</w:abstractNum><w:num w:numId="{num_id}" xmlns:producer="urn:producer"><w:abstractNumId w:val="{definition_id}"/>{}</w:num></w:numbering>"#,
@@ -89399,8 +92290,8 @@ mod tests {
             let mut imported = Document::from_bytes(&bytes).unwrap();
             let saved = imported.to_bytes().unwrap();
             let reopened = Document::from_bytes(&saved).unwrap();
-            let before = imported.numbering.as_ref().unwrap();
-            let after = reopened.numbering.as_ref().unwrap();
+            let before = imported.numbering.as_deref().unwrap();
+            let after = reopened.numbering.as_deref().unwrap();
             let before_children = match owner {
                 "abstractNum" => &before.abstract_nums[0].extra_xml,
                 "lvl" => &before.abstract_nums[0].levels[0].extra_xml,
@@ -89431,12 +92322,23 @@ mod tests {
         let retained_extra_id = doc.add_list_definition(&[ListLevel::decimal()]);
         let raw_leaf_metadata_id = doc.add_list_definition(&[ListLevel::decimal()]);
 
-        let definition = &mut doc.numbering.as_mut().unwrap().abstract_nums[0];
+        let definition = &mut doc
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0];
         definition.nsid = Some("12345678".to_owned());
         definition.tmpl = Some("87654321".to_owned());
         definition.multi_level_type = Some("hybridMultilevel".to_owned());
 
-        let level = &mut doc.numbering.as_mut().unwrap().abstract_nums[0].levels[0];
+        let level = &mut doc
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0];
         level.ppr_raw = Some((
             CT_PPr::default(),
             b"<w:pPr><producer:property/></w:pPr>".to_vec(),
@@ -89447,11 +92349,21 @@ mod tests {
             b"<w:rPr><producer:property/></w:rPr>".to_vec(),
             vec!["producer".to_owned()],
         ));
-        doc.numbering.as_mut().unwrap().abstract_nums[1].levels[0]
+        doc.numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[1]
+            .levels[0]
             .extra_xml
             .push((0, b"<w:lvlRestart w:val=\"0\"/>".to_vec()));
 
-        let definition = &mut doc.numbering.as_mut().unwrap().abstract_nums[2];
+        let definition = &mut doc
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[2];
         definition.levels[0].start = Some(1);
         definition.levels[0].start_raw = Some((
             Some(1),
@@ -89547,7 +92459,13 @@ mod tests {
     fn extreme_numbering_level_reader_fact_does_not_overflow() {
         let mut doc = Document::new();
         let num_id = doc.add_list_definition(&[ListLevel::decimal()]);
-        let level = &mut doc.numbering.as_mut().unwrap().abstract_nums[0].levels[0];
+        let level = &mut doc
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0];
         level.ilvl = u32::MAX;
         level.ppr = Some(CT_PPr::default());
 
@@ -89561,7 +92479,13 @@ mod tests {
     fn absent_or_unstyled_paragraph_properties_use_default_style_numbering() {
         let mut doc = Document::new();
         let num_id = doc.add_list_definition(&[ListLevel::decimal()]);
-        let level = &mut doc.numbering.as_mut().unwrap().abstract_nums[0].levels[0];
+        let level = &mut doc
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0];
         level.p_style = Some("Normal".to_owned());
         level.ppr = Some(CT_PPr {
             keep_next: Some(true),
@@ -89579,7 +92503,9 @@ mod tests {
 
         doc.add_paragraph("absent properties");
         doc.add_paragraph("unstyled properties");
-        let BodyContent::Paragraph(paragraph) = &mut doc.document.body.content[1] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut doc.document.body.content[1])
+        else {
             panic!("expected paragraph");
         };
         paragraph.properties = Some(CT_PPr {
@@ -89600,7 +92526,13 @@ mod tests {
     fn reader_reports_list_paragraph_presentation_separately_from_unknown_xml() {
         let mut doc = Document::new();
         let num_id = doc.add_list_definition(&[ListLevel::decimal()]);
-        let level = &mut doc.numbering.as_mut().unwrap().abstract_nums[0].levels[0];
+        let level = &mut doc
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0];
         level.ppr = Some(CT_PPr {
             ind_left: Some(Twips(360)),
             ..CT_PPr::default()
@@ -89635,7 +92567,13 @@ mod tests {
     fn reader_resolves_concrete_paragraph_and_run_properties() {
         let mut doc = Document::new();
         let num_id = doc.add_list_definition(&[ListLevel::decimal()]);
-        let level = &mut doc.numbering.as_mut().unwrap().abstract_nums[0].levels[0];
+        let level = &mut doc
+            .numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0];
         level.ppr = Some(CT_PPr {
             keep_next: Some(true),
             ..Default::default()
@@ -89657,7 +92595,9 @@ mod tests {
             .unwrap();
         doc.add_paragraph("text").style("ListChild");
 
-        let BodyContent::Paragraph(paragraph) = &mut doc.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut doc.document.body.content[0])
+        else {
             panic!("expected paragraph");
         };
         let properties = paragraph.properties.as_mut().expect("paragraph style");
@@ -89696,11 +92636,23 @@ mod tests {
         let mut doc = Document::new();
         let inherited_num_id = doc.add_list_definition(&[ListLevel::decimal()]);
         let direct_num_id = doc.add_list_definition(&[ListLevel::decimal()]);
-        doc.numbering.as_mut().unwrap().abstract_nums[0].levels[0].ppr = Some(CT_PPr {
+        doc.numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[0]
+            .levels[0]
+            .ppr = Some(CT_PPr {
             keep_next: Some(true),
             ..Default::default()
         });
-        doc.numbering.as_mut().unwrap().abstract_nums[1].levels[0].ppr = Some(CT_PPr {
+        doc.numbering
+            .as_mut()
+            .map(Arc::make_mut)
+            .unwrap()
+            .abstract_nums[1]
+            .levels[0]
+            .ppr = Some(CT_PPr {
             keep_lines: Some(true),
             ..Default::default()
         });
@@ -89956,12 +92908,16 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(first.into_bytes())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                first.into_bytes(),
+            ))));
         document
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(second.as_bytes().to_vec())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                second.as_bytes().to_vec(),
+            ))));
         let old = document
             .document
             .to_xml()
@@ -90662,7 +93618,7 @@ mod tests {
             .body
             .content
             .iter()
-            .position(|item| matches!(item, BodyContent::Table(_)))
+            .position(|item| matches!(item.as_ref(), BodyContent::Table(_)))
             .expect("the fixture has a direct body table");
         assert!(
             document
@@ -90733,7 +93689,7 @@ mod tests {
                     Some(items),
                     "{case}"
                 );
-                match content {
+                match content.as_ref() {
                     BodyContent::Paragraph(paragraph) => {
                         let location = document
                             .paragraph_story_location(paragraphs)
@@ -90838,7 +93794,7 @@ mod tests {
                 .content
                 .iter()
                 .position(|content| {
-                    matches!(content, BodyContent::Paragraph(paragraph) if paragraph.accepted_text() == "drop")
+                    matches!(content.as_ref(), BodyContent::Paragraph(paragraph) if paragraph.accepted_text() == "drop")
                 })
                 .unwrap();
             let eligible = document.plain_removable_paragraph(slot);
@@ -90859,7 +93815,7 @@ mod tests {
                     let saved_bytes = document.to_bytes().unwrap();
                     let saved = Document::from_bytes(&saved_bytes).unwrap();
                     if saved.document.body.content.iter().any(|content| {
-                        matches!(content, BodyContent::Paragraph(paragraph) if paragraph.accepted_text() == "drop")
+                        matches!(content.as_ref(), BodyContent::Paragraph(paragraph) if paragraph.accepted_text() == "drop")
                     }) {
                         failures.push(format!("{label} reopen still holds drop"));
                     }
@@ -91002,7 +93958,7 @@ mod tests {
                 .body
                 .content
                 .iter()
-                .position(|content| matches!(content, BodyContent::Table(_)))
+                .position(|content| matches!(content.as_ref(), BodyContent::Table(_)))
                 .unwrap();
             assert_eq!(slot, 28);
             assert!(document.direct_body_table_xml(slot).unwrap().is_some());
@@ -91225,7 +94181,7 @@ mod tests {
                     .map(StoryItemSnapshot::direct_body_index)
                     .collect::<Vec<_>>();
                 assert_eq!(direct, [Some(0)], "slot={slot}");
-                if let BodyContent::Table(_) = item {
+                if let BodyContent::Table(_) = item.as_ref() {
                     let xml = owners
                         .snapshots
                         .iter()
@@ -91773,7 +94729,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
         let mut old = document.clone_for_staging();
         let mut fast = document.prepare_and_reopen_staged().unwrap();
         old.prepare_staged_package(None).unwrap();
@@ -91790,9 +94748,9 @@ mod tests {
         for name in ["a", "b"] {
             duplicated.document.body.content.insert(
                 0,
-                BodyContent::RawXml(Box::new(
+                std::sync::Arc::new(BodyContent::RawXml(Box::new(
                     format!(r#"<w:bookmarkStart w:id="1" w:name="{name}"/>"#).into_bytes(),
-                )),
+                ))),
             );
         }
         duplicated.prepare_staged_package(None).unwrap();
@@ -92309,7 +95267,7 @@ mod tests {
         document: &Document,
     ) -> std::result::Result<Option<()>, String> {
         let expected = document.fx268_legacy_opened_plain_body_paragraph_facts();
-        let actual = document.opened_plain_body_paragraph_facts();
+        let actual = document.opened_plain_body_paragraph_batch(true);
         match (expected, actual) {
             (Ok(expected), Ok(actual)) => {
                 assert_eq!(actual, expected, "complete facts and loan availability");
@@ -92373,9 +95331,9 @@ mod tests {
                 assert_eq!(fx268_assert_opened_scheduling_matches_legacy(&document), Ok(Some(())), "{body} writer={with_writer}");
                 let facts = document.opened_plain_body_paragraph_facts().unwrap().unwrap();
                 assert_eq!(facts.len(), 1, "{body}");
-                assert_eq!(facts[0].1, expected, "{body}");
-                assert_eq!(facts[0].2.len(), runs, "{body}");
-                for (index, path) in facts[0].2.iter().enumerate() {
+                assert_eq!(facts[0].0, expected, "{body}");
+                assert_eq!(facts[0].1.len(), runs, "{body}");
+                for (index, path) in facts[0].1.iter().enumerate() {
                     assert_eq!(path.segments(), &[rdocx_oxml::text::AcceptedRunPathSegment::Run(index)]);
                 }
             }
@@ -93090,7 +96048,7 @@ mod tests {
             .body
             .content
             .iter()
-            .find_map(|item| match item {
+            .find_map(|item| match item.as_ref() {
                 BodyContent::ContentControl(control) => Some(control.as_ref().clone()),
                 _ => None,
             })
@@ -93683,9 +96641,10 @@ mod tests {
                     let _: &mut CT_Document = &mut candidate.document;
                 }
                 1 => {
-                    candidate.document.body.content[1] = BodyContent::Paragraph(Box::new(
-                        Document::detached_text_paragraph("changed"),
-                    ))
+                    candidate.document.body.content[1] =
+                        std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                            Document::detached_text_paragraph("changed"),
+                        )))
                 }
                 2 => candidate.document.body.sect_pr = None,
                 3 => candidate
@@ -93769,7 +96728,7 @@ mod tests {
     fn opening_model_proof_keeps_unsupported_field_revision_equality_work() {
         let body = r#"<w:p><w:fldSimple w:instr="DATE"><w:ins w:id="1" w:author="Ada"><w:r><w:t>cached</w:t></w:r></w:ins></w:fldSimple></w:p>"#;
         let document = issue407_document(body, false);
-        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
             panic!("paragraph");
         };
         let RunContent::Field(field) = &paragraph.runs[0].content[0] else {
@@ -93857,13 +96816,9 @@ mod tests {
                     .document
                     .root_attributes
                     .push(("mc:Ignorable".into(), "new".into())),
-                _ => document
-                    .document
-                    .body
-                    .content
-                    .push(BodyContent::Paragraph(Box::new(
-                        Document::detached_text_paragraph("new"),
-                    ))),
+                _ => document.document.body.content.push(std::sync::Arc::new(
+                    BodyContent::Paragraph(Box::new(Document::detached_text_paragraph("new"))),
+                )),
             }
             assert_eq!(
                 fx268_assert_opened_scheduling_matches_legacy(&document),
@@ -93873,8 +96828,9 @@ mod tests {
         }
         for slot in [0, 1, 2] {
             let mut document = issue407_document(&issue407_runs(3), false);
-            document.document.body.content[slot] =
-                BodyContent::Paragraph(Box::new(Document::detached_text_paragraph("changed")));
+            document.document.body.content[slot] = std::sync::Arc::new(BodyContent::Paragraph(
+                Box::new(Document::detached_text_paragraph("changed")),
+            ));
             let models = document
                 .main_body_scans
                 .lock()
@@ -93962,7 +96918,7 @@ mod tests {
                 Ok(Some(()))
             );
             let facts = document
-                .opened_plain_body_paragraph_facts()
+                .opened_plain_body_paragraph_batch(true)
                 .unwrap()
                 .unwrap();
             assert_eq!(facts.len(), 3);
@@ -93979,7 +96935,7 @@ mod tests {
             "<w:document xmlns:w='{W_NS}'><w:body><w:sdt><w:sdtPr/><w:sdtContent><w:p/></w:sdtContent></w:sdt></w:body></w:document>"
         );
         let parsed = CT_Document::from_xml(xml.as_bytes()).unwrap();
-        let BodyContent::ContentControl(template) = &parsed.body.content[0] else {
+        let BodyContent::ContentControl(template) = parsed.body.content[0].as_ref() else {
             panic!("control")
         };
         let mut nested = template.as_ref().clone();
@@ -93994,7 +96950,8 @@ mod tests {
         // Internal fault control, not a valid public mutation or opening proof.
         // The first equal paragraph is finite-ineligible, but a later opening
         // mismatch must still return None before recovering any resource error.
-        document.document.body.content[2] = BodyContent::ContentControl(Box::new(nested));
+        document.document.body.content[2] =
+            std::sync::Arc::new(BodyContent::ContentControl(Box::new(nested)));
         let expected_error = document.document.validate_resource_limits().unwrap_err();
         assert_eq!(
             fx268_assert_opened_scheduling_matches_legacy(&document),
@@ -94019,7 +96976,7 @@ mod tests {
                 let document = issue407_document(&issue407_runs(count), root_w14);
                 document.document.validate_resource_limits().unwrap();
                 let batch = document
-                    .opened_plain_body_paragraph_facts()
+                    .opened_plain_body_paragraph_batch(true)
                     .unwrap()
                     .unwrap();
                 assert_eq!(batch.len(), document.body_children().len());
@@ -94030,7 +96987,7 @@ mod tests {
                     let model = model
                         .as_ref()
                         .expect("actual retained current writer model");
-                    assert_eq!(model.as_ref(), current);
+                    assert_eq!(model.as_ref(), current.as_ref());
                     let scans = document.main_body_scans.lock().unwrap();
                     assert!(Arc::ptr_eq(
                         model,
@@ -94040,7 +96997,7 @@ mod tests {
                             .unwrap()
                     ));
                     drop(scans);
-                    let BodyContent::Paragraph(paragraph) = current else {
+                    let BodyContent::Paragraph(paragraph) = current.as_ref() else {
                         panic!("plain batch")
                     };
                     assert_eq!(
@@ -94067,7 +97024,7 @@ mod tests {
         missing.main_part_blocks = None;
         missing.main_body_scans.lock().unwrap().serialized = None;
         let batch = missing
-            .opened_plain_body_paragraph_facts()
+            .opened_plain_body_paragraph_batch(true)
             .unwrap()
             .unwrap();
         assert!(batch.iter().all(|(model, _, _)| model.is_none()));
@@ -94079,7 +97036,7 @@ mod tests {
         ));
         drop(scans);
         let batch = unequal
-            .opened_plain_body_paragraph_facts()
+            .opened_plain_body_paragraph_batch(true)
             .unwrap()
             .unwrap();
         assert!(batch.iter().all(|(model, _, _)| model.is_none()));
@@ -94092,7 +97049,7 @@ mod tests {
             "<w:document xmlns:w='{W_NS}'><w:body><w:sdt><w:sdtPr/><w:sdtContent><w:p/></w:sdtContent></w:sdt></w:body></w:document>"
         );
         let parsed = CT_Document::from_xml(xml.as_bytes()).unwrap();
-        let BodyContent::ContentControl(template) = &parsed.body.content[0] else {
+        let BodyContent::ContentControl(template) = parsed.body.content[0].as_ref() else {
             panic!("control")
         };
         let mut nested = template.as_ref().clone();
@@ -94101,7 +97058,9 @@ mod tests {
             outer.content = vec![SdtContent::ContentControl(nested)];
             nested = outer;
         }
-        document.document.body.content = vec![BodyContent::ContentControl(Box::new(nested))];
+        document.document.body.content = vec![std::sync::Arc::new(BodyContent::ContentControl(
+            Box::new(nested),
+        ))];
         let expected = document.document.validate_resource_limits().unwrap_err();
         // Internal fault control only: force the post-opening eligibility miss.
         // This is not evidence of a valid public opening or Source receipt.
@@ -94159,7 +97118,9 @@ mod tests {
                 .is_none()
         );
         let mut metadata = open();
-        let BodyContent::Paragraph(paragraph) = &mut metadata.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut metadata.document.body.content[0])
+        else {
             panic!("paragraph")
         };
         paragraph.runs[0].extra_xml_positions.push(0);
@@ -94182,7 +97143,8 @@ mod tests {
             "<w:document xmlns:w=\"{W_NS}\"><w:body><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>one</w:t></w:r></w:p></w:sdtContent></w:sdt></w:body></w:document>"
         );
         let template_document = CT_Document::from_xml(template_xml.as_bytes()).unwrap();
-        let BodyContent::ContentControl(template) = &template_document.body.content[0] else {
+        let BodyContent::ContentControl(template) = template_document.body.content[0].as_ref()
+        else {
             panic!("expected one content control");
         };
         let template = template.as_ref().clone();
@@ -94192,7 +97154,9 @@ mod tests {
             outer.content = vec![SdtContent::ContentControl(inner)];
             inner = outer;
         }
-        document.document.body.content = vec![BodyContent::ContentControl(Box::new(inner))];
+        document.document.body.content = vec![std::sync::Arc::new(BodyContent::ContentControl(
+            Box::new(inner),
+        ))];
         assert!(document.document.to_xml().is_err());
         assert!(!document.opened_main_still_serializes());
         let saved = document.saves_as(&document).unwrap_err();
@@ -94374,7 +97338,7 @@ mod tests {
                     "<w:settings xmlns:w=\"{W_NS}\"><w:view w:val=\"print\"/></w:settings>"
                 )
                 .into_bytes();
-                source.settings = Some(CT_Settings::from_xml(&xml).unwrap());
+                source.settings = Some(std::sync::Arc::new(CT_Settings::from_xml(&xml).unwrap()));
                 source.settings_part_name = Some("/word/settings.xml".into());
                 source.package.set_part("/word/settings.xml", xml);
                 source
@@ -94387,7 +97351,8 @@ mod tests {
             }
             1 => {
                 let xml = format!("<w:webSettings xmlns:w=\"{W_NS}\"><w:encoding w:val=\"utf-8\"/></w:webSettings>").into_bytes();
-                source.web_settings = Some(CT_WebSettings::from_xml(&xml).unwrap());
+                source.web_settings =
+                    Some(std::sync::Arc::new(CT_WebSettings::from_xml(&xml).unwrap()));
                 source.web_settings_part_name = Some("/word/webSettings.xml".into());
                 source.package.set_part("/word/webSettings.xml", xml);
                 source
@@ -94400,8 +97365,9 @@ mod tests {
             }
             2 => {
                 let xml = br#"<w15:commentsEx xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"><w15:commentEx w15:paraId="00000001" w15:done="0"/></w15:commentsEx>"#.to_vec();
-                source.comments_extended =
-                    Some(rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(&xml).unwrap());
+                source.comments_extended = Some(std::sync::Arc::new(
+                    rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(&xml).unwrap(),
+                ));
                 source.comments_extended_part_name = Some("/word/commentsExtended.xml".into());
                 source.package.set_part("/word/commentsExtended.xml", xml);
                 source
@@ -94599,11 +97565,18 @@ mod tests {
                     // only the live model. A hit must still run full PartialEq.
                     document.flush_to_package(Some(&mut receipts)).unwrap();
                     match slot {
-                        0 => document.settings = Some(CT_Settings::new()),
-                        1 => document.web_settings = Some(CT_WebSettings::new()),
+                        0 => document.settings = Some(std::sync::Arc::new(CT_Settings::new())),
+                        1 => {
+                            document.web_settings = Some(std::sync::Arc::new(CT_WebSettings::new()))
+                        }
                         2 => {
-                            document.comments_extended.as_mut().unwrap().comments[0].done =
-                                Some(true)
+                            document
+                                .comments_extended
+                                .as_mut()
+                                .map(Arc::make_mut)
+                                .unwrap()
+                                .comments[0]
+                                .done = Some(true)
                         }
                         3 => {
                             document.custom_properties.as_mut().unwrap().properties[0].value =
@@ -94794,7 +97767,8 @@ mod tests {
             "<w:document xmlns:w=\"{W_NS}\"><w:body><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>one</w:t></w:r></w:p></w:sdtContent></w:sdt></w:body></w:document>"
         );
         let control_document = CT_Document::from_xml(control_xml.as_bytes()).unwrap();
-        let BodyContent::ContentControl(template) = &control_document.body.content[0] else {
+        let BodyContent::ContentControl(template) = control_document.body.content[0].as_ref()
+        else {
             panic!("expected one content control");
         };
         let template = template.as_ref().clone();
@@ -94804,7 +97778,9 @@ mod tests {
             outer.content = vec![SdtContent::ContentControl(inner)];
             inner = outer;
         }
-        left.document.body.content = vec![BodyContent::ContentControl(Box::new(inner))];
+        left.document.body.content = vec![std::sync::Arc::new(BodyContent::ContentControl(
+            Box::new(inner),
+        ))];
 
         let mut right_source = issue407_document("<w:p><w:r><w:t>one</w:t></w:r></w:p>", false);
         let mut right = Document::from_bytes(&right_source.to_bytes().unwrap()).unwrap();
@@ -94812,7 +97788,7 @@ mod tests {
             "<w:document xmlns:w=\"{W_NS}\"><w:body><w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"
         );
         let table_document = CT_Document::from_xml(table_xml.as_bytes()).unwrap();
-        let BodyContent::Table(template) = &table_document.body.content[0] else {
+        let BodyContent::Table(template) = table_document.body.content[0].as_ref() else {
             panic!("expected one table");
         };
         let template = template.as_ref().clone();
@@ -94822,7 +97798,8 @@ mod tests {
             outer.rows[0].cells[0].content = vec![CellContent::Table(inner)];
             inner = outer;
         }
-        right.document.body.content = vec![BodyContent::Table(Box::new(inner))];
+        right.document.body.content =
+            vec![std::sync::Arc::new(BodyContent::Table(Box::new(inner)))];
 
         let left_limit = left.validate_model_resource_limits().unwrap_err();
         let right_limit = right.validate_model_resource_limits().unwrap_err();
@@ -95009,7 +97986,7 @@ mod tests {
             let bytes = seed.to_bytes().unwrap();
             for target in 0..3 {
                 let mut document = Document::from_bytes(&bytes).unwrap();
-                let BodyContent::Table(table) = &document.document.body.content[0] else {
+                let BodyContent::Table(table) = document.document.body.content[0].as_ref() else {
                     panic!("table")
                 };
                 let cell = &table.rows[0].cells[0];
@@ -95076,7 +98053,7 @@ mod tests {
                 let saved_bytes = document.to_bytes().unwrap();
                 assert_eq!(saved_bytes, bytes);
                 let reopened = Document::from_bytes(&saved_bytes).unwrap();
-                let BodyContent::Table(table) = &reopened.document.body.content[0] else {
+                let BodyContent::Table(table) = reopened.document.body.content[0].as_ref() else {
                     panic!("table")
                 };
                 assert_eq!(
@@ -95206,7 +98183,8 @@ mod tests {
             table = outer;
         }
         let mut document = Document::new();
-        document.document.body.content = vec![BodyContent::Table(Box::new(table))];
+        document.document.body.content =
+            vec![std::sync::Arc::new(BodyContent::Table(Box::new(table)))];
         assert!(
             document.table(0).unwrap().cell(0, 0).is_some(),
             "actual selector precedes writer refusal"
@@ -95373,7 +98351,8 @@ mod hyperlink_span_tests {
             para.add_run("two");
         }
 
-        let BodyContent::Paragraph(p) = &mut doc.document.body.content[0] else {
+        let BodyContent::Paragraph(p) = std::sync::Arc::make_mut(&mut doc.document.body.content[0])
+        else {
             unreachable!("just added a paragraph")
         };
         p.hyperlinks.push(HyperlinkSpan {
@@ -95475,7 +98454,7 @@ mod watermark_tests {
             rdocx_oxml::namespace::W_NS
         )
         .into_bytes();
-        document.settings = Some(CT_Settings::from_xml(&xml).unwrap());
+        document.settings = Some(std::sync::Arc::new(CT_Settings::from_xml(&xml).unwrap()));
         document.settings_part_name = Some(part_name.to_owned());
         document.package.set_part(part_name, xml);
         document
@@ -96337,7 +99316,8 @@ mod watermark_tests {
     fn watermark_covers_title_page_fallback_and_every_section() {
         let mut document = Document::new();
         document.add_paragraph("first section");
-        let BodyContent::Paragraph(first) = document.document.body.content.last_mut().unwrap()
+        let BodyContent::Paragraph(first) =
+            std::sync::Arc::make_mut(document.document.body.content.last_mut().unwrap())
         else {
             panic!("expected first section paragraph");
         };
@@ -96354,7 +99334,7 @@ mod watermark_tests {
             .body
             .content
             .iter()
-            .filter_map(|content| match content {
+            .filter_map(|content| match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => paragraph
                     .properties
                     .as_ref()
@@ -96442,7 +99422,8 @@ mod watermark_tests {
             .header_refs
             .pop()
             .expect("company header reference");
-        let BodyContent::Paragraph(first) = document.document.body.content.last_mut().unwrap()
+        let BodyContent::Paragraph(first) =
+            std::sync::Arc::make_mut(document.document.body.content.last_mut().unwrap())
         else {
             panic!("expected first section paragraph");
         };
@@ -96488,7 +99469,8 @@ mod watermark_tests {
     fn section_page_number_restart_controls_even_header_parity() {
         let mut document = Document::new();
         document.add_paragraph("first section");
-        let BodyContent::Paragraph(first) = document.document.body.content.last_mut().unwrap()
+        let BodyContent::Paragraph(first) =
+            std::sync::Arc::make_mut(document.document.body.content.last_mut().unwrap())
         else {
             panic!("expected first section paragraph");
         };
@@ -96868,7 +99850,9 @@ mod reader_fact_tests {
                 .collect::<Vec<_>>(),
             [7, 9]
         );
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             panic!("paragraph")
         };
         let rdocx_oxml::text::RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
@@ -96922,7 +99906,9 @@ mod reader_fact_tests {
             .get_part(&document.doc_part_name)
             .unwrap()
             .to_vec();
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             panic!("paragraph")
         };
         let rdocx_oxml::text::RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
@@ -96935,7 +99921,7 @@ mod reader_fact_tests {
             document.package.get_part(&document.doc_part_name).unwrap(),
             part_before
         );
-        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
             panic!("paragraph")
         };
         let rdocx_oxml::text::RunContent::Field(field) = &paragraph.runs[0].content[0] else {
@@ -97055,7 +100041,7 @@ mod odttf_tests {
             .unwrap();
         let reference = document
             .font_table
-            .as_ref()
+            .as_deref()
             .unwrap()
             .fonts()
             .iter()
@@ -97143,7 +100129,7 @@ mod odttf_tests {
         let mut unsupported = embedded_plain_face("application/octet-stream", licensed, null_key);
         let unsupported_face = unsupported
             .font_table
-            .as_ref()
+            .as_deref()
             .unwrap()
             .fonts()
             .iter()
@@ -97237,7 +100223,7 @@ mod odttf_tests {
         // Imported unsupported font bodies remain opaque through unrelated work.
         let reference = document
             .font_table
-            .as_ref()
+            .as_deref()
             .unwrap()
             .fonts()
             .iter()
@@ -97394,7 +100380,7 @@ mod odttf_tests {
                 ),
             )
             .unwrap();
-        let table = document.font_table.as_mut().unwrap();
+        let table = document.font_table.as_mut().map(Arc::make_mut).unwrap();
         let reference = table
             .fonts()
             .iter()
@@ -97412,7 +100398,7 @@ mod odttf_tests {
             matches!(document.try_fonts(), Err(error) if error.to_string().contains("byte or face bound"))
         );
         assert_eq!(
-            document.font_table.as_ref().unwrap().to_xml().unwrap(),
+            document.font_table.as_deref().unwrap().to_xml().unwrap(),
             before
         );
         assert!(document.fonts().is_empty());
@@ -97436,7 +100422,7 @@ mod odttf_tests {
         document.package.write_to(&mut writer).unwrap();
         (
             writer.into_inner(),
-            document.font_table.as_ref().unwrap().to_xml().unwrap(),
+            document.font_table.as_deref().unwrap().to_xml().unwrap(),
         )
     }
 
@@ -97460,7 +100446,7 @@ mod odttf_tests {
                         .unwrap();
                     let reference = document
                         .font_table
-                        .as_ref()
+                        .as_deref()
                         .unwrap()
                         .fonts()
                         .iter()
@@ -97471,7 +100457,7 @@ mod odttf_tests {
                     let (part, _) = document.checked_embedded_font_source(&reference).unwrap();
                     if preserve {
                         let xml = String::from_utf8(
-                            document.font_table.as_ref().unwrap().to_xml().unwrap(),
+                            document.font_table.as_deref().unwrap().to_xml().unwrap(),
                         )
                         .unwrap()
                         .replace(
@@ -97481,7 +100467,9 @@ mod odttf_tests {
                                 reference.relationship_id
                             ),
                         );
-                        document.font_table = Some(FontTable::from_xml(xml.as_bytes()).unwrap());
+                        document.font_table = Some(std::sync::Arc::new(
+                            FontTable::from_xml(xml.as_bytes()).unwrap(),
+                        ));
                     }
                     let owner = document.font_table_part_name.clone().unwrap();
                     let relations = document.package.get_part_rels_mut(&owner).unwrap();
@@ -97538,7 +100526,7 @@ mod odttf_tests {
         document
             .embed_font("FX220 original owner", font.clone())
             .unwrap();
-        let table = document.font_table.as_mut().unwrap();
+        let table = document.font_table.as_mut().map(Arc::make_mut).unwrap();
         let reference = table
             .fonts()
             .iter()
@@ -97677,7 +100665,7 @@ mod odttf_tests {
         document
             .embed_font("FX220 alias source", font.clone())
             .unwrap();
-        let table = document.font_table.as_mut().unwrap();
+        let table = document.font_table.as_mut().map(Arc::make_mut).unwrap();
         let reference = table
             .fonts()
             .iter()
@@ -97808,7 +100796,9 @@ mod odttf_tests {
         document
             .set_font(FontDefinition::new("FX220 opaque"))
             .unwrap();
-        document.font_table = Some(FontTable::from_xml(xml.as_bytes()).unwrap());
+        document.font_table = Some(std::sync::Arc::new(
+            FontTable::from_xml(xml.as_bytes()).unwrap(),
+        ));
         document.font_table_dirty = true;
         let before = document.to_bytes().unwrap();
         assert!(
@@ -97846,7 +100836,7 @@ mod odttf_tests {
         }
         document.set_save_subset_fonts(Some(false)).unwrap();
         document.set_embed_true_type_fonts(Some(false)).unwrap();
-        let raw = document.settings.as_ref().unwrap().to_xml().unwrap();
+        let raw = document.settings.as_deref().unwrap().to_xml().unwrap();
         assert!(
             oxml_core::xml::validate_strict_xml_1_0(&raw).is_ok(),
             "settings: {raw:?}"
@@ -99958,13 +102948,9 @@ fn f283_navigation_exclusion_stamp_rejects_stale_sources_and_bad_runs() {
         current.main_events().is_empty(),
         "copied cache SEQ cannot increment"
     );
-    input
-        .document
-        .body
-        .content
-        .push(rdocx_oxml::document::BodyContent::Paragraph(Box::new(
-            rdocx_oxml::text::CT_P::new(),
-        )));
+    input.document.body.content.push(std::sync::Arc::new(
+        rdocx_oxml::document::BodyContent::Paragraph(Box::new(rdocx_oxml::text::CT_P::new())),
+    ));
     assert!(rdocx_layout::engine::evaluate_sequence_fields(&input).is_err());
     assert!(rdocx_layout::layout_document_deterministic_with_provenance(&input).is_err());
 }
@@ -99998,13 +102984,9 @@ fn f283_navigation_facts_only_snapshot_is_validated_without_fields() {
     input.sequence_snapshot = Some(std::sync::Arc::new(facts));
     let result = rdocx_layout::layout_document_deterministic_with_provenance(&input).unwrap();
     assert!(result.layout.outlines.is_empty());
-    input
-        .document
-        .body
-        .content
-        .push(rdocx_oxml::document::BodyContent::Paragraph(Box::new(
-            rdocx_oxml::text::CT_P::new(),
-        )));
+    input.document.body.content.push(std::sync::Arc::new(
+        rdocx_oxml::document::BodyContent::Paragraph(Box::new(rdocx_oxml::text::CT_P::new())),
+    ));
     assert!(rdocx_layout::layout_document_deterministic_with_provenance(&input).is_err());
 }
 
@@ -100045,13 +103027,9 @@ fn f283_navigation_failure_is_stamped_and_preserves_sequence_values() {
             .iter()
             .any(|diagnostic| diagnostic.message.contains("ambiguous generated owner"))
     );
-    input
-        .document
-        .body
-        .content
-        .push(rdocx_oxml::document::BodyContent::Paragraph(Box::new(
-            rdocx_oxml::text::CT_P::new(),
-        )));
+    input.document.body.content.push(std::sync::Arc::new(
+        rdocx_oxml::document::BodyContent::Paragraph(Box::new(rdocx_oxml::text::CT_P::new())),
+    ));
     assert!(rdocx_layout::engine::evaluate_sequence_fields(&input).is_err());
     assert!(rdocx_layout::layout_document_deterministic_with_provenance(&input).is_err());
 }
@@ -100268,10 +103246,10 @@ fn fx283_flush_certificate_classifies_newly_serialized_namespace_owners() {
         .document
         .body
         .content
-        .push(BodyContent::RawXml(Box::new(
+        .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
             br#"<w:p xmlns:a="urn:foreign"><w:r><w:t>new raw owner</w:t><a:opaque/></w:r></w:p>"#
                 .to_vec(),
-        )));
+        ))));
     document.invalidate_layout();
     document.flush_document_to_package().unwrap();
     let actual = document.package.get_part(&document.doc_part_name).unwrap();
@@ -100394,7 +103372,7 @@ fn scoped_template_namespace_replay_preserves_real_text_events_across_entities()
         let frozen = CT_Document::from_xml(canonical.as_bytes()).unwrap();
         let current = frozen.clone();
         fn text(document: &CT_Document) -> &rdocx_oxml::text::CT_Text {
-            match document.body.content.last().unwrap() {
+            match document.body.content.last().unwrap().as_ref() {
                 BodyContent::Paragraph(paragraph) => match &paragraph.runs[0].content[0] {
                     RunContent::Text(text) => text,
                     _ => panic!("actual Text slot"),
@@ -100478,8 +103456,12 @@ fn scoped_template_actual_toc_reparse_forwards_reader_facts_into_next_main_write
     original.document =
         crate::document::DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());
     let (mut current, lineage) = crate::template::TemplateWordLineage::clone_for_staging(&original);
-    current.identifiers.bookmark_ids.extend([5, 50]);
-    current.identifiers.authored_toc_bookmark_ids.insert(5);
+    Arc::make_mut(&mut current.identifiers)
+        .bookmark_ids
+        .extend([5, 50]);
+    Arc::make_mut(&mut current.identifiers)
+        .authored_toc_bookmark_ids
+        .insert(5);
     let data = serde_json::Value::Null;
     let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
         Vec::new(),
@@ -100672,8 +103654,9 @@ fn scoped_template_selected_note_append_preserves_actual_legacy_drawing_policy()
             let part = format!("/word/{root}.xml");
             let mut original = Document::new();
             original.package.set_part(&part, old.as_bytes().to_vec());
-            original.footnotes =
-                rdocx_oxml::footnotes::CT_Footnotes::from_xml(old.as_bytes()).unwrap();
+            original.footnotes = std::sync::Arc::new(
+                rdocx_oxml::footnotes::CT_Footnotes::from_xml(old.as_bytes()).unwrap(),
+            );
             let mut paragraph = CT_P::new();
             paragraph.runs.push(CT_R {
                 properties: None,
@@ -100688,14 +103671,13 @@ fn scoped_template_selected_note_append_preserves_actual_legacy_drawing_policy()
                 extra_xml_positions: Vec::new(),
                 alt_drawings: Vec::new(),
             });
-            original
-                .footnotes
-                .footnotes
-                .push(rdocx_oxml::footnotes::CT_Footnote {
+            Arc::make_mut(&mut original.footnotes).footnotes.push(
+                rdocx_oxml::footnotes::CT_Footnote {
                     id: 2,
                     note_type: rdocx_oxml::footnotes::NoteType::Normal,
                     paragraphs: vec![paragraph],
-                });
+                },
+            );
             let data = serde_json::Value::Null;
             let mut operation =
                 rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
@@ -100849,7 +103831,9 @@ fn scoped_template_cached_reader_uses_actual_factory_before_returned_model_write
 fn scoped_template_drawing_reparse_keeps_text_for_actual_next_writer() {
     let mut original = Document::new();
     original.add_paragraph("A&B");
-    let BodyContent::Paragraph(paragraph) = &mut original.document.body.content[0] else {
+    let BodyContent::Paragraph(paragraph) =
+        std::sync::Arc::make_mut(&mut original.document.body.content[0])
+    else {
         unreachable!()
     };
     let mut drawing = rdocx_oxml::drawing::CT_Inline::new("rIdImage", 100, 200);
@@ -100885,7 +103869,7 @@ fn scoped_template_drawing_reparse_keeps_text_for_actual_next_writer() {
         context.sources.reader_source.is_some(),
         "the real changed drawing factory returned a paired model"
     );
-    let BodyContent::Paragraph(paragraph) = &current.document.body.content[0] else {
+    let BodyContent::Paragraph(paragraph) = current.document.body.content[0].as_ref() else {
         unreachable!()
     };
     assert!(paragraph.runs.iter().flat_map(|run| &run.content).any(|item| matches!(item, RunContent::Drawing(drawing) if drawing.inline.as_ref().is_some_and(|inline| inline.doc_pr_id != 50))));
@@ -101307,7 +104291,9 @@ fn scoped_template_revision_installer_prepares_sibling_fields_without_losing_oth
     let mut original = Document::new();
     original.document =
         crate::document::DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());
-    let BodyContent::Paragraph(paragraph) = &mut original.document.body.content[0] else {
+    let BodyContent::Paragraph(paragraph) =
+        std::sync::Arc::make_mut(&mut original.document.body.content[0])
+    else {
         panic!("paragraph")
     };
     let inner = paragraph.revisions[0]
@@ -101325,7 +104311,7 @@ fn scoped_template_revision_installer_prepares_sibling_fields_without_losing_oth
         }
     }
     assert_eq!(count, 2);
-    let BodyContent::Paragraph(probe) = &original.document.body.content[0] else {
+    let BodyContent::Paragraph(probe) = original.document.body.content[0].as_ref() else {
         panic!("paragraph")
     };
     let mut observed = Vec::new();
@@ -101368,7 +104354,7 @@ fn scoped_template_revision_installer_prepares_sibling_fields_without_losing_oth
             .prepare_current_field_models(Some((&mut operation, &mut lineage, None, None)))
             .unwrap()
     );
-    let BodyContent::Paragraph(paragraph) = &current.document.body.content[0] else {
+    let BodyContent::Paragraph(paragraph) = current.document.body.content[0].as_ref() else {
         panic!("paragraph")
     };
     let values = paragraph
@@ -101435,7 +104421,7 @@ fn scoped_template_revision_installer_noop_keeps_model_and_exact_slot_guard() {
     )
     .unwrap();
     let (current, mut lineage) = crate::template::TemplateWordLineage::clone_for_staging(&original);
-    let BodyContent::Paragraph(paragraph) = &current.document.body.content[0] else {
+    let BodyContent::Paragraph(paragraph) = current.document.body.content[0].as_ref() else {
         panic!("paragraph")
     };
     let path = paragraph
@@ -101456,24 +104442,38 @@ fn scoped_template_revision_installer_noop_keeps_model_and_exact_slot_guard() {
     // A fresh lineage retains the actual ordinary no-op model choice.
     let (mut current, mut lineage) =
         crate::template::TemplateWordLineage::clone_for_staging(&original);
-    let BodyContent::Paragraph(paragraph) = &current.document.body.content[0] else {
+    // The staged candidate shares its body slot with the original, and the
+    // no-op preparation below keeps it shared.
+    assert!(Arc::ptr_eq(
+        &current.document.body.content[0],
+        &original.document.body.content[0]
+    ));
+    let BodyContent::Paragraph(paragraph) = current.document.body.content[0].as_ref() else {
         panic!("paragraph")
     };
     let pointer = paragraph.revisions[0].2.retained_xml().as_ptr();
-    let before = current.document.clone();
+    // A model clone would share the slot again. Snapshot the value instead.
+    let before = format!("{:?}", *current.document);
     assert!(
         !current
             .prepare_current_field_models(Some((&mut operation, &mut lineage, None, None)))
             .unwrap()
     );
-    assert_eq!(current.document, before);
-    let BodyContent::Paragraph(paragraph) = &current.document.body.content[0] else {
+    assert_eq!(format!("{:?}", *current.document), before);
+    let BodyContent::Paragraph(paragraph) = current.document.body.content[0].as_ref() else {
         panic!("paragraph")
     };
     let held = paragraph.revisions[0].2.retained_xml().as_ptr();
     assert_eq!(
         held, pointer,
         "semantic no-op does not replace the retained model/raw choice"
+    );
+    assert!(
+        Arc::ptr_eq(
+            &current.document.body.content[0],
+            &original.document.body.content[0]
+        ),
+        "semantic no-op keeps the shared slot"
     );
 }
 
@@ -101499,7 +104499,9 @@ fn scoped_template_comments_dirty_refresh_and_fragment_reader_keep_actual_fields
     let xml = format!(
         r#"<w:comments xmlns:w="{WORD_NAMESPACE}" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:v="urn:opaque" v:root="kept"><v:root/><w:comment w:id="9" w:author="Ada" w:initials="AD" v:owner="kept"><v:before/><w:p w14:paraId="00000009"><w:r><w:t>A&amp;B</w:t></w:r>{field_xml}<w:sdt><w:sdtPr/><w:sdtContent><w:r><w:t>C&amp;D</w:t></w:r></w:sdtContent></w:sdt><w:ins w:id="4" w:author="B"><w:r><w:t>E&amp;F</w:t></w:r></w:ins></w:p><v:after/></w:comment></w:comments>"#
     );
-    original.comments = Some(rdocx_oxml::comments::CT_Comments::from_xml(xml.as_bytes()).unwrap());
+    original.comments = Some(std::sync::Arc::new(
+        rdocx_oxml::comments::CT_Comments::from_xml(xml.as_bytes()).unwrap(),
+    ));
     original.comments_part_name = Some(part.into());
     original.package.set_part(part, xml.into_bytes());
     original
@@ -101513,7 +104515,7 @@ fn scoped_template_comments_dirty_refresh_and_fragment_reader_keep_actual_fields
     let (mut current, mut lineage) =
         crate::template::TemplateWordLineage::clone_for_staging(&original);
     let mut ordinary = original.clone_for_staging();
-    let frozen_comments = original.comments.as_ref().unwrap();
+    let frozen_comments = original.comments.as_deref().unwrap();
     let paragraphs = frozen_comments
         .comments
         .iter()
@@ -101604,7 +104606,13 @@ fn scoped_template_comments_dirty_refresh_and_fragment_reader_keep_actual_fields
         },
     );
     assert!(imported_sources.comments_reader_source.is_some());
-    let paragraph = &mut loaded.comments.as_mut().unwrap().comments[0].paragraphs[0];
+    let paragraph = &mut loaded
+        .comments
+        .as_mut()
+        .map(Arc::make_mut)
+        .unwrap()
+        .comments[0]
+        .paragraphs[0];
     let field = paragraph
         .runs
         .iter_mut()
@@ -101644,10 +104652,10 @@ fn scoped_template_comments_dirty_refresh_and_fragment_reader_keep_actual_fields
             .unwrap();
         let source = Arc::clone(writer.sources.comments_reader_source.as_ref().unwrap());
         assert!(String::from_utf8_lossy(source.as_bytes()).contains("EDITED"));
-        let ordinary_bytes = loaded.comments.as_ref().unwrap().to_xml().unwrap();
+        let ordinary_bytes = loaded.comments.as_deref().unwrap().to_xml().unwrap();
         let output = writer
             .operation
-            .source_model_comments_from_read(loaded.comments.as_ref().unwrap(), &source)
+            .source_model_comments_from_read(loaded.comments.as_deref().unwrap(), &source)
             .unwrap();
         assert_eq!(output.as_bytes(), ordinary_bytes);
         let retained = writer.operation.repeat_source(&output).unwrap();
@@ -101680,7 +104688,7 @@ fn scoped_template_comments_dirty_refresh_and_fragment_reader_keep_actual_fields
     );
     operation.reserve_template_text_copy(14).unwrap();
     assert_eq!(
-        original.comments.as_ref().unwrap().comments[0].paragraph_ids,
+        original.comments.as_deref().unwrap().comments[0].paragraph_ids,
         [Some("00000009".into())]
     );
 }
@@ -101716,7 +104724,7 @@ fn scoped_template_comments_authored_drawing_preparation_matches_inline_and_anch
             alt_drawings: Vec::new(),
         });
         let mut original = Document::new();
-        original.comments = Some(rdocx_oxml::comments::CT_Comments {
+        original.comments = Some(std::sync::Arc::new(rdocx_oxml::comments::CT_Comments {
             comments: vec![rdocx_oxml::comments::CT_Comment {
                 id: 1,
                 author: Some("Ada".into()),
@@ -101729,15 +104737,15 @@ fn scoped_template_comments_authored_drawing_preparation_matches_inline_and_anch
             }],
             root_attributes: Vec::new(),
             extra_xml: Vec::new(),
-        });
+        }));
         let (current, lineage) = crate::template::TemplateWordLineage::clone_for_staging(&original);
         let inputs = lineage
-            .comments_writer_inputs(current.comments.as_ref().unwrap())
+            .comments_writer_inputs(current.comments.as_deref().unwrap())
             .unwrap();
         let data = serde_json::Value::Null;
         let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
             Vec::new(),
-            vec![&original.comments.as_ref().unwrap().comments[0].paragraphs[0]],
+            vec![&original.comments.as_deref().unwrap().comments[0].paragraphs[0]],
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -101745,12 +104753,12 @@ fn scoped_template_comments_authored_drawing_preparation_matches_inline_and_anch
             &data,
         )
         .unwrap();
-        let mut ordinary = current.comments.clone().unwrap();
+        let mut ordinary = current.comments.as_deref().cloned().unwrap();
         close_typed_story_drawing_namespaces(&mut ordinary.comments[0].paragraphs[0]).unwrap();
         let expected = ordinary.to_xml().unwrap();
         let source = operation
             .source_model_comments(
-                current.comments.as_ref().unwrap(),
+                current.comments.as_deref().unwrap(),
                 &inputs.texts,
                 &inputs.fields,
                 &inputs.raw,
@@ -101816,7 +104824,7 @@ fn issue434_insert_document_keeps_effective_font() {
         destination.insert_document(1, &source);
         let bytes = destination.to_bytes().unwrap();
         let reopened = Document::from_bytes(&bytes).unwrap();
-        let BodyContent::Paragraph(p) = &reopened.document.body.content[1] else {
+        let BodyContent::Paragraph(p) = reopened.document.body.content[1].as_ref() else {
             panic!("paragraph")
         };
         let para_style = p.properties.as_ref().and_then(|p| p.style_id.as_deref());

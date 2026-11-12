@@ -176,7 +176,7 @@ fn body_blocks(body: &CT_Body, preserve_field_owners: bool) -> Vec<Block<'_>> {
     let mut blocks = Vec::new();
     let mut carried: Option<(CT_P, Vec<usize>)> = None;
     for (index, item) in body.content.iter().enumerate() {
-        match item {
+        match item.as_ref() {
             BodyContent::Paragraph(paragraph) => {
                 let (paragraph, boundaries) = match carried.take() {
                     Some(prefix) => {
@@ -475,7 +475,9 @@ mod tests {
         cell.content = vec![rdocx_oxml::table::CellContent::Paragraph(p)];
         row.cells.push(cell);
         tbl.rows.push(row);
-        doc.body.content.push(BodyContent::Table(Box::new(tbl)));
+        doc.body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(tbl))));
 
         let input = HtmlInput {
             document: doc,
@@ -566,7 +568,8 @@ mod tests {
             };
             let before = input.document.to_xml().unwrap();
             if body.contains("fldSimple") {
-                let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+                let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref()
+                else {
                     panic!("the field fixture owns one paragraph");
                 };
                 assert!(paragraph.accepted_view().runs.iter().all(|run| {

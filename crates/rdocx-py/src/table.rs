@@ -2125,7 +2125,8 @@ impl PyCell {
             candidate.commit_direct_body_table(slot, computed);
             #[cfg(test)]
             {
-                let rdocx_oxml::BodyContent::Table(installed) = &candidate.body_children()[slot]
+                let rdocx_oxml::BodyContent::Table(installed) =
+                    candidate.body_children()[slot].as_ref()
                 else {
                     unreachable!("proved direct table slot")
                 };

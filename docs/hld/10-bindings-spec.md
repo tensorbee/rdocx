@@ -2353,12 +2353,22 @@ Expected-count mismatch and zero-match behavior precede alternate-copy
 admission. Invalid replacement text and stale locations fail without
 publication. Foreign namespace lookalikes cannot establish alternate ownership.
 
-Native checked replacement uses the doc-hidden fallible paragraph and
-header/footer entrypoints `try_replace_in_paragraph`,
-`try_replace_regex_in_paragraph`, `try_replace_in_header_footer` and
-`try_replace_regex_in_header_footer`. Each takes the corresponding legacy
-arguments and returns `Result<usize>`. The legacy `usize` entrypoints retain
-their compatibility refusal policy. Result-returning document operations
+Native checked body replacement prepares each paragraph on its borrowed value
+through the doc-hidden `try_prepare_replace_in_paragraph` and
+`try_prepare_replace_regex_in_paragraph`. Each takes the arguments of its
+fallible counterpart and returns `Result<(usize, Option<CT_P>)>`, the count
+and, only when it is positive, the replaced paragraph. The checks and errors
+run in the same order as before. The doc-hidden `install_paragraph_candidate`
+installs that paragraph. Native header and footer replacement uses the
+doc-hidden fallible entrypoints `try_replace_in_header_footer` and
+`try_replace_regex_in_header_footer`. The doc-hidden
+`try_replace_in_paragraph` and `try_replace_regex_in_paragraph` keep their
+arguments and `Result<usize>`, and now prepare and then install. The legacy
+`usize` entrypoints retain their compatibility refusal policy. Body bookmark
+id canonicalization asks the doc-hidden
+`CT_P::authored_bookmark_remap_changes` whether its remap would change a
+paragraph before it detaches that paragraph. These four doc-hidden
+`rdocx-oxml` items are additive. Result-returning document operations
 forward nested edit, writer and reparse errors before publishing their staged
 candidate. This includes ordinary regex operations and expected-count
 operations. Physical selected-source reuse does not renew an admission
@@ -4756,12 +4766,46 @@ and source joins. Every binding-to-Native read or edit still refreshes its
 actual physical location. Public locations, end selectors, standalone cell
 stories, source records, errors and scope retirement retain their contracts.
 
+The native Word body vector is shared per item. `CT_Body.content` is
+`Vec<Arc<BodyContent>>` with unchanged variants and boxed payloads, and
+`Document::body_children` returns that borrowed `Arc` slice. The hidden
+measurement entrypoints `rdocx_layout::measure_content_deterministic` and
+`Engine::measure_content` take the actual `&Arc<BodyContent>` slot reference.
+The physical singleton role is that slot reference itself, so a live alias, an
+equal new value or another input's slot keeps the detached role.
+`CT_Body::get`, `get_mut`, `remove`, the add and insert helpers and the
+paragraph and table iterators keep their signatures. `get_mut` and the mutable
+iterators detach only the slots they return, and `remove` returns the owned
+payload, copying it only while another owner still shares it. This is a
+deliberate Rust source break for the next stable minor family. Python
+arguments, defaults, return types, handle lifetimes and Word output are
+unchanged. The binding consumes `body_children` slots without exposing them.
+
+Every public type embedding `CT_Body` changes with it: `CT_Document.body`,
+`CT_Shape.text_body`, `CT_DocPart.body` and so `CT_GlossaryDocument`,
+`LayoutInput.document`, `LayoutInput.story_bodies`, `HtmlInput.document` and
+`BuildingBlock.body`. `Clone` of `CT_Body`, `CT_Document`, `LayoutInput`,
+`HtmlInput` and `BuildingBlock` now shares body slots instead of copying them,
+and nested text-box and building-block bodies share their slots the same way.
+Native append installs the other document's slot handles, so one allocation
+can occupy two body slots. Every Native body location and index reader the
+binding consumes resolves by slot occurrence, never by payload address, so a
+cached binding handle always edits its own occurrence.
+
+The binding body piece cache holds current slot allocations for the pieces it
+constructs and keeps a retained piece's old allocation when the current slot
+holds an equal new value. Physical occurrence stays the slot position, and a
+publication selects the earliest physical owner of its route. Python handle
+lifetimes, revision scopes and errors are unchanged. The doc-hidden
+`Document::opened_plain_body_paragraph_facts` now returns only the accepted
+text and run paths of each slot, without a staged model loan.
+
 
 Rust provides `try_add_paragraph`, `try_insert_paragraph`, `try_add_table` and `try_insert_table` as additive checked methods. Python keeps its existing add and insert paragraph and table APIs, paragraph insertion before an owner, heading creation and page-break creation. Those paths share the checked native policy before their existing publishers. Insertion bounds precede paragraph XML characters, which precede namespace refusal. Existing error families remain. No Python `try_` method or stub export is added. The internal paragraph preflight is shared so XML errors keep that order without replacing the source-preserving splice path.
 
-Word publication consumes current native serialization pieces and retained-source read proofs without adding a stable Python export. Cold plain-paragraph batches return accepted text and run paths under the existing complete opening, writer, namespace and finite payload proof. They optionally lend current immutable staged model Arcs after complete per-slot alignment. A valid full writer proof without such a record retains the successful facts and ordinary model copies. The query schedules complete opening/staged comparisons and finite facts per physical slot, while retaining exhaustive root/section metadata and exact lengths. A late opening mismatch discards prefix facts before resource fallback, and a late staged mismatch makes every model loan absent. Cached pieces share only model values. They retain no source record, XML, frame or historical opening. The exact finite graph proves zero weighted/table resource depth, while every unsupported post-opening miss keeps the old full model guard and fallback. A borrowed last-successful run-property value can reuse that same finite eligibility proof only after complete equality within the call. No property proof or facts are retained while dormant. Body piece read facts may reuse a context whose unique retained root declarations and effective body bindings differ only in order. The Native BodyItemContext::read_facts_compatible predicate keeps the main part, model namespaces, root attributes including MC values, body declarations and edit-eligibility flag exact. All five collections must have unique names on the new order-only branch. Exact context equality keeps its existing behavior. Changed names, values, default bindings, duplicate names or other context changes use the full inventory. Native source/writer/opening equality and local cell/splice guards stay exact. Current related-part discovery, duplicate physical-part checks, Field exclusions and hyperlink qualification still run before publication. Source normalization does not make a parsed child eligible for writer reuse. The page-border publisher validates through the existing save-equivalent path before its conservative owner publication. Trusted byte-opened packages can avoid ZIP output there, while untrusted packages retain the ZIP fallback. Debug `_staging_work` has six slots: parsed bytes, scanned bytes, canonicalized bytes, ZIP bytes written, serialized children and children read. The last two units count children rather than bytes.
+Word publication consumes current native serialization pieces and retained-source read proofs without adding a stable Python export. Cold plain-paragraph batches return accepted text and run paths under the existing complete opening, writer, namespace and finite payload proof. They lend no model. The binding piece cache holds the current body slot allocations instead. The query schedules complete opening comparisons and finite facts per physical slot, while retaining exhaustive root/section metadata and exact lengths. A late opening mismatch discards prefix facts before resource fallback. Cached pieces share only current slot values. They retain no source record, XML, frame or historical opening. The exact finite graph proves zero weighted/table resource depth, while every unsupported post-opening miss keeps the old full model guard and fallback. A borrowed last-successful run-property value can reuse that same finite eligibility proof only after complete equality within the call. No property proof or facts are retained while dormant. Body piece read facts may reuse a context whose unique retained root declarations and effective body bindings differ only in order. The Native BodyItemContext::read_facts_compatible predicate keeps the main part, model namespaces, root attributes including MC values, body declarations and edit-eligibility flag exact. All five collections must have unique names on the new order-only branch. Exact context equality keeps its existing behavior. Changed names, values, default bindings, duplicate names or other context changes use the full inventory. Native source/writer/opening equality and local cell/splice guards stay exact. Current related-part discovery, duplicate physical-part checks, Field exclusions and hyperlink qualification still run before publication. Source normalization does not make a parsed child eligible for writer reuse. The page-border publisher validates through the existing save-equivalent path before its conservative owner publication. Trusted byte-opened packages can avoid ZIP output there, while untrusted packages retain the ZIP fallback. Debug `_staging_work` has six slots: parsed bytes, scanned bytes, canonicalized bytes, ZIP bytes written, serialized children and children read. The last two units count children rather than bytes.
 
-The qualified cold opening query preallocates paragraph text from checked stored Text lengths and copies the same values in physical run/content order. Returned accepted-run paths and optional model loans stay unchanged. Unavailable sizes or variants retain the original text materializer. No Python signature, cache authority or dormant payload is added.
+The qualified cold opening query preallocates paragraph text from checked stored Text lengths and copies the same values in physical run/content order. Returned accepted-run paths stay unchanged. Unavailable sizes or variants retain the original text materializer. No Python signature, cache authority or dormant payload is added.
 
 Private comment projections consume owned first-read paragraphs or immutable certified model loans. Their source marker reads and accepted text/run axes remain unchanged. The loan owner is not exposed through bindings or retained in public results, and releases before reply publication. Table-root lifetime, inline tuple size and actual Arc operations remain memory/equivalence costs.
 
@@ -5602,4 +5646,4 @@ The shared unpublished binding support allocator exposes concrete Global, Local 
 
 The private debug transaction provenance map reports actual ScopeGeneration creations as allphase.scope_generation_allocations and their actual non-document-entry owner-successor subset as allphase.scope_owner_successor_allocations. Each row records calls and exact value payload bytes, excluding Arc headers and allocator overhead. The subset excludes retired index zero, regardless of scope kind. Existing six-slot staging and eight-slot splice units are unchanged. Shipping builds carry neither diagnostic.
 
-Debug transaction output rows allphase.modeled_namespace_scope_copies count actual deep vector copies and the UTF8 name/URI payload bytes copied, excluding allocator/container overhead. They follow the existing staging reference pause and introduce no pause. Row allphase.word_piece_model_clones counts actual model clone sites and BodyContent value payload bytes, excluding nested heap traffic. Both are diagnostics only. Modeled owner scanning shares immutable namespace vectors without skipping attributes, declarations or any parser/source/resource check. No stable Python export or stub changes.
+Debug transaction output rows allphase.modeled_namespace_scope_copies count actual deep vector copies and the UTF8 name/URI payload bytes copied, excluding allocator/container overhead. They follow the existing staging reference pause and introduce no pause. It is a diagnostic only. The former allphase.word_piece_model_clones row is retired, because a body piece now holds its current slot and copies no block model. Modeled owner scanning shares immutable namespace vectors without skipping attributes, declarations or any parser/source/resource check. No stable Python export or stub changes.

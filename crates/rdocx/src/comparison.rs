@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
+use std::sync::Arc;
 
 use base64::Engine;
 use quick_xml::events::{BytesEnd, BytesStart, Event};
@@ -1817,7 +1818,7 @@ fn story_parts_with_options(
         .body
         .content
         .iter()
-        .filter_map(|content| match content {
+        .filter_map(|content| match content.as_ref() {
             BodyContent::Paragraph(paragraph) => paragraph
                 .properties
                 .as_ref()
@@ -6161,10 +6162,10 @@ fn remove_footnotes_part(document: &mut Document, name: &str) -> Result<()> {
             }
             let settings = rdocx_oxml::settings::CT_Settings::from_xml(&updated)?;
             document.package.set_part(&part, updated);
-            document.settings = Some(settings);
+            document.settings = Some(std::sync::Arc::new(settings));
         }
     }
-    document.footnotes = rdocx_oxml::footnotes::CT_Footnotes::new();
+    document.footnotes = std::sync::Arc::new(rdocx_oxml::footnotes::CT_Footnotes::new());
     document.footnotes_part_name = None;
     document.footnotes_dirty = false;
     Ok(())
@@ -8948,6 +8949,10 @@ struct GuardHost {
     drawing: Option<rdocx_oxml::drawing::CT_Drawing>,
 }
 
+/// Records the guard observations of each original slot. The observing walk
+/// takes no copy. It notes whether the inspection copy would change and which
+/// text-box hosts each run clears, and a second walk applies only those
+/// writes to the copied slot, so an unchanged slot is never detached.
 struct GuardProjection<'a> {
     document: &'a Document,
     owner: &'a str,
@@ -8956,10 +8961,16 @@ struct GuardProjection<'a> {
     hosts: Vec<GuardHost>,
     fields: Vec<GuardField>,
     field_keys: Vec<(usize, Vec<usize>, usize)>,
+    /// False while applying recorded writes to the copy.
+    observe: bool,
+    /// Whether the observed slot would change its copy.
+    writes: bool,
+    /// Text-box hosts each original run clears, as (typed, local index).
+    host_writes: HashMap<usize, Vec<(bool, usize)>>,
 }
 
 impl GuardProjection<'_> {
-    fn paragraph(&mut self, original: &CT_P, projected: &mut CT_P) -> Result<()> {
+    fn paragraph(&mut self, original: &CT_P, mut projected: Option<&mut CT_P>) -> Result<()> {
         for boundary in 0..=original.runs.len() {
             for (index, (_, _, _, control)) in original
                 .content_controls
@@ -8967,35 +8978,56 @@ impl GuardProjection<'_> {
                 .enumerate()
                 .filter(|(_, (at, _, _, _))| *at == boundary)
             {
-                self.control(control, &mut projected.content_controls[index].3)?;
+                let target = projected
+                    .as_deref_mut()
+                    .map(|projected| &mut projected.content_controls[index].3);
+                self.control(control, target)?;
             }
             if let Some(run) = original.runs.get(boundary) {
-                self.run(run, &mut projected.runs[boundary])?;
+                let target = projected
+                    .as_deref_mut()
+                    .map(|projected| &mut projected.runs[boundary]);
+                self.run(run, target)?;
             }
         }
-        for link in &mut projected.hyperlinks {
-            if let Some(id) = &mut link.rel_id {
-                normalize_relationship_id(id, self.document, self.owner)?;
+        // The copy holds the original's hyperlink ids, so normalizing the
+        // original id gives the same value and the same first error.
+        for (index, link) in original.hyperlinks.iter().enumerate() {
+            if let Some(id) = &link.rel_id {
+                let mut normalized = id.clone();
+                normalize_relationship_id(&mut normalized, self.document, self.owner)?;
+                self.writes |= normalized != *id;
+                if let Some(target) = projected
+                    .as_deref_mut()
+                    .and_then(|projected| projected.hyperlinks[index].rel_id.as_mut())
+                {
+                    *target = normalized;
+                }
             }
         }
         Ok(())
     }
 
-    fn body(&mut self, original: &BodyContent, projected: &mut BodyContent) -> Result<()> {
+    fn body(&mut self, original: &BodyContent, projected: Option<&mut BodyContent>) -> Result<()> {
         match (original, projected) {
-            (BodyContent::Paragraph(left), BodyContent::Paragraph(right)) => {
-                self.paragraph(left, right)
+            (BodyContent::Paragraph(left), None) => self.paragraph(left, None),
+            (BodyContent::Paragraph(left), Some(BodyContent::Paragraph(right))) => {
+                self.paragraph(left, Some(right))
             }
-            (BodyContent::Table(left), BodyContent::Table(right)) => self.table(left, right),
-            (BodyContent::ContentControl(left), BodyContent::ContentControl(right)) => {
-                self.control(left, right)
+            (BodyContent::Table(left), None) => self.table(left, None),
+            (BodyContent::Table(left), Some(BodyContent::Table(right))) => {
+                self.table(left, Some(right))
             }
-            (BodyContent::RawXml(_), BodyContent::RawXml(_)) => Ok(()),
+            (BodyContent::ContentControl(left), None) => self.control(left, None),
+            (BodyContent::ContentControl(left), Some(BodyContent::ContentControl(right))) => {
+                self.control(left, Some(right))
+            }
+            (BodyContent::RawXml(_), None | Some(BodyContent::RawXml(_))) => Ok(()),
             _ => Err(Error::Other("guard body clone changed kind".into())),
         }
     }
 
-    fn table(&mut self, original: &CT_Tbl, projected: &mut CT_Tbl) -> Result<()> {
+    fn table(&mut self, original: &CT_Tbl, mut projected: Option<&mut CT_Tbl>) -> Result<()> {
         for boundary in 0..=original.rows.len() {
             for (index, (_, _, control)) in original
                 .content_controls
@@ -9003,16 +9035,22 @@ impl GuardProjection<'_> {
                 .enumerate()
                 .filter(|(_, (at, _, _))| *at == boundary)
             {
-                self.control(control, &mut projected.content_controls[index].2)?;
+                let target = projected
+                    .as_deref_mut()
+                    .map(|projected| &mut projected.content_controls[index].2);
+                self.control(control, target)?;
             }
             if let Some(row) = original.rows.get(boundary) {
-                self.row(row, &mut projected.rows[boundary])?;
+                let target = projected
+                    .as_deref_mut()
+                    .map(|projected| &mut projected.rows[boundary]);
+                self.row(row, target)?;
             }
         }
         Ok(())
     }
 
-    fn row(&mut self, original: &CT_Row, projected: &mut CT_Row) -> Result<()> {
+    fn row(&mut self, original: &CT_Row, mut projected: Option<&mut CT_Row>) -> Result<()> {
         for boundary in 0..=original.cells.len() {
             for (index, (_, _, control)) in original
                 .content_controls
@@ -9020,24 +9058,42 @@ impl GuardProjection<'_> {
                 .enumerate()
                 .filter(|(_, (at, _, _))| *at == boundary)
             {
-                self.control(control, &mut projected.content_controls[index].2)?;
+                let target = projected
+                    .as_deref_mut()
+                    .map(|projected| &mut projected.content_controls[index].2);
+                self.control(control, target)?;
             }
             if let Some(cell) = original.cells.get(boundary) {
-                self.cell(cell, &mut projected.cells[boundary])?;
+                let target = projected
+                    .as_deref_mut()
+                    .map(|projected| &mut projected.cells[boundary]);
+                self.cell(cell, target)?;
             }
         }
         Ok(())
     }
 
-    fn cell(&mut self, original: &CT_Tc, projected: &mut CT_Tc) -> Result<()> {
+    fn cell(&mut self, original: &CT_Tc, projected: Option<&mut CT_Tc>) -> Result<()> {
+        let Some(projected) = projected else {
+            for content in &original.content {
+                match content {
+                    CellContent::Paragraph(left) => self.paragraph(left, None)?,
+                    CellContent::Table(left) => self.table(left, None)?,
+                    CellContent::ContentControl(left) => self.control(left, None)?,
+                }
+            }
+            return Ok(());
+        };
         for (left, right) in original.content.iter().zip(&mut projected.content) {
             match (left, right) {
                 (CellContent::Paragraph(left), CellContent::Paragraph(right)) => {
-                    self.paragraph(left, right)?
+                    self.paragraph(left, Some(right))?
                 }
-                (CellContent::Table(left), CellContent::Table(right)) => self.table(left, right)?,
+                (CellContent::Table(left), CellContent::Table(right)) => {
+                    self.table(left, Some(right))?
+                }
                 (CellContent::ContentControl(left), CellContent::ContentControl(right)) => {
-                    self.control(left, right)?
+                    self.control(left, Some(right))?
                 }
                 _ => return Err(Error::Other("guard cell clone changed kind".into())),
             }
@@ -9045,18 +9101,36 @@ impl GuardProjection<'_> {
         Ok(())
     }
 
-    fn control(&mut self, original: &CT_Sdt, projected: &mut CT_Sdt) -> Result<()> {
+    fn control(&mut self, original: &CT_Sdt, projected: Option<&mut CT_Sdt>) -> Result<()> {
+        let Some(projected) = projected else {
+            for content in &original.content {
+                match content {
+                    SdtContent::Paragraph(left) => self.paragraph(left, None)?,
+                    SdtContent::Table(left) => self.table(left, None)?,
+                    SdtContent::Row(left) => self.row(left, None)?,
+                    SdtContent::Cell(left) => self.cell(left, None)?,
+                    SdtContent::Run(left) => self.run(left, None)?,
+                    SdtContent::ContentControl(left) => self.control(left, None)?,
+                    SdtContent::RawXml(_) => {}
+                }
+            }
+            return Ok(());
+        };
         for (left, right) in original.content.iter().zip(&mut projected.content) {
             match (left, right) {
                 (SdtContent::Paragraph(left), SdtContent::Paragraph(right)) => {
-                    self.paragraph(left, right)?
+                    self.paragraph(left, Some(right))?
                 }
-                (SdtContent::Table(left), SdtContent::Table(right)) => self.table(left, right)?,
-                (SdtContent::Row(left), SdtContent::Row(right)) => self.row(left, right)?,
-                (SdtContent::Cell(left), SdtContent::Cell(right)) => self.cell(left, right)?,
-                (SdtContent::Run(left), SdtContent::Run(right)) => self.run(left, right)?,
+                (SdtContent::Table(left), SdtContent::Table(right)) => {
+                    self.table(left, Some(right))?
+                }
+                (SdtContent::Row(left), SdtContent::Row(right)) => self.row(left, Some(right))?,
+                (SdtContent::Cell(left), SdtContent::Cell(right)) => {
+                    self.cell(left, Some(right))?
+                }
+                (SdtContent::Run(left), SdtContent::Run(right)) => self.run(left, Some(right))?,
                 (SdtContent::ContentControl(left), SdtContent::ContentControl(right)) => {
-                    self.control(left, right)?
+                    self.control(left, Some(right))?
                 }
                 (SdtContent::RawXml(_), SdtContent::RawXml(_)) => {}
                 _ => return Err(Error::Other("guard control clone changed kind".into())),
@@ -9163,7 +9237,29 @@ impl GuardProjection<'_> {
         }))
     }
 
-    fn run(&mut self, original: &CT_R, projected: &mut CT_R) -> Result<()> {
+    fn run(&mut self, original: &CT_R, projected: Option<&mut CT_R>) -> Result<()> {
+        let key = original as *const CT_R as usize;
+        if !self.observe {
+            // Apply only the host writes the observing walk recorded.
+            let Some(projected) = projected else {
+                return Ok(());
+            };
+            for (typed, local) in self.host_writes.get(&key).into_iter().flatten() {
+                if !*typed {
+                    projected.extra_xml[*local].clear();
+                } else if let RunContent::Drawing(drawing) = &mut projected.content[*local]
+                    && let Some(shape) = drawing
+                        .anchor
+                        .as_mut()
+                        .and_then(|anchor| anchor.shape.as_mut())
+                {
+                    shape.text_body = None;
+                    shape.text.clear();
+                    shape.source_text_box_owner = None;
+                }
+            }
+            return Ok(());
+        }
         if !self.options.ignore_fields {
             for content in &original.content {
                 if let RunContent::Field(field) = content {
@@ -9228,7 +9324,7 @@ impl GuardProjection<'_> {
                 }
             }
         }
-        let Some(source) = self.sources.runs.get(&(original as *const CT_R as usize)) else {
+        let Some(source) = self.sources.runs.get(&key) else {
             return Ok(());
         };
         let mut slots = Vec::new();
@@ -9275,7 +9371,11 @@ impl GuardProjection<'_> {
                         None
                     };
                     if let Some(identity) = self.host(source, span, false, selected)? {
-                        projected.extra_xml[local].clear();
+                        self.writes |= !original.extra_xml[local].is_empty();
+                        self.host_writes
+                            .entry(key)
+                            .or_default()
+                            .push((false, local));
                         self.hosts.push(identity);
                     }
                 }
@@ -9296,18 +9396,9 @@ impl GuardProjection<'_> {
                             "typed textbox has no admitted source body".into(),
                         ));
                     };
-                    let RunContent::Drawing(drawing) = &mut projected.content[local] else {
-                        unreachable!()
-                    };
-                    if let Some(shape) = drawing
-                        .anchor
-                        .as_mut()
-                        .and_then(|anchor| anchor.shape.as_mut())
-                    {
-                        shape.text_body = None;
-                        shape.text.clear();
-                        shape.source_text_box_owner = None;
-                    }
+                    // The shape holds a text body or text, so emptying it changes the copy.
+                    self.writes = true;
+                    self.host_writes.entry(key).or_default().push((true, local));
                     self.hosts.push(identity);
                 }
             }
@@ -9383,10 +9474,24 @@ fn guard_source_body_at(
         hosts: Vec::new(),
         fields: Vec::new(),
         field_keys: Vec::new(),
+        observe: true,
+        writes: false,
+        host_writes: HashMap::new(),
     };
-    let mut inspection = cleaned.clone();
-    for (original, projected) in model.body.content.iter().zip(&mut inspection.body.content) {
-        state.body(original, projected)?;
+    // The inspection copy is kept only when formatting is ignored, and only a
+    // slot whose projection writes something is detached there.
+    let mut inspection = options.ignore_formatting.then(|| cleaned.clone());
+    for (slot, original) in model.body.content.iter().enumerate() {
+        state.writes = false;
+        state.body(original, None)?;
+        if state.writes
+            && let Some(inspection) = inspection.as_mut()
+        {
+            state.observe = false;
+            let projected = Arc::make_mut(&mut inspection.body.content[slot]);
+            state.body(original, Some(projected))?;
+            state.observe = true;
+        }
         let metadata = SourceMetadata::body(original, &snapshots, options)?;
         let observations = std::mem::take(&mut state.field_keys)
             .into_iter()
@@ -9417,7 +9522,7 @@ fn guard_source_body_at(
             observations,
         ));
     }
-    if options.ignore_formatting {
+    if let Some(inspection) = inspection {
         cleaned = inspection;
     }
     let content = project_source_body(
@@ -9793,9 +9898,17 @@ fn project_source_body(
     let source_properties = source_properties.into_iter().collect::<Result<Vec<_>>>()?;
     let mut cleaned = model.clone();
     let mut index = 0;
-    crate::document::visit_body_paragraphs_mut(&mut cleaned.body.content, &mut |paragraph| {
-        if let Some((raw, _)) = &source_properties[index] {
+    // Only a paragraph holding its empty property source record detaches.
+    crate::document::visit_body_paragraphs_lazy(&mut cleaned.body.content, &mut |paragraph| {
+        if let Some((raw, _)) = &source_properties[index]
+            && paragraph
+                .get()
+                .extra_xml
+                .iter()
+                .any(|(_, payload)| payload.as_slice() == raw.as_bytes())
+        {
             paragraph
+                .get_mut()
                 .extra_xml
                 .retain(|(_, payload)| payload.as_slice() != raw.as_bytes());
         }
@@ -10648,11 +10761,11 @@ impl SourceSnapshots {
 
     fn graph_body(
         &mut self,
-        content: &[BodyContent],
+        content: &[Arc<BodyContent>],
         graphs: &mut Vec<(String, String)>,
     ) -> Result<()> {
         for child in content {
-            match child {
+            match child.as_ref() {
                 BodyContent::Paragraph(paragraph) => {
                     self.graph_paragraph(paragraph, graphs, true)?
                 }
@@ -10968,7 +11081,7 @@ impl SourceSnapshots {
             if held.holds(Some(index)) {
                 continue;
             }
-            let key = match content {
+            let key = match content.as_ref() {
                 BodyContent::Paragraph(p) => p.as_ref() as *const _ as usize,
                 BodyContent::Table(t) => t.as_ref() as *const _ as usize,
                 BodyContent::ContentControl(c) => c.as_ref() as *const _ as usize,
@@ -12089,10 +12202,10 @@ fn compare_body_impl(
         .iter()
         .map(|content| body_signature_with_options(content, metadata.options))
         .collect::<Vec<_>>();
-    fn paragraphs(content: &[BodyContent]) -> Vec<Option<&CT_P>> {
+    fn paragraphs(content: &[Arc<BodyContent>]) -> Vec<Option<&CT_P>> {
         content
             .iter()
-            .map(|content| match content {
+            .map(|content| match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => Some(paragraph.as_ref()),
                 _ => None,
             })
@@ -12133,7 +12246,7 @@ fn compare_body_impl(
             left.is_none()
                 && right
                     .and_then(|index| edited.body.content.get(index))
-                    .is_some_and(|content| matches!(content, BodyContent::Paragraph(_)))
+                    .is_some_and(|content| matches!(content.as_ref(), BodyContent::Paragraph(_)))
         })
         .map(|(position, _)| position)
         .last();
@@ -12145,7 +12258,10 @@ fn compare_body_impl(
             right.is_none()
                 && left.is_some_and(|index| {
                     moves.original[index].is_none()
-                        && matches!(original.body.content[index], BodyContent::Paragraph(_))
+                        && matches!(
+                            original.body.content[index].as_ref(),
+                            BodyContent::Paragraph(_)
+                        )
                 })
         })
         .map(|(position, _)| position)
@@ -12178,18 +12294,21 @@ fn compare_body_impl(
                 .or_else(|| left.and_then(|index| original.body.content.get(index)))
         };
         let next_takes_mark = next_kept_owner(&aligned, position, |pair| {
-            matches!(item(pair), Some(BodyContent::Table(_)))
+            matches!(
+                item(pair).map(std::sync::Arc::as_ref),
+                Some(BodyContent::Table(_))
+            )
         })
         .is_some_and(|pair| {
             matches!(
-                item(pair),
+                item(pair).map(std::sync::Arc::as_ref),
                 Some(BodyContent::Paragraph(_) | BodyContent::Table(_))
             )
         });
         match (original_index, edited_index) {
             (Some(left), Some(right)) => {
-                let original_content = &original.body.content[left];
-                let edited_content = &edited.body.content[right];
+                let original_content = original.body.content[left].as_ref();
+                let edited_content = edited.body.content[right].as_ref();
                 let protected = held_original.holds(Some(left)) || held_edited.holds(Some(right));
                 let same_source = held_original.same_owner_source(left, held_edited, right);
                 let equal = original_content == edited_content
@@ -12326,7 +12445,7 @@ fn compare_body_impl(
                     }));
                 }
                 if let Some(id) = moves.original[left] {
-                    if let BodyContent::Paragraph(paragraph) = content
+                    if let BodyContent::Paragraph(paragraph) = content.as_ref()
                         && !next_takes_mark
                     {
                         refuse_held_mark(output.len().checked_sub(1))?;
@@ -12350,7 +12469,7 @@ fn compare_body_impl(
                             moved_body_content(content, "moveFrom", id, metadata)?,
                         ));
                     }
-                } else if let BodyContent::Paragraph(paragraph) = content
+                } else if let BodyContent::Paragraph(paragraph) = content.as_ref()
                     && trailing_paragraph_delete_start.is_some_and(|start| position >= start)
                 {
                     if trailing_paragraph_delete_start == Some(position) {
@@ -12372,7 +12491,7 @@ fn compare_body_impl(
                             metadata,
                         )?);
                     }
-                } else if let BodyContent::Paragraph(paragraph) = content
+                } else if let BodyContent::Paragraph(paragraph) = content.as_ref()
                     && !next_takes_mark
                 {
                     refuse_held_mark(previous_mark_position(&output, "del"))?;
@@ -12400,7 +12519,7 @@ fn compare_body_impl(
                     )));
                 }
                 if let Some(id) = moves.edited[right] {
-                    if let BodyContent::Paragraph(paragraph) = content
+                    if let BodyContent::Paragraph(paragraph) = content.as_ref()
                         && !next_takes_mark
                     {
                         refuse_held_mark(output.len().checked_sub(1))?;
@@ -12424,7 +12543,7 @@ fn compare_body_impl(
                             moved_body_content(content, "moveTo", id, metadata)?,
                         ));
                     }
-                } else if let BodyContent::Paragraph(paragraph) = content
+                } else if let BodyContent::Paragraph(paragraph) = content.as_ref()
                     && trailing_paragraph_insert_start.is_some_and(|start| position >= start)
                 {
                     if trailing_paragraph_insert_start == Some(position) {
@@ -12446,7 +12565,7 @@ fn compare_body_impl(
                             metadata,
                         )?);
                     }
-                } else if let BodyContent::Paragraph(paragraph) = content
+                } else if let BodyContent::Paragraph(paragraph) = content.as_ref()
                     && !next_takes_mark
                 {
                     refuse_held_mark(previous_mark_position(&output, "ins"))?;
@@ -21244,7 +21363,9 @@ fn clean_simple_complex_source(
     // No witness is allowed to fill a missing parsed owner or cached display.
     let root = format!("<w:p xmlns:w=\"{W_NS}\">{output}</w:p>");
     let model = story_document(&root, &Vec::new())?;
-    let Some(BodyContent::Paragraph(paragraph)) = model.body.content.first() else {
+    let Some(BodyContent::Paragraph(paragraph)) =
+        model.body.content.first().map(std::sync::Arc::as_ref)
+    else {
         return Err(Error::Other(
             "converted source has no actual root paragraph".into(),
         ));
@@ -22998,7 +23119,12 @@ fn control_whitespace_slots(control: &CT_Sdt) -> Result<Vec<String>> {
 }
 
 fn normalized_body(document: &CT_Document) -> Vec<String> {
-    document.body.content.iter().map(body_signature).collect()
+    document
+        .body
+        .content
+        .iter()
+        .map(|content| body_signature(content))
+        .collect()
 }
 
 /// The accept and reject postcondition projection of a story: each item's
@@ -23019,7 +23145,7 @@ fn postcondition_body(
     }
     for ((item, markers), content) in items.iter_mut().zip(&document.body.content) {
         let mut properties = Vec::new();
-        match content {
+        match content.as_ref() {
             BodyContent::Paragraph(paragraph) => {
                 properties.push(modeled_paragraph_properties(paragraph.properties.as_ref()));
             }
@@ -24522,7 +24648,9 @@ fn cell_xml(cell: &CT_Tc) -> Result<String> {
 fn control_xml(control: &CT_Sdt) -> Result<String> {
     let document = CT_Document {
         body: rdocx_oxml::document::CT_Body {
-            content: vec![BodyContent::ContentControl(Box::new(control.clone()))],
+            content: vec![std::sync::Arc::new(BodyContent::ContentControl(Box::new(
+                control.clone(),
+            )))],
             sect_pr: None,
         },
         ..CT_Document::new()
@@ -25816,6 +25944,84 @@ mod tests {
     use crate::Document;
     use crate::Length;
     use oxml_opc::OpcPackage;
+
+    // F-X298 stage 2h, review pass 5 S9: the guard inspection copy detaches
+    // only a slot it writes, and nothing when formatting is not ignored.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx298_guard_inspection_copies_only_written_slots() {
+        use rdocx_oxml::document::{begin_model_clone_observation, end_model_clone_observation};
+        let bindings = vec![
+            ("xmlns:w".to_owned(), W_NS.to_owned()),
+            ("xmlns:r".to_owned(), rdocx_oxml::namespace::R_NS.to_owned()),
+        ];
+        let mut document = Document::new();
+        let owner = document.doc_part_name.clone();
+        document.package.get_or_create_part_rels(&owner).items.push(
+            oxml_opc::relationship::Relationship {
+                id: "rIdFx298Link".to_owned(),
+                rel_type: rel_types::HYPERLINK.to_owned(),
+                target: "https://example.invalid/fx298".to_owned(),
+                target_mode: Some("External".into()),
+            },
+        );
+        let plain = "<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p>";
+        let linked = r#"<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:hyperlink r:id="rIdFx298Link"><w:r><w:t>b</w:t></w:r></w:hyperlink></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p>"#;
+        let mut outcomes = Vec::new();
+        for body in [plain, linked] {
+            let model = story_document(body, &bindings).unwrap();
+            for ignore_formatting in [false, true] {
+                let options = ComparisonOptions {
+                    ignore_formatting,
+                    ..Default::default()
+                };
+                assert!(begin_model_clone_observation());
+                super::guard_source_body(&model, body, &bindings, &document, &owner, &options)
+                    .unwrap();
+                let (typed, _, _) = end_model_clone_observation().unwrap();
+                outcomes.push((body == linked, ignore_formatting, typed[2][0]));
+            }
+        }
+        eprintln!("FX298_GUARD_INSPECTION_SEMANTIC_READY {outcomes:?}");
+        assert_eq!(
+            outcomes,
+            [
+                (false, false, 0),
+                (false, true, 0),
+                (true, false, 0),
+                (true, true, 1)
+            ],
+            "only the written hyperlink slot is copied, and only when kept"
+        );
+    }
+
+    // F-X298 stage 2g, review pass 4 N10: the cleaning pass copies only a
+    // paragraph holding its empty property source record.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx298_cleaning_copies_only_marked_paragraphs() {
+        use rdocx_oxml::document::{begin_model_clone_observation, end_model_clone_observation};
+        let bindings = vec![
+            ("xmlns:w".to_owned(), W_NS.to_owned()),
+            ("xmlns:v".to_owned(), "urn:producer".to_owned()),
+        ];
+        let source = r#"<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:pPr v:note="x"/><w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p><w:p><w:r><w:t>d</w:t></w:r></w:p>"#;
+        let model = story_document(source, &bindings).unwrap();
+        assert!(begin_model_clone_observation());
+        super::project_source_body(
+            &model,
+            source,
+            &bindings,
+            &ComparisonOptions::default(),
+            super::SourceBodyProjection::Postcondition {
+                ordinary_part: false,
+            },
+        )
+        .unwrap();
+        let (typed, _, _) = end_model_clone_observation().unwrap();
+        eprintln!("FX298_CLEANING_SEMANTIC_READY {:?}", typed[2]);
+        assert_eq!(typed[2][0], 1, "only the marked paragraph is copied");
+    }
     use oxml_opc::relationship::rel_types;
     use rdocx_oxml::document::BodyContent;
     use rdocx_oxml::namespace::W_NS;
@@ -26063,9 +26269,12 @@ mod tests {
         )
         .unwrap();
 
-        assert!(matches!(document.body.content[0], BodyContent::RawXml(_)));
         assert!(matches!(
-            document.body.content[1],
+            document.body.content[0].as_ref(),
+            BodyContent::RawXml(_)
+        ));
+        assert!(matches!(
+            document.body.content[1].as_ref(),
             BodyContent::Paragraph(_)
         ));
     }
@@ -26080,19 +26289,20 @@ mod tests {
         };
         let left = model(r#"xmlns:q="urn:one" xmlns:z="urn:two""#, marker);
         let reordered = model(r#"xmlns:z="urn:two" xmlns:q="urn:one""#, marker);
-        let revision =
-            |document: &rdocx_oxml::document::CT_Document| match &document.body.content[0] {
-                BodyContent::Paragraph(paragraph) => paragraph
-                    .properties
-                    .as_ref()
-                    .unwrap()
-                    .rpr
-                    .as_ref()
-                    .unwrap()
-                    .revision_markers[0]
-                    .clone(),
-                _ => panic!("actual parsed paragraph required"),
-            };
+        let revision = |document: &rdocx_oxml::document::CT_Document| match document.body.content[0]
+            .as_ref()
+        {
+            BodyContent::Paragraph(paragraph) => paragraph
+                .properties
+                .as_ref()
+                .unwrap()
+                .rpr
+                .as_ref()
+                .unwrap()
+                .revision_markers[0]
+                .clone(),
+            _ => panic!("actual parsed paragraph required"),
+        };
         let a = revision(&left);
         let b = revision(&reordered);
         assert_eq!(a.retained_xml(), b.retained_xml());
@@ -27218,7 +27428,7 @@ mod tests {
             .content
             .iter()
             .find_map(|item| {
-                let BodyContent::Paragraph(p) = item else {
+                let BodyContent::Paragraph(p) = item.as_ref() else {
                     return None;
                 };
                 p.runs.iter().flat_map(|r| &r.content).find_map(|content| {
@@ -27328,7 +27538,7 @@ mod tests {
             .content
             .iter()
             .filter_map(|item| {
-                let BodyContent::Paragraph(p) = item else {
+                let BodyContent::Paragraph(p) = item.as_ref() else {
                     return None;
                 };
                 p.runs.iter().flat_map(|r| &r.content).find_map(|content| {
@@ -27481,7 +27691,7 @@ mod tests {
             .package
             .content_types
             .add_override(collision, "application/xml");
-        original.identifiers.preserve_fragment_part(collision);
+        std::sync::Arc::make_mut(&mut original.identifiers).preserve_fragment_part(collision);
         let bytes = original.to_bytes().unwrap();
         let mut edited = Document::from_bytes(&bytes).unwrap();
         let xml = String::from_utf8(edited.package.get_part(&chart).unwrap().to_vec()).unwrap();
@@ -27521,7 +27731,7 @@ mod tests {
                 .content
                 .iter()
                 .filter_map(|item| {
-                    let BodyContent::Paragraph(p) = item else {
+                    let BodyContent::Paragraph(p) = item.as_ref() else {
                         return None;
                     };
                     p.runs.iter().flat_map(|r| &r.content).find_map(|content| {
@@ -27791,7 +28001,7 @@ mod tests {
             let edited_xml = edited.package.get_part(&edited.doc_part_name).unwrap();
             let original_body = extract_body_inner(original_xml).unwrap();
             let edited_body = extract_body_inner(edited_xml).unwrap();
-            let paragraph = |document: &Document| match &document.document.body.content[0] {
+            let paragraph = |document: &Document| match document.document.body.content[0].as_ref() {
                 BodyContent::Paragraph(paragraph) => paragraph.as_ref().clone(),
                 _ => unreachable!(),
             };
@@ -27906,7 +28116,8 @@ mod tests {
             };
             let mut original = make("Old.", "b");
             let edited = make("New.", "i");
-            let BodyContent::Paragraph(paragraph) = &original.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) = original.document.body.content[0].as_ref()
+            else {
                 unreachable!()
             };
             let RunContent::Drawing(drawing) = &paragraph.runs[0].content[0] else {
@@ -28137,7 +28348,7 @@ mod tests {
             "original",
         );
         let before = original.to_bytes().unwrap();
-        let before_owner = match &original.document.body.content[0] {
+        let before_owner = match original.document.body.content[0].as_ref() {
             BodyContent::Paragraph(paragraph) => paragraph.as_ref() as *const _ as usize,
             _ => unreachable!(),
         };
@@ -28150,7 +28361,7 @@ mod tests {
             .unwrap();
         assert_eq!(original.to_bytes().unwrap(), before);
         assert!(original.revisions().is_empty());
-        let after_owner = match &original.document.body.content[0] {
+        let after_owner = match original.document.body.content[0].as_ref() {
             BodyContent::Paragraph(paragraph) => paragraph.as_ref() as *const _ as usize,
             _ => unreachable!(),
         };
@@ -28200,7 +28411,7 @@ mod tests {
                 );
                 let before = original.to_bytes().unwrap();
                 let diagnostic_before = original.clone_for_staging();
-                let diagnostic_pointer = match &original.document.body.content[0] {
+                let diagnostic_pointer = match original.document.body.content[0].as_ref() {
                     BodyContent::Paragraph(p) => p.as_ref() as *const _ as usize,
                     _ => unreachable!(),
                 };
@@ -28231,7 +28442,7 @@ mod tests {
                 policy_diagnostic(
                     "exact_fixture_noop",
                     serde_json::json!({"fixture":"issue425_selected_policy_body_and_opaque_fallback_have_separate_custody","equal_text":equal_text,
-                    "pointer_before":diagnostic_pointer,"pointer_after":match &original.document.body.content[0]{BodyContent::Paragraph(p)=>p.as_ref() as *const _ as usize,_=>unreachable!()},
+                    "pointer_before":diagnostic_pointer,"pointer_after":match original.document.body.content[0].as_ref(){BodyContent::Paragraph(p)=>p.as_ref() as *const _ as usize,_=>unreachable!()},
                     "bytes_equal":original.to_bytes().unwrap()==before,"zero_records":original.revisions().is_empty(),"documents":policy3_document_observation(&diagnostic_before,&original)}),
                 );
                 let tracked = original.to_bytes().unwrap();
@@ -28450,7 +28661,7 @@ mod tests {
                 let edited = make(if equal_text { "Old." } else { "New." }, "i");
                 let before = original.to_bytes().unwrap();
                 let diagnostic_before = original.clone_for_staging();
-                let diagnostic_pointer = match &original.document.body.content[0] {
+                let diagnostic_pointer = match original.document.body.content[0].as_ref() {
                     BodyContent::Paragraph(p) => p.as_ref() as *const _ as usize,
                     _ => unreachable!(),
                 };
@@ -28477,7 +28688,7 @@ mod tests {
                 if equal_text {
                     assert_eq!(
                         diagnostic_pointer,
-                        match &original.document.body.content[0] {
+                        match original.document.body.content[0].as_ref() {
                             BodyContent::Paragraph(p) => p.as_ref() as *const _ as usize,
                             _ => unreachable!(),
                         }
@@ -28491,7 +28702,7 @@ mod tests {
                 policy_diagnostic(
                     "exact_fixture_noop",
                     serde_json::json!({"fixture":"issue425_projected_aliases_keep_authored_property_and_opaque_bytes","equal_text":equal_text,
-                    "pointer_before":diagnostic_pointer,"pointer_after":match &original.document.body.content[0]{BodyContent::Paragraph(p)=>p.as_ref() as *const _ as usize,_=>unreachable!()},
+                    "pointer_before":diagnostic_pointer,"pointer_after":match original.document.body.content[0].as_ref(){BodyContent::Paragraph(p)=>p.as_ref() as *const _ as usize,_=>unreachable!()},
                     "bytes_equal":original.to_bytes().unwrap()==before,"zero_records":original.revisions().is_empty(),"documents":policy3_document_observation(&diagnostic_before,&original)}),
                 );
                 let tracked = original.to_bytes().unwrap();
@@ -28652,7 +28863,7 @@ mod tests {
                 let edited = make(if equal { "Old." } else { "New." }, "i");
                 let before = original.clone_for_staging();
                 let bytes = original.to_bytes().unwrap();
-                let pointer = match &original.document.body.content[0] {
+                let pointer = match original.document.body.content[0].as_ref() {
                     BodyContent::Paragraph(p) => p.as_ref() as *const _ as usize,
                     _ => unreachable!(),
                 };
@@ -28662,7 +28873,7 @@ mod tests {
                     "2026-10-01T12:00:00Z",
                     &options,
                 );
-                let after_pointer = match &original.document.body.content[0] {
+                let after_pointer = match original.document.body.content[0].as_ref() {
                     BodyContent::Paragraph(p) => p.as_ref() as *const _ as usize,
                     _ => unreachable!(),
                 };
@@ -28703,11 +28914,11 @@ mod tests {
                         "document",
                         &[],
                     )?;
-                    let left = match &before.document.body.content[0] {
+                    let left = match before.document.body.content[0].as_ref() {
                         BodyContent::Paragraph(p) => p,
                         _ => unreachable!(),
                     };
-                    let right = match &edited.document.body.content[0] {
+                    let right = match edited.document.body.content[0].as_ref() {
                         BodyContent::Paragraph(p) => p,
                         _ => unreachable!(),
                     };
@@ -30024,10 +30235,12 @@ mod tests {
                     let mut original = make(left);
                     let edited = make(right);
                     if !control {
-                        let BodyContent::Paragraph(a) = &original.document.body.content[0] else {
+                        let BodyContent::Paragraph(a) = original.document.body.content[0].as_ref()
+                        else {
                             unreachable!()
                         };
-                        let BodyContent::Paragraph(b) = &edited.document.body.content[0] else {
+                        let BodyContent::Paragraph(b) = edited.document.body.content[0].as_ref()
+                        else {
                             unreachable!()
                         };
                         assert_eq!(
@@ -30423,11 +30636,13 @@ mod tests {
                     }
                     metadata.source_frames.push(sources);
                     // The publisher receives the actual source-model references.
-                    let BodyContent::Paragraph(left_paragraph) = &original.document.body.content[0]
+                    let BodyContent::Paragraph(left_paragraph) =
+                        original.document.body.content[0].as_ref()
                     else {
                         unreachable!()
                     };
-                    let BodyContent::Paragraph(right_paragraph) = &edited.document.body.content[0]
+                    let BodyContent::Paragraph(right_paragraph) =
+                        edited.document.body.content[0].as_ref()
                     else {
                         unreachable!()
                     };
@@ -30539,7 +30754,7 @@ mod tests {
                         let model = format!("{:?}", attempted.document);
                         let layout = attempted.layout_deterministic().unwrap();
                         let caches = attempted.redaction_cache_identity();
-                        let owner = match &attempted.document.body.content[0] {
+                        let owner = match attempted.document.body.content[0].as_ref() {
                             BodyContent::Paragraph(paragraph) => {
                                 std::ptr::from_ref(paragraph.as_ref()) as usize
                             }
@@ -30563,7 +30778,7 @@ mod tests {
                             &attempted.layout_deterministic().unwrap()
                         ));
                         assert_eq!(
-                            match &attempted.document.body.content[0] {
+                            match attempted.document.body.content[0].as_ref() {
                                 BodyContent::Paragraph(paragraph) =>
                                     std::ptr::from_ref(paragraph.as_ref()) as usize,
                                 _ => unreachable!(),
@@ -30952,7 +31167,7 @@ mod tests {
             let edited_xml =
                 String::from_utf8_lossy(edited.package.get_part(&edited.doc_part_name).unwrap())
                     .into_owned();
-            let pointer = match &original.document.body.content[0] {
+            let pointer = match original.document.body.content[0].as_ref() {
                 BodyContent::Paragraph(p) => p.as_ref() as *const _ as usize,
                 _ => 0,
             };
@@ -30993,7 +31208,7 @@ mod tests {
                 "2026-10-01T12:00:00Z",
                 &options,
             );
-            let pointer_after = match &original.document.body.content[0] {
+            let pointer_after = match original.document.body.content[0].as_ref() {
                 BodyContent::Paragraph(p) => p.as_ref() as *const _ as usize,
                 _ => 0,
             };
@@ -31865,7 +32080,7 @@ mod tests {
             let mut original = issue425_guard_fixture(&inner(false), "original");
             let edited = issue425_guard_fixture(&inner(true), "original");
             let before = original.to_bytes().unwrap();
-            let pointer = match &original.document.body.content[0] {
+            let pointer = match original.document.body.content[0].as_ref() {
                 BodyContent::Paragraph(p) => p.as_ref() as *const _ as usize,
                 _ => unreachable!(),
             };
@@ -31891,7 +32106,7 @@ mod tests {
                     assert_eq!(before, original.to_bytes().unwrap());
                     assert_eq!(
                         pointer,
-                        match &original.document.body.content[0] {
+                        match original.document.body.content[0].as_ref() {
                             BodyContent::Paragraph(p) => p.as_ref() as *const _ as usize,
                             _ => 0,
                         }
@@ -32269,7 +32484,7 @@ mod tests {
             let left = field_model(&original);
             let right = field_model(&edited);
             let fields = [&left.0, &right.0].map(|model| {
-                let BodyContent::Paragraph(p) = &model.body.content[0] else {
+                let BodyContent::Paragraph(p) = model.body.content[0].as_ref() else {
                     panic!("field fixture owner")
                 };
                 run_field(&p.runs[0]).unwrap()
@@ -33020,7 +33235,7 @@ fn issue446_compaction_keeps_scalar_source_slots_and_protected_cuts() {
     }
     // Derive the helper's authority from the actual parsed protected source,
     // not a fabricated selection or a whole-paragraph preservation shortcut.
-    let BodyContent::Paragraph(protected) = &baseline.document.body.content[1] else {
+    let BodyContent::Paragraph(protected) = baseline.document.body.content[1].as_ref() else {
         unreachable!()
     };
     for source in &protected.runs {
@@ -33158,7 +33373,7 @@ fn issue446_compaction_uses_source_space_ranges_and_segments() {
             .into_bytes(),
         );
         let document = Document::from_package(document.package).unwrap();
-        let BodyContent::Paragraph(paragraph) = &document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.document.body.content[0].as_ref() else {
             unreachable!()
         };
         let spans = modeled_paragraph_run_spans(paragraph, &paragraph_xml).unwrap();

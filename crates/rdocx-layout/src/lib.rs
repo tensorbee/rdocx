@@ -728,10 +728,12 @@ pub fn layout_document_deterministic(input: &LayoutInput) -> Result<LayoutResult
 ///
 /// This hidden facade hook keeps caller-width measurement on the same font,
 /// paragraph, table, media, and numbering path as whole-document layout.
+/// `content` is the actual body slot reference. Only a slot of `input`
+/// itself qualifies for its physical singleton role.
 #[doc(hidden)]
 pub fn measure_content_deterministic(
     input: &LayoutInput,
-    content: &BodyContent,
+    content: &std::sync::Arc<BodyContent>,
     available_width: f64,
     related_story_scope: Option<&str>,
 ) -> Result<(f64, Vec<Diagnostic>)> {

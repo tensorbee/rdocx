@@ -1767,9 +1767,75 @@ fn prepare_semantic_cell_projection(value: &mut CT_Tc) -> crate::Result<()> {
     Ok(())
 }
 
-fn prepare_semantic_body_projection(values: &mut [BodyContent]) -> crate::Result<()> {
+/// Whether `prepare_semantic_body_projection` can change a slot. It changes only revisions, which it
+/// reaches through paragraphs, controls, tables, rows, cells and the text
+/// bodies of run drawings and alternate drawings. A slot holding no revision
+/// and no drawing is left exactly as it is, and no error is possible there.
+fn semantic_projection_may_touch(content: &BodyContent) -> bool {
+    fn paragraph(value: &CT_P) -> bool {
+        !value.revisions.is_empty()
+            || value
+                .content_controls
+                .iter()
+                .any(|(_, _, _, value)| control(value))
+            || value.runs.iter().any(run)
+    }
+    fn run(value: &CT_R) -> bool {
+        !value.alt_drawings.is_empty()
+            || value
+                .content
+                .iter()
+                .any(|content| matches!(content, crate::text::RunContent::Drawing(_)))
+    }
+    fn control(value: &CT_Sdt) -> bool {
+        !value.revisions().is_empty()
+            || value.content.iter().any(|content| match content {
+                SdtContent::Paragraph(value) => paragraph(value),
+                SdtContent::Table(value) => table(value),
+                SdtContent::Row(value) => row(value),
+                SdtContent::Cell(value) => cell(value),
+                SdtContent::Run(value) => run(value),
+                SdtContent::ContentControl(value) => control(value),
+                SdtContent::RawXml(_) => false,
+            })
+    }
+    fn table(value: &CT_Tbl) -> bool {
+        value
+            .content_controls
+            .iter()
+            .any(|(_, _, value)| control(value))
+            || value.rows.iter().any(row)
+    }
+    fn row(value: &CT_Row) -> bool {
+        value
+            .content_controls
+            .iter()
+            .any(|(_, _, value)| control(value))
+            || value.cells.iter().any(cell)
+    }
+    fn cell(value: &CT_Tc) -> bool {
+        value.content.iter().any(|content| match content {
+            CellContent::Paragraph(value) => paragraph(value),
+            CellContent::Table(value) => table(value),
+            CellContent::ContentControl(value) => control(value),
+        })
+    }
+    match content {
+        BodyContent::Paragraph(value) => paragraph(value),
+        BodyContent::Table(value) => table(value),
+        BodyContent::ContentControl(value) => control(value),
+        BodyContent::RawXml(_) => false,
+    }
+}
+
+fn prepare_semantic_body_projection(
+    values: &mut [std::sync::Arc<BodyContent>],
+) -> crate::Result<()> {
     for value in values {
-        match value {
+        if !semantic_projection_may_touch(value) {
+            continue;
+        }
+        match std::sync::Arc::make_mut(value) {
             BodyContent::Paragraph(p) => prepare_semantic_paragraph_projection(p)?,
             BodyContent::Table(t) => prepare_semantic_table_projection(t)?,
             BodyContent::ContentControl(c) => prepare_semantic_control_projection(c)?,
@@ -2291,6 +2357,24 @@ mod tests {
     use super::*;
     use crate::namespace::W_NS;
     use crate::text::RunContent;
+
+    // F-X298 stage 2g, review pass 4 D1: the text-box body projection inside
+    // revision content detaches only a slot it can change.
+    #[test]
+    fn fx298_semantic_body_projection_detaches_only_revision_slots() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body>{}</w:body></w:document>"#,
+            r#"<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:ins w:id="1" w:author="R" w:date="2024-01-01T00:00:00Z"><w:r><w:t>b</w:t></w:r></w:ins></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p><w:p><w:r><w:t>d</w:t></w:r></w:p>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let mut copy = document.body.content.clone();
+        prepare_semantic_body_projection(&mut copy).unwrap();
+        let detached = (0..copy.len())
+            .filter(|slot| !Arc::ptr_eq(&copy[*slot], &document.body.content[*slot]))
+            .collect::<Vec<_>>();
+        eprintln!("FX298_REVISION_PROJECTION_SEMANTIC_READY {detached:?}");
+        assert_eq!(detached, vec![1], "only the revision slot detaches");
+    }
 
     fn revision_identity_context() -> Vec<String> {
         vec![
@@ -2937,7 +3021,9 @@ mod tests {
         );
         let mut document = CT_Document::from_xml(xml.as_bytes()).expect("document parses");
         {
-            let BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut document.body.content[0])
+            else {
                 panic!("expected paragraph");
             };
             paragraph.runs[0]
@@ -2951,7 +3037,9 @@ mod tests {
         assert!(output.find("<x:raw").unwrap() < output.find("<w:rPrChange").unwrap());
 
         {
-            let BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut document.body.content[0])
+            else {
                 panic!("expected paragraph");
             };
             paragraph.runs[0]
@@ -2964,7 +3052,9 @@ mod tests {
         let output = String::from_utf8(document.to_xml().expect("fallback writes")).unwrap();
         assert!(output.find("<x:raw").unwrap() < output.find("<w:rPrChange").unwrap());
 
-        let BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
             panic!("expected paragraph");
         };
         paragraph.runs[0]

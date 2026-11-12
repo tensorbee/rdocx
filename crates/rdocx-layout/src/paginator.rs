@@ -8481,7 +8481,8 @@ mod tests {
             r#"<w:p><w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Carlito" w:hAnsi="Carlito"/><w:sz w:val="22"/></w:rPr><w:t>{}</w:t></w:r></w:p>"#,
             "ordinary flow words ".repeat(30)
         ));
-        let rdocx_oxml::document::BodyContent::Paragraph(source) = &input.document.body.content[0]
+        let rdocx_oxml::document::BodyContent::Paragraph(source) =
+            input.document.body.content[0].as_ref()
         else {
             unreachable!()
         };
@@ -11764,7 +11765,9 @@ mod tests {
             input
                 .hyperlink_urls
                 .insert("link".into(), "https://example.com/rotated".into());
-            let rdocx_oxml::BodyContent::Paragraph(source) = &input.document.body.content[0] else {
+            let rdocx_oxml::BodyContent::Paragraph(source) =
+                input.document.body.content[0].as_ref()
+            else {
                 unreachable!()
             };
             let mut fm = FontManager::new_deterministic().unwrap();
@@ -12148,7 +12151,8 @@ mod tests {
             input
                 .hyperlink_urls
                 .insert("link".into(), "https://example.com/clearance".into());
-            let rdocx_oxml::document::BodyContent::Paragraph(p) = &input.document.body.content[0]
+            let rdocx_oxml::document::BodyContent::Paragraph(p) =
+                input.document.body.content[0].as_ref()
             else {
                 panic!("paragraph")
             };
@@ -12314,7 +12318,7 @@ mod tests {
                 let mut fm = FontManager::new_deterministic().unwrap();
                 let mut shaped = Vec::new();
                 for item in &input.document.body.content {
-                    let rdocx_oxml::document::BodyContent::Paragraph(p) = item else {
+                    let rdocx_oxml::document::BodyContent::Paragraph(p) = item.as_ref() else {
                         panic!("paragraph")
                     };
                     shaped.push(
@@ -12480,7 +12484,7 @@ mod tests {
                 );
                 let input = fx233_input(&body);
                 let rdocx_oxml::document::BodyContent::Paragraph(source) =
-                    &input.document.body.content[0]
+                    input.document.body.content[0].as_ref()
                 else {
                     panic!("paragraph")
                 };
