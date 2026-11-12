@@ -1381,3 +1381,13 @@ Recorded by the claude INT from review pass 4 of the rebuild (`~/rdocx-temp-cust
 **Leg adoption.** The A286-9 (e) leg revision 3 (sha256 fb2dee5a) is adopted, with REPIN section 7 carrying the shape rule above. Each RED run arms exactly one mutant, in a fresh process or under a guard that resets the selector on drop, and its receipt records the armed selector.
 
 **Composition.** The rebuild produces its acceptance evidence on the build base 861b1090, composed at 0487c379. Canonical commits after that base, including F-X292 at b78cd1fc, touch none of the overlay owner files' overlay hunks. The worker composes with the current canonical once at completion, and affected rows are rerun on the composed tree under its composition review.
+
+## INT clarification, binding companion batch, 2026-11-12
+
+Recorded by the claude INT from review pass 5 of the rebuild (`~/rdocx-temp-custody-20261112/s961-f286-rebuild-1/reviews/REPIN-review-pass-5.md`, sha256 1a90ad67, 2 defects, 1 smell, 6 nitpicks) on overlay patch m6 (sha256 099a7c6f). No user decision changes.
+
+**Debug-only Native support.** The overlay's old parts comparator selector is gated to test and debug builds, and its hidden setter `memory_f286_arm_old_parts_comparator` to debug builds only. Release builds carry neither, and no Python export reaches the setter. `memory_mandatory_receipt` and `memory_main_part_receipt` are private companion API, never called on a deciding RSS path. `memory_mandatory_mismatches` returns the first half of `memory_mandatory_receipt` with unchanged checks. The A286-9 (c) structural shape rule extends to the Native selector: it is read only inside `memory_mandatory_receipt`, and only to add `package.parts`, and it is absent from release builds.
+
+**Compared branch legs.** Amendment section 6 compares the publisher branch on the candidate legs of `ordinary`, `direct-fact-change` and `changed-context`. The rebuilt companion also compares it on the fault, reordered, splice and in-place candidate legs, and on every A286-10 control leg, because their GREEN cells cannot be checked without it. This is a tightening, not a deviation. Reference legs, `cache-only-negative` and every LocalCell leg stay disclosed.
+
+**A286-13 and A286-8 evidence.** Each A286-13 operation runs on its own fresh document taken through the same first edit, and each requires `raw_main_part_equal` false from a per-side receipt taken just before it. A cumulative run, in which an earlier operation can reopen the main part, is not evidence for the later ones. A286-8 records the full against piece inventory work as disclosed counters on each leg.
