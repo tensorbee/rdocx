@@ -2796,8 +2796,11 @@ their internal relationship closure only from a field-only top-level
 paragraph. The optional `FnMut` formatter receives lexical source and ordered
 field context and may replace text and run properties. Invalid markers, value
 kinds, dimensions, XML text, fragments, relationships, or callback results fail
-atomically. These types and methods are additive native Rust APIs. The flat
-methods and Python, WASM, and CLI surfaces remain unchanged.
+atomically. An image value on a template whose main relationship id range is
+exhausted fails the same way with `relationship id range is exhausted`, after
+its dimension check and before its drawing id and any later field. These types
+and methods are additive native Rust APIs. The flat methods and Python, WASM,
+and CLI surfaces remain unchanged.
 
 Native Word and Python also author the mail-merge package without running a
 merge. `set_mail_merge_package`, `mail_merge_package`,

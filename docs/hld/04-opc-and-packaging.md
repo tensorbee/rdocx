@@ -1257,9 +1257,11 @@ so later authored drawings remain globally fresh. Other duplicate definitions,
 exhausted ranges, and pending collisions fail before a staged candidate is
 published. Python writers and the HTML and Markdown importers return an
 exhausted relationship or numbering-instance identifier range as an error before
-any change. The documented infallible Native facades, such as
-`Document::add_hyperlink_relationship`, `embed_image` and `add_list_definition`,
-keep their panic.
+any change. Native `Document::mail_merge_rich` and `mail_merge_sections_rich`
+return an exhausted main relationship range met by an image value as the same
+error, with the template unchanged. The documented infallible Native facades,
+such as `Document::add_hyperlink_relationship`, `embed_image` and
+`add_list_definition`, keep their panic.
 Comment ids are facade identities rather than serialization-order values.
 Authored values take the lowest unused nonnegative slot, and rdocx save and
 reopen do not renumber them or their reply links.

@@ -8136,7 +8136,7 @@ fn replace_rich_run(
                         "rich mail merge image {field_name} has non-positive dimensions"
                     )));
                 }
-                let rel_id = document.embed_image(&image.data, &image.filename);
+                let rel_id = document.stage_embedded_image(&image.data, &image.filename)?;
                 let mut inline =
                     CT_Inline::new(&rel_id, image.width.to_emu(), image.height.to_emu());
                 inline.doc_pr_id = document.identifiers.reserve_drawing_id()?;

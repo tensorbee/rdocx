@@ -208,14 +208,14 @@ Unchanged. `scripts/hash_harness.py` runs `crates/rdocx/examples/generate_all_sa
 
 ## Implementation checklist
 
-- [ ] Confirm F-X313 is `done` at the claim Base, and complete every re-pin in Dependency readiness, including the `inventory.py` rerun
-- [ ] Predecessor RED: the new test alone on an export of the claim Base, own target, failure diff recorded with the six panic legs and the A4 digests. Stop and revise if any control differs
-- [ ] Product: the single line at `crates/rdocx/src/field.rs:8139`
-- [ ] GREEN on the fixed source, A4 digests equal, then M1 to M5 each in its own export and target
-- [ ] Existing controls and the A5 inventory rerun, exits and counts from the runs
-- [ ] HLD 04 and HLD 10 sentences
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X315, return relationship exhaustion from rich mail merge images`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Confirm F-X313 is `done` at the claim Base, and complete every re-pin in Dependency readiness, including the `inventory.py` rerun
+- [x] Predecessor RED: the new test alone on an export of the claim Base, own target, failure diff recorded with the six panic legs and the A4 digests. Stop and revise if any control differs
+- [x] Product: the single line at `crates/rdocx/src/field.rs:8139`
+- [x] GREEN on the fixed source, A4 digests equal, then M1 to M5 each in its own export and target
+- [x] Existing controls and the A5 inventory rerun, exits and counts from the runs
+- [x] HLD 04 and HLD 10 sentences
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X315, return relationship exhaustion from rich mail merge images`, with `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 

@@ -77954,6 +77954,263 @@ mod tests {
     }
 
     #[test]
+    fn rich_mail_merge_returns_relationship_exhaustion_instead_of_panicking() {
+        use crate::{
+            MailMergeData, MailMergeFormatContext, MailMergeFormattedText, MailMergeImage,
+            MailMergeRecord, MailMergeValue,
+        };
+        use sha2::{Digest, Sha256};
+        use std::io::Read;
+
+        fn field(name: &str) -> String {
+            format!(
+                r#"<w:p><w:fldSimple w:instr="MERGEFIELD {name}"><w:r><w:t>stored</w:t></w:r></w:fldSimple></w:p>"#
+            )
+        }
+        // The main relationships hold the External hyperlink rId4294967295,
+        // the shape the F-X313 probes saved and reopened.
+        fn template_bytes(body: &str, exhausted: bool) -> Vec<u8> {
+            let mut seed = Document::new();
+            let mut package =
+                OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+            let xml = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                .unwrap();
+            assert!(
+                xml.contains("<w:body>"),
+                "fixture document.xml has no <w:body>"
+            );
+            let xml = xml.replacen("<w:body>", &format!("<w:body>{body}"), 1);
+            package.set_part("/word/document.xml", xml.into_bytes());
+            if exhausted {
+                package
+                    .get_or_create_part_rels("/word/document.xml")
+                    .items
+                    .push(oxml_opc::relationship::Relationship {
+                        id: format!("rId{}", u32::MAX),
+                        rel_type: rel_types::HYPERLINK.to_owned(),
+                        target: "https://example.com/max".to_owned(),
+                        target_mode: Some("External".to_owned()),
+                    });
+            }
+            let mut output = Cursor::new(Vec::new());
+            package.write_to(&mut output).unwrap();
+            output.into_inner()
+        }
+        fn outcome<T>(result: std::thread::Result<Result<T>>) -> (String, Option<T>) {
+            match result {
+                Ok(Ok(value)) => ("returned".to_owned(), Some(value)),
+                Ok(Err(error)) => (format!("error {error:?}"), None),
+                Err(payload) => {
+                    let text = payload
+                        .downcast_ref::<String>()
+                        .cloned()
+                        .or_else(|| {
+                            payload
+                                .downcast_ref::<&str>()
+                                .map(|text| (*text).to_owned())
+                        })
+                        .unwrap_or_else(|| "<non-string payload>".to_owned());
+                    (format!("panic {text}"), None)
+                }
+            }
+        }
+        fn image(width: Length) -> MailMergeValue {
+            MailMergeValue::Image(MailMergeImage {
+                data: super::watermark_tests::PNG.to_vec(),
+                filename: "logo.png".to_owned(),
+                width,
+                height: Length::emu(19),
+            })
+        }
+        fn record(values: Vec<(&str, MailMergeValue)>) -> MailMergeRecord {
+            MailMergeRecord {
+                values: values
+                    .into_iter()
+                    .map(|(name, value)| (name.to_owned(), value))
+                    .collect(),
+                regions: BTreeMap::new(),
+            }
+        }
+        fn data(records: Vec<MailMergeRecord>) -> MailMergeData {
+            MailMergeData {
+                records,
+                sources: BTreeMap::new(),
+            }
+        }
+        fn rich(template: &Document, data: &MailMergeData) -> (String, Option<Vec<Document>>) {
+            let before = fx311_package_bytes(template);
+            let result = outcome(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+                || template.mail_merge_rich(data, None),
+            )));
+            assert_eq!(fx311_package_bytes(template), before);
+            result
+        }
+        fn sections(template: &Document, data: &MailMergeData) -> (String, Option<Document>) {
+            let before = fx311_package_bytes(template);
+            let result = outcome(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+                || template.mail_merge_sections_rich(data, None),
+            )));
+            assert_eq!(fx311_package_bytes(template), before);
+            result
+        }
+        fn digests(label: &str, output: &mut Document) {
+            let mut archive =
+                zip::ZipArchive::new(Cursor::new(output.to_bytes().unwrap())).unwrap();
+            for name in [
+                "word/document.xml",
+                "word/_rels/document.xml.rels",
+                "[Content_Types].xml",
+            ] {
+                let mut bytes = Vec::new();
+                archive
+                    .by_name(name)
+                    .unwrap()
+                    .read_to_end(&mut bytes)
+                    .unwrap();
+                let digest = Sha256::digest(&bytes)
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>();
+                println!("FX315 {label} {name} sha256 {digest}");
+            }
+        }
+
+        let logo = field("Logo");
+        let exhausted_logo = template_bytes(&logo, true);
+        let open = |bytes: &[u8]| Document::from_bytes(bytes).unwrap();
+        let one_image = data(vec![record(vec![("Logo", image(Length::emu(11)))])]);
+
+        // A0, on a twin, so no merge leg shares a template A0 serialized.
+        let mut twin = open(&exhausted_logo);
+        Document::from_bytes(&twin.to_bytes().expect("A0 fixture: the template saves"))
+            .expect("A0 fixture: the saved template reopens");
+
+        let mut legs = Vec::new();
+        legs.push(("A1a", rich(&open(&exhausted_logo), &one_image).0));
+        let table = format!(
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc>{logo}</w:tc></w:tr></w:tbl>"#
+        );
+        legs.push((
+            "A1b",
+            rich(&open(&template_bytes(&table, true)), &one_image).0,
+        ));
+        let two_records = data(vec![
+            record(vec![("Logo", MailMergeValue::Text("first".to_owned()))]),
+            record(vec![("Logo", image(Length::emu(11)))]),
+        ]);
+        legs.push(("A1c", rich(&open(&exhausted_logo), &two_records).0));
+        legs.push(("A1d", sections(&open(&exhausted_logo), &one_image).0));
+
+        let ordered = open(&template_bytes(
+            &format!("{}{logo}{}", field("Before"), field("After")),
+            true,
+        ));
+        let ordered_data = data(vec![record(vec![
+            ("Before", MailMergeValue::Text("before".to_owned())),
+            ("Logo", image(Length::emu(11))),
+            ("After", MailMergeValue::Text("after".to_owned())),
+        ])]);
+        let mut log = Vec::new();
+        let mut formatter = |context: &MailMergeFormatContext<'_>,
+                             _text: &mut MailMergeFormattedText| {
+            log.push(context.field_name.to_owned());
+            Ok(())
+        };
+        let before = fx311_package_bytes(&ordered);
+        let (result, _) = outcome(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+            || ordered.mail_merge_rich(&ordered_data, Some(&mut formatter)),
+        )));
+        assert_eq!(fx311_package_bytes(&ordered), before);
+        legs.push(("A2a", result));
+        legs.push(("A2a log", format!("{log:?}")));
+        let invalid_text = data(vec![record(vec![
+            ("Before", MailMergeValue::Text("\u{0}".to_owned())),
+            ("Logo", image(Length::emu(11))),
+        ])]);
+        let before_logo = template_bytes(&format!("{}{logo}", field("Before")), true);
+        legs.push(("A2b", rich(&open(&before_logo), &invalid_text).0));
+        let zero_width = data(vec![record(vec![("Logo", image(Length::emu(0)))])]);
+        legs.push(("A2c", rich(&open(&exhausted_logo), &zero_width).0));
+        let mut both = open(&exhausted_logo);
+        both.identifiers.drawing_ids.insert(u32::MAX);
+        legs.push(("A2d", rich(&both, &one_image).0));
+
+        let plain = data(vec![record(vec![(
+            "Logo",
+            MailMergeValue::Text("plain".to_owned()),
+        )])]);
+        let (result, outputs) = rich(&open(&exhausted_logo), &plain);
+        legs.push(("A3a", result));
+        legs.push((
+            "A3a text",
+            outputs.map_or_else(String::new, |outputs| outputs[0].paragraphs()[0].text()),
+        ));
+        let mut fragment = Document::new();
+        fragment.add_picture(
+            super::watermark_tests::PNG,
+            "a.png",
+            Length::pt(1.0),
+            Length::pt(1.0),
+        );
+        let fragment = data(vec![record(vec![(
+            "Insert",
+            MailMergeValue::Fragment(fragment.to_bytes().unwrap()),
+        )])]);
+        let insert = template_bytes(&field("Insert"), true);
+        legs.push(("A3b", rich(&open(&insert), &fragment).0));
+
+        let valid_logo = template_bytes(&logo, false);
+        let (result, outputs) = rich(&open(&valid_logo), &one_image);
+        legs.push(("A4a", result));
+        if let Some(mut outputs) = outputs {
+            digests("rich", &mut outputs[0]);
+        }
+        let (result, output) = sections(&open(&valid_logo), &one_image);
+        legs.push(("A4b", result));
+        if let Some(mut output) = output {
+            digests("sections", &mut output);
+        }
+        let mut drawing = open(&valid_logo);
+        drawing.identifiers.drawing_ids.insert(u32::MAX);
+        legs.push(("A4c", rich(&drawing, &one_image).0));
+
+        let exhausted = r#"error Other("relationship id range is exhausted")"#;
+        let expected = vec![
+            ("A1a", exhausted.to_owned()),
+            ("A1b", exhausted.to_owned()),
+            ("A1c", exhausted.to_owned()),
+            ("A1d", exhausted.to_owned()),
+            ("A2a", exhausted.to_owned()),
+            ("A2a log", r#"["Before"]"#.to_owned()),
+            (
+                "A2b",
+                r#"error Other("rich mail merge field Before contains invalid XML character U+0000")"#
+                    .to_owned(),
+            ),
+            (
+                "A2c",
+                r#"error Other("rich mail merge image Logo has non-positive dimensions")"#
+                    .to_owned(),
+            ),
+            ("A2d", exhausted.to_owned()),
+            ("A3a", "returned".to_owned()),
+            ("A3a text", "plain".to_owned()),
+            (
+                "A3b",
+                r#"error Other("rich mail merge relationship allocation failed for /word/document.xml: relationship id range is exhausted")"#
+                    .to_owned(),
+            ),
+            ("A4a", "returned".to_owned()),
+            ("A4b", "returned".to_owned()),
+            (
+                "A4c",
+                r#"error Other("drawing id range is exhausted")"#.to_owned(),
+            ),
+        ];
+        assert_eq!(legs, expected);
+    }
+
+    #[test]
     fn background_and_anchored_images_roll_back_drawing_id_exhaustion() {
         fn assert_rollback(mutation: impl FnOnce(&mut Document)) {
             let mut document = Document::new();
