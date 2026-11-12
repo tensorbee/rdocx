@@ -23,7 +23,7 @@
 |------|-------|------|--------|-------|
 | F-X284 | Review performance and memory and rank optimization work | M | done | - |
 | F-X285 | Complete carried numerical performance targets | L | in-progress | codex |
-| F-X286 | Qualify and reduce memory footprint and retained history | L | in-progress | codex |
+| F-X286 | Qualify and reduce memory footprint and retained history | L | in-progress | claude |
 | F-X287 | Repair note comparison after Word-save normalization | L | in-progress | codex |
 | F-X288 | Repair seven native ordinary furniture-frame differences | L | in-progress | codex |
 | F-X289 | Requalify historical native kerning and right-edge coverage | L | in-progress | codex |
@@ -258,3 +258,14 @@ separately labelled Body-key behavior change as distinct commits. The plan
 stays approved. F-X295 work budgets for the new sites, installed public and
 typing, F-X286 combined repair, the full Native lib, timing, RSS and every final
 union obligation remain pending, with no AS_BUILT or SPRINT_TRACKER entry.
+
+## F-X286 claim transfer
+
+On 2026-11-12 the user chose option A for Q-S961-INT-02. F-X286 ownership
+transfers from codex to claude on a new worker branch `work/f-x286-claude` cut
+from the current sprint head. The original codex claim, its immutable Base
+`305417fc`, branch `work/f-x286-codex` and the opaque-export-held worktree stay
+untouched as retained history. The held seven-path diff (`ec040fe8`) is applied
+to the new worker only after hash verification. No F-X286 failure, final
+obligation or user scope decision changes with this transfer.
+
