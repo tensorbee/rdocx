@@ -12,7 +12,7 @@
 Design lines 225 to 238 replace every R3 read with `decoded_and_normalized_value(..)?`. quick-xml 0.41.0 returns `EscapeError::UnrecognizedEntity` for `&nbsp;` and an unterminated entity error for a bare `&` (`quick-xml-0.41.0/src/escape.rs:295`, `:807`). The `?` makes each one a parse error. The raw readers accept both today:
 - `crates/rdocx-oxml/src/styles.rs:2407-2415`, `crates/rdocx-oxml/src/run_properties.rs:1090-1093` and `crates/rdocx-oxml/src/properties.rs:506-517` read with `from_utf8` only.
 - Probe on the predecessor wheel: a style `w:name w:val="a&nbsp;b"` or `"a&b"` opens, and `Style.name` reads the raw text. A run `w:rFonts w:ascii="a&nbsp;b"` or `"a&b"` opens, and `Font.name` reads the raw text.
-- The R1 comment reader refuses the same bytes for the whole document: `Document.from_bytes` raises `XmlError` "unrecognized entity `nbsp`" and "Cannot find ';' after '&'".
+- The R1 comment reader refuses the same bytes for the whole document: `Document.from_bytes` raises `XmlError` "unrecognized entity `nbsp`" and `Cannot find ';' after '&'`.
 
 So after the repair, documents that rdocx opens today fail to open whenever a style name, style id, style reference, run font or any of the 40 `get_word_val_attr` values holds such a reference. Three plan statements are therefore wrong:
 - Design line 232 says only "the error text of an invalid value can differ" for the token callers. For example a `w:jc` value that today degrades through `ST_Jc::from_str(..).ok()` would now fail the whole parse.
