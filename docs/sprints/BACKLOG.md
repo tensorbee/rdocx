@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 342 | 305 | 21 | 12 |
-| **Total** | **673** | **587** | **21** | **61** |
+| X, Cross-cutting | 342 | 306 | 20 | 12 |
+| **Total** | **673** | **588** | **20** | **61** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -894,7 +894,7 @@ HLD14 contract before adopting contributor changes.
 | F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S96.1 | S | done |
 | F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | S96.1 | M | done |
 | F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | S96.1 | L | in-progress |
-| F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S96.1 | S | in-progress |
+| F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S96.1 | S | done |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | S96.1 | M | pending |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S96.1 | S | pending |
 
