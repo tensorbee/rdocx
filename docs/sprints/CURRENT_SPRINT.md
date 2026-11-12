@@ -27,7 +27,7 @@
 | F-X287 | Repair note comparison after Word-save normalization | L | in-progress | codex |
 | F-X288 | Repair seven native ordinary furniture-frame differences | L | in-progress | codex |
 | F-X289 | Requalify historical native kerning and right-edge coverage | L | in-progress | codex |
-| F-X290 | Repair measured legacy Word kerning and line-number edge differences | L | in-progress | codex |
+| F-X290 | Repair measured legacy Word kerning and line-number edge differences | L | in-progress | claude |
 | F-X291 | Preserve whole-word runs in word-granularity comparison | M | done | - |
 | F-X292 | Move complete comment-thread anchors with their root | L | in-progress | codex |
 | F-X293 | Align grid-span and cell-merge empty-cell handling | M | in-progress | codex |
@@ -286,6 +286,10 @@ union obligation remain pending, with no AS_BUILT or SPRINT_TRACKER entry.
 On 2026-11-12 the INT found 19 tests failing on the sprint branch that all pass at main eb980e94. A bisect with a fresh build per commit attributes them (evidence in the temp custody directory `s961-fail19-1`). F-X290 at 78a3c9dc accounts for 11, each moving by exactly the declared Carlito baseline shift. F-X287 at 64846d79 accounts for 5: two regressions in legacy comparison custody, one stale marker pin, one test that needs a gitignored input and whose fallback fails like the regressions, and the split reference wrapper pin of Q-S961-INT-29. F-X292 at 64d0cdd9 accounts for 1 regression in comment moves across tab and break. F-X291 at d0420652 accounts for 1 stale pin. The last one passes once the rdocx CLI binary is built. The F-X287 handoff had reused integration outcomes from an earlier source.
 
 Under Q-S961-INT-30 the user chose claude to remediate all four stories on new claude worker branches, leaving the codex branches and worktrees untouched. Each fix gets actual RED and GREEN, independent microscope and its own labelled commit. Under Q-S961-INT-31 the user chose to withdraw only the F-X290 body baseline rule, because the Word 16 measurement at Calibri 48 pt in `a_first_line_puts_its_baseline_where_word_draws_it` moves from 0.10 pt to 0.79 pt from Word under it. The rest of F-X290 stays. Its declared hash and pixel delta no longer applies, and the 11 pt residual and saved-line gap return to the open F-X290 obligations.
+
+## F-X290 remediation transfer
+
+On 2026-11-12 the user routed the F-X290 remediation to claude under Q-S961-INT-30 and withdrew its body baseline rule under Q-S961-INT-31. F-X290 ownership moves from codex to claude on a new worker branch `work/f-x290-claude` cut from the current sprint head. The codex branch `work/f-x290-codex`, its integration at 78a3c9dc and its held worktree stay untouched as retained history. The remediation removes only the body rule, keeps the rest of the integrated F-X290 source and restores the eleven failing tests without changing their expectations. No other F-X290 obligation or acceptance row changes with this transfer.
 
 ## F-X300 claim transfer
 
