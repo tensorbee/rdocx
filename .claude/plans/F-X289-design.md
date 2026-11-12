@@ -627,10 +627,13 @@ opening and closing tags and every opaque child keep their source bytes.
 Disposition of the other generated-content closures (S1, N5). The shared
 helpers `toc_close_fragment_namespaces` and `xml_fragment_with_namespaces`
 stay unchanged. The runs at field.rs 12678 to 12681 are regenerated on every
-rebuild from the same inputs, and the whole roots inserted at 13085 (a tabs
-root), 13093 (whole properties) and the bookmark insertions at 12092 and 12104
+rebuild from the same inputs, and the bookmark insertions at 12092 and 12104
 are inserted once and then retained, so each is repeat-stable and stays
-unchanged.
+unchanged. The whole roots inserted at 13085 (a tabs root) and 13093 (whole
+properties that carry tabs) keep their first-insertion closure unchanged, but
+on the next rebuild their stops are existing children of a retained tabs root
+and reach the retained-tabs branch at 13116. The scope-aware rule therefore
+repairs their repeat bytes too (A17 correction, review pass 5 S7).
 
 The `xmlns:w` that 13085 places on an inserted `w:tabs` root is not covered by
 the existing scan exemption at 12874 to 12884 and is classified as opaque by a
@@ -657,7 +660,7 @@ earlier builds therefore converge once and then remain stable.
 |---|---|---|---|
 | A15 | Complex TOC whose retained entry pPr already has w:tabs: the spacing-only shell after its first rebuild, the exact first-rebuild output of 273-toc-merge0-styled0, and a Word-style two-entry tabbed TOC | Byte-identical document.xml across rebuild 1, rebuild 2 and reopen-then-rebuild, no generated w:tab carrying a redundant xmlns:w, unchanged retained w:tabs opening, closing and opaque bytes | The current redundant closure, and any rule that still declares w when the scope already binds it |
 | A16 | Fixtures stated so they reach the retained-tabs branch at field.rs 13116 (S5): (a) the WordprocessingML prefix is an alias q, the retained root is q:tabs with q:tab stops and prefix w is rebound to a foreign URI on that q:tabs root itself, (b) the converse, where the entry style is q:pStyle, the paragraph-properties scope binds w to a foreign URI and the retained q:tabs root alone rebinds w to the WordprocessingML URI, (c) a document that never binds w, using only q, like the q-only documents at regression_test.rs around 16938, (d) a default-namespace tabs root where w is not bound to the WordprocessingML URI, whose stops carry alias-qualified attributes or which is empty, because unprefixed stop attributes are in no namespace and block the overlay (N7) | The retained tabs opening and closing tags are byte-unchanged, proving the branch was reached, and generated stops carry xmlns:w for the WordprocessingML URI exactly when the full retained scope does not already provide it | Filtering against the paragraph-properties bindings parameter instead of old.namespaces, and a URI-only rule that ignores the prefix |
-| A17 | One-entry complex TOC whose first rebuild inserts a whole w:tabs root, then repeat and reopen-then-rebuild | Byte-identical document.xml across the three rebuilds | Any repair that reclassifies or rewrites the inserted tabs root on repeat. This is a stability control, GREEN before and after, not a branch decision |
+| A17 | One-entry complex TOC whose first rebuild inserts a whole w:tabs root, then repeat and reopen-then-rebuild | Byte-identical document.xml across the three rebuilds | The current redundant closure on a one-entry repeat, and any repair that reclassifies or rewrites the inserted tabs root on repeat. A defect control, RED on the current source and GREEN after the repair |
 | A18 | First rebuild of each exact original four input and of the spacing-only shell | document.xml byte-identical to the current source's first rebuild | An over-broad fix inside the shared helpers or at 13085 or 13093 that changes first-insertion bytes |
 
 Carriers (S4, S6, N6). A15 and A18 for synthetic shells, the Word-style TOC
@@ -694,7 +697,7 @@ word/document.xml member against its digest before the repeat assertions. The ex
 crates/rdocx/tests/regression_test.rs around line 402127 rebuilds twice but
 only checks reopen equality, which is why it missed this defect. Do not weaken
 it. A15 and A16 must be RED on the current source where they exercise the
-defect and GREEN after the repair. A17 and A18 must be GREEN before and after. Rerun the
+defect and GREEN after the repair. A18 must be GREEN before and after. Rerun the
 installed public original four through a reviewed preparation successor with
 fresh producers. Fresh Native and CLI outputs are needed where this change
 affects their bytes.
@@ -707,7 +710,9 @@ spliced under a retained tabs scope that already maps prefix w to the
 WordprocessingML URI loses exactly one 71-byte xmlns:w declaration and nothing
 else changes. The first rebuild of the original four is unchanged. A Word-style
 two-entry tabbed TOC loses 142 bytes on its first rebuild. Documents decorated
-by earlier builds lose those declarations once and then stay stable. No scan
+by earlier builds lose those declarations once and then stay stable. A
+one-entry TOC whose first rebuild inserted a tabs root loses one 71-byte
+declaration on its next rebuild and then stays stable. No scan
 classification or topology changes.
 
 Hash expectation: unchanged. scripts/hash_harness.py runs only
@@ -734,3 +739,19 @@ smells. Its packet, references and diagnosis are retained under
 `.claude/scratch/S96.1-design-inputs/f-x289`. Adoption is not implementation,
 runtime or final evidence. The running worker acknowledges this revision in
 its progress record before any affected source change.
+
+A17 correction: actual pre-repair implementation evidence, retained at
+`.claude/scratch/S96.1-design-inputs/f-x289/a17-correction-1` (runs 005 and
+throwaway 001, CONTROLS.json, OVERLAY_BEHAVIOR.patch, the pre-repair field.rs
+and CUSTODY.sha256, where THROWAWAY_PROVENANCE.txt lists a stale field.rs hash
+and RUNS.json is the accurate record), observed A17 RED, a one-entry TOC growing 1363 to 1434 on repeat, contradicting
+the adopted claim that A17 is GREEN before and after. Revision 4 proved only
+that keep_end_root topology cannot change on repeat, which still holds, so no
+exemption change remains decided. Claude INT corrected the disposition
+paragraph, A17, the before-and-after sentence and the raw delta on 2026-11-12
+after independent contract review pass 5
+(`../reviews/F-X289-overlay-namespace-contract-pass-5.md`) and its affected
+confirmation pass 6 (`../reviews/F-X289-overlay-namespace-contract-pass-6.md`).
+No other contract text changes. The running worker acknowledges this corrected
+text in its progress record before applying the repair, and final evidence is
+rerun at the committed source.
