@@ -55,6 +55,10 @@ OOXML font key are the only source for deterministic deobfuscation. The font
 record name becomes the layout alias for the loaded face before bundled
 fallback. No authoring or render path discovers a host font for embedding.
 
+The optional `parallel` export window changes scheduling only. Deterministic
+output bytes and checked errors are identical with the feature on and off, so
+baselines are recorded once for both.
+
 `Engine::new_deterministic()` and `layout_document_deterministic()` carry that
 database through layout. The public facade exposes
 `Document::render_page_to_png_deterministic()`,
@@ -338,6 +342,11 @@ weight400-versus700 discrimination. It establishes no general browser result.
 | `rpptx` | `render` | on | Pulls in `rpptx-render`, `oxml-pdf`, and the private bounded PDF importer |
 | `rpptx-wasm` | `render` | off | Adds `toPdf` through the deterministic facade renderer |
 | `rdocx-py`, `rpptx-py` | `extension-module` | off | Must stay off for `cargo test` |
+| `oxml-pdf` | `parallel` | off | Bounded two-job PDF and raster export work. Sequential on wasm32 |
+| `rdocx` | `parallel` | off | Forwards to `oxml-pdf/parallel` |
+| `rpptx` | `parallel` | off | Forwards to `oxml-pdf?/parallel` when `render` is selected |
+| `rdocx-cli`, `rpptx-cli` | `parallel` | off | Explicit opt-in CLI recipe through the facade |
+| `rdocx-py`, `rpptx-py` | `parallel` | off | Explicit opt-in wheel recipe through the facade |
 
 The workspace dependency entries for `oxml-layout`, `oxml-pdf`,
 `rdocx-layout`, and `rdocx` are default-off so a member can select the exact
@@ -356,6 +365,20 @@ The unpublished Python support crate has a mandatory signature-enabled OPC
 edge for its two concrete binding consumers. Isolated CLI-support default and
 no-default graphs exclude OPC and crypto. Native defaults and WASM do not
 select signing. Python, WASM and CLI manifests do not select agile-encryption.
+
+The `parallel` feature adds no dependency and no runtime switch. Its only
+consumers are the two facades, the two CLIs and the two binding crates, and no
+default or standard distribution recipe selects it. `rdocx-wasm` and
+`rpptx-wasm` do not forward it, and the code takes the sequential route on
+wasm32 even when feature unification enables the name. The opt-in CLI recipe
+is `cargo build --release --locked --package <rdocx-cli|rpptx-cli> --target
+<target> --features parallel`, keeping each package's default features. The
+musl route keeps `--no-default-features` and adds `--features parallel`. The
+opt-in wheel recipe uses the existing binding directory, interpreter and
+pinned maturin producer with both `extension-module` and `parallel` enabled.
+The ordinary wheel keeps the existing pyproject feature list. Each artifact
+records its target and effective feature graph. Standard distribution
+enablement requires the bounded-memory and deterministic qualification first.
 
 Raster encoding dependencies are intentionally narrow. `jpeg-encoder` and
 `tiff` are direct `oxml-pdf` dependencies with default features disabled,

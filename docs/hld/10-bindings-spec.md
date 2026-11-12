@@ -253,6 +253,14 @@ rendering of one document shares the immutable cached result after the first
 layout for that font mode. That is a capability python-docx has no equivalent
 for.
 
+Inside one export, the default-off `parallel` feature can additionally run
+pure page, font and image jobs of the completed layout on one worker. It never
+calls back into Python, touches a Python object or mutates the held document.
+No Python keyword, environment knob, signature or export is added. Only the
+explicit opt-in wheel recipe in `docs/hld/15-build-and-toolchain.md` selects
+it, the ordinary wheel keeps its existing feature list, and both produce the
+same bytes and exceptions.
+
 ## Python API shape
 
 **Drop-in compatibility is an explicit non-goal. Source compatibility for the

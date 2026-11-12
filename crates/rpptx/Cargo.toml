@@ -22,6 +22,7 @@ default = ["default-template", "render", "system-fonts"]
 agile-encryption = ["oxml-opc/agile-encryption"]
 default-template = ["dep:scraper"]
 digital-signatures = ["oxml-opc/digital-signatures"]
+parallel = ["oxml-pdf?/parallel"]
 render = [
     "dep:jpeg-encoder",
     "dep:lopdf",

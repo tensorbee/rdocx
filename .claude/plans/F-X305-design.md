@@ -114,11 +114,12 @@ All49 keys and7 pixels must be byte-identical with feature on/off and versus the
 ## Implementation checklist
 
 - [x] Root reconciled the selected source contract and answered design decisions. Actual implementation and final qualification are still pending.
-- [ ] Revalidate source pins, actual dependencies and shared file leases before claim.
-- [ ] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
-- [ ] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
-- [ ] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
-- [ ] Update exactly the HLD worklist, then obtain an actual independent microscope.
+- [x] Revalidate source pins, actual dependencies and shared file leases before claim. Claimed at 7d950f5a with no shared active source file.
+- [x] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair. Predecessor off GREEN and on activation RED.
+- [x] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
+- [x] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately. Recorded in `../reviews/F-X305-scoped-verification.md`.
+- [x] Update exactly the HLD worklist, then obtain an actual independent microscope. Pass 3 clean.
+- [x] Adopt accurate feature-local metadata, pass affected cheap checks and validate the actual scoped final-acceptance handoff against source Head `dc822d4510c46b989e3c02382c552595ce79acf0`.
 - [ ] Integrate applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
 
 ## Contract closure
@@ -275,3 +276,17 @@ retained cache, extra LOCAL provider gate or standard distribution enablement
 is introduced. Every actual scoped check, meaningful predecessor semantic/work
 control, independent implementation microscope and original final union rider
 remains pending. Consolidated elapsed and RSS qualification follow composition.
+
+## INT engineering clarification, flat-page content pairing
+
+On 2026-11-12 Claude INT resolved an implementation fact found during the
+first local GREEN. Page content construction recurses through nested groups
+and the approved worker uses a 2 MiB stack, so a caller-built layout with
+extreme nesting could overflow on the worker where the caller would render.
+The parallel feature must never turn an input that renders sequentially into
+an abort. The content construction plus compression window therefore pairs
+only pages whose top-level content has no group or marked-content container,
+since content emission recurses through both, mirroring the raster rule. Such
+pages stay sequential on the caller. Tagged pages wrapped in marked content
+therefore build on the caller. The 2 MiB bound, ordering, error and output
+contracts are unchanged. This narrows activation only and changes no output.

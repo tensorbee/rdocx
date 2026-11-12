@@ -14,6 +14,10 @@ keywords.workspace = true
 categories.workspace = true
 include = ["src/**/*", "assets/sRGB2014.icc", "assets/LICENSE-sRGB2014", "README.md"]
 
+[features]
+# Optional bounded two-job page/font/image export work. Default off, sequential on wasm32.
+parallel = []
+
 [package.metadata.release]
 shared-version = "incubating"
 tag-name = "rpptx-v{{version}}"

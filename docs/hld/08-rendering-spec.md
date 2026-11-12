@@ -455,6 +455,46 @@ Stroke construction operates in point-space geometry, with the same synthesis
 width, round joins and caps and baseline shear as PDF. Independent outline and
 analytic rectangle controls distinguish paint geometry from advance metrics.
 
+## Optional two-job export window
+
+The default-off `oxml-pdf` `parallel` feature lets the PDF writer and the
+rasteriser run some pure jobs of a completed layout on one worker. Layout,
+pagination, shaping, field evaluation, font discovery and resolution and
+PowerPoint slide lowering stay sequential before any job. Feature off, every
+wasm32 build and a host reporting at most one available thread take the
+complete ordinary sequential route.
+
+A window is one caller job and one worker job. The later job runs on a scoped
+worker with a requested 2 MiB stack, the earlier job runs on the caller, and
+the worker is joined exactly once. No second worker and no next pair start
+while a later result is held, so at most two jobs are active and at most one
+later result is pending. A last unpaired job runs on the caller. Worker
+creation failure happens before either job starts and replays the pair on the
+ordinary sequential route.
+
+| Stage | Job | Pairing and serial frontier |
+|---|---|---|
+| Font preparation | Source lookup and complete `prepare_font` with its own exclusive `FontUsage` loan | Adjacent used FontIds in BTree order. Each successful font is inserted before the next outcome is selected. All preparation precedes PDF allocation |
+| Font stream compression | Existing level 6 zlib compression | Subset and ToUnicode CMap of one font. The subset stream is written before the CMap outcome is selected |
+| Image decode | Complete `decode_image` | Two nonempty occurrences of one direct page, a page with no group or marked content whose nonempty images sniff as PNG or JPEG. Other pages keep the walker. References are allocated on the caller only after a successful decode |
+| Image pixel compression | Existing level 6 zlib compression | Color and alpha of one non-JPEG entry with a soft mask. The color XObject is written before the mask outcome is selected. JPEG stays pass-through |
+| Page content | Complete `build_page_content` and compression | Adjacent flat pages, whose content has no group or marked-content container. A page with either container builds on the caller, so the fixed worker stack never adds recursion depth. The earlier page's stream, dictionary, resources and annotation references are written before the later outcome is selected |
+| PNG and JPEG raster | Complete page rendering and existing encoder | Adjacent selections in caller order whose pages have no background and only filled rectangles, lines, text runs and empty or PNG/JPEG images |
+| Legacy all-pages PNG | The existing per-page operation | Adjacent direct pages. An omitted earlier page is normal progress |
+
+The single-page PNG wrapper and TIFF container output stay sequential.
+`render_pages` validates the whole request once before any job, in the
+existing error order. Workers never allocate PDF object IDs, write the PDF or
+share mutable writer, font manager, document or binding state.
+
+Outcomes follow original source order. An earlier ordinary error wins over a
+later error or panic, and the later result is dropped unpublished. An earlier
+panic resumes after the join. A later panic resumes only after the earlier
+computation and its original serial consumer succeeded. Exported bytes, object
+numbering, resource names, page order and checked errors are identical with
+the feature on and off. Actual allocation failure keeps its existing channel.
+A dropped later panic can still print through the process panic hook.
+
 ## The SVG backend
 
 The private `rdocx` SVG backend consumes one zero-based page from an immutable

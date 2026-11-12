@@ -149,6 +149,55 @@ The animation oracle fixture explicitly suppresses inherited line and effects on
 
 The canonical wipe releases its completed filter before the later opacity phases. A source-bound one-literal held/remove native control preserves all nine sample clocks and retains the held-source failure as explicit unsupported effect-composition evidence. Native reference admission keeps the historical16.104 exact halo240 equality and250 inequality profile. The independently reviewed16.114.1 plain-source profile pins both observed240 bounds exactly and applies the unchanged1pt geometry limit to their difference. Its250 control must exceed1pt and the240 difference. This is an explicit source-specific acceptance amendment, with the failed historical predicate retained. It does not alter cutoffs, source paint/placement, sample clocks or product1pt/0.99 bounds. A passing timeline SSIM alone does not qualify the halo profile.
 
+## Two-job export window controls
+
+The `oxml-pdf` lib tests drive a test-only probe at the real job and serial
+consumer points. It records actual job starts and completions, the completing
+thread, active jobs and worker results held before their consumer. It can force
+the sequential route, fail worker creation before a pair starts, stall an
+earlier job until its partner finishes and inject a panic after a job or at the
+end of a consumer. No shipping callback or user error policy is added.
+
+Each control asserts complete functional output before any activation
+predicate. A four-page fixture with three fonts, a variable instance, RGBA
+PNGs, a JPEG, a broken sniffed PNG, empty images, a nested tagged gradient page
+and an outline compares checked and legacy PDF, PNG, JPEG, TIFF, all-pages and
+single-page output with the forced sequential route, then requires real worker
+jobs in every promised stage. Reverse completion, duplicate FontIds, caller
+order and request refusals keep serial bytes and errors. An earlier missing
+font beats a later unembeddable font and a later font whose real preparation
+completes on the worker and then panics. An earlier zero-size or oversized
+raster page beats a later raster job panic that really ran. Page content has
+no ordinary failure. For fonts, compression, decode, page content and raster,
+an earlier consumer panic beats a later job panic, and a later panic follows
+the earlier consumer. A stalled earlier job with many later pages proves at
+most two active jobs, one held result and no job started while a result is
+pending. Worker creation failure, zero and one job and held layouts take the
+sequential route.
+
+The variable bold Thai instance prepares on the worker beside accented Carlito
+text whose glyphs are composite, prepared on the caller. The regular Thai face
+prepares on the worker beside the variable bold instance on the caller.
+Subsets, CMaps, widths, variations and PDFs are identical.
+Flat pages carrying GIF, EMF, WMF or an unsniffed MIME-fallback image keep the
+walker and caller for decode and raster, while direct pages still pair. A page
+with a group, or with only marked content, and its would-be partner build
+content on the caller, in natural and reordered page orders, while adjacent
+flat pages still pair. Mutation runs that resume a later font panic first,
+admit every image or exclude only groups fail these controls.
+
+The probe also records source-defined buffer capacities in bytes: each job's
+result and any temporary pixmap or uncompressed content it drops. It tracks
+every completed result until its serial consumer ends. In the stalled control
+the per-stage live peak is exactly two results whose bytes equal the largest
+recorded pair sum, or one result without the feature, so keeping a result
+into the next window fails. The held peak equals one worker result and every
+result is consumed. Held results are attributed to their pair, and no job
+starts while a result from another pair is held. A test gate makes each worker
+wait until its caller partner started, so the stalled pairs overlap exactly
+and a worker joined before its earlier job runs times out the gate. These are
+buffer capacities, not allocator, RSS or peak-memory evidence.
+
 ## Numbering-aware navigation regression
 
 One source-built multilevel document compares visible markers, TOC, numbered

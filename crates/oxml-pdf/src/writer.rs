@@ -522,7 +522,75 @@ pub(crate) fn write_pdf_impl(
     // Map from (page_index, element_index) to image_entries index
     let mut image_map: HashMap<(usize, usize), usize> = HashMap::new();
 
+    // References are allocated only after a successful decode, in source
+    // order, so a failed decode consumes no IDs.
+    let mut record = |page_idx: usize, current_idx: usize, decoded: Option<image::DecodedImage>| {
+        if let Some(decoded) = decoded {
+            let xobject_ref = alloc();
+            let smask_ref = if decoded.alpha.is_some() {
+                Some(alloc())
+            } else {
+                None
+            };
+            let idx = image_entries.len();
+            image_entries.push(ImageEntry {
+                decoded,
+                xobject_ref,
+                smask_ref,
+            });
+            image_map.insert((page_idx, current_idx), idx);
+        }
+        #[cfg(test)]
+        crate::fx305_consumed("image-decode", (page_idx << 16) | current_idx);
+    };
+
+    let window = crate::two_job_window();
     for (page_idx, page) in layout.pages.iter().enumerate() {
+        if window && direct_decode_page(&page.elements) {
+            // A flat page's slice order is the walker's identity-transformed
+            // leaf order. At most one earlier occurrence waits for a partner.
+            let mut pending: Option<(usize, &[u8], &str)> = None;
+            let mut elem_idx = 0;
+            for element in &page.elements {
+                if matches!(element, PositionedElement::Text(run) if run.text.is_empty() && run.glyph_ids.is_empty())
+                {
+                    continue;
+                }
+                let current_idx = elem_idx;
+                elem_idx += 1;
+                let PositionedElement::Image {
+                    data, content_type, ..
+                } = element
+                else {
+                    continue;
+                };
+                if data.is_empty() {
+                    continue;
+                }
+                let Some(earlier) = pending.take() else {
+                    pending = Some((current_idx, data, content_type));
+                    continue;
+                };
+                let later = (current_idx, data.as_slice(), content_type.as_str());
+                match decode_pair(page_idx, earlier, later) {
+                    Some((decoded, later_decoded)) => {
+                        record(page_idx, earlier.0, decoded);
+                        let later_decoded = later_decoded
+                            .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+                        record(page_idx, current_idx, later_decoded);
+                    }
+                    None => {
+                        // Worker creation failed before either decode started.
+                        record(page_idx, earlier.0, decode_job(page_idx, earlier));
+                        record(page_idx, current_idx, decode_job(page_idx, later));
+                    }
+                }
+            }
+            if let Some(last) = pending {
+                record(page_idx, last.0, decode_job(page_idx, last));
+            }
+            continue;
+        }
         let mut elem_idx = 0;
         walk(&page.elements, &mut |element, _| {
             if matches!(element, PositionedElement::Text(run) if run.text.is_empty() && run.glyph_ids.is_empty())
@@ -538,21 +606,8 @@ pub(crate) fn write_pdf_impl(
                 if data.is_empty() {
                     return;
                 }
-                if let Some(decoded) = image::decode_image(data, content_type) {
-                    let xobject_ref = alloc();
-                    let smask_ref = if decoded.alpha.is_some() {
-                        Some(alloc())
-                    } else {
-                        None
-                    };
-                    let idx = image_entries.len();
-                    image_entries.push(ImageEntry {
-                        decoded,
-                        xobject_ref,
-                        smask_ref,
-                    });
-                    image_map.insert((page_idx, current_idx), idx);
-                }
+                let decoded = decode_job(page_idx, (current_idx, data, content_type));
+                record(page_idx, current_idx, decoded);
             }
         });
     }
@@ -778,18 +833,34 @@ pub(crate) fn write_pdf_impl(
             desc.finish();
         }
 
-        // Font stream (subset TrueType data)
-        let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&prepared.subset_bytes, 6);
+        // Font stream (subset TrueType data). Its compression may pair with
+        // this same font's CMap compression, never with a later font.
+        let paired = if window {
+            deflate_pair(&prepared.subset_bytes, &prepared.cmap_bytes)
+        } else {
+            None
+        };
+        let (compressed, paired_cmap) = match paired {
+            Some((compressed, cmap)) => (compressed, Some(cmap)),
+            None => (deflate_job(&prepared.subset_bytes, 0), None),
+        };
         let mut stream = pdf.stream(stream_ref, &compressed);
         stream.filter(Filter::FlateDecode);
         stream.pair(Name(b"Length1"), prepared.subset_bytes.len() as i32);
         stream.finish();
+        #[cfg(test)]
+        crate::fx305_consumed("deflate", 0);
 
         // ToUnicode CMap stream
-        let compressed_cmap = miniz_oxide::deflate::compress_to_vec_zlib(&prepared.cmap_bytes, 6);
+        let compressed_cmap = match paired_cmap {
+            Some(cmap) => cmap.unwrap_or_else(|payload| std::panic::resume_unwind(payload)),
+            None => deflate_job(&prepared.cmap_bytes, 1),
+        };
         let mut cmap_stream = pdf.stream(cmap_ref, &compressed_cmap);
         cmap_stream.filter(Filter::FlateDecode);
         cmap_stream.finish();
+        #[cfg(test)]
+        crate::fx305_consumed("deflate", 1);
     }
 
     // ── Write image XObjects ─────────────────────────────────────────
@@ -806,8 +877,20 @@ pub(crate) fn write_pdf_impl(
             img.bits_per_component(8);
             img.finish();
         } else {
-            // Raw pixel data, compress with Deflate
-            let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&dec.data, 6);
+            // Raw pixel data, compress with Deflate. Color may pair with this
+            // same entry's alpha compression when a soft mask is written.
+            let mask = match (&dec.alpha, entry.smask_ref) {
+                (Some(alpha), Some(smask_ref)) => Some((alpha, smask_ref)),
+                _ => None,
+            };
+            let paired = match mask {
+                Some((alpha, _)) if window => deflate_pair(&dec.data, alpha),
+                _ => None,
+            };
+            let (compressed, paired_alpha) = match paired {
+                Some((compressed, alpha)) => (compressed, Some(alpha)),
+                None => (deflate_job(&dec.data, 0), None),
+            };
             let mut img = pdf.image_xobject(entry.xobject_ref, &compressed);
             img.filter(Filter::FlateDecode);
             img.width(dec.width as i32);
@@ -818,10 +901,17 @@ pub(crate) fn write_pdf_impl(
                 img.s_mask(smask_ref);
             }
             img.finish();
+            #[cfg(test)]
+            crate::fx305_consumed("deflate", 0);
 
             // Write soft mask (alpha channel) if present
-            if let (Some(alpha), Some(smask_ref)) = (&dec.alpha, entry.smask_ref) {
-                let compressed_alpha = miniz_oxide::deflate::compress_to_vec_zlib(alpha, 6);
+            if let Some((alpha, smask_ref)) = mask {
+                let compressed_alpha = match paired_alpha {
+                    Some(alpha) => {
+                        alpha.unwrap_or_else(|payload| std::panic::resume_unwind(payload))
+                    }
+                    None => deflate_job(alpha, 1),
+                };
                 let mut mask = pdf.image_xobject(smask_ref, &compressed_alpha);
                 mask.filter(Filter::FlateDecode);
                 mask.width(dec.width as i32);
@@ -829,6 +919,8 @@ pub(crate) fn write_pdf_impl(
                 mask.color_space().device_gray();
                 mask.bits_per_component(8);
                 mask.finish();
+                #[cfg(test)]
+                crate::fx305_consumed("deflate", 1);
             }
         }
     }
@@ -843,118 +935,152 @@ pub(crate) fn write_pdf_impl(
     write_gradient_objects(&mut pdf, &gradients, &alpha_states);
 
     // ── Write pages ──────────────────────────────────────────────────
-    for (page_idx, page) in layout.pages.iter().enumerate() {
-        let page_id = page_ids[page_idx];
-        let content_id = content_ids[page_idx];
+    let content_resources = PageContentResources {
+        prepared_fonts: &prepared_fonts,
+        font_refs: &font_refs,
+        image_map: &image_map,
+        alpha_states: &alpha_states,
+        gradients: &gradients,
+        structure: tagged.as_ref(),
+    };
+    // The original serial consumer of one page's compressed content: its
+    // stream, page dictionary, resources and annotation references.
+    let write_page =
+        |pdf: &mut Pdf, page_idx: usize, page: &oxml_layout::PageFrame, compressed: &[u8]| {
+            let page_id = page_ids[page_idx];
+            let content_id = content_ids[page_idx];
+            let mut stream = pdf.stream(content_id, compressed);
+            stream.filter(Filter::FlateDecode);
+            stream.finish();
 
-        // Build content stream
-        let content_bytes = build_page_content(
-            page_idx,
-            page,
-            PageContentResources {
-                prepared_fonts: &prepared_fonts,
-                font_refs: &font_refs,
-                image_map: &image_map,
-                alpha_states: &alpha_states,
-                gradients: &gradients,
-                structure: tagged.as_ref(),
-            },
-        );
-
-        // Compress and write content stream
-        let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&content_bytes, 6);
-        let mut stream = pdf.stream(content_id, &compressed);
-        stream.filter(Filter::FlateDecode);
-        stream.finish();
-
-        // Write page dictionary
-        let mut page_dict = pdf.page(page_id);
-        page_dict.parent(page_tree_id);
-        page_dict.media_box(Rect::new(0.0, 0.0, page.width as f32, page.height as f32));
-        page_dict.contents(content_id);
-        if tagged.is_some() {
-            page_dict.struct_parents(page_idx as i32);
-        }
-
-        // Resources: fonts + images
-        let mut resources = page_dict.resources();
-
-        // Font resources
-        if !prepared_fonts.is_empty() {
-            let mut font_dict = resources.fonts();
-            for (font_id, (type0_ref, _, _, _, _)) in &font_refs {
-                let font_name = format!("F{}", font_id.0);
-                font_dict.pair(Name(font_name.as_bytes()), *type0_ref);
+            // Write page dictionary
+            let mut page_dict = pdf.page(page_id);
+            page_dict.parent(page_tree_id);
+            page_dict.media_box(Rect::new(0.0, 0.0, page.width as f32, page.height as f32));
+            page_dict.contents(content_id);
+            if tagged.is_some() {
+                page_dict.struct_parents(page_idx as i32);
             }
-            font_dict.finish();
-        }
 
-        // Image XObject resources
-        // Sorted by element index. `image_map` is hashed, and its iteration
-        // order reached the /XObject dictionary, so the same page named its
-        // images in a different order on every run.
-        let mut page_images: Vec<(usize, usize)> = image_map
-            .iter()
-            .filter(|((pi, _), _)| *pi == page_idx)
-            .map(|((_, ei), img_idx)| (*ei, *img_idx))
-            .collect();
-        page_images.sort_unstable();
-        let page_image_names: Vec<(String, Ref)> = page_images
-            .into_iter()
-            .map(|(ei, img_idx)| {
-                (
-                    format!("Im{}_{}", page_idx, ei),
-                    image_entries[img_idx].xobject_ref,
-                )
-            })
-            .collect();
+            // Resources: fonts + images
+            let mut resources = page_dict.resources();
 
-        if !page_image_names.is_empty() {
-            let mut xobjects = resources.x_objects();
-            for (name, xobj_ref) in &page_image_names {
-                xobjects.pair(Name(name.as_bytes()), *xobj_ref);
+            // Font resources
+            if !prepared_fonts.is_empty() {
+                let mut font_dict = resources.fonts();
+                for (font_id, (type0_ref, _, _, _, _)) in &font_refs {
+                    let font_name = format!("F{}", font_id.0);
+                    font_dict.pair(Name(font_name.as_bytes()), *type0_ref);
+                }
+                font_dict.finish();
             }
-            xobjects.finish();
-        }
 
-        let page_alpha_states = alpha_states.page_entries(page);
-        if !page_alpha_states.is_empty() {
-            let mut states = resources.ext_g_states();
-            for entry in page_alpha_states {
-                states.pair(Name(entry.name.as_bytes()), entry.reference);
+            // Image XObject resources
+            // Sorted by element index. `image_map` is hashed, and its iteration
+            // order reached the /XObject dictionary, so the same page named its
+            // images in a different order on every run.
+            let mut page_images: Vec<(usize, usize)> = image_map
+                .iter()
+                .filter(|((pi, _), _)| *pi == page_idx)
+                .map(|((_, ei), img_idx)| (*ei, *img_idx))
+                .collect();
+            page_images.sort_unstable();
+            let page_image_names: Vec<(String, Ref)> = page_images
+                .into_iter()
+                .map(|(ei, img_idx)| {
+                    (
+                        format!("Im{}_{}", page_idx, ei),
+                        image_entries[img_idx].xobject_ref,
+                    )
+                })
+                .collect();
+
+            if !page_image_names.is_empty() {
+                let mut xobjects = resources.x_objects();
+                for (name, xobj_ref) in &page_image_names {
+                    xobjects.pair(Name(name.as_bytes()), *xobj_ref);
+                }
+                xobjects.finish();
             }
-            states.finish();
-        }
 
-        let page_gradients: Vec<_> = gradients.page_entries(page_idx).collect();
-        if !page_gradients.is_empty() {
-            let mut patterns = resources.patterns();
-            for entry in page_gradients {
-                patterns.pair(Name(entry.name.as_bytes()), entry.pattern_ref);
+            let page_alpha_states = alpha_states.page_entries(page);
+            if !page_alpha_states.is_empty() {
+                let mut states = resources.ext_g_states();
+                for entry in page_alpha_states {
+                    states.pair(Name(entry.name.as_bytes()), entry.reference);
+                }
+                states.finish();
             }
-            patterns.finish();
-        }
 
-        resources.finish();
-
-        // Annotations (hyperlinks)
-        let mut page_annotations = Vec::new();
-        let mut elem_idx = 0;
-        walk(&page.elements, &mut |element, _| {
-            let current_idx = elem_idx;
-            elem_idx += 1;
-            if matches!(element, PositionedElement::LinkAnnotation { .. })
-                && let Some(reference) = annotation_refs.get(&(page_idx, current_idx))
-            {
-                page_annotations.push(*reference);
+            let page_gradients: Vec<_> = gradients.page_entries(page_idx).collect();
+            if !page_gradients.is_empty() {
+                let mut patterns = resources.patterns();
+                for entry in page_gradients {
+                    patterns.pair(Name(entry.name.as_bytes()), entry.pattern_ref);
+                }
+                patterns.finish();
             }
-        });
 
-        if !page_annotations.is_empty() {
-            page_dict.annotations(page_annotations.iter().copied());
+            resources.finish();
+
+            // Annotations (hyperlinks)
+            let mut page_annotations = Vec::new();
+            let mut elem_idx = 0;
+            walk(&page.elements, &mut |element, _| {
+                let current_idx = elem_idx;
+                elem_idx += 1;
+                if matches!(element, PositionedElement::LinkAnnotation { .. })
+                    && let Some(reference) = annotation_refs.get(&(page_idx, current_idx))
+                {
+                    page_annotations.push(*reference);
+                }
+            });
+
+            if !page_annotations.is_empty() {
+                page_dict.annotations(page_annotations.iter().copied());
+            }
+
+            page_dict.finish();
+            #[cfg(test)]
+            crate::fx305_consumed("page", page_idx);
+        };
+    let mut page_idx = 0;
+    while let Some(page) = layout.pages.get(page_idx) {
+        let later = layout
+            .pages
+            .get(page_idx + 1)
+            .filter(|later| window && flat_page_content(page) && flat_page_content(later));
+        let Some(later_page) = later else {
+            write_page(
+                &mut pdf,
+                page_idx,
+                page,
+                &page_content_job(page_idx, page, content_resources),
+            );
+            page_idx += 1;
+            continue;
+        };
+        match page_content_pair(
+            (page_idx, page),
+            (page_idx + 1, later_page),
+            content_resources,
+        ) {
+            Some((compressed, later)) => {
+                write_page(&mut pdf, page_idx, page, &compressed);
+                drop(compressed);
+                let later = later.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+                write_page(&mut pdf, page_idx + 1, later_page, &later);
+            }
+            None => {
+                // Worker creation failed before either page job started.
+                let compressed = page_content_job(page_idx, page, content_resources);
+                write_page(&mut pdf, page_idx, page, &compressed);
+                drop(compressed);
+                let later = page_content_job(page_idx + 1, later_page, content_resources);
+                write_page(&mut pdf, page_idx + 1, later_page, &later);
+            }
         }
-
-        page_dict.finish();
+        page_idx += 2;
     }
 
     // ── Write link annotations ───────────────────────────────────────
@@ -1155,6 +1281,208 @@ fn write_gradient_objects(pdf: &mut Pdf, gradients: &GradientRegistry, alpha_sta
             function.finish();
         }
     }
+}
+
+/// One page's complete content stream construction and its existing level 6
+/// compression. Builds a separate `Content` and emit state from immutable
+/// prepared resources. Never allocates a reference or writes the PDF.
+fn page_content_job(
+    page_idx: usize,
+    page: &oxml_layout::PageFrame,
+    resources: PageContentResources<'_>,
+) -> Vec<u8> {
+    #[cfg(test)]
+    let job = crate::fx305_job("page", page_idx);
+    let content_bytes = build_page_content(page_idx, page, resources);
+    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&content_bytes, 6);
+    #[cfg(test)]
+    {
+        job.workspace(content_bytes.capacity());
+        job.done(compressed.capacity());
+    }
+    compressed
+}
+
+/// Build two pages' content, the later on the one worker.
+///
+/// `None` means the worker was not created and neither job started. An
+/// earlier panic resumes only after the join. The later outcome stays captured
+/// until the caller has written the earlier page.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+fn page_content_pair(
+    earlier: (usize, &oxml_layout::PageFrame),
+    later: (usize, &oxml_layout::PageFrame),
+    resources: PageContentResources<'_>,
+) -> Option<(Vec<u8>, std::thread::Result<Vec<u8>>)> {
+    #[cfg(test)]
+    let probe = crate::fx305_pair_probe();
+    let (earlier, later) = std::thread::scope(|scope| {
+        let worker = crate::worker_builder()?
+            .spawn_scoped(scope, move || {
+                #[cfg(test)]
+                let _probe = crate::fx305_install_worker(probe);
+                page_content_job(later.0, later.1, resources)
+            })
+            .ok()?;
+        let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            page_content_job(earlier.0, earlier.1, resources)
+        }));
+        Some((earlier, worker.join()))
+    })?;
+    let earlier = earlier.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+    Some((earlier, later))
+}
+
+#[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+fn page_content_pair(
+    _: (usize, &oxml_layout::PageFrame),
+    _: (usize, &oxml_layout::PageFrame),
+    _: PageContentResources<'_>,
+) -> Option<(Vec<u8>, std::thread::Result<Vec<u8>>)> {
+    None
+}
+
+/// The existing level 6 zlib compression of one stream. `ordinal` names the
+/// stream within its font or image for the test probe only.
+fn deflate_job(data: &[u8], ordinal: usize) -> Vec<u8> {
+    #[cfg(test)]
+    let job = crate::fx305_job("deflate", ordinal);
+    #[cfg(not(test))]
+    let _ = ordinal;
+    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(data, 6);
+    #[cfg(test)]
+    job.done(compressed.capacity());
+    compressed
+}
+
+/// Compress two streams of one font or one image, the later on the worker.
+///
+/// `None` means the worker was not created and neither job started. An
+/// earlier panic resumes only after the join. The later outcome stays captured
+/// until the caller has written the earlier stream.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+fn deflate_pair(earlier: &[u8], later: &[u8]) -> Option<(Vec<u8>, std::thread::Result<Vec<u8>>)> {
+    #[cfg(test)]
+    let probe = crate::fx305_pair_probe();
+    let (earlier, later) = std::thread::scope(|scope| {
+        let worker = crate::worker_builder()?
+            .spawn_scoped(scope, move || {
+                #[cfg(test)]
+                let _probe = crate::fx305_install_worker(probe);
+                deflate_job(later, 1)
+            })
+            .ok()?;
+        let earlier =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| deflate_job(earlier, 0)));
+        Some((earlier, worker.join()))
+    })?;
+    let earlier = earlier.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+    Some((earlier, later))
+}
+
+#[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+fn deflate_pair(_: &[u8], _: &[u8]) -> Option<(Vec<u8>, std::thread::Result<Vec<u8>>)> {
+    None
+}
+
+/// Whether a page's content has no group or marked-content container.
+///
+/// Only such pages build content on the worker's fixed stack, so pairing never
+/// adds recursion depth that the sequential route would run on the caller.
+fn flat_page_content(page: &oxml_layout::PageFrame) -> bool {
+    !page.elements.iter().any(|element| {
+        matches!(
+            element,
+            PositionedElement::Group(_) | PositionedElement::MarkedContent { .. }
+        )
+    })
+}
+
+/// Whether a page's direct element slice can supply decode pairs.
+///
+/// The page must contain no group or marked-content container, so the slice
+/// order equals the walker's leaf order, and every nonempty image must sniff as
+/// PNG or JPEG. Any other page keeps the complete walker route.
+fn direct_decode_page(elements: &[PositionedElement]) -> bool {
+    elements.iter().all(|element| match element {
+        PositionedElement::Image { data, .. } => {
+            data.is_empty()
+                || matches!(
+                    oxml_media::ImageFormat::sniff(data),
+                    Some(oxml_media::ImageFormat::Png | oxml_media::ImageFormat::Jpeg)
+                )
+        }
+        PositionedElement::Text(_)
+        | PositionedElement::MultilingualText(_)
+        | PositionedElement::Line { .. }
+        | PositionedElement::FilledRect { .. }
+        | PositionedElement::LinkAnnotation { .. }
+        | PositionedElement::Path(_) => true,
+        _ => false,
+    })
+}
+
+/// One image occurrence's complete existing decode. The page and leaf index
+/// name the occurrence for the test probe only.
+fn decode_job(
+    page_idx: usize,
+    (current_idx, data, content_type): (usize, &[u8], &str),
+) -> Option<image::DecodedImage> {
+    #[cfg(test)]
+    let job = crate::fx305_job("image-decode", (page_idx << 16) | current_idx);
+    #[cfg(not(test))]
+    let _ = (page_idx, current_idx);
+    let decoded = image::decode_image(data, content_type);
+    #[cfg(test)]
+    job.done(decoded.as_ref().map_or(0, |decoded| {
+        decoded.data.capacity() + decoded.alpha.as_ref().map_or(0, Vec::capacity)
+    }));
+    decoded
+}
+
+/// Decode two occurrences of one direct page, the later on the worker.
+///
+/// `None` means the worker was not created and neither decode started. An
+/// earlier panic resumes only after the join. The later outcome stays captured
+/// until the caller has recorded the earlier occurrence.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+fn decode_pair(
+    page_idx: usize,
+    earlier: (usize, &[u8], &str),
+    later: (usize, &[u8], &str),
+) -> Option<(
+    Option<image::DecodedImage>,
+    std::thread::Result<Option<image::DecodedImage>>,
+)> {
+    #[cfg(test)]
+    let probe = crate::fx305_pair_probe();
+    let (earlier, later) = std::thread::scope(|scope| {
+        let worker = crate::worker_builder()?
+            .spawn_scoped(scope, move || {
+                #[cfg(test)]
+                let _probe = crate::fx305_install_worker(probe);
+                decode_job(page_idx, later)
+            })
+            .ok()?;
+        let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            decode_job(page_idx, earlier)
+        }));
+        Some((earlier, worker.join()))
+    })?;
+    let earlier = earlier.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+    Some((earlier, later))
+}
+
+#[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+fn decode_pair(
+    _: usize,
+    _: (usize, &[u8], &str),
+    _: (usize, &[u8], &str),
+) -> Option<(
+    Option<image::DecodedImage>,
+    std::thread::Result<Option<image::DecodedImage>>,
+)> {
+    None
 }
 
 /// Build the content stream for a single page.
@@ -3926,6 +4254,152 @@ mod tests {
         assert!(!content.contains("/ActualText ()"));
         for x in [10, 50, 60] {
             assert!(content.contains(&format!("1 0 0 -1 {x} 20 Tm")));
+        }
+    }
+
+    #[test]
+    fn fx305_error_index_and_atomic_output() {
+        use crate::tests::{fx305_expect_parallel, fx305_layout, fx305_panic, fx305_run};
+        use crate::{Fx305Probe, render_to_pdf_checked};
+        let layout = fx305_layout();
+        let (expected, _) = fx305_run(
+            Fx305Probe {
+                force_sequential: true,
+                ..Fx305Probe::default()
+            },
+            || render_to_pdf_checked(&layout).unwrap(),
+        );
+        let (pdf, probe) = fx305_run(Fx305Probe::default(), || {
+            render_to_pdf_checked(&layout).unwrap()
+        });
+        // Leaf indices, skips, XObject and mask allocation and exact bytes
+        // precede the decode activation predicate.
+        assert!(pdf == expected);
+        let text = String::from_utf8_lossy(&pdf);
+        for name in [
+            "/Im0_4 ", "/Im0_6 ", "/Im0_7 ", "/Im1_2 ", "/Im1_3 ", "/Im2_0 ", "/Im3_2 ",
+        ] {
+            assert!(text.contains(name), "missing {name}");
+        }
+        for skipped in ["/Im0_5 ", "/Im0_8 "] {
+            assert!(!text.contains(skipped), "{skipped} must stay skipped");
+        }
+        let decoded = |ordinal: usize, worker: bool| {
+            probe
+                .state
+                .lock()
+                .unwrap()
+                .completed
+                .contains(&("image-decode", ordinal, worker))
+        };
+        // Direct page 0 pairs leaves 4 with 5 and 6 with 7. Page 2 is nested.
+        assert_eq!(decoded(5, true), fx305_expect_parallel());
+        assert_eq!(decoded(7, true), fx305_expect_parallel());
+        assert!(
+            decoded(2 << 16, false),
+            "nested page keeps the walker on the caller"
+        );
+
+        // Whole-frontier selection for pages, compression and decode.
+        let cases: [(&str, usize, usize); 3] =
+            [("page", 0, 1), ("deflate", 0, 1), ("image-decode", 4, 5)];
+        for (stage, earlier, later) in cases {
+            for force_sequential in [true, false] {
+                let probe = Fx305Probe {
+                    force_sequential,
+                    panic_job: vec![(stage, later)],
+                    panic_consumer: vec![(stage, earlier)],
+                    ..Fx305Probe::default()
+                };
+                let (message, probe) = fx305_panic(probe, || render_to_pdf_checked(&layout));
+                assert_eq!(
+                    message,
+                    Some(format!("fx305 injected consumer panic {stage} {earlier}")),
+                    "{stage} sequential={force_sequential}"
+                );
+                if !force_sequential && fx305_expect_parallel() {
+                    assert!(
+                        probe
+                            .state
+                            .lock()
+                            .unwrap()
+                            .completed
+                            .contains(&(stage, later, true)),
+                        "the later {stage} job really ran and its panic was dropped"
+                    );
+                }
+                // A later panic alone is raised after the earlier frontier.
+                let probe = Fx305Probe {
+                    force_sequential,
+                    panic_job: vec![(stage, later)],
+                    ..Fx305Probe::default()
+                };
+                let (message, probe) = fx305_panic(probe, || render_to_pdf_checked(&layout));
+                assert_eq!(
+                    message,
+                    Some(format!("fx305 injected job panic {stage} {later}"))
+                );
+                let state = probe.state.lock().unwrap();
+                assert!(state.consumed.contains(&(stage, earlier)));
+                assert!(!state.consumed.contains(&(stage, later)));
+            }
+        }
+    }
+
+    #[test]
+    fn fx305_group_page_content_stays_on_caller() {
+        use crate::tests::{fx305_expect_parallel, fx305_layout, fx305_run};
+        use crate::{Fx305Probe, render_to_pdf_checked};
+        // Page 2 holds a group and marked content. The reordered layout puts
+        // that page where it would be the later job of the first pair.
+        let natural = fx305_layout();
+        let mut reordered = natural.clone();
+        reordered.pages = [0, 2, 1, 3]
+            .into_iter()
+            .map(|index| natural.pages[index].clone())
+            .collect();
+        reordered.outlines.clear();
+        // A page whose only container is marked content, without a group.
+        let marked_only = &natural.pages[2].elements[1];
+        assert!(matches!(
+            marked_only,
+            PositionedElement::MarkedContent { .. }
+        ));
+        let mut marked = reordered.clone();
+        marked.pages[1] = Arc::new(PageFrame::new(2, 200.0, 150.0, vec![marked_only.clone()]));
+        for (layout, group_page) in [(&natural, 2), (&reordered, 1), (&marked, 1)] {
+            let (expected, _) = fx305_run(
+                Fx305Probe {
+                    force_sequential: true,
+                    ..Fx305Probe::default()
+                },
+                || render_to_pdf_checked(layout).unwrap(),
+            );
+            let (pdf, probe) = fx305_run(Fx305Probe::default(), || {
+                render_to_pdf_checked(layout).unwrap()
+            });
+            assert!(pdf == expected, "exact bytes before the pairing predicate");
+            let pages = probe
+                .state
+                .lock()
+                .unwrap()
+                .completed
+                .iter()
+                .filter(|(stage, _, _)| *stage == "page")
+                .map(|(_, ordinal, worker)| (*ordinal, *worker))
+                .collect::<BTreeSet<_>>();
+            let parallel = fx305_expect_parallel();
+            // A group page and its would-be partner complete on the caller.
+            assert!(pages.contains(&(group_page, false)), "{pages:?}");
+            assert!(!pages.contains(&(group_page, true)), "{pages:?}");
+            let expected_pages = if group_page == 2 {
+                // Flat pages 0 and 1 pair. Page 3's only partner is page 2.
+                BTreeSet::from([(0, false), (1, parallel), (2, false), (3, false)])
+            } else {
+                // Page 0's partner is the group page. Flat pages 2 and 3 pair.
+                BTreeSet::from([(0, false), (1, false), (2, false), (3, parallel)])
+            };
+            assert_eq!(pages, expected_pages);
         }
     }
 }

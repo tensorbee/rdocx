@@ -29,6 +29,7 @@ pkg-fmt = "zip"
 [features]
 default = ["system-fonts"]
 system-fonts = ["rdocx/system-fonts"]
+parallel = ["rdocx/parallel"]
 
 [[bin]]
 name = "rdocx"

@@ -21,6 +21,7 @@ default = ["system-fonts"]
 system-fonts = ["oxml-layout/system-fonts", "rdocx-layout/system-fonts"]
 agile-encryption = ["oxml-opc/agile-encryption"]
 digital-signatures = ["oxml-opc/digital-signatures"]
+parallel = ["oxml-pdf/parallel"]
 
 [dependencies]
 base64 = { workspace = true }

@@ -25,6 +25,7 @@ crate-type = ["cdylib", "rlib"]
 [features]
 default = []
 extension-module = ["pyo3/extension-module"]
+parallel = ["rdocx/parallel"]
 
 [dependencies]
 oxml-pdf = { workspace = true }

@@ -3812,6 +3812,15 @@ Modeled namespace owner scans use an immutable ordered binding vector per scope.
 
 Cold finite body facts schedule complete current/opening model comparison, optional staged-model alignment and finite payload work per physical paragraph. Exhaustive root and section metadata and exact body length remain checked. A later opening mismatch discards any temporary equal-prefix facts before resource fallback. Only a completely matching opening can reach the original unsupported-payload resource guard. Optional models are attached after complete alignment, so a late writer mismatch leaves every model absent. No source authority, cache, revision or input budget changes.
 
+## Optional export work window
+
+The two-job export window is owned by the existing `oxml-pdf` writer, font and
+raster stage functions. It adds no public API, trait, generic scheduler,
+module, global pool or retained cache. Format crates stay sequential through
+layout and hand over a completed immutable `LayoutResult`. Facades, CLIs and
+bindings only forward the default-off `parallel` feature. The rule that
+`oxml-*` never depends on `rdocx-*` or `rpptx-*` is unchanged.
+
 ## Neutral input allocation ownership
 
 Raw subtree capture writes each borrowed quick-xml event synchronously before

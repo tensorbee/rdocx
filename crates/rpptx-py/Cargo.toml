@@ -25,6 +25,7 @@ crate-type = ["cdylib", "rlib"]
 [features]
 default = []
 extension-module = ["pyo3/extension-module"]
+parallel = ["rpptx/parallel"]
 
 [dependencies]
 oxml-drawing = { workspace = true }

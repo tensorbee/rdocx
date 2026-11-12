@@ -121,14 +121,100 @@ pub fn render_page_to_png(layout: &LayoutResult, page_index: usize, dpi: f64) ->
 
 /// Render all pages to PNG bytes.
 pub fn render_all_pages(layout: &LayoutResult, dpi: f64) -> Vec<Vec<u8>> {
-    layout
-        .pages
-        .iter()
-        .filter_map(|page| {
-            let pixmap = render_page_to_pixmap_with_background(page, &layout.fonts, dpi, false)?;
-            pixmap.encode_png().ok()
-        })
-        .collect()
+    let window = crate::two_job_window();
+    let mut images = Vec::new();
+    let mut page_index = 0;
+    while let Some(page) = layout.pages.get(page_index) {
+        let later = layout
+            .pages
+            .get(page_index + 1)
+            .filter(|later| window && direct_raster_page(page) && direct_raster_page(later));
+        if later.is_none() {
+            images.extend(legacy_png_job(layout, page_index, dpi));
+            #[cfg(test)]
+            crate::fx305_consumed("legacy", page_index);
+            page_index += 1;
+            continue;
+        }
+        // An omitted earlier page is normal progress, not an error.
+        match legacy_png_pair(layout, page_index, dpi) {
+            Some((earlier, later)) => {
+                images.extend(earlier);
+                #[cfg(test)]
+                crate::fx305_consumed("legacy", page_index);
+                let later = later.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+                images.extend(later);
+            }
+            None => {
+                // Worker creation failed before either page job started.
+                images.extend(legacy_png_job(layout, page_index, dpi));
+                #[cfg(test)]
+                crate::fx305_consumed("legacy", page_index);
+                images.extend(legacy_png_job(layout, page_index + 1, dpi));
+            }
+        }
+        #[cfg(test)]
+        crate::fx305_consumed("legacy", page_index + 1);
+        page_index += 2;
+    }
+    images
+}
+
+/// The legacy all-pages operation for one page, `None` when it is omitted.
+fn legacy_png_job(layout: &LayoutResult, page_index: usize, dpi: f64) -> Option<Vec<u8>> {
+    #[cfg(test)]
+    let job = crate::fx305_job("legacy", page_index);
+    let page = layout.pages.get(page_index)?;
+    let pixmap = render_page_to_pixmap_with_background(page, &layout.fonts, dpi, false);
+    #[cfg(test)]
+    if let Some(pixmap) = &pixmap {
+        job.workspace(pixmap.data().len());
+    }
+    let png = pixmap.and_then(|pixmap| pixmap.encode_png().ok());
+    #[cfg(test)]
+    job.done(png.as_ref().map_or(0, Vec::capacity));
+    png
+}
+
+/// Render two adjacent legacy pages, the later on the one worker.
+///
+/// `None` means the worker was not created and neither job started. An
+/// earlier panic resumes only after the join. The later outcome stays captured
+/// until the caller has kept or omitted the earlier page.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+#[allow(clippy::type_complexity)]
+fn legacy_png_pair(
+    layout: &LayoutResult,
+    earlier: usize,
+    dpi: f64,
+) -> Option<(Option<Vec<u8>>, std::thread::Result<Option<Vec<u8>>>)> {
+    #[cfg(test)]
+    let probe = crate::fx305_pair_probe();
+    let (earlier, later) = std::thread::scope(|scope| {
+        let worker = crate::worker_builder()?
+            .spawn_scoped(scope, move || {
+                #[cfg(test)]
+                let _probe = crate::fx305_install_worker(probe);
+                legacy_png_job(layout, earlier + 1, dpi)
+            })
+            .ok()?;
+        let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            legacy_png_job(layout, earlier, dpi)
+        }));
+        Some((earlier, worker.join()))
+    })?;
+    let earlier = earlier.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+    Some((earlier, later))
+}
+
+#[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+#[allow(clippy::type_complexity)]
+fn legacy_png_pair(
+    _: &LayoutResult,
+    _: usize,
+    _: f64,
+) -> Option<(Option<Vec<u8>>, std::thread::Result<Option<Vec<u8>>>)> {
+    None
 }
 
 /// Render selected zero-based pages to the requested raster image format.
@@ -140,35 +226,156 @@ pub fn render_pages(
     validate_request(layout, page_indices, options)?;
 
     match options.format {
-        RasterFormat::Png {
-            transparent_background,
-        } => page_indices
-            .iter()
-            .map(|&page_index| {
-                let pixmap = render_selected_pixmap(
-                    layout,
-                    page_index,
-                    options.dpi,
-                    transparent_background,
-                )?;
-                pixmap
-                    .encode_png()
-                    .map_err(|_| RasterError::EncodeFailed { format: "PNG" })
-            })
-            .collect::<Result<Vec<_>, _>>()
-            .map(RasterOutput::SeparatePages),
-        RasterFormat::Jpeg { quality } => page_indices
-            .iter()
-            .map(|&page_index| {
-                let pixmap = render_selected_pixmap(layout, page_index, options.dpi, false)?;
-                encode_jpeg(&pixmap, quality)
-            })
-            .collect::<Result<Vec<_>, _>>()
-            .map(RasterOutput::SeparatePages),
+        RasterFormat::Png { .. } | RasterFormat::Jpeg { .. } => {
+            let window = crate::two_job_window();
+            let mut images = Vec::new();
+            let mut position = 0;
+            while let Some(&page_index) = page_indices.get(position) {
+                // Validated indices exist. Pairs follow caller order.
+                let later = page_indices.get(position + 1).copied().filter(|&later| {
+                    window
+                        && direct_raster_page(&layout.pages[page_index])
+                        && direct_raster_page(&layout.pages[later])
+                });
+                let Some(later_index) = later else {
+                    images.push(page_image_job(layout, page_index, options)?);
+                    #[cfg(test)]
+                    crate::fx305_consumed("raster", page_index);
+                    position += 1;
+                    continue;
+                };
+                match page_image_pair(layout, page_index, later_index, options) {
+                    Some((earlier, later)) => {
+                        images.push(earlier?);
+                        #[cfg(test)]
+                        crate::fx305_consumed("raster", page_index);
+                        let later =
+                            later.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+                        images.push(later?);
+                    }
+                    None => {
+                        // Worker creation failed before either page job started.
+                        images.push(page_image_job(layout, page_index, options)?);
+                        #[cfg(test)]
+                        crate::fx305_consumed("raster", page_index);
+                        images.push(page_image_job(layout, later_index, options)?);
+                    }
+                }
+                #[cfg(test)]
+                crate::fx305_consumed("raster", later_index);
+                position += 2;
+            }
+            Ok(RasterOutput::SeparatePages(images))
+        }
         RasterFormat::Tiff => {
             encode_tiff(layout, page_indices, options.dpi).map(RasterOutput::MultiPageTiff)
         }
     }
+}
+
+/// One selected page's complete rendering and PNG or JPEG encoding.
+fn page_image_job(
+    layout: &LayoutResult,
+    page_index: usize,
+    options: RasterOptions,
+) -> Result<Vec<u8>, RasterError> {
+    #[cfg(test)]
+    let job = crate::fx305_job("raster", page_index);
+    let image = match options.format {
+        RasterFormat::Png {
+            transparent_background,
+        } => {
+            let pixmap =
+                render_selected_pixmap(layout, page_index, options.dpi, transparent_background)?;
+            #[cfg(test)]
+            job.workspace(pixmap.data().len());
+            pixmap
+                .encode_png()
+                .map_err(|_| RasterError::EncodeFailed { format: "PNG" })
+        }
+        RasterFormat::Jpeg { quality } => {
+            let pixmap = render_selected_pixmap(layout, page_index, options.dpi, false)?;
+            #[cfg(test)]
+            job.workspace(pixmap.data().len());
+            encode_jpeg(&pixmap, quality)
+        }
+        RasterFormat::Tiff => unreachable!("TIFF keeps its sequential container encoder"),
+    };
+    #[cfg(test)]
+    job.done(image.as_ref().map_or(0, Vec::capacity));
+    image
+}
+
+/// Render and encode two selected pages, the later on the one worker.
+///
+/// `None` means the worker was not created and neither job started. An
+/// earlier panic resumes only after the join. The later outcome stays captured
+/// until the caller has kept the earlier image.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+#[allow(clippy::type_complexity)]
+fn page_image_pair(
+    layout: &LayoutResult,
+    earlier: usize,
+    later: usize,
+    options: RasterOptions,
+) -> Option<(
+    Result<Vec<u8>, RasterError>,
+    std::thread::Result<Result<Vec<u8>, RasterError>>,
+)> {
+    #[cfg(test)]
+    let probe = crate::fx305_pair_probe();
+    let (earlier, later) = std::thread::scope(|scope| {
+        let worker = crate::worker_builder()?
+            .spawn_scoped(scope, move || {
+                #[cfg(test)]
+                let _probe = crate::fx305_install_worker(probe);
+                page_image_job(layout, later, options)
+            })
+            .ok()?;
+        let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            page_image_job(layout, earlier, options)
+        }));
+        Some((earlier, worker.join()))
+    })?;
+    let earlier = earlier.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+    Some((earlier, later))
+}
+
+#[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+#[allow(clippy::type_complexity)]
+fn page_image_pair(
+    _: &LayoutResult,
+    _: usize,
+    _: usize,
+    _: RasterOptions,
+) -> Option<(
+    Result<Vec<u8>, RasterError>,
+    std::thread::Result<Result<Vec<u8>, RasterError>>,
+)> {
+    None
+}
+
+/// Whether a page lies wholly in the direct raster job domain.
+///
+/// The page has no background and only filled rectangles, lines, text runs and
+/// empty or sniffed PNG/JPEG images. Groups, marked content, paths, other
+/// images and any other element keep the complete sequential route.
+fn direct_raster_page(page: &PageFrame) -> bool {
+    page.background.is_none()
+        && page.elements.iter().all(|element| match element {
+            PositionedElement::FilledRect { .. }
+            | PositionedElement::Line { .. }
+            | PositionedElement::Text(_)
+            | PositionedElement::MultilingualText(_) => true,
+            PositionedElement::Image { data, .. } => {
+                data.is_empty()
+                    || matches!(
+                        oxml_media::ImageFormat::sniff(data),
+                        Some(oxml_media::ImageFormat::Png | oxml_media::ImageFormat::Jpeg)
+                    )
+            }
+            _ => false,
+        })
 }
 
 fn validate_request(
@@ -2994,5 +3201,262 @@ mod tests {
         let alpha = image.pixel(18, 8).unwrap().alpha();
         assert!((54..=62).contains(&alpha), "{alpha}");
         assert_eq!(image.pixel(25, 8).unwrap().alpha(), 0);
+    }
+
+    fn fx305_direct_pages(count: usize) -> LayoutResult {
+        let mut fonts = oxml_layout::FontManager::new_deterministic().unwrap();
+        let font = fonts.resolve_font(Some("Carlito"), false, false).unwrap();
+        let pages = (0..count)
+            .map(|index| {
+                PageFrame::new(
+                    index + 1,
+                    120.0,
+                    90.0,
+                    vec![
+                        crate::tests::fx305_text(&fonts, font, &format!("Page {index}"), 12.0),
+                        PositionedElement::FilledRect {
+                            rect: oxml_layout::Rect {
+                                x: 5.0 + index as f64 * 3.0,
+                                y: 40.0,
+                                width: 20.0,
+                                height: 10.0,
+                            },
+                            color: color(0.1, 0.4, 0.7),
+                        },
+                        crate::tests::fx305_image(
+                            60.0,
+                            crate::tests::fx305_rgba_png(4, 4, index as u8),
+                            "image/png",
+                        ),
+                    ],
+                )
+                .into()
+            })
+            .collect();
+        LayoutResult::new(pages, fonts.all_font_data(), None, vec![])
+    }
+
+    #[test]
+    fn fx305_bounded_jobs_and_pending_results() {
+        use crate::tests::{fx305_expect_parallel, fx305_run};
+        use crate::{Fx305Probe, render_to_pdf_checked};
+        let layout = fx305_direct_pages(8);
+        let all: Vec<usize> = (0..8).collect();
+        let options = RasterOptions {
+            dpi: 36.0,
+            format: RasterFormat::Png {
+                transparent_background: false,
+            },
+        };
+        let (expected, _) = fx305_run(
+            Fx305Probe {
+                force_sequential: true,
+                ..Fx305Probe::default()
+            },
+            || render_pages(&layout, &all, options).unwrap(),
+        );
+        // The first earlier job stalls until its later job is done, and each
+        // worker waits until its caller partner started, so the two jobs of
+        // the first pair overlap in time. No other job may start, and no
+        // result from another pair may be pending when a job starts.
+        let stalled = Fx305Probe {
+            stall: vec![("raster", 0)],
+            partner_gate: true,
+            ..Fx305Probe::default()
+        };
+        let (output, probe) = fx305_run(stalled, || render_pages(&layout, &all, options).unwrap());
+        assert_eq!(output, expected);
+        let window = if fx305_expect_parallel() { 2 } else { 1 };
+        {
+            let state = probe.state.lock().unwrap();
+            let pairs = [(0, 1), (2, 3), (4, 5), (6, 7)];
+            let (mut violations, live) = crate::tests::fx305_window_violations(
+                &state,
+                "raster",
+                &pairs,
+                fx305_expect_parallel(),
+            );
+            if state.started_during_stall != vec![window] {
+                violations.push(format!(
+                    "started_during_stall {:?}",
+                    state.started_during_stall
+                ));
+            }
+            if state.started.len() != 8 {
+                violations.push(format!("started {}", state.started.len()));
+            }
+            let workers = state
+                .completed
+                .iter()
+                .filter(|(_, _, worker)| *worker)
+                .count();
+            if workers != if fx305_expect_parallel() { 4 } else { 0 } {
+                violations.push(format!("worker jobs {workers}"));
+            }
+            println!(
+                "fx305 raster ledger live_peak={live:?} max_held_bytes={} \
+                 capacities={:?} workspace={:?}",
+                state.max_held_bytes, state.capacities, state.workspace
+            );
+            assert!(
+                violations.is_empty(),
+                "raster window violations {violations:?}"
+            );
+            assert_eq!(state.max_held_bytes > 0, fx305_expect_parallel());
+        }
+
+        // The same bound holds for PDF page content after fonts and images.
+        let (expected_pdf, _) = fx305_run(
+            Fx305Probe {
+                force_sequential: true,
+                ..Fx305Probe::default()
+            },
+            || render_to_pdf_checked(&layout).unwrap(),
+        );
+        let stalled = Fx305Probe {
+            stall: vec![("page", 0)],
+            partner_gate: true,
+            ..Fx305Probe::default()
+        };
+        let (pdf, probe) = fx305_run(stalled, || render_to_pdf_checked(&layout).unwrap());
+        assert!(pdf == expected_pdf);
+        let state = probe.state.lock().unwrap();
+        let [observed] = state.started_during_stall[..] else {
+            panic!("one stall: {:?}", state.started_during_stall);
+        };
+        let pages_started = state.started[..observed]
+            .iter()
+            .filter(|(stage, _)| *stage == "page")
+            .count();
+        let pairs = [(0, 1), (2, 3), (4, 5), (6, 7)];
+        let (mut violations, live) =
+            crate::tests::fx305_window_violations(&state, "page", &pairs, fx305_expect_parallel());
+        if pages_started != window {
+            violations.push(format!("pages started during stall {pages_started}"));
+        }
+        println!(
+            "fx305 page ledger live_peak={live:?} max_held_bytes={}",
+            state.max_held_bytes
+        );
+        assert!(
+            violations.is_empty(),
+            "page window violations {violations:?}"
+        );
+    }
+
+    #[test]
+    fn fx305_raster_errors_and_frontier() {
+        use super::{RasterError, render_all_pages};
+        use crate::Fx305Probe;
+        use crate::tests::{fx305_expect_parallel, fx305_panic, fx305_run};
+        let direct = fx305_direct_pages(3);
+        let png = RasterOptions {
+            dpi: 36.0,
+            format: RasterFormat::Png {
+                transparent_background: true,
+            },
+        };
+        let jpeg = RasterOptions {
+            dpi: 72.0,
+            format: RasterFormat::Jpeg { quality: 60 },
+        };
+        // Earlier failed page versus a later panicking page.
+        let zero = PageFrame::new(1, 0.0, 50.0, vec![]);
+        let wide = PageFrame::new(1, 70_000.0, 1.0, vec![]);
+        for (first, options) in [(zero.clone(), png), (wide, jpeg)] {
+            let layout = layout(vec![first, direct.pages[1].as_ref().clone()]);
+            for force_sequential in [true, false] {
+                let probe = Fx305Probe {
+                    force_sequential,
+                    panic_job: vec![("raster", 1)],
+                    ..Fx305Probe::default()
+                };
+                let (result, probe) = fx305_run(probe, || render_pages(&layout, &[0, 1], options));
+                assert_eq!(result, Err(RasterError::InvalidDimensions));
+                let ran_later = probe.state.lock().unwrap().started.contains(&("raster", 1));
+                assert_eq!(ran_later, !force_sequential && fx305_expect_parallel());
+            }
+        }
+        // An earlier consumer panic precedes a later job panic.
+        for force_sequential in [true, false] {
+            let probe = Fx305Probe {
+                force_sequential,
+                panic_job: vec![("raster", 2)],
+                panic_consumer: vec![("raster", 0)],
+                ..Fx305Probe::default()
+            };
+            let (message, _) = fx305_panic(probe, || render_pages(&direct, &[0, 2, 1], png));
+            assert_eq!(
+                message.as_deref(),
+                Some("fx305 injected consumer panic raster 0")
+            );
+            let probe = Fx305Probe {
+                force_sequential,
+                panic_job: vec![("legacy", 1)],
+                panic_consumer: vec![("legacy", 0)],
+                ..Fx305Probe::default()
+            };
+            let (message, _) = fx305_panic(probe, || render_all_pages(&direct, 36.0));
+            assert_eq!(
+                message.as_deref(),
+                Some("fx305 injected consumer panic legacy 0")
+            );
+        }
+        // Legacy omission order: an earlier skipped page is normal progress.
+        let skipping = layout(vec![
+            zero,
+            direct.pages[0].as_ref().clone(),
+            direct.pages[1].as_ref().clone(),
+        ]);
+        let (expected, _) = fx305_run(
+            Fx305Probe {
+                force_sequential: true,
+                ..Fx305Probe::default()
+            },
+            || render_all_pages(&skipping, 36.0),
+        );
+        assert_eq!(expected.len(), 2);
+        let (images, _) = fx305_run(
+            Fx305Probe {
+                stall: vec![("legacy", 0)],
+                ..Fx305Probe::default()
+            },
+            || render_all_pages(&skipping, 36.0),
+        );
+        assert_eq!(images, expected);
+        // Validation order and TIFF stay sequential with no job.
+        for (pages, options, error) in [
+            (
+                &[][..],
+                RasterOptions {
+                    dpi: f64::NAN,
+                    format: RasterFormat::Tiff,
+                },
+                RasterError::InvalidDpi,
+            ),
+            (
+                &[0, 0][..],
+                RasterOptions {
+                    dpi: 72.0,
+                    format: RasterFormat::Jpeg { quality: 0 },
+                },
+                RasterError::InvalidJpegQuality { quality: 0 },
+            ),
+        ] {
+            let (result, probe) = fx305_run(Fx305Probe::default(), || {
+                render_pages(&direct, pages, options)
+            });
+            assert_eq!(result, Err(error));
+            assert!(probe.state.lock().unwrap().started.is_empty());
+        }
+        let tiff = RasterOptions {
+            dpi: 24.0,
+            format: RasterFormat::Tiff,
+        };
+        let (output, probe) = fx305_run(Fx305Probe::default(), || {
+            render_pages(&direct, &[2, 0, 1], tiff).unwrap()
+        });
+        assert!(matches!(output, RasterOutput::MultiPageTiff(_)));
+        assert!(probe.state.lock().unwrap().started.is_empty());
     }
 }
