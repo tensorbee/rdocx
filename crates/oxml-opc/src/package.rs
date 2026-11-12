@@ -239,6 +239,75 @@ pub struct OpcPackage {
     trusted_baseline: bool,
 }
 
+/// An operation-local immutable index over the package's authored part names.
+///
+/// Aliases retain their lexical original-key winner. Payloads and relationship
+/// records are borrowed from the package. Drop the view before public mutation.
+#[doc(hidden)]
+pub struct PackageLookup<'a> {
+    package: &'a OpcPackage,
+    part_keys: Vec<(String, &'a String)>,
+    relationship_keys: Vec<(String, &'a String)>,
+}
+
+fn lookup_original_key<'a>(keys: &[(String, &'a String)], identity: &str) -> Option<&'a String> {
+    let index = keys.partition_point(|(key, _)| {
+        #[cfg(test)]
+        tests::observe_lookup_work(7, 1, 8, key.len() + identity.len());
+        key.as_str() < identity
+    });
+    let (key, original) = keys.get(index)?;
+    #[cfg(test)]
+    tests::observe_lookup_work(7, 1, 8, key.len() + identity.len());
+    (key == identity).then_some(*original)
+}
+
+fn compare_lookup_keys(left: &(String, &String), right: &(String, &String)) -> std::cmp::Ordering {
+    #[cfg(test)]
+    tests::observe_lookup_work(5, 1, 6, left.0.len() + right.0.len());
+    left.0.cmp(&right.0).then_with(|| {
+        #[cfg(test)]
+        tests::observe_lookup_work(5, 1, 6, left.1.len() + right.1.len());
+        left.1.cmp(right.1)
+    })
+}
+
+impl<'a> PackageLookup<'a> {
+    pub fn get_part(&self, name: &str) -> Option<&'a [u8]> {
+        let Some(identity) = try_part_identity(name) else {
+            return self.package.get_part(name);
+        };
+        let original = lookup_original_key(&self.part_keys, &identity)?;
+        self.package
+            .parts
+            .get(original)
+            .map(|bytes| bytes.as_slice())
+    }
+
+    pub fn get_part_shared(&self, name: &str) -> Option<&'a Arc<Vec<u8>>> {
+        let Some(identity) = try_part_identity(name) else {
+            return self.package.get_part_shared(name);
+        };
+        let original = lookup_original_key(&self.part_keys, &identity)?;
+        self.package.parts.get(original)
+    }
+
+    pub fn contains_part(&self, name: &str) -> bool {
+        let Some(identity) = try_part_identity(name) else {
+            return self.package.contains_part(name);
+        };
+        lookup_original_key(&self.part_keys, &identity).is_some()
+    }
+
+    pub fn get_part_rels(&self, name: &str) -> Option<&'a Relationships> {
+        let Some(identity) = try_part_identity(name) else {
+            return self.package.get_part_rels(name);
+        };
+        let original = lookup_original_key(&self.relationship_keys, &identity)?;
+        self.package.part_rels.get(original)
+    }
+}
+
 #[cfg(debug_assertions)]
 impl Clone for OpcPackage {
     fn clone(&self) -> Self {
@@ -257,6 +326,52 @@ impl Clone for OpcPackage {
 }
 
 impl OpcPackage {
+    /// Borrow a fallibly allocated immutable lookup inventory for one read phase.
+    ///
+    /// Allocation decline leaves the package unchanged and callers use the
+    /// original getters. Direct public map mutation remains supported between
+    /// these immutable scopes.
+    #[doc(hidden)]
+    pub fn try_lookup(&self) -> Option<PackageLookup<'_>> {
+        #[cfg(test)]
+        if tests::FAIL_LOOKUP_ALLOCATION.get() {
+            return None;
+        }
+        let mut part_keys = Vec::new();
+        let capacity = self.parts.len();
+        #[cfg(test)]
+        let capacity = tests::reserve_request(0, capacity);
+        let reserved = part_keys.try_reserve_exact(capacity);
+        #[cfg(test)]
+        tests::record_reserve(0, &reserved);
+        reserved.ok()?;
+        for key in self.parts.keys() {
+            #[cfg(test)]
+            tests::KEY_VISITS.set(tests::KEY_VISITS.get().checked_add(1).unwrap());
+            part_keys.push((try_part_identity(key)?, key));
+        }
+        part_keys.sort_unstable_by(compare_lookup_keys);
+        let mut relationship_keys = Vec::new();
+        let capacity = self.part_rels.len();
+        #[cfg(test)]
+        let capacity = tests::reserve_request(1, capacity);
+        let reserved = relationship_keys.try_reserve_exact(capacity);
+        #[cfg(test)]
+        tests::record_reserve(1, &reserved);
+        reserved.ok()?;
+        for key in self.part_rels.keys() {
+            #[cfg(test)]
+            tests::KEY_VISITS.set(tests::KEY_VISITS.get().checked_add(1).unwrap());
+            relationship_keys.push((try_part_identity(key)?, key));
+        }
+        relationship_keys.sort_unstable_by(compare_lookup_keys);
+        Some(PackageLookup {
+            package: self,
+            part_keys,
+            relationship_keys,
+        })
+    }
+
     /// Start one inactive real producer observation without resetting nested work.
     #[cfg(debug_assertions)]
     #[doc(hidden)]
@@ -1262,6 +1377,72 @@ fn first_invalid_utf16_character(data: &[u8], little_endian: bool) -> Option<(u3
     None
 }
 
+fn try_part_identity(path: &str) -> Option<String> {
+    #[cfg(test)]
+    if tests::FAIL_LOOKUP_ALLOCATION.get() {
+        return None;
+    }
+    #[cfg(test)]
+    tests::observe_lookup_work(0, 1, 1, path.len());
+    let capacity = path
+        .bytes()
+        .filter(|byte| *byte == b'/')
+        .count()
+        .checked_add(1)?;
+    let mut segments = Vec::new();
+    #[cfg(test)]
+    let capacity = tests::reserve_request(2, capacity);
+    let reserved = segments.try_reserve_exact(capacity);
+    #[cfg(test)]
+    tests::record_reserve(2, &reserved);
+    reserved.ok()?;
+    for segment in path.split('/') {
+        #[cfg(test)]
+        tests::observe_lookup_work(2, 1, 2, 0);
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop();
+            }
+            other => segments.push(other),
+        }
+    }
+    let mut out = String::new();
+    let capacity = path.len().checked_add(1)?.max(1);
+    #[cfg(test)]
+    let capacity = tests::reserve_request(3, capacity);
+    let reserved = out.try_reserve_exact(capacity);
+    #[cfg(test)]
+    tests::record_reserve(3, &reserved);
+    reserved.ok()?;
+    #[cfg(test)]
+    tests::LOOKUP_SCRATCH_MAX.set(
+        tests::LOOKUP_SCRATCH_MAX.get().max(
+            segments
+                .capacity()
+                .checked_mul(std::mem::size_of::<&str>())
+                .unwrap()
+                .checked_add(out.capacity())
+                .unwrap(),
+        ),
+    );
+    for segment in segments {
+        #[cfg(test)]
+        tests::observe_lookup_work(3, 1 + segment.len(), 3, 0);
+        out.push('/');
+        out.push_str(segment);
+    }
+    if out.is_empty() {
+        out.push('/');
+        #[cfg(test)]
+        tests::observe_lookup_work(3, 1, 3, 0);
+    }
+    #[cfg(test)]
+    tests::observe_lookup_work(4, out.len(), 4, 0);
+    out.make_ascii_lowercase();
+    Some(out)
+}
+
 pub(crate) fn part_identity(part_name: &str) -> String {
     normalize_part_name(part_name).to_ascii_lowercase()
 }
@@ -1273,7 +1454,11 @@ fn deterministic_part_key<'a, T>(
     let identity = part_identity(part_name);
     values
         .keys()
-        .filter(|candidate| has_part_identity(candidate, &identity))
+        .filter(|candidate| {
+            #[cfg(test)]
+            tests::KEY_VISITS.set(tests::KEY_VISITS.get().checked_add(1).unwrap());
+            has_part_identity(candidate, &identity)
+        })
         .min()
 }
 
@@ -1852,6 +2037,255 @@ fn part_name_to_rels_path(part_name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn f296_borrowed_package_lookup_keeps_exact_alias_winners() {
+        let mut package = OpcPackage::new();
+        let keys = [
+            "/A/B.xml",
+            "a/./b.xml",
+            "/a//b.xml",
+            "a/x/../B.xml",
+            "/../../a/B.xml",
+            "",
+            "/",
+            "../",
+            "/É/ß.xml",
+            "/é/ß.xml",
+            "/a/%42.xml",
+            r"/a\B.xml",
+        ];
+        for (index, key) in keys.iter().enumerate() {
+            package
+                .parts
+                .insert((*key).into(), Arc::new(vec![index as u8]));
+            let mut rels = Relationships::new();
+            rels.add_with_id("rId1", "type", &format!("{index}.xml"));
+            package.part_rels.insert((*key).into(), rels);
+        }
+        let before = package.parts.clone();
+        let relationship_bytes = package
+            .part_rels
+            .iter()
+            .map(|(key, rels)| (key.clone(), rels.to_xml().unwrap()))
+            .collect::<HashMap<_, _>>();
+        let lookup = package.try_lookup().unwrap();
+        for name in keys.into_iter().chain([
+            "A/b.xml",
+            "/a/b.xml",
+            "/a/missing.xml",
+            "/missing",
+            "../../",
+            "/É/SS.xml",
+        ]) {
+            assert_eq!(try_part_identity(name).unwrap(), part_identity(name));
+            assert_eq!(lookup.get_part(name), package.get_part(name));
+            assert_eq!(lookup.contains_part(name), package.contains_part(name));
+            match (lookup.get_part_shared(name), package.get_part_shared(name)) {
+                (Some(left), Some(right)) => assert!(std::ptr::eq(left, right)),
+                (None, None) => {}
+                _ => panic!("shared alias presence changed: {name}"),
+            }
+            match (lookup.get_part_rels(name), package.get_part_rels(name)) {
+                (Some(left), Some(right)) => assert!(std::ptr::eq(left, right)),
+                (None, None) => {}
+                _ => panic!("relationship alias presence changed: {name}"),
+            }
+        }
+        assert_eq!(
+            lookup.get_part("a/./b.xml"),
+            package
+                .parts
+                .get("/../../a/B.xml")
+                .map(|bytes| bytes.as_slice())
+        );
+        assert_eq!(package.parts, before);
+        for (key, bytes) in relationship_bytes {
+            assert_eq!(package.part_rels[&key].to_xml().unwrap(), bytes);
+        }
+    }
+
+    #[test]
+    fn f296_lookup_normalization_decline_uses_original_getter() {
+        struct Restore(bool);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                FAIL_LOOKUP_ALLOCATION.set(self.0);
+            }
+        }
+        let mut package = OpcPackage::new();
+        package
+            .parts
+            .insert("/a//B.xml".into(), Arc::new(Vec::new()));
+        package.parts.insert("a/b.xml".into(), Arc::new(vec![9]));
+        package
+            .part_rels
+            .insert("/a/B.xml".into(), Relationships::new());
+        let lookup = package.try_lookup().unwrap();
+        let _restore = Restore(FAIL_LOOKUP_ALLOCATION.replace(true));
+        assert!(package.try_lookup().is_none());
+        for name in ["/A/b.xml", "absent", ""] {
+            assert_eq!(lookup.get_part(name), package.get_part(name));
+            assert_eq!(lookup.contains_part(name), package.contains_part(name));
+            assert_eq!(
+                lookup.get_part_shared(name).map(Arc::as_ptr),
+                package.get_part_shared(name).map(Arc::as_ptr)
+            );
+            assert_eq!(
+                lookup.get_part_rels(name).map(std::ptr::from_ref),
+                package.get_part_rels(name).map(std::ptr::from_ref)
+            );
+        }
+        assert!(lookup.contains_part("a/b.xml"));
+        assert_eq!(lookup.get_part("a/b.xml"), Some([].as_slice()));
+    }
+
+    #[test]
+    fn f296_borrowed_lookup_drops_before_public_mutation() {
+        let mut package = OpcPackage::new();
+        package.parts.insert("a/b.xml".into(), Arc::new(vec![1]));
+        package
+            .part_rels
+            .insert("a/b.xml".into(), Relationships::new());
+        let held = {
+            let view = package.try_lookup().unwrap();
+            Arc::clone(view.get_part_shared("/a/b.xml").unwrap())
+        };
+        package.parts.insert("/A/B.xml".into(), Arc::new(vec![2]));
+        let mut replacement = Relationships::new();
+        replacement.add_with_id("new", "type", "new.xml");
+        package.part_rels.insert("/A/B.xml".into(), replacement);
+        {
+            let view = package.try_lookup().unwrap();
+            assert_eq!(view.get_part("a/b.xml"), Some([2].as_slice()));
+            assert_eq!(view.get_part_rels("a/b.xml").unwrap().items[0].id, "new");
+        }
+        package.parts.remove("/A/B.xml");
+        package.part_rels.remove("/A/B.xml");
+        assert_eq!(
+            package.try_lookup().unwrap().get_part("a/b.xml"),
+            Some([1].as_slice())
+        );
+        assert!(
+            package
+                .try_lookup()
+                .unwrap()
+                .get_part_rels("a/b.xml")
+                .unwrap()
+                .items
+                .is_empty()
+        );
+        assert_eq!(held.as_slice(), [1]);
+    }
+
+    thread_local! {
+        pub(super) static FAIL_LOOKUP_ALLOCATION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        // Calls/bytes at actual normalization and comparison sites. Comparison
+        // bytes are offered extents, not claimed std comparator reads or CPU.
+        pub(super) static LOOKUP_WORK: std::cell::Cell<[usize; 9]> = const { std::cell::Cell::new([0; 9]) };
+        pub(super) static LOOKUP_SCRATCH_MAX: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        pub(super) static KEY_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn f296_real_extra_key_scan_breaks_lookup_budget() {
+        let mut package = OpcPackage::new();
+        for index in 0..64 {
+            package
+                .parts
+                .insert(format!("/p/{index}"), Arc::new(vec![index as u8]));
+        }
+        let observe = |extra: bool| {
+            KEY_VISITS.set(0);
+            let lookup = package.try_lookup().unwrap();
+            for index in 0..64 {
+                assert_eq!(
+                    lookup.get_part(&format!("/p/{index}")),
+                    Some([index as u8].as_slice())
+                );
+            }
+            if extra {
+                assert_eq!(package.get_part("/p/63"), Some([63].as_slice()));
+            }
+            let visits = KEY_VISITS.get();
+            eprintln!(
+                "F296_KEY_SENSITIVITY semantic_ready=true extra={extra} actual_key_visits={visits}"
+            );
+            visits
+        };
+        assert_eq!(observe(false), 64);
+        let extra = observe(true);
+        assert_eq!(extra, 128);
+        assert!(
+            std::panic::catch_unwind(|| assert!(extra <= 64, "same stored-key budget")).is_err()
+        );
+        assert_eq!(observe(false), 64);
+    }
+
+    pub(super) fn observe_lookup_work(first: usize, amount: usize, second: usize, bytes: usize) {
+        let mut work = LOOKUP_WORK.get();
+        work[first] = work[first]
+            .checked_add(amount)
+            .expect("lookup control work overflow");
+        work[second] = work[second]
+            .checked_add(bytes)
+            .expect("lookup control byte overflow");
+        LOOKUP_WORK.set(work);
+    }
+
+    #[test]
+    fn f296_repeated_package_lookup_does_not_rescan_stored_keys() {
+        let mut package = OpcPackage::new();
+        for i in 0..64 {
+            package
+                .parts
+                .insert(format!("/parts/{i}.xml"), Arc::new(vec![i as u8]));
+        }
+        let original = package.parts.clone();
+        KEY_VISITS.set(0);
+        LOOKUP_WORK.set([0; 9]);
+        LOOKUP_SCRATCH_MAX.set(0);
+        let lookup = package.try_lookup().unwrap();
+        for i in 0..64 {
+            assert_eq!(
+                lookup.get_part(&format!("parts/{i}.xml")),
+                Some([i as u8].as_slice())
+            );
+        }
+        let visits = KEY_VISITS.get();
+        let work = LOOKUP_WORK.get();
+        let metadata_bytes = std::mem::size_of_val(&lookup)
+            + (lookup.part_keys.capacity() + lookup.relationship_keys.capacity())
+                * std::mem::size_of::<(String, &String)>()
+            + lookup
+                .part_keys
+                .iter()
+                .chain(&lookup.relationship_keys)
+                .map(|(identity, _)| identity.capacity())
+                .sum::<usize>();
+        assert_eq!(package.parts, original);
+        eprintln!(
+            "F296_PACKAGE_ACCOUNTING normalization_calls_inputbytes_segments_copybytes_lowerbytes_sortcalls_sortofferedbytes_querycalls_queryofferedbytes={work:?} retained_metadata_bytes={metadata_bytes} actual_row_bytes={} normalization_scratch_max={} not_allocator_bytes_or_RSS=true",
+            std::mem::size_of::<(String, &String)>(),
+            LOOKUP_SCRATCH_MAX.get()
+        );
+        assert_eq!(
+            work[0], 128,
+            "64 actual construction plus64 query normalizations"
+        );
+        assert!(work[5] > 0 && work[7] > 0);
+        assert!(
+            work[5] + work[7] < 64 * 64,
+            "including actual build-sort and query comparison calls"
+        );
+        eprintln!(
+            "F296_PACKAGE_SEMANTIC_READY queries=64 entries=64 actual_stored_key_visits={visits}"
+        );
+        assert!(
+            visits <= 64,
+            "repeated immutable queries rescan stored keys: {visits}"
+        );
+    }
 
     thread_local! {
         static OPEN_PAYLOADS: std::cell::RefCell<Option<Vec<(usize, bool)>>> = const {
@@ -3918,6 +4352,80 @@ mod tests {
         assert_eq!(package.get_part("/a/b/../B.xml"), Some([1].as_slice()));
         assert_eq!(package.get_part("/a/c.xml"), Some([3].as_slice()));
         assert_eq!(package.get_part("/a/d.xml"), None);
+    }
+
+    // Capacity overflow reaches the actual production reserve statement, without
+    // requesting a huge successful allocation or pretending an early None is Err.
+    thread_local! {
+        pub(super) static RESERVE_FAIL_SITE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+        pub(super) static RESERVE_FAILURES: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+    }
+    pub(super) fn reserve_request(site: usize, natural: usize) -> usize {
+        if RESERVE_FAIL_SITE.get() == Some(site) {
+            usize::MAX
+        } else {
+            natural
+        }
+    }
+    pub(super) fn record_reserve(
+        site: usize,
+        result: &std::result::Result<(), std::collections::TryReserveError>,
+    ) {
+        if result.is_err() {
+            RESERVE_FAILURES.set(RESERVE_FAILURES.get() | (1 << site));
+        }
+    }
+
+    #[test]
+    fn f296_real_reserve_errors_keep_package_and_matching_getters() {
+        struct Restore(Option<usize>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                RESERVE_FAIL_SITE.set(self.0);
+            }
+        }
+        let _restore = Restore(RESERVE_FAIL_SITE.replace(None));
+        let mut package = OpcPackage::new();
+        package
+            .parts
+            .insert("/A/b.xml".into(), Arc::new(vec![1, 2]));
+        package.parts.insert("a/b.xml".into(), Arc::new(vec![9]));
+        package
+            .part_rels
+            .insert("/A/b.xml".into(), Relationships::new());
+        let original = package.parts.clone();
+        let rels = package.part_rels["/A/b.xml"].to_xml().unwrap();
+        let lookup = package.try_lookup().unwrap();
+        for site in 0..4 {
+            RESERVE_FAILURES.set(0);
+            RESERVE_FAIL_SITE.set(Some(site));
+            assert!(package.try_lookup().is_none());
+            assert_ne!(RESERVE_FAILURES.get() & (1 << site), 0);
+            assert_eq!(package.parts, original);
+            assert_eq!(package.part_rels["/A/b.xml"].to_xml().unwrap(), rels);
+        }
+        for site in [2, 3] {
+            RESERVE_FAILURES.set(0);
+            RESERVE_FAIL_SITE.set(Some(site));
+            for name in ["/a/b.xml", "absent", ""] {
+                assert_eq!(lookup.get_part(name), package.get_part(name));
+                assert_eq!(lookup.contains_part(name), package.contains_part(name));
+                assert_eq!(
+                    lookup.get_part_shared(name).map(Arc::as_ptr),
+                    package.get_part_shared(name).map(Arc::as_ptr)
+                );
+                assert_eq!(
+                    lookup.get_part_rels(name).map(std::ptr::from_ref),
+                    package.get_part_rels(name).map(std::ptr::from_ref)
+                );
+            }
+            assert_ne!(RESERVE_FAILURES.get() & (1 << site), 0);
+        }
+        RESERVE_FAIL_SITE.set(None);
+        assert_eq!(
+            package.try_lookup().unwrap().get_part("a/b.xml"),
+            Some([1, 2].as_slice())
+        );
     }
 
     #[cfg(debug_assertions)]

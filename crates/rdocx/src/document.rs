@@ -1645,7 +1645,7 @@ impl DocumentFragment {
                     .to_owned(),
             ));
         }
-        let items = direct_story_content_items(&source_xml, &owner)?;
+        let items = direct_story_content_items(&source_xml, &owner, None)?;
         let content_start = items
             .first()
             .map(|item| item.full.start)
@@ -1958,16 +1958,18 @@ impl<'a> StoryItemRef<'a> {
             }
             .into());
         };
-        let items = scan_story_items(source.xml.as_ref(), &owner, None)?;
+        let items = scan_story_items(source.xml.as_ref(), &owner, None, None)?;
         let item = items.get(*index).ok_or(StoryError::OutOfBounds {
             index: *index,
             len: items.len(),
         })?;
-        Ok(direct_story_content_items(source.xml.as_ref(), &owner)?
-            .iter()
-            .position(|candidate| {
-                candidate.full.start <= item.full.start && item.full.end <= candidate.full.end
-            }))
+        Ok(
+            direct_story_content_items(source.xml.as_ref(), &owner, None)?
+                .iter()
+                .position(|candidate| {
+                    candidate.full.start <= item.full.start && item.full.end <= candidate.full.end
+                }),
+        )
     }
 
     pub fn text(&self) -> Result<Option<String>> {
@@ -12971,13 +12973,13 @@ impl MainStoryLayout {
             return Ok(self.body_items());
         }
         let Some((source, shift)) = self.block_source(xml, &owner.full) else {
-            return scan_story_items(xml, owner, None);
+            return scan_story_items(xml, owner, None, None);
         };
         let local = StoryOwnerSpan {
             full: owner.full.start - shift..owner.full.end - shift,
             ..owner.clone()
         };
-        Ok(scan_story_items(&source, &local, None)?
+        Ok(scan_story_items(&source, &local, None, None)?
             .iter()
             .map(|item| item.moved(|at, _| at + shift))
             .collect())
@@ -12989,7 +12991,7 @@ impl MainStoryLayout {
 /// no new error.
 fn closed_word_body(xml: &[u8], covered: Range<usize>) -> Option<()> {
     note_closed_body_guard(xml.len());
-    let owners = scan_story_owners(xml, StoryKind::Body).ok()?;
+    let owners = scan_story_owners(xml, StoryKind::Body, false, None).ok()?;
     single_frame_body(&owners, Some(covered)).ok().map(|_| ())
 }
 
@@ -13030,11 +13032,11 @@ fn scan_body_block(
     items: bool,
 ) -> Result<BodyBlockScan> {
     let xml = [head, block.unwrap_or_default(), tail].concat();
-    let owners = scan_story_owners(&xml, StoryKind::Body)?;
+    let owners = scan_story_owners(&xml, StoryKind::Body, false, None)?;
     let covered = block.map(|block| head.len()..head.len() + block.len());
     let body = single_frame_body(&owners, covered.clone())?;
     let body_items = items
-        .then(|| scan_story_items(&xml, body, None))
+        .then(|| scan_story_items(&xml, body, None, None))
         .transpose()?;
     let Some(block) = block else {
         return Ok(BodyBlockScan {
@@ -13167,13 +13169,13 @@ fn scan_body_children(
     todo: &[usize],
     items: bool,
 ) -> Result<(Vec<BodyBlockScan>, u64)> {
-    let owners = scan_story_owners(xml, StoryKind::Body)?;
+    let owners = scan_story_owners(xml, StoryKind::Body, false, None)?;
     let covered = children
         .first()
         .map(|first| first.start..children.last().expect("last child").end);
     let body = single_frame_body(&owners, covered)?;
     let body_items = items
-        .then(|| scan_story_items(xml, body, None))
+        .then(|| scan_story_items(xml, body, None, None))
         .transpose()?;
     if body_spans_cross_children(children, &owners, body_items.as_deref()) {
         return Err(Error::Other(
@@ -13195,13 +13197,13 @@ fn full_direct_body_item_location(
     part_name: &str,
     slot: usize,
 ) -> Result<Option<ContentLocation>> {
-    let owners = scan_story_owners(xml, StoryKind::Body)?;
+    let owners = scan_story_owners(xml, StoryKind::Body, false, None)?;
     let body = owners
         .iter()
         .find(|owner| owner.kind == StoryKind::Body)
         .ok_or_else(|| Error::Other("main document body owner was not found".to_owned()))?;
-    let items = scan_story_items(xml, body, None)?;
-    let direct = direct_story_content_items(xml, body)?;
+    let items = scan_story_items(xml, body, None, None)?;
+    let direct = direct_story_content_items(xml, body, None)?;
     let Some(item) = direct.get(slot) else {
         return Ok(None);
     };
@@ -13230,7 +13232,7 @@ fn story_owner_items(
 ) -> Result<Vec<StoryItemSpan>> {
     match layout {
         Some(layout) => layout.owner_items(xml, owner),
-        None => scan_story_items(xml, owner, None),
+        None => scan_story_items(xml, owner, None, None),
     }
 }
 
@@ -13267,7 +13269,8 @@ fn story_control_paragraphs(
 
 #[cfg(debug_assertions)]
 fn assert_main_story_layout(xml: &[u8], layout: &MainStoryLayout, items: bool) {
-    let whole = scan_story_owners(xml, StoryKind::Body).expect("the main part scans whole");
+    let whole =
+        scan_story_owners(xml, StoryKind::Body, false, None).expect("the main part scans whole");
     let owners = layout
         .owners(xml)
         .expect("the main story layout gives its owners");
@@ -13290,7 +13293,7 @@ fn assert_main_story_layout(xml: &[u8], layout: &MainStoryLayout, items: bool) {
         .iter()
         .find(|owner| owner.kind == StoryKind::Body)
         .expect("body");
-    let whole_items = scan_story_items(xml, body, None).expect("body items");
+    let whole_items = scan_story_items(xml, body, None, None).expect("body items");
     let item_key = |item: &StoryItemSpan| (item.kind, item.full.clone(), item.direct_owner_child);
     assert_eq!(
         layout.body_items().iter().map(item_key).collect::<Vec<_>>(),
@@ -15354,6 +15357,7 @@ fn scan_story_items_with_scope(
         &closed,
         &local_owner,
         template_field_ranges.as_ref().map(|_| &mut local_fields),
+        None,
     )?;
     let map = |position: usize| {
         if position == 0 {
@@ -15499,7 +15503,7 @@ fn story_link_spans(
     owner: &StoryOwnerSpan,
     story: &StoryId,
 ) -> Result<Vec<(ContentLocation, StoryLinkSpan)>> {
-    let items = scan_story_items(xml, owner, None)?;
+    let items = scan_story_items(xml, owner, None, None)?;
     let item_scopes = story_namespace_scopes_at(xml, items.iter().map(|item| item.scan.start))?;
     ordered_story_link_spans(xml, story, items, &item_scopes)
 }
@@ -15577,10 +15581,17 @@ fn content_fragment_root_is_section_properties(xml: &[u8], item: &StoryItemSpan)
     }
 }
 
-fn direct_story_content_items(xml: &[u8], owner: &StoryOwnerSpan) -> Result<Vec<StoryItemSpan>> {
-    direct_story_content_items_in(xml, owner, &scan_story_items(xml, owner, None)?)
+fn direct_story_content_items(
+    xml: &[u8],
+    owner: &StoryOwnerSpan,
+    typed_dispatch: Option<&Cell<bool>>,
+) -> Result<Vec<StoryItemSpan>> {
+    direct_story_content_items_in(
+        xml,
+        owner,
+        &scan_story_items(xml, owner, None, typed_dispatch)?,
+    )
 }
-
 fn direct_story_content_items_in(
     xml: &[u8],
     owner: &StoryOwnerSpan,
@@ -15619,11 +15630,11 @@ pub(crate) fn validate_fragment_block_content(content: &[u8]) -> Result<()> {
     .into_bytes();
     xml.extend_from_slice(content);
     xml.extend_from_slice(b"</w:body></w:document>");
-    let owner = scan_story_owners(&xml, StoryKind::Body)?
+    let owner = scan_story_owners(&xml, StoryKind::Body, false, None)?
         .into_iter()
         .find(|owner| owner.kind == StoryKind::Body)
         .ok_or_else(|| Error::Other("fragment content has no body owner".to_owned()))?;
-    for item in direct_story_content_items(&xml, &owner)? {
+    for item in direct_story_content_items(&xml, &owner, None)? {
         let scope = story_namespace_scope_at(&xml, item.full.start)?;
         let item_xml = close_content_fragment_namespaces(&xml[item.full], &scope)?;
         validate_fragment_block_item(&item_xml)?;
@@ -15654,7 +15665,7 @@ fn validate_fragment_block_item(xml: &[u8]) -> Result<()> {
 
 fn story_owner_content_end(xml: &[u8], owner: &StoryOwnerSpan) -> Result<usize> {
     let items = if owner.kind == StoryKind::Body {
-        scan_story_items(xml, owner, None)?
+        scan_story_items(xml, owner, None, None)?
     } else {
         Vec::new()
     };
@@ -15710,12 +15721,12 @@ pub(crate) fn package_authoritative_body_fragment(
     include_final_section_properties: bool,
     destination_scope: &BTreeMap<String, String>,
 ) -> Result<Vec<u8>> {
-    let owner = scan_story_owners(xml, StoryKind::Body)?
+    let owner = scan_story_owners(xml, StoryKind::Body, false, None)?
         .into_iter()
         .find(|owner| owner.kind == StoryKind::Body)
         .ok_or_else(|| Error::Other("document fragment has no main body".to_owned()))?;
     let mut output = Vec::new();
-    let items = direct_story_content_items(xml, &owner)?;
+    let items = direct_story_content_items(xml, &owner, None)?;
     let mut cursor = items
         .first()
         .map(|item| item.full.start)
@@ -15736,7 +15747,7 @@ pub(crate) fn package_authoritative_body_fragment(
     output.extend_from_slice(&xml[cursor..story_owner_content_end(xml, &owner)?]);
     if include_final_section_properties {
         let mut section = None;
-        for item in scan_story_items(xml, &owner, None)? {
+        for item in scan_story_items(xml, &owner, None, None)? {
             if item.direct_owner_child
                 && item.kind == StoryItemKind::PreservedNode
                 && content_fragment_root_is_section_properties(xml, &item)?
@@ -15770,11 +15781,11 @@ pub(crate) fn package_authoritative_body_source(
     // The same package-authoritative selectors and namespace policy as the
     // ordinary byte producer above, retaining their actual selected ranges.
     let xml = source.as_bytes();
-    let owner = scan_story_owners(xml, StoryKind::Body)?
+    let owner = scan_story_owners(xml, StoryKind::Body, false, None)?
         .into_iter()
         .find(|owner| owner.kind == StoryKind::Body)
         .ok_or_else(|| Error::Other("document fragment has no main body".into()))?;
-    let items = direct_story_content_items(xml, &owner)?;
+    let items = direct_story_content_items(xml, &owner, None)?;
     let mut cursor = items
         .first()
         .map(|item| item.full.start)
@@ -15798,7 +15809,7 @@ pub(crate) fn package_authoritative_body_source(
     )])?);
     if include_final_section_properties {
         let mut section = None;
-        for item in scan_story_items(xml, &owner, None)? {
+        for item in scan_story_items(xml, &owner, None, None)? {
             if item.direct_owner_child
                 && item.kind == StoryItemKind::PreservedNode
                 && content_fragment_root_is_section_properties(xml, &item)?
@@ -15908,7 +15919,7 @@ fn physical_table_cell_owner(
     TableRef { inner: &table }
         .cell(row, cell)
         .ok_or_else(|| Error::Other("rich table cell index is out of range".to_owned()))?;
-    let mut owners = scan_story_owners(xml, root_kind)?
+    let mut owners = scan_story_owners(xml, root_kind, false, None)?
         .into_iter()
         .inspect(|_| {
             #[cfg(test)]
@@ -16015,11 +16026,11 @@ fn serialize_content_fragment(content: BodyContent) -> Result<Vec<u8>> {
     document.body.content = vec![content];
     document.body.sect_pr = None;
     let xml = document.to_xml()?;
-    let owner = scan_story_owners(&xml, StoryKind::Body)?
+    let owner = scan_story_owners(&xml, StoryKind::Body, false, None)?
         .into_iter()
         .find(|owner| owner.kind == StoryKind::Body)
         .ok_or_else(|| Error::Other("serialized content fragment has no body owner".to_owned()))?;
-    let items = direct_story_content_items(&xml, &owner)?;
+    let items = direct_story_content_items(&xml, &owner, None)?;
     let [item] = items.as_slice() else {
         return Err(Error::Other(
             "serialized content fragment must contain exactly one direct item".to_owned(),
@@ -16273,7 +16284,7 @@ fn validated_direct_content_item(
         }
         .into());
     }
-    let items = scan_story_items(xml, owner, None)?;
+    let items = scan_story_items(xml, owner, None, None)?;
     let index = location.index_path[0];
     let item = items.get(index).cloned().ok_or(StoryError::OutOfBounds {
         index,
@@ -16320,7 +16331,7 @@ fn fragment_content_boundary(
         }
         .into());
     }
-    let items = scan_story_items(xml, owner, None)?;
+    let items = scan_story_items(xml, owner, None, None)?;
     let control = items.get(*control_index).ok_or(StoryError::OutOfBounds {
         index: *control_index,
         len: items.len(),
@@ -16382,7 +16393,7 @@ fn fragment_content_boundary(
         full,
         ..owner.clone()
     };
-    let direct = direct_story_content_items(xml, &effective)?;
+    let direct = direct_story_content_items(xml, &effective, None)?;
     let index = direct
         .iter()
         .position(|item| item.kind == StoryItemKind::Paragraph && item.full == *paragraph)
@@ -16397,7 +16408,7 @@ fn validated_content_boundary(
     owner: &StoryOwnerSpan,
     location: &ContentLocation,
 ) -> Result<(usize, usize, usize)> {
-    let items = direct_story_content_items(xml, owner)?;
+    let items = direct_story_content_items(xml, owner, None)?;
     if location.is_end {
         return Ok((
             story_owner_content_end(xml, owner)?,
@@ -16411,7 +16422,7 @@ fn validated_content_boundary(
         }
         .into());
     }
-    let projected = scan_story_items(xml, owner, None)?;
+    let projected = scan_story_items(xml, owner, None, None)?;
     let index = location.index_path[0];
     let item = projected.get(index).ok_or(StoryError::OutOfBounds {
         index,
@@ -17025,11 +17036,11 @@ fn freshen_content_fragment_identities(
     wrapped.extend_from_slice(suffix.as_bytes());
     let updated = crate::field::freshen_content_fragment_identities(document, &wrapped)?;
     let updated = remove_comment_anchors_from_fragment(&updated)?;
-    let owner = scan_story_owners(&updated, StoryKind::Body)?
+    let owner = scan_story_owners(&updated, StoryKind::Body, false, None)?
         .into_iter()
         .find(|owner| owner.kind == StoryKind::Body)
         .ok_or_else(|| Error::Other("rewritten content wrapper has no body".to_owned()))?;
-    let items = direct_story_content_items(&updated, &owner)?;
+    let items = direct_story_content_items(&updated, &owner, None)?;
     let [item] = items.as_slice() else {
         return Err(Error::Other(
             "rewritten content wrapper must contain exactly one item".to_owned(),
@@ -17316,7 +17327,7 @@ fn missing_note_specials(
         occupied.insert(id);
     }
     if let Some(source) = source {
-        for owner in scan_story_owners_with_special(source, kind, true)? {
+        for owner in scan_story_owners(source, kind, true, None)? {
             if owner.kind != kind {
                 continue;
             }
@@ -17475,7 +17486,7 @@ fn serialized_note_fragment(
         StoryKind::Endnote => notes.to_xml_endnotes()?,
         _ => return Err(Error::Other("invalid note story kind".to_owned())),
     };
-    let owner = scan_story_owners_with_special(&serialized, kind, true)?
+    let owner = scan_story_owners(&serialized, kind, true, None)?
         .into_iter()
         .next()
         .ok_or_else(|| Error::Other("serialized note has no story owner".to_owned()))?;
@@ -17526,7 +17537,7 @@ fn serialized_note_fragment_in(
             false,
         )?
     };
-    let owner = scan_story_owners_with_special(emitted.as_bytes(), kind, true)?
+    let owner = scan_story_owners(emitted.as_bytes(), kind, true, None)?
         .into_iter()
         .next()
         .ok_or_else(|| Error::Other("serialized note has no story owner".into()))?;
@@ -18030,6 +18041,7 @@ fn modeled_story_event(
     xml: &[u8],
     before: usize,
     after: usize,
+    typed_dispatch: Option<&Cell<bool>>,
 ) -> Result<bool> {
     if !modeled_story_child(stack, namespace, local_name) {
         return Ok(false);
@@ -18093,12 +18105,24 @@ fn modeled_story_event(
                     FX211_PROFILE.set(counts);
                 }
             }
+            if let Some(dispatch) = typed_dispatch {
+                dispatch.set(true);
+            }
             return Ok(CT_Sdt::story_raw_is_typed(raw, &word_prefixes, owner));
         }
         if matches!(local_name, b"ins" | b"del" | b"moveFrom" | b"moveTo") {
+            if let Some(dispatch) = typed_dispatch {
+                dispatch.set(true);
+            }
             return Ok(CT_Revision::story_raw_is_typed(raw, &word_prefixes));
         }
-        return Ok(!empty && story_simple_field_is_typed(raw, &word_prefixes));
+        if empty {
+            return Ok(false);
+        }
+        if let Some(dispatch) = typed_dispatch {
+            dispatch.set(true);
+        }
+        return Ok(story_simple_field_is_typed(raw, &word_prefixes));
     }
     if empty && matches!(local_name, b"drawing" | b"pict" | b"sdt" | b"hyperlink") {
         return Ok(false);
@@ -18303,7 +18327,7 @@ fn paired_text_box_projection(
                 )?;
                 let modeled = !stack.last().is_some_and(|frame| frame.opaque)
                     && modeled_story_event(
-                        &mut stack, namespace, local, &element, empty, xml, before, after,
+                        &mut stack, namespace, local, &element, empty, xml, before, after, None,
                     )?;
                 if !stack.is_empty()
                     && modeled
@@ -18501,7 +18525,7 @@ fn template_direct_table_children(
                     story_word_prefixes_at(&element, inherited, namespace == StoryNamespace::Word)?;
                 let modeled = !stack.last().is_some_and(|frame| frame.opaque)
                     && modeled_story_event(
-                        &mut stack, namespace, local, &element, empty, xml, before, after,
+                        &mut stack, namespace, local, &element, empty, xml, before, after, None,
                     )?;
                 if modeled && namespace == StoryNamespace::Word && local == b"tbl" {
                     tables.entry(before).or_default();
@@ -18600,7 +18624,7 @@ fn prepare_template_source_programs_in(
 ) -> Result<Vec<crate::template::TemplateProgram>> {
     use crate::template::{TemplateItemKind, TemplateProgram, TemplateProgramItem};
     let mut roots = Vec::new();
-    let owners = scan_story_owners(&source.xml, source.root_kind)?;
+    let owners = scan_story_owners(&source.xml, source.root_kind, false, None)?;
     let scopes =
         story_namespace_scopes_at(&source.xml, owners.iter().map(|owner| owner.full.start))?;
     let mut inventories = Vec::new();
@@ -19131,10 +19155,19 @@ fn opaque_story_event(
     xml: &[u8],
     before: usize,
     after: usize,
+    typed_dispatch: Option<&Cell<bool>>,
 ) -> Result<bool> {
     Ok(stack.last().is_some_and(|frame| frame.opaque)
         || !modeled_story_event(
-            stack, namespace, local_name, element, empty, xml, before, after,
+            stack,
+            namespace,
+            local_name,
+            element,
+            empty,
+            xml,
+            before,
+            after,
+            typed_dispatch,
         )?)
 }
 
@@ -19512,17 +19545,13 @@ fn accepted_story_text_visible(stack: &[XmlElementFrame]) -> bool {
     })
 }
 
-pub(crate) fn scan_story_owners(xml: &[u8], root_kind: StoryKind) -> Result<Vec<StoryOwnerSpan>> {
-    scan_story_owners_with_special(xml, root_kind, false)
-}
-
 // Read-only physical paragraph membership for the existing custody convention.
 // These ranges belong only to this input, and confer no edit authority.
 pub(crate) fn admitted_story_paragraph_spans(
     xml: &[u8],
     root_kind: StoryKind,
 ) -> Result<Vec<Range<usize>>> {
-    let owners = scan_story_owners_with_special(xml, root_kind, true)?
+    let owners = scan_story_owners(xml, root_kind, true, None)?
         .into_iter()
         .map(|owner| {
             let story = StoryId {
@@ -19544,10 +19573,11 @@ pub(crate) fn admitted_story_paragraph_spans(
     Ok(paragraphs)
 }
 
-pub(crate) fn scan_story_owners_with_special(
+pub(crate) fn scan_story_owners(
     xml: &[u8],
     root_kind: StoryKind,
     include_special: bool,
+    typed_dispatch: Option<&Cell<bool>>,
 ) -> Result<Vec<StoryOwnerSpan>> {
     #[cfg(debug_assertions)]
     let observation = enter_native_work(2);
@@ -19629,6 +19659,7 @@ pub(crate) fn scan_story_owners_with_special(
                         xml,
                         before,
                         after,
+                        typed_dispatch,
                     )? || (direct_owner_child
                         && direct_story_item_kind(is_word, &local_name)
                             == StoryItemKind::PreservedNode);
@@ -19676,6 +19707,7 @@ pub(crate) fn scan_story_owners_with_special(
                         xml,
                         before,
                         after,
+                        typed_dispatch,
                     )? || (direct_owner_child
                         && direct_story_item_kind(is_word_namespace, local_name.as_ref())
                             == StoryItemKind::PreservedNode);
@@ -19751,7 +19783,7 @@ fn paired_story_owners(
     reported: Option<&[u8]>,
 ) -> Result<Vec<(Range<usize>, StoryId)>> {
     let non_cell_owners = |xml: &[u8]| -> Result<Vec<StoryOwnerSpan>> {
-        Ok(scan_story_owners(xml, root_kind)?
+        Ok(scan_story_owners(xml, root_kind, false, None)?
             .into_iter()
             .filter(|owner| owner.kind != StoryKind::TableCell)
             .collect())
@@ -19826,7 +19858,7 @@ fn bind_text_box_source_owners(
     root_kind: StoryKind,
     scope: Range<usize>,
 ) -> Result<()> {
-    let owners = scan_story_owners(xml, root_kind)?;
+    let owners = scan_story_owners(xml, root_kind, false, None)?;
     let mut anchors = Vec::new();
     let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
@@ -20559,7 +20591,7 @@ fn scan_story_control_paragraphs(xml: &[u8], control: &StoryItemSpan) -> Result<
                 let opaque = !root
                     && ((is_word && local.as_ref() == b"sdt")
                         || opaque_story_event(
-                            &mut stack, namespace, &local, element, empty, xml, before, after,
+                            &mut stack, namespace, &local, element, empty, xml, before, after, None,
                         )?);
                 let direct_content = stack.last().is_some_and(|parent| {
                     !parent.opaque
@@ -20658,6 +20690,7 @@ fn scan_story_items(
     xml: &[u8],
     owner: &StoryOwnerSpan,
     mut template_field_ranges: Option<&mut Vec<Range<usize>>>,
+    typed_dispatch: Option<&Cell<bool>>,
 ) -> Result<Vec<StoryItemSpan>> {
     #[cfg(test)]
     FX237_ITEM_SCANS.set(FX237_ITEM_SCANS.get() + 1);
@@ -20746,6 +20779,7 @@ fn scan_story_items(
                         xml,
                         before,
                         after,
+                        typed_dispatch,
                     )?;
                 #[cfg(test)]
                 FX211_PROFILE_CONTEXT.set(0);
@@ -20846,6 +20880,7 @@ fn scan_story_items(
                         xml,
                         before,
                         after,
+                        typed_dispatch,
                     )?;
                 #[cfg(test)]
                 FX211_PROFILE_CONTEXT.set(0);
@@ -20969,6 +21004,9 @@ fn scan_story_items(
                     && paragraph.start <= item.scan.start
                     && item.scan.end <= paragraph.end
             }) {
+                if let Some(dispatch) = typed_dispatch {
+                    dispatch.set(true);
+                }
                 let admitted = typed_complex_field_candidate_is_admitted(
                     xml,
                     paragraph,
@@ -21049,6 +21087,7 @@ fn scan_story_item_links(xml: &[u8], item: &StoryItemSpan) -> Result<Vec<StoryLi
                         xml,
                         before,
                         after,
+                        None,
                     )?
                 };
                 if !opaque
@@ -21103,6 +21142,7 @@ fn scan_story_item_links(xml: &[u8], item: &StoryItemSpan) -> Result<Vec<StoryLi
                     xml,
                     before,
                     after,
+                    None,
                 )?;
                 if !opaque
                     && nested_owner_depth == 0
@@ -21479,7 +21519,7 @@ fn bookmark_marker_spans(xml: &[u8]) -> Result<Vec<BookmarkMarkerSpan>> {
                 let empty = matches!(event, Event::Empty(_));
                 let modeled = stack.last().is_none_or(|parent| !parent.opaque)
                     && modeled_story_event(
-                        &mut stack, namespace, &local, element, empty, xml, before, after,
+                        &mut stack, namespace, &local, element, empty, xml, before, after, None,
                     )?;
                 if modeled
                     && accepted_story_text_visible(&stack)
@@ -21860,6 +21900,7 @@ fn story_item_text(
                             xml,
                             before,
                             after,
+                            None,
                         )?
                     };
                 #[cfg(test)]
@@ -21942,6 +21983,7 @@ fn story_item_text(
                         xml,
                         before,
                         after,
+                        None,
                     )?
                 };
                 #[cfg(test)]
@@ -22240,6 +22282,7 @@ fn replace_story_item_text(source: &[u8], item: &StoryItemSpan, value: &str) -> 
                             source,
                             before,
                             after,
+                            None,
                         )?
                     };
                 if !opaque
@@ -22341,6 +22384,7 @@ fn replace_story_item_text(source: &[u8], item: &StoryItemSpan, value: &str) -> 
                     source,
                     before,
                     after,
+                    None,
                 )?;
                 if !opaque
                     && story_field_marker_tracked(item, before, nested_owner_depth, &element_stack)
@@ -23340,11 +23384,21 @@ fn modeled_main_cell_routes(
     Some(routes)
 }
 
-fn modeled_main_cell_route(xml: &[u8], target: &StoryOwnerSpan) -> Result<(usize, usize)> {
+fn modeled_main_cell_route(
+    xml: &[u8],
+    target: &StoryOwnerSpan,
+    typed_dispatch: Option<&Cell<bool>>,
+    retained: Option<&mut Option<(Vec<StoryOwnerSpan>, Vec<StoryItemSpan>)>>,
+) -> Result<(usize, usize)> {
     #[cfg(debug_assertions)]
     let observation = enter_native_work(4);
     let result = (|| {
-        let body = scan_story_owners(xml, StoryKind::Body)?
+        #[cfg(test)]
+        let body_inventory = Fx296LCharge::new(5);
+        let body_owners = scan_story_owners(xml, StoryKind::Body, false, typed_dispatch)?;
+        #[cfg(test)]
+        body_inventory.capacity(body_owners.capacity());
+        let body = body_owners
             .into_iter()
             .inspect(|_| {
                 #[cfg(test)]
@@ -23352,7 +23406,13 @@ fn modeled_main_cell_route(xml: &[u8], target: &StoryOwnerSpan) -> Result<(usize
             })
             .find(|owner| owner.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("main document body owner was not found".to_owned()))?;
-        let direct_items = direct_story_content_items(xml, &body)?;
+        #[cfg(test)]
+        drop(body_inventory);
+        #[cfg(test)]
+        let items_inventory = Fx296LCharge::new(6);
+        let direct_items = direct_story_content_items(xml, &body, typed_dispatch)?;
+        #[cfg(test)]
+        items_inventory.capacity(direct_items.capacity());
         let (content_index, direct_item) = direct_items
             .iter()
             .inspect(|_| {
@@ -23374,8 +23434,13 @@ fn modeled_main_cell_route(xml: &[u8], target: &StoryOwnerSpan) -> Result<(usize
                 "HTML fragments require a modeled main-document table-cell owner".to_owned(),
             ));
         }
-        let cell_index = scan_story_owners(xml, StoryKind::Body)?
-            .into_iter()
+        #[cfg(test)]
+        let owners_inventory = Fx296LCharge::new(5);
+        let owners = scan_story_owners(xml, StoryKind::Body, false, typed_dispatch)?;
+        #[cfg(test)]
+        owners_inventory.capacity(owners.capacity());
+        let cell_index = owners
+            .iter()
             .inspect(|_| {
                 #[cfg(test)]
                 a9_lookup_candidate("modeled_main_cell_route.candidate.3");
@@ -23387,11 +23452,398 @@ fn modeled_main_cell_route(xml: &[u8], target: &StoryOwnerSpan) -> Result<(usize
             })
             .position(|owner| owner.full == target.full)
             .ok_or_else(|| Error::Other("modeled table-cell owner was not found".to_owned()))?;
+        if typed_dispatch.is_some_and(|dispatch| !dispatch.get())
+            && let Some(retained) = retained
+        {
+            *retained = Some((owners, direct_items));
+            #[cfg(test)]
+            {
+                owners_inventory.transfer();
+                items_inventory.transfer();
+            }
+        }
         Ok((content_index, cell_index))
     })();
     #[cfg(debug_assertions)]
     leave_native_work(4, observation, result.is_ok());
     result
+}
+
+// Qualification failure never becomes an operation error. All source reads
+// happened in the complete first route before this metadata-only traversal.
+// Private cfg(test) callee-site allocation observations, not a public work API.
+#[cfg(test)]
+#[derive(Clone, Copy)]
+struct Fx296LReserveRow {
+    attempts: usize,
+    completed: usize,
+    errors: usize,
+    injected: usize,
+    ordinary_sum: usize,
+    requested_sum: usize,
+    max_capacity: usize,
+    last_error: Option<[usize; 5]>, // ordinary, actual additional, len, before, after
+}
+#[cfg(test)]
+impl Fx296LReserveRow {
+    const ZERO: Self = Self {
+        attempts: 0,
+        completed: 0,
+        errors: 0,
+        injected: 0,
+        ordinary_sum: 0,
+        requested_sum: 0,
+        max_capacity: 0,
+        last_error: None,
+    };
+}
+#[cfg(test)]
+#[derive(Clone, Copy)]
+struct Fx296LReserveSnapshot {
+    rows: [Fx296LReserveRow; 8],
+    capacities: [usize; 7],
+    max_capacities: [usize; 7],
+    peak_optional_bytes: usize,
+    peak_inventory_bytes: usize,
+    peak_combined_bytes: usize,
+    invalid: bool,
+    abandoned: bool,
+    fault_pending: Option<usize>,
+}
+#[cfg(test)]
+struct Fx296LReserveState {
+    active: bool,
+    generation: usize,
+    fault: Option<usize>,
+    rows: [Fx296LReserveRow; 8],
+    capacities: [usize; 7],
+    max_capacities: [usize; 7],
+    peak_optional_bytes: usize,
+    peak_inventory_bytes: usize,
+    peak_combined_bytes: usize,
+    invalid: bool,
+    last: Option<Fx296LReserveSnapshot>,
+}
+#[cfg(test)]
+thread_local! {
+    static FX296_L_RESERVE: std::cell::RefCell<Fx296LReserveState> = const {
+        std::cell::RefCell::new(Fx296LReserveState { active: false, generation: 0,
+            fault: None, rows: [Fx296LReserveRow::ZERO; 8], capacities: [0; 7],
+            max_capacities: [0; 7], peak_optional_bytes: 0, peak_inventory_bytes: 0,
+            peak_combined_bytes: 0, invalid: false, last: None })
+    };
+}
+#[cfg(test)]
+fn fx296_l_charge_size(role: usize) -> usize {
+    match role {
+        0 => std::mem::size_of::<(Range<usize>, usize, usize)>(),
+        1 => std::mem::size_of::<*const CT_Tc>(),
+        2 | 3 => std::mem::size_of::<PhysicalCellNode<'static>>(),
+        4 | 5 => std::mem::size_of::<StoryOwnerSpan>(),
+        6 => std::mem::size_of::<StoryItemSpan>(),
+        _ => unreachable!("fixed private role"),
+    }
+}
+#[cfg(test)]
+fn fx296_l_add(slot: &mut usize, value: usize) -> bool {
+    if let Some(value) = slot.checked_add(value) {
+        *slot = value;
+        true
+    } else {
+        false
+    }
+}
+#[cfg(test)]
+fn fx296_l_update_peaks(state: &mut Fx296LReserveState) {
+    let mut sums = [0usize; 2];
+    for role in 0..7 {
+        state.max_capacities[role] = state.max_capacities[role].max(state.capacities[role]);
+        let Some(bytes) = state.capacities[role].checked_mul(fx296_l_charge_size(role)) else {
+            state.invalid = true;
+            return;
+        };
+        if !fx296_l_add(&mut sums[usize::from(role >= 4)], bytes) {
+            state.invalid = true;
+            return;
+        }
+    }
+    let Some(total) = sums[0].checked_add(sums[1]) else {
+        state.invalid = true;
+        return;
+    };
+    state.peak_optional_bytes = state.peak_optional_bytes.max(sums[0]);
+    state.peak_inventory_bytes = state.peak_inventory_bytes.max(sums[1]);
+    state.peak_combined_bytes = state.peak_combined_bytes.max(total);
+}
+#[cfg(test)]
+struct Fx296LCharge {
+    role: usize,
+    generation: usize,
+    armed: bool,
+}
+#[cfg(test)]
+impl Fx296LCharge {
+    fn new(role: usize) -> Self {
+        FX296_L_RESERVE.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.active && state.capacities[role] != 0 {
+                state.invalid = true;
+            }
+            Self {
+                role,
+                generation: state.generation,
+                armed: state.active,
+            }
+        })
+    }
+    fn adopt(role: usize) -> Self {
+        FX296_L_RESERVE.with(|state| {
+            let state = state.borrow();
+            Self {
+                role,
+                generation: state.generation,
+                armed: state.active,
+            }
+        })
+    }
+    fn capacity(&self, capacity: usize) {
+        if !self.armed {
+            return;
+        }
+        FX296_L_RESERVE.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.active && state.generation == self.generation {
+                state.capacities[self.role] = capacity;
+                fx296_l_update_peaks(&mut state);
+            }
+        });
+    }
+    fn transfer(mut self) {
+        self.armed = false;
+    }
+}
+#[cfg(test)]
+impl Drop for Fx296LCharge {
+    fn drop(&mut self) {
+        if self.armed {
+            FX296_L_RESERVE.with(|state| {
+                let mut state = state.borrow_mut();
+                if state.generation == self.generation {
+                    state.capacities[self.role] = 0;
+                }
+            });
+        }
+    }
+}
+#[cfg(test)]
+struct Fx296LReserveWindow {
+    generation: usize,
+    previous_fault: Option<usize>,
+    finished: bool,
+}
+#[cfg(test)]
+impl Fx296LReserveWindow {
+    fn begin(fault: Option<usize>) -> Option<Self> {
+        FX296_L_RESERVE.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.active || fault.is_some_and(|site| site >= 8) {
+                return None;
+            }
+            let generation = state.generation.checked_add(1)?;
+            let previous_fault = state.fault;
+            state.generation = generation;
+            state.active = true;
+            state.fault = fault;
+            state.rows = [Fx296LReserveRow::ZERO; 8];
+            state.capacities = [0; 7];
+            state.max_capacities = [0; 7];
+            state.peak_optional_bytes = 0;
+            state.peak_inventory_bytes = 0;
+            state.peak_combined_bytes = 0;
+            state.invalid = false;
+            Some(Self {
+                generation,
+                previous_fault,
+                finished: false,
+            })
+        })
+    }
+    fn close(&self, abandoned: bool) -> Fx296LReserveSnapshot {
+        FX296_L_RESERVE.with(|state| {
+            let mut state = state.borrow_mut();
+            state.active = false; // Deactivate BEFORE inspecting the completed state.
+            let unfinished = state
+                .rows
+                .iter()
+                .any(|row| row.completed.checked_add(row.errors) != Some(row.attempts));
+            let invalid = state.invalid
+                || abandoned
+                || unfinished
+                || state.fault.is_some()
+                || state.capacities.iter().any(|capacity| *capacity != 0);
+            let snapshot = Fx296LReserveSnapshot {
+                rows: state.rows,
+                capacities: state.capacities,
+                max_capacities: state.max_capacities,
+                peak_optional_bytes: state.peak_optional_bytes,
+                peak_inventory_bytes: state.peak_inventory_bytes,
+                peak_combined_bytes: state.peak_combined_bytes,
+                invalid,
+                abandoned,
+                fault_pending: state.fault,
+            };
+            state.last = Some(snapshot);
+            state.fault = self.previous_fault;
+            snapshot
+        })
+    }
+    fn finish(mut self) -> Fx296LReserveSnapshot {
+        let snapshot = self.close(false);
+        self.finished = true;
+        snapshot
+    }
+}
+#[cfg(test)]
+impl Drop for Fx296LReserveWindow {
+    fn drop(&mut self) {
+        if !self.finished
+            && FX296_L_RESERVE.with(|state| state.borrow().generation == self.generation)
+        {
+            self.close(true);
+        }
+    }
+}
+#[cfg(test)]
+fn fx296_l_reserve_request(site: usize, ordinary: usize) -> usize {
+    FX296_L_RESERVE.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return ordinary;
+        }
+        let request = if state.fault == Some(site) {
+            state.fault = None;
+            if !fx296_l_add(&mut state.rows[site].injected, 1) {
+                state.invalid = true;
+            }
+            usize::MAX
+        } else {
+            ordinary
+        };
+        if !fx296_l_add(&mut state.rows[site].attempts, 1) {
+            state.invalid = true;
+        }
+        if !fx296_l_add(&mut state.rows[site].ordinary_sum, ordinary) {
+            state.invalid = true;
+        }
+        if !fx296_l_add(&mut state.rows[site].requested_sum, request) {
+            state.invalid = true;
+        }
+        request
+    })
+}
+#[cfg(test)]
+fn fx296_l_reserve_result(
+    site: usize,
+    ordinary: usize,
+    request: usize,
+    len: usize,
+    before: usize,
+    after: usize,
+    ok: bool,
+) {
+    FX296_L_RESERVE.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return;
+        }
+        if ok {
+            if !fx296_l_add(&mut state.rows[site].completed, 1) {
+                state.invalid = true;
+            }
+        } else {
+            if !fx296_l_add(&mut state.rows[site].errors, 1) {
+                state.invalid = true;
+            }
+            state.rows[site].last_error = Some([ordinary, request, len, before, after]);
+        }
+        state.rows[site].max_capacity = state.rows[site].max_capacity.max(after);
+        let role = [0, 2, 3, 3, 1, 3, 3, 2][site];
+        state.capacities[role] = after;
+        fx296_l_update_peaks(&mut state);
+    });
+}
+
+fn scalar_cell_routes(
+    owners: &[StoryOwnerSpan],
+    items: &[StoryItemSpan],
+) -> Option<Vec<(Range<usize>, usize, usize)>> {
+    if items
+        .windows(2)
+        .any(|pair| pair[0].full.end > pair[1].full.start)
+    {
+        return None;
+    }
+    #[cfg(test)]
+    let routes_charge = Fx296LCharge::new(0);
+    let mut routes = Vec::new();
+    #[cfg(not(test))]
+    routes.try_reserve(owners.len()).ok()?;
+    #[cfg(test)]
+    {
+        let ordinary = owners.len();
+        let request = fx296_l_reserve_request(0, ordinary);
+        let (len, before) = (routes.len(), routes.capacity());
+        let actual = routes.try_reserve(request);
+        fx296_l_reserve_result(
+            0,
+            ordinary,
+            request,
+            len,
+            before,
+            routes.capacity(),
+            actual.is_ok(),
+        );
+        actual.ok()?;
+    }
+    let mut direct = 0usize;
+    let mut ordinal = 0usize;
+    let mut previous_start = None;
+    for owner in owners
+        .iter()
+        .filter(|owner| owner.kind == StoryKind::TableCell)
+    {
+        #[cfg(test)]
+        a9_lookup_candidate("scalar_cell_routes.owner");
+        if previous_start.is_some_and(|start| start >= owner.full.start) {
+            return None;
+        }
+        previous_start = Some(owner.full.start);
+        loop {
+            let item = items.get(direct)?;
+            #[cfg(test)]
+            a9_lookup_candidate("scalar_cell_routes.containment");
+            if item.full.end <= owner.full.start {
+                direct += 1;
+                ordinal = 0;
+                continue;
+            }
+            if item.full.start > owner.full.start
+                || owner.full.end > item.full.end
+                || !matches!(
+                    item.kind,
+                    StoryItemKind::Table | StoryItemKind::ContentControl
+                )
+            {
+                return None;
+            }
+            routes.push((owner.full.clone(), direct, ordinal));
+            ordinal = ordinal.checked_add(1)?;
+            break;
+        }
+    }
+    #[cfg(test)]
+    routes_charge.transfer();
+    Some(routes)
 }
 
 /// The body story path of each paragraph of `body`, in
@@ -23472,7 +23924,7 @@ fn cell_paragraph_routes(
         .iter()
         .find(|owner| owner.kind == StoryKind::Body)
         .ok_or_else(|| Error::Other("main document body owner was not found".to_owned()))?;
-    let direct_items = direct_story_content_items(xml, body_owner)?;
+    let direct_items = direct_story_content_items(xml, body_owner, None)?;
     let routes = modeled_main_cell_routes(owners, &direct_items);
     let mut ordinals = HashMap::<usize, usize>::new();
     let mut selected = Vec::new();
@@ -23775,6 +24227,246 @@ fn physical_table_cells(table: &CT_Tbl) -> (usize, Vec<(usize, Option<(usize, us
         FX237_CELL_VISITS.set(FX237_CELL_VISITS.get() + cells.len());
     }
     (tables, cells)
+}
+
+fn physical_cell_addresses(root: PhysicalCellNode<'_>) -> Option<Vec<*const CT_Tc>> {
+    #[cfg(test)]
+    let _stack_charge = Fx296LCharge::new(2);
+    let mut stack = Vec::new();
+    #[cfg(not(test))]
+    stack.try_reserve(1).ok()?;
+    #[cfg(test)]
+    {
+        let ordinary = 1;
+        let request = fx296_l_reserve_request(1, ordinary);
+        let (len, before) = (stack.len(), stack.capacity());
+        let actual = stack.try_reserve(request);
+        fx296_l_reserve_result(
+            1,
+            ordinary,
+            request,
+            len,
+            before,
+            stack.capacity(),
+            actual.is_ok(),
+        );
+        actual.ok()?;
+    }
+    stack.push(root);
+    #[cfg(test)]
+    let cells_charge = Fx296LCharge::new(1);
+    let mut cells = Vec::new();
+    let mut tables = 0usize;
+    while let Some(node) = stack.pop() {
+        #[cfg(test)]
+        a9_lookup_candidate("physical_cell_addresses.node");
+        #[cfg(test)]
+        let children_charge = Fx296LCharge::new(3);
+        let mut children = Vec::new();
+        match node {
+            PhysicalCellNode::Table(table) => {
+                if table
+                    .content_controls
+                    .iter()
+                    .any(|(at, _, _)| *at > table.rows.len())
+                    || table.content_controls.windows(2).any(|p| p[0].0 > p[1].0)
+                {
+                    return None;
+                }
+                let index = tables;
+                tables = tables.checked_add(1)?;
+                #[cfg(not(test))]
+                children
+                    .try_reserve(table.rows.len().checked_add(table.content_controls.len())?)
+                    .ok()?;
+                #[cfg(test)]
+                {
+                    let ordinary = table.rows.len().checked_add(table.content_controls.len())?;
+                    let request = fx296_l_reserve_request(2, ordinary);
+                    let (len, before) = (children.len(), children.capacity());
+                    let actual = children.try_reserve(request);
+                    fx296_l_reserve_result(
+                        2,
+                        ordinary,
+                        request,
+                        len,
+                        before,
+                        children.capacity(),
+                        actual.is_ok(),
+                    );
+                    actual.ok()?;
+                }
+                let mut controls = table.content_controls.iter().peekable();
+                for boundary in 0..=table.rows.len() {
+                    #[cfg(test)]
+                    a9_lookup_candidate("physical_cell_addresses.table_boundary");
+                    while controls.peek().is_some_and(|(at, _, _)| *at == boundary) {
+                        children.push(PhysicalCellNode::Control(&controls.next()?.2, index));
+                    }
+                    if let Some(row) = table.rows.get(boundary) {
+                        children.push(PhysicalCellNode::Row(row, index, Some(boundary)));
+                    }
+                }
+            }
+            PhysicalCellNode::Row(row, table, ordinal) => {
+                if row
+                    .content_controls
+                    .iter()
+                    .any(|(at, _, _)| *at > row.cells.len())
+                    || row.content_controls.windows(2).any(|p| p[0].0 > p[1].0)
+                {
+                    return None;
+                }
+                #[cfg(not(test))]
+                children
+                    .try_reserve(row.cells.len().checked_add(row.content_controls.len())?)
+                    .ok()?;
+                #[cfg(test)]
+                {
+                    let ordinary = row.cells.len().checked_add(row.content_controls.len())?;
+                    let request = fx296_l_reserve_request(3, ordinary);
+                    let (len, before) = (children.len(), children.capacity());
+                    let actual = children.try_reserve(request);
+                    fx296_l_reserve_result(
+                        3,
+                        ordinary,
+                        request,
+                        len,
+                        before,
+                        children.capacity(),
+                        actual.is_ok(),
+                    );
+                    actual.ok()?;
+                }
+                let mut controls = row.content_controls.iter().peekable();
+                for boundary in 0..=row.cells.len() {
+                    #[cfg(test)]
+                    a9_lookup_candidate("physical_cell_addresses.row_boundary");
+                    while controls.peek().is_some_and(|(at, _, _)| *at == boundary) {
+                        children.push(PhysicalCellNode::Control(&controls.next()?.2, table));
+                    }
+                    if let Some(cell) = row.cells.get(boundary) {
+                        children.push(PhysicalCellNode::Cell(
+                            cell,
+                            table,
+                            ordinal.map(|row| (row, boundary)),
+                        ));
+                    }
+                }
+            }
+            PhysicalCellNode::Cell(cell, table, _) => {
+                #[cfg(not(test))]
+                cells.try_reserve(1).ok()?;
+                #[cfg(test)]
+                {
+                    let ordinary = 1;
+                    let request = fx296_l_reserve_request(4, ordinary);
+                    let (len, before) = (cells.len(), cells.capacity());
+                    let actual = cells.try_reserve(request);
+                    fx296_l_reserve_result(
+                        4,
+                        ordinary,
+                        request,
+                        len,
+                        before,
+                        cells.capacity(),
+                        actual.is_ok(),
+                    );
+                    actual.ok()?;
+                }
+                cells.push(cell as *const CT_Tc);
+                #[cfg(not(test))]
+                children.try_reserve(cell.content.len()).ok()?;
+                #[cfg(test)]
+                {
+                    let ordinary = cell.content.len();
+                    let request = fx296_l_reserve_request(5, ordinary);
+                    let (len, before) = (children.len(), children.capacity());
+                    let actual = children.try_reserve(request);
+                    fx296_l_reserve_result(
+                        5,
+                        ordinary,
+                        request,
+                        len,
+                        before,
+                        children.capacity(),
+                        actual.is_ok(),
+                    );
+                    actual.ok()?;
+                }
+                for child in &cell.content {
+                    match child {
+                        CellContent::Table(table) => children.push(PhysicalCellNode::Table(table)),
+                        CellContent::ContentControl(control) => {
+                            children.push(PhysicalCellNode::Control(control, table))
+                        }
+                        CellContent::Paragraph(_) => {}
+                    }
+                }
+            }
+            PhysicalCellNode::Control(control, table) => {
+                #[cfg(not(test))]
+                children.try_reserve(control.content.len()).ok()?;
+                #[cfg(test)]
+                {
+                    let ordinary = control.content.len();
+                    let request = fx296_l_reserve_request(6, ordinary);
+                    let (len, before) = (children.len(), children.capacity());
+                    let actual = children.try_reserve(request);
+                    fx296_l_reserve_result(
+                        6,
+                        ordinary,
+                        request,
+                        len,
+                        before,
+                        children.capacity(),
+                        actual.is_ok(),
+                    );
+                    actual.ok()?;
+                }
+                for child in &control.content {
+                    match child {
+                        SdtContent::Table(table) => children.push(PhysicalCellNode::Table(table)),
+                        SdtContent::Row(row) => {
+                            children.push(PhysicalCellNode::Row(row, table, None))
+                        }
+                        SdtContent::Cell(cell) => {
+                            children.push(PhysicalCellNode::Cell(cell, table, None))
+                        }
+                        SdtContent::ContentControl(control) => {
+                            children.push(PhysicalCellNode::Control(control, table))
+                        }
+                        SdtContent::Paragraph(_) | SdtContent::Run(_) | SdtContent::RawXml(_) => {}
+                    }
+                }
+            }
+        }
+        #[cfg(not(test))]
+        stack.try_reserve(children.len()).ok()?;
+        #[cfg(test)]
+        {
+            let ordinary = children.len();
+            let request = fx296_l_reserve_request(7, ordinary);
+            let (len, before) = (stack.len(), stack.capacity());
+            let actual = stack.try_reserve(request);
+            fx296_l_reserve_result(
+                7,
+                ordinary,
+                request,
+                len,
+                before,
+                stack.capacity(),
+                actual.is_ok(),
+            );
+            actual.ok()?;
+        }
+        stack.extend(children.into_iter().rev());
+        #[cfg(test)]
+        drop(children_charge);
+    }
+    #[cfg(test)]
+    cells_charge.transfer();
+    Some(cells)
 }
 
 fn cell_count_in_control(control: &CT_Sdt) -> usize {
@@ -27583,9 +28275,14 @@ impl Document {
         mut scoped_source: Option<ScopedDocumentRead<'_, '_, '_>>,
     ) -> Result<Self> {
         let (doc_part_name, _) = validated_word_package_class(&package)?;
+        let package_lookup = package.try_lookup();
 
-        let doc_xml = package
-            .get_part(&doc_part_name)
+        let doc_xml = package_lookup
+            .as_ref()
+            .map_or_else(
+                || package.get_part(&doc_part_name),
+                |lookup| lookup.get_part(&doc_part_name),
+            )
             .ok_or(Error::NoDocumentPart)?;
         let namespace_scopes = document_namespace_scopes(doc_xml)?;
         let kept = staged.map(|(_, parsed)| parsed).filter(|parsed| {
@@ -27646,7 +28343,10 @@ impl Document {
 
         // Resolve the part a relationship of the given type points at.
         let resolve_part = |rel_type: &str| -> Option<String> {
-            let rels = package.get_part_rels(&doc_part_name)?;
+            let rels = package_lookup.as_ref().map_or_else(
+                || package.get_part_rels(&doc_part_name),
+                |lookup| lookup.get_part_rels(&doc_part_name),
+            )?;
             let rel = rels.items.iter().find(|relationship| {
                 relationship.rel_type == rel_type && relationship_is_internal(relationship)
             })?;
@@ -27655,10 +28355,12 @@ impl Document {
 
         // Try to load styles, remembering where they came from.
         let styles_part_name = resolve_part(rel_types::STYLES);
-        let (styles, styles_part_cache) = match styles_part_name
-            .as_deref()
-            .and_then(|part| package.get_part_shared(part))
-        {
+        let (styles, styles_part_cache) = match styles_part_name.as_deref().and_then(|part| {
+            package_lookup.as_ref().map_or_else(
+                || package.get_part_shared(part),
+                |lookup| lookup.get_part_shared(part),
+            )
+        }) {
             Some(bytes) => {
                 if let Some(kept) = styles_read.filter(|kept| Arc::ptr_eq(bytes, &kept.bytes)) {
                     (Arc::clone(&kept.parsed), Some(kept.clone()))
@@ -27695,46 +28397,51 @@ impl Document {
 
         // Try to load numbering definitions
         let numbering_part_name = resolve_part(rel_types::NUMBERING);
-        let numbering = match numbering_part_name
-            .as_deref()
-            .and_then(|p| package.get_part(p))
-        {
+        let numbering = match numbering_part_name.as_deref().and_then(|p| {
+            package_lookup
+                .as_ref()
+                .map_or_else(|| package.get_part(p), |lookup| lookup.get_part(p))
+        }) {
             Some(num_xml) => Some(CT_Numbering::from_xml(num_xml)?),
             None => None,
         };
 
         let settings_part_name = resolve_part(rel_types::SETTINGS);
-        let settings = match settings_part_name
-            .as_deref()
-            .and_then(|part| package.get_part(part))
-        {
+        let settings = match settings_part_name.as_deref().and_then(|part| {
+            package_lookup
+                .as_ref()
+                .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+        }) {
             Some(xml) => Some(CT_Settings::from_xml(xml)?),
             None => None,
         };
 
         let web_settings_part_name = resolve_part(rel_types::WEB_SETTINGS);
-        let web_settings = match web_settings_part_name
-            .as_deref()
-            .and_then(|part| package.get_part(part))
-        {
+        let web_settings = match web_settings_part_name.as_deref().and_then(|part| {
+            package_lookup
+                .as_ref()
+                .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+        }) {
             Some(xml) => Some(CT_WebSettings::from_xml(xml)?),
             None => None,
         };
 
         let theme_part_name = resolve_part(rel_types::THEME);
-        let theme = match theme_part_name
-            .as_deref()
-            .and_then(|part| package.get_part(part))
-        {
+        let theme = match theme_part_name.as_deref().and_then(|part| {
+            package_lookup
+                .as_ref()
+                .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+        }) {
             Some(xml) => oxml_drawing::theme::CT_OfficeStyleSheet::from_xml(xml).ok(),
             None => None,
         };
 
         let font_table_part_name = resolve_part(rel_types::FONT_TABLE);
-        let font_table = match font_table_part_name
-            .as_deref()
-            .and_then(|part| package.get_part(part))
-        {
+        let font_table = match font_table_part_name.as_deref().and_then(|part| {
+            package_lookup
+                .as_ref()
+                .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+        }) {
             Some(xml) => FontTable::from_xml(xml).ok(),
             None => None,
         };
@@ -27751,7 +28458,11 @@ impl Document {
             .map(|rel| OpcPackage::resolve_rel_target("/", &rel.target));
         let core_properties = core_properties_part_name
             .as_deref()
-            .and_then(|part| package.get_part(part))
+            .and_then(|part| {
+                package_lookup
+                    .as_ref()
+                    .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+            })
             .and_then(|xml| CoreProperties::from_xml(xml).ok())
             .map(Box::new);
 
@@ -27766,7 +28477,11 @@ impl Document {
             .map(|rel| OpcPackage::resolve_rel_target("/", &rel.target));
         let application_properties = application_properties_part_name
             .as_deref()
-            .and_then(|part| package.get_part(part))
+            .and_then(|part| {
+                package_lookup
+                    .as_ref()
+                    .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+            })
             .and_then(|xml| AppProperties::from_xml(xml).ok())
             .map(repair_application_version);
 
@@ -27781,20 +28496,29 @@ impl Document {
             .map(|rel| OpcPackage::resolve_rel_target("/", &rel.target));
         let custom_properties = custom_properties_part_name
             .as_deref()
-            .and_then(|part| package.get_part(part))
+            .and_then(|part| {
+                package_lookup
+                    .as_ref()
+                    .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+            })
             .and_then(|xml| CustomProperties::from_xml(xml).ok());
 
         let footnotes_part_name = resolve_part(rel_types::FOOTNOTES);
         let footnotes_root_namespace_declarations = footnotes_part_name
             .as_deref()
-            .and_then(|part| package.get_part(part))
+            .and_then(|part| {
+                package_lookup
+                    .as_ref()
+                    .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+            })
             .map(root_namespace_declarations)
             .transpose()?
             .unwrap_or_default();
-        let footnotes = match footnotes_part_name
-            .as_deref()
-            .and_then(|part| package.get_part(part))
-        {
+        let footnotes = match footnotes_part_name.as_deref().and_then(|part| {
+            package_lookup
+                .as_ref()
+                .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+        }) {
             Some(xml) => {
                 let paired = footnotes_part_name.as_ref().and_then(|part| {
                     scoped_source
@@ -27817,10 +28541,11 @@ impl Document {
         };
 
         let comments_part_name = resolve_part(rel_types::COMMENTS);
-        let comments = match comments_part_name
-            .as_deref()
-            .and_then(|part| package.get_part(part))
-        {
+        let comments = match comments_part_name.as_deref().and_then(|part| {
+            package_lookup
+                .as_ref()
+                .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+        }) {
             Some(xml) => {
                 let paired = comments_part_name
                     .as_ref()
@@ -27841,10 +28566,11 @@ impl Document {
             None => None,
         };
         let comments_extended_part_name = resolve_part(crate::comments::COMMENTS_EXTENDED_REL_TYPE);
-        let comments_extended = match comments_extended_part_name
-            .as_deref()
-            .and_then(|part| package.get_part(part))
-        {
+        let comments_extended = match comments_extended_part_name.as_deref().and_then(|part| {
+            package_lookup
+                .as_ref()
+                .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+        }) {
             Some(xml) => Some(rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(xml)?),
             None => None,
         };
@@ -27892,8 +28618,12 @@ impl Document {
         );
         parsed_record.nested_namespace_owners = nested_namespace_owners;
         if let Some(kept) = kept {
-            let relationships = package
-                .get_part_rels(&doc_part_name)
+            let relationships = package_lookup
+                .as_ref()
+                .map_or_else(
+                    || package.get_part_rels(&doc_part_name),
+                    |lookup| lookup.get_part_rels(&doc_part_name),
+                )
                 .map(|relationships| &relationships.items);
             let kept_relationships = kept
                 .package
@@ -27921,6 +28651,7 @@ impl Document {
             &namespace_scopes.body_declarations,
             !plain_local_edit_blocked,
         );
+        drop(package_lookup);
         Ok(Document {
             package,
             document,
@@ -29205,13 +29936,13 @@ impl Document {
         source: &[u8],
         normal: &MainPartBlocks,
     ) -> Option<MainPartBlocks> {
-        let owners = scan_story_owners(source, StoryKind::Body).ok()?;
+        let owners = scan_story_owners(source, StoryKind::Body, false, None).ok()?;
         let body = single_frame_body(&owners, None).ok()?;
         let body_start = source.get(body.full.start..)?;
         if !body_start.starts_with(b"<w:body>") && !body_start.starts_with(b"<w:body ") {
             return None;
         }
-        let items = direct_story_content_items(source, body).ok()?;
+        let items = direct_story_content_items(source, body, None).ok()?;
         let first = items.first()?.full.start;
         let end = items.last()?.full.end;
         let head = source.get(..first)?.to_vec();
@@ -30965,7 +31696,7 @@ impl Document {
                 .package
                 .get_part(&source.part_name)
                 .unwrap_or(source.xml.as_ref());
-            let owner = scan_story_owners(xml, source.root_kind)?
+            let owner = scan_story_owners(xml, source.root_kind, false, None)?
                 .into_iter()
                 .find(|owner| owner.kind == story.kind && owner.owner_index == story.owner_index)
                 .ok_or_else(|| {
@@ -30973,7 +31704,10 @@ impl Document {
                         "generated paragraph owner disappeared from retained source".into(),
                     )
                 })?;
-            for (index, item) in scan_story_items(xml, &owner, None)?.iter().enumerate() {
+            for (index, item) in scan_story_items(xml, &owner, None, None)?
+                .iter()
+                .enumerate()
+            {
                 let spans = match item.kind {
                     StoryItemKind::Paragraph => vec![(vec![index], item.full.clone())],
                     StoryItemKind::ContentControl => scan_story_control_paragraphs(xml, item)?
@@ -31009,7 +31743,7 @@ impl Document {
             } else {
                 source.xml.as_ref()
             };
-            for owner in scan_story_owners(xml, source.root_kind)? {
+            for owner in scan_story_owners(xml, source.root_kind, false, None)? {
                 if matches!(owner.kind, StoryKind::Comment | StoryKind::TableCell)
                     || !seen.insert((owner.kind, source.part_name.clone(), owner.owner_index))
                 {
@@ -31172,7 +31906,7 @@ impl Document {
                         #[cfg(any(test, debug_assertions))]
                         note_main_body_block_scans(_child_count);
                     }
-                    scan_story_owners(&source.xml, source.root_kind)?
+                    scan_story_owners(&source.xml, source.root_kind, false, None)?
                 }
             };
             for owner in owners {
@@ -31255,7 +31989,7 @@ impl Document {
         };
         let owner = match &layout {
             Some(layout) => layout.owner(&source.xml, story.kind, story.owner_index)?,
-            None => scan_story_owners(&source.xml, source.root_kind)?
+            None => scan_story_owners(&source.xml, source.root_kind, false, None)?
                 .into_iter()
                 .find(|owner| owner.kind == story.kind && owner.owner_index == story.owner_index),
         }
@@ -31427,7 +32161,7 @@ impl Document {
             candidate.fragment_story_source_owner_and_owners(&control.story)?;
         let part = source.part_name.clone();
         let mut xml = source.xml.into_owned();
-        let item = scan_story_items(&xml, &owner, None)?
+        let item = scan_story_items(&xml, &owner, None, None)?
             .get(control.index_path[0])
             .cloned()
             .ok_or_else(|| Error::Other("stale content control index".to_owned()))?;
@@ -31509,11 +32243,11 @@ impl Document {
             .get_part(&self.doc_part_name)
             .ok_or_else(|| Error::Other("document fragment main part is missing".to_owned()))?
             .to_vec();
-        let main_owner = scan_story_owners(&main_xml, StoryKind::Body)?
+        let main_owner = scan_story_owners(&main_xml, StoryKind::Body, false, None)?
             .into_iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("document fragment main body is missing".to_owned()))?;
-        let main_items = direct_story_content_items(&main_xml, &main_owner)?;
+        let main_items = direct_story_content_items(&main_xml, &main_owner, None)?;
         let main_end = story_owner_content_end(&main_xml, &main_owner)?;
         let main_start = main_items.first().map_or(main_end, |item| item.full.start);
         let mut updated = main_xml;
@@ -31533,11 +32267,11 @@ impl Document {
             self.fragment_projection_relationships(source_part, selected.as_bytes())?;
         let selected =
             crate::field::patch_relationship_source(operation, selected, &relationships)?;
-        let main_owner = scan_story_owners(main_source.as_bytes(), StoryKind::Body)?
+        let main_owner = scan_story_owners(main_source.as_bytes(), StoryKind::Body, false, None)?
             .into_iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("document fragment main body is missing".into()))?;
-        let main_items = direct_story_content_items(main_source.as_bytes(), &main_owner)?;
+        let main_items = direct_story_content_items(main_source.as_bytes(), &main_owner, None)?;
         let main_end = story_owner_content_end(main_source.as_bytes(), &main_owner)?;
         let main_start = main_items.first().map_or(main_end, |item| item.full.start);
         let source = operation.compose_sources(&[
@@ -31576,7 +32310,7 @@ impl Document {
                 canonical.part_name
             ))
         })?;
-        let owners = scan_story_owners(xml, canonical.root_kind)?;
+        let owners = scan_story_owners(xml, canonical.root_kind, false, None)?;
         let owner = owners
             .iter()
             .find(|owner| owner.kind == story.kind && owner.owner_index == story.owner_index)
@@ -31615,7 +32349,7 @@ impl Document {
                     .into());
                 }
             };
-            let items = scan_story_items(&source_xml, &owner, None)?;
+            let items = scan_story_items(&source_xml, &owner, None, None)?;
             let item = items.get(item_index).ok_or(StoryError::OutOfBounds {
                 index: item_index,
                 len: items.len(),
@@ -31656,7 +32390,7 @@ impl Document {
             };
             let cell_route = (location.story.kind == StoryKind::TableCell
                 && part_name == self.doc_part_name)
-                .then(|| modeled_main_cell_route(&source_xml, &owner))
+                .then(|| modeled_main_cell_route(&source_xml, &owner, None, None))
                 .transpose()?;
             (part_name, paragraph_slot, ordinal, cell_route)
         };
@@ -32168,7 +32902,7 @@ impl Document {
                 }
             } else {
                 // Keep the established fallback and its early error ordering.
-                for (index, item) in scan_story_items(current.xml.as_ref(), &owner, None)?
+                for (index, item) in scan_story_items(current.xml.as_ref(), &owner, None, None)?
                     .iter()
                     .enumerate()
                 {
@@ -32403,7 +33137,7 @@ impl Document {
                 .collect::<Vec<_>>()
         } else {
             let mut paragraphs = Vec::new();
-            for item in scan_story_items(xml, &owner, None)? {
+            for item in scan_story_items(xml, &owner, None, None)? {
                 match item.kind {
                     StoryItemKind::Paragraph => paragraphs.push(item.full),
                     StoryItemKind::ContentControl => {
@@ -32784,11 +33518,11 @@ impl Document {
                 continue;
             };
             let part = source.part_name.clone();
-            for owner in scan_story_owners(xml, source.root_kind)? {
+            for owner in scan_story_owners(xml, source.root_kind, false, None)? {
                 if owner.kind == StoryKind::TextBox {
                     text_boxes.push((part.clone(), owner.full.clone()));
                 }
-                let items = scan_story_items(xml, &owner, None)?;
+                let items = scan_story_items(xml, &owner, None, None)?;
                 for item in items {
                     if item.kind == StoryItemKind::ContentControl
                         && seen_controls.insert((part.clone(), item.full.start, item.full.end))
@@ -32930,10 +33664,12 @@ impl Document {
         let text_boxes = sources
             .iter()
             .map(|source| {
-                Ok(scan_story_owners(source.xml.as_ref(), source.root_kind)?
-                    .into_iter()
-                    .filter(|owner| owner.kind == StoryKind::TextBox)
-                    .collect::<Vec<_>>())
+                Ok(
+                    scan_story_owners(source.xml.as_ref(), source.root_kind, false, None)?
+                        .into_iter()
+                        .filter(|owner| owner.kind == StoryKind::TextBox)
+                        .collect::<Vec<_>>(),
+                )
             })
             .collect::<Result<Vec<_>>>()?;
         let mut result = Vec::new();
@@ -33100,8 +33836,8 @@ impl Document {
             .ok_or_else(|| {
                 Error::Other("rich comment namespace replay changed physical source".into())
             })?;
-        let owners = scan_story_owners(&canonical, StoryKind::Body)?;
-        let restored_owners = scan_story_owners(&restored, StoryKind::Body)?;
+        let owners = scan_story_owners(&canonical, StoryKind::Body, false, None)?;
+        let restored_owners = scan_story_owners(&restored, StoryKind::Body, false, None)?;
         if owners.len() != restored_owners.len()
             || owners.iter().any(|owner| {
                 !restored_owners.iter().any(|other| {
@@ -33152,7 +33888,7 @@ impl Document {
             .ok_or_else(|| {
                 Error::Other("rich comment namespace replay changed physical source".into())
             })?;
-        let owners = scan_story_owners(&canonical, StoryKind::Body)?
+        let owners = scan_story_owners(&canonical, StoryKind::Body, false, None)?
             .into_iter()
             .map(|owner| {
                 let story = StoryId {
@@ -33251,7 +33987,7 @@ impl Document {
             let mut flows = Vec::new();
             // Owners come in start order, so the open non-cell owners nest.
             let mut holders = Vec::<Range<usize>>::new();
-            for owner in scan_story_owners(source_xml, source.root_kind)? {
+            for owner in scan_story_owners(source_xml, source.root_kind, false, None)? {
                 while holders
                     .last()
                     .is_some_and(|holder| holder.end <= owner.full.start)
@@ -33463,7 +34199,7 @@ impl Document {
         let mut snapshots = Vec::new();
         let mut seen = HashSet::new();
         for source in self.story_sources()? {
-            let owners = scan_story_owners(source.xml.as_ref(), source.root_kind)?;
+            let owners = scan_story_owners(source.xml.as_ref(), source.root_kind, false, None)?;
             let owner_scopes = story_namespace_scopes_at(
                 source.xml.as_ref(),
                 owners.iter().map(|owner| owner.full.start),
@@ -33616,7 +34352,7 @@ impl Document {
         let mut snapshots = Vec::new();
         let mut seen = HashSet::new();
         for source in self.story_sources()? {
-            let owners = scan_story_owners(source.xml.as_ref(), source.root_kind)?;
+            let owners = scan_story_owners(source.xml.as_ref(), source.root_kind, false, None)?;
             let owner_scopes = story_namespace_scopes_at(
                 source.xml.as_ref(),
                 owners.iter().map(|owner| owner.full.start),
@@ -34082,7 +34818,7 @@ impl Document {
             && candidate.main_part_parses_to_model(candidate.kept_main_part().as_deref())
         {
             source_xml = retained.to_vec();
-            story_owner = scan_story_owners(&source_xml, StoryKind::Body)?
+            story_owner = scan_story_owners(&source_xml, StoryKind::Body, false, None)?
                 .into_iter()
                 .inspect(|_| {
                     #[cfg(test)]
@@ -34094,13 +34830,13 @@ impl Document {
         // Typed projection can allocate private field identities. Field-bearing
         // sources keep the original scan schedule before and after publication.
         let shared_items = if !holds_field_words(&source_xml) {
-            Some(scan_story_items(&source_xml, &story_owner, None)?)
+            Some(scan_story_items(&source_xml, &story_owner, None, None)?)
         } else {
             None
         };
         let direct_items = match &shared_items {
             Some(items) => direct_story_content_items_in(&source_xml, &story_owner, items)?,
-            None => direct_story_content_items(&source_xml, &story_owner)?,
+            None => direct_story_content_items(&source_xml, &story_owner, None)?,
         };
         let (boundary, inserted_direct_index) = match after {
             Some(after) => {
@@ -34181,20 +34917,20 @@ impl Document {
                 .ok_or_else(|| Error::Other("inserted picture story was not found".to_owned()))?;
             let (source, owner, _) = read.owner_and_layout(&refreshed_story, false, &related)?;
             let shared_projected = if !holds_field_words(source.xml.as_ref()) {
-                Some(scan_story_items(source.xml.as_ref(), &owner, None)?)
+                Some(scan_story_items(source.xml.as_ref(), &owner, None, None)?)
             } else {
                 None
             };
             let direct = match &shared_projected {
                 Some(items) => direct_story_content_items_in(source.xml.as_ref(), &owner, items)?,
-                None => direct_story_content_items(source.xml.as_ref(), &owner)?,
+                None => direct_story_content_items(source.xml.as_ref(), &owner, None)?,
             };
             let inserted = direct.get(inserted_direct_index).ok_or_else(|| {
                 Error::Other("inserted picture paragraph was not found".to_owned())
             })?;
             let projected = match shared_projected {
                 Some(items) => items,
-                None => scan_story_items(source.xml.as_ref(), &owner, None)?,
+                None => scan_story_items(source.xml.as_ref(), &owner, None, None)?,
             };
             let index = projected
                 .iter()
@@ -34692,7 +35428,7 @@ impl Document {
             .as_ref()
             .and_then(|record| record.picture_free_block_ranges(&prepared.xml));
         for source in sources {
-            let owners = scan_story_owners(&source.xml, source.root_kind)?
+            let owners = scan_story_owners(&source.xml, source.root_kind, false, None)?
                 .into_iter()
                 .inspect(|_| {
                     #[cfg(test)]
@@ -35746,11 +36482,11 @@ impl Document {
             return Ok(None);
         };
         let (part, _) = self.standalone_body_item(item)?;
-        let body = scan_story_owners(&part, StoryKind::Body)?
+        let body = scan_story_owners(&part, StoryKind::Body, false, None)?
             .into_iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("standalone body item has no body owner".into()))?;
-        let table = scan_story_items(&part, &body, None)?
+        let table = scan_story_items(&part, &body, None, None)?
             .into_iter()
             .find(|item| item.direct_owner_child)
             .ok_or_else(|| Error::Other("standalone body table has no item".into()))?;
@@ -36112,11 +36848,11 @@ impl Document {
             return Ok(None);
         };
         let (part, _) = self.standalone_body_item(item)?;
-        let owner = scan_story_owners(&part, StoryKind::Body)?
+        let owner = scan_story_owners(&part, StoryKind::Body, false, None)?
             .into_iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("standalone body item has no body owner".into()))?;
-        Ok(Some(scan_story_items(&part, &owner, None)?.len()))
+        Ok(Some(scan_story_items(&part, &owner, None, None)?.len()))
     }
 
     /// The number of paragraphs [`Self::paragraphs`] counts before body child
@@ -36641,12 +37377,12 @@ impl Document {
             }],
             true,
         )?;
-        let owners = scan_story_owners(&part, StoryKind::Body)?;
+        let owners = scan_story_owners(&part, StoryKind::Body, false, None)?;
         let body = owners
             .iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("standalone body item has no body owner".into()))?;
-        let items = scan_story_items(&part, body, None)?;
+        let items = scan_story_items(&part, body, None, None)?;
         let count = |kind| owners.iter().filter(|owner| owner.kind == kind).count();
         Ok(BodyItemOwners {
             snapshots,
@@ -36766,7 +37502,7 @@ impl Document {
         let mut seen = HashSet::new();
         let mut emitted_cells = HashSet::new();
         for source in sources {
-            let physical_owners = scan_story_owners(&source.xml, source.root_kind)?;
+            let physical_owners = scan_story_owners(&source.xml, source.root_kind, false, None)?;
             let owner_scopes = story_namespace_scopes_at(
                 &source.xml,
                 physical_owners.iter().map(|owner| owner.full.start),
@@ -36925,7 +37661,7 @@ impl Document {
         let mut result = Vec::new();
         let mut emitted = HashSet::new();
         for source in self.story_sources()? {
-            let owners = scan_story_owners(&source.xml, source.root_kind)?;
+            let owners = scan_story_owners(&source.xml, source.root_kind, false, None)?;
             let scopes = story_namespace_scopes_at(
                 &source.xml,
                 owners.iter().map(|owner| owner.full.start),
@@ -37311,7 +38047,7 @@ impl Document {
             .map(|cell| cell.inner as *const CT_Tc)
             .ok_or_else(|| Error::Other("rich table cell index is out of range".to_owned()))?;
         let (source, item) = self.story_item_source(location)?;
-        let owners = scan_story_owners(&source.xml, source.root_kind)?
+        let owners = scan_story_owners(&source.xml, source.root_kind, false, None)?
             .into_iter()
             .filter(|owner| {
                 owner.kind == StoryKind::TableCell
@@ -37547,7 +38283,7 @@ impl Document {
             }
             .into());
         }
-        let items = scan_story_items(&source.xml, &owner, None)?;
+        let items = scan_story_items(&source.xml, &owner, None, None)?;
         let index = location.index_path[0];
         let item = items.get(index).ok_or(StoryError::OutOfBounds {
             index,
@@ -37804,7 +38540,7 @@ impl Document {
             validated_content_boundary(&source_xml, &owner, destination)?;
         let modeled_cell_route = (destination.story.kind == StoryKind::TableCell
             && part_name == candidate.doc_part_name)
-            .then(|| modeled_main_cell_route(&source_xml, &owner))
+            .then(|| modeled_main_cell_route(&source_xml, &owner, None, None))
             .transpose()?;
         let projected =
             crate::html::project_html_fragment(&mut candidate, &destination.story, html, images)?;
@@ -37942,7 +38678,7 @@ impl Document {
         Self::refuse_commented_fragment(&closed)?;
         if owner.kind == StoryKind::TableCell
             && item.kind == StoryItemKind::Paragraph
-            && direct_story_content_items(&source_xml, &owner)?
+            && direct_story_content_items(&source_xml, &owner, None)?
                 .iter()
                 .filter(|candidate| candidate.kind == StoryItemKind::Paragraph)
                 .count()
@@ -38035,7 +38771,7 @@ impl Document {
                 "content can move only within one unchanged story owner".to_owned(),
             ));
         }
-        let direct_items = direct_story_content_items(&source_xml, &owner)?;
+        let direct_items = direct_story_content_items(&source_xml, &owner, None)?;
         let source_index = direct_items
             .iter()
             .position(|item| item.full == source_item.full)
@@ -38587,7 +39323,7 @@ impl Document {
             .get_part(&part_name)
             .ok_or_else(|| Error::Other("new note part is missing".to_owned()))?
             .to_vec();
-        let owner = scan_story_owners(&xml, kind)?
+        let owner = scan_story_owners(&xml, kind, false, None)?
             .into_iter()
             .find(|owner| owner.kind == kind && owner.owner_index == story.owner_index)
             .ok_or_else(|| Error::Other("new note owner is missing".to_owned()))?;
@@ -38703,7 +39439,7 @@ impl Document {
         };
         let fragment = serialized_note_fragment(&note, kind)?;
         let updated = if let Some((index, _)) = matches.first() {
-            let spans = scan_story_owners_with_special(&source, kind, true)?
+            let spans = scan_story_owners(&source, kind, true, None)?
                 .into_iter()
                 .filter(|owner| owner.kind == kind)
                 .collect::<Vec<_>>();
@@ -38782,11 +39518,11 @@ impl Document {
         } else {
             None
         };
-        let owner = scan_story_owners(xml, StoryKind::Body)?
+        let owner = scan_story_owners(xml, StoryKind::Body, false, None)?
             .into_iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("document fragment has no main body".into()))?;
-        let start = direct_story_content_items(xml, &owner)?
+        let start = direct_story_content_items(xml, &owner, None)?
             .first()
             .map(|item| item.full.start)
             .ok_or_else(|| Error::Other("document fragment main body is empty".into()))?;
@@ -38827,7 +39563,7 @@ impl Document {
         };
         let mut section_replacement = None;
         if include_final_section_properties {
-            for item in scan_story_items(xml, &owner, None)? {
+            for item in scan_story_items(xml, &owner, None, None)? {
                 if item.direct_owner_child
                     && item.kind == StoryItemKind::PreservedNode
                     && content_fragment_root_is_section_properties(xml, &item)?
@@ -39417,7 +40153,7 @@ impl Document {
             .get_part(&part_name)
             .ok_or_else(|| Error::Other(format!("{label}s part {part_name} is missing")))?
             .to_vec();
-        let owners = scan_story_owners(&xml, kind)?;
+        let owners = scan_story_owners(&xml, kind, false, None)?;
         let source = owners
             .iter()
             .find(|owner| owner.kind == kind && owner.owner_index == source_story.owner_index)
@@ -39473,7 +40209,7 @@ impl Document {
             .get_part(&part_name)
             .ok_or_else(|| Error::Other(format!("{label}s part {part_name} is missing")))?
             .to_vec();
-        let owner = scan_story_owners(&notes_xml, kind)?
+        let owner = scan_story_owners(&notes_xml, kind, false, None)?
             .into_iter()
             .find(|owner| owner.kind == kind && owner.owner_index == story.owner_index)
             .ok_or_else(|| StoryError::OwnerNotFound {
@@ -40511,20 +41247,153 @@ impl Document {
             .and_then(|table| table.cell(row, cell).map(|cell| cell.inner as *const CT_Tc))
             .ok_or_else(|| Error::Other("cell index is out of range".to_owned()))?;
         let xml = candidate.document.to_xml()?;
-        for owner in scan_story_owners(&xml, StoryKind::Body)?
+        let typed_dispatch = Cell::new(false);
+        #[cfg(test)]
+        let initial_inventory = Fx296LCharge::new(4);
+        let owners = scan_story_owners(&xml, StoryKind::Body, false, Some(&typed_dispatch))?;
+        #[cfg(test)]
+        initial_inventory.capacity(owners.capacity());
+        #[cfg(test)]
+        let mut route_charge: Option<Fx296LCharge> = None;
+        let mut routes: Option<Vec<(Range<usize>, usize, usize)>> = None;
+        #[cfg(test)]
+        let mut cell_charge: Option<Fx296LCharge> = None;
+        let mut cell_view: Option<(usize, Option<Vec<*const CT_Tc>>)> = None;
+        for (visited, owner) in owners
             .into_iter()
             .filter(|owner| owner.kind == StoryKind::TableCell)
+            .enumerate()
         {
-            let (content, mut ordinal) = modeled_main_cell_route(&xml, &owner)?;
-            let modeled = match candidate.document.body.content.get_mut(content) {
-                Some(BodyContent::Table(table)) => nth_cell_in_table(table, &mut ordinal),
-                Some(BodyContent::ContentControl(control)) => {
-                    nth_cell_in_control(control, &mut ordinal)
+            let (mut content, mut ordinal) = if visited == 0 {
+                let mut retained = None;
+                let route = modeled_main_cell_route(
+                    &xml,
+                    &owner,
+                    Some(&typed_dispatch),
+                    Some(&mut retained),
+                )?;
+                if !typed_dispatch.get() {
+                    routes = retained.and_then(|(owners, items)| {
+                        #[cfg(not(test))]
+                        {
+                            scalar_cell_routes(&owners, &items)
+                        }
+                        #[cfg(test)]
+                        {
+                            let owners_charge = Fx296LCharge::adopt(5);
+                            let items_charge = Fx296LCharge::adopt(6);
+                            let result = scalar_cell_routes(&owners, &items);
+                            drop(items);
+                            drop(owners);
+                            drop(items_charge);
+                            drop(owners_charge);
+                            result
+                        }
+                    });
+                    #[cfg(test)]
+                    {
+                        route_charge = routes.as_ref().map(|_| Fx296LCharge::adopt(0));
+                    }
+                    if !routes
+                        .as_ref()
+                        .and_then(|routes| routes.first())
+                        .is_some_and(|(range, content, ordinal)| {
+                            *range == owner.full && (*content, *ordinal) == route
+                        })
+                    {
+                        routes = None;
+                        #[cfg(test)]
+                        drop(route_charge.take());
+                    }
                 }
-                _ => None,
+                route
+            } else if let Some((_, content, ordinal)) = routes
+                .as_ref()
+                .and_then(|routes| routes.get(visited))
+                .filter(|(range, _, _)| *range == owner.full)
+            {
+                (*content, *ordinal)
+            } else {
+                routes = None;
+                cell_view = None;
+                #[cfg(test)]
+                {
+                    drop(route_charge.take());
+                    drop(cell_charge.take());
+                }
+                modeled_main_cell_route(&xml, &owner, None, None)?
             };
-            if let Some(modeled) = modeled.filter(|cell| std::ptr::eq(selected, *cell)) {
-                let count = modeled.paragraphs().len();
+            let direct_pointer = if routes.is_some() {
+                if cell_view
+                    .as_ref()
+                    .is_none_or(|(cached, _)| *cached != content)
+                {
+                    drop(cell_view.take());
+                    #[cfg(test)]
+                    drop(cell_charge.take());
+                    // The real first mutable gateway retires opening_clone at
+                    // the old successful-route boundary, before address capture.
+                    let view = match candidate.document.body.content.get_mut(content) {
+                        Some(BodyContent::Table(table)) => {
+                            physical_cell_addresses(PhysicalCellNode::Table(table))
+                        }
+                        Some(BodyContent::ContentControl(control)) => {
+                            physical_cell_addresses(PhysicalCellNode::Control(control, 0))
+                        }
+                        _ => None,
+                    };
+                    cell_view = Some((content, view));
+                    #[cfg(test)]
+                    {
+                        cell_charge = cell_view
+                            .as_ref()
+                            .and_then(|(_, view)| view.as_ref())
+                            .map(|_| Fx296LCharge::adopt(1));
+                    }
+                }
+                cell_view
+                    .as_ref()
+                    .and_then(|(_, view)| view.as_ref())
+                    .map(|cells| cells.get(ordinal).copied())
+            } else {
+                None
+            };
+            if routes.is_some() && direct_pointer.is_none() {
+                // Qualification/reservation decline keeps the entire old reader
+                // and nth schedule, including the current owner if not first.
+                routes = None;
+                cell_view = None;
+                #[cfg(test)]
+                {
+                    drop(route_charge.take());
+                    drop(cell_charge.take());
+                }
+                if visited != 0 {
+                    (content, ordinal) = modeled_main_cell_route(&xml, &owner, None, None)?;
+                }
+            }
+            let pointer = match direct_pointer {
+                Some(pointer) => pointer,
+                None => match candidate.document.body.content.get_mut(content) {
+                    Some(BodyContent::Table(table)) => nth_cell_in_table(table, &mut ordinal),
+                    Some(BodyContent::ContentControl(control)) => {
+                        nth_cell_in_control(control, &mut ordinal)
+                    }
+                    _ => None,
+                }
+                .map(|cell| &*cell as *const CT_Tc),
+            };
+            if pointer.is_some_and(|pointer| std::ptr::eq(selected, pointer)) {
+                drop(cell_view);
+                #[cfg(test)]
+                drop(cell_charge);
+                drop(routes);
+                #[cfg(test)]
+                drop(route_charge);
+                let count = candidate
+                    .table(table)
+                    .and_then(|table| table.cell(row, cell).map(|cell| cell.paragraph_count()))
+                    .ok_or_else(|| Error::Other("cell index is out of range".to_owned()))?;
                 let story = StoryId {
                     kind: owner.kind,
                     part_name: candidate.doc_part_name.clone(),
@@ -40606,7 +41475,7 @@ impl Document {
         let (source, owner) = self.story_source_and_owner(&story)?;
         // The body section properties come last, so the n-th direct item is
         // the direct body child at slot n.
-        let items = scan_story_items(source.xml.as_ref(), &owner, None)?;
+        let items = scan_story_items(source.xml.as_ref(), &owner, None, None)?;
         let (item_index, item) = items
             .iter()
             .enumerate()
@@ -40669,7 +41538,7 @@ impl Document {
             .find(|story| story.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("document body story is missing".to_owned()))?;
         let (source, owner) = self.story_source_and_owner(&story)?;
-        let items = scan_story_items(source.xml.as_ref(), &owner, None)?;
+        let items = scan_story_items(source.xml.as_ref(), &owner, None, None)?;
         let direct = items
             .iter()
             .enumerate()
@@ -40727,12 +41596,12 @@ impl Document {
             }
         }
         let xml = candidate.document.to_xml()?;
-        let owners = scan_story_owners(&xml, StoryKind::Body)?;
+        let owners = scan_story_owners(&xml, StoryKind::Body, false, None)?;
         let body = owners
             .iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("main document body owner was not found".to_owned()))?;
-        let direct_items = direct_story_content_items(&xml, body)?;
+        let direct_items = direct_story_content_items(&xml, body, None)?;
         let routes = modeled_main_cell_routes(&owners, &direct_items);
         let mut ordinals = HashMap::<usize, usize>::new();
         let mut selected = Vec::new();
@@ -41101,11 +41970,11 @@ impl Document {
         #[cfg(test)]
         STORY_SOURCE_BUILDS.set(STORY_SOURCE_BUILDS.get() + 1);
         let source = self.document.to_xml()?;
-        let owner = scan_story_owners(&source, StoryKind::Body)?
+        let owner = scan_story_owners(&source, StoryKind::Body, false, None)?
             .into_iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("chart body owner is absent".into()))?;
-        let paragraphs = scan_story_items(&source, &owner, None)?
+        let paragraphs = scan_story_items(&source, &owner, None, None)?
             .into_iter()
             .filter(|item| item.direct_owner_child && item.kind == StoryItemKind::Paragraph)
             .collect::<Vec<_>>();
@@ -45710,7 +46579,7 @@ impl Document {
             .get_part(part_name)
             .ok_or_else(|| Error::Other(format!("section story part {part_name} is missing")))?;
         let story_kind = kind.story_kind();
-        let owner = scan_story_owners(xml, story_kind)?
+        let owner = scan_story_owners(xml, story_kind, false, None)?
             .into_iter()
             .find(|owner| owner.kind == story_kind)
             .ok_or_else(|| Error::Other(format!("section story part {part_name} has no root")))?;
@@ -49642,11 +50511,11 @@ impl Document {
                 // pointer correspondence, including its failure behavior.
                 if found.is_none() {
                     let xml = candidate.document.to_xml()?;
-                    let owners = scan_story_owners(&xml, StoryKind::Body)?;
+                    let owners = scan_story_owners(&xml, StoryKind::Body, false, None)?;
                     let routes = owners
                         .iter()
                         .find(|owner| owner.kind == StoryKind::Body)
-                        .and_then(|body| direct_story_content_items(&xml, body).ok())
+                        .and_then(|body| direct_story_content_items(&xml, body, None).ok())
                         .and_then(|items| modeled_main_cell_routes(&owners, &items));
                     #[cfg(test)]
                     let routes = if A9_FORCE_LEGACY_CELL_ROUTES.get() {
@@ -49664,7 +50533,7 @@ impl Document {
                             .copied()
                         {
                             Some(route) => route,
-                            None => modeled_main_cell_route(&xml, owner)?,
+                            None => modeled_main_cell_route(&xml, owner, None, None)?,
                         };
                         let modeled = match candidate.document.body.content.get_mut(content) {
                             Some(BodyContent::Table(t)) => nth_cell_in_table(t, &mut ordinal),
@@ -49709,7 +50578,7 @@ impl Document {
             candidate.fragment_story_source_from_canonical(&story, &canonical)?;
         let canonical_owners = match &layout {
             Some(layout) => layout.owner_kinds(),
-            None => scan_story_owners(&canonical.xml, canonical.root_kind)?
+            None => scan_story_owners(&canonical.xml, canonical.root_kind, false, None)?
                 .iter()
                 .map(|owner| owner.kind)
                 .collect(),
@@ -49727,7 +50596,7 @@ impl Document {
         let (canonical_span, span) = if let Some(location) = path {
             let canonical_items = match &layout {
                 Some(layout) => layout.owner_items(&canonical.xml, &canonical_owner)?,
-                None => scan_story_items(&canonical.xml, &canonical_owner, None)?,
+                None => scan_story_items(&canonical.xml, &canonical_owner, None, None)?,
             };
             let index = location.index_path[0];
             let selected = canonical_items.get(index).ok_or(StoryError::OutOfBounds {
@@ -49741,7 +50610,7 @@ impl Document {
             }
             let canonical_direct =
                 direct_story_content_items_in(&canonical.xml, &canonical_owner, &canonical_items)?;
-            let actual_direct = direct_story_content_items(&source.xml, &owner)?;
+            let actual_direct = direct_story_content_items(&source.xml, &owner, None)?;
             let slot = canonical_direct
                 .iter()
                 .position(|item| item.full == selected.full)
@@ -50392,7 +51261,7 @@ impl Document {
             return Ok(source);
         }
         let source = operation.close_source_namespaces(source, scope)?;
-        let owner = scan_story_owners(source.as_bytes(), StoryKind::TableCell)?
+        let owner = scan_story_owners(source.as_bytes(), StoryKind::TableCell, false, None)?
             .into_iter()
             .next()
             .ok_or_else(|| Error::Other("template cell owner disappeared".into()))?;
@@ -50447,7 +51316,7 @@ impl Document {
                     Error::Other("template owning part disappeared during staging".into())
                 })?
         };
-        let owner = scan_story_owners(source.as_bytes(), root_kind)?
+        let owner = scan_story_owners(source.as_bytes(), root_kind, false, None)?
             .into_iter()
             .find(|owner| {
                 owner.kind == program.story.kind && owner.owner_index == program.story.owner_index
@@ -50655,7 +51524,7 @@ impl Document {
             return Ok(());
         }
         *raw = close_content_fragment_namespaces(raw, scope)?;
-        let owner = scan_story_owners(raw, StoryKind::TableCell)?
+        let owner = scan_story_owners(raw, StoryKind::TableCell, false, None)?
             .into_iter()
             .next()
             .ok_or_else(|| Error::Other("template cell owner disappeared".into()))?;
@@ -50685,7 +51554,7 @@ impl Document {
             .ok_or_else(|| {
                 Error::Other("template owning part disappeared during staging".into())
             })?;
-        let owner = scan_story_owners(&source.xml, source.root_kind)?
+        let owner = scan_story_owners(&source.xml, source.root_kind, false, None)?
             .into_iter()
             .find(|owner| {
                 owner.kind == program.story.kind && owner.owner_index == program.story.owner_index
@@ -51635,7 +52504,7 @@ impl Document {
                 ),
                 None => {
                     let mut direct =
-                        direct_story_content_items(source.xml.as_ref(), &owner)?.into_iter();
+                        direct_story_content_items(source.xml.as_ref(), &owner, None)?.into_iter();
                     (direct.next(), direct.next())
                 }
             };
@@ -52395,7 +53264,7 @@ impl Document {
         let (source, owner) = self.story_source_and_owner(story)?;
         let xml = source.xml.as_ref();
         let mut projected = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#.to_vec();
-        for item in direct_story_content_items(xml, &owner)? {
+        for item in direct_story_content_items(xml, &owner, None)? {
             let scope = story_namespace_scope_at(xml, item.full.start)?;
             projected.extend(close_content_fragment_namespaces(&xml[item.full], &scope)?);
         }
@@ -57453,24 +58322,25 @@ mod tests {
 
     fn assert_old_body_result(document: &Document) {
         let xml = document.document.to_xml().expect("writer bytes");
-        let owners = scan_story_owners(&xml, StoryKind::Body).expect("old owners");
+        let owners = scan_story_owners(&xml, StoryKind::Body, false, None).expect("old owners");
         let body = owners
             .iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .expect("old body");
-        let direct = direct_story_content_items(&xml, body).expect("old direct");
+        let direct = direct_story_content_items(&xml, body, None).expect("old direct");
         let stories = document.stories().expect("stories");
         let sources = document.story_sources().expect("sources");
         let mut old_owner_count = 0;
         for source in &sources {
-            old_owner_count += scan_story_owners(source.xml.as_ref(), source.root_kind)
-                .expect("source owners")
-                .len();
+            old_owner_count +=
+                scan_story_owners(source.xml.as_ref(), source.root_kind, false, None)
+                    .expect("source owners")
+                    .len();
         }
         assert_eq!(stories.len(), old_owner_count);
         for story in &stories {
             let (source, owner) = document.story_source_and_owner(story).expect("owner");
-            let old = scan_story_owners(source.xml.as_ref(), source.root_kind)
+            let old = scan_story_owners(source.xml.as_ref(), source.root_kind, false, None)
                 .expect("old source owners")
                 .into_iter()
                 .find(|old| old.kind == story.kind && old.owner_index == story.owner_index)
@@ -57480,7 +58350,8 @@ mod tests {
             assert_eq!(owner.fingerprint, old.fingerprint);
             assert_eq!(owner.full, old.full);
             assert_eq!(story.fingerprint, old.fingerprint);
-            let old_items = scan_story_items(source.xml.as_ref(), &old, None).expect("old items");
+            let old_items =
+                scan_story_items(source.xml.as_ref(), &old, None, None).expect("old items");
             let items = document.story_items(story).expect("items");
             assert_eq!(items.len(), old_items.len());
             for (ordinal, (item, old_item)) in items.iter().zip(&old_items).enumerate() {
@@ -58618,7 +59489,7 @@ mod tests {
             opaque_blocks.retained_nested_owners(&opaque_xml).is_none(),
             "opaque inner body must not publish piece owners"
         );
-        let story_bodies = scan_story_owners(&opaque_xml, StoryKind::Body)
+        let story_bodies = scan_story_owners(&opaque_xml, StoryKind::Body, false, None)
             .expect("opaque story scan")
             .iter()
             .filter(|owner| owner.kind == StoryKind::Body)
@@ -60981,12 +61852,12 @@ mod tests {
                 .unwrap();
         }
         let original = document.package.get_part(&document.doc_part_name).unwrap();
-        let owner = scan_story_owners(original, StoryKind::Body)
+        let owner = scan_story_owners(original, StoryKind::Body, false, None)
             .unwrap()
             .into_iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .unwrap();
-        let retained = direct_story_content_items(original, &owner).unwrap()[0]
+        let retained = direct_story_content_items(original, &owner, None).unwrap()[0]
             .full
             .clone();
         let _ = Document::take_transaction_work();
@@ -61021,12 +61892,12 @@ mod tests {
         for force_off in [false, true] {
             let _off = force_off.then(CanonicalBlockProofOff::enter);
             let original = document.package.get_part(&document.doc_part_name).unwrap();
-            let owner = scan_story_owners(original, StoryKind::Body)
+            let owner = scan_story_owners(original, StoryKind::Body, false, None)
                 .unwrap()
                 .into_iter()
                 .find(|owner| owner.kind == StoryKind::Body)
                 .unwrap();
-            let retained = direct_story_content_items(original, &owner).unwrap()[0]
+            let retained = direct_story_content_items(original, &owner, None).unwrap()[0]
                 .full
                 .clone();
             let _ = Document::take_transaction_work();
@@ -61258,7 +62129,7 @@ mod tests {
     fn picture_item_snapshots_keep_physical_boundaries_and_field_fallback_eligibility() {
         let xml = format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:p><w:r><w:t>body</w:t></w:r><w:sdt><w:sdtContent><w:r><w:t>inline</w:t></w:r></w:sdtContent></w:sdt></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1440"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>controlled</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:r><w:t>tail</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#).into_bytes();
         assert!(!holds_field_words(&xml));
-        let owners = scan_story_owners(&xml, StoryKind::Body).unwrap();
+        let owners = scan_story_owners(&xml, StoryKind::Body, false, None).unwrap();
         assert_eq!(
             owners
                 .iter()
@@ -61270,9 +62141,9 @@ mod tests {
             .iter()
             .filter(|owner| matches!(owner.kind, StoryKind::Body | StoryKind::TableCell))
         {
-            let raw = scan_story_items(&xml, owner, None).unwrap();
+            let raw = scan_story_items(&xml, owner, None, None).unwrap();
             let direct = direct_story_content_items_in(&xml, owner, &raw).unwrap();
-            let old = direct_story_content_items(&xml, owner).unwrap();
+            let old = direct_story_content_items(&xml, owner, None).unwrap();
             assert_eq!(direct.len(), old.len());
             for (current, reference) in direct.iter().zip(&old) {
                 assert_eq!(current.kind, reference.kind);
@@ -61310,7 +62181,7 @@ mod tests {
                     .iter()
                     .position(|item| item.full == inserted.full)
                     .unwrap();
-                let projected = scan_story_items(&xml, owner, None).unwrap();
+                let projected = scan_story_items(&xml, owner, None, None).unwrap();
                 assert_eq!(projected[index].full, inserted.full);
                 assert_eq!(projected[index].kind, inserted.kind);
             }
@@ -61345,7 +62216,7 @@ mod tests {
         assert_eq!(ranges.len(), 2);
         assert_eq!(ranges[0].1, StoryItemKind::Paragraph);
         assert_eq!(ranges[1].1, StoryItemKind::Table);
-        let owners = scan_story_owners(&xml, StoryKind::Body).unwrap();
+        let owners = scan_story_owners(&xml, StoryKind::Body, false, None).unwrap();
         let main = owners
             .iter()
             .find(|owner| owner.kind == StoryKind::Body)
@@ -61354,7 +62225,7 @@ mod tests {
             .iter()
             .find(|owner| owner.kind == StoryKind::TableCell)
             .unwrap();
-        let paragraph = scan_story_items(&xml, cell, None)
+        let paragraph = scan_story_items(&xml, cell, None, None)
             .unwrap()
             .into_iter()
             .find(|item| item.kind == StoryItemKind::Paragraph)
@@ -61646,8 +62517,10 @@ mod tests {
             let raw =
                 format!("<w:document xmlns:w=\"{W_NS}\"><w:body>{body}</w:body></w:document>")
                     .into_bytes();
-            let owner = scan_story_owners(&raw, StoryKind::Body).unwrap().remove(0);
-            let items = scan_story_items(&raw, &owner, None).unwrap();
+            let owner = scan_story_owners(&raw, StoryKind::Body, false, None)
+                .unwrap()
+                .remove(0);
+            let items = scan_story_items(&raw, &owner, None, None).unwrap();
             assert!(
                 items.iter().any(|item| item.complex_field),
                 "{name} complex item missing"
@@ -61702,7 +62575,9 @@ mod tests {
         assert!(record.picture_free_block_ranges(&stale).is_none());
         let (range, kind) = expected.first().unwrap();
         assert_eq!(*kind, StoryItemKind::Paragraph);
-        let owner = scan_story_owners(&xml, StoryKind::Body).unwrap().remove(0);
+        let owner = scan_story_owners(&xml, StoryKind::Body, false, None)
+            .unwrap()
+            .remove(0);
         assert_eq!(
             picture_free_span_kind(&expected, &owner, range),
             Some(StoryItemKind::Paragraph)
@@ -63126,6 +64001,1542 @@ mod tests {
         }
     }
 
+    // Proposed existing-API predecessor control. UNEXECUTED. Append inside the
+    // existing Native tests module, on an immutable OLD export before L code.
+    #[test]
+    fn fx296_l_w3_semantics_before_scan_work() {
+        let mut observations = Vec::new();
+        #[cfg(debug_assertions)]
+        let mut f295_observations = Vec::new();
+        for cells in [60usize, 120, 240] {
+            let mut document = Document::new();
+            document.add_table(cells / 6, 6);
+            // Exactly W3's registry/source preparation, no locator warmup.
+            let registry = document.story_owner_snapshots().unwrap().1;
+            assert_eq!(registry.len(), cells);
+            let direct_xml = document.document.to_xml().unwrap();
+            let expected_story = registry.last().unwrap().3.clone();
+            let expected = ContentLocation::new(expected_story, StoryItemKind::Paragraph, vec![0]);
+            for phase in ["cold", "warm"] {
+                STORY_SOURCE_BUILDS.set(0);
+                STORY_OWNER_SCANS.set(0);
+                FX237_ITEM_SCANS.set(0);
+                FX237_LEGACY_CELL_STEPS.set(0);
+                #[cfg(debug_assertions)]
+                {
+                    assert!(Document::begin_native_work_observation());
+                    assert!(rdocx_oxml::document::begin_document_writer_observation());
+                    assert!(rdocx_oxml::document::begin_model_clone_observation());
+                }
+                let location = document
+                    .cell_paragraph_story_location(0, cells / 6 - 1, 5, 0)
+                    .unwrap();
+                let observed = (
+                    STORY_SOURCE_BUILDS.get(),
+                    STORY_OWNER_SCANS.get(),
+                    FX237_ITEM_SCANS.get(),
+                    FX237_LEGACY_CELL_STEPS.get(),
+                );
+                #[cfg(debug_assertions)]
+                {
+                    // End all real callee windows before semantic inspection.
+                    // These ledgers add no getter, parser, writer or warmup.
+                    let native = Document::end_native_work_observation().unwrap();
+                    let writers = rdocx_oxml::document::end_document_writer_observation().unwrap();
+                    let clones = rdocx_oxml::document::end_model_clone_observation().unwrap();
+                    f295_observations.push((cells, phase, observed.1, native, writers, clones));
+                }
+                assert_eq!(location, expected);
+                assert_eq!(location.story().kind(), StoryKind::TableCell);
+                assert_eq!(location.index_path(), [0]);
+                assert!(!direct_xml.is_empty());
+                // No read/save/layout getter between the two locator calls.
+                observations.push((cells, phase, observed));
+            }
+            assert_eq!(
+                document
+                    .table(0)
+                    .unwrap()
+                    .cell(cells / 6 - 1, 5)
+                    .unwrap()
+                    .paragraph(0)
+                    .unwrap()
+                    .text(),
+                ""
+            );
+            let saved = document.to_bytes().unwrap();
+            let reopened = Document::from_bytes(&saved).unwrap();
+            assert_eq!(
+                reopened
+                    .table(0)
+                    .unwrap()
+                    .cell(cells / 6 - 1, 5)
+                    .unwrap()
+                    .paragraph(0)
+                    .unwrap()
+                    .text(),
+                ""
+            );
+        }
+        eprintln!("F296_L_SEMANTIC_READY W3 observations={observations:?}");
+        #[cfg(debug_assertions)]
+        for (
+            cells,
+            phase,
+            owner_scans,
+            (native, extents, native_invalid),
+            (writers, writer_invalid),
+            (clones, clone_bytes, clone_invalid),
+        ) in f295_observations
+        {
+            // Full semantic/save/reopen setup above precedes every work claim.
+            assert!(!native_invalid && !writer_invalid && !clone_invalid);
+            assert!(native.iter().all(|row| row[3] == 0));
+            assert!(writers.iter().all(|row| row[3] == 0));
+            assert!(clones.iter().all(|row| row[0] == row[1]));
+            let owners = u64::try_from(owner_scans).unwrap();
+            assert_eq!(
+                native[2],
+                [owners, owners, 0, 0],
+                "F295 actual owner callee agrees with the original F296 scan unit"
+            );
+            assert!(native[1][1] > 0 && writers[0][1] > 0 && clones[0][1] > 0);
+            eprintln!(
+                "F296_F295_COMPOSITION cells={cells} phase={phase} native={native:?} extents={extents:?} writers={writers:?} clones={clones:?} clone_bytes={clone_bytes:?} named_backings_and_full_totals_remain_separate=true"
+            );
+        }
+        // OLD is predicted cold2C+4/C+5 and warm2C+2/C+3. Root must classify
+        // real old output before any intended scan-work RED is credited.
+        for (_, phase, (source, owners, items, _nth_work)) in observations {
+            assert_eq!(source, 1);
+            let wanted = if phase == "cold" { 6 } else { 4 };
+            assert_eq!(
+                (owners, items),
+                (wanted, wanted),
+                "F296 intended qualified scan-work predicate"
+            );
+        }
+    }
+
+    // Proposed exact new-source stubs, NOT compiled/run. These use the existing
+    // Native tests module and its template_test_row/control constructors.
+    #[test]
+    fn fx296_l_dispatch_fact_tracks_real_admission_not_accepted_or_markers() {
+        let wrap = |inside: &str| {
+            format!(
+                r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body>{inside}</w:body></w:document>"#
+            )
+        };
+        // Nonempty structural context reaches real typed Sdt admission, which
+        // may decline. The fact is BEFORE admission and never tests admitted.
+        let xml = wrap("<w:sdt/>");
+        let dispatch = Cell::new(false);
+        let observed =
+            scan_story_owners(xml.as_bytes(), StoryKind::Body, false, Some(&dispatch)).unwrap();
+        assert!(dispatch.get());
+        let old = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
+        let projection = |owners: Vec<StoryOwnerSpan>| {
+            owners
+                .into_iter()
+                .map(|owner| (owner.kind, owner.owner_index, owner.full, owner.fingerprint))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(projection(observed), projection(old));
+        // Empty fldSimple's actual short circuit dispatches no parser. A
+        // lexical tag-seen latch would wrongly disqualify this input.
+        let xml = wrap("<w:p><w:fldSimple/></w:p>");
+        let dispatch = Cell::new(false);
+        scan_story_owners(xml.as_bytes(), StoryKind::Body, false, Some(&dispatch)).unwrap();
+        assert!(!dispatch.get());
+    }
+
+    #[test]
+    fn fx296_l_address_preorder_preserves_duplicates_and_declines_bad_boundaries() {
+        let control = template_test_row_control(template_test_row("controlled"));
+        let mut table = CT_Tbl::new();
+        table.rows.push(template_test_row("first"));
+        table.rows.push(template_test_row("last"));
+        table.content_controls.push((0, 0, control.clone()));
+        table.content_controls.push((0, 1, control.clone()));
+        let count = cell_count_in_table(&table);
+        // Build the legacy pointer reference first, with no new view live.
+        let old = (0..=count)
+            .map(|mut index| {
+                nth_cell_in_table(&mut table, &mut index).map(|cell| &*cell as *const CT_Tc)
+            })
+            .collect::<Vec<_>>();
+        let view = physical_cell_addresses(PhysicalCellNode::Table(&table)).unwrap();
+        assert_eq!(view.len(), count);
+        for (index, old) in old.iter().enumerate() {
+            assert_eq!(view.get(index).copied(), *old);
+        }
+        drop(view);
+        drop(old);
+        // A sorted-but-out-of-bounds child is not silently compacted.
+        table.rows[0]
+            .content_controls
+            .push((99, 0, control.clone()));
+        assert!(physical_cell_addresses(PhysicalCellNode::Table(&table)).is_none());
+        table.rows[0].content_controls.clear();
+        table.content_controls = vec![(1, 0, control.clone()), (0, 1, control)];
+        assert!(physical_cell_addresses(PhysicalCellNode::Table(&table)).is_none());
+    }
+
+    // STILL REQUIRED, before executable qualification: extend the finite test
+    // bodies for all Control Table/Row/Cell/Control variants + nested cells;
+    // imported opening_clone retirement at the real first get_mut boundary;
+    // actual live Field identities and complete false/Err dispatch fallbacks;
+    // late routing defect before/after target; real optional reserve refusal at
+    // routes/output/stack/children; and actual metadata capacities. See REPORT.
+
+    fn fx296_l_old_scalar_reference(
+        document: &Document,
+        table: usize,
+        row: usize,
+        cell: usize,
+        paragraph: usize,
+    ) -> Result<ContentLocation> {
+        let mut candidate = document.clone_for_staging();
+        let selected = candidate
+            .table(table)
+            .and_then(|table| table.cell(row, cell).map(|cell| cell.inner as *const CT_Tc))
+            .ok_or_else(|| Error::Other("cell index is out of range".to_owned()))?;
+        let xml = candidate.document.to_xml()?;
+        for owner in scan_story_owners(&xml, StoryKind::Body, false, None)?
+            .into_iter()
+            .filter(|owner| owner.kind == StoryKind::TableCell)
+        {
+            let (content, mut ordinal) = modeled_main_cell_route(&xml, &owner, None, None)?;
+            let modeled = match candidate.document.body.content.get_mut(content) {
+                Some(BodyContent::Table(table)) => nth_cell_in_table(table, &mut ordinal),
+                Some(BodyContent::ContentControl(control)) => {
+                    nth_cell_in_control(control, &mut ordinal)
+                }
+                _ => None,
+            };
+            if let Some(modeled) = modeled.filter(|cell| std::ptr::eq(selected, *cell)) {
+                let count = modeled.paragraphs().len();
+                let story = StoryId {
+                    kind: owner.kind,
+                    part_name: candidate.doc_part_name.clone(),
+                    owner_index: owner.owner_index,
+                    fingerprint: owner.fingerprint,
+                };
+                let mut paragraphs = story_range_paragraph_spans(&xml, &[(story, owner)])?
+                    .into_iter()
+                    .next()
+                    .expect("one checked cell inventory");
+                // Controls contribute their direct paragraphs separately. Restore
+                // physical source order before applying the facade paragraph axis.
+                paragraphs.sort_by_key(|(_, span)| span.start);
+                if paragraphs.len() != count {
+                    return Err(Error::Other(
+                        "cell paragraph modeled/source correspondence is unsupported".into(),
+                    ));
+                }
+                let (location, _) = paragraphs
+                    .into_iter()
+                    .nth(paragraph)
+                    .ok_or_else(|| Error::Other("cell paragraph index is out of range".into()))?;
+                candidate.story_range_paragraph_snapshot(&location)?;
+                return Ok(location);
+            }
+        }
+        Err(Error::Other(
+            "cell has no checked physical story owner".to_owned(),
+        ))
+    }
+
+    // Proposed additions inside the existing Native document tests module.
+    // No body here has been adopted, compiled or run.
+    fn fx296_l_leaf_cell(text: &str) -> CT_Tc {
+        let mut paragraph = CT_P::new();
+        paragraph.runs.push(CT_R::new(text));
+        let mut cell = CT_Tc::new();
+        cell.content = vec![CellContent::Paragraph(paragraph)];
+        cell
+    }
+
+    fn fx296_l_leaf_table(text: &str) -> CT_Tbl {
+        let mut table = CT_Tbl::new();
+        let mut row = CT_Row::new();
+        row.cells = vec![fx296_l_leaf_cell(text)];
+        table.rows = vec![row];
+        table
+    }
+
+    fn fx296_l_control(content: Vec<SdtContent>) -> CT_Sdt {
+        let mut control = template_test_row_control(template_test_row("constructor"));
+        control.content = content;
+        control
+    }
+
+    // Structural walker input, not a new claim that mixed control grammars
+    // form one supported OOXML document. No XML writer/reader is used here.
+    fn fx296_l_structural_table() -> CT_Tbl {
+        let nested = fx296_l_control(vec![SdtContent::ContentControl(fx296_l_control(vec![
+            SdtContent::Table(fx296_l_leaf_table("nested table")),
+            SdtContent::Row(template_test_row("nested row")),
+            SdtContent::Cell(fx296_l_leaf_cell("nested cell")),
+            SdtContent::Paragraph(CT_P::new()),
+            SdtContent::Run(CT_R::new("not a cell")),
+            SdtContent::RawXml(b"<q:kept xmlns:q=\"urn:fx296\"/>".to_vec()),
+        ]))]);
+        let mut cell = fx296_l_leaf_cell("direct root cell");
+        cell.content.push(CellContent::Table(fx296_l_leaf_table(
+            "direct nested table",
+        )));
+        cell.content.push(CellContent::ContentControl(nested));
+        let mut row = CT_Row::new();
+        row.cells = vec![cell, fx296_l_leaf_cell("second direct cell")];
+        row.content_controls = vec![
+            (
+                0,
+                8,
+                fx296_l_control(vec![SdtContent::Cell(fx296_l_leaf_cell(
+                    "row control first",
+                ))]),
+            ),
+            (
+                0,
+                1,
+                fx296_l_control(vec![SdtContent::Cell(fx296_l_leaf_cell(
+                    "row control second",
+                ))]),
+            ),
+            (
+                2,
+                0,
+                fx296_l_control(vec![SdtContent::Cell(fx296_l_leaf_cell(
+                    "row control tail",
+                ))]),
+            ),
+        ];
+        let mut table = CT_Tbl::new();
+        table.rows = vec![row];
+        table.content_controls = vec![
+            (
+                0,
+                7,
+                template_test_row_control(template_test_row("table control first")),
+            ),
+            (
+                0,
+                0,
+                template_test_row_control(template_test_row("table control second")),
+            ),
+            (
+                1,
+                0,
+                template_test_row_control(template_test_row("table control tail")),
+            ),
+        ];
+        table
+    }
+
+    fn fx296_l_assert_address_sequence(
+        root: PhysicalCellNode<'_>,
+        reference: &[Option<*const CT_Tc>],
+        count: usize,
+    ) {
+        assert_eq!(reference.len(), count + 1);
+        assert!(reference[..count].iter().all(Option::is_some));
+        assert!(reference[count].is_none());
+        let addresses = physical_cell_addresses(root).expect("valid finite old traversal");
+        assert_eq!(addresses.len(), count);
+        for (index, expected) in reference[..count].iter().enumerate() {
+            assert_eq!(addresses.get(index).copied(), *expected);
+        }
+        assert_eq!(addresses.get(count), None);
+    }
+
+    #[test]
+    fn fx296_l_all_physical_roots_keep_actual_nth_preorder_and_duplicate_boundaries() {
+        let mut table = fx296_l_structural_table();
+        let before = table.clone();
+        let count = cell_count_in_table(&table);
+        let old = (0..=count)
+            .map(|mut index| {
+                nth_cell_in_table(&mut table, &mut index).map(|cell| &*cell as *const CT_Tc)
+            })
+            .collect::<Vec<_>>();
+        fx296_l_assert_address_sequence(PhysicalCellNode::Table(&table), &old, count);
+        assert_eq!(table, before);
+
+        let mut row = fx296_l_structural_table().rows.remove(0);
+        let before = row.clone();
+        let count = cell_count_in_row(&row);
+        let old = (0..=count)
+            .map(|mut index| {
+                nth_cell_in_row(&mut row, &mut index).map(|cell| &*cell as *const CT_Tc)
+            })
+            .collect::<Vec<_>>();
+        fx296_l_assert_address_sequence(PhysicalCellNode::Row(&row, 0, None), &old, count);
+        assert_eq!(row, before);
+
+        let mut cell = fx296_l_structural_table().rows.remove(0).cells.remove(0);
+        let before = cell.clone();
+        let count = 1 + cell_count_in_cell(&cell);
+        let old = (0..=count)
+            .map(|mut index| take_cell(&mut cell, &mut index).map(|cell| &*cell as *const CT_Tc))
+            .collect::<Vec<_>>();
+        fx296_l_assert_address_sequence(PhysicalCellNode::Cell(&cell, 0, None), &old, count);
+        assert_eq!(cell, before);
+
+        let mut control = fx296_l_control(vec![
+            SdtContent::Table(fx296_l_structural_table()),
+            SdtContent::Row(template_test_row("root row")),
+            SdtContent::Cell(fx296_l_leaf_cell("root cell")),
+            SdtContent::ContentControl(fx296_l_control(vec![SdtContent::Cell(fx296_l_leaf_cell(
+                "root control cell",
+            ))])),
+        ]);
+        let before = control.clone();
+        let count = cell_count_in_control(&control);
+        let old = (0..=count)
+            .map(|mut index| {
+                nth_cell_in_control(&mut control, &mut index).map(|cell| &*cell as *const CT_Tc)
+            })
+            .collect::<Vec<_>>();
+        fx296_l_assert_address_sequence(PhysicalCellNode::Control(&control, 0), &old, count);
+        assert_eq!(control, before);
+    }
+
+    #[test]
+    fn fx296_l_bad_nested_boundaries_decline_the_entire_optional_view() {
+        let mut bad_table = fx296_l_structural_table();
+        bad_table.content_controls.push((
+            bad_table.rows.len() + 1,
+            0,
+            template_test_row_control(template_test_row("unreachable boundary")),
+        ));
+        let before = bad_table.clone();
+        assert!(physical_cell_addresses(PhysicalCellNode::Table(&bad_table)).is_none());
+        assert_eq!(bad_table, before);
+
+        let mut bad_row = fx296_l_structural_table().rows.remove(0);
+        bad_row.content_controls.push((
+            bad_row.cells.len() + 1,
+            0,
+            fx296_l_control(vec![SdtContent::Cell(fx296_l_leaf_cell(
+                "bad row boundary",
+            ))]),
+        ));
+        assert!(physical_cell_addresses(PhysicalCellNode::Row(&bad_row, 0, None)).is_none());
+        let cell = CT_Tc {
+            content: vec![CellContent::Table(bad_table.clone())],
+            ..CT_Tc::new()
+        };
+        assert!(physical_cell_addresses(PhysicalCellNode::Cell(&cell, 0, None)).is_none());
+        let control = fx296_l_control(vec![SdtContent::Table(bad_table)]);
+        assert!(physical_cell_addresses(PhysicalCellNode::Control(&control, 0)).is_none());
+
+        let first = template_test_row_control(template_test_row("boundary one"));
+        let second = template_test_row_control(template_test_row("boundary zero"));
+        let mut out_of_order = fx296_l_structural_table();
+        out_of_order.content_controls = vec![(1, 0, first.clone()), (0, 1, second.clone())];
+        // Old boundary iteration still has all real cells. This is optional
+        // metadata decline, not permission to truncate or reject old inputs.
+        let count = cell_count_in_table(&out_of_order);
+        assert!(
+            (0..count).all(|mut index| nth_cell_in_table(&mut out_of_order, &mut index).is_some())
+        );
+        assert!(physical_cell_addresses(PhysicalCellNode::Table(&out_of_order)).is_none());
+        let row = &mut out_of_order.rows[0];
+        row.content_controls = vec![(1, 0, first), (0, 1, second)];
+        assert!(physical_cell_addresses(PhysicalCellNode::Row(row, 0, None)).is_none());
+    }
+
+    #[test]
+    fn fx296_l_imported_first_mutable_gateway_retires_only_the_staging_proof() {
+        let mut seed = Document::new();
+        seed.add_table(2, 2)
+            .cell(1, 1)
+            .unwrap()
+            .try_set_text("selected imported")
+            .unwrap();
+        let input = seed.to_bytes().unwrap();
+        let document = Document::from_bytes(&input).unwrap();
+        let opened = document
+            .parsed
+            .as_ref()
+            .unwrap()
+            .main_document
+            .get()
+            .and_then(Option::as_ref)
+            .expect("actual imported opening model is already seeded");
+        assert!(document.document.same_opening_clone(opened));
+        let held_model = document.document.clone();
+        let model_before = document.document.clone();
+        let parts_before = document.package.parts.clone();
+        let main_before = document
+            .package
+            .get_part(&document.doc_part_name)
+            .unwrap()
+            .to_vec();
+        let held_table = document.table(0).unwrap();
+        let held_cell = held_table.cell(1, 1).unwrap();
+        let held_paragraph = held_cell.paragraph(0).unwrap();
+        assert_eq!(held_paragraph.text(), "selected imported");
+
+        let mut staged = document.clone_for_staging();
+        assert!(staged.document.same_opening_clone(&held_model));
+        let xml = staged.document.to_xml().unwrap();
+        let owner = scan_story_owners(&xml, StoryKind::Body, false, None)
+            .unwrap()
+            .into_iter()
+            .find(|owner| owner.kind == StoryKind::TableCell)
+            .unwrap();
+        let (content, _) = modeled_main_cell_route(&xml, &owner, None, None).unwrap();
+        assert!(staged.document.same_opening_clone(&held_model));
+        // This is the exact production mutable gateway, not an observer latch.
+        let view = match staged.document.body.content.get_mut(content) {
+            Some(BodyContent::Table(table)) => {
+                physical_cell_addresses(PhysicalCellNode::Table(table))
+            }
+            _ => panic!("actual first route must select the imported direct table"),
+        }
+        .unwrap();
+        assert_eq!(view.len(), 4);
+        assert!(staged.document.opening_clone.is_none());
+        drop(view);
+        assert_eq!(staged.document, model_before);
+        assert_eq!(staged.package.parts, parts_before);
+        assert_eq!(
+            staged.package.get_part(&staged.doc_part_name),
+            Some(main_before.as_slice())
+        );
+        assert!(document.document.same_opening_clone(opened));
+        assert!(held_model.same_opening_clone(opened));
+
+        let location = document.cell_paragraph_story_location(0, 1, 1, 0).unwrap();
+        assert_eq!(
+            document
+                .story_range_paragraph_snapshot(&location)
+                .unwrap()
+                .text(),
+            Some("selected imported")
+        );
+        assert_eq!(held_paragraph.text(), "selected imported");
+        assert_eq!(document.document, model_before);
+        assert_eq!(document.package.parts, parts_before);
+        assert_eq!(
+            document.package.get_part(&document.doc_part_name),
+            Some(main_before.as_slice())
+        );
+        assert!(document.document.same_opening_clone(opened));
+        assert!(held_model.same_opening_clone(opened));
+        let mut saved = document.clone_for_staging();
+        assert_eq!(saved.to_bytes().unwrap(), input);
+    }
+
+    fn fx296_l_plain_document() -> Document {
+        let mut document = Document::new();
+        document
+            .add_table(1, 1)
+            .cell(0, 0)
+            .unwrap()
+            .try_set_text("selected")
+            .unwrap();
+        document
+    }
+
+    #[test]
+    fn fx296_l_selector_and_writer_refusals_keep_the_old_first_error() {
+        let mut document = fx296_l_plain_document();
+        let mut edge =
+            rdocx_oxml::borders::CT_BorderEdge::new(rdocx_oxml::shared::ST_Border::Single);
+        // Existing started-border source contract: Empty is not Start.
+        // This is an authored invalid-model writer control, not accepted input.
+        edge.source_xml = Some(b"<w:top/>".to_vec());
+        document
+            .add_paragraph("writer control")
+            .inner
+            .properties
+            .get_or_insert_with(Default::default)
+            .borders = Some(Box::new(rdocx_oxml::borders::CT_PBdr {
+            top: Some(edge),
+            ..Default::default()
+        }));
+        let writer: Error = document.document.to_xml().unwrap_err().into();
+        assert!(
+            matches!(&writer, Error::Oxml(_)),
+            "actual writer refusal must be admitted before error precedence assertions"
+        );
+        let before_model = document.document.clone();
+        let before_parts = document.package.parts.clone();
+        for (table, row, cell) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
+            STORY_OWNER_SCANS.set(0);
+            let actual = document
+                .cell_paragraph_story_location(table, row, cell, 0)
+                .unwrap_err();
+            assert_eq!(actual.to_string(), "cell index is out of range");
+            assert_eq!(STORY_OWNER_SCANS.get(), 0);
+            let old = fx296_l_old_scalar_reference(&document, table, row, cell, 0).unwrap_err();
+            assert_eq!(
+                std::mem::discriminant(&actual),
+                std::mem::discriminant(&old)
+            );
+            assert_eq!(actual.to_string(), old.to_string());
+            assert_eq!(document.document, before_model);
+            assert_eq!(document.package.parts, before_parts);
+        }
+        // A real valid selector reaches the actual writer error, even when
+        // its paragraph request would later be out of range.
+        STORY_OWNER_SCANS.set(0);
+        let actual = document
+            .cell_paragraph_story_location(0, 0, 0, usize::MAX)
+            .unwrap_err();
+        assert_eq!(STORY_OWNER_SCANS.get(), 0);
+        let old = fx296_l_old_scalar_reference(&document, 0, 0, 0, usize::MAX).unwrap_err();
+        assert_eq!(actual.to_string(), writer.to_string());
+        assert_eq!(actual.to_string(), old.to_string());
+        assert_eq!(
+            std::mem::discriminant(&actual),
+            std::mem::discriminant(&old)
+        );
+        assert_eq!(document.document, before_model);
+        assert_eq!(document.package.parts, before_parts);
+    }
+
+    #[test]
+    fn fx296_l_late_paragraph_refusal_keeps_selected_snapshot_and_original_state() {
+        let document = fx296_l_plain_document();
+        let selected = document.cell_paragraph_story_location(0, 0, 0, 0).unwrap();
+        assert_eq!(
+            document
+                .story_range_paragraph_snapshot(&selected)
+                .unwrap()
+                .text(),
+            Some("selected")
+        );
+        let before_model = document.document.clone();
+        let before_parts = document.package.parts.clone();
+        let source = document.document.to_xml().unwrap();
+        let actual = document
+            .cell_paragraph_story_location(0, 0, 0, 1)
+            .unwrap_err();
+        let old = fx296_l_old_scalar_reference(&document, 0, 0, 0, 1).unwrap_err();
+        assert_eq!(actual.to_string(), "cell paragraph index is out of range");
+        assert_eq!(
+            std::mem::discriminant(&actual),
+            std::mem::discriminant(&old)
+        );
+        assert_eq!(actual.to_string(), old.to_string());
+        assert_eq!(document.document, before_model);
+        assert_eq!(document.package.parts, before_parts);
+        assert_eq!(document.document.to_xml().unwrap(), source);
+        assert_eq!(
+            document
+                .story_range_paragraph_snapshot(&selected)
+                .unwrap()
+                .text(),
+            Some("selected")
+        );
+    }
+
+    fn fx296_l_correspondence_document() -> Document {
+        // Existing Issue437 control-owned nested-table source shape.
+        let xml = format!(
+            r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:t>outer before</w:t></w:r></w:p><w:sdt><w:sdtPr><w:tag w:val="nested table"/></w:sdtPr><w:sdtContent><w:tbl><w:tblPr><q:sentinel xmlns:q="urn:kept" value="raw"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>controlled table</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:sdtContent></w:sdt><w:p><w:r><w:t>outer after</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#
+        );
+        let mut seed = Document::new();
+        seed.document = DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());
+        Document::from_bytes(&seed.to_bytes().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn fx296_l_correspondence_refuses_before_existing_edit_callback() {
+        for ordinal in [0, 2] {
+            let mut document = fx296_l_correspondence_document();
+            assert_eq!(
+                document
+                    .table(0)
+                    .unwrap()
+                    .cell(0, 0)
+                    .unwrap()
+                    .paragraphs()
+                    .map(|paragraph| paragraph.text())
+                    .collect::<Vec<_>>(),
+                ["outer before", "controlled table", "outer after"]
+            );
+            let before_model = document.document.clone();
+            let before_parts = document.package.parts.clone();
+            let before = document.to_bytes().unwrap();
+            let actual = document
+                .cell_paragraph_story_location(0, 0, 0, ordinal)
+                .unwrap_err();
+            let old = fx296_l_old_scalar_reference(&document, 0, 0, 0, ordinal).unwrap_err();
+            assert_eq!(
+                actual.to_string(),
+                "cell paragraph modeled/source correspondence is unsupported"
+            );
+            assert_eq!(
+                std::mem::discriminant(&actual),
+                std::mem::discriminant(&old)
+            );
+            assert_eq!(actual.to_string(), old.to_string());
+            let calls = Cell::new(0);
+            let edit = document
+                .edit_cell_paragraph(0, 0, 0, ordinal, |paragraph| {
+                    calls.set(calls.get() + 1);
+                    paragraph.set_text("unreached callback")
+                })
+                .unwrap_err();
+            assert_eq!(calls.get(), 0);
+            assert_eq!(edit.to_string(), actual.to_string());
+            assert_eq!(document.document, before_model);
+            assert_eq!(document.package.parts, before_parts);
+            assert_eq!(document.to_bytes().unwrap(), before);
+        }
+    }
+
+    fn fx296_l_document_with_unrouteable_owner(before_target: bool) -> Document {
+        let mut document = fx296_l_plain_document();
+        // The modeled story grammar admits this exact VML/textbox chain.
+        // Its physical cell is inside a raw paragraph body item, so it still
+        // lacks a modeled main-document table/control route. No new XML scope.
+        let raw = b"<w:p><w:r><w:pict><v:shape xmlns:v=\"urn:schemas-microsoft-com:vml\"><v:textbox><w:txbxContent><w:tbl><w:tr><w:tc><w:p><w:r><w:t>unrouteable</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>".to_vec();
+        document.document.body.content.insert(
+            if before_target { 0 } else { 1 },
+            BodyContent::RawXml(Box::new(raw)),
+        );
+        document
+    }
+
+    #[test]
+    fn fx296_l_unrouteable_owner_stays_before_or_after_the_actual_selected_return() {
+        for before_target in [false, true] {
+            let document = fx296_l_document_with_unrouteable_owner(before_target);
+            let xml = document.document.to_xml().unwrap();
+            let owners = scan_story_owners(&xml, StoryKind::Body, false, None).unwrap();
+            let cells = owners
+                .iter()
+                .filter(|owner| owner.kind == StoryKind::TableCell)
+                .collect::<Vec<_>>();
+            assert_eq!(cells.len(), 2, "both real physical owners must be found");
+            let body = owners
+                .iter()
+                .find(|owner| owner.kind == StoryKind::Body)
+                .unwrap();
+            let items = direct_story_content_items(&xml, body, None).unwrap();
+            assert!(
+                scalar_cell_routes(&owners, &items).is_none(),
+                "a later unrouteable owner declines optional metadata without early operation error"
+            );
+            let unrouteable = cells
+                .iter()
+                .find(|owner| {
+                    xml[owner.full.clone()]
+                        .windows(b"unrouteable".len())
+                        .any(|window| window == b"unrouteable")
+                })
+                .unwrap();
+            assert_eq!(
+                modeled_main_cell_route(&xml, unrouteable, None, None)
+                    .unwrap_err()
+                    .to_string(),
+                "HTML fragments require a modeled main-document table-cell owner"
+            );
+            let before_model = document.document.clone();
+            let before_parts = document.package.parts.clone();
+            // A successful old result is mandatory before crediting a later-
+            // defect control. An unavailable setup cannot be called GREEN/RED.
+            let old = fx296_l_old_scalar_reference(&document, 0, 0, 0, 0);
+            let actual = document.cell_paragraph_story_location(0, 0, 0, 0);
+            if before_target {
+                let old = old.unwrap_err();
+                let actual = actual.unwrap_err();
+                assert_eq!(
+                    old.to_string(),
+                    "HTML fragments require a modeled main-document table-cell owner"
+                );
+                assert_eq!(
+                    std::mem::discriminant(&actual),
+                    std::mem::discriminant(&old)
+                );
+                assert_eq!(actual.to_string(), old.to_string());
+            } else {
+                let old = old.expect(
+                    "old scalar target before later unrouteable owner must actually succeed",
+                );
+                let actual = actual.unwrap();
+                assert_eq!(actual, old);
+                assert_eq!(
+                    document
+                        .story_range_paragraph_snapshot(&actual)
+                        .unwrap()
+                        .text(),
+                    Some("selected")
+                );
+            }
+            assert_eq!(document.document, before_model);
+            assert_eq!(document.package.parts, before_parts);
+            assert_eq!(document.document.to_xml().unwrap(), xml);
+        }
+    }
+
+    // SOURCE-ONLY proposed append in the existing Native tests module.
+    // Requires actual reviewed L candidate and fx296_l_old_scalar_reference.
+    // No body has been compiled or executed.
+    fn fx296_l_live_fields(payload: &str, imported: bool) -> Document {
+        let xml = format!(
+            r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:tbl><w:tr><w:tc><w:p>{payload}</w:p></w:tc><w:tc><w:p><w:r><w:t>selected</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#
+        );
+        let mut document = Document::new();
+        document.document = DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());
+        if imported {
+            Document::from_bytes(&document.to_bytes().unwrap()).unwrap()
+        } else {
+            document
+        }
+    }
+
+    type Fx296RetainedFieldFact = (u64, String, String, Vec<u8>, Vec<u8>);
+
+    fn fx296_l_retained_field_facts(document: &Document) -> Vec<Fx296RetainedFieldFact> {
+        let table = document.table(0).unwrap();
+        let cell = table.cell(0, 0).unwrap();
+        let paragraph = cell.paragraph(0).unwrap();
+        paragraph
+            .inner
+            .source_runs()
+            .into_iter()
+            .flat_map(|run| &run.content)
+            .filter_map(|content| match content {
+                RunContent::Field(field) => {
+                    // Real retained owner and real source pair, never an ID probe.
+                    let owner = field.source_owner_id().expect("actually parsed live Field");
+                    let pair = field
+                        .source_replacement()
+                        .unwrap()
+                        .expect("actual retained Field source");
+                    Some((
+                        owner,
+                        field.effective_instruction_text(),
+                        field.cached_result.clone(),
+                        pair.0.to_vec(),
+                        pair.1,
+                    ))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    type Fx296LocatorSample = (
+        Result<ContentLocation>,
+        (usize, usize, usize, usize, usize, usize),
+        BTreeMap<String, [usize; 3]>,
+    );
+
+    fn fx296_l_sample_locator(document: &Document, old: bool) -> Fx296LocatorSample {
+        STORY_SOURCE_BUILDS.set(0);
+        STORY_OWNER_SCANS.set(0);
+        FX237_ITEM_SCANS.set(0);
+        FX237_LEGACY_CELL_STEPS.set(0);
+        FX237_TABLE_VISITS.set(0);
+        FX237_CELL_VISITS.set(0);
+        let mut result = None;
+        let work = a9_lookup_sample(|| {
+            result = Some(if old {
+                fx296_l_old_scalar_reference(document, 0, 0, 1, 0)
+            } else {
+                document.cell_paragraph_story_location(0, 0, 1, 0)
+            });
+            Ok(()) // Original returned Result is retained unchanged below.
+        });
+        let counts = (
+            STORY_SOURCE_BUILDS.get(),
+            STORY_OWNER_SCANS.get(),
+            FX237_ITEM_SCANS.get(),
+            FX237_LEGACY_CELL_STEPS.get(),
+            FX237_TABLE_VISITS.get(),
+            FX237_CELL_VISITS.get(),
+        );
+        (result.unwrap(), counts, work)
+    }
+
+    #[test]
+    fn fx296_l_live_field_forms_keep_real_owner_sources_and_full_fallback_schedule() {
+        let simple = r#"<w:fldSimple w:instr="PAGE"><w:r><w:t>cached</w:t></w:r></w:fldSimple>"#;
+        let complex = r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>cached</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#;
+        let control = format!(
+            r#"<w:sdt><w:sdtPr><w:tag w:val="actual field"/></w:sdtPr><w:sdtContent>{simple}</w:sdtContent></w:sdt>"#
+        );
+        let revision = format!(r#"<w:ins w:id="7" w:author="Context">{simple}</w:ins>"#);
+        // Ordered insertion parsing keeps fldSimple as deferred raw source.
+        // A complex field inside one physical run has a separate real typed
+        // projection, as the existing shared-run revision regression proves.
+        let revision_complex = concat!(
+            r#"<w:ins w:id="7" w:author="Context"><w:r>"#,
+            r#"<w:fldChar w:fldCharType="begin"/><w:instrText>PAGE</w:instrText>"#,
+            r#"<w:fldChar w:fldCharType="separate"/><w:t>cached</w:t>"#,
+            r#"<w:fldChar w:fldCharType="end"/></w:r></w:ins>"#,
+        );
+        // Field presence in a nested cell does not imply a typed dispatch in
+        // the mandatory body-owner/direct-item prefix. Keep that exact old
+        // complex-cell source as its own eligible, zero-dispatch history.
+        let subject = |payload: &str, imported: bool, direct_complex: bool| {
+            if !direct_complex {
+                return fx296_l_live_fields(payload, imported);
+            }
+            let xml = format!(
+                r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:p>{complex}</w:p><w:tbl><w:tr><w:tc><w:p>{payload}</w:p></w:tc><w:tc><w:p><w:r><w:t>selected</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#
+            );
+            let mut document = Document::new();
+            document.document =
+                DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());
+            if imported {
+                Document::from_bytes(&document.to_bytes().unwrap()).unwrap()
+            } else {
+                document
+            }
+        };
+        for (label, payload, direct_complex) in [
+            ("simple", simple, false),
+            ("complex-cell-only", complex, false),
+            ("complex-direct-and-cell", complex, true),
+            ("control", control.as_str(), false),
+            ("revision-deferred-simple", revision.as_str(), false),
+            ("revision-live-complex", revision_complex, false),
+        ] {
+            for imported in [false, true] {
+                // Independent roots, no shared scan/layout cache or favorable warmup.
+                let old = subject(payload, imported, direct_complex);
+                let mut current = subject(payload, imported, direct_complex);
+                let body_fields = |document: &Document| {
+                    if !direct_complex {
+                        return Vec::new();
+                    }
+                    document
+                        .paragraph(0)
+                        .unwrap()
+                        .inner
+                        .source_runs()
+                        .into_iter()
+                        .flat_map(|run| &run.content)
+                        .filter_map(|content| match content {
+                            RunContent::Field(field) => {
+                                let owner = field
+                                    .source_owner_id()
+                                    .expect("actual direct complex owner");
+                                let source = field
+                                    .source_replacement()
+                                    .unwrap()
+                                    .expect("actual direct complex source");
+                                Some((
+                                    owner,
+                                    field.effective_instruction_text(),
+                                    field.cached_result.clone(),
+                                    source.0.to_vec(),
+                                    source.1,
+                                ))
+                            }
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>()
+                };
+                let old_body_fields = body_fields(&old);
+                let current_body_fields = body_fields(&current);
+                if direct_complex {
+                    assert_eq!(old_body_fields.len(), 1);
+                    assert_eq!(current_body_fields.len(), 1);
+                    assert!(
+                        old_body_fields
+                            .iter()
+                            .chain(&current_body_fields)
+                            .all(|field| field.1 == "PAGE" && field.2 == "cached")
+                    );
+                }
+                // Read stored public revision state only. Do not call a
+                // mutable projection getter or parse the deferred wrapper.
+                let revision_state = |document: &Document| {
+                    let table = document.table(0).unwrap();
+                    let cell = table.cell(0, 0).unwrap();
+                    let paragraph = cell.paragraph(0).unwrap();
+                    if label.starts_with("revision-") {
+                        assert_eq!(paragraph.inner.revisions.len(), 1);
+                        let (_, _, retained) = &paragraph.inner.revisions[0];
+                        assert_eq!(
+                            retained.kind(),
+                            rdocx_oxml::revision::RevisionKind::Insertion
+                        );
+                        assert_eq!(retained.id(), 7);
+                        assert_eq!(retained.author(), "Context");
+                        let projection = retained
+                            .content_paragraph()
+                            .expect("actual ordered revision projection");
+                        if label == "revision-deferred-simple" {
+                            assert!(matches!(
+                                retained.content(),
+                                rdocx_oxml::revision::RevisionContent::Marker
+                            ));
+                            assert!(projection.runs.is_empty());
+                            assert!(projection.source_runs().is_empty());
+                            assert!(
+                                projection
+                                    .extra_xml
+                                    .iter()
+                                    .any(|(_, raw)| raw.as_slice() == simple.as_bytes())
+                            );
+                            assert!(
+                                retained
+                                    .retained_xml()
+                                    .windows(simple.len())
+                                    .any(|raw| raw == simple.as_bytes())
+                            );
+                        } else {
+                            assert!(
+                                !projection.source_runs().is_empty(),
+                                "actual modeled complex revision source runs"
+                            );
+                        }
+                    }
+                    paragraph.inner.revisions.clone()
+                };
+                let old_revisions = revision_state(&old);
+                let current_revisions = revision_state(&current);
+                let old_fields = fx296_l_retained_field_facts(&old);
+                let current_fields = fx296_l_retained_field_facts(&current);
+                if label == "revision-deferred-simple" {
+                    assert!(
+                        old_fields.is_empty() && current_fields.is_empty(),
+                        "deferred raw revision is not an initial live Field"
+                    );
+                } else {
+                    assert!(
+                        !old_fields.is_empty() && !current_fields.is_empty(),
+                        "actual live {label}"
+                    );
+                }
+                assert!(old_fields.iter().all(|field| field.2 == "cached"));
+                assert!(current_fields.iter().all(|field| field.2 == "cached"));
+                // IDs belong to their actual root. Do NOT normalize or compare
+                // independent newly parsed owners as if they were one source.
+                let old_model = old.document.clone();
+                let current_model = current.document.clone();
+                let old_parts = old.package.parts.clone();
+                let current_parts = current.package.parts.clone();
+                let old_xml = old.document.to_xml().unwrap();
+                let current_xml = current.document.to_xml().unwrap();
+                assert_eq!(old_xml, current_xml);
+                let dispatch = Cell::new(false);
+                let owners =
+                    scan_story_owners(&current_xml, StoryKind::Body, false, Some(&dispatch))
+                        .unwrap();
+                for owner in owners
+                    .iter()
+                    .filter(|owner| owner.kind == StoryKind::TableCell)
+                {
+                    modeled_main_cell_route(&current_xml, owner, Some(&dispatch), None).unwrap();
+                }
+                let expected_dispatch = label != "complex-cell-only";
+                assert_eq!(
+                    dispatch.get(),
+                    expected_dispatch,
+                    "actual mandatory prefix dispatch, independent of retained Field presence: {label}"
+                );
+                eprintln!(
+                    "F296_FIELD_GRAMMAR_READY label={label} imported={imported} retained_fields={} revisions={} dispatch={}",
+                    current_fields.len(),
+                    current_revisions.len(),
+                    dispatch.get()
+                );
+                for _ in 0..2 {
+                    let (wanted, old_counts, old_work) = fx296_l_sample_locator(&old, true);
+                    let (actual, current_counts, current_work) =
+                        fx296_l_sample_locator(&current, false);
+                    let wanted = wanted.expect("actual old Field-bearing route must succeed");
+                    let actual = actual.unwrap();
+                    assert_eq!(actual, wanted);
+                    if expected_dispatch {
+                        assert_eq!(
+                            old_counts, current_counts,
+                            "old whole scanner/nth schedule {label}"
+                        );
+                        assert_eq!(
+                            old_work, current_work,
+                            "all actual named-site extents/candidates {label}"
+                        );
+                        assert!(
+                            !current_work
+                                .keys()
+                                .any(|name| name.starts_with("scalar_cell_routes.")
+                                    || name.starts_with("physical_cell_addresses."))
+                        );
+                    } else {
+                        // Exactly two physical owners: reuse omits the second
+                        // old route's two owner scans and one item scan. The
+                        // unchanged mandatory suffix still runs and is visible.
+                        assert_eq!(old_counts.0, current_counts.0);
+                        assert_eq!(old_counts.1.checked_sub(current_counts.1), Some(2));
+                        assert_eq!(old_counts.2.checked_sub(current_counts.2), Some(1));
+                        assert!(
+                            current_work
+                                .keys()
+                                .any(|name| name.starts_with("scalar_cell_routes."))
+                        );
+                        assert!(
+                            current_work
+                                .keys()
+                                .any(|name| name.starts_with("physical_cell_addresses."))
+                        );
+                    }
+                    assert_eq!(old.document, old_model);
+                    assert_eq!(current.document, current_model);
+                    assert_eq!(old.package.parts, old_parts);
+                    assert_eq!(current.package.parts, current_parts);
+                    assert_eq!(fx296_l_retained_field_facts(&old), old_fields);
+                    assert_eq!(fx296_l_retained_field_facts(&current), current_fields);
+                    assert_eq!(revision_state(&old), old_revisions);
+                    assert_eq!(revision_state(&current), current_revisions);
+                    assert_eq!(body_fields(&old), old_body_fields);
+                    assert_eq!(body_fields(&current), current_body_fields);
+                    assert_eq!(old.document.to_xml().unwrap(), old_xml);
+                    assert_eq!(current.document.to_xml().unwrap(), current_xml);
+                }
+                let calls = Cell::new(0);
+                current
+                    .edit_cell_paragraph(0, 0, 1, 0, |paragraph| {
+                        calls.set(calls.get() + 1);
+                        paragraph.set_text("changed")
+                    })
+                    .unwrap();
+                assert_eq!(calls.get(), 1);
+                let reopened = Document::from_bytes(&current.to_bytes().unwrap()).unwrap();
+                if direct_complex {
+                    let reopened_body_fields = body_fields(&reopened);
+                    assert_eq!(reopened_body_fields.len(), 1);
+                    assert!(
+                        reopened_body_fields
+                            .iter()
+                            .all(|field| field.1 == "PAGE" && field.2 == "cached")
+                    );
+                }
+                assert_eq!(
+                    reopened
+                        .table(0)
+                        .unwrap()
+                        .cell(0, 1)
+                        .unwrap()
+                        .paragraph(0)
+                        .unwrap()
+                        .text(),
+                    "changed"
+                );
+                // A real reopened root has its own identities. Recheck its
+                // public raw/deferred or modeled representation without
+                // equating newly parsed Field IDs to the old root.
+                let reopened_revisions = revision_state(&reopened);
+                assert_eq!(reopened_revisions.len(), current_revisions.len());
+                assert_eq!(
+                    fx296_l_retained_field_facts(&reopened).len(),
+                    current_fields.len()
+                );
+                assert!(
+                    fx296_l_retained_field_facts(&reopened)
+                        .iter()
+                        .all(|field| field.2 == "cached")
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fx296_l_reached_false_admission_and_later_reader_error_keep_dispatch_and_source() {
+        let prefixes = vec!["w".to_owned()];
+        let false_sdt = b"<w:sdt/>";
+        assert!(!CT_Sdt::story_raw_is_typed(
+            false_sdt,
+            &prefixes,
+            rdocx_oxml::content_control::StorySdtOwner::Block
+        ));
+        let false_simple = br#"<w:fldSimple><w:r><w:t>cached</w:t></w:r></w:fldSimple>"#;
+        assert!(!rdocx_oxml::text::story_simple_field_is_typed(
+            false_simple,
+            &prefixes
+        ));
+        for raw in [false_sdt.as_slice(), false_simple.as_slice()] {
+            let inside = if raw == false_sdt {
+                String::from_utf8(raw.to_vec()).unwrap()
+            } else {
+                format!("<w:p>{}</w:p>", std::str::from_utf8(raw).unwrap())
+            };
+            let xml = format!(
+                r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body>{inside}</w:body></w:document>"#
+            );
+            let before = xml.as_bytes().to_vec();
+            let dispatch = Cell::new(false);
+            let actual =
+                scan_story_owners(xml.as_bytes(), StoryKind::Body, false, Some(&dispatch)).unwrap();
+            let old = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
+            assert!(
+                dispatch.get(),
+                "reached bool-false constructor is NOT a pure path"
+            );
+            assert_eq!(actual.len(), old.len());
+            for (a, b) in actual.iter().zip(&old) {
+                assert_eq!(a.kind, b.kind);
+                assert_eq!(a.owner_index, b.owner_index);
+                assert_eq!(a.full, b.full);
+                assert_eq!(a.fingerprint, b.fingerprint);
+            }
+            assert_eq!(xml.as_bytes(), before);
+        }
+        // Scanner-only malformed source, never claimed as a successfully opened
+        // Document. A real typed Field comes first, a mismatched close later.
+        let xml = format!(
+            r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:p><w:fldSimple w:instr="PAGE"><w:r><w:t>cached</w:t></w:r></w:fldSimple></w:p><w:p></w:body></w:document>"#
+        );
+        let before = xml.as_bytes().to_vec();
+        let dispatch = Cell::new(false);
+        let actual = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, Some(&dispatch))
+            .err()
+            .expect("actual malformed scanner failure");
+        let old = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None)
+            .err()
+            .expect("actual old malformed scanner failure");
+        assert!(dispatch.get());
+        assert_eq!(
+            std::mem::discriminant(&actual),
+            std::mem::discriminant(&old)
+        );
+        assert_eq!(actual.to_string(), old.to_string());
+        assert_eq!(xml.as_bytes(), before);
+        let xml = format!(
+            r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:p><w:fldSimple/></w:p></w:body></w:document>"#
+        );
+        let dispatch = Cell::new(false);
+        scan_story_owners(xml.as_bytes(), StoryKind::Body, false, Some(&dispatch)).unwrap();
+        assert!(
+            !dispatch.get(),
+            "actual empty short circuit, not lexical-tag inference"
+        );
+    }
+
+    // Actual allocator operations remain UNPERFORMED until reviewed execution.
+    #[test]
+    fn fx296_l_real_capacity_overflow_keeps_public_fallback_and_restores_work() {
+        for site in [0usize, 1, 2, 3, 4, 5, 7] {
+            let old = fx296_l_live_fields("", false);
+            let current = fx296_l_live_fields("", false);
+            let old_model = old.document.clone();
+            let current_model = current.document.clone();
+            let old_parts = old.package.parts.clone();
+            let current_parts = current.package.parts.clone();
+            let (wanted, old_counts, old_work) = fx296_l_sample_locator(&old, true);
+            let window = Fx296LReserveWindow::begin(Some(site)).unwrap();
+            assert!(
+                Fx296LReserveWindow::begin(None).is_none(),
+                "nested begin cannot erase current fault"
+            );
+            let (actual, counts, work) = fx296_l_sample_locator(&current, false);
+            let observed = window.finish();
+            let expected = wanted.expect("old ordinary fallback premise");
+            assert_eq!(actual.unwrap(), expected);
+            assert_eq!(old.document, old_model);
+            assert_eq!(current.document, current_model);
+            assert_eq!(old.package.parts, old_parts);
+            assert_eq!(current.package.parts, current_parts);
+            assert_eq!(
+                counts, old_counts,
+                "all original scanner/nth counters at fault site{site}"
+            );
+            for (name, value) in &old_work {
+                assert_eq!(
+                    work.get(name),
+                    Some(value),
+                    "old mandatory pass{name} site{site}"
+                );
+            }
+            for name in work.keys().filter(|name| !old_work.contains_key(*name)) {
+                assert!(
+                    name.starts_with("scalar_cell_routes.")
+                        || name.starts_with("physical_cell_addresses.")
+                );
+            }
+            assert!(!observed.invalid && !observed.abandoned);
+            assert!(observed.capacities.iter().all(|capacity| *capacity == 0));
+            assert!(observed.fault_pending.is_none());
+            let row = observed.rows[site];
+            assert_eq!(row.injected, 1);
+            assert_eq!(row.errors, 1);
+            assert_eq!(row.attempts, row.completed + row.errors);
+            let [ordinary, request, len, before, after] =
+                row.last_error.expect("actual try_reserve error record");
+            assert_eq!(request, usize::MAX);
+            assert_ne!(ordinary, request);
+            assert_eq!(before, after);
+            assert!(len <= before);
+            assert!(observed.peak_inventory_bytes > 0);
+            assert!(observed.peak_combined_bytes >= observed.peak_inventory_bytes);
+            // Restoration is a real new ordinary scalar call on an independent root.
+            let restored = fx296_l_live_fields("", false);
+            let window = Fx296LReserveWindow::begin(None).unwrap();
+            let (actual, _, _) = fx296_l_sample_locator(&restored, false);
+            let ordinary = window.finish();
+            assert_eq!(actual.unwrap(), expected);
+            assert!(!ordinary.invalid && ordinary.fault_pending.is_none());
+            assert!(
+                ordinary
+                    .rows
+                    .iter()
+                    .all(|row| row.injected == 0 && row.errors == 0)
+            );
+            assert!(ordinary.rows[0].completed > 0 && ordinary.rows[4].completed > 0);
+            assert!(ordinary.peak_optional_bytes > 0 && ordinary.peak_inventory_bytes > 0);
+            assert!(ordinary.max_capacities[0] > 0 && ordinary.max_capacities[1] > 0);
+            assert!(ordinary.capacities.iter().all(|capacity| *capacity == 0));
+        }
+    }
+
+    #[test]
+    fn fx296_l_control_children_reserve_is_real_helper_only_and_preserves_pointers() {
+        // Structural helper domain ONLY. Typed control dispatch excludes this
+        // public scalar fast path, so do not claim public optimized activation.
+        let mut control = fx296_l_control(vec![SdtContent::Table(fx296_l_structural_table())]);
+        let before = control.clone();
+        let count = cell_count_in_control(&control);
+        let expected = (0..count)
+            .map(|mut index| {
+                nth_cell_in_control(&mut control, &mut index).map(|cell| &*cell as *const CT_Tc)
+            })
+            .collect::<Vec<_>>();
+        let window = Fx296LReserveWindow::begin(Some(6)).unwrap();
+        let actual = physical_cell_addresses(PhysicalCellNode::Control(&control, 0));
+        let observed = window.finish();
+        assert!(actual.is_none());
+        assert_eq!(control, before);
+        assert!(!observed.invalid && observed.fault_pending.is_none());
+        assert_eq!(observed.rows[6].injected, 1);
+        assert_eq!(observed.rows[6].errors, 1);
+        let [_, request, _, capacity_before, capacity_after] = observed.rows[6].last_error.unwrap();
+        assert_eq!(request, usize::MAX);
+        assert_eq!(capacity_before, capacity_after);
+        assert!(observed.capacities.iter().all(|capacity| *capacity == 0));
+        let window = Fx296LReserveWindow::begin(None).unwrap();
+        let actual = physical_cell_addresses(PhysicalCellNode::Control(&control, 0)).unwrap();
+        let charge = Fx296LCharge::adopt(1); // actual ownership of returned Vec
+        let capacity = actual.capacity();
+        let matches = actual.len() == expected.len()
+            && actual
+                .iter()
+                .zip(&expected)
+                .all(|(actual, expected)| Some(*actual) == *expected);
+        drop(actual);
+        drop(charge);
+        let ordinary = window.finish();
+        assert!(matches);
+        assert_eq!(control, before);
+        assert!(!ordinary.invalid && ordinary.rows[6].completed > 0);
+        assert_eq!(ordinary.max_capacities[1], capacity);
+        assert!(ordinary.capacities.iter().all(|capacity| *capacity == 0));
+        assert!(ordinary.peak_optional_bytes > 0);
+        assert_eq!(
+            ordinary.peak_inventory_bytes, 0,
+            "no source inventories in helper-only scope"
+        );
+    }
+
+    #[test]
+    fn fx296_l_fault_unwind_incomplete_and_ledger_overflow_are_explicit_and_restore() {
+        let control = fx296_l_control(vec![SdtContent::Table(fx296_l_structural_table())]);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _window = Fx296LReserveWindow::begin(Some(6)).unwrap();
+            assert!(physical_cell_addresses(PhysicalCellNode::Control(&control, 0)).is_none());
+            panic!("deliberate harness panic AFTER actual capacity error, not product failure");
+        }));
+        assert!(result.is_err());
+        FX296_L_RESERVE.with(|state| {
+            let state = state.borrow();
+            assert!(!state.active && state.fault.is_none());
+            let snapshot = state.last.unwrap();
+            assert!(snapshot.abandoned && snapshot.invalid);
+            assert_eq!(snapshot.rows[6].errors, 1);
+        });
+        // Labelled synthetic unfinished journal, never actual allocation credit.
+        let window = Fx296LReserveWindow::begin(None).unwrap();
+        assert_eq!(fx296_l_reserve_request(0, 1), 1);
+        let incomplete = window.finish();
+        assert!(incomplete.invalid);
+        assert_eq!(incomplete.rows[0].attempts, 1);
+        assert_eq!(incomplete.rows[0].completed + incomplete.rows[0].errors, 0);
+        // Labelled metadata overflow seed; the reserve below remains real/natural.
+        let current = fx296_l_live_fields("", false);
+        let window = Fx296LReserveWindow::begin(None).unwrap();
+        FX296_L_RESERVE.with(|state| state.borrow_mut().rows[0].ordinary_sum = usize::MAX);
+        let (location, _, _) = fx296_l_sample_locator(&current, false);
+        let overflow = window.finish();
+        assert!(location.is_ok());
+        assert!(overflow.invalid);
+        assert_eq!(overflow.rows[0].ordinary_sum, usize::MAX, "no wrapped zero");
+        let restored = fx296_l_live_fields("", false);
+        let window = Fx296LReserveWindow::begin(None).unwrap();
+        let (location, _, _) = fx296_l_sample_locator(&restored, false);
+        let ordinary = window.finish();
+        assert!(location.is_ok());
+        assert!(!ordinary.invalid && ordinary.fault_pending.is_none());
+        assert!(
+            ordinary
+                .rows
+                .iter()
+                .all(|row| row.injected == 0 && row.errors == 0)
+        );
+    }
+
+    #[test]
+    fn fx296_word_lookup_phase_preserves_alias_winner_and_staged_source() {
+        let mut seed = Document::new();
+        seed.add_paragraph("alias-source-lower");
+        let opened = Document::from_bytes(&seed.to_bytes().unwrap()).unwrap();
+        let mut package = opened.package.clone();
+        let original = package.get_part(&opened.doc_part_name).unwrap();
+        let upper = String::from_utf8(original.to_vec())
+            .unwrap()
+            .replace("alias-source-lower", "alias-source-upper")
+            .into_bytes();
+        assert_ne!(original, upper);
+        package
+            .parts
+            .insert("/WORD/DOCUMENT.XML".into(), Arc::new(upper.clone()));
+        assert_eq!(
+            package.get_part(&opened.doc_part_name),
+            Some(upper.as_slice())
+        );
+        let alias_opened = Document::from_package(package.clone()).unwrap();
+        assert_eq!(
+            alias_opened.paragraph(0).unwrap().text(),
+            "alias-source-upper"
+        );
+        assert_eq!(alias_opened.package.parts, package.parts);
+        let kept = alias_opened.parsed.as_deref().unwrap();
+        let reused = Document::from_package_reusing(
+            package.clone(),
+            true,
+            Some((&alias_opened.identifiers, kept)),
+            None,
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(reused.document, alias_opened.document);
+        assert_eq!(reused.identifiers, alias_opened.identifiers);
+        assert_eq!(
+            reused.parsed.as_ref().unwrap().main_part_xml(),
+            Some(upper.as_slice())
+        );
+        // Changing the actual selected alias must defeat the old parsed proof.
+        let changed = String::from_utf8(upper)
+            .unwrap()
+            .replace("alias-source-upper", "alias-source-later")
+            .into_bytes();
+        package
+            .parts
+            .insert("/WORD/DOCUMENT.XML".into(), Arc::new(changed));
+        let changed = Document::from_package_reusing(
+            package,
+            true,
+            Some((&alias_opened.identifiers, kept)),
+            None,
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(changed.paragraph(0).unwrap().text(), "alias-source-later");
+        assert_eq!(
+            alias_opened.paragraph(0).unwrap().text(),
+            "alias-source-upper"
+        );
+        assert_eq!(opened.paragraph(0).unwrap().text(), "alias-source-lower");
+    }
+
+    #[test]
+    fn fx296_word_lookup_phase_keeps_class_gate_before_main_reader() {
+        let seed = Document::new();
+        let mut package = seed.package.clone();
+        let relationship = package
+            .package_rels
+            .items
+            .iter_mut()
+            .find(|relationship| relationship.rel_type == rel_types::DOCUMENT)
+            .unwrap();
+        relationship.target_mode = Some("External".into());
+        package.set_part(&seed.doc_part_name, b"<malformed".to_vec());
+        let before = package.clone();
+        let error = match Document::from_package(package.clone()) {
+            Ok(_) => panic!("external main target must refuse"),
+            Err(error) => error,
+        };
+        assert_eq!(
+            error.to_string(),
+            "Word package officeDocument relationship must be internal"
+        );
+        assert_eq!(package.parts, before.parts);
+        assert_eq!(
+            package.package_rels.to_xml().unwrap(),
+            before.package_rels.to_xml().unwrap()
+        );
+    }
+
+    #[test]
+    fn fx296_word_lookup_phase_keeps_optional_part_reader_order() {
+        let seed = Document::new();
+        let package = seed.package.clone();
+        let relationships = package.get_part_rels(&seed.doc_part_name).unwrap();
+        let styles = relationships
+            .items
+            .iter()
+            .find(|rel| rel.rel_type == rel_types::STYLES)
+            .unwrap();
+        let styles_name = OpcPackage::resolve_rel_target(&seed.doc_part_name, &styles.target);
+        let mut bad_style = package.clone();
+        bad_style.set_part(&styles_name, b"<malformed-style".to_vec());
+        let expected = match Document::from_package(bad_style.clone()) {
+            Ok(_) => panic!("malformed required styles must refuse"),
+            Err(error) => error.to_string(),
+        };
+        let numbering = "/word/fx296-numbering.xml";
+        bad_style.set_part(numbering, b"<malformed-numbering".to_vec());
+        bad_style
+            .part_rels
+            .get_mut(&seed.doc_part_name)
+            .unwrap()
+            .items
+            .push(oxml_opc::relationship::Relationship {
+                id: "rIdFx296Numbering".into(),
+                rel_type: rel_types::NUMBERING.into(),
+                target: "fx296-numbering.xml".into(),
+                target_mode: None,
+            });
+        let before_parts = bad_style.parts.clone();
+        let error = match Document::from_package(bad_style.clone()) {
+            Ok(_) => panic!("styles refusal must precede later numbering refusal"),
+            Err(error) => error.to_string(),
+        };
+        assert_eq!(error, expected);
+        assert_eq!(bad_style.parts, before_parts);
+        // A malformed optional theme still follows the established .ok policy.
+        let mut optional = package;
+        let theme_name = "/word/fx296-theme.xml";
+        optional.set_part(theme_name, b"<malformed-theme".to_vec());
+        let theme = optional
+            .part_rels
+            .get_mut(&seed.doc_part_name)
+            .unwrap()
+            .items
+            .iter_mut()
+            .find(|relationship| relationship.rel_type == rel_types::THEME)
+            .unwrap();
+        theme.target = "fx296-theme.xml".into();
+        let opened = Document::from_package(optional.clone()).unwrap();
+        assert!(opened.theme.is_none());
+        assert_eq!(opened.theme_part_name.as_deref(), Some(theme_name));
+        assert_eq!(opened.package.parts, optional.parts);
+    }
+
     #[test]
     fn body_lookup_work_is_linear_at_250_and_1000() {
         let mut fixtures = [a9_lookup_fixture(250), a9_lookup_fixture(1000)];
@@ -63249,7 +65660,7 @@ mod tests {
         for document in &fixtures {
             let sources = document.story_sources().unwrap();
             let source = &sources[0];
-            let owners = scan_story_owners(&source.xml, source.root_kind)
+            let owners = scan_story_owners(&source.xml, source.root_kind, false, None)
                 .unwrap()
                 .into_iter()
                 .map(|owner| {
@@ -64042,12 +66453,12 @@ mod tests {
         let document = Document::from_bytes(bytes.get_ref()).unwrap();
         let (canonical, _, children) = document.main_part_with_body_spans().unwrap();
         let original = document.package.get_part(&main).unwrap();
-        let owner = scan_story_owners(original, StoryKind::Body)
+        let owner = scan_story_owners(original, StoryKind::Body, false, None)
             .unwrap()
             .into_iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .unwrap();
-        let items = direct_story_content_items(original, &owner).unwrap();
+        let items = direct_story_content_items(original, &owner, None).unwrap();
         assert!(document.scoped_main_source_by_blocks(
             &canonical,
             &children[0],
@@ -66004,12 +68415,12 @@ mod tests {
                 b"<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:r><w:t>b</w:t></w:r></w:p>".to_vec(),
             )));
         let xml = document.document.to_xml().expect("multi root bytes");
-        let owners = scan_story_owners(&xml, StoryKind::Body).expect("multi owners");
+        let owners = scan_story_owners(&xml, StoryKind::Body, false, None).expect("multi owners");
         let body = owners
             .iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .expect("body");
-        let direct = direct_story_content_items(&xml, body).expect("multi direct");
+        let direct = direct_story_content_items(&xml, body, None).expect("multi direct");
         assert_eq!(document.document.body.content.len(), 1);
         assert_eq!(direct.len(), 2);
         assert_old_body_result(&document);
@@ -66047,12 +68458,13 @@ mod tests {
                 b"</w:t></w:r></w:p>".to_vec(),
             )));
         let xml = document.document.to_xml().expect("split bytes");
-        let owners = scan_story_owners(&xml, StoryKind::Body).expect("split still scans whole");
+        let owners =
+            scan_story_owners(&xml, StoryKind::Body, false, None).expect("split still scans whole");
         let body = owners
             .iter()
             .find(|owner| owner.kind == StoryKind::Body)
             .expect("body");
-        let direct = direct_story_content_items(&xml, body).expect("split direct");
+        let direct = direct_story_content_items(&xml, body, None).expect("split direct");
         assert_eq!(direct.len(), 1);
         assert_old_body_result(&document);
     }
@@ -66533,7 +68945,7 @@ mod tests {
                 return;
             }
         };
-        let owners = match scan_story_owners(&xml, StoryKind::Body) {
+        let owners = match scan_story_owners(&xml, StoryKind::Body, false, None) {
             Ok(owners) => owners,
             Err(error) => {
                 let fast = document.direct_body_item_location(0);
@@ -66567,7 +68979,7 @@ mod tests {
             assert_eq!(owner.fingerprint, old.fingerprint);
             assert_eq!(owner.full, old.full);
         }
-        let direct = direct_story_content_items(&xml, bodies[0]).expect("old direct");
+        let direct = direct_story_content_items(&xml, bodies[0], None).expect("old direct");
         for slot in 0..=direct.len() {
             let fast = document.direct_body_item_location(slot);
             let full = full_direct_body_item_location(&xml, &document.doc_part_name, slot);
@@ -66602,8 +69014,8 @@ mod tests {
             .document
             .to_xml()
             .expect("warm writer accepts the raw body");
-        let owners =
-            scan_story_owners(&xml, StoryKind::Body).expect("old scanner accepts two bodies");
+        let owners = scan_story_owners(&xml, StoryKind::Body, false, None)
+            .expect("old scanner accepts two bodies");
         assert_eq!(
             owners
                 .iter()
@@ -67186,7 +69598,7 @@ mod tests {
                 .unwrap();
             if current.kind() == StoryKind::TextBox {
                 let (source, owner) = related.story_source_and_owner(&current).unwrap();
-                if scan_story_owners(&source.xml, source.root_kind)
+                if scan_story_owners(&source.xml, source.root_kind, false, None)
                     .unwrap()
                     .iter()
                     .any(|parent| {
@@ -67484,7 +69896,7 @@ mod tests {
         let xml = format!(
             r#"<q:comments xmlns:q="{WORD_NAMESPACE}" xmlns:x="urn:foreign"><q:comment q:id="7" x:opaque="keep"/></q:comments>"#
         );
-        let owner = scan_story_owners(xml.as_bytes(), StoryKind::Comment)
+        let owner = scan_story_owners(xml.as_bytes(), StoryKind::Comment, false, None)
             .unwrap()
             .remove(0);
         let story = StoryId {
@@ -67499,7 +69911,7 @@ mod tests {
         assert!(result[0].is_empty());
         let foreign = xml.replace(WORD_NAMESPACE, "urn:foreign-comments");
         assert!(
-            scan_story_owners(foreign.as_bytes(), StoryKind::Comment)
+            scan_story_owners(foreign.as_bytes(), StoryKind::Comment, false, None)
                 .unwrap()
                 .is_empty()
         );
@@ -68082,13 +70494,13 @@ mod tests {
         let xml = format!(
             r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:x="urn:producer"><w:body>{owned}{opaque}{rebound}</w:body></w:document>"#
         );
-        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body).unwrap();
+        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
         assert_eq!(
             owners.iter().map(|owner| owner.kind).collect::<Vec<_>>(),
             [StoryKind::Body, StoryKind::TableCell, StoryKind::TableCell]
         );
         FX211_PROFILE.set([0; 12]);
-        let body = scan_story_items(xml.as_bytes(), &owners[0], None).unwrap();
+        let body = scan_story_items(xml.as_bytes(), &owners[0], None, None).unwrap();
         let selected = body
             .iter()
             .find(|item| item.kind == StoryItemKind::ContentControl)
@@ -68110,7 +70522,7 @@ mod tests {
                 .any(|item| item.kind == StoryItemKind::PreservedNode
                     && &xml[item.full.clone()] == rebound)
         );
-        let leaf_items = scan_story_items(xml.as_bytes(), &owners[2], None).unwrap();
+        let leaf_items = scan_story_items(xml.as_bytes(), &owners[2], None, None).unwrap();
         let leaf_item = leaf_items
             .iter()
             .find(|item| item.kind == StoryItemKind::ContentControl)
@@ -68146,8 +70558,9 @@ mod tests {
                     typed.body.paragraphs().map(CT_P::text).collect::<Vec<_>>(),
                     ["visible"]
                 );
-                let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body).unwrap();
-                let items = scan_story_items(xml.as_bytes(), &owners[0], None).unwrap();
+                let owners =
+                    scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
+                let items = scan_story_items(xml.as_bytes(), &owners[0], None, None).unwrap();
                 let control = items
                     .iter()
                     .find(|item| item.kind == StoryItemKind::ContentControl)
@@ -68182,8 +70595,8 @@ mod tests {
         let typed = CT_Document::from_xml(xml.as_bytes()).unwrap();
         let paragraphs = typed.body.paragraphs().map(CT_P::text).collect::<Vec<_>>();
         assert_eq!(paragraphs, ["visible", "tail"]);
-        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body).unwrap();
-        let items = scan_story_items(xml.as_bytes(), &owners[0], None).unwrap();
+        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
+        let items = scan_story_items(xml.as_bytes(), &owners[0], None, None).unwrap();
         let root = items
             .iter()
             .find(|item| item.kind == StoryItemKind::ContentControl)
@@ -68221,8 +70634,9 @@ mod tests {
                 let typed = CT_Document::from_xml(xml.as_bytes()).unwrap();
                 let native = typed.body.paragraphs().map(CT_P::text).collect::<String>();
                 assert_eq!(native, "visible");
-                let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body).unwrap();
-                let items = scan_story_items(xml.as_bytes(), &owners[0], None).unwrap();
+                let owners =
+                    scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
+                let items = scan_story_items(xml.as_bytes(), &owners[0], None, None).unwrap();
                 let root = items
                     .iter()
                     .find(|item| item.kind == StoryItemKind::ContentControl)
@@ -68282,9 +70696,9 @@ mod tests {
         let xml = format!(
             r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:sdt>{first}{phantom}</w:sdt></w:body></w:document>"#
         );
-        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body).unwrap();
+        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
         assert_eq!(owners.len(), 1);
-        let items = scan_story_items(xml.as_bytes(), &owners[0], None).unwrap();
+        let items = scan_story_items(xml.as_bytes(), &owners[0], None, None).unwrap();
         let root = items
             .iter()
             .find(|item| item.kind == StoryItemKind::ContentControl)
@@ -68341,8 +70755,8 @@ mod tests {
                 .count(),
             0
         );
-        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body).unwrap();
-        let items = scan_story_items(xml.as_bytes(), &owners[0], None).unwrap();
+        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
+        let items = scan_story_items(xml.as_bytes(), &owners[0], None, None).unwrap();
         let root = items
             .iter()
             .find(|item| item.kind == StoryItemKind::ContentControl)
@@ -68386,8 +70800,8 @@ mod tests {
         let xml = format!(
             r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:sdt><w:sdtContent><w:p><w:r><w:t>visible</w:t></w:r></w:p>{nested}</w:sdtContent></w:sdt></w:body></w:document>"#
         );
-        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body).unwrap();
-        let items = scan_story_items(xml.as_bytes(), &owners[0], None).unwrap();
+        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
+        let items = scan_story_items(xml.as_bytes(), &owners[0], None, None).unwrap();
         let root = items
             .iter()
             .find(|item| item.kind == StoryItemKind::ContentControl)
@@ -68434,8 +70848,9 @@ mod tests {
             xml.replace("w:", "q:").replace("xmlns:w=", "xmlns:q="),
             xml.replace("w:", "").replace("xmlns:w=", "xmlns="),
         ] {
-            let owners = scan_story_owners(aliased.as_bytes(), StoryKind::Body).unwrap();
-            let items = scan_story_items(aliased.as_bytes(), &owners[0], None).unwrap();
+            let owners =
+                scan_story_owners(aliased.as_bytes(), StoryKind::Body, false, None).unwrap();
+            let items = scan_story_items(aliased.as_bytes(), &owners[0], None, None).unwrap();
             let root = items
                 .iter()
                 .find(|item| item.kind == StoryItemKind::ContentControl)
@@ -68472,8 +70887,8 @@ mod tests {
                 r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:sdt><w:sdtContent><w:p><w:r><w:t>visible</w:t></w:r></w:p>{raw}<w:p><w:r><w:t>tail</w:t></w:r></w:p></w:sdtContent></w:sdt></w:body></w:document>"#
             );
             let original = xml.clone();
-            let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body).unwrap();
-            let items = scan_story_items(xml.as_bytes(), &owners[0], None).unwrap();
+            let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
+            let items = scan_story_items(xml.as_bytes(), &owners[0], None, None).unwrap();
             let root = items
                 .iter()
                 .find(|item| item.kind == StoryItemKind::ContentControl)
@@ -71358,7 +73773,7 @@ mod tests {
         story: &StoryId,
     ) -> Result<Vec<(ContentLocation, Range<usize>)>> {
         let mut paragraphs = Vec::new();
-        for (index, item) in scan_story_items(xml, owner, None)?.iter().enumerate() {
+        for (index, item) in scan_story_items(xml, owner, None, None)?.iter().enumerate() {
             let spans = match item.kind {
                 StoryItemKind::Paragraph => vec![(vec![index], item.full.clone())],
                 StoryItemKind::ContentControl => scan_story_control_paragraphs(xml, item)?
@@ -71413,7 +73828,7 @@ mod tests {
         let (boundaries, _) = comment_namespace_source_boundaries(&canonical, &restored)?
             .ok_or_else(|| Error::Other("replay changed physical source".into()))?;
         let mut paragraph_spans = HashMap::new();
-        for owner in &scan_story_owners(&canonical, StoryKind::Body)? {
+        for owner in &scan_story_owners(&canonical, StoryKind::Body, false, None)? {
             let story = StoryId {
                 kind: owner.kind,
                 part_name: document.doc_part_name.clone(),
@@ -71460,7 +73875,7 @@ mod tests {
                 continue;
             }
             let (source, paragraph) = document.story_range_paragraph_source(&location)?;
-            let text_box = scan_story_owners(source.xml.as_ref(), source.root_kind)?
+            let text_box = scan_story_owners(source.xml.as_ref(), source.root_kind, false, None)?
                 .into_iter()
                 .filter(|owner| {
                     owner.kind == StoryKind::TextBox
@@ -71737,7 +74152,7 @@ mod tests {
             // The batched spans also match for every owner of every source,
             // including owners `stories` reports from an earlier source.
             for source in document.story_sources().unwrap() {
-                let owners = scan_story_owners(&source.xml, source.root_kind)
+                let owners = scan_story_owners(&source.xml, source.root_kind, false, None)
                     .unwrap()
                     .into_iter()
                     .map(|owner| {
@@ -71923,14 +74338,14 @@ mod tests {
                 text_box("fallback"),
             );
 
-            let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body).unwrap();
+            let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
 
             assert_eq!(
                 owners.iter().map(|owner| owner.kind).collect::<Vec<_>>(),
                 [StoryKind::Body, StoryKind::TextBox]
             );
             assert_eq!(&xml[owners[1].full.clone()], text_box("choice"));
-            let body_items = scan_story_items(xml.as_bytes(), &owners[0], None).unwrap();
+            let body_items = scan_story_items(xml.as_bytes(), &owners[0], None, None).unwrap();
             assert_eq!(
                 body_items.iter().map(|item| item.kind).collect::<Vec<_>>(),
                 [StoryItemKind::Paragraph]
@@ -72001,8 +74416,8 @@ mod tests {
             r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="9000"/><w:tab w:val="left" w:pos="100"></w:tab></w:tabs></w:pPr><w:r><w:t>a</w:t><w:tab/><w:t>b</w:t></w:r><w:del w:id="1" w:author="A"><w:r><w:tab/></w:r></w:del><w:r><w:tab></w:tab><w:t>c</w:t></w:r></w:p><w:p><w:r><w:tab/></w:r></w:p></w:body></w:document>"#
         );
 
-        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body).unwrap();
-        let items = scan_story_items(xml.as_bytes(), &owners[0], None).unwrap();
+        let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
+        let items = scan_story_items(xml.as_bytes(), &owners[0], None, None).unwrap();
 
         assert_eq!(
             items
@@ -87818,7 +90233,7 @@ mod tests {
                     .map_err(|error| format!("{error:?}"))
             ));
             calls[3] += 1;
-            match scan_story_owners_with_special(bytes, StoryKind::Body, false) {
+            match scan_story_owners(bytes, StoryKind::Body, false, None) {
                 Ok(owners) => {
                     outcomes.push(format!(
                         "owners {:?}",
@@ -87835,7 +90250,7 @@ mod tests {
                     for owner in &owners {
                         calls[5] += 1;
                         let mut field_ranges = Vec::new();
-                        match scan_story_items(bytes, owner, Some(&mut field_ranges)) {
+                        match scan_story_items(bytes, owner, Some(&mut field_ranges), None) {
                             Ok(items) => {
                                 outcomes.push(format!(
                                     "items {:?} fields {:?}",
@@ -87911,8 +90326,7 @@ mod tests {
         for include in [false, true] {
             calls[3] += 1;
             let owners =
-                scan_story_owners_with_special(notes.as_bytes(), StoryKind::Footnote, include)
-                    .unwrap();
+                scan_story_owners(notes.as_bytes(), StoryKind::Footnote, include, None).unwrap();
             assert_eq!(owners.len(), if include { 2 } else { 1 });
             eprintln!(
                 "NATIVE_FRAME_OUTCOME notes-{include} {:?}",
@@ -89883,7 +92297,7 @@ mod tests {
             let mut document = Document::new();
             document.add_table(cells / 6, 6);
             let source = document.document.to_xml().unwrap();
-            let expected_owners = scan_story_owners(&source, StoryKind::Body).unwrap();
+            let expected_owners = scan_story_owners(&source, StoryKind::Body, false, None).unwrap();
             let before = document.document.value.clone();
             let package = document.package.clone();
             for extra in [false, true, false] {
@@ -89893,8 +92307,8 @@ mod tests {
                 FX237_ITEM_SCANS.set(0);
                 assert!(Document::begin_native_work_observation());
                 let routes = document.story_owner_snapshots().unwrap().1;
-                let extra_owners =
-                    extra.then(|| scan_story_owners(&source, StoryKind::Body).unwrap());
+                let extra_owners = extra
+                    .then(|| scan_story_owners(&source, StoryKind::Body, false, None).unwrap());
                 let (actual, extent, invalid) = Document::end_native_work_observation().unwrap();
                 let owner_scans = STORY_OWNER_SCANS.get();
                 assert!(!invalid);
@@ -89930,9 +92344,9 @@ mod tests {
                 .iter()
                 .find(|owner| owner.kind == StoryKind::Body)
                 .unwrap();
-            let expected = direct_story_content_items(&source, owner).unwrap();
+            let expected = direct_story_content_items(&source, owner, None).unwrap();
             assert!(Document::begin_native_work_observation());
-            let actual = direct_story_content_items(&source, owner).unwrap();
+            let actual = direct_story_content_items(&source, owner, None).unwrap();
             let (work, _, invalid) = Document::end_native_work_observation().unwrap();
             assert_eq!(actual.len(), expected.len());
             for (actual, expected) in actual.iter().zip(&expected) {
@@ -92680,18 +95094,18 @@ mod odttf_tests {
             .get_part(&document.doc_part_name)
             .unwrap()
             .to_vec();
-        let owner = scan_story_owners(&canonical, StoryKind::Body)
+        let owner = scan_story_owners(&canonical, StoryKind::Body, false, None)
             .unwrap()
             .into_iter()
             .find(|o| o.kind == StoryKind::Body)
             .unwrap();
-        let items = direct_story_content_items(&canonical, &owner).unwrap();
-        let retained_owner = scan_story_owners(&original, StoryKind::Body)
+        let items = direct_story_content_items(&canonical, &owner, None).unwrap();
+        let retained_owner = scan_story_owners(&original, StoryKind::Body, false, None)
             .unwrap()
             .into_iter()
             .find(|o| o.kind == StoryKind::Body)
             .unwrap();
-        let retained = direct_story_content_items(&original, &retained_owner).unwrap();
+        let retained = direct_story_content_items(&original, &retained_owner, None).unwrap();
         assert!(
             document
                 .prove_scoped_main_source(
@@ -96673,7 +99087,7 @@ fn fx309_nested_multibyte_owner_offsets_index_original_source() {
             Vec::new()
         };
         xml.extend_from_slice(&raw);
-        let owners = scan_story_owners(&xml, StoryKind::Header).unwrap();
+        let owners = scan_story_owners(&xml, StoryKind::Header, false, None).unwrap();
         let owner = owners.iter().find(|o| o.kind == StoryKind::Header).unwrap();
         eprintln!("FX309 physical bom={bom} stage=owners returned");
         let expected_start = if bom { 3 } else { 0 };
@@ -96870,7 +99284,7 @@ fn fx309_signature_edges_malformed_and_package_limits_keep_existing_policy() {
     let mut twice = b"\xef\xbb\xbf\xef\xbb\xbf".to_vec();
     twice.extend_from_slice(raw.as_bytes());
     assert_eq!(story_xml_source_displacement(&twice), 3);
-    let owners = scan_story_owners(&twice, StoryKind::Header).unwrap();
+    let owners = scan_story_owners(&twice, StoryKind::Header, false, None).unwrap();
     let header = owners
         .iter()
         .find(|owner| owner.kind == StoryKind::Header)
@@ -96893,7 +99307,7 @@ fn fx309_signature_edges_malformed_and_package_limits_keep_existing_policy() {
     marked_unclosed.extend_from_slice(unclosed.as_bytes());
     // EOF completion is characterized, not upgraded to a new parser refusal.
     let describe = |source: &[u8], shift: usize| {
-        scan_story_owners(source, StoryKind::Header)
+        scan_story_owners(source, StoryKind::Header, false, None)
             .map(|owners| {
                 owners
                     .into_iter()
@@ -96914,14 +99328,14 @@ fn fx309_signature_edges_malformed_and_package_limits_keep_existing_policy() {
         describe(&marked_unclosed, 3)
     );
     let mismatched = format!("<w:hdr xmlns:w='{w}'><w:p></w:hdr>");
-    let plain_error = scan_story_owners(mismatched.as_bytes(), StoryKind::Header)
+    let plain_error = scan_story_owners(mismatched.as_bytes(), StoryKind::Header, false, None)
         .err()
         .expect("existing mismatched-close refusal")
         .to_string();
     let mut marked_mismatched = b"\xef\xbb\xbf".to_vec();
     marked_mismatched.extend_from_slice(mismatched.as_bytes());
     assert_eq!(
-        scan_story_owners(&marked_mismatched, StoryKind::Header)
+        scan_story_owners(&marked_mismatched, StoryKind::Header, false, None)
             .err()
             .expect("same mismatched-close refusal with signature")
             .to_string(),
@@ -96959,9 +99373,8 @@ fn fx309_normal_and_special_note_scanner_keeps_optional_ownership() {
         let mut bom = b"\xef\xbb\xbf".to_vec();
         bom.extend_from_slice(raw.as_bytes());
         for include_special in [false, true] {
-            let plain =
-                scan_story_owners_with_special(raw.as_bytes(), kind, include_special).unwrap();
-            let marked = scan_story_owners_with_special(&bom, kind, include_special).unwrap();
+            let plain = scan_story_owners(raw.as_bytes(), kind, include_special, None).unwrap();
+            let marked = scan_story_owners(&bom, kind, include_special, None).unwrap();
             assert_eq!(plain.len(), if include_special { 3 } else { 1 });
             assert_eq!(plain.len(), marked.len());
             for (plain, marked) in plain.iter().zip(&marked) {

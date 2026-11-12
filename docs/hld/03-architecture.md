@@ -45,6 +45,25 @@ writer snapshots retain their live model and require no new parse or write.
 A failed parsed-model proof remains failed and the writer error is retried
 when that parsed model requires it.
 
+Scalar cell paragraph location keeps its staging clone, early physical cell
+selector and real document writer before scanning source owners. It consumes
+the complete initial owner scan and first legacy route, including its required
+typed reader. A call-local effect fact is set before each actual typed control,
+revision, simple-field or complex-field dispatch. Only zero dispatch permits
+later reuse of those exact immutable inventories. An admission that returns
+false does not erase its reader effects. Other paths retain the original
+ordered reader and nth traversal.
+
+Qualified typed address inventories follow physical Table, Row, Cell and
+Control preorder, including nested and equal-boundary control order. Bad
+boundaries, unavailable correspondence or fallible reservation decline the
+optional view. Raw addresses are compared only within the owning staging
+candidate, never dereferenced or retained. The first real mutable gateway
+retires its opening-copy proof at the existing route boundary. Selection still
+reacquires the facade paragraph count, sorts controlled paragraph spans in
+physical order, checks modeled/source cardinality and performs the final
+checked paragraph snapshot. The plural locator remains a distinct operation.
+
 Direct physical cell paragraph edits resolve the immutable reader location and
 require its paragraph count to equal the direct paragraph count. They edit a
 clone once, admit its fragment, and publish only a strictly qualified candidate

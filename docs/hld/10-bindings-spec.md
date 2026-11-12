@@ -22,6 +22,16 @@ unchanged.
 
 
 
+Scalar cell paragraph location used by Python fallback resolution preserves
+the same complete native ContentLocation, physical owner, fingerprint,
+paragraph index and first error. Qualified call-local correspondence reuse
+never substitutes the plural API or skips the final checked snapshot. Typed
+Field construction, reached but rejected admission and invalid nested routes
+retain the original reader effects and ordered fallback. Unchanged public
+signatures, held/fresh owner validation, callback cardinality, refused-edit
+atomicity and save/reopen behavior remain independent of the optimization.
+No Python counter, cache policy or debug export is added.
+
 ## Additive native timeline projection
 
 The neutral Effect enum adds LinearOpacityMask { bounds, start, end, stops }. Its doc-hidden linear_opacity_mask_is_valid query is shared by raster and SVG. EvaluatedShapeState adds local_opacity_mask(size) -> Option<Effect>, preserving existing signatures and public clip authority. The evaluated page retains one physical child/text scene. Partial soft wipes report that raster and SVG support their mask while PDF group effects remain unsupported. Python signatures and exports do not change.

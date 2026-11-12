@@ -23769,7 +23769,7 @@ fn policy_textbox_intervals(
     let inner = format!("{opening}{xml}</rdocxPolicy:r></rdocxPolicy:p>");
     let (wrapped, offset) = story_wrapper(&inner, &[])?;
     let offset = offset + opening.len();
-    let mut admitted = crate::document::scan_story_owners(&wrapped, StoryKind::Body)?
+    let mut admitted = crate::document::scan_story_owners(&wrapped, StoryKind::Body, false, None)?
         .into_iter()
         .filter(|owner| owner.kind == StoryKind::TextBox)
         .map(|owner| owner.full.start.saturating_sub(offset)..owner.full.end.saturating_sub(offset))
@@ -32067,11 +32067,16 @@ mod tests {
                             "{shape}/{granularity:?}/{accept}"
                         );
                         let source = reopened.package.get_part(&reopened.doc_part_name).unwrap();
-                        let owner = crate::document::scan_story_owners(source, StoryKind::Body)
-                            .unwrap()
-                            .into_iter()
-                            .find(|owner| owner.kind == StoryKind::TextBox)
-                            .unwrap();
+                        let owner = crate::document::scan_story_owners(
+                            source,
+                            StoryKind::Body,
+                            false,
+                            None,
+                        )
+                        .unwrap()
+                        .into_iter()
+                        .find(|owner| owner.kind == StoryKind::TextBox)
+                        .unwrap();
                         let actual = std::str::from_utf8(&source[owner.full.clone()]).unwrap();
                         let mut reader = NsReader::from_reader(source);
                         let mut in_text = false;
@@ -32241,11 +32246,12 @@ mod tests {
             // Read the actual admitted physical textbox source for field identity.
             let field_model = |document: &Document| {
                 let source = document.package.get_part(&document.doc_part_name).unwrap();
-                let owner = crate::document::scan_story_owners(source, StoryKind::Body)
-                    .unwrap()
-                    .into_iter()
-                    .find(|owner| owner.kind == StoryKind::TextBox)
-                    .unwrap();
+                let owner =
+                    crate::document::scan_story_owners(source, StoryKind::Body, false, None)
+                        .unwrap()
+                        .into_iter()
+                        .find(|owner| owner.kind == StoryKind::TextBox)
+                        .unwrap();
                 let xml = std::str::from_utf8(&source[owner.full.clone()]).unwrap();
                 let inner = element_inner_range_any_prefix(xml, "txbxContent").unwrap();
                 let parent =

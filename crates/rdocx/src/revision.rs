@@ -1539,7 +1539,7 @@ impl<'a> XmlTree<'a> {
     // Fold ordinary modeled ancestry once. Only a positively admitted child
     // story may restart that ancestry across a drawing's opaque envelope.
     pub(crate) fn admitted_story_elements(&self, root_kind: crate::StoryKind) -> Result<Vec<bool>> {
-        let roots = crate::document::scan_story_owners_with_special(self.source, root_kind, true)?
+        let roots = crate::document::scan_story_owners(self.source, root_kind, true, None)?
             .into_iter()
             .map(|owner| (owner.full.start, owner.full.end))
             .collect::<HashSet<_>>();

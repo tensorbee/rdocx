@@ -106,6 +106,39 @@ if callers create an invalid case conflict. Serialization rejects that conflict
 before writing output. Every loaded package retains unchanged producer
 content-types bytes and element order regardless of enabled features.
 
+Repeated immutable reads can borrow an operation-local `PackageLookup`. Its
+fallibly allocated rows hold owned normalized identities and borrowed original
+keys. Sorted identity groups select the lexical minimum original key, including
+when an exact query spelling is a later alias. Returned bytes, Arc references
+and relationships borrow the actual package. The view adds no payload copy,
+source certificate or retained generation. Query normalization decline uses
+the corresponding original getter, and construction decline drops the entire
+partial inventory. Public maps remain mutable after their borrows end.
+
+The Word opening and staged-reopen reader creates one optional package view
+after its existing package-class gate. Main, style, numbering, settings,
+theme, font, property, note and comment reads retain their original order,
+required failures and optional-error policy. The view selects actual current
+package allocations. Kept parsed records still require their exact original
+stored-source, namespace and model proofs, and their package reads are not
+rewritten through another owner. The view is explicitly dropped before the
+package moves into the returned document. No normalized key certifies a
+source read, Field identity or local-cell publication.
+
+`RelationshipLookup` borrows exact IDs and original vector indices. Duplicate
+IDs select the first vector occurrence, without case or numeric normalization.
+The PowerPoint load phase shares one such presentation-owner view across its
+master, layout and slide lookups. Original type checks, external-target checks,
+reader order and exact stored-key parse reuse remain authoritative. Other
+relationship owners and type-filtered sequences retain their original order.
+
+Relationship ID allocation keeps the original first candidate scan. Only a
+collision with further candidates can build one fallible borrowed membership
+set for that invocation. Decline continues the original remaining scans.
+Default zero, constructor one, sparse IDs, wrap, generated fallback and the
+following allocation keep their existing behavior. A free first candidate
+builds no set. Neither borrowed view is a persistent package cache.
+
 Relationship XML rejects duplicate `Id` values during parsing and before
 serialization. Package serialization validates content-type identity, part
 identity, relationship-owner identity, every relationship-id scope, and output

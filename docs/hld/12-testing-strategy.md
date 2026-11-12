@@ -18,6 +18,74 @@ Q-S961-01 is answered. Use the named45fresh-source contract in F-X289:34F273sour
 
 Q-S961-02 is answered. Repair newly produced comparisons with durable versioned custody, subject to actual Word-save, positive physical binding, source, SDK and public-consumer qualification. Legacy naming or file age alone never causes refusal. Safe legacy read/list/no-op, accept and unrelated comparison remain required when their existing checks succeed. Retain atomic refusal only for destructive legacy operations whose necessary owner or baseline proof is absent. This explicitly amends the demand that every already-saved legacy failure resolve successfully. Preserve every old failed receipt, immediate-input atomicity, original45A/14G obligations except this narrow approved legacy disposition, and the independent Q-A430-28 exception. No candidate format, heuristic or implementation is approved by this scope answer.
 
+## Immutable package and relationship lookup controls
+
+Package controls compare every borrowed getter to its original selection on
+authored slash, dot, parent, ASCII-case, Unicode and percent-bearing aliases.
+The exact query may lose to an earlier lexical alias. Pointer identity proves
+that the selected Arc and relationship records remain borrowed from the owner.
+Construction and query allocation decline retain original presence and missing
+results, including an existing empty payload. Drop, direct public mutation and
+rebuild select the new current winner while held payloads survive independently.
+External Rust compile controls accept released borrows and refuse mutation or
+move while a view or returned reference is still used.
+
+Relationship controls preserve first vector occurrence across empty, duplicate,
+case-distinct and numeric-looking IDs. Collision controls compare the original
+ID sequence, complete records, source bytes and next allocation before counting
+real vector visits and membership construction. A free first candidate, optional
+set decline, default zero and high-ID wrap remain separate cases. Duplicate
+getter inputs do not waive the serializer's existing duplicate refusal.
+
+PowerPoint reader controls compare indexed and original routes through fresh
+and staged loading. Exact output bytes, slide/master/layout order and retained
+Arc proofs agree. An earlier missing, wrong-type, external or malformed slide
+must retain its original refusal before a malformed later slide. Construction,
+sort, normalization, query, fallback and transient metadata are distinct work.
+Named visit reductions do not prove elapsed speed or physical memory savings.
+Original consolidated numerical, memory, source and package gates remain due.
+
+## Physical cell correspondence and reservation controls
+
+The scalar cell locator control uses the real 60/120/240-cell construction,
+physical last-cell paragraph and original source setup. Its first call and
+subsequent same-state call are separate histories without intervening warmup.
+Full locations, values and save/reopen semantics precede named scan-work
+assertions. Qualified cold and same-state bounds are six/six and four/four
+owner/item scans. These are scoped named-site relations, not whole-operation
+linearity, elapsed-time or memory claims. Staging, writer, reader advances,
+typed traversal and metadata work remain separately visible.
+
+Structural controls compare actual legacy nth/count behavior across Table,
+Row, Cell and nested Control roots, equal boundaries and invalid ordering.
+Imported opening-copy retirement, earlier selectors and writer failures,
+late paragraph/correspondence failures, and unrouteable owners before or
+after the target keep their original error and read order. Live simple,
+complex, control and revision Fields retain actual root-owned identities,
+not normalized cross-root IDs. Reached false admission and later reader
+failure cannot qualify the zero-dispatch path.
+
+Reservation controls replace only a test-scoped additional-element request
+with usize::MAX at actual fallible reserve statements and observe the real
+error before unchanged fallback. They distinguish earlier forced decline
+from a real CapacityOverflow. Package and relationship controls retain
+matching old getters, first duplicate lookup, serializer duplicate refusal,
+valid collision sequences and complete untouched state. Native locator
+controls cover its eight reserve sites, with the control-child helper site
+reported separately from public-path reachability. Ordinary restoration uses
+a new real operation, without replaying a callback or synthesizing an error.
+
+The Native test ledger records attempted ordinary and requested elements,
+completed/error counts, actual before/after capacities and checked per-role
+capacity maxima. Optional route/address/stack/child vectors and required
+owner/item inventories have distinct current and overlapping peak backing
+charges using their concrete target element sizes. Scope exit releases each
+registered capacity. Arithmetic overflow or an abandoned observation window
+invalidates the observation rather than creating a budget. These named vector
+backings exclude allocator slack, uncounted payload allocations, transitive
+heap totals and RSS. Existing budget predicates and final memory acceptance
+remain unchanged.
+
 ## Styles and cell edit performance contract
 
 The styles regression records actual parse and serialization work after an

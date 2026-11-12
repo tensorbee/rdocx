@@ -17,6 +17,8 @@ mod signature;
 
 pub use content_types::{ContentType, ContentTypes};
 pub use error::OpcError;
+#[doc(hidden)]
+pub use package::PackageLookup;
 #[cfg(debug_assertions)]
 #[doc(hidden)]
 pub use package::set_reread_zip_note;

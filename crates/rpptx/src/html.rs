@@ -722,8 +722,8 @@ impl<'a> SemanticExporter<'a> {
             {
                 return Err("chart target has an invalid content type".to_owned());
             }
-            let bytes =
-                required_part(&self.deck.package, &part).map_err(|error| error.to_string())?;
+            let bytes = required_part(&self.deck.package, None, &part)
+                .map_err(|error| error.to_string())?;
             let (_, data) =
                 oxml_chart::read_chart_data(bytes).map_err(|error| error.to_string())?;
             let title = oxml_chart::chart_plain_title(bytes).map_err(|error| error.to_string())?;
@@ -1124,7 +1124,7 @@ fn semantic_table_style(
         })
         .map(|rel| OpcPackage::resolve_rel_target(&deck.presentation_part, &rel.target))
         .map(|part| {
-            CT_TableStyleList::from_xml(required_part(&deck.package, &part)?)
+            CT_TableStyleList::from_xml(required_part(&deck.package, None, &part)?)
                 .map_err(|error| semantic_error("table style", error.to_string()))
         })
         .transpose()?;

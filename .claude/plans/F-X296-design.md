@@ -108,11 +108,13 @@ Expected unchanged, including package bytes, lexical ties, physical identities a
 
 ## Implementation checklist
 
-- [ ] Close L source/error schedule and actual one-pass observation.
+- [x] Close L source/error schedule and actual one-pass observation. Genuine old W3 RED 124/65, 244/125 and 484/245 cold visits at 60/120/240, current 6/6 cold and 4/4 same-state.
 - [x] Select operation-local borrowed immutable K/R lookup with unchanged public mutation.
-- [ ] Freeze old route/alias/ID/invalid-index discriminators.
-- [ ] Implement only closed stages with full fallback.
-- [ ] Obtain scoped review/F295 evidence and preserve final consumers.
+- [x] Freeze old route/alias/ID/invalid-index discriminators. Genuine old K/R work RED and current OPC11/PPT1 controls.
+- [x] Implement only closed stages with full fallback.
+- [x] Obtain scoped review/F295 evidence. Current composition33 PASS, format and strict Clippy0, clean independent implementation and affected review chain, recorded in `../reviews/F-X296-scoped-verification.md`.
+- [x] Adopt accurate feature-local metadata, pass affected cheap checks and validate the actual scoped final-acceptance handoff against source Head `6472fd0f1448bc3c738f5207f5ce5753bbf2f9f9`.
+- [ ] Preserve and qualify final installed consumers, original Issue437/445 timing and RSS, and every final union obligation. Local work bounds alone cannot complete this story.
 
 ## Open questions
 
@@ -317,3 +319,10 @@ full-union qualification remain pending. These are implementation gates, not
 source facts invented as already measured. Actual F295 provider completion is
 required for its work evidence. Formal dependency stays F284 only. No source
 claim, provider completion or final test pass follows from design approval.
+
+Local scoped evidence is now actual on source map `e8362d0c`: old L and K/R
+work REDs, current composition33 PASS including three F-X295 controls,
+format and strict Clippy0, and a clean independent implementation and
+affected review chain. Final ordinary timing, RSS, installed consumers and the
+full union remain pending. No provider checkpoint or dependency completion is
+created by this amendment.

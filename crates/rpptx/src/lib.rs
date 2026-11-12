@@ -71,12 +71,12 @@ use oxml_media::{
     ImageFormat, MediaNamer, audio_video_signature_matches, is_safe_content_type, probe, resolve,
 };
 use oxml_opc::content_types;
-use oxml_opc::relationship::{Relationship, rel_types};
+use oxml_opc::relationship::{Relationship, RelationshipLookup, rel_types};
 #[cfg(feature = "digital-signatures")]
 pub use oxml_opc::{
     CoveredRelationship, SignatureIssue, SignatureReport, SignerCertificateIdentity,
 };
-use oxml_opc::{OpcError, Relationships, write_atomic_file};
+use oxml_opc::{OpcError, PackageLookup, Relationships, write_atomic_file};
 pub use oxml_opc::{OpcPackage, PackageReadLimits};
 #[cfg(feature = "render")]
 pub use oxml_pdf::{PdfConformance, RasterFormat, RasterOptions, RasterOutput};
@@ -4211,14 +4211,23 @@ impl Presentation {
             .ok_or(Error::UnsupportedPackageClass {
                 content_type: main_content_type,
             })?;
+        #[cfg(test)]
+        let lookup_allowed = !write_tests::F296_DISABLE_LOOKUPS.get();
+        #[cfg(not(test))]
+        let lookup_allowed = true;
+        let package_lookup = lookup_allowed.then(|| package.try_lookup()).flatten();
         let presentation =
             match parsed.and_then(|parsed| parsed.presentation(&package, &presentation_part)) {
                 Some(presentation) => presentation.clone(),
-                None => CT_Presentation::from_xml(required_part(&package, &presentation_part)?)
-                    .map_err(|error| Error::MalformedPart {
-                        part_name: presentation_part.clone(),
-                        message: error.to_string(),
-                    })?,
+                None => CT_Presentation::from_xml(required_part(
+                    &package,
+                    package_lookup.as_ref(),
+                    &presentation_part,
+                )?)
+                .map_err(|error| Error::MalformedPart {
+                    part_name: presentation_part.clone(),
+                    message: error.to_string(),
+                })?,
             };
         let core_properties_relationship =
             package.package_rels.get_by_type(rel_types::CORE_PROPERTIES);
@@ -4228,7 +4237,7 @@ impl Presentation {
         let core_properties_part_name = core_properties_relationship
             .map(|relationship| OpcPackage::resolve_rel_target("/", &relationship.target));
         let core_properties = if let Some(part_name) = &core_properties_part_name {
-            let xml = required_part(&package, part_name)?;
+            let xml = required_part(&package, package_lookup.as_ref(), part_name)?;
             Some(
                 CoreProperties::from_xml(xml).map_err(|error| Error::MalformedPart {
                     part_name: part_name.clone(),
@@ -4240,40 +4249,79 @@ impl Presentation {
         };
         let application_properties = property_part(
             &package,
+            package_lookup.as_ref(),
             rel_types::EXTENDED_PROPERTIES,
             content_types::EXTENDED_PROPERTIES,
         )?
         .map(|name| {
-            AppProperties::from_xml(required_part(&package, &name)?).map_err(|error| {
-                invalid_shape_mutation("application properties", error.to_string())
-            })
+            AppProperties::from_xml(required_part(&package, package_lookup.as_ref(), &name)?)
+                .map_err(|error| {
+                    invalid_shape_mutation("application properties", error.to_string())
+                })
         })
         .transpose()?;
         let custom_properties = property_part(
             &package,
+            package_lookup.as_ref(),
             rel_types::CUSTOM_PROPERTIES,
             content_types::CUSTOM_PROPERTIES,
         )?
         .map(|name| {
-            CustomProperties::from_xml(required_part(&package, &name)?)
+            CustomProperties::from_xml(required_part(&package, package_lookup.as_ref(), &name)?)
                 .map_err(|error| invalid_shape_mutation("custom properties", error.to_string()))
         })
         .transpose()?;
-        let layouts = resolve_layouts(&package, &presentation_part, &presentation, parsed)?;
-        let masters = resolve_master_records(&package, &presentation_part, &presentation, parsed)?;
+        let presentation_relationships = package_lookup.as_ref().map_or_else(
+            || package.get_part_rels(&presentation_part),
+            |view| view.get_part_rels(&presentation_part),
+        );
+        let presentation_id_lookup = presentation_relationships
+            .filter(|_| lookup_allowed)
+            .and_then(Relationships::try_lookup);
+        let layouts = resolve_layouts(
+            &package,
+            package_lookup.as_ref(),
+            &presentation_part,
+            &presentation,
+            parsed,
+            presentation_id_lookup.as_ref(),
+        )?;
+        let masters = resolve_master_records(
+            &package,
+            package_lookup.as_ref(),
+            &presentation_part,
+            &presentation,
+            parsed,
+            presentation_id_lookup.as_ref(),
+        )?;
         let themes = Vec::new();
         let (comment_authors_part, comment_authors) =
-            resolve_comment_authors(&package, &presentation_part)?;
-        let (notes_master_part, notes_master) =
-            resolve_notes_master(&package, &presentation_part, parsed)?;
-        let (handout_master_part, handout_master) =
-            resolve_handout_master(&package, &presentation_part, parsed)?;
+            resolve_comment_authors(&package, package_lookup.as_ref(), &presentation_part)?;
+        let (notes_master_part, notes_master) = resolve_notes_master(
+            &package,
+            package_lookup.as_ref(),
+            &presentation_part,
+            parsed,
+        )?;
+        let (handout_master_part, handout_master) = resolve_handout_master(
+            &package,
+            package_lookup.as_ref(),
+            &presentation_part,
+            parsed,
+        )?;
 
-        let presentation_relationships = package.get_part_rels(&presentation_part);
         let mut slides = Vec::with_capacity(presentation.slide_ids.len());
         for slide_id in &presentation.slide_ids {
-            let relationship = presentation_relationships
-                .and_then(|relationships| relationships.get_by_id(&slide_id.relationship_id))
+            let relationship = presentation_id_lookup
+                .as_ref()
+                .map_or_else(
+                    || {
+                        presentation_relationships.and_then(|relationships| {
+                            relationships.get_by_id(&slide_id.relationship_id)
+                        })
+                    },
+                    |view| view.get_by_id(&slide_id.relationship_id),
+                )
                 .ok_or_else(|| Error::MissingRelationship {
                     source_part: presentation_part.clone(),
                     relationship_id: slide_id.relationship_id.clone(),
@@ -4289,13 +4337,14 @@ impl Presentation {
                 continue;
             }
             note_commit_work(|work| work.parsed += 1);
-            let slide_xml = required_part(&package, &slide_part)?;
+            let slide_xml = required_part(&package, package_lookup.as_ref(), &slide_part)?;
             let slide = CT_Slide::from_xml(slide_xml).map_err(|error| Error::MalformedPart {
                 part_name: slide_part.clone(),
                 message: error.to_string(),
             })?;
-            let notes = resolve_notes(&package, &slide_part)?;
-            let comments = resolve_comments(&package, &slide_part, &slide)?;
+            let notes = resolve_notes(&package, package_lookup.as_ref(), &slide_part)?;
+            let comments =
+                resolve_comments(&package, package_lookup.as_ref(), &slide_part, &slide)?;
             slides.push(Arc::new(SlideRecord {
                 id: slide_id.id,
                 part_name: slide_part,
@@ -4311,6 +4360,8 @@ impl Presentation {
             }
         })?;
 
+        drop(presentation_id_lookup);
+        drop(package_lookup);
         Ok(Self {
             package,
             media_store,
@@ -5304,7 +5355,7 @@ impl Presentation {
         }
         let mut package = self.staged_package(true)?;
         validate_autofit_authoring_namespaces(
-            required_part(&package, &location.owner_part)?,
+            required_part(&package, None, &location.owner_part)?,
             &location.owner_part,
         )?;
         // The owners of a slide part take their contexts from that slide
@@ -6591,11 +6642,12 @@ impl Presentation {
         let mut candidate = self.clone();
         let xml = if let Some(name) = property_part(
             &self.package,
+            None,
             rel_types::EXTENDED_PROPERTIES,
             content_types::EXTENDED_PROPERTIES,
         )? {
             patch_application_properties(
-                required_part(&self.package, &name)?,
+                required_part(&self.package, None, &name)?,
                 self.application_properties.as_ref().ok_or_else(|| {
                     invalid_shape_mutation(
                         "application properties",
@@ -6626,6 +6678,7 @@ impl Presentation {
         let mut candidate = self.clone();
         if let Some(name) = property_part(
             &candidate.package,
+            None,
             rel_types::EXTENDED_PROPERTIES,
             content_types::EXTENDED_PROPERTIES,
         )? {
@@ -6707,12 +6760,13 @@ impl Presentation {
         }
         let part = property_part(
             &self.package,
+            None,
             rel_types::CUSTOM_PROPERTIES,
             content_types::CUSTOM_PROPERTIES,
         )?;
         let xml = if let Some(part) = part {
             patch_custom_property(
-                required_part(&self.package, &part)?,
+                required_part(&self.package, None, &part)?,
                 &name,
                 Some((&property, &value)),
             )?
@@ -6738,11 +6792,12 @@ impl Presentation {
         let mut candidate = self.clone();
         let part = property_part(
             &self.package,
+            None,
             rel_types::CUSTOM_PROPERTIES,
             content_types::CUSTOM_PROPERTIES,
         )?
         .ok_or_else(|| invalid_shape_mutation("custom properties", "property bundle is absent"))?;
-        let xml = patch_custom_property(required_part(&self.package, &part)?, name, None)?;
+        let xml = patch_custom_property(required_part(&self.package, None, &part)?, name, None)?;
         candidate.package.set_part(&part, xml);
         candidate
             .custom_properties
@@ -6886,7 +6941,7 @@ impl Presentation {
         let part = self
             .master_part(master_index)?
             .ok_or_else(|| invalid_shape_mutation("master text style", "master owner is absent"))?;
-        let source = required_part(&candidate.package, &part)?;
+        let source = required_part(&candidate.package, None, &part)?;
         let (children, root_end) =
             property_child_ranges(source, rpptx_oxml::namespace::P_NS, "sldMaster")?;
         let styles = children
@@ -7086,7 +7141,7 @@ impl Presentation {
             });
             let background = if let Some((source_owner, background)) = inherited {
                 let source_part = self.owner_part_name(source_owner)?;
-                let source = required_part(&candidate.package, source_part)?;
+                let source = required_part(&candidate.package, None, source_part)?;
                 let raw = background.raw_xml();
                 let positions = source
                     .windows(raw.len())
@@ -7130,7 +7185,7 @@ impl Presentation {
                         ));
                     }
                     let target = OpcPackage::resolve_rel_target(source_part, &relationship.target);
-                    required_part(&candidate.package, &target)?;
+                    required_part(&candidate.package, None, &target)?;
                     let existing = relationships
                         .items
                         .iter()
@@ -8047,7 +8102,7 @@ impl Presentation {
             } else {
                 OpcPackage::resolve_rel_target(source, &relation.target)
             };
-            let bytes = required_part(&package, &target)?;
+            let bytes = required_part(&package, None, &target)?;
             let content_type = package.content_types.content_type_for(&target);
             match relation.rel_type.as_str() {
                 rel_types::SLIDE => {
@@ -8316,7 +8371,7 @@ impl Presentation {
                 "source theme content type is not supported",
             ));
         }
-        let xml = required_part(source, &source_theme)?;
+        let xml = required_part(source, None, &source_theme)?;
         oxml_drawing::theme::CT_OfficeStyleSheet::from_xml(xml)
             .map_err(|error| footer_malformed(&source_theme, error.to_string()))?;
         let schemes = ["clrScheme", "fontScheme", "fmtScheme"]
@@ -8337,7 +8392,7 @@ impl Presentation {
             themes.insert(self.theme_part_for_edit(index)?);
         }
         for part in themes {
-            let destination = required_part(&staged, &part)?;
+            let destination = required_part(&staged, None, &part)?;
             let mut patched = destination.to_vec();
             let mut edits = Vec::new();
             for (name, scheme) in ["clrScheme", "fontScheme", "fmtScheme"]
@@ -8389,7 +8444,7 @@ impl Presentation {
                         OpcPackage::resolve_rel_target(&source_theme, &relationship.target);
                     preflight_internal_transfer_image(source, &image_part, "apply theme")?;
                     let filename = image_part.rsplit('/').next().unwrap_or("image");
-                    let image = required_part(source, &image_part)?;
+                    let image = required_part(source, None, &image_part)?;
                     let copied =
                         candidate
                             .media_store
@@ -8498,7 +8553,7 @@ impl Presentation {
         let allowed: HashSet<_> = parts.iter().cloned().collect();
         let mut images = HashSet::new();
         for part in &parts {
-            let xml = required_part(&source_package, part)?;
+            let xml = required_part(&source_package, None, part)?;
             let (namespace, root, content_type) = if part == &master_part {
                 (
                     rpptx_oxml::namespace::P_NS,
@@ -8591,7 +8646,7 @@ impl Presentation {
             let filename = image.rsplit('/').next().unwrap_or("image");
             let copied = self.media_store.insert(
                 &mut self.package,
-                required_part(&source_package, &image)?,
+                required_part(&source_package, None, &image)?,
                 filename,
             );
             if self.package.content_types.content_type_for(&copied)
@@ -8610,7 +8665,7 @@ impl Presentation {
                 .content_types
                 .content_type_for(part)
                 .ok_or_else(|| footer_malformed(part, "selected source content type is absent"))?;
-            let mut xml = required_part(&source_package, part)?.to_vec();
+            let mut xml = required_part(&source_package, None, part)?.to_vec();
             if part == &master_part {
                 let mut next = self
                     .masters
@@ -8698,12 +8753,12 @@ impl Presentation {
         let relationships = edit_master_layout_relationship(&source_relationships, added, false)?;
         self.package
             .set_part_rels(&self.presentation_part, relationships);
-        let presentation_source = required_part(&self.package, &self.presentation_part)?;
+        let presentation_source = required_part(&self.package, None, &self.presentation_part)?;
         let changed = append_imported_master_id(presentation_source, id, &relationship_id)?;
         self.presentation = CT_Presentation::from_xml(&changed)
             .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?;
         self.package.set_part(&self.presentation_part, changed);
-        let master = CT_SlideMaster::from_xml(required_part(&self.package, &new_master)?)
+        let master = CT_SlideMaster::from_xml(required_part(&self.package, None, &new_master)?)
             .map_err(|error| footer_malformed(&new_master, error.to_string()))?;
         self.masters.push(Arc::new(MasterRecord {
             id: Some(id),
@@ -8727,7 +8782,7 @@ impl Presentation {
     /// Changes the owning theme's name without rewriting unrelated source XML.
     pub fn set_theme_name(&mut self, master_index: usize, name: &str) -> Result<()> {
         let part = self.theme_part_for_edit(master_index)?;
-        let source = required_part(&self.package, &part)?;
+        let source = required_part(&self.package, None, &part)?;
         let owner = theme_source_owner(source, &["theme"])?
             .ok_or_else(|| invalid_shape_mutation("edit theme name", "theme root is absent"))?;
         let bytes = if owner.attributes.iter().any(|(key, _, _)| key == "name") {
@@ -8776,7 +8831,7 @@ impl Presentation {
             ));
         }
         let part = self.theme_part_for_edit(master_index)?;
-        let source = required_part(&self.package, &part)?;
+        let source = required_part(&self.package, None, &part)?;
         let mut selected = None;
         for choice in [
             "srgbClr",
@@ -8868,7 +8923,7 @@ impl Presentation {
             }
         };
         let part = self.theme_part_for_edit(master_index)?;
-        let source = required_part(&self.package, &part)?;
+        let source = required_part(&self.package, None, &part)?;
         let path = [
             "theme",
             "themeElements",
@@ -8903,6 +8958,7 @@ impl Presentation {
             })?;
         let theme = oxml_drawing::theme::CT_OfficeStyleSheet::from_xml(required_part(
             &self.package,
+            None,
             &theme_part,
         )?)
         .map_err(|error| Error::MalformedPart {
@@ -9050,7 +9106,7 @@ impl Presentation {
                     OpcPackage::resolve_rel_target(&record.part_name, &relationship.target);
                 match relationship.rel_type.as_str() {
                     rel_types::SLIDE_MASTER => {
-                        required_part(&source_package, &target)?;
+                        required_part(&source_package, None, &target)?;
                     }
                     rel_types::IMAGE => preflight_internal_transfer_image(
                         &source_package,
@@ -9093,7 +9149,7 @@ impl Presentation {
         }
         candidate.package.set_part(
             &part,
-            required_part(&source_package, &record.part_name)?.to_vec(),
+            required_part(&source_package, None, &record.part_name)?.to_vec(),
         );
         candidate.package.set_part_rels(&part, relationships);
         let content_type = source_package
@@ -9130,7 +9186,7 @@ impl Presentation {
             .package
             .part_rels
             .insert(master_part.clone(), edited_relationships);
-        let master_source = required_part(&source_package, &master_part)?;
+        let master_source = required_part(&source_package, None, &master_part)?;
         let edited_master = Arc::make_mut(&mut candidate.masters[master_index])
             .master
             .as_mut()
@@ -9206,7 +9262,7 @@ impl Presentation {
         let mut media = HashSet::new();
         collect_media_targets(&candidate.package, &record.part_name, &mut media);
         let source_package = self.staged_package(true)?;
-        let master_source = required_part(&source_package, &master_part)?;
+        let master_source = required_part(&source_package, None, &master_part)?;
         let edited_master = Arc::make_mut(&mut candidate.masters[master_index])
             .master
             .as_mut()
@@ -10274,11 +10330,11 @@ impl Presentation {
         .next_part_name("xml");
         self.package.set_part(
             &master_part,
-            required_part(&template.package, &template_master_part)?.to_vec(),
+            required_part(&template.package, None, &template_master_part)?.to_vec(),
         );
         self.package.set_part(
             &theme_part,
-            required_part(&template.package, &template_theme_part)?.to_vec(),
+            required_part(&template.package, None, &template_theme_part)?.to_vec(),
         );
         let mut master_relationships = Relationships::new();
         master_relationships.add(
@@ -10671,14 +10727,15 @@ impl Presentation {
             let mut record = SlideRecord::clone(&source.slides[*index]);
             if !table_styles.is_empty() {
                 record.slide =
-                    CT_Slide::from_xml(required_part(&source_package, &record.part_name)?)
+                    CT_Slide::from_xml(required_part(&source_package, None, &record.part_name)?)
                         .map_err(|error| footer_malformed(&record.part_name, error.to_string()))?;
                 if let Some(notes) = &mut record.notes {
-                    notes.notes =
-                        CT_NotesSlide::from_xml(required_part(&source_package, &notes.part_name)?)
-                            .map_err(|error| {
-                                footer_malformed(&notes.part_name, error.to_string())
-                            })?;
+                    notes.notes = CT_NotesSlide::from_xml(required_part(
+                        &source_package,
+                        None,
+                        &notes.part_name,
+                    )?)
+                    .map_err(|error| footer_malformed(&notes.part_name, error.to_string()))?;
                 }
             }
             staged.copy_slide_from_in_place(
@@ -11060,7 +11117,7 @@ impl Presentation {
         });
         let notes = if let (Some(source_notes), Some(notes_part)) = (&source.notes, &notes_part) {
             let xml = if import.is_some() {
-                required_part(source_package, &source_notes.part_name)?.to_vec()
+                required_part(source_package, None, &source_notes.part_name)?.to_vec()
             } else {
                 source_notes
                     .notes
@@ -11176,7 +11233,7 @@ impl Presentation {
                 .next_part_name("xml")
             });
         let slide_xml = if import.is_some() {
-            required_part(source_package, &source.part_name)?.to_vec()
+            required_part(source_package, None, &source.part_name)?.to_vec()
         } else {
             source
                 .slide
@@ -11334,7 +11391,7 @@ impl Presentation {
             })?;
         let master = self.adopt_source_master(source_package, &source_master, adopted)?;
 
-        let bytes = required_part(source_package, layout)?.to_vec();
+        let bytes = required_part(source_package, None, layout)?.to_vec();
         let copied = CT_SlideLayout::from_xml(&bytes).map_err(|error| Error::MalformedPart {
             part_name: layout.to_owned(),
             message: error.to_string(),
@@ -11365,7 +11422,7 @@ impl Presentation {
             part_name: master.clone(),
             message: error.to_string(),
         };
-        let master_xml = required_part(&self.package, &master)?;
+        let master_xml = required_part(&self.package, None, &master)?;
         let mut model = CT_SlideMaster::from_xml(master_xml).map_err(malformed)?;
         let master_xml = model
             .append_slide_layout_id(master_xml, id, &relationship_id)
@@ -11401,7 +11458,7 @@ impl Presentation {
             part_name: master.to_owned(),
             message: error.to_string(),
         };
-        let mut bytes = required_part(source_package, master)?.to_vec();
+        let mut bytes = required_part(source_package, None, master)?.to_vec();
         let mut model = CT_SlideMaster::from_xml(&bytes).map_err(malformed)?;
         for (_, relationship) in model.slide_layout_ids().map_err(malformed)? {
             bytes = model
@@ -11465,7 +11522,7 @@ impl Presentation {
                             &resolved,
                             "import slide",
                         )?;
-                        let bytes = required_part(source_package, &resolved)?.to_vec();
+                        let bytes = required_part(source_package, None, &resolved)?.to_vec();
                         self.media_store
                             .insert(&mut self.package, &bytes, &resolved)
                     }
@@ -11532,13 +11589,12 @@ impl Presentation {
             highest = highest.max(master.id.unwrap_or_default());
         }
         for part_name in self.master_parts() {
-            let ids =
-                master_layout_ids(required_part(&self.package, &part_name)?).map_err(|error| {
-                    Error::MalformedPart {
-                        part_name: part_name.clone(),
-                        message: error.to_string(),
-                    }
-                })?;
+            let ids = master_layout_ids(required_part(&self.package, None, &part_name)?).map_err(
+                |error| Error::MalformedPart {
+                    part_name: part_name.clone(),
+                    message: error.to_string(),
+                },
+            )?;
             for (id, _) in ids.entries {
                 highest = highest.max(id);
             }
@@ -11571,7 +11627,7 @@ impl Presentation {
         let source_part = import_table_style_part(source_package, &source.presentation_part)?;
         let source_xml = source_part
             .as_deref()
-            .map(|part| required_part(source_package, part).map(<[u8]>::to_vec))
+            .map(|part| required_part(source_package, None, part).map(<[u8]>::to_vec))
             .transpose()?;
         let source_styles = source_xml
             .as_deref()
@@ -11583,7 +11639,7 @@ impl Presentation {
         let destination_part = import_table_style_part(&self.package, &self.presentation_part)?;
         let mut destination_xml = destination_part
             .as_deref()
-            .map(|part| required_part(&self.package, part).map(<[u8]>::to_vec))
+            .map(|part| required_part(&self.package, None, part).map(<[u8]>::to_vec))
             .transpose()?
             .unwrap_or_else(|| format!(r#"<a:tblStyleLst xmlns:a="{A_NS}"/>"#).into_bytes());
         let original_table_xml = destination_xml.clone();
@@ -11822,7 +11878,7 @@ impl Presentation {
                         let copied = fresh_related_part_name(&self.package, &source_target);
                         self.package.set_part(
                             &copied,
-                            required_part(source_package, &source_target)?.to_vec(),
+                            required_part(source_package, None, &source_target)?.to_vec(),
                         );
                         if let Some(content_type) = source_package
                             .content_types
@@ -12132,7 +12188,7 @@ impl Presentation {
             let mut copy = existing.clone().unwrap_or_else(|| entry.clone());
             for (kind, id) in entry.faces() {
                 let source_part = source.checked_font_target(id)?;
-                let bytes = required_part(source_package, &source_part)?;
+                let bytes = required_part(source_package, None, &source_part)?;
                 if let Some(owned) = source_package
                     .get_part_rels(&source_part)
                     .and_then(|rels| rels.items.iter().find(|rel| !relationship_is_external(rel)))
@@ -12274,7 +12330,7 @@ impl Presentation {
                 if seen.insert(comment_part.clone()) {
                     source_parts.push((
                         comment_part.clone(),
-                        required_part(source_package, &comment_part)?.to_vec(),
+                        required_part(source_package, None, &comment_part)?.to_vec(),
                     ));
                 }
             }
@@ -12291,8 +12347,10 @@ impl Presentation {
                     let part =
                         OpcPackage::resolve_rel_target(&record.part_name, &relationship.target);
                     if seen.insert(part.clone()) {
-                        all_parts
-                            .push((part.clone(), required_part(source_package, &part)?.to_vec()));
+                        all_parts.push((
+                            part.clone(),
+                            required_part(source_package, None, &part)?.to_vec(),
+                        ));
                     }
                 }
             }
@@ -12383,16 +12441,16 @@ impl Presentation {
                     let part =
                         OpcPackage::resolve_rel_target(&record.part_name, &relationship.target);
                     if seen.insert(part.clone()) {
-                        destination_parts.push(required_part(&self.package, &part)?.to_vec());
+                        destination_parts.push(required_part(&self.package, None, &part)?.to_vec());
                     }
                 }
             }
         }
         let imported = import_classic_comments(
-            required_part(source_package, &source_authors)?,
+            required_part(source_package, None, &source_authors)?,
             destination_authors
                 .as_deref()
-                .map(|part| required_part(&self.package, part))
+                .map(|part| required_part(&self.package, None, part))
                 .transpose()?,
             &source_parts,
             &destination_parts,
@@ -13162,7 +13220,7 @@ impl Presentation {
             relationship_id,
             rel_types::IMAGE,
         )?;
-        let bytes = required_part(&self.package, &part_name)?;
+        let bytes = required_part(&self.package, None, &part_name)?;
         let content_type = self
             .package
             .content_types
@@ -14174,7 +14232,7 @@ impl Presentation {
         else {
             return Ok(infos);
         };
-        let layout = CT_SlideLayout::from_xml(required_part(&self.package, &layout_part)?)
+        let layout = CT_SlideLayout::from_xml(required_part(&self.package, None, &layout_part)?)
             .map_err(|error| Error::MalformedPart {
                 part_name: layout_part.clone(),
                 message: error.to_string(),
@@ -14191,7 +14249,7 @@ impl Presentation {
         else {
             return Ok(infos);
         };
-        let master = CT_SlideMaster::from_xml(required_part(&self.package, &master_part)?)
+        let master = CT_SlideMaster::from_xml(required_part(&self.package, None, &master_part)?)
             .map_err(|error| Error::MalformedPart {
                 part_name: master_part.clone(),
                 message: error.to_string(),
@@ -14528,7 +14586,9 @@ impl Presentation {
             return Ok(None);
         }
         let part_name = OpcPackage::resolve_rel_target(&record.part_name, &relationship.target);
-        Ok(Some(required_part(&self.package, &part_name)?.to_vec()))
+        Ok(Some(
+            required_part(&self.package, None, &part_name)?.to_vec(),
+        ))
     }
 
     /// Removes one media picture and only its relationship-owned package candidates.
@@ -14597,7 +14657,7 @@ impl Presentation {
     pub fn chart_data(&self, slide_index: usize, shape_id: u32) -> Result<(ChartKind, ChartData)> {
         let (_, _, chart_part, _, _) =
             self.chart_owner(slide_index, shape_id, "read chart data")?;
-        oxml_chart::read_chart_data(required_part(&self.package, &chart_part)?)
+        oxml_chart::read_chart_data(required_part(&self.package, None, &chart_part)?)
             .map_err(|error| invalid_chart_mutation("read chart data", error.to_string()))
     }
 
@@ -14652,7 +14712,7 @@ impl Presentation {
     pub fn chart_type(&self, slide_index: usize, shape_id: u32) -> Result<Option<i64>> {
         let (_, _, chart_part) =
             self.chart_source_owner(slide_index, shape_id, "read chart type")?;
-        oxml_chart::read_chart_type(required_part(&self.package, &chart_part)?)
+        oxml_chart::read_chart_type(required_part(&self.package, None, &chart_part)?)
             .map_err(|error| invalid_chart_mutation("read chart type", error.to_string()))
     }
 
@@ -14664,7 +14724,7 @@ impl Presentation {
     ) -> Result<(Vec<usize>, String, String, String, String)> {
         let (path, relationship_id, chart_part) =
             self.chart_source_owner(slide_index, shape_id, operation)?;
-        let chart_xml = required_part(&self.package, &chart_part)?;
+        let chart_xml = required_part(&self.package, None, &chart_part)?;
         let workbook_id = oxml_chart::chart_workbook_relationship_id(chart_xml)
             .map_err(|error| invalid_chart_mutation(operation, error.to_string()))?
             .ok_or_else(|| {
@@ -14691,6 +14751,7 @@ impl Presentation {
                 if !relationship_is_external(relationship) {
                     required_part(
                         &self.package,
+                        None,
                         &OpcPackage::resolve_rel_target(&chart_part, &relationship.target),
                     )?;
                 }
@@ -14708,7 +14769,7 @@ impl Presentation {
     /// Read effective settings of one uniquely owned chart.
     pub fn chart_legend(&self, slide_index: usize, shape_id: u32) -> Result<LegendSettings> {
         let (_, _, chart, _, _) = self.chart_owner(slide_index, shape_id, "read chart legend")?;
-        oxml_chart::chart_legend_settings(required_part(&self.package, &chart)?)
+        oxml_chart::chart_legend_settings(required_part(&self.package, None, &chart)?)
             .map_err(|e| invalid_chart_mutation("read chart legend", e.to_string()))
     }
 
@@ -14722,7 +14783,7 @@ impl Presentation {
         overlay: Option<bool>,
     ) -> Result<()> {
         let (_, _, chart, _, _) = self.chart_owner(slide_index, shape_id, "set chart legend")?;
-        let bytes = required_part(&self.package, &chart)?;
+        let bytes = required_part(&self.package, None, &chart)?;
         let candidate = oxml_chart::set_chart_legend(bytes, visible, position, overlay)
             .map_err(|e| invalid_chart_mutation("set chart legend", e.to_string()))?;
         if candidate == bytes {
@@ -14741,8 +14802,8 @@ impl Presentation {
         const OPERATION: &str = "replace chart data";
         let (_, _, old_chart, _, old_workbook) =
             self.chart_owner(slide_index, shape_id, OPERATION)?;
-        let chart_bytes = required_part(&self.package, &old_chart)?;
-        let workbook_bytes = required_part(&self.package, &old_workbook)?;
+        let chart_bytes = required_part(&self.package, None, &old_chart)?;
+        let workbook_bytes = required_part(&self.package, None, &old_workbook)?;
         let (chart_candidate, workbook_candidate) =
             oxml_chart::replace_chart_data(chart_bytes, workbook_bytes, data)
                 .map_err(|error| invalid_chart_mutation(OPERATION, error.to_string()))?;
@@ -16922,7 +16983,7 @@ fn media_infos_for_slide(
                 }
             } else {
                 let part_name = OpcPackage::resolve_rel_target(slide_part, &relationship.target);
-                required_part(package, &part_name)?;
+                required_part(package, None, &part_name)?;
                 let content_type = package
                     .content_types
                     .content_type_for(&part_name)
@@ -17450,7 +17511,7 @@ fn stage_source_master_defaults(
     )?;
     let mapped_defaults = CT_TextListStyle::from_xml(&xml)
         .map_err(|error| footer_malformed(master_part, error.to_string()))?;
-    let mut master = CT_SlideMaster::from_xml(required_part(package, master_part)?)
+    let mut master = CT_SlideMaster::from_xml(required_part(package, None, master_part)?)
         .map_err(|error| footer_malformed(master_part, error.to_string()))?;
     master
         .inherit_presentation_text_defaults(&mapped_defaults)
@@ -17769,14 +17830,14 @@ fn stage_source_notes_appearance(
     }
     let master_relationship = masters[0];
     let master_part = OpcPackage::resolve_rel_target(notes_part, &master_relationship.target);
-    let master_xml = required_part(package, &master_part)?.to_vec();
+    let master_xml = required_part(package, None, &master_part)?.to_vec();
     let destination_master_part = destination
         .notes_master_part
         .as_deref()
         .ok_or_else(|| footer_malformed(notes_part, "destination notes master is absent"))?;
     admit_source_notes_master_metadata(
         &master_xml,
-        required_part(&destination.package, destination_master_part)?,
+        required_part(&destination.package, None, destination_master_part)?,
         &master_part,
     )?;
     let master_relationships = package
@@ -17812,7 +17873,7 @@ fn stage_source_notes_appearance(
         .map_err(|error| footer_malformed(&master_part, error.to_string()))?;
     let mut master = CT_NotesMaster::from_xml(&rewritten)
         .map_err(|error| footer_malformed(&master_part, error.to_string()))?;
-    let mut note = CT_NotesSlide::from_xml(required_part(package, notes_part)?)
+    let mut note = CT_NotesSlide::from_xml(required_part(package, None, notes_part)?)
         .map_err(|error| footer_malformed(notes_part, error.to_string()))?;
     let source_flags = master.header_footer.as_ref();
     let destination_flags = destination
@@ -17843,7 +17904,7 @@ fn stage_source_notes_appearance(
         ));
     }
     let theme_part = OpcPackage::resolve_rel_target(&master_part, &theme_relationships[0].target);
-    let original_theme = required_part(package, &theme_part)?.to_vec();
+    let original_theme = required_part(package, None, &theme_part)?.to_vec();
     package.set_part_rels(notes_part, relationships);
     let theme_xml =
         transfer_imported_property_resources(package, &theme_part, notes_part, &original_theme)?;
@@ -17948,6 +18009,7 @@ fn stage_source_notes_appearance(
             })?;
     let destination_theme = CT_OfficeStyleSheet::from_xml(required_part(
         &destination.package,
+        None,
         &destination_theme_part,
     )?)
     .map_err(|error| footer_malformed(&destination_theme_part, error.to_string()))?;
@@ -19238,7 +19300,7 @@ fn preflight_cross_presentation_transfer(
             ));
         }
         let resolved = OpcPackage::resolve_rel_target(&source.part_name, &relationship.target);
-        required_part(source_package, &resolved)?;
+        required_part(source_package, None, &resolved)?;
         if relationship.rel_type == rel_types::IMAGE {
             preflight_internal_transfer_image(
                 source_package,
@@ -19660,7 +19722,7 @@ fn import_table_part(
     selected: &mut HashSet<Option<String>>,
     mapping: Option<&HashMap<Option<String>, String>>,
 ) -> Result<Vec<u8>> {
-    let xml = required_part(package, part)?;
+    let xml = required_part(package, None, part)?;
     let mut local = HashSet::new();
     let result = match package.content_types.content_type_for(part) {
         Some(content_types::SLIDE) => {
@@ -19953,7 +20015,7 @@ fn preflight_source_formatting(
                 message: format!("formatting owner must have content type {expected}"),
             });
         }
-        required_part(package, &part)?;
+        required_part(package, None, &part)?;
         if !visited.insert(part.clone()) {
             continue;
         }
@@ -19968,7 +20030,7 @@ fn preflight_source_formatting(
             match relationship.rel_type.as_str() {
                 rel_types::SLIDE_MASTER if layout => pending.push((target, false)),
                 rel_types::SLIDE_LAYOUT if !layout => {
-                    required_part(package, &target)?;
+                    required_part(package, None, &target)?;
                 }
                 rel_types::IMAGE => {
                     preflight_internal_transfer_image(package, &target, "import slide")?
@@ -20079,7 +20141,7 @@ fn preflight_import_scope(
             rel_types::NOTES_MASTER if !slide => {}
             rel_types::SLIDE => {}
             rel_types::COMMENTS if slide => {
-                required_part(source_package, &resolved)?;
+                required_part(source_package, None, &resolved)?;
                 if let Some(owned) = source_package.get_part_rels(&resolved).and_then(|owned| {
                     owned
                         .items
@@ -20117,7 +20179,7 @@ fn preflight_import_scope(
                 preflight_internal_transfer_image(source_package, &resolved, OPERATION)?;
             }
             _ if is_audio_video_relationship(rel_type) => {
-                required_part(source_package, &resolved)?;
+                required_part(source_package, None, &resolved)?;
             }
             _ if slide && is_diagram_relationship(rel_type) => {
                 preflight_diagram_part_graph(
@@ -20175,7 +20237,7 @@ fn preflight_carried_part_graph(
     if !visited.insert(part.to_owned()) {
         return Ok(());
     }
-    required_part(source_package, part)?;
+    required_part(source_package, None, part)?;
     let chart = matches!(relationship_type, rel_types::CHART | CHART_EX_RELATIONSHIP);
     let relationships = source_package
         .get_part_rels(part)
@@ -20219,7 +20281,7 @@ fn preflight_internal_transfer_image(
     image_part: &str,
     operation: &'static str,
 ) -> Result<()> {
-    required_part(source_package, image_part)?;
+    required_part(source_package, None, image_part)?;
     if source_package
         .get_part_rels(image_part)
         .is_some_and(|relationships| !relationships.items.is_empty())
@@ -20255,7 +20317,7 @@ fn preflight_diagram_part_graph(
             ));
         }
         visited.insert(part.clone());
-        required_part(source_package, &part)?;
+        required_part(source_package, None, &part)?;
         let Some(relationships) = source_package.get_part_rels(&part) else {
             continue;
         };
@@ -20264,7 +20326,7 @@ fn preflight_diagram_part_graph(
                 continue;
             }
             let resolved = OpcPackage::resolve_rel_target(&part, &relationship.target);
-            required_part(source_package, &resolved)?;
+            required_part(source_package, None, &resolved)?;
             if relationship.rel_type == rel_types::IMAGE {
                 preflight_internal_transfer_image(source_package, &resolved, operation)?;
             } else if is_diagram_relationship(&relationship.rel_type) {
@@ -20334,10 +20396,10 @@ fn duplicate_relationship_scope(
                 _ => OpcPackage::resolve_rel_target(source_part, &relationship.target),
             };
             let resolved = if relationship.rel_type == rel_types::IMAGE {
-                let bytes = required_part(source_package, &resolved)?.to_vec();
+                let bytes = required_part(source_package, None, &resolved)?.to_vec();
                 media_store.insert(destination_package, &bytes, &resolved)
             } else if is_audio_video_relationship(&relationship.rel_type) {
-                let bytes = required_part(source_package, &resolved)?;
+                let bytes = required_part(source_package, None, &resolved)?;
                 if destination_package.get_part(&resolved) == Some(bytes) {
                     // A duplicate inside one deck keeps sharing its media
                     // part, wherever that part is stored.
@@ -20400,11 +20462,12 @@ fn duplicate_relationship_scope(
         let Some(copied_data) = diagram_copies.get(&source_data) else {
             continue;
         };
-        let mut data = CT_DiagramData::from_xml(required_part(destination_package, copied_data)?)
-            .map_err(|error| Error::MalformedPart {
-            part_name: copied_data.clone(),
-            message: error.to_string(),
-        })?;
+        let mut data =
+            CT_DiagramData::from_xml(required_part(destination_package, None, copied_data)?)
+                .map_err(|error| Error::MalformedPart {
+                    part_name: copied_data.clone(),
+                    message: error.to_string(),
+                })?;
         data.remap_drawing_relationship(&relationship_map)
             .map_err(|error| Error::MalformedPart {
                 part_name: copied_data.clone(),
@@ -20444,11 +20507,14 @@ fn duplicate_diagram_part_graph(
     }
     let root = fresh_related_part_name(destination_package, source_part);
     copies.insert(source_part.to_owned(), root.clone());
-    destination_package.set_part(&root, required_part(source_package, source_part)?.to_vec());
+    destination_package.set_part(
+        &root,
+        required_part(source_package, None, source_part)?.to_vec(),
+    );
     let mut pending = vec![source_part.to_owned()];
     while let Some(part) = pending.pop() {
         let destination_part = copies[&part].clone();
-        let source_xml = required_part(source_package, &part)?;
+        let source_xml = required_part(source_package, None, &part)?;
         if let Some(content_type) = source_package.content_types.content_type_for(&part) {
             destination_package
                 .content_types
@@ -20466,7 +20532,7 @@ fn duplicate_diagram_part_graph(
             } else {
                 let resolved = OpcPackage::resolve_rel_target(&part, &relationship.target);
                 let copied = if relationship.rel_type == rel_types::IMAGE {
-                    let bytes = required_part(source_package, &resolved)?.to_vec();
+                    let bytes = required_part(source_package, None, &resolved)?.to_vec();
                     media_store.insert(destination_package, &bytes, &resolved)
                 } else if is_diagram_relationship(&relationship.rel_type) {
                     if let Some(existing) = copies.get(&resolved) {
@@ -20482,8 +20548,10 @@ fn duplicate_diagram_part_graph(
                         }
                         let copied = fresh_related_part_name(destination_package, &resolved);
                         copies.insert(resolved.clone(), copied.clone());
-                        destination_package
-                            .set_part(&copied, required_part(source_package, &resolved)?.to_vec());
+                        destination_package.set_part(
+                            &copied,
+                            required_part(source_package, None, &resolved)?.to_vec(),
+                        );
                         pending.push(resolved);
                         copied
                     }
@@ -20534,7 +20602,7 @@ fn duplicate_part_graph(
     if let Some(existing) = copies.get(source_part) {
         return Ok(existing.clone());
     }
-    let bytes = required_part(source_package, source_part)?.to_vec();
+    let bytes = required_part(source_package, None, source_part)?.to_vec();
     let destination_part = fresh_related_part_name(destination_package, source_part);
     copies.insert(source_part.to_owned(), destination_part.clone());
     destination_package.set_part(&destination_part, bytes);
@@ -20559,7 +20627,7 @@ fn duplicate_part_graph(
         } else {
             let resolved = OpcPackage::resolve_rel_target(source_part, &relationship.target);
             let copied = if relationship.rel_type == rel_types::IMAGE {
-                let bytes = required_part(source_package, &resolved)?.to_vec();
+                let bytes = required_part(source_package, None, &resolved)?.to_vec();
                 media_store.insert(destination_package, &bytes, &resolved)
             } else {
                 duplicate_part_graph(
@@ -20775,12 +20843,13 @@ fn validate_smartart_relationship_roles(
         &relationship_ids.colors,
         rel_types::DIAGRAM_COLORS,
     )?;
-    let data = CT_DiagramData::from_xml(required_part(package, &data_part)?).map_err(|error| {
-        Error::MalformedPart {
-            part_name: data_part.clone(),
-            message: error.to_string(),
-        }
-    })?;
+    let data =
+        CT_DiagramData::from_xml(required_part(package, None, &data_part)?).map_err(|error| {
+            Error::MalformedPart {
+                part_name: data_part.clone(),
+                message: error.to_string(),
+            }
+        })?;
     if let Some(drawing_id) = data.drawing_relationship_id() {
         require_internal_related_part(
             package,
@@ -20808,7 +20877,7 @@ fn require_internal_related_part(
     require_relationship_type(source_part, relationship, expected_type)?;
     reject_external(source_part, relationship)?;
     let target = OpcPackage::resolve_rel_target(source_part, &relationship.target);
-    required_part(package, &target)?;
+    required_part(package, None, &target)?;
     Ok(target)
 }
 
@@ -21400,6 +21469,7 @@ fn patch_custom_property(
 
 fn property_part(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     rel_type: &str,
     content_type: &str,
 ) -> Result<Option<String>> {
@@ -21415,7 +21485,7 @@ fn property_part(
     };
     reject_external("/", rel)?;
     let name = OpcPackage::resolve_rel_target("/", &rel.target);
-    required_part(package, &name)?;
+    required_part(package, lookup, &name)?;
     if package.content_types.content_type_for(&name) != Some(content_type) {
         return Err(invalid_shape_mutation(
             "properties",
@@ -21433,7 +21503,7 @@ fn publish_property_part(
     bytes: Vec<u8>,
 ) -> Result<()> {
     let name =
-        property_part(package, rel_type, content_type)?.unwrap_or_else(|| default.to_owned());
+        property_part(package, None, rel_type, content_type)?.unwrap_or_else(|| default.to_owned());
     if package.package_rels.get_by_type(rel_type).is_none() {
         if package.contains_part(&name) {
             return Err(invalid_shape_mutation(
@@ -21658,15 +21728,26 @@ fn infer_picture_dimension(
 
 fn resolve_master_records(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     presentation_part: &str,
     presentation: &CT_Presentation,
     parsed: Option<&Parsed>,
+    id_lookup: Option<&RelationshipLookup<'_>>,
 ) -> Result<Vec<Arc<MasterRecord>>> {
     let mut masters = Vec::with_capacity(presentation.slide_master_ids.len());
     for entry in &presentation.slide_master_ids {
-        let relationship = package
-            .get_part_rels(presentation_part)
-            .and_then(|rels| rels.get_by_id(&entry.relationship_id))
+        let relationship = id_lookup
+            .map_or_else(
+                || {
+                    lookup
+                        .map_or_else(
+                            || package.get_part_rels(presentation_part),
+                            |view| view.get_part_rels(presentation_part),
+                        )
+                        .and_then(|rels| rels.get_by_id(&entry.relationship_id))
+                },
+                |view| view.get_by_id(&entry.relationship_id),
+            )
             .ok_or_else(|| Error::MissingRelationship {
                 source_part: presentation_part.to_owned(),
                 relationship_id: entry.relationship_id.clone(),
@@ -21680,7 +21761,7 @@ fn resolve_master_records(
             continue;
         }
         note_commit_work(|work| work.parsed += 1);
-        let master = CT_SlideMaster::from_xml(required_part(package, &part_name)?)
+        let master = CT_SlideMaster::from_xml(required_part(package, lookup, &part_name)?)
             .map_err(|error| error.to_string());
         masters.push(Arc::new(MasterRecord {
             id: entry.id,
@@ -21694,16 +21775,27 @@ fn resolve_master_records(
 
 fn resolve_layouts(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     presentation_part: &str,
     presentation: &CT_Presentation,
     parsed: Option<&Parsed>,
+    id_lookup: Option<&RelationshipLookup<'_>>,
 ) -> Result<Vec<Arc<LayoutRecord>>> {
-    let presentation_relationships = package.get_part_rels(presentation_part);
+    let presentation_relationships = lookup.map_or_else(
+        || package.get_part_rels(presentation_part),
+        |view| view.get_part_rels(presentation_part),
+    );
     let mut layouts = Vec::new();
     let mut seen = HashSet::new();
     for master in &presentation.slide_master_ids {
-        let relationship = presentation_relationships
-            .and_then(|relationships| relationships.get_by_id(&master.relationship_id))
+        let relationship = id_lookup
+            .map_or_else(
+                || {
+                    presentation_relationships
+                        .and_then(|relationships| relationships.get_by_id(&master.relationship_id))
+                },
+                |view| view.get_by_id(&master.relationship_id),
+            )
             .ok_or_else(|| Error::MissingRelationship {
                 source_part: presentation_part.to_owned(),
                 relationship_id: master.relationship_id.clone(),
@@ -21711,8 +21803,11 @@ fn resolve_layouts(
         require_relationship_type(presentation_part, relationship, rel_types::SLIDE_MASTER)?;
         reject_external(presentation_part, relationship)?;
         let master_part = OpcPackage::resolve_rel_target(presentation_part, &relationship.target);
-        required_part(package, &master_part)?;
-        let Some(master_relationships) = package.get_part_rels(&master_part) else {
+        required_part(package, lookup, &master_part)?;
+        let Some(master_relationships) = lookup.map_or_else(
+            || package.get_part_rels(&master_part),
+            |view| view.get_part_rels(&master_part),
+        ) else {
             continue;
         };
         for relationship in master_relationships
@@ -21730,7 +21825,7 @@ fn resolve_layouts(
                 continue;
             }
             note_commit_work(|work| work.parsed += 1);
-            let xml = required_part(package, &part_name)?;
+            let xml = required_part(package, lookup, &part_name)?;
             let layout = CT_SlideLayout::from_xml(xml).map_err(|error| Error::MalformedPart {
                 part_name: part_name.clone(),
                 message: error.to_string(),
@@ -22785,9 +22880,16 @@ fn relative_part_target(source_part: &str, target_part: &str) -> String {
         .join("/")
 }
 
-fn required_part<'a>(package: &'a OpcPackage, part_name: &str) -> Result<&'a [u8]> {
-    package
-        .get_part(part_name)
+fn required_part<'a>(
+    package: &'a OpcPackage,
+    lookup: Option<&PackageLookup<'a>>,
+    part_name: &str,
+) -> Result<&'a [u8]> {
+    lookup
+        .map_or_else(
+            || package.get_part(part_name),
+            |view| view.get_part(part_name),
+        )
         .ok_or_else(|| Error::MissingPart {
             part_name: part_name.to_owned(),
         })
@@ -22825,9 +22927,13 @@ fn reject_external(source_part: &str, relationship: &Relationship) -> Result<()>
 
 fn resolve_comment_authors(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     presentation_part: &str,
 ) -> Result<(Option<String>, CommentAuthorList)> {
-    let Some(relationships) = package.get_part_rels(presentation_part) else {
+    let Some(relationships) = lookup.map_or_else(
+        || package.get_part_rels(presentation_part),
+        |view| view.get_part_rels(presentation_part),
+    ) else {
         return Ok((None, CommentAuthorList::new()));
     };
     let matches = relationships.get_all_by_type(rel_types::POWERPOINT_AUTHORS);
@@ -22843,18 +22949,17 @@ fn resolve_comment_authors(
     };
     reject_external(presentation_part, relationship)?;
     let part_name = OpcPackage::resolve_rel_target(presentation_part, &relationship.target);
-    let authors =
-        CommentAuthorList::from_xml(required_part(package, &part_name)?).map_err(|error| {
-            Error::MalformedPart {
-                part_name: part_name.clone(),
-                message: error.to_string(),
-            }
+    let authors = CommentAuthorList::from_xml(required_part(package, lookup, &part_name)?)
+        .map_err(|error| Error::MalformedPart {
+            part_name: part_name.clone(),
+            message: error.to_string(),
         })?;
     Ok((Some(part_name), authors))
 }
 
 fn resolve_comments(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     slide_part: &str,
     slide: &CT_Slide,
 ) -> Result<Option<CommentRecord>> {
@@ -22865,7 +22970,10 @@ fn resolve_comments(
                 part_name: slide_part.to_owned(),
                 message: error.to_string(),
             })?;
-    let relationships = package.get_part_rels(slide_part);
+    let relationships = lookup.map_or_else(
+        || package.get_part_rels(slide_part),
+        |view| view.get_part_rels(slide_part),
+    );
     let typed = relationships
         .map(|items| items.get_all_by_type(rel_types::POWERPOINT_COMMENTS))
         .unwrap_or_default();
@@ -22898,12 +23006,13 @@ fn resolve_comments(
     require_relationship_type(slide_part, relationship, rel_types::POWERPOINT_COMMENTS)?;
     reject_external(slide_part, relationship)?;
     let part_name = OpcPackage::resolve_rel_target(slide_part, &relationship.target);
-    let comments = CommentList::from_xml(required_part(package, &part_name)?).map_err(|error| {
-        Error::MalformedPart {
-            part_name: part_name.clone(),
-            message: error.to_string(),
-        }
-    })?;
+    let comments =
+        CommentList::from_xml(required_part(package, lookup, &part_name)?).map_err(|error| {
+            Error::MalformedPart {
+                part_name: part_name.clone(),
+                message: error.to_string(),
+            }
+        })?;
     Ok(Some(CommentRecord {
         part_name,
         comments,
@@ -22913,10 +23022,14 @@ fn resolve_comments(
 
 fn resolve_notes_master(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     presentation_part: &str,
     parsed: Option<&Parsed>,
 ) -> Result<(Option<String>, Option<Arc<CT_NotesMaster>>)> {
-    let Some(relationships) = package.get_part_rels(presentation_part) else {
+    let Some(relationships) = lookup.map_or_else(
+        || package.get_part_rels(presentation_part),
+        |view| view.get_part_rels(presentation_part),
+    ) else {
         return Ok((None, None));
     };
     let matches = relationships.get_all_by_type(rel_types::NOTES_MASTER);
@@ -22937,7 +23050,7 @@ fn resolve_notes_master(
     }
     note_commit_work(|work| work.parsed += 1);
     let master =
-        CT_NotesMaster::from_xml(required_part(package, &part_name)?).map_err(|error| {
+        CT_NotesMaster::from_xml(required_part(package, lookup, &part_name)?).map_err(|error| {
             Error::MalformedPart {
                 part_name: part_name.clone(),
                 message: error.to_string(),
@@ -22948,10 +23061,14 @@ fn resolve_notes_master(
 
 fn resolve_handout_master(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     presentation_part: &str,
     parsed: Option<&Parsed>,
 ) -> Result<(Option<String>, Option<Arc<CT_HandoutMaster>>)> {
-    let Some(relationships) = package.get_part_rels(presentation_part) else {
+    let Some(relationships) = lookup.map_or_else(
+        || package.get_part_rels(presentation_part),
+        |view| view.get_part_rels(presentation_part),
+    ) else {
         return Ok((None, None));
     };
     let matches = relationships.get_all_by_type(rel_types::HANDOUT_MASTER);
@@ -22971,13 +23088,12 @@ fn resolve_handout_master(
         return Ok((Some(part_name), Some(master)));
     }
     note_commit_work(|work| work.parsed += 1);
-    let master =
-        CT_HandoutMaster::from_xml(required_part(package, &part_name)?).map_err(|error| {
-            Error::MalformedPart {
-                part_name: part_name.clone(),
-                message: error.to_string(),
-            }
-        })?;
+    let master = CT_HandoutMaster::from_xml(required_part(package, lookup, &part_name)?).map_err(
+        |error| Error::MalformedPart {
+            part_name: part_name.clone(),
+            message: error.to_string(),
+        },
+    )?;
     Ok((Some(part_name), Some(Arc::new(master))))
 }
 
@@ -23033,8 +23149,15 @@ fn validate_collaboration_model(
     Ok(())
 }
 
-fn resolve_notes(package: &OpcPackage, slide_part: &str) -> Result<Option<NotesRecord>> {
-    let Some(relationships) = package.get_part_rels(slide_part) else {
+fn resolve_notes(
+    package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
+    slide_part: &str,
+) -> Result<Option<NotesRecord>> {
+    let Some(relationships) = lookup.map_or_else(
+        || package.get_part_rels(slide_part),
+        |view| view.get_part_rels(slide_part),
+    ) else {
         return Ok(None);
     };
     let notes_relationships = relationships.get_all_by_type(rel_types::NOTES_SLIDE);
@@ -23049,7 +23172,7 @@ fn resolve_notes(package: &OpcPackage, slide_part: &str) -> Result<Option<NotesR
     };
     reject_external(slide_part, relationship)?;
     let part_name = OpcPackage::resolve_rel_target(slide_part, &relationship.target);
-    let xml = required_part(package, &part_name)?;
+    let xml = required_part(package, lookup, &part_name)?;
     let notes = CT_NotesSlide::from_xml(xml).map_err(|error| Error::MalformedPart {
         part_name: part_name.clone(),
         message: error.to_string(),
@@ -24928,10 +25051,11 @@ impl<'a> TableMut<'a> {
                         "table style part has wrong content type".to_owned(),
                     ));
                 }
-                let styles = import_table_styles(required_part(&presentation.package, &part)?)
-                    .map_err(|error| {
-                        invalid_table_mutation("set table style", error.to_string())
-                    })?;
+                let styles =
+                    import_table_styles(required_part(&presentation.package, None, &part)?)
+                        .map_err(|error| {
+                            invalid_table_mutation("set table style", error.to_string())
+                        })?;
                 let matches = styles
                     .styles
                     .iter()
@@ -26952,7 +27076,7 @@ fn render_notes_pages(
     let presentation_part = package
         .main_document_part()
         .ok_or(Error::MissingMainDocument)?;
-    let presentation = CT_Presentation::from_xml(required_part(package, &presentation_part)?)
+    let presentation = CT_Presentation::from_xml(required_part(package, None, &presentation_part)?)
         .map_err(|error| Error::MalformedPart {
             part_name: presentation_part.clone(),
             message: error.to_string(),
@@ -26968,23 +27092,24 @@ fn render_notes_pages(
             rel_types::NOTES_MASTER,
             content_types::NOTES_MASTER,
         )?;
-        let notes_master = CT_NotesMaster::from_xml(required_part(package, &notes_master_part)?)
-            .map_err(|error| Error::MalformedPart {
-                part_name: notes_master_part.clone(),
-                message: error.to_string(),
-            })?;
+        let notes_master =
+            CT_NotesMaster::from_xml(required_part(package, None, &notes_master_part)?).map_err(
+                |error| Error::MalformedPart {
+                    part_name: notes_master_part.clone(),
+                    message: error.to_string(),
+                },
+            )?;
         let theme_part = render_exact_related_part(
             package,
             &notes_master_part,
             rel_types::THEME,
             content_types::THEME,
         )?;
-        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, &theme_part)?).map_err(
-            |error| Error::MalformedPart {
+        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, None, &theme_part)?)
+            .map_err(|error| Error::MalformedPart {
                 part_name: theme_part,
                 message: error.to_string(),
-            },
-        )?;
+            })?;
         (notes_master_part, notes_master, theme)
     } else {
         // Native-authenticated Office 16:9 notes geometry, kept entirely in
@@ -27045,7 +27170,7 @@ fn render_notes_pages(
     let mut diagnostics = assembly.layout.diagnostics.clone();
     let mut seen_font_facts = assembly.font_manager.current_font_diagnostics().to_vec();
     for (slide_index, prepared) in assembly.slides.iter().enumerate() {
-        let notes = resolve_notes(package, &prepared.slide_part)?;
+        let notes = resolve_notes(package, None, &prepared.slide_part)?;
         if let Some(notes) = &notes {
             validate_notes_export_graph(
                 package,
@@ -27212,7 +27337,7 @@ fn render_handout_pages(
     let presentation_part = package
         .main_document_part()
         .ok_or(Error::MissingMainDocument)?;
-    let presentation = CT_Presentation::from_xml(required_part(package, &presentation_part)?)
+    let presentation = CT_Presentation::from_xml(required_part(package, None, &presentation_part)?)
         .map_err(|error| Error::MalformedPart {
             part_name: presentation_part.clone(),
             message: error.to_string(),
@@ -27229,24 +27354,22 @@ fn render_handout_pages(
             content_types::HANDOUT_MASTER,
         )?;
         let handout_master =
-            CT_HandoutMaster::from_xml(required_part(package, &handout_master_part)?).map_err(
-                |error| Error::MalformedPart {
+            CT_HandoutMaster::from_xml(required_part(package, None, &handout_master_part)?)
+                .map_err(|error| Error::MalformedPart {
                     part_name: handout_master_part.clone(),
                     message: error.to_string(),
-                },
-            )?;
+                })?;
         let theme_part = render_exact_related_part(
             package,
             &handout_master_part,
             rel_types::THEME,
             content_types::THEME,
         )?;
-        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, &theme_part)?).map_err(
-            |error| Error::MalformedPart {
+        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, None, &theme_part)?)
+            .map_err(|error| Error::MalformedPart {
                 part_name: theme_part,
                 message: error.to_string(),
-            },
-        )?;
+            })?;
         (handout_master_part, handout_master, theme)
     } else {
         let source = br#"<p:handoutMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/></p:handoutMaster>"#;
@@ -27343,7 +27466,7 @@ fn render_exact_related_part(
     let relationship = matches[0];
     reject_external(source_part, relationship)?;
     let target = OpcPackage::resolve_rel_target(source_part, &relationship.target);
-    required_part(package, &target)?;
+    required_part(package, None, &target)?;
     let actual = package.content_types.content_type_for(&target);
     if actual != Some(content_type) {
         return Err(render_failure(format!(
@@ -27398,7 +27521,7 @@ fn validate_notes_export_graph(
     if let Some(relationship) = slide_relationships.first() {
         reject_external(notes_part, relationship)?;
         let slide = OpcPackage::resolve_rel_target(notes_part, &relationship.target);
-        required_part(package, &slide)?;
+        required_part(package, None, &slide)?;
         let actual = package.content_types.content_type_for(&slide);
         if actual != Some(content_types::SLIDE) {
             return Err(render_failure(format!(
@@ -28487,7 +28610,7 @@ fn apply_authoring_change(
     location: &TextFrameLocation,
     change: &AuthoringChange,
 ) -> Result<bool> {
-    let original = required_part(package, &location.owner_part)?.to_vec();
+    let original = required_part(package, None, &location.owner_part)?.to_vec();
     let content_type = package
         .content_types
         .content_type_for(&location.owner_part)
@@ -28991,11 +29114,11 @@ fn autofit_inventory(
         let layout_part = render_related_part(package, &record.part_name, rel_types::SLIDE_LAYOUT)?;
         let master_part = render_related_part(package, &layout_part, rel_types::SLIDE_MASTER)?;
         let theme_part = render_related_part(package, &master_part, rel_types::THEME)?;
-        let layout = CT_SlideLayout::from_xml(required_part(package, &layout_part)?)
+        let layout = CT_SlideLayout::from_xml(required_part(package, None, &layout_part)?)
             .map_err(|e| render_failure(format!("{layout_part}: {e}")))?;
-        let master = CT_SlideMaster::from_xml(required_part(package, &master_part)?)
+        let master = CT_SlideMaster::from_xml(required_part(package, None, &master_part)?)
             .map_err(|e| render_failure(format!("{master_part}: {e}")))?;
-        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, &theme_part)?)
+        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, None, &theme_part)?)
             .map_err(|e| render_failure(format!("{theme_part}: {e}")))?;
         let mut ctx = ResolveCtx::new(
             &theme,
@@ -29032,10 +29155,11 @@ fn autofit_inventory(
     if slide_part.is_none()
         && let Some(notes_master_part) = &presentation.notes_master_part
     {
-        let notes_master = CT_NotesMaster::from_xml(required_part(package, notes_master_part)?)
-            .map_err(|e| render_failure(format!("{notes_master_part}: {e}")))?;
+        let notes_master =
+            CT_NotesMaster::from_xml(required_part(package, None, notes_master_part)?)
+                .map_err(|e| render_failure(format!("{notes_master_part}: {e}")))?;
         let theme_part = render_related_part(package, notes_master_part, rel_types::THEME)?;
-        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, &theme_part)?)
+        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, None, &theme_part)?)
             .map_err(|e| render_failure(format!("{theme_part}: {e}")))?;
         let style = notes_master
             .notes_style
@@ -29046,11 +29170,13 @@ fn autofit_inventory(
             let layout_part =
                 render_related_part(package, &first.part_name, rel_types::SLIDE_LAYOUT)?;
             let master_part = render_related_part(package, &layout_part, rel_types::SLIDE_MASTER)?;
-            let mut shell_layout = CT_SlideLayout::from_xml(required_part(package, &layout_part)?)
-                .map_err(|e| render_failure(e.to_string()))?;
+            let mut shell_layout =
+                CT_SlideLayout::from_xml(required_part(package, None, &layout_part)?)
+                    .map_err(|e| render_failure(e.to_string()))?;
             shell_layout.common_slide_data.shape_tree = CT_ShapeTree::new();
-            let mut shell_master = CT_SlideMaster::from_xml(required_part(package, &master_part)?)
-                .map_err(|e| render_failure(e.to_string()))?;
+            let mut shell_master =
+                CT_SlideMaster::from_xml(required_part(package, None, &master_part)?)
+                    .map_err(|e| render_failure(e.to_string()))?;
             // Notes export resolves already composed complete text bodies with
             // empty inheritance trees. Do not merge notes-master bodyPr into
             // an overlaid physical notes-slide text body during measurement.
@@ -29152,17 +29278,17 @@ fn autofit_inventory(
     for part in part_names {
         let common = match package.content_types.content_type_for(part) {
             Some(content_types::SLIDE_MASTER) => Some(
-                CT_SlideMaster::from_xml(required_part(package, part)?)
+                CT_SlideMaster::from_xml(required_part(package, None, part)?)
                     .map_err(|e| render_failure(e.to_string()))?
                     .common_slide_data,
             ),
             Some(content_types::SLIDE_LAYOUT) => Some(
-                CT_SlideLayout::from_xml(required_part(package, part)?)
+                CT_SlideLayout::from_xml(required_part(package, None, part)?)
                     .map_err(|e| render_failure(e.to_string()))?
                     .common_slide_data,
             ),
             Some(content_types::NOTES_MASTER) => Some(
-                CT_NotesMaster::from_xml(required_part(package, part)?)
+                CT_NotesMaster::from_xml(required_part(package, None, part)?)
                     .map_err(|e| render_failure(e.to_string()))?
                     .common_slide_data,
             ),
@@ -29180,7 +29306,7 @@ fn autofit_inventory(
         {
             // Text in opaque diagram/chart owners has no writable facade body.
             // Retain each qualified body as unmeasured, not as a visible frame.
-            let bytes = required_part(package, part)?;
+            let bytes = required_part(package, None, part)?;
             for (ordinal, mode) in opaque_autofit_modes(bytes)?.into_iter().enumerate() {
                 if mode == AutofitMode::None {
                     continue;
@@ -29626,7 +29752,7 @@ fn prepare_render_context(
     let presentation_part = package
         .main_document_part()
         .ok_or(Error::MissingMainDocument)?;
-    let presentation = CT_Presentation::from_xml(required_part(package, &presentation_part)?)
+    let presentation = CT_Presentation::from_xml(required_part(package, None, &presentation_part)?)
         .map_err(|error| Error::MalformedPart {
             part_name: presentation_part.clone(),
             message: error.to_string(),
@@ -29668,32 +29794,27 @@ fn prepare_render_context(
         let master_part = render_related_part(package, &layout_part, rel_types::SLIDE_MASTER)?;
         let theme_part = render_related_part(package, &master_part, rel_types::THEME)?;
         let mut slide =
-            CT_Slide::from_xml(required_part(package, &slide_part)?).map_err(|error| {
+            CT_Slide::from_xml(required_part(package, None, &slide_part)?).map_err(|error| {
                 Error::MalformedPart {
                     part_name: slide_part.clone(),
                     message: error.to_string(),
                 }
             })?;
-        let mut layout =
-            CT_SlideLayout::from_xml(required_part(package, &layout_part)?).map_err(|error| {
-                Error::MalformedPart {
-                    part_name: layout_part.clone(),
-                    message: error.to_string(),
-                }
+        let mut layout = CT_SlideLayout::from_xml(required_part(package, None, &layout_part)?)
+            .map_err(|error| Error::MalformedPart {
+                part_name: layout_part.clone(),
+                message: error.to_string(),
             })?;
-        let mut master =
-            CT_SlideMaster::from_xml(required_part(package, &master_part)?).map_err(|error| {
-                Error::MalformedPart {
-                    part_name: master_part.clone(),
-                    message: error.to_string(),
-                }
+        let mut master = CT_SlideMaster::from_xml(required_part(package, None, &master_part)?)
+            .map_err(|error| Error::MalformedPart {
+                part_name: master_part.clone(),
+                message: error.to_string(),
             })?;
-        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, &theme_part)?).map_err(
-            |error| Error::MalformedPart {
+        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, None, &theme_part)?)
+            .map_err(|error| Error::MalformedPart {
                 part_name: theme_part.clone(),
                 message: error.to_string(),
-            },
-        )?;
+            })?;
         let (slide_media, slide_media_failures, slide_hyperlinks, slide_charts, slide_diagrams) =
             render_scoped_resources(
                 package,
@@ -30129,7 +30250,7 @@ fn render_table_styles(
         return Ok(None);
     };
     let target = OpcPackage::resolve_rel_target(presentation_part, &relationship.target);
-    CT_TableStyleList::from_xml(required_part(package, &target)?)
+    CT_TableStyleList::from_xml(required_part(package, None, &target)?)
         .map(Some)
         .map_err(|error| Error::MalformedPart {
             part_name: target,
@@ -32437,6 +32558,177 @@ impl Presentation {
 
 #[cfg(test)]
 mod write_tests {
+    thread_local! {
+        pub(super) static F296_DISABLE_LOOKUPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    #[test]
+    fn f296_ppt_load_lookup_keeps_slide_master_order_and_errors() {
+        struct Restore(bool);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                F296_DISABLE_LOOKUPS.set(self.0);
+            }
+        }
+        let open = |package: OpcPackage, indexed: bool, earlier| {
+            let _restore = Restore(F296_DISABLE_LOOKUPS.replace(!indexed));
+            Presentation::from_package_reusing(package, earlier)
+        };
+        let mut template = Presentation::new().unwrap();
+        for layout in [6, 1, 6] {
+            template.add_slide(layout).unwrap();
+        }
+        let input = template.to_bytes().unwrap();
+        let opened = Presentation::from_bytes(&input).unwrap();
+        let package = opened.package.clone();
+        let before = package
+            .zip_entries()
+            .unwrap()
+            .into_iter()
+            .map(|(name, data)| (name, data.into_owned()))
+            .collect::<Vec<_>>();
+        for staged in [false, true] {
+            let earlier = staged.then(|| (opened.parsed.as_deref().unwrap(), &opened.media_store));
+            let old = open(package.clone(), false, earlier).unwrap();
+            let indexed = open(package.clone(), true, earlier).unwrap();
+            assert_eq!(old.to_bytes().unwrap(), indexed.to_bytes().unwrap());
+            assert_eq!(old.presentation, indexed.presentation);
+            assert_eq!(
+                old.slides
+                    .iter()
+                    .map(|slide| (slide.id, &slide.part_name))
+                    .collect::<Vec<_>>(),
+                indexed
+                    .slides
+                    .iter()
+                    .map(|slide| (slide.id, &slide.part_name))
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(
+                old.layouts
+                    .iter()
+                    .map(|layout| &layout.part_name)
+                    .collect::<Vec<_>>(),
+                indexed
+                    .layouts
+                    .iter()
+                    .map(|layout| &layout.part_name)
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(
+                old.masters
+                    .iter()
+                    .map(|master| (master.id, &master.part_name))
+                    .collect::<Vec<_>>(),
+                indexed
+                    .masters
+                    .iter()
+                    .map(|master| (master.id, &master.part_name))
+                    .collect::<Vec<_>>()
+            );
+            for ((old, indexed), original) in
+                old.slides.iter().zip(&indexed.slides).zip(&opened.slides)
+            {
+                assert_eq!(old.slide.to_xml().unwrap(), indexed.slide.to_xml().unwrap());
+                if staged {
+                    assert!(Arc::ptr_eq(old, original));
+                    assert!(Arc::ptr_eq(indexed, original));
+                }
+            }
+            for ((old, indexed), original) in old
+                .layouts
+                .iter()
+                .zip(&indexed.layouts)
+                .zip(&opened.layouts)
+            {
+                if staged {
+                    assert!(Arc::ptr_eq(old, original));
+                    assert!(Arc::ptr_eq(indexed, original));
+                }
+            }
+            for ((old, indexed), original) in old
+                .masters
+                .iter()
+                .zip(&indexed.masters)
+                .zip(&opened.masters)
+            {
+                if staged {
+                    assert!(Arc::ptr_eq(old, original));
+                    assert!(Arc::ptr_eq(indexed, original));
+                }
+            }
+        }
+        let first_slide = &opened.slides[0].part_name;
+        let second_slide = &opened.slides[1].part_name;
+        for kind in ["missing", "wrong_type", "external", "malformed"] {
+            let mut damaged = package.clone();
+            damaged.set_part(second_slide, b"<broken-second".to_vec());
+            match kind {
+                "missing" => {
+                    damaged.remove_part(first_slide);
+                }
+                "malformed" => damaged.set_part(first_slide, b"<broken-first".to_vec()),
+                _ => {
+                    let id = &opened.presentation.slide_ids[0].relationship_id;
+                    let relationship = damaged
+                        .get_part_rels_mut(&opened.presentation_part)
+                        .unwrap()
+                        .items
+                        .iter_mut()
+                        .find(|r| &r.id == id)
+                        .unwrap();
+                    if kind == "wrong_type" {
+                        relationship.rel_type = rel_types::IMAGE.into();
+                    } else {
+                        relationship.target_mode = Some("eXtErNaL".into());
+                    }
+                }
+            }
+            let Err(old) = open(damaged.clone(), false, None) else {
+                panic!("old load must refuse");
+            };
+            let Err(indexed) = open(damaged, true, None) else {
+                panic!("indexed load must refuse");
+            };
+            assert_eq!(
+                old.to_string(),
+                indexed.to_string(),
+                "first error changed: {kind}"
+            );
+            match old {
+                Error::MissingPart { part_name } if kind == "missing" => {
+                    assert_eq!(part_name, *first_slide)
+                }
+                Error::WrongRelationshipType {
+                    relationship_id, ..
+                } if kind == "wrong_type" => assert_eq!(
+                    relationship_id,
+                    opened.presentation.slide_ids[0].relationship_id
+                ),
+                Error::ExternalRelationship {
+                    relationship_id, ..
+                } if kind == "external" => assert_eq!(
+                    relationship_id,
+                    opened.presentation.slide_ids[0].relationship_id
+                ),
+                Error::MalformedPart { part_name, .. } if kind == "malformed" => {
+                    assert_eq!(part_name, *first_slide)
+                }
+                other => panic!("unexpected first refusal for {kind}: {other}"),
+            }
+        }
+        assert_eq!(
+            package
+                .zip_entries()
+                .unwrap()
+                .into_iter()
+                .map(|(name, data)| (name, data.into_owned()))
+                .collect::<Vec<_>>(),
+            before
+        );
+        assert_eq!(opened.to_bytes().unwrap(), input);
+    }
+
     #[test]
     fn issue435_field_inventory_preserves_legacy_namespace_selection_at_large_depth() {
         let xml = format!(
@@ -33480,7 +33772,7 @@ mod write_tests {
                     .unwrap_or_default();
                 let theme_part = deck.theme_part_for_edit(0).unwrap();
                 let theme = CT_OfficeStyleSheet::from_xml(
-                    required_part(&deck.package, &theme_part).unwrap(),
+                    required_part(&deck.package, None, &theme_part).unwrap(),
                 )
                 .unwrap();
                 let context = ResolveCtx::new(
@@ -33531,7 +33823,8 @@ mod write_tests {
         deck.add_slide(1).unwrap();
         let part = deck.master_part(0).unwrap().unwrap();
         let mut package = deck.staged_package(true).unwrap();
-        let source = String::from_utf8(required_part(&package, &part).unwrap().to_vec()).unwrap();
+        let source =
+            String::from_utf8(required_part(&package, None, &part).unwrap().to_vec()).unwrap();
         let close = source.rfind("</").unwrap();
         let mut source = source.clone();
         source.insert_str(close, "<x:retained xmlns:x='urn:opaque' keep='&#65;'/>");
@@ -33595,14 +33888,14 @@ mod write_tests {
             Some(4000)
         );
         assert!(
-            String::from_utf8(required_part(&deck.package, &part).unwrap().to_vec())
+            String::from_utf8(required_part(&deck.package, None, &part).unwrap().to_vec())
                 .unwrap()
                 .contains("<x:retained xmlns:x='urn:opaque' keep='&#65;'/>")
         );
         for (name, bytes) in &before.parts {
             if name != &part {
                 assert_eq!(
-                    required_part(&deck.staged_package(true).unwrap(), name).unwrap(),
+                    required_part(&deck.staged_package(true).unwrap(), None, name).unwrap(),
                     bytes.as_slice()
                 );
             }
@@ -33658,7 +33951,7 @@ mod write_tests {
         ] {
             let mut package = original.staged_package(true).unwrap();
             let source =
-                String::from_utf8(required_part(&package, &part).unwrap().to_vec()).unwrap();
+                String::from_utf8(required_part(&package, None, &part).unwrap().to_vec()).unwrap();
             let changed = if opaque == "attribute" {
                 source.replacen(
                     "<p:bgRef ",
@@ -33725,7 +34018,8 @@ mod write_tests {
         let before = destination.to_bytes().unwrap();
         for part in selected {
             let mut package = source.staged_package(true).unwrap();
-            let xml = String::from_utf8(required_part(&package, &part).unwrap().to_vec()).unwrap();
+            let xml =
+                String::from_utf8(required_part(&package, None, &part).unwrap().to_vec()).unwrap();
             let close = xml.rfind("</").unwrap();
             let mut changed = xml.clone();
             changed.insert_str(close, &format!("<x:retained xmlns:x=\"urn:opaque\" xmlns:z=\"{}\" z:embed=\"missing\" keep=\"&#65;\"/>", rpptx_oxml::namespace::R_NS));
@@ -33777,6 +34071,7 @@ mod write_tests {
             assert_eq!(
                 required_part(
                     &deck.package,
+                    None,
                     &OpcPackage::resolve_rel_target(part, &relationship.target)
                 )
                 .unwrap(),
@@ -33791,8 +34086,8 @@ mod write_tests {
             assert!(!deck.has_explicit_background_at(owner).unwrap());
         }
         assert_eq!(
-            required_part(&deck.staged_package(true).unwrap(), &master_part).unwrap(),
-            required_part(&original, &master_part).unwrap()
+            required_part(&deck.staged_package(true).unwrap(), None, &master_part).unwrap(),
+            required_part(&original, None, &master_part).unwrap()
         );
         let before = deck.to_bytes().unwrap();
         assert!(
@@ -34226,7 +34521,7 @@ mod write_tests {
         for present in [true, false] {
             let mut deck = Presentation::new().unwrap();
             let part = deck.theme_part_for_edit(0).unwrap();
-            let original = required_part(&deck.package, &part).unwrap();
+            let original = required_part(&deck.package, None, &part).unwrap();
             let owner = theme_source_owner(original, &["theme"]).unwrap().unwrap();
             let mut reader = NsReader::from_reader(&original[owner.start..]);
             let mut buffer = Vec::new();
@@ -34243,7 +34538,7 @@ mod write_tests {
             let before = deck.staged_package(true).unwrap();
             let name = "A \"quoted\" & <name>";
             deck.set_theme_name(0, name).unwrap();
-            let current = required_part(&deck.package, &part).unwrap();
+            let current = required_part(&deck.package, None, &part).unwrap();
             let expected = if present {
                 String::from_utf8(source.clone())
                     .unwrap()
@@ -34676,7 +34971,7 @@ mod write_tests {
             let owner_part = deck.owner_part_name(owner).unwrap().to_owned();
             let source_package = deck.staged_package(true).unwrap();
             let owner_xml = String::from_utf8(
-                required_part(&source_package, &owner_part)
+                required_part(&source_package, None, &owner_part)
                     .unwrap()
                     .to_vec(),
             )
@@ -35951,7 +36246,7 @@ mod write_tests {
         let master_part =
             render_related_part(&package, &layout_part, rel_types::SLIDE_MASTER).unwrap();
         let mut master =
-            CT_SlideMaster::from_xml(required_part(&package, &master_part).unwrap()).unwrap();
+            CT_SlideMaster::from_xml(required_part(&package, None, &master_part).unwrap()).unwrap();
         let mut transform = CT_Transform2D::default();
         transform.offset = Some(CT_Point2D {
             x: Emu(914400),
@@ -36867,7 +37162,7 @@ mod write_tests {
         let master_part =
             render_related_part(&package, &layout_part, rel_types::SLIDE_MASTER).unwrap();
         let mut master =
-            CT_SlideMaster::from_xml(required_part(&package, &master_part).unwrap()).unwrap();
+            CT_SlideMaster::from_xml(required_part(&package, None, &master_part).unwrap()).unwrap();
         let mut transform = CT_Transform2D::default();
         transform.offset = Some(CT_Point2D {
             x: Emu(914400),
@@ -36982,7 +37277,7 @@ mod write_tests {
                 let mut package = deck.staged_package(false).unwrap();
                 let part = deck.slides[0].part_name.clone();
                 let mut slide =
-                    CT_Slide::from_xml(required_part(&package, &part).unwrap()).unwrap();
+                    CT_Slide::from_xml(required_part(&package, None, &part).unwrap()).unwrap();
                 let ShapeTreeChild::Shape(shape) =
                     &mut slide.common_slide_data.shape_tree.children[0]
                 else {
@@ -37066,7 +37361,7 @@ mod write_tests {
             .unwrap();
         let mut package = deck.staged_package(false).unwrap();
         let part = deck.slides[0].part_name.clone();
-        let mut slide = CT_Slide::from_xml(required_part(&package, &part).unwrap()).unwrap();
+        let mut slide = CT_Slide::from_xml(required_part(&package, None, &part).unwrap()).unwrap();
         let fonts = r#"<a:latin typeface="Old" pitchFamily="34" charset="0" x:keep="latin"/><a:ea typeface="Old" pitchFamily="35" charset="1" x:keep="ea"/><a:cs typeface="Old" pitchFamily="36" charset="2" x:keep="cs"/>"#;
         let xml = format!(
             r#"<p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:x="urn:font-owner"><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr>{fonts}</a:defRPr></a:pPr><a:r><a:rPr>{fonts}</a:rPr><a:t>direct</a:t></a:r><a:fld id="{{00000000-0000-0000-0000-000000000001}}" type="slidenum"><a:rPr>{fonts}</a:rPr><a:t>field</a:t></a:fld><a:endParaRPr>{fonts}</a:endParaRPr></a:p></p:txBody>"#
@@ -37086,7 +37381,7 @@ mod write_tests {
         let saved = deck.to_bytes().unwrap();
         let reopened = Presentation::from_bytes(&saved).unwrap();
         let after = reopened.staged_package(false).unwrap();
-        let xml = std::str::from_utf8(required_part(&after, &part).unwrap()).unwrap();
+        let xml = std::str::from_utf8(required_part(&after, None, &part).unwrap()).unwrap();
         for (slot, pitch, charset) in [("latin", 34, 0), ("ea", 35, 1), ("cs", 36, 2)] {
             assert_eq!(xml.matches(&format!("typeface=\"Carlito\" pitchFamily=\"{pitch}\" charset=\"{charset}\" x:keep=\"{slot}\"")).count(),4,"{xml}");
         }
@@ -37130,20 +37425,23 @@ mod write_tests {
             let member = ShapeTreeChild::GraphicFrame(Box::new(frame));
             let output = match kind {
                 content_types::SLIDE_LAYOUT => {
-                    let mut v = CT_SlideLayout::from_xml(required_part(&package, &source).unwrap())
-                        .unwrap();
+                    let mut v =
+                        CT_SlideLayout::from_xml(required_part(&package, None, &source).unwrap())
+                            .unwrap();
                     v.common_slide_data.shape_tree.children.push(member);
                     v.to_xml().unwrap()
                 }
                 content_types::SLIDE_MASTER => {
-                    let mut v = CT_SlideMaster::from_xml(required_part(&package, &source).unwrap())
-                        .unwrap();
+                    let mut v =
+                        CT_SlideMaster::from_xml(required_part(&package, None, &source).unwrap())
+                            .unwrap();
                     v.common_slide_data.shape_tree.children.push(member);
                     v.to_xml().unwrap()
                 }
                 _ => {
-                    let mut v = CT_NotesMaster::from_xml(required_part(&package, &source).unwrap())
-                        .unwrap();
+                    let mut v =
+                        CT_NotesMaster::from_xml(required_part(&package, None, &source).unwrap())
+                            .unwrap();
                     v.common_slide_data.shape_tree.children.push(member);
                     v.to_xml().unwrap()
                 }
@@ -37211,7 +37509,8 @@ mod write_tests {
                 r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:p="{P_NS}" xmlns:a="{A_NS}"><mc:Choice Requires="p"><p:sp><p:nvSpPr><p:cNvPr id="200" name="Opaque owner"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr><a:normAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r><a:t>Opaque text</a:t></a:r></a:p></p:txBody></p:sp></mc:Choice></mc:AlternateContent>"#
             );
             let original =
-                String::from_utf8(required_part(&package, &source).unwrap().to_vec()).unwrap();
+                String::from_utf8(required_part(&package, None, &source).unwrap().to_vec())
+                    .unwrap();
             assert!(original.contains("</p:spTree>"));
             let output = original
                 .replace("</p:spTree>", &format!("{raw}</p:spTree>"))
@@ -37302,7 +37601,7 @@ mod write_tests {
         let master_part =
             render_related_part(&package, &layout_part, rel_types::SLIDE_MASTER).unwrap();
         let mut master =
-            CT_SlideMaster::from_xml(required_part(&package, &master_part).unwrap()).unwrap();
+            CT_SlideMaster::from_xml(required_part(&package, None, &master_part).unwrap()).unwrap();
         let mut transform = CT_Transform2D::default();
         transform.offset = Some(CT_Point2D {
             x: Emu(914400),
@@ -37463,7 +37762,8 @@ mod write_tests {
         let package = deck.staged_package(false).unwrap();
         let slide_part = deck.slides[0].part_name.clone();
         let original =
-            String::from_utf8(required_part(&package, &slide_part).unwrap().to_vec()).unwrap();
+            String::from_utf8(required_part(&package, None, &slide_part).unwrap().to_vec())
+                .unwrap();
         let edited = original
             .replacen(
                 &format!(r#"<p:cNvPr id="{second}""#),
@@ -37929,7 +38229,7 @@ mod write_tests {
     fn issue431_fit_report_resolves_notes_placeholders_by_type_and_reports_reasons() {
         let edited = |deck: &Presentation, part: &str, edit: &dyn Fn(&str) -> String| {
             let mut package = deck.staged_package(false).unwrap();
-            let xml = std::str::from_utf8(required_part(&package, part).unwrap()).unwrap();
+            let xml = std::str::from_utf8(required_part(&package, None, part).unwrap()).unwrap();
             let changed = edit(xml);
             assert_ne!(changed, xml);
             package.set_part(part, changed.into_bytes());
@@ -37992,8 +38292,8 @@ mod write_tests {
         let before_package = OpcPackage::from_reader(Cursor::new(before.clone())).unwrap();
         let after_package = OpcPackage::from_reader(Cursor::new(after)).unwrap();
         assert_eq!(
-            required_part(&before_package, &notes_part).unwrap(),
-            required_part(&after_package, &notes_part).unwrap()
+            required_part(&before_package, None, &notes_part).unwrap(),
+            required_part(&after_package, None, &notes_part).unwrap()
         );
         assert!(
             refreshed
