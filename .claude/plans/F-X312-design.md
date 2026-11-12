@@ -282,15 +282,15 @@ Declared deltas to recorded F-X311 evidence, each a rerun the implementer record
 
 ## Implementation checklist
 
-- [ ] Recheck that the claim Base is at or after 49753f76 and the pins above still hold
-- [ ] Predecessor RED: the three Native test commands on a predecessor export, and the Python test on the predecessor wheel, with the A3 literal captured and the wheel hash recorded
-- [ ] Add `escape_relationship_value` and use it for the four attributes in `Relationships::to_xml`, `crates/oxml-opc/src/relationship.rs`
-- [ ] Add the two `oxml-opc` tests, the `rdocx` test, the `rpptx` test and the Python test, all samples as ASCII escapes
-- [ ] GREEN on the fixed source and a fresh fixed wheel, then mutants W1 to W6, each in its own export and target
-- [ ] Rerun the existing controls and the A13 diagnostics, record exits, counts and digests from the runs themselves
-- [ ] HLD 04, HLD 10 and the HLD 14 F-X312 sentence
-- [ ] Record the release-family obligation of Approach, Semver and release family in the progress file for `/release-notes` and `/release`
-- [ ] Labelled behaviour commit `F-X312, preserve tab, line feed and carriage return in relationship targets`, one commit, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Recheck that the claim Base is at or after 49753f76 and the pins above still hold
+- [x] Predecessor RED: the three Native test commands on a predecessor export, and the Python test on the predecessor wheel, with the A3 literal captured and the wheel hash recorded
+- [x] Add `escape_relationship_value` and use it for the four attributes in `Relationships::to_xml`, `crates/oxml-opc/src/relationship.rs`
+- [x] Add the two `oxml-opc` tests, the `rdocx` test, the `rpptx` test and the Python test, all samples as ASCII escapes
+- [x] GREEN on the fixed source and a fresh fixed wheel, then mutants W1 to W6, each in its own export and target
+- [x] Rerun the existing controls and the A13 diagnostics, record exits, counts and digests from the runs themselves
+- [x] HLD 04, HLD 10 and the HLD 14 F-X312 sentence
+- [x] Record the release-family obligation of Approach, Semver and release family in the progress file for `/release-notes` and `/release`
+- [x] Labelled behaviour commit `F-X312, preserve tab, line feed and carriage return in relationship targets`, one commit, with `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 

@@ -574,11 +574,23 @@ impl Relationships {
 
         for rel in &self.items {
             let mut elem = BytesStart::new("Relationship");
-            elem.push_attribute(("Id", rel.id.as_str()));
-            elem.push_attribute(("Type", rel.rel_type.as_str()));
-            elem.push_attribute(("Target", rel.target.as_str()));
+            elem.push_attribute((
+                b"Id".as_slice(),
+                escape_relationship_value(&rel.id).as_bytes(),
+            ));
+            elem.push_attribute((
+                b"Type".as_slice(),
+                escape_relationship_value(&rel.rel_type).as_bytes(),
+            ));
+            elem.push_attribute((
+                b"Target".as_slice(),
+                escape_relationship_value(&rel.target).as_bytes(),
+            ));
             if let Some(ref mode) = rel.target_mode {
-                elem.push_attribute(("TargetMode", mode.as_str()));
+                elem.push_attribute((
+                    b"TargetMode".as_slice(),
+                    escape_relationship_value(mode).as_bytes(),
+                ));
             }
             writer.write_event(Event::Empty(elem))?;
         }
@@ -1090,6 +1102,16 @@ fn apply_relationship_edits(
         result.splice(range, bytes);
     }
     Ok(result)
+}
+
+/// Escapes one relationship attribute value. Tab, line feed and carriage
+/// return become character references, because attribute value
+/// normalization on read turns each literal one into a space.
+fn escape_relationship_value(value: &str) -> String {
+    quick_xml::escape::escape(value)
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
 }
 
 fn parse_relationship(element: &BytesStart<'_>, decoder: Decoder) -> Result<Relationship> {
@@ -1622,6 +1644,140 @@ mod tests {
                 .unwrap()
                 .contains("word/changed.xml")
         );
+    }
+
+    // Each value holding a tab, line feed or carriage return pairs with the
+    // form the writer must produce. Written as ASCII escapes.
+    const FX312_WHITESPACE: [(&str, &str); 6] = [
+        ("https://example.com/a\tb", "https://example.com/a&#9;b"),
+        ("https://example.com/a\nb", "https://example.com/a&#10;b"),
+        ("https://example.com/a\rb", "https://example.com/a&#13;b"),
+        (
+            "https://example.com/a\r\nb",
+            "https://example.com/a&#13;&#10;b",
+        ),
+        (
+            "https://example.com/a\t\tb",
+            "https://example.com/a&#9;&#9;b",
+        ),
+        (
+            "\thttps://example.com/ab\t",
+            "&#9;https://example.com/ab&#9;",
+        ),
+    ];
+
+    #[test]
+    fn whitespace_relationship_values_round_trip_as_character_references() {
+        let mut wrong = Vec::new();
+        let mut relationships = Relationships::new();
+        for (value, _) in FX312_WHITESPACE {
+            relationships.add_external(rel_types::HYPERLINK, value);
+        }
+        relationships.add("urn:a\tb", "word/opaque.xml");
+        let xml = String::from_utf8(relationships.to_xml().unwrap()).unwrap();
+        let written = FX312_WHITESPACE
+            .iter()
+            .map(|(_, written)| format!("Target=\"{written}\""))
+            .chain(["Type=\"urn:a&#9;b\"".to_owned()]);
+        for attribute in written {
+            if !xml.contains(&attribute) {
+                wrong.push(format!("A1 written form missing: {attribute}"));
+            }
+        }
+        let reread = Relationships::from_xml(xml.as_bytes()).unwrap().items;
+        if reread.len() != relationships.items.len() {
+            wrong.push(format!(
+                "A1 reread {} items, expected {}",
+                reread.len(),
+                relationships.items.len()
+            ));
+        }
+        for (read, item) in reread.iter().zip(&relationships.items) {
+            if read != item {
+                wrong.push(format!("A1 reread {item:?} as {read:?}"));
+            }
+        }
+
+        // An opened part spelled with references keeps its bytes until an edit
+        // regenerates it, and the regenerated part keeps the exact values.
+        let source = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="urn:link" Target="https://example.com/a&#x9;b" TargetMode="External"/><Relationship Id="rId2" Type="urn:link" Target="https://example.com/c&#10;d" TargetMode="External"/></Relationships>"#;
+        let targets = |items: &[Relationship]| {
+            items
+                .iter()
+                .map(|item| item.target.clone())
+                .collect::<Vec<_>>()
+        };
+        let mut opened = Relationships::from_xml(source).unwrap();
+        assert_eq!(
+            targets(&opened.items),
+            ["https://example.com/a\tb", "https://example.com/c\nd"]
+        );
+        if opened.to_xml().unwrap() != source {
+            wrong.push("A2 unchanged part does not keep its source bytes".to_owned());
+        }
+        opened.add_external(rel_types::HYPERLINK, "https://example.com/ok");
+        let edited = String::from_utf8(opened.to_xml().unwrap()).unwrap();
+        let reread = targets(&Relationships::from_xml(edited.as_bytes()).unwrap().items);
+        if reread != targets(&opened.items) {
+            wrong.push(format!("A2 regenerated part reread {reread:?}"));
+        }
+        for attribute in [
+            "Target=\"https://example.com/a&#9;b\"",
+            "Target=\"https://example.com/c&#10;d\"",
+        ] {
+            if !edited.contains(attribute) {
+                wrong.push(format!("A2 regenerated part lacks {attribute}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn relationship_value_escaping_and_reader_normalization_are_otherwise_unchanged() {
+        let mut wrong = Vec::new();
+        let mut relationships = Relationships::new();
+        relationships.add_external(rel_types::HYPERLINK, "https://example.com/a b?x=1&y=<2>\"'");
+        relationships.add(rel_types::STYLES, "styles.xml");
+        let xml = String::from_utf8(relationships.to_xml().unwrap()).unwrap();
+        println!("FX312 A3 to_xml {}", xml.escape_debug());
+        // Captured from the predecessor writer.
+        let pinned = concat!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n",
+            "  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"https://example.com/a b?x=1&amp;y=&lt;2&gt;&quot;&apos;\" TargetMode=\"External\"/>\n",
+            "  <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>\n",
+            "</Relationships>",
+        );
+        if xml != pinned {
+            wrong.push(format!("A3 bytes {xml:?}"));
+        }
+
+        // A literal tab, line feed or carriage return reads as one space, and a
+        // character reference reads as its character.
+        for (target, expected) in [
+            ("https://example.com/a\tb", "https://example.com/a b"),
+            ("https://example.com/a\nb", "https://example.com/a b"),
+            ("https://example.com/a\rb", "https://example.com/a b"),
+            ("https://example.com/a\r\nb", "https://example.com/a b"),
+            ("https://example.com/a&#9;b", "https://example.com/a\tb"),
+            ("https://example.com/a&#x9;b", "https://example.com/a\tb"),
+            (
+                "https://example.com/a&#13;&#10;b",
+                "https://example.com/a\r\nb",
+            ),
+        ] {
+            let part = format!(
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"urn:link\" Target=\"{target}\" TargetMode=\"External\"/></Relationships>"
+            );
+            let read = Relationships::from_xml(part.as_bytes()).unwrap().items[0]
+                .target
+                .clone();
+            if read != expected {
+                wrong.push(format!("A3 read {target:?} as {read:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     #[test]

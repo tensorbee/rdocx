@@ -1825,6 +1825,10 @@ already refuse such a URL inside their checked edit, related-story links when
 their story relationship is staged, and `Document.add_hyperlink_to_story` and
 `Document.set_hyperlink_url` in their staged package check, each before
 publication with `PackageError` naming the relationship part, line and column.
+An external `url` holding a tab, line feed or carriage return is legal and is
+stored and reread exactly on every route, body, table cell, related story,
+`Document.add_hyperlink_to_story` and `Document.set_hyperlink_url`, through the
+shared relationship writer HLD 04 describes.
 `Document::set_hyperlink_url` and `remove_hyperlink` edit the link at one
 position of a story's `story_links` list in any story, through the relationship
 set of that story's part. A relationship that only this link references is

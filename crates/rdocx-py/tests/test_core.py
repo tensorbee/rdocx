@@ -15027,6 +15027,205 @@ def test_body_external_hyperlink_url_refuses_non_xml_characters(leg, tmp_path):
         assert document.to_bytes() == before
 
 
+# Each external URL holding a tab, line feed or carriage return pairs with the
+# Target form the relationship writer produces. Written as ASCII escapes.
+_FX312_WHITESPACE_URLS = (
+    ("https://example.com/a\tb", "https://example.com/a&#9;b"),
+    ("https://example.com/a\nb", "https://example.com/a&#10;b"),
+    ("https://example.com/a\rb", "https://example.com/a&#13;b"),
+    ("https://example.com/a\r\nb", "https://example.com/a&#13;&#10;b"),
+    ("https://example.com/a\t\tb", "https://example.com/a&#9;&#9;b"),
+    ("\thttps://example.com/ab\t", "&#9;https://example.com/ab&#9;"),
+)
+_FX312_OK = "https://example.com/ok"
+_FX312_SEED = "https://example.com/seed"
+
+
+def _fx312_urls(document):
+    return [link.url for link in document.hyperlinks]
+
+
+def _fx312_reread_urls(document):
+    import rdocx
+
+    return _fx312_urls(rdocx.Document.from_bytes(document.to_bytes()))
+
+
+def _fx312_route_paragraph(owner):
+    import rdocx
+
+    if owner not in ("footer", "endnote"):
+        document, paragraph, _part = _fx311_route_paragraph(owner)
+        return document, paragraph
+    document = rdocx.Document()
+    document.add_paragraph("held body")
+    if owner == "footer":
+        return document, document.section(0).footer.add_paragraph("held footer")
+    note = document.add_endnote(document.paragraphs[0].runs[0], "held note")
+    return document, note.paragraphs[0]
+
+
+def _fx312_story(kind):
+    import rdocx
+
+    if kind not in ("footer", "footnote", "endnote"):
+        return _fx311_story(kind)
+    document = rdocx.Document()
+    document.add_paragraph("held body")
+    if kind == "footer":
+        document.set_footer("held footer")
+    elif kind == "footnote":
+        document.add_footnote(document.paragraphs[0].runs[0], "held note")
+    else:
+        document.add_endnote(document.paragraphs[0].runs[0], "held note")
+    return document, next(story for story in document.stories if story.kind == kind)
+
+
+def _fx312_linked(kind):
+    """A document, one of its links and that link's index in hyperlinks."""
+    import rdocx
+
+    if kind == "cell":
+        document = rdocx.Document()
+        document.add_table(1, 1)
+        document.tables[0].rows[0].cells[0].paragraphs[0].add_hyperlink("link", "https://example.com/old")
+        return document, document.hyperlinks[0], 0
+    if kind == "shared":
+        # Two links share this relationship, so the edit adds a new one.
+        document = rdocx.Document.from_bytes(_linked_report_docx())
+        return document, document.hyperlinks[0], 0
+    document, link = _fx311_linked(kind)
+    kinds = [other.story.kind for other in document.hyperlinks]
+    return document, link, kinds.index(link.story.kind)
+
+
+def _fx312_opened(reference):
+    """A body link and a header link whose saved targets are spelled `reference`."""
+    document, _story = _fx311_story("header")
+    document.paragraphs[0].add_hyperlink("link", _FX312_SEED)
+    header = next(story for story in document.stories if story.kind == "header")
+    document.add_hyperlink_to_story(header, "link", _FX312_SEED)
+    parts = {}
+
+    def rewrite(name, data):
+        if name in ("word/_rels/document.xml.rels", "word/_rels/header1.xml.rels"):
+            assert _FX312_SEED.encode() in data, name
+            data = data.replace(_FX312_SEED.encode(), reference)
+            parts[name] = data
+        return data
+
+    opened = _rewrite_package(document, rewrite)
+    assert len(parts) == 2
+    return opened, parts
+
+
+@pytest.mark.parametrize("leg", ["ws_body", "ws_routes", "ws_story", "ws_set", "ws_opened", "ws_controls"])
+def test_external_hyperlink_url_whitespace_round_trips_on_every_route(leg):
+    import rdocx
+
+    if leg == "ws_body":
+        for placement in ("direct", "block_control"):
+            for url, written in _FX312_WHITESPACE_URLS:
+                document, paragraph = _fx310_body_paragraph(placement)
+                assert paragraph.add_hyperlink("link", url).text == "link"
+                assert document.hyperlinks[-1].url == url, (placement, url)
+                assert _fx312_reread_urls(document)[-1] == url, (placement, url)
+                rels = _package_part_bytes(document, "word/_rels/document.xml.rels")
+                assert f'Target="{written}"'.encode() in rels, (placement, url)
+    elif leg == "ws_routes":
+        for owner in ("cell", "related", "header", "footer", "footnote", "endnote", "comment"):
+            for url, _written in _FX312_WHITESPACE_URLS:
+                document, paragraph = _fx312_route_paragraph(owner)
+                expected = sorted(_fx312_urls(document) + [url], key=repr)
+                assert paragraph.add_hyperlink("link", url).text == "link", (owner, url)
+                assert sorted(_fx312_urls(document), key=repr) == expected, (owner, url)
+                assert sorted(_fx312_reread_urls(document), key=repr) == expected, (owner, url)
+    elif leg == "ws_story":
+        for kind in ("body", "header", "footer", "footnote", "endnote", "comment"):
+            for url, _written in _FX312_WHITESPACE_URLS:
+                document, story = _fx312_story(kind)
+                expected = sorted(_fx312_urls(document) + [url], key=repr)
+                document.add_hyperlink_to_story(story, "link", url)
+                assert sorted(_fx312_urls(document), key=repr) == expected, (kind, url)
+                assert sorted(_fx312_reread_urls(document), key=repr) == expected, (kind, url)
+    elif leg == "ws_set":
+        for kind in ("body", "header", "anchor", "cell", "comment", "shared"):
+            for url, _written in _FX312_WHITESPACE_URLS:
+                document, link, index = _fx312_linked(kind)
+                expected = _fx312_urls(document)
+                if kind == "shared":
+                    assert expected[0] == expected[1] == "https://example.com/shared"
+                expected[index] = url
+                document.set_hyperlink_url(link, url)
+                assert _fx312_urls(document) == expected, (kind, url)
+                assert _fx312_reread_urls(document) == expected, (kind, url)
+    elif leg == "ws_opened":
+        for reference, url in (
+            (b"https://example.com/a&#9;b", "https://example.com/a\tb"),
+            (b"https://example.com/a&#10;b", "https://example.com/a\nb"),
+            (b"https://example.com/a&#13;b", "https://example.com/a\rb"),
+            (b"https://example.com/a&#x9;b", "https://example.com/a\tb"),
+        ):
+            opened, parts = _fx312_opened(reference)
+            assert _fx312_urls(opened) == [url, url]
+            for name, data in parts.items():
+                assert _package_part_bytes(opened, name) == data, name
+            expected = sorted([url, url, _FX312_OK], key=repr)
+            body, _parts = _fx312_opened(reference)
+            body.paragraphs[0].add_hyperlink("more", _FX312_OK)
+            assert sorted(_fx312_urls(body), key=repr) == expected, ("body", reference)
+            assert sorted(_fx312_reread_urls(body), key=repr) == expected, ("body", reference)
+            header, _parts = _fx312_opened(reference)
+            story = next(story for story in header.stories if story.kind == "header")
+            header.add_hyperlink_to_story(story, "more", _FX312_OK)
+            assert sorted(_fx312_urls(header), key=repr) == expected, ("header", reference)
+            assert sorted(_fx312_reread_urls(header), key=repr) == expected, ("header", reference)
+            destination = rdocx.Document()
+            destination.add_paragraph("dest")
+            source, _parts = _fx312_opened(reference)
+            destination.insert_document(source, at=1)
+            assert _fx312_urls(destination) == [url], ("insert_document", reference)
+            assert _fx312_reread_urls(destination) == [url], ("insert_document", reference)
+    else:
+        # A literal tab in an opened target is a space, before and after an edit.
+        spaced = "https://example.com/a b"
+        literal, parts = _fx312_opened(b"https://example.com/a\tb")
+        assert _fx312_urls(literal) == [spaced, spaced]
+        literal.paragraphs[0].add_hyperlink("more", _FX312_OK)
+        assert sorted(_fx312_urls(literal)) == sorted([spaced, spaced, _FX312_OK])
+        assert sorted(_fx312_reread_urls(literal)) == sorted([spaced, spaced, _FX312_OK])
+        # HTML drops a whitespace href with one diagnostic and trims an edge tab.
+        for html in (
+            '<p><a href="https://example.com/a&#9;b">x</a></p>',
+            '<p><a href="https://example.com/a\tb">x</a></p>',
+            '<p><a href="https://example.com/a&#10;b">x</a></p>',
+        ):
+            imported, diagnostics = rdocx.Document.from_html(html)
+            assert len(diagnostics) == 1, html
+            assert _fx312_urls(imported) == [], html
+        imported, diagnostics = rdocx.Document.from_html('<p><a href="\thttps://example.com/ab\t">x</a></p>')
+        assert len(diagnostics) == 0
+        assert _fx312_urls(imported) == _fx312_reread_urls(imported) == ["https://example.com/ab"]
+        document = rdocx.Document()
+        document.add_paragraph("held body")
+        diagnostics = document.insert_html(
+            '<p><a href="https://example.com/a&#9;b">x</a></p>', after=document.paragraphs[0]
+        )
+        assert len(diagnostics) == 1
+        assert _fx312_urls(document) == []
+        # Markdown percent-encodes the destination.
+        for markdown in ("[x](https://example.com/a&#9;b)", "[x](<https://example.com/a\tb>)"):
+            imported, diagnostics = rdocx.Document.from_markdown(markdown)
+            assert _fx312_urls(imported) == _fx312_reread_urls(imported) == ["https://example.com/a%09b"]
+        # A space stays a literal space in the saved Target.
+        document, paragraph = _fx310_body_paragraph("direct")
+        paragraph.add_hyperlink("link", spaced)
+        rels = _package_part_bytes(document, "word/_rels/document.xml.rels")
+        assert b'Target="https://example.com/a b"' in rels
+        assert b"&#32;" not in rels
+        assert _fx312_urls(document) == _fx312_reread_urls(document) == [spaced]
+
+
 def _fx268_body_work():
     from rdocx import _rdocx
 

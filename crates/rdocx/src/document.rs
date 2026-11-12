@@ -86990,6 +86990,234 @@ mod tests {
         assert_eq!(fx311_package_bytes(&exhausted), before);
     }
 
+    // Each URL holding a tab, line feed or carriage return pairs with the
+    // Target form the relationship writer produces. Written as ASCII escapes.
+    const FX312_WHITESPACE: [(&str, &str); 6] = [
+        ("https://example.com/a\tb", "https://example.com/a&#9;b"),
+        ("https://example.com/a\nb", "https://example.com/a&#10;b"),
+        ("https://example.com/a\rb", "https://example.com/a&#13;b"),
+        (
+            "https://example.com/a\r\nb",
+            "https://example.com/a&#13;&#10;b",
+        ),
+        (
+            "https://example.com/a\t\tb",
+            "https://example.com/a&#9;&#9;b",
+        ),
+        (
+            "\thttps://example.com/ab\t",
+            "&#9;https://example.com/ab&#9;",
+        ),
+    ];
+
+    // A story id is refreshed after every edit, because an edit revises it.
+    fn fx312_story(document: &Document, kind: StoryKind) -> StoryId {
+        document
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| story.kind() == kind)
+            .unwrap()
+    }
+
+    fn fx312_story_urls(document: &Document, kind: StoryKind) -> Vec<Option<String>> {
+        document
+            .story_links(&fx312_story(document, kind))
+            .unwrap()
+            .into_iter()
+            .map(|(_, link)| link.url)
+            .collect()
+    }
+
+    fn fx312_reopen(document: &mut Document) -> Document {
+        Document::from_bytes(&document.to_bytes().unwrap()).unwrap()
+    }
+
+    fn fx312_expect<T: PartialEq + fmt::Debug>(
+        wrong: &mut Vec<String>,
+        leg: &str,
+        actual: T,
+        expected: T,
+    ) {
+        if actual != expected {
+            wrong.push(format!("{leg}: {actual:?}, expected {expected:?}"));
+        }
+    }
+
+    #[test]
+    fn hyperlink_targets_keep_tab_line_feed_and_carriage_return_on_every_writer() {
+        let mut wrong = Vec::new();
+        let ok = "https://example.com/ok";
+        for (sample, written) in FX312_WHITESPACE {
+            let exact = Some(sample.to_owned());
+            let leg = |name: &str| format!("{name} {sample:?}");
+
+            // A4: the main-part writers, and a Flat OPC round trip.
+            let mut relationship = Document::new();
+            let id = relationship.add_hyperlink_relationship(sample);
+            let url = fx312_reopen(&mut relationship).hyperlink_url(&id);
+            fx312_expect(
+                &mut wrong,
+                &leg("add_hyperlink_relationship"),
+                url,
+                exact.clone(),
+            );
+            let mut checked = Document::new();
+            let checked_id = checked.try_add_hyperlink_relationship(sample).unwrap();
+            let url = fx312_reopen(&mut checked).hyperlink_url(&checked_id);
+            fx312_expect(
+                &mut wrong,
+                &leg("try_add_hyperlink_relationship"),
+                url,
+                exact.clone(),
+            );
+            let mut appended = Document::new();
+            appended.append_hyperlink("link", sample);
+            let mut checked_append = Document::new();
+            checked_append.try_append_hyperlink("link", sample).unwrap();
+            for (name, document) in [
+                ("append_hyperlink", &mut appended),
+                ("try_append_hyperlink", &mut checked_append),
+            ] {
+                let urls = fx312_reopen(document)
+                    .links()
+                    .into_iter()
+                    .map(|link| link.url)
+                    .collect::<Vec<_>>();
+                fx312_expect(&mut wrong, &leg(name), urls, vec![exact.clone()]);
+            }
+            let flat = relationship.to_flat_opc_bytes().unwrap();
+            let attribute = format!("Target=\"{written}\"");
+            let holds = flat
+                .windows(attribute.len())
+                .any(|window| window == attribute.as_bytes());
+            fx312_expect(&mut wrong, &leg("Flat OPC written form"), holds, true);
+            let url = Document::from_flat_opc_bytes(&flat)
+                .unwrap()
+                .hyperlink_url(&id);
+            fx312_expect(&mut wrong, &leg("Flat OPC reread"), url, exact.clone());
+
+            // A5: the story writers on a header, and set_hyperlink_url.
+            let mut stories = Document::new();
+            stories.set_header("held header");
+            let header = fx312_story(&stories, StoryKind::Header);
+            match stories.add_hyperlink_relationship_to_story(&header, sample) {
+                Ok(id) => {
+                    let header = fx312_story(&stories, StoryKind::Header);
+                    let live = stories.hyperlink_url_for_story(&header, &id).ok();
+                    fx312_expect(
+                        &mut wrong,
+                        &leg("story relationship live"),
+                        live,
+                        exact.clone(),
+                    );
+                    let reopened = fx312_reopen(&mut stories);
+                    let header = fx312_story(&reopened, StoryKind::Header);
+                    let reread = reopened.hyperlink_url_for_story(&header, &id).ok();
+                    fx312_expect(
+                        &mut wrong,
+                        &leg("story relationship reread"),
+                        reread,
+                        exact.clone(),
+                    );
+                }
+                Err(error) => wrong.push(format!("{}: {error:?}", leg("story relationship"))),
+            }
+            let mut story_link = Document::new();
+            story_link.set_header("held header");
+            let header = fx312_story(&story_link, StoryKind::Header);
+            story_link
+                .add_hyperlink_to_story(&header, "link", sample)
+                .unwrap();
+            let mut retargeted = Document::new();
+            retargeted.set_header("held header");
+            let header = fx312_story(&retargeted, StoryKind::Header);
+            retargeted
+                .add_hyperlink_to_story(&header, "link", "https://example.com/old")
+                .unwrap();
+            let header = fx312_story(&retargeted, StoryKind::Header);
+            retargeted.set_hyperlink_url(&header, 0, sample).unwrap();
+            let mut body = Document::new();
+            body.append_hyperlink("link", "https://example.com/old");
+            let story = fx312_story(&body, StoryKind::Body);
+            body.set_hyperlink_url(&story, 0, sample).unwrap();
+            for (name, document, kind) in [
+                ("add_hyperlink_to_story", &mut story_link, StoryKind::Header),
+                (
+                    "set_hyperlink_url header",
+                    &mut retargeted,
+                    StoryKind::Header,
+                ),
+                ("set_hyperlink_url body", &mut body, StoryKind::Body),
+            ] {
+                let live = fx312_story_urls(document, kind);
+                let live_leg = leg(&format!("{name} live"));
+                fx312_expect(&mut wrong, &live_leg, live, vec![exact.clone()]);
+                let reread = fx312_story_urls(&fx312_reopen(document), kind);
+                let reread_leg = leg(&format!("{name} reread"));
+                fx312_expect(&mut wrong, &reread_leg, reread, vec![exact.clone()]);
+            }
+        }
+
+        // A6: opened targets spelled with a reference survive a regenerating edit.
+        let seed = "https://example.com/seed";
+        let exact = Some("https://example.com/a\tb".to_owned());
+        let mut source = Document::new();
+        source.set_header("held header");
+        source.append_hyperlink("link", seed);
+        let header = fx312_story(&source, StoryKind::Header);
+        source
+            .add_hyperlink_to_story(&header, "link", seed)
+            .unwrap();
+        let mut package = OpcPackage::from_reader(Cursor::new(source.to_bytes().unwrap())).unwrap();
+        for part in ["/word/document.xml", "/word/header1.xml"] {
+            let relationships = package.get_or_create_part_rels(part);
+            let xml = String::from_utf8(relationships.to_xml().unwrap()).unwrap();
+            assert!(xml.contains(seed), "{part}: {xml}");
+            let xml = xml.replace(seed, "https://example.com/a&#9;b");
+            *relationships =
+                oxml_opc::relationship::Relationships::from_xml(xml.as_bytes()).unwrap();
+        }
+        let mut output = Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        let opened = output.into_inner();
+        let body_urls = |document: &Document| {
+            document
+                .links()
+                .into_iter()
+                .map(|link| link.url)
+                .collect::<Vec<_>>()
+        };
+        let reopened = Document::from_bytes(&opened).unwrap();
+        assert_eq!(body_urls(&reopened), vec![exact.clone()]);
+        assert_eq!(
+            fx312_story_urls(&reopened, StoryKind::Header),
+            vec![exact.clone()]
+        );
+        let mut body_edit = Document::from_bytes(&opened).unwrap();
+        body_edit.append_hyperlink("more", ok);
+        let reread = body_urls(&fx312_reopen(&mut body_edit));
+        fx312_expect(
+            &mut wrong,
+            "opened body target after a body append",
+            reread,
+            vec![exact.clone(), Some(ok.to_owned())],
+        );
+        let mut header_edit = Document::from_bytes(&opened).unwrap();
+        let header = fx312_story(&header_edit, StoryKind::Header);
+        header_edit
+            .add_hyperlink_to_story(&header, "more", ok)
+            .unwrap();
+        let reread = fx312_story_urls(&fx312_reopen(&mut header_edit), StoryKind::Header);
+        fx312_expect(
+            &mut wrong,
+            "opened header target after a header append",
+            reread,
+            vec![exact.clone(), Some(ok.to_owned())],
+        );
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
     #[test]
     fn paragraph_hard_break_and_table_cell_hyperlink_round_trip() {
         let mut doc = Document::new();

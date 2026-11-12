@@ -17991,6 +17991,61 @@ fn shape_click_hyperlinks_reuse_relationships_and_survive_reopen() {
     assert!(slide_hyperlink_targets(&presentation).is_empty());
 }
 
+fn fx312_slide_relationship_part(bytes: &[u8]) -> Vec<u8> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let mut entry = archive.by_name("ppt/slides/_rels/slide1.xml.rels").unwrap();
+    let mut data = Vec::new();
+    std::io::Read::read_to_end(&mut entry, &mut data).unwrap();
+    data
+}
+
+#[test]
+fn opened_whitespace_hyperlink_targets_survive_slide_relationship_regeneration() {
+    let exact = "https://example.com/a\tb";
+    let ok = "https://example.com/ok";
+    let mut presentation = two_run_text_box();
+    let id = first_slide_shape_id(&presentation, 0);
+    presentation
+        .set_shape_hyperlink(0, id, Some("https://example.com/seed"))
+        .unwrap();
+    let mut package = open_opc(&presentation.to_bytes().unwrap(), "F-X312 seed deck");
+    let relationships = package.get_or_create_part_rels("/ppt/slides/slide1.xml");
+    let source = String::from_utf8(relationships.to_xml().unwrap()).unwrap();
+    assert!(
+        source.contains("Target=\"https://example.com/seed\""),
+        "{source}"
+    );
+    let rewritten = source.replace("https://example.com/seed", "https://example.com/a&#9;b");
+    *relationships = oxml_opc::relationship::Relationships::from_xml(rewritten.as_bytes()).unwrap();
+    let mut output = Cursor::new(Vec::new());
+    package.write_to(&mut output).unwrap();
+    let deck = output.into_inner();
+    assert_eq!(fx312_slide_relationship_part(&deck), rewritten.as_bytes());
+
+    let reopened = Presentation::from_bytes(&deck).unwrap();
+    assert_eq!(
+        reopened.shape_hyperlink_address(0, id).unwrap(),
+        Some(exact)
+    );
+    assert_eq!(
+        fx312_slide_relationship_part(&reopened.to_bytes().unwrap()),
+        rewritten.as_bytes()
+    );
+
+    let mut edited = Presentation::from_bytes(&deck).unwrap();
+    edited.set_run_hyperlink(0, id, 0, 1, Some(ok)).unwrap();
+    let saved = Presentation::from_bytes(&edited.to_bytes().unwrap()).unwrap();
+    let targets = slide_hyperlink_targets(&saved)
+        .into_iter()
+        .map(|(_, target)| target)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        (saved.shape_hyperlink_address(0, id).unwrap(), targets),
+        (Some(exact), vec![exact.to_owned(), ok.to_owned()])
+    );
+    assert!(saved.validate().is_empty(), "{:?}", saved.validate());
+}
+
 #[test]
 fn modern_comment_shape_and_text_anchors_validate_and_round_trip() {
     use rpptx::{Comment, CommentAuthor};

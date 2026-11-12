@@ -605,7 +605,12 @@ relationship list. `to_xml` returns those bytes while the semantic list is
 unchanged and validates identifiers before either path. Adding, removing, or
 editing a relationship switches to schema-ordered serialization. This keeps a
 no-op package save byte-preserving without allowing stale relationship XML
-after a graph mutation.
+after a graph mutation. Schema-ordered serialization writes a tab, line feed or
+carriage return in any relationship attribute value as `&#9;`, `&#10;` or
+`&#13;`, because XML attribute value normalization on read turns a literal one
+into a space. Reading keeps that normalization, so a reference reads as its
+character and a literal one reads as a space. An external target holding them
+therefore round-trips exactly in OPC and Flat OPC packages.
 
 ## Relationship types
 
