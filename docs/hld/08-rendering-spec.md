@@ -1033,19 +1033,12 @@ lazy children, AAT/raw kern and variable domains retain the old request.
 Unrelated substitutions remain the backend's work. Both real shaping owners
 use the exact text they pushed. Unknown metadata adds no new error.
 
-An ordinary horizontal main-body paragraph can redistribute its line extent
-from the existing Word tuple to raw physical hhea ascent plus nonnegative gap,
-and positive descent, only when checked integer natural totals are exactly
-equal. Every line must contain visible text in one actual FontId and positive
-size across the entire paragraph. Script/position on runs or the resolved mark, mixed fonts or sizes,
-objects, fields, notes, links, annotations,
-anchors, frames, exact spacing, borders, content offset and active grids decline.
-The actual static non-CJK, non-typographic face must have supported complete
-head/hhea/OS2 metadata. All guards precede writes. Line height bits, line gap,
-items, glyphs and widths remain unchanged. The public Word metric method keeps
-its existing semantics. Actual body reflow repeats the same full proof.
+Ordinary body paragraphs keep the existing Word tuple split of ascent and
+descent in initial layout and reflow. A raw physical hhea redistribution with an
+equal integer natural total is not applied. The Word 16 Calibri 48 pt first
+baseline lies 0.10 pt from that split and 0.79 pt from the hhea split.
 
-A narrower singleton script domain requires the whole main input to contain one
+The singleton script domain requires the whole main input to contain one
 real direct no-pPr paragraph, one ordinary run and one ASCII-letter/space Text,
 with no other body, raw, control, revision, related-story, note, drawing, grid or
 background source. Geometry-only horizontal final sections and finite resolved

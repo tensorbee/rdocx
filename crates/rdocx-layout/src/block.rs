@@ -215,8 +215,6 @@ impl WordAnnotationRecipe {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WordParagraphPaint {
     pub rich_layout: bool,
-    /// Source-qualified ordinary body metric context, rechecked against actual reflow lines.
-    pub allow_equal_total_body_distribution: bool,
     pub input_annotations: Vec<WordInputAnnotation>,
     pub line_annotations: Vec<WordLineAnnotation>,
     pub field_occurrences: Vec<(usize, WordFieldOccurrence)>,

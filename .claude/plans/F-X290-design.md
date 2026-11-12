@@ -687,7 +687,7 @@ This is a `sprint-final-acceptance` source checkpoint. The plan remains approved
 ### Local implementation and evidence
 
 - [x] Implement the adopted P1-P7 finite pair-permission surfaces, complete conservative physical request gate and existing producer/transfer callers.
-- [x] Implement the adopted private equal-total body distribution, preserving actual integer total proof, floating height bits, retained keys and structural reflow.
+- [x] Implement the adopted private equal-total body distribution, preserving actual integer total proof, floating height bits, retained keys and structural reflow. Withdrawn under Q-S961-INT-31 by the claude remediation integrated on 2026-11-12, see Body baseline rule withdrawal.
 - [x] Implement the adopted singleton source/physical-owner bridge, checked halfpoint recipe and actual nominal-mark measurement authority with old/default fallbacks.
 - [x] Update exactly HLD03, HLD04, HLD08, HLD10 and HLD12 before scoped verification.
 - [x] Retain the successful existing-API predecessor build and four genuine semantic REDs, all earlier failed attempts, actual applicable 25 unique local PASS cases and final source guards.

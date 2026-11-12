@@ -3406,7 +3406,6 @@ struct ParagraphCacheKey {
     /// line advance, so a cache keyed without this would serve one section's
     /// blocks to the other.
     doc_grid: Option<CT_DocGrid>,
-    allow_body_distribution: bool,
     allow_singleton_script: bool,
 }
 
@@ -4835,10 +4834,6 @@ impl Engine {
                             sources.id(&WordStory::Document, &path)
                         }
                     });
-                    let allow_body_distribution = sect_pr_for_layout
-                        .text_direction
-                        .as_deref()
-                        .is_none_or(|direction| direction == "lrTb");
                     let allow_singleton_script = singleton_script_body_paragraph(input)
                         .is_some_and(|owner| std::ptr::eq(owner, para));
                     let mut block = self.layout_body_paragraph(
@@ -4851,7 +4846,6 @@ impl Engine {
                         &mut diagnostics,
                         source,
                         sect_pr_for_layout.doc_grid.as_deref(),
-                        allow_body_distribution,
                         allow_singleton_script,
                     )?;
 
@@ -6462,7 +6456,6 @@ impl Engine {
         diagnostics: &mut Vec<Diagnostic>,
         source_node: Option<SourceNodeId>,
         doc_grid: Option<&CT_DocGrid>,
-        allow_body_distribution: bool,
         allow_singleton_script: bool,
     ) -> Result<SharedLayoutBlock> {
         let excluded_owner = source_node
@@ -6496,7 +6489,6 @@ impl Engine {
                 Some(&mut reflow_direction),
                 doc_grid,
                 false,
-                allow_body_distribution,
                 allow_singleton_script,
             )?;
             return Ok(SharedLayoutBlock::Owned {
@@ -6527,7 +6519,6 @@ impl Engine {
                     && entry.key.revision_view == input.revision_view
                     && entry.key.revision_style == input.revision_style
                     && entry.key.doc_grid.as_ref() == doc_grid
-                    && entry.key.allow_body_distribution == allow_body_distribution
                     && entry.key.allow_singleton_script == allow_singleton_script
             })
         {
@@ -6569,7 +6560,6 @@ impl Engine {
             Some(&mut reflow_direction),
             doc_grid,
             false,
-            allow_body_distribution,
             allow_singleton_script,
         );
         let font_trace = self.font_manager.finish_paragraph_font_events();
@@ -6595,7 +6585,6 @@ impl Engine {
                     revision_view: input.revision_view,
                     revision_style: input.revision_style,
                     doc_grid: doc_grid.cloned(),
-                    allow_body_distribution,
                     allow_singleton_script,
                 },
                 block: Arc::clone(&block),
@@ -11544,7 +11533,6 @@ pub(crate) fn layout_paragraph_with_grid(
         None,
         doc_grid,
         false,
-        false,
         allow_singleton_script,
     )
     .map(|(block, _)| block)
@@ -11577,7 +11565,6 @@ pub(crate) fn layout_paragraph_with_source(
         None,
         None,
         None,
-        false,
         false,
         false,
     )
@@ -11615,7 +11602,6 @@ pub(crate) fn layout_paragraph_with_source_and_direction(
         None,
         Some(&mut direction),
         doc_grid,
-        false,
         false,
         false,
     )?;
@@ -11657,7 +11643,6 @@ pub(crate) fn layout_paragraph_with_source_in_table(
         doc_grid,
         true,
         false,
-        false,
     )?;
     Ok((block, direction, paint))
 }
@@ -11680,7 +11665,6 @@ fn layout_paragraph_with_source_and_table(
     reflow_direction_out: Option<&mut TextDirection>,
     doc_grid: Option<&CT_DocGrid>,
     in_table_cell: bool,
-    allow_body_distribution: bool,
     allow_singleton_script: bool,
 ) -> Result<(ParagraphBlock, WordParagraphPaint)> {
     // Resolve paragraph properties
@@ -11716,17 +11700,6 @@ fn layout_paragraph_with_source_and_table(
         merge_direct_ppr(&mut effective_ppr, direct_ppr);
     }
 
-    let mut body_metric_source = allow_body_distribution
-        && effective_ppr.frame.is_none()
-        && effective_ppr
-            .text_direction
-            .as_deref()
-            .is_none_or(|value| value == "lrTb")
-        && effective_ppr.bidi != Some(true)
-        && !matches!(
-            convert::line_spacing(&effective_ppr),
-            oxml_layout::LineSpacing::Exact(_)
-        );
     let mut singleton_script_source =
         allow_singleton_script && singleton_script_ppr(&effective_ppr);
     let mut singleton_nominal_halfpoints = None;
@@ -12271,8 +12244,6 @@ fn layout_paragraph_with_source_and_table(
         if let Some(ref direct_rpr) = run.properties {
             effective_rpr.merge_from(direct_rpr);
         }
-        body_metric_source &=
-            effective_rpr.vert_align.is_none() && effective_rpr.position.is_none();
         if singleton_script_source {
             singleton_script_source = singleton_script_rpr(&effective_rpr, Some("superscript"))
                 && effective_rpr.sz.is_some_and(|size| size.0 > 0);
@@ -13170,7 +13141,6 @@ fn layout_paragraph_with_source_and_table(
     if let Some(paragraph_mark_rpr) = direct_ppr.and_then(|ppr| ppr.rpr.as_ref()) {
         equation_rpr.merge_from(paragraph_mark_rpr);
     }
-    body_metric_source &= equation_rpr.vert_align.is_none() && equation_rpr.position.is_none();
     singleton_script_source &= singleton_script_rpr(&equation_rpr, None)
         && equation_rpr
             .sz
@@ -13549,18 +13519,6 @@ fn layout_paragraph_with_source_and_table(
     )?;
     result.anchored = anchored;
     paint.anchors = anchors;
-    paint.allow_equal_total_body_distribution = body_metric_source
-        && grid_line_pitch_pt.is_none()
-        && result.borders.is_none()
-        && result.content_offset_top == 0.0
-        && result.anchored.is_empty()
-        && paint.anchors.is_empty()
-        && paint.field_occurrences.is_empty()
-        && paint.input_annotations.is_empty()
-        && paint.line_annotations.is_empty();
-    if paint.allow_equal_total_body_distribution {
-        convert::redistribute_body_lines(&mut result.lines, fm);
-    }
     // `inline_items` is finished with here and would otherwise be dropped, so
     // handing it to the reflow costs nothing but the memory it already holds.
     // `Engine::layout` frees it again unless the document wraps.
@@ -18107,7 +18065,6 @@ mod tests {
             revision_view: input.revision_view,
             revision_style: input.revision_style,
             doc_grid: section.doc_grid.as_deref().cloned(),
-            allow_body_distribution: true,
             allow_singleton_script: false,
         };
         let current_fingerprint = paragraph_fingerprint(current_owner);
@@ -18323,255 +18280,6 @@ mod tests {
         let mut fresh = Engine::new_deterministic().unwrap();
         fresh.set_word_open_type_pair_permission(Some(true));
         assert_layout_results_equal(&warm, &fresh.layout(&input).unwrap());
-    }
-
-    #[test]
-    fn issue290_body_distribution_preserves_pitch_bits_and_declines_whole_mixed_paragraph() {
-        fn text_base(item: &LineItem) -> &oxml_layout::TextSegment {
-            match item {
-                LineItem::Text(base) => base,
-                LineItem::MultilingualText(span) => span.base(),
-                _ => panic!("expected an actual text carrier"),
-            }
-        }
-        fn assert_same_item(actual: &LineItem, before: &LineItem) {
-            match (actual, before) {
-                (LineItem::Text(_), LineItem::Text(_)) => {}
-                (LineItem::MultilingualText(actual), LineItem::MultilingualText(before)) => {
-                    assert_eq!(actual.logical_index(), before.logical_index());
-                    assert_eq!(actual.language(), before.language());
-                    assert_eq!(actual.script(), before.script());
-                    assert_eq!(actual.direction(), before.direction());
-                    assert_eq!(actual.bidi_level(), before.bidi_level());
-                    assert_eq!(actual.x_advances(), before.x_advances());
-                    assert_eq!(actual.y_advances(), before.y_advances());
-                    assert_eq!(actual.x_offsets(), before.x_offsets());
-                    assert_eq!(actual.y_offsets(), before.y_offsets());
-                    assert_eq!(actual.clusters(), before.clusters());
-                    assert_eq!(actual.break_after(), before.break_after());
-                    assert_eq!(actual.uses_legacy_shaping(), before.uses_legacy_shaping());
-                    assert_eq!(actual.kerning_override(), before.kerning_override());
-                }
-                _ => panic!("metric redistribution changed the actual carrier kind"),
-            }
-            let (actual, before) = (text_base(actual), text_base(before));
-            assert_eq!(actual.text, before.text);
-            assert_eq!(actual.glyph_ids, before.glyph_ids);
-            assert_eq!(actual.advances, before.advances);
-            assert_eq!(actual.font_id, before.font_id);
-            assert_eq!(actual.font_size.to_bits(), before.font_size.to_bits());
-            assert_eq!(actual.direction, before.direction);
-            assert_eq!(actual.source, before.source);
-            assert_eq!(actual.width.to_bits(), before.width.to_bits());
-            assert_eq!(actual.ascent.to_bits(), before.ascent.to_bits());
-            assert_eq!(actual.descent.to_bits(), before.descent.to_bits());
-            assert_eq!(actual.line_gap.to_bits(), before.line_gap.to_bits());
-            assert_eq!(actual.color, before.color);
-            assert_eq!(actual.bold, before.bold);
-            assert_eq!(actual.italic, before.italic);
-            assert_eq!(actual.underline, before.underline);
-            assert_eq!(actual.strike, before.strike);
-            assert_eq!(actual.dstrike, before.dstrike);
-            assert_eq!(actual.highlight, before.highlight);
-            assert_eq!(
-                actual.baseline_offset.to_bits(),
-                before.baseline_offset.to_bits()
-            );
-            assert_eq!(actual.hyperlink_url, before.hyperlink_url);
-            assert_eq!(actual.field_kind, before.field_kind);
-            assert_eq!(actual.field_source, before.field_source);
-            assert_eq!(actual.note, before.note);
-            assert_eq!(actual.note_reference_source, before.note_reference_source);
-        }
-        let mut input =
-            make_input_with_text("Uniform ordinary lettering across more than one line of text");
-        let BodyContent::Paragraph(paragraph) =
-            std::sync::Arc::make_mut(&mut input.document.body.content[0])
-        else {
-            unreachable!()
-        };
-        paragraph.runs[0].properties = Some(CT_RPr {
-            font_ascii: Some("Carlito".into()),
-            font_hansi: Some("Carlito".into()),
-            sz: Some(rdocx_oxml::units::HalfPoint(22)),
-            ..Default::default()
-        });
-        let mut engine = Engine::new_deterministic().unwrap();
-        engine.layout(&input).unwrap();
-        let entry = engine.paragraph_cache.front().unwrap();
-        assert!(entry.paint.allow_equal_total_body_distribution);
-        // Retained unwrapped blocks may discard their reflow. Recreate the
-        // same actual independent paragraph through the old low-level route.
-        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
-            unreachable!()
-        };
-        let mut diagnostics = Vec::new();
-        let old = layout_paragraph(
-            paragraph,
-            468.0,
-            &input.styles,
-            &input,
-            &MediaRegistry::new(&input.images),
-            &mut engine.font_manager,
-            &mut NumberingState::new(),
-            &mut diagnostics,
-        )
-        .unwrap();
-        assert!(!old.lines.is_empty());
-        let mut changed = old.lines.clone();
-        assert!(convert::redistribute_body_lines(
-            &mut changed,
-            &engine.font_manager
-        ));
-        for (new, old) in changed.iter().zip(&old.lines) {
-            assert_eq!(new.height.to_bits(), old.height.to_bits());
-            assert_eq!(new.line_gap.to_bits(), old.line_gap.to_bits());
-            assert_eq!(new.items.len(), old.items.len());
-            for (new, old) in new.items.iter().zip(&old.items) {
-                assert_same_item(new, old);
-            }
-            assert_eq!(new.width.to_bits(), old.width.to_bits());
-            assert_eq!(new.indent_left, old.indent_left);
-            assert_eq!(new.available_width, old.available_width);
-            assert_ne!(new.ascent.to_bits(), old.ascent.to_bits());
-        }
-        // Actual constructors and the same real paragraph producer make a
-        // later-line size discriminator without mutating an opaque rich base.
-        let mut mixed_source = paragraph.as_ref().clone();
-        let mut line_break = CT_R::new("");
-        line_break.content = vec![RunContent::Break(rdocx_oxml::text::BreakType::Line)];
-        mixed_source.runs.push(line_break);
-        mixed_source.add_run("different actual size").properties = Some(CT_RPr {
-            font_ascii: Some("Carlito".into()),
-            font_hansi: Some("Carlito".into()),
-            sz: Some(rdocx_oxml::units::HalfPoint(24)),
-            ..Default::default()
-        });
-        let mut mixed = layout_paragraph(
-            &mixed_source,
-            468.0,
-            &input.styles,
-            &input,
-            &MediaRegistry::new(&input.images),
-            &mut engine.font_manager,
-            &mut NumberingState::new(),
-            &mut diagnostics,
-        )
-        .unwrap()
-        .lines;
-        assert!(mixed.len() > 1);
-        assert!(!mixed[0].items.is_empty());
-        assert!(
-            mixed[0]
-                .items
-                .iter()
-                .all(|item| text_base(item).font_size == 11.0)
-        );
-        assert!(
-            mixed
-                .iter()
-                .skip(1)
-                .flat_map(|line| &line.items)
-                .any(|item| text_base(item).font_size == 12.0)
-        );
-        let before = mixed.clone();
-        assert!(!convert::redistribute_body_lines(
-            &mut mixed,
-            &engine.font_manager
-        ));
-        for (actual, before) in mixed.iter().zip(&before) {
-            assert_eq!(actual.ascent.to_bits(), before.ascent.to_bits());
-            assert_eq!(actual.descent.to_bits(), before.descent.to_bits());
-            assert_eq!(actual.height.to_bits(), before.height.to_bits());
-            assert_eq!(actual.items.len(), before.items.len());
-            assert_eq!(actual.line_gap.to_bits(), before.line_gap.to_bits());
-            assert_eq!(actual.width.to_bits(), before.width.to_bits());
-            assert_eq!(actual.indent_left.to_bits(), before.indent_left.to_bits());
-            assert_eq!(
-                actual.available_width.to_bits(),
-                before.available_width.to_bits()
-            );
-            assert_eq!(actual.is_last, before.is_last);
-            assert_eq!(actual.forced_break_after, before.forced_break_after);
-            for (actual, before) in actual.items.iter().zip(&before.items) {
-                assert_same_item(actual, before);
-            }
-        }
-        // Authored halfpoint position produces the intended one-point
-        // baseline counterexample through the real source/run cascade.
-        let mut positioned_source = paragraph.as_ref().clone();
-        positioned_source.runs[0]
-            .properties
-            .as_mut()
-            .unwrap()
-            .position = Some(2);
-        let mut scripted = layout_paragraph(
-            &positioned_source,
-            468.0,
-            &input.styles,
-            &input,
-            &MediaRegistry::new(&input.images),
-            &mut engine.font_manager,
-            &mut NumberingState::new(),
-            &mut diagnostics,
-        )
-        .unwrap()
-        .lines;
-        assert!(!scripted.is_empty() && scripted.iter().any(|line| !line.items.is_empty()));
-        assert!(
-            scripted
-                .iter()
-                .flat_map(|line| &line.items)
-                .all(|item| text_base(item).baseline_offset == 1.0)
-        );
-        let before = scripted.clone();
-        assert!(!convert::redistribute_body_lines(
-            &mut scripted,
-            &engine.font_manager
-        ));
-        for (actual, before) in scripted.iter().zip(&before) {
-            assert_eq!(actual.ascent.to_bits(), before.ascent.to_bits());
-            assert_eq!(actual.descent.to_bits(), before.descent.to_bits());
-            assert_eq!(actual.height.to_bits(), before.height.to_bits());
-            assert_eq!(actual.items.len(), before.items.len());
-            assert_eq!(actual.line_gap.to_bits(), before.line_gap.to_bits());
-            assert_eq!(actual.width.to_bits(), before.width.to_bits());
-            assert_eq!(actual.indent_left.to_bits(), before.indent_left.to_bits());
-            assert_eq!(
-                actual.available_width.to_bits(),
-                before.available_width.to_bits()
-            );
-            assert_eq!(actual.is_last, before.is_last);
-            assert_eq!(actual.forced_break_after, before.forced_break_after);
-            for (actual, before) in actual.items.iter().zip(&before.items) {
-                assert_same_item(actual, before);
-            }
-        }
-        let mut empty = old.lines.clone();
-        empty[0].items.clear();
-        let before = empty.clone();
-        assert!(!convert::redistribute_body_lines(
-            &mut empty,
-            &engine.font_manager
-        ));
-        for (actual, before) in empty.iter().zip(&before) {
-            assert_eq!(actual.ascent.to_bits(), before.ascent.to_bits());
-            assert_eq!(actual.descent.to_bits(), before.descent.to_bits());
-            assert_eq!(actual.height.to_bits(), before.height.to_bits());
-            assert_eq!(actual.items.len(), before.items.len());
-            assert_eq!(actual.line_gap.to_bits(), before.line_gap.to_bits());
-            assert_eq!(actual.width.to_bits(), before.width.to_bits());
-            assert_eq!(actual.indent_left.to_bits(), before.indent_left.to_bits());
-            assert_eq!(
-                actual.available_width.to_bits(),
-                before.available_width.to_bits()
-            );
-            assert_eq!(actual.is_last, before.is_last);
-            assert_eq!(actual.forced_break_after, before.forced_break_after);
-            for (actual, before) in actual.items.iter().zip(&before.items) {
-                assert_same_item(actual, before);
-            }
-        }
     }
 
     #[test]
@@ -27057,7 +26765,6 @@ mod tests {
                     revision_view: RevisionView::Accepted,
                     revision_style: crate::input::RevisionStyle::Plain,
                     doc_grid: None,
-                    allow_body_distribution: template.key.allow_body_distribution,
                     allow_singleton_script: template.key.allow_singleton_script,
                 },
                 block: template.block.clone(),
@@ -27179,7 +26886,7 @@ mod tests {
                 .front()
                 .expect("actual template key retained")
                 .key;
-            (key.allow_body_distribution, key.allow_singleton_script)
+            key.allow_singleton_script
         };
         engine.paragraph_cache.clear();
         engine.paragraph_cache_bytes = 0;
@@ -27192,8 +26899,7 @@ mod tests {
                 revision_view: RevisionView::Accepted,
                 revision_style: crate::input::RevisionStyle::Plain,
                 doc_grid: None,
-                allow_body_distribution: source_permissions.0,
-                allow_singleton_script: source_permissions.1,
+                allow_singleton_script: source_permissions,
             },
             block: Arc::new(block),
             diagnostics: Vec::new(),
@@ -27312,7 +27018,7 @@ mod tests {
                 .front()
                 .expect("actual template key retained")
                 .key;
-            (key.allow_body_distribution, key.allow_singleton_script)
+            key.allow_singleton_script
         };
         engine.paragraph_cache.clear();
         engine.paragraph_cache_bytes = 0;
@@ -27325,8 +27031,7 @@ mod tests {
                 revision_view: RevisionView::Accepted,
                 revision_style: crate::input::RevisionStyle::Plain,
                 doc_grid: None,
-                allow_body_distribution: source_permissions.0,
-                allow_singleton_script: source_permissions.1,
+                allow_singleton_script: source_permissions,
             },
             block,
             diagnostics: Vec::new(),

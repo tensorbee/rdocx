@@ -3363,8 +3363,10 @@ required/shared/GSUB-kern/device/version and unknown-route controls. Exercise
 both real shaping owners, nominal off/absent requests, changed/no-op permission,
 font-source reset, conditional transfer and held/fresh/reopened consumers.
 
-Body controls compare integer totals and complete actual paragraph eligibility,
-unchanged line-height bits and glyphs, mixed-line fallback and real reflow.
+Body controls are the existing Word line-height regressions at their recorded
+values: the per-face first baseline, the blank line of its mark or break font
+and the footer line sharing the body ascent. Moving a Carlito body baseline by
+an equal-total hhea split fails the Word 16 Calibri 48 pt first baseline.
 Singleton controls inspect actual recommendation quotients, nominal mark extent,
 multiline/different-size and quotient-boundary sensitivity, actual input-owner
 versus equal clone measurement, whole-input exclusions and saved/reopened XML.

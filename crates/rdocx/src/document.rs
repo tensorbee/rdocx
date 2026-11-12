@@ -58545,68 +58545,6 @@ mod tests {
         assert_eq!(enabled, collect(&modern.layout_deterministic().unwrap()));
     }
 
-    #[test]
-    fn issue290_equal_total_body_uses_selected_face_distribution() {
-        let document = issue290_single_body_document(None, false, "12");
-        let before = document.document.to_xml().unwrap();
-        let layout = document.layout_deterministic().unwrap();
-        let runs = issue290_positioned_text(&layout);
-        let font = layout
-            .layout
-            .fonts
-            .iter()
-            .find(|font| font.id == runs[0].font_id)
-            .unwrap();
-        let face = ttf_parser::Face::parse(font.data.as_ref(), font.face_index).unwrap();
-        let hhea = face.tables().hhea;
-        assert_eq!(
-            &face
-                .raw_face()
-                .table(ttf_parser::Tag::from_bytes(b"hhea"))
-                .unwrap()[..4],
-            &[0, 1, 0, 0]
-        );
-        let mut manager = oxml_layout::FontManager::new_deterministic().unwrap();
-        let selected = manager.resolve_font(Some("Carlito"), false, false).unwrap();
-        assert_eq!(
-            manager.font_data(selected).unwrap().data.as_ref(),
-            font.data.as_ref()
-        );
-        let old = manager
-            .word_line_metrics(selected, f64::from(face.units_per_em()))
-            .unwrap();
-        let raw_total =
-            i32::from(hhea.ascender) - i32::from(hhea.descender) + i32::from(hhea.line_gap);
-        assert_eq!(
-            old.ascent + old.descent + old.line_gap,
-            f64::from(raw_total)
-        );
-        assert!(hhea.ascender > 0 && hhea.descender < 0 && hhea.line_gap >= 0);
-        assert!(runs.iter().all(|run| run.font_size == 11.0));
-        let top = document
-            .document
-            .body
-            .sect_pr
-            .as_ref()
-            .unwrap()
-            .margin_top
-            .unwrap()
-            .to_pt();
-        let expected = top
-            + f64::from(i32::from(hhea.ascender) + i32::from(hhea.line_gap))
-                * (11.0 / f64::from(face.units_per_em()));
-        assert_eq!(document.document.to_xml().unwrap(), before);
-        eprintln!(
-            "F290_BODY_READY actual_baselines={:?} expected={expected:?} old_units={old:?} raw_total={raw_total}",
-            runs.iter().map(|run| run.origin.y).collect::<Vec<_>>()
-        );
-        assert!(
-            runs.iter()
-                .all(|run| (run.origin.y - expected).abs() < 1e-9),
-            "F290_BODY_DISTRIBUTION_SEMANTIC"
-        );
-    }
-
     fn issue290_script_observation() -> (f64, f64, f64, f64, f64, f64) {
         let mut document = issue290_single_body_document(Some(11.5), true, "12");
         let before = document.document.to_xml().unwrap();

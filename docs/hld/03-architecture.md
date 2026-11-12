@@ -243,13 +243,10 @@ a no-op. Conditional transfer compares the actual donor permission before taking
 it, as well as the existing complete input, aliases and pending-work guards.
 There is no second policy field, capability cache, epoch or retained font proof.
 
-A private paragraph companion carries ordinary body metric permission into
-reflow. The current body traversal establishes role and horizontal section
-context. The shared producer proves the complete actual uniform-face paragraph
-and redistributes only ascent and descent when integer natural totals agree.
-Paragraph cache keys include this source role. Reflow repeats actual face and
-whole-paragraph checks after generic metric restoration and before band checks.
-Detached and unclassified consumers cannot infer body role from equal text.
+Ordinary body lines take the generic Word metric restoration in initial layout
+and in reflow. No physical hhea ascent and descent redistribution applies to
+them. Paragraph cache keys carry only the singleton script role. Detached and
+unclassified consumers cannot infer body role from equal text.
 
 The finite singleton script route joins current Source affiliation with the
 known one-paragraph reader/writer constructor and the final layout-input owner.
