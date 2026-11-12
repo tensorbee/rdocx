@@ -42,7 +42,7 @@
 | F-X302 | Prefilter and single-pass text replacement | M | in-progress | codex |
 | F-X303 | Reduce package open copies and XML capture allocations | M | in-progress | codex |
 | F-X304 | Release the GIL for open, save and structural edits | S | pending | - |
-| F-X305 | Render and export pages in parallel behind a feature | M | pending | - |
+| F-X305 | Render and export pages in parallel behind a feature | M | in-progress | claude |
 | F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L | pending | - |
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | pending | - |
 | F-X308 | Reduce binary size and tune build profiles | L | pending | - |
