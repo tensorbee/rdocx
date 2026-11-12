@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 340 | 305 | 21 | 10 |
-| **Total** | **671** | **587** | **21** | **59** |
+| X, Cross-cutting | 342 | 305 | 21 | 12 |
+| **Total** | **673** | **587** | **21** | **61** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -895,8 +895,12 @@ HLD14 contract before adopting contributor changes.
 | F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | S96.1 | M | done |
 | F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | S96.1 | L | in-progress |
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S96.1 | S | in-progress |
+| F-X316 | Keep each record's images and fragment parts in rich section mail merge | S96.1 | M | pending |
+| F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
+
+F-X316 and F-X317 register two defects reproduced on 2026-11-12 (evidence in ~/rdocx-temp-custody-20261112/s961-candidate-bugs-1). Native `mail_merge_sections_rich` keeps only the first record's package, so images and fragment parts of later records point at record 1's media or at a missing relationship (Q-S961-INT-21). `Presentation::set_theme_name` writes tab, line feed and carriage return literally, so they read back as a space (Q-S961-INT-26). The user directed the INT to handle both, and each gets its own story following the earlier routing. Both are pending, undesigned and unclaimed.
 
 F-X314 and F-X315 register two defects found by the F-X312 and F-X313 design inventories on 2026-11-12. Word part attribute values such as `w:tooltip` are written with a literal tab, line feed or carriage return that reads back as a space (Q-S961-INT-15). Native `mail_merge_rich` and `mail_merge_sections_rich` return Result but can panic through `embed_image` on a template whose relationship ids are exhausted (Q-S961-INT-19). The user routed each to a new S96.1 story. Both are pending, undesigned and unclaimed. F-X313 grows to M under Q-S961-INT-16, covering the Markdown and HTML importer panics. Registration is not a reproduction, source fix or completion.
 

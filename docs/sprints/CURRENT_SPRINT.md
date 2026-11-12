@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 32 registered stories comprise four S, thirteen M, fourteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
+**Sizing**: the 34 registered stories comprise five S, fourteen M, fourteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -53,8 +53,12 @@
 | F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | M | done | - |
 | F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | L | in-progress | claude |
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | in-progress | claude |
+| F-X316 | Keep each record's images and fragment parts in rich section mail merge | M | pending | - |
+| F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | pending | - |
 
 ## Sequencing note
+
+F-X316 and F-X317 are separate pending repairs of defects reproduced on 2026-11-12 under Q-S961-INT-21 and Q-S961-INT-26, which the user directed the INT to handle. F-X316 makes rich section mail merge keep every record's images and fragment parts, and is sequenced after F-X315 in field.rs. F-X317 makes PowerPoint theme names round-trip tab, line feed and carriage return, following F-X312. Each needs a closed approved design before claim and changes no other story contract.
 
 F-X314 and F-X315 are separate pending repairs routed by the user under Q-S961-INT-15 and Q-S961-INT-19. F-X314 makes Word part attribute values keep tab, line feed and carriage return, after F-X312 settles the relationship writer. F-X315 makes rich mail merge return the relationship exhaustion error instead of panicking, after F-X313 adds the non-panicking image helper. Each needs a closed approved design before claim and changes no other story contract.
 

@@ -9403,3 +9403,25 @@ Inventory the Word part attribute writers that can receive these characters from
 Native `mail_merge_rich` and `mail_merge_sections_rich` return Result but, by source, can panic through `embed_image` (crates/rdocx/src/field.rs 8139) when the template's relationship ids are exhausted. Python cannot reach them. The F-X313 design found this on 2026-11-12. The user routed it under Q-S961-INT-19.
 
 Reproduce the panic, then return the admission error through the existing Result using the non-panicking image helper F-X313 adds, before any change. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.
+
+### F-X316, Keep each record's images and fragment parts in rich section mail merge
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X315
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md relationship ids and media parts, 10-bindings-spec.md Native mail merge.
+
+Native `mail_merge_sections_rich` stages each record into its own clone of the template and keeps only the first record's package, copying later bodies without their relationships or parts. Reproduced on 2026-11-12: four records with four different images save four sections that all show the first image, and a text-first record leaves later sections referencing a missing relationship, so the package is corrupt. `mail_merge_rich` per record is correct. The reproduction is retained in the temp custody folder under s961-candidate-bugs-1.
+
+Make every record's images, fragment parts and relationships survive in the combined document with distinct relationship ids and media names, keeping template-held parts shared and identity remapping for bookmarks and controls. Use existing carriers, including the F-X265 rich merge picture helpers, with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.
+
+### F-X317, Preserve tab, line feed and carriage return in PowerPoint theme names
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X312
+**Test gate**: regression
+**Spec reference**: 06-presentationml-model.md theme part, 04-opc-and-packaging.md attribute value preservation.
+
+`Presentation::set_theme_name` and the Python `Theme.name` setter write tab, line feed and carriage return literally into the theme root `name` attribute, so every reread returns a single space. Reproduced on 2026-11-12 on both the replace and insert paths. Non-XML characters are already refused. Round-trip these characters as decimal character references, as F-X312 does for relationship targets, keeping every other byte unchanged. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.
