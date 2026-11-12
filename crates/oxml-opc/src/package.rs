@@ -1243,7 +1243,12 @@ impl OpcPackage {
         self.content_types.validate_identities()?;
         self.package_rels.validate_ids()?;
         for relationships in self.part_rels.values() {
-            relationships.validate_ids()?;
+            // A set still holding the items whose read refused duplicate IDs,
+            // with that read's counter, has unique IDs. A new or changed set
+            // is checked again.
+            if !relationships.is_as_read() {
+                relationships.validate_ids()?;
+            }
         }
         Ok(())
     }
@@ -2036,6 +2041,176 @@ fn part_name_to_rels_path(part_name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fx299_parsed_part_ids_keep_graph_before_uniqueness_reuse() {
+        let mut package = OpcPackage::new();
+        package.content_types.add_default("xml", "application/xml");
+        package.set_part("/first.xml", b"<first/>".to_vec());
+        package.set_part("/second.xml", b"<second/>".to_vec());
+        let xml = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="urn:opaque" Target="second.xml"/></Relationships>"#;
+        for owner in ["/first.xml", "/second.xml"] {
+            let parsed = Relationships::from_xml(xml).unwrap();
+            assert!(parsed.is_as_read());
+            assert_eq!(parsed.to_xml().unwrap().as_slice(), xml);
+            package.set_part_rels(owner, parsed);
+        }
+        package.validate_graph().unwrap();
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let reopened = OpcPackage::from_reader(std::io::Cursor::new(bytes.into_inner())).unwrap();
+        assert_eq!(reopened.parts, package.parts);
+        assert_eq!(
+            reopened.content_types.defaults,
+            package.content_types.defaults
+        );
+        for owner in ["/first.xml", "/second.xml"] {
+            assert_eq!(
+                reopened.part_rels[owner].items,
+                package.part_rels[owner].items
+            );
+            assert_eq!(reopened.part_rels[owner].to_xml().unwrap().as_slice(), xml);
+        }
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                crate::relationship::FX299_ID_WORK.set(None);
+                crate::relationship::FX299_AS_READ_WORK.set(None);
+            }
+        }
+        let _reset = Reset;
+        crate::relationship::FX299_ID_WORK.set(Some([0; 2]));
+        crate::relationship::FX299_AS_READ_WORK.set(Some([0; 2]));
+        package.validate_graph().unwrap();
+        let work = crate::relationship::FX299_ID_WORK.replace(None).unwrap();
+        let as_read = crate::relationship::FX299_AS_READ_WORK
+            .replace(None)
+            .unwrap();
+        eprintln!(
+            "F299_SEMANTIC_READY parsed-uniqueness complete-graph-and-zip=true actual-checker-work={work:?} as-read-work={as_read:?}"
+        );
+        assert_eq!(
+            work,
+            [1, 0],
+            "F299_WORK_RED only root checker remains when actual part receipts prove uniqueness"
+        );
+        assert_eq!(
+            as_read,
+            [2, 2],
+            "every part set pays its complete as-read comparison and counter scan"
+        );
+    }
+
+    /// A6, OPC. The relationship checker work of a graph check stays at the
+    /// root and the changed set as the package grows, the changed set keeps
+    /// the exact checker, and the as-read comparisons stay visible.
+    #[test]
+    fn fx299_uniqueness_leaf_work_is_bounded_with_visible_fallback() {
+        let rels = |index: usize, owners: usize| {
+            format!(
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="urn:opaque" Target="p{}.xml"/><Relationship Id="rId2" Type="urn:opaque" Target="https://example.com/{index}" TargetMode="External"/></Relationships>"#,
+                (index + 1) % owners
+            )
+        };
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                crate::relationship::FX299_ID_WORK.set(None);
+                crate::relationship::FX299_AS_READ_WORK.set(None);
+            }
+        }
+        let _reset = Reset;
+        let mut observed = Vec::new();
+        for owners in [2, 12] {
+            let mut package = OpcPackage::new();
+            package.content_types.add_default("xml", "application/xml");
+            for index in 0..owners {
+                let owner = format!("/p{index}.xml");
+                package.set_part(&owner, format!("<p{index}/>").into_bytes());
+                let xml = rels(index, owners);
+                let parsed = Relationships::from_xml(xml.as_bytes()).unwrap();
+                assert!(parsed.is_as_read());
+                package.set_part_rels(&owner, parsed);
+            }
+            package.part_rels.get_mut("/p0.xml").unwrap().items[0].target = "p0.xml".into();
+            assert!(!package.part_rels["/p0.xml"].is_as_read());
+            let mut duplicate = package.clone();
+            let changed = duplicate.part_rels.get_mut("/p0.xml").unwrap();
+            changed.items.push(changed.items[1].clone());
+            assert!(matches!(
+                duplicate.validate_graph(),
+                Err(OpcError::InvalidRelationship)
+            ));
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            let reopened =
+                OpcPackage::from_reader(std::io::Cursor::new(bytes.into_inner())).unwrap();
+            assert_eq!(reopened.parts, package.parts);
+            for (owner, relationships) in &package.part_rels {
+                assert_eq!(reopened.part_rels[owner].items, relationships.items);
+            }
+            crate::relationship::FX299_ID_WORK.set(Some([0; 2]));
+            crate::relationship::FX299_AS_READ_WORK.set(Some([0; 2]));
+            package.validate_graph().unwrap();
+            let work = crate::relationship::FX299_ID_WORK.replace(None).unwrap();
+            let as_read = crate::relationship::FX299_AS_READ_WORK
+                .replace(None)
+                .unwrap();
+            observed.push((owners, work, as_read));
+        }
+        eprintln!(
+            "F299_SEMANTIC_READY uniqueness-bound changed-set-refuses-duplicate=true zip=true observed={observed:?}"
+        );
+        assert_eq!(
+            observed,
+            [(2, [2, 2], [2, 4]), (12, [2, 2], [12, 24])],
+            "F299_WORK_RED checker work stays at the root and changed set, as-read work stays visible"
+        );
+    }
+
+    #[test]
+    fn fx299_changed_root_and_role_errors_keep_full_authority() {
+        let xml = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="urn:opaque" Target="target.xml"/></Relationships>"#;
+        let parsed = Relationships::from_xml(xml).unwrap();
+        assert!(parsed.is_as_read());
+        let mut changed = parsed.clone();
+        changed.items[0].target = "other.xml".into();
+        assert!(!changed.is_as_read());
+        changed.validate_ids().unwrap();
+        changed.items[0].target = "target.xml".into();
+        assert!(changed.is_as_read());
+        let id = changed.add("urn:added", "new.xml");
+        changed.items.retain(|item| item.id != id);
+        assert!(!changed.is_as_read(), "real ID counter remains advanced");
+        changed.validate_ids().unwrap();
+        let mut duplicate = parsed.clone();
+        duplicate.items.push(duplicate.items[0].clone());
+        assert!(!duplicate.is_as_read());
+        assert!(matches!(
+            duplicate.validate_ids(),
+            Err(OpcError::InvalidRelationship)
+        ));
+        let mut package = OpcPackage::new();
+        package.package_rels = duplicate;
+        package.part_rels.insert("/owner.xml".into(), parsed);
+        assert!(matches!(
+            package.validate_graph(),
+            Err(OpcError::InvalidRelationship)
+        ));
+        let stray = OpcPackage::from_reader(package_zip(&[
+            ("[Content_Types].xml", br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>"#),
+            ("_rels/.rels", br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>"#),
+            (".rels", br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>"#),
+            ("a.xml", b"<a/>"),
+        ])).unwrap();
+        assert!(stray.part_rels.contains_key("/"));
+        assert_rereads_as_written(&stray, &stray);
+        assert!(matches!(stray.clone().reread(&stray),
+            Err(OpcError::DuplicatePartName(name)) if name == "_rels/.rels"));
+        eprintln!(
+            "F299_CONTROL_PASS changed-counter restored duplicate-root special-role full-authority"
+        );
+    }
+
     use super::*;
 
     #[test]

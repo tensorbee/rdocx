@@ -2536,9 +2536,7 @@ impl Importer<'_> {
         paragraphs: Vec<ParagraphModel>,
     ) -> Result<Vec<ParagraphModel>> {
         let slide_part = self.presentation.slides[slide_index].part_name.clone();
-        let relationships = self
-            .presentation
-            .package
+        let relationships = Arc::make_mut(&mut self.presentation.package)
             .part_rels
             .entry(slide_part)
             .or_default();
@@ -3371,7 +3369,7 @@ mod tests {
                         "<c:formatCode></c:formatCode>",
                     );
                 assert_ne!(imported, original);
-                deck.package.set_part(&part, imported.into_bytes());
+                Arc::make_mut(&mut deck.package).set_part(&part, imported.into_bytes());
             }
             let (_, layout) = deck.render_deterministic_with_fonts(&[]).unwrap();
             let diagnostics = layout.diagnostics;
@@ -3425,9 +3423,9 @@ mod tests {
         let title = "<c:title><c:tx><c:rich><a:p><a:r><a:t>Quarter</a:t></a:r></a:p></c:rich></c:tx></c:title>";
         let titled = original.replace("<c:chart>", &format!("<c:chart>{title}"));
         assert_ne!(titled, original);
-        deck.package.set_part(&part, titled.as_bytes().to_vec());
+        Arc::make_mut(&mut deck.package).set_part(&part, titled.as_bytes().to_vec());
         // Semantic cache projection needs no workbook relationship.
-        deck.package
+        Arc::make_mut(&mut deck.package)
             .set_part_rels(&part, oxml_opc::relationship::Relationships::new());
         let frame = deck.slides[0]
             .slide
@@ -3475,7 +3473,7 @@ mod tests {
         assert_eq!(deck.package.get_part(&part).unwrap(), titled.as_bytes());
         let sparse = titled.replace("<c:pt idx=\"1\"><c:v>1820</c:v></c:pt>", "");
         assert_ne!(sparse, titled);
-        deck.package.set_part(&part, sparse.as_bytes().to_vec());
+        Arc::make_mut(&mut deck.package).set_part(&part, sparse.as_bytes().to_vec());
         let output = deck.to_html().unwrap();
         assert!(output.text.contains("1150") && !output.text.contains("NaN"));
         assert_eq!(
@@ -3486,7 +3484,7 @@ mod tests {
                 .count(),
             1
         );
-        deck.package.set_part(&part, b"<malformed".to_vec());
+        Arc::make_mut(&mut deck.package).set_part(&part, b"<malformed".to_vec());
         for output in [deck.to_html().unwrap(), deck.to_markdown().unwrap()] {
             assert!(!output.text.contains("chart-data") && !output.text.contains("Zeta region"));
             assert_eq!(

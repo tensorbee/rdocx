@@ -149,6 +149,14 @@ pub struct Relationships {
     source: Option<Arc<(Vec<u8>, Vec<Relationship>)>>,
 }
 
+#[cfg(test)]
+std::thread_local! {
+    // Reached real checker calls and actual HashSet insert attempts, not allocation bytes.
+    pub(crate) static FX299_ID_WORK: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
+    // Reached complete source comparisons and their counter-scan item visits.
+    pub(crate) static FX299_AS_READ_WORK: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
+}
+
 /// An immutable exact-ID index retaining first occurrence in the public vector.
 #[doc(hidden)]
 pub struct RelationshipLookup<'a> {
@@ -829,6 +837,18 @@ impl Relationships {
         let Some(source) = &self.source else {
             return false;
         };
+        #[cfg(test)]
+        FX299_AS_READ_WORK.with(|slot| {
+            if let Some(mut work) = slot.get() {
+                work[0] = work[0]
+                    .checked_add(1)
+                    .expect("F299 as-read comparison count overflow");
+                work[1] = work[1]
+                    .checked_add(self.items.len())
+                    .expect("F299 as-read counter scan overflow");
+                slot.set(Some(work));
+            }
+        });
         let mut maximum = 0;
         for item in &self.items {
             update_max_relationship_id(&item.id, &mut maximum);
@@ -837,12 +857,28 @@ impl Relationships {
     }
 
     pub(crate) fn validate_ids(&self) -> Result<()> {
+        #[cfg(test)]
+        FX299_ID_WORK.with(|slot| {
+            if let Some(mut work) = slot.get() {
+                work[0] = work[0]
+                    .checked_add(1)
+                    .expect("F299 ID checker count overflow");
+                slot.set(Some(work));
+            }
+        });
         let mut ids = HashSet::with_capacity(self.items.len());
-        if self
-            .items
-            .iter()
-            .all(|relationship| ids.insert(relationship.id.as_str()))
-        {
+        if self.items.iter().all(|relationship| {
+            #[cfg(test)]
+            FX299_ID_WORK.with(|slot| {
+                if let Some(mut work) = slot.get() {
+                    work[1] = work[1]
+                        .checked_add(1)
+                        .expect("F299 ID insert count overflow");
+                    slot.set(Some(work));
+                }
+            });
+            ids.insert(relationship.id.as_str())
+        }) {
             Ok(())
         } else {
             Err(OpcError::InvalidRelationship)

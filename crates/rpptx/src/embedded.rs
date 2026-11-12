@@ -140,9 +140,7 @@ impl Presentation {
         validate_identity_source(source_part)?;
         let selected = self.find_embedded_content(source_part, relationship_id)?;
         let mut staged = self.consolidated_embedded_candidate()?;
-        staged
-            .package
-            .set_part(&selected.info.target_part, bytes.to_vec());
+        Arc::make_mut(&mut staged.package).set_part(&selected.info.target_part, bytes.to_vec());
         staged.invalidate_embedded_signatures(&selected, policy)?;
         self.commit_embedded_candidate(staged)?;
         Ok(self
@@ -356,12 +354,18 @@ impl Presentation {
         if policy == EmbeddedMutationPolicy::PreserveInvalidatedSignatures
             && selected.info.kind == EmbeddedContentKind::VbaProject
         {
-            mark_vba_signature_invalidated(&mut self.package, &selected.info.target_part)?;
+            mark_vba_signature_invalidated(
+                Arc::make_mut(&mut self.package),
+                &selected.info.target_part,
+            )?;
         }
         if policy == EmbeddedMutationPolicy::RemoveInvalidatedSignatures {
-            remove_package_signatures(&mut self.package)?;
+            remove_package_signatures(Arc::make_mut(&mut self.package))?;
             if selected.info.kind == EmbeddedContentKind::VbaProject {
-                remove_vba_signatures(&mut self.package, &selected.info.target_part)?;
+                remove_vba_signatures(
+                    Arc::make_mut(&mut self.package),
+                    &selected.info.target_part,
+                )?;
             }
             self.embedded_invalidated_signatures.remove(&(
                 selected.info.source_part.clone(),
@@ -386,11 +390,11 @@ impl Presentation {
                     XmlReferenceKind::Ole,
                 )?;
                 remove_relationship(
-                    &mut self.package,
+                    Arc::make_mut(&mut self.package),
                     &selected.info.source_part,
                     &selected.info.relationship_id,
                 )?;
-                delete_if_unreachable(&mut self.package, &selected.info.target_part);
+                delete_if_unreachable(Arc::make_mut(&mut self.package), &selected.info.target_part);
             }
             EmbeddedContentKind::ActiveXControl => {
                 let owned_candidates = self
@@ -416,32 +420,36 @@ impl Presentation {
                         owner_relationship_id,
                         XmlReferenceKind::Control,
                     )?;
-                    remove_relationship(&mut self.package, owner_part, owner_relationship_id)?;
+                    remove_relationship(
+                        Arc::make_mut(&mut self.package),
+                        owner_part,
+                        owner_relationship_id,
+                    )?;
                 }
                 remove_relationship(
-                    &mut self.package,
+                    Arc::make_mut(&mut self.package),
                     &selected.info.source_part,
                     &selected.info.relationship_id,
                 )?;
-                delete_if_unreachable(&mut self.package, &selected.info.target_part);
-                delete_if_unreachable(&mut self.package, &selected.info.source_part);
+                delete_if_unreachable(Arc::make_mut(&mut self.package), &selected.info.target_part);
+                delete_if_unreachable(Arc::make_mut(&mut self.package), &selected.info.source_part);
                 for candidate in owned_candidates {
-                    delete_if_unreachable(&mut self.package, &candidate);
+                    delete_if_unreachable(Arc::make_mut(&mut self.package), &candidate);
                 }
             }
             EmbeddedContentKind::VbaProject => {
                 if policy == EmbeddedMutationPolicy::PreserveInvalidatedSignatures {
                     retain_vba_signature_parts_as_evidence(
-                        &mut self.package,
+                        Arc::make_mut(&mut self.package),
                         &selected.info.target_part,
                     );
                 }
                 remove_relationship(
-                    &mut self.package,
+                    Arc::make_mut(&mut self.package),
                     &selected.info.source_part,
                     &selected.info.relationship_id,
                 )?;
-                delete_if_unreachable(&mut self.package, &selected.info.target_part);
+                delete_if_unreachable(Arc::make_mut(&mut self.package), &selected.info.target_part);
             }
         }
         Ok(())
@@ -511,10 +519,10 @@ impl Presentation {
         {
             Arc::make_mut(layout).layout = CT_SlideLayout::from_xml(&rewritten)
                 .map_err(|error| malformed(source_part, error))?;
-            self.package.set_part(source_part, rewritten);
+            Arc::make_mut(&mut self.package).set_part(source_part, rewritten);
         } else {
             CT_SlideMaster::from_xml(&rewritten).map_err(|error| malformed(source_part, error))?;
-            self.package.set_part(source_part, rewritten);
+            Arc::make_mut(&mut self.package).set_part(source_part, rewritten);
         }
         Ok(())
     }

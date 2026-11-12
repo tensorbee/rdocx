@@ -125,12 +125,14 @@ Expected unchanged for package, media, text, render and deterministic IDs. No de
 
 ## Implementation checklist
 
-- [ ] Freeze A/B/C actual caller and mutator roster and count sites.
-- [ ] Close COW gateways and actual part/field/graph authority.
-- [ ] Prove complete delta-error ordering or retain full fallback.
-- [ ] Close ordinal/part sequence and live-owner mapping.
-- [ ] Obtain real work sensitivity, old-path equivalence and scoped review.
-- [ ] Update exact HLD and retain final ordinary/native/package union.
+- [x] Freeze A/B/C actual caller and mutator roster and count sites. Old baseline8 six genuine work REDs plus two positive controls.
+- [x] Close COW gateways and actual part/field/graph authority. Every named gateway detaches at its borrow, independently reviewed.
+- [x] Prove complete delta-error ordering or retain full fallback. A1 late refusal, A3 no-hit invalid source and the signing first-error control.
+- [x] Close ordinal/part sequence and live-owner mapping. A4 structural index and import maximum visits 5.
+- [x] Obtain real work sensitivity, old-path equivalence and scoped review. Composed controls GREEN over integrated F-X296 and a clean three-pass microscope, recorded in `../reviews/F-X299-scoped-verification.md`.
+- [x] Update exact HLD. HLD 03/04/10/12 updated within the listed set.
+- [x] Adopt accurate feature-local metadata, pass affected cheap checks and validate the actual scoped final-acceptance handoff against source Head `931b84487715645ccc6ec3245d744cff37bed9ba`.
+- [ ] Retain and qualify the final ordinary, native, package, binding, numerical and catalogue union. Local work bounds alone cannot complete this story.
 
 ## Open questions
 
@@ -373,3 +375,10 @@ rider and F286 failure. F295 must actually complete its LOCAL provider and be
 an integrated ancestor before claim. F299 needs no invented downstream prefix
 gate. No source implementation, measurement, completion or release follows
 from this design approval.
+
+Local scoped evidence is now actual on the composed source over integrated
+F-X296: old baseline8, GREEN controls, mutant-backed remediation, format,
+check and strict Clippy, and a clean independent review chain. The adapted
+F-X295 presentation clone predicate follows F-X295 plan lines 365 to 370.
+Final union obligations remain pending. No provider checkpoint or dependency
+completion is created by this amendment.

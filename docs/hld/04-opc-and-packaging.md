@@ -2476,6 +2476,19 @@ runs immediately before that fallback `write_to`, including when the write
 returns an error. The note does not run for other `write_to` callers and it
 does not run on the fast path.
 
+The graph check that reread, `serialize` and signature creation share always
+checks package-root relationship IDs. A part relationship set that still holds
+exactly the items its successful read parsed, with that read's ID counter,
+skips the repeated ID uniqueness check, because that read refused duplicate
+IDs. A new, changed, extended or counter-advanced set keeps the exact check,
+and the comparison and counter scan that select the skip still run. Part-name,
+content-type, character, signature, Field, source and writer checks are
+unchanged, and `to_xml` still checks the IDs it writes. The leaf serves Word as
+well as PowerPoint. A PowerPoint commit reuses unchanged records, sources and
+media only under the existing exact proofs. Every other change takes the
+complete stage, reread or ZIP path, and writer-sensitive text replacement keeps
+its full staging.
+
 The transaction preserves unrelated parts and opaque payloads. Actual
 inherited namespace bindings close standalone owner XML, including opaque
 prefixes. A changed selected owner forces emission of its owning part even

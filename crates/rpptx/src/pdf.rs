@@ -5035,8 +5035,7 @@ fn append_link_overlay(
             index: slide_index,
             slide_count,
         })?;
-    let relationships = presentation
-        .package
+    let relationships = Arc::make_mut(&mut presentation.package)
         .part_rels
         .entry(slide.part_name.clone())
         .or_default();

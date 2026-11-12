@@ -4947,6 +4947,18 @@ missing historical timeline and SmartArt oracle fixtures as unqualified.
 Focused applicable feature gates do not infer oracle credit from early returns
 or substitute package inspection for native application acceptance.
 
+F-X299 controls compare complete models, saved bytes, part maps, relationships,
+private field identities, first errors and original, candidate and held owners
+before any work assertion. They then observe actual metadata sharing and
+detach through the package Clone ledger, carried field ID storage, borrowed
+master storage, the import maximum reads and the OPC relationship checker,
+with the as-read comparisons and counter scans that select the skip still
+counted. Late picture refusal, cascading and mismatched replacement, sparse and
+high slide IDs with atomic exhaustion, and an unchanged opaque part across a
+delta commit have native controls. Debug through-ZIP and `assert_same_commit`
+stages stay visible in those counts. Binding consumers and the final catalogue
+run in the sprint union.
+
 ### Native PowerPoint reference admission
 
 Reference requalification retains versioned application, source, movie, frame
@@ -5459,7 +5471,7 @@ profile input must be absent, including no empty value. Native stack is8 MiB.
 | Word writer | Eight outer/core, Whole/Frame and paused-context rows | Core success can precede outer failure. Direct Source core and paused work remain visible |
 | Word/PPT parsers | Named complete facades, reached root cores and input extents | Required-child facade refusal is distinct from successful core parsing |
 | OPC | Package/ZIP/read/write/entry/finish rows and metadata parsing | Offered/completed writes and actual expanded bytes are separate. Unknown partial output is not successful output |
-| Presentation/package Clone | Separate entered/completed callee pairs | One deck clone nests one package clone without becoming two deck copies |
+| Presentation/package Clone | Separate entered/completed callee pairs | A deck clone shares its package and nests no package clone. A write's detach and each owned stage reach the package callee |
 
 Primitive controls compare complete values, source/raw members, relationships
 and actual sharing after ending the window. The plain two-paragraph/two-run/

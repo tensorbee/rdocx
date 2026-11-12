@@ -3099,6 +3099,20 @@ or a name a write would normalize, writes the ZIP and reads it back.
 including pending direct edits. Unchanged-since queries report shared
 allocations and may treat equal new allocations as changed.
 
+A presentation holds its package and media store as private `Arc` owners
+that clones share. Each actual write detaches its owner with `Arc::make_mut`
+at that statement, after the checks that already preceded it, so a candidate
+copies the metadata at its first write and a failed candidate leaves the
+shared owners untouched. The picture, run click and chart transactions
+detach local handles and assign them only after their last fallible step. A
+detach can still precede a no-change discovery. The parsed baseline is never
+written, so the first write after an opening copies the metadata while the
+baseline keeps what was read. Staging, reread and reopen keep owned packages,
+and staging still clones the package once. Parsed field ID lists are shared
+only under the exact same-bytes test, and a refused scan stores none. Theme
+records have no populated producer and stay unshared. Shared ownership
+supplies no Source, Field, graph, address or writer authority.
+
 ## Embedded font ownership
 
 Word owns its relationship-resolved font table and ODTTF parts. PowerPoint
@@ -3810,7 +3824,9 @@ core without its outer producer. Word and PPT parser observations distinguish
 complete facade outcomes from root-core outcomes. OPC observes actual package
 write/read, ZIP construction, entry write/read and finish boundaries, plus
 metadata parsers and the package Clone callee. Presentation has an independent
-Clone ledger. These nested units are nonadditive.
+Clone ledger. A Presentation clone shares its package, so the package Clone
+callee runs at a write's detach and at each owned stage instead. These nested
+units are nonadditive.
 
 Each ledger is debug-only, doc-hidden and inactive until explicitly begun.
 Nested begin refuses without resetting, end stops the window before inspection

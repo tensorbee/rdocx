@@ -1008,7 +1008,8 @@ fn attach_notes(presentation: &mut Presentation, slide_index: usize, text: &str)
     })?;
     let part_name = format!("/ppt/notesSlides/notesSlide{}.xml", slide_index + 1);
     let slide_part = presentation.slides[slide_index].part_name.clone();
-    let relationships = presentation.package.get_or_create_part_rels(&slide_part);
+    let relationships =
+        Arc::make_mut(&mut presentation.package).get_or_create_part_rels(&slide_part);
     relationships.add(
         rel_types::NOTES_SLIDE,
         &relative_part_target(&slide_part, &part_name),
@@ -1018,15 +1019,13 @@ fn attach_notes(presentation: &mut Presentation, slide_index: usize, text: &str)
         rel_types::SLIDE,
         &relative_part_target(&part_name, &slide_part),
     );
-    presentation
-        .package
+    Arc::make_mut(&mut presentation.package)
         .part_rels
         .insert(part_name.clone(), notes_relationships);
-    presentation
-        .package
+    Arc::make_mut(&mut presentation.package)
         .content_types
         .add_override(&part_name, content_types::NOTES_SLIDE);
-    presentation.package.set_part(
+    Arc::make_mut(&mut presentation.package).set_part(
         &part_name,
         notes.to_xml().map_err(|error| Error::MalformedPart {
             part_name: part_name.clone(),
