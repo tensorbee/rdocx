@@ -9355,3 +9355,15 @@ Refuse such text on the body Paragraph.text route before any candidate edit or r
 An external hyperlink URL that holds a character XML 1.0 cannot carry, such as U+0001, is accepted by `Paragraph.add_hyperlink(text, url)` on a body paragraph. The call returns a run, and the next save fails in `/word/_rels/document.xml.rels`. The relationship target admission that `add_hyperlink_relationship`, `add_hyperlink_relationship_to_story`, `add_hyperlink_to_story` and `set_hyperlink_url` share has no character check. The defect was found by the F-X310 route inventory. The Cell and Related routes and the other writers are not yet observed.
 
 Inventory every Python and Native writer of an external hyperlink target on every route, then refuse such a target before any change, naming the one-based character position, wherever it is accepted today and fails at save. Routes that already refuse keep their class and message. The Native `add_hyperlink_relationship` returns a plain String, so the design must decide the Rust API shape, such as an additive checked variant, with a semver statement. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new file or module is selected by registration.
+
+### F-X312, Preserve tab, line feed and carriage return in hyperlink relationship targets
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X311
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md relationship parts and attribute value preservation, 10-bindings-spec.md Python story links.
+
+A hyperlink URL that holds a tab, line feed or carriage return is legal XML 1.0 but is not preserved. Through Python `Paragraph.add_hyperlink` on a body paragraph the stored target reads back with a space. On a story route the call fails with "authored hyperlink relationship was lost". The defect was found by the F-X311 design inventory on 2026-11-12.
+
+Inventory every writer and reader of an external hyperlink target, determine where the characters are normalized (attribute value normalization on read, or missing character references on write), and make each route either round-trip the exact target or refuse it consistently before any change. Routes that already behave correctly keep their behaviour. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. Any hash delta must be declared. No new public API, file or module is selected by registration.

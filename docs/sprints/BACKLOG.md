@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 336 | 302 | 19 | 11 |
-| **Total** | **667** | **584** | **19** | **60** |
+| X, Cross-cutting | 337 | 302 | 19 | 12 |
+| **Total** | **668** | **584** | **19** | **61** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -891,8 +891,11 @@ HLD14 contract before adopting contributor changes.
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | S96.1 | M | in-progress |
 | F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S96.1 | S | in-progress |
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | S96.1 | M | pending |
+| F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
+
+F-X312 registers a defect found by the F-X311 design inventory on 2026-11-12. A hyperlink URL holding a tab, line feed or carriage return, which XML 1.0 can carry, is not preserved. A body paragraph reads it back as a space and a story route fails with "authored hyperlink relationship was lost". The user routed it to a new S96.1 story under Q-S961-INT-11. It is pending, undesigned and unclaimed. Registration is not a reproduction, source fix or completion.
 
 F-X311 registers a defect found by the F-X310 route inventory on 2026-11-12. An external hyperlink URL holding a character XML 1.0 cannot carry is accepted and the later save fails in the relationships part. The user routed it to a new S96.1 story under Q-S961-INT-08. It is pending, undesigned and unclaimed. Registration is not a reproduction, source fix or completion.
 
