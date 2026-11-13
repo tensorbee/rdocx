@@ -66,7 +66,10 @@ baselines are recorded once for both.
 database through layout. The public facade exposes
 `Document::render_page_to_png_deterministic()`,
 `Document::to_pdf_deterministic()`, and deterministic SVG page export. All
-three reuse the separate cached bundled-font-only layout. The PDF facade passes
+three reuse the separate cached bundled-font-only layout. Each document
+retains one deterministic engine for the misses of that cache after edits.
+Warm and cold layouts publish the same result-local font IDs and output, so
+engine history never reaches a baseline. The PDF facade passes
 that layout directly to
 `oxml_pdf::render_to_pdf_checked`, which gives the golden-PNG gate
 deterministic PDF input and refuses failed selected-font preparation before

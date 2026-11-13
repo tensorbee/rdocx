@@ -1438,7 +1438,8 @@ mod tests {
         assert!(text.contains("/StructTreeRoot"), "tagged fixture");
         assert!(text.contains("/ShadingType 2"), "gradient fixture");
         assert_eq!(text.matches("/Subtype /Type0").count(), 3, "three fonts");
-        assert_eq!(text.matches("/SMask").count(), 5, "alpha masks");
+        // Two RGBA identities, A and B, each with one soft mask.
+        assert_eq!(text.matches("/SMask").count(), 2, "alpha masks of A and B");
         assert!(text.contains("/DCTDecode"), "JPEG pass-through");
         assert!(!text.contains("/Im0_5 "), "broken PNG is skipped");
         assert_eq!(render_all_pages(&layout, 30.0).len(), 4);
@@ -1709,5 +1710,125 @@ mod tests {
         // Only the direct pair 4 and 5 renders on the worker.
         assert_eq!(on_worker("raster"), expect(&[5]));
         assert_eq!(on_worker("legacy"), expect(&[5]));
+    }
+
+    // ── F-X306 PDF object reader ─────────────────────────────────────
+
+    fn fx306_find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+        haystack
+            .windows(needle.len())
+            .position(|window| window == needle)
+    }
+
+    /// Every indirect object of a PDF from this writer: dictionary text and
+    /// raw stream bytes. Stream length comes from `/Length`, so a binary
+    /// payload cannot end its stream early.
+    pub(crate) fn fx306_pdf_objects(
+        pdf: &[u8],
+    ) -> std::collections::BTreeMap<u32, (String, Option<Vec<u8>>)> {
+        let mut objects = std::collections::BTreeMap::new();
+        let mut pos = 0;
+        while let Some(found) = fx306_find(&pdf[pos..], b" 0 obj\n") {
+            let at = pos + found;
+            let start = pdf[..at]
+                .iter()
+                .rposition(|byte| !byte.is_ascii_digit())
+                .map_or(0, |index| index + 1);
+            let number = std::str::from_utf8(&pdf[start..at])
+                .unwrap()
+                .parse()
+                .unwrap();
+            let body = at + b" 0 obj\n".len();
+            let stream = fx306_find(&pdf[body..], b"\nstream\n");
+            let end = fx306_find(&pdf[body..], b"\nendobj").unwrap();
+            match stream {
+                Some(stream) if stream < end => {
+                    let dict = String::from_utf8_lossy(&pdf[body..body + stream]).into_owned();
+                    let length: usize = dict
+                        .split("/Length ")
+                        .nth(1)
+                        .and_then(|rest| rest.split_whitespace().next())
+                        .unwrap()
+                        .parse()
+                        .unwrap();
+                    let payload = body + stream + b"\nstream\n".len();
+                    objects.insert(
+                        number,
+                        (dict, Some(pdf[payload..payload + length].to_vec())),
+                    );
+                    pos = payload + length;
+                }
+                _ => {
+                    let dict = String::from_utf8_lossy(&pdf[body..body + end]).into_owned();
+                    objects.insert(number, (dict, None));
+                    pos = body + end;
+                }
+            }
+        }
+        objects
+    }
+
+    /// The `N 0 R` object numbers in `text`, in order.
+    pub(crate) fn fx306_refs(text: &str) -> Vec<u32> {
+        let tokens = text.split_whitespace().collect::<Vec<_>>();
+        tokens
+            .windows(3)
+            .filter(|window| window[1] == "0" && window[2].starts_with('R'))
+            .filter_map(|window| window[0].trim_start_matches('[').parse().ok())
+            .collect()
+    }
+
+    /// Per page in page-tree order: the inflated content stream and the font
+    /// resource names with their Type0 font `/BaseFont`.
+    pub(crate) fn fx306_pages(pdf: &[u8]) -> Vec<(String, Vec<(String, String)>)> {
+        let objects = fx306_pdf_objects(pdf);
+        let tree = objects
+            .values()
+            .find(|(dict, _)| dict.contains("/Type /Pages"))
+            .unwrap();
+        let kids = tree.0.split("/Kids").nth(1).unwrap();
+        let kids = &kids[..kids.find(']').unwrap()];
+        fx306_refs(kids)
+            .into_iter()
+            .map(|page| {
+                let dict = &objects[&page].0;
+                let contents = dict.split("/Contents ").nth(1).unwrap();
+                let contents = fx306_refs(contents)[0];
+                let stream = objects[&contents].1.as_ref().unwrap();
+                let content = String::from_utf8(
+                    miniz_oxide::inflate::decompress_to_vec_zlib(stream).unwrap(),
+                )
+                .unwrap();
+                let mut fonts = Vec::new();
+                if let Some(font) = dict.split("/Font <<").nth(1) {
+                    let font = &font[..font.find(">>").unwrap()];
+                    let tokens = font.split_whitespace().collect::<Vec<_>>();
+                    for entry in tokens.chunks(4) {
+                        let number: u32 = entry[1].parse().unwrap();
+                        let base = objects[&number]
+                            .0
+                            .split("/BaseFont /")
+                            .nth(1)
+                            .unwrap()
+                            .split_whitespace()
+                            .next()
+                            .unwrap()
+                            .to_owned();
+                        fonts.push((entry[0].to_owned(), base));
+                    }
+                }
+                (content, fonts)
+            })
+            .collect()
+    }
+
+    /// The `/Name size Tf` resource names of a content stream, in order.
+    pub(crate) fn fx306_tf_names(content: &str) -> Vec<String> {
+        let tokens = content.split_whitespace().collect::<Vec<_>>();
+        tokens
+            .windows(3)
+            .filter(|window| window[2] == "Tf")
+            .map(|window| window[0].to_owned())
+            .collect()
     }
 }

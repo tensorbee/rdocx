@@ -2254,6 +2254,16 @@ four-consecutive-empty-paragraph Info item is absent. Those are the only two
 XML effects. PDF resources, page-one PNG, all other 46 entries and the
 49-entry manifest cardinality remain unchanged.
 
+Dense PDF font resource names, the deterministic engine retained per
+document, exact image deduplication and the PNG predictor stream leave all 49
+entries and the seven page-one pixel buffers unchanged. The Word samples
+already publish dense result-local font IDs in layout order, so their names
+were already `F0` onward. No sample draws the same image twice, so each keeps
+one XObject per occurrence, and every sample picture is an RGBA PNG, which
+keeps the raw compression path. The writer's own regressions cover the sparse
+and duplicate `FontId` cases, repeated images in every window mode and the
+qualified PNG domain that the samples do not reach.
+
 Attribution requires a deterministic accepted-source measurement and a bounded
 reversal of only the audit method that recovers the exact original 49 entries.
 The proof compares the whole generated XML and every other package member,

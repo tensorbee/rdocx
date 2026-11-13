@@ -2147,7 +2147,18 @@ revision-view cache identity prevents reuse of accepted paragraph blocks.
 `Document::layout_with_fonts` and `Document::layout_with_fonts_and_options`
 construct isolated engines and return owned uncached bundles because arbitrary
 caller font sets have no stable cache key. Deterministic layout also retains
-its separate result cache and never enters the normal engine. PDF, raster, and
+its separate result cache and never enters the normal engine. Each `Document`
+keeps one private deterministic `rdocx-layout::Engine` beside that cache. A
+completed-result miss prepares the layout input first, then takes the retained
+engine or builds a cold one, and puts it back only after the result `Arc` is
+built. A failed or unwinding layout drops the engine it took. Successful staged
+commits carry it with the normal and bundled engines. New, opened and staging
+copies start without one, and the role-specific public transfers do not move
+it. Tracked views and nonempty caller fonts keep their existing separate
+engines. A warm miss may publish retained final page `Arc`s again, so a held
+result can share pages with a newer one. Held results still never change,
+because the engine rewrites a result page only through `Arc::make_mut`, which
+copies a shared page before writing. PDF, raster, and
 cloned page access borrow the backend-neutral `layout` field from the same
 bundle, so external renderers receive the exact font bytes and source table
 used for each glyph run.

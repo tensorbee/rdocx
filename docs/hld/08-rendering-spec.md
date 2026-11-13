@@ -338,6 +338,52 @@ contains four stroke-antialias pixel changes across `invoice` and `quote`. The
 other five samples remain exact, and normal check mode requires exact equality
 against that reviewed baseline.
 
+**Font resource names are dense.** The `/Font` dictionary and every `Tf`
+operator use one private map from layout `FontId` to `F0`, `F1` and so on,
+assigned in first layout-font order over the prepared fonts. The numeric
+`FontId` stays a reference into the layout's own font data. Source selection,
+including the last duplicate source, the first error and the duplicate
+reference allocation of the old writer, run unchanged before naming. An unused
+invalid source causes no error and its `FontId` gets no name. An invalid
+duplicate source shadowed by a valid last source of the same `FontId` causes
+no error either. That `FontId` is named, and the name binds the valid last
+source.
+
+**One XObject per exact image identity.** The writer publishes one image
+XObject, and one soft mask when the image has alpha, for each identity: the
+exact encoded bytes, the declared MIME and the decoder route those two select.
+`MediaId`, relationship, dimensions and decoded geometry never decide
+identity. Each entry holds the layout's own shared encoded `Arc`, so no walk
+loan escapes. A digest bucket index finds candidates. The same `Arc` matches
+without a byte comparison, and otherwise a full byte comparison decides. If
+a bucket reservation declines, the whole index is dropped and every later
+lookup searches all entries in order, so a decline never causes a duplicate.
+Every occurrence keeps its own `/Im` name, placement and paint, and maps to the
+first successful owner. Entries and references keep first successful
+occurrence order. An invalid image installs no identity and is decoded again
+at each occurrence, with the old omission. The serial walk, the window
+creation-failure fallback and the last unpaired occurrence look up before
+decoding. A window pair keeps the two-job window schedule, decodes both members and
+looks up in the original serial consumer, so a repeat inside a pair still
+decodes. Output is the same in every mode.
+
+**Qualified PNGs keep their own stream.** After the ordinary decoder accepts a
+PNG, a private proof checks the exact container: signature, one 13-byte IHDR
+with 8-bit grayscale or RGB, standard methods and no interlace, consecutive
+IDAT chunks and an empty IEND that ends the bytes. It inflates the whole IDAT
+stream with a checked Adler-32 into a buffer one byte longer than the expected
+rows, requires every input byte consumed and exactly the expected output, and
+reconstructs every row, filter 0 to 4 only, to compare it with the ordinary
+decoded pixels. Only then is the unchanged IDAT written with `FlateDecode` and
+the PNG optimum predictor, so the pixels are exactly the old ones. Alpha,
+palette, Adam7, ancillary chunks, loose filters, trailing data and any
+declined reservation take the old raw compression path. The ordinary decoder
+already refuses a bit depth other than 8, so a 16-bit PNG never reaches the
+proof and keeps its old omission. No new refusal or size
+limit is added. The proof runs on the caller when an entry is published, and a
+qualified image forms no colour and alpha compression pair. JPEG pass-through
+is unchanged.
+
 **The writer is reproducible.** One layout produces one byte sequence, every
 run and every process. It carries no creation date and no file identifier, and
 every container it iterates to produce output is ordered rather than hashed:
@@ -2012,6 +2058,14 @@ pairs and checkpoints occupy aligned slots inside the 1,024-entry partition, and
 all pair payloads and exact inputs count toward the 64 MiB aggregate ceiling. A
 mismatch reshapes the page. A bound failure drops the whole restart record.
 
+The record also keeps the persistent font of each result-local `FontId` in its
+published pages, charged with the record's other vectors. A retained final page
+is restored only when this layout's final mapping, after carrier replay and
+canonicalization, is the same sequence. Otherwise the newly remapped page is
+published, and neither the retained pages nor any held result is rewritten.
+The earlier restart guards already decline the cases tested, so this check is
+a defensive refinement rather than a repair of an observed wrong font.
+
 A thousand-page document with one safe page-boundary paragraph per page keeps
 the complete restart record under these limits. Editing paragraph 500 through
 the deterministic bundled-fallback facade paginates at most two pages, retains
@@ -2981,13 +3035,16 @@ parts keep their existing unresolved sentence.
 
 ### Output-neutral decoded image reuse
 
-The PDF writer keeps one successful decode per media bucket during image
-collection on its serial walk. A hit requires the same MIME, decoder route and
-immutable bytes, and every occurrence still receives its own XObject, soft mask
-and references in the original order. Failures are retried and never stored,
-and the memo drops when collection ends. With the optional `parallel` window
-on, pair, fallback and last unpaired window occurrences decode exactly as
-before, and only walker pages consult the memo.
+The PDF writer reuses a successful decode through its exact image identity,
+described under "One XObject per exact image identity" above, and keeps no
+separate decode memo. That identity uses the same MIME, decoder route and
+immutable bytes a decode memo would key on, and it publishes every successful
+decode, so a memo could never hit. Every occurrence keeps its own `/Im` name and
+paint and maps to its identity's one XObject and optional soft mask. Failures
+are decoded again at each occurrence and never stored. With the optional
+`parallel` window on, both members of a window pair still decode, and the
+serial walk, the creation-failure fallback and the last unpaired occurrence
+look the identity up before decoding.
 
 The rasteriser keeps one recent successful prepared pixmap per public raster
 operation. Pages on the calling thread share that operation memo. A worker
@@ -2995,8 +3052,8 @@ page of a spawned pair uses a fresh memo that drops with its job, so no mutable
 memo crosses workers. Every occurrence keeps its own transform, clip, mask,
 opacity and bilinear paint. One PowerPoint slide lowering converts each
 selected media slot to a shared payload once, after that occurrence's own
-crop, geometry and tile budget checks. PDF object deduplication and PNG pass
-through remain separate output changes.
+crop, geometry and tile budget checks. PDF object deduplication and the PNG
+predictor stream are the output changes described above.
 
 Retained restart pages charge each image occurrence the pinned `Arc<[u8]>`
 allocation request for its length, 16 counter bytes padded to alignment 8 on

@@ -1,9 +1,5 @@
 //! Image embedding for PDF output (JPEG pass-through, PNG decompression).
 
-use std::collections::HashMap;
-use std::sync::Arc;
-
-use oxml_layout::MediaId;
 use oxml_media::{ImageFormat, probe};
 
 /// Decoded image data ready for PDF embedding.
@@ -97,80 +93,6 @@ pub(crate) fn decode_selected_image(data: &[u8], route: ImageDecodeRoute) -> Opt
         ImageDecodeRoute::Jpeg => decode_jpeg(data),
         ImageDecodeRoute::Emf => decode_emf(data),
         ImageDecodeRoute::Other => decode_png_or_other(data),
-    }
-}
-
-/// One PDF image collection's successful decodes, one row per media bucket.
-/// A row owns its source handle and MIME, so no callback loan is retained.
-/// `MediaId` only selects the bucket. A hit also needs the same MIME, route
-/// and immutable bytes. Failures are never stored.
-pub(crate) struct ImageDecodeMemo {
-    entries: HashMap<MediaId, ImageDecodeEntry>,
-}
-
-struct ImageDecodeEntry {
-    source: Arc<[u8]>,
-    content_type: String,
-    route: ImageDecodeRoute,
-    value: Arc<DecodedImage>,
-}
-
-impl ImageDecodeMemo {
-    pub(crate) fn new() -> Self {
-        Self {
-            entries: HashMap::new(),
-        }
-    }
-
-    /// Reuse a qualified successful decode, or run `decode`, the occurrence's
-    /// complete existing decode job, and enroll its success.
-    pub(crate) fn get_or_decode(
-        &mut self,
-        id: MediaId,
-        source: &Arc<[u8]>,
-        content_type: &str,
-        decode: impl FnOnce() -> Option<DecodedImage>,
-    ) -> Option<Arc<DecodedImage>> {
-        let route = image_decode_route(source, content_type);
-        if let Some(entry) = self.entries.get(&id)
-            && entry.route == route
-            && entry.content_type == content_type
-            && (Arc::ptr_eq(&entry.source, source) || {
-                #[cfg(test)]
-                tests::FX301_DECODE_BYTE_COMPARISONS.with(|count| count.set(count.get() + 1));
-                *entry.source == **source
-            })
-        {
-            return Some(Arc::clone(&entry.value));
-        }
-        let value = Arc::new(decode()?);
-        #[cfg(test)]
-        let declined = tests::FX301_DECODE_DECLINE_RESERVE.with(std::cell::Cell::get);
-        #[cfg(not(test))]
-        let declined = false;
-        let mut owned_type = String::new();
-        if declined
-            || self.entries.try_reserve(1).is_err()
-            || owned_type.try_reserve_exact(content_type.len()).is_err()
-        {
-            return Some(value);
-        }
-        owned_type.push_str(content_type);
-        self.entries.insert(
-            id,
-            ImageDecodeEntry {
-                source: Arc::clone(source),
-                content_type: owned_type,
-                route,
-                value: Arc::clone(&value),
-            },
-        );
-        Some(value)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn rows(&self) -> usize {
-        self.entries.len()
     }
 }
 
@@ -451,6 +373,172 @@ fn decode_png(data: &[u8]) -> Option<DecodedImage> {
         }
         _ => None,
     }
+}
+
+/// A qualified PNG's concatenated IDAT stream, embedded unchanged with the PDF
+/// PNG predictor. Only [`try_pdf_png_stream`] constructs it.
+pub(crate) struct PngPredictorStream {
+    /// Every IDAT chunk body, in order. Still zlib compressed.
+    pub idat: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    /// 1 for grayscale, 3 for RGB.
+    pub colors: u8,
+}
+
+/// Prove that `encoded`'s complete zlib stream reconstructs exactly the
+/// ordinary decoder's `decoded` pixels, so the PDF reader can apply the same
+/// PNG predictors. Every failure declines to the raw writer path. It is never
+/// an image refusal and does not validate CRCs the ordinary decoder ignores.
+pub(crate) fn try_pdf_png_stream(
+    encoded: &[u8],
+    decoded: &DecodedImage,
+) -> Option<PngPredictorStream> {
+    use miniz_oxide::inflate::TINFLStatus;
+    use miniz_oxide::inflate::core::{DecompressorOxide, decompress, inflate_flags};
+    #[cfg(test)]
+    fx306_proof_work(0, 1);
+
+    if encoded.get(..8)? != b"\x89PNG\r\n\x1a\n" {
+        return None;
+    }
+    // Exactly IHDR, one or more consecutive IDAT, then an empty IEND that ends
+    // the container. Any other chunk declines before it is listed, so the
+    // scratch list holds only those three kinds, at most one entry per chunk
+    // the accepted image already has. Order is checked once the list is whole.
+    let mut chunks = Vec::new();
+    let mut pos = 8usize;
+    while pos < encoded.len() {
+        let header = encoded.get(pos..pos.checked_add(8)?)?;
+        let length = usize::try_from(u32::from_be_bytes(header[..4].try_into().ok()?)).ok()?;
+        let body_start = pos.checked_add(8)?;
+        let body_end = body_start.checked_add(length)?;
+        let chunk_end = body_end.checked_add(4)?;
+        if chunk_end > encoded.len() {
+            return None;
+        }
+        let kind: [u8; 4] = header[4..8].try_into().ok()?;
+        if !matches!(&kind, b"IHDR" | b"IDAT" | b"IEND") {
+            return None;
+        }
+        chunks.push((kind, &encoded[body_start..body_end]));
+        pos = chunk_end;
+    }
+    let (first, rest) = chunks.split_first()?;
+    let (last, idats) = rest.split_last()?;
+    if first.0 != *b"IHDR"
+        || first.1.len() != 13
+        || last.0 != *b"IEND"
+        || !last.1.is_empty()
+        || idats.is_empty()
+        || idats.iter().any(|(kind, _)| kind != b"IDAT")
+    {
+        return None;
+    }
+    let ihdr = first.1;
+    let width = u32::from_be_bytes(ihdr[0..4].try_into().ok()?);
+    let height = u32::from_be_bytes(ihdr[4..8].try_into().ok()?);
+    let (colors, color_space) = match ihdr[9] {
+        0 => (1u8, "DeviceGray"),
+        2 => (3u8, "DeviceRGB"),
+        _ => return None,
+    };
+    if width == 0
+        || height == 0
+        || i32::try_from(width).is_err()
+        || i32::try_from(height).is_err()
+        || ihdr[8] != 8
+        || ihdr[10..13] != [0, 0, 0]
+        || decoded.is_jpeg
+        || decoded.alpha.is_some()
+        || decoded.width != width
+        || decoded.height != height
+        || decoded.color_space != color_space
+    {
+        return None;
+    }
+    let stride = usize::try_from(width)
+        .ok()?
+        .checked_mul(usize::from(colors))?;
+    let rows = usize::try_from(height).ok()?;
+    if decoded.data.len() != stride.checked_mul(rows)? {
+        return None;
+    }
+    let expected = stride.checked_add(1)?.checked_mul(rows)?;
+
+    let idat_len = idats
+        .iter()
+        .try_fold(0usize, |total, (_, body)| total.checked_add(body.len()))?;
+    let mut idat = Vec::new();
+    idat.try_reserve_exact(idat_len).ok()?;
+    for (_, body) in idats {
+        idat.extend_from_slice(body);
+    }
+    // One slot past the expected size exposes extra decoded bytes.
+    let mut filtered = Vec::new();
+    filtered.try_reserve_exact(expected.checked_add(1)?).ok()?;
+    filtered.resize(expected + 1, 0);
+    let mut inflater = DecompressorOxide::new();
+    let (status, consumed, written) = decompress(
+        &mut inflater,
+        &idat,
+        &mut filtered,
+        0,
+        inflate_flags::TINFL_FLAG_PARSE_ZLIB_HEADER
+            | inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF
+            | inflate_flags::TINFL_FLAG_COMPUTE_ADLER32,
+    );
+    #[cfg(test)]
+    fx306_proof_work(2, written);
+    if status != TINFLStatus::Done || consumed != idat.len() || written != expected {
+        return None;
+    }
+
+    let mut previous = Vec::new();
+    previous.try_reserve_exact(stride).ok()?;
+    previous.resize(stride, 0);
+    let mut row = Vec::new();
+    row.try_reserve_exact(stride).ok()?;
+    row.resize(stride, 0);
+    for (index, line) in filtered[..expected].chunks_exact(stride + 1).enumerate() {
+        let filter = line[0];
+        if filter > 4 {
+            return None;
+        }
+        unfilter_png_row(&line[1..], &previous, &mut row, usize::from(colors), filter)?;
+        #[cfg(test)]
+        fx306_proof_work(3, 1);
+        let start = index.checked_mul(stride)?;
+        if decoded.data.get(start..start.checked_add(stride)?)? != row.as_slice() {
+            return None;
+        }
+        std::mem::swap(&mut row, &mut previous);
+    }
+    #[cfg(test)]
+    fx306_proof_work(1, 1);
+    Some(PngPredictorStream {
+        idat,
+        width,
+        height,
+        colors,
+    })
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Predictor proof work on this thread: attempts, qualified streams,
+    /// inflated bytes and reconstructed rows.
+    pub(crate) static FX306_PROOF_WORK: std::cell::Cell<[usize; 4]> =
+        const { std::cell::Cell::new([0; 4]) };
+}
+
+#[cfg(test)]
+fn fx306_proof_work(slot: usize, amount: usize) {
+    FX306_PROOF_WORK.with(|work| {
+        let mut counts = work.get();
+        counts[slot] += amount;
+        work.set(counts);
+    });
 }
 
 fn unfilter_png_row(
@@ -1555,110 +1643,22 @@ fn paeth_predictor(a: i32, b: i32, c: i32) -> u8 {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    thread_local! {
-        /// Complete byte comparisons of a nonidentical source in this thread.
-        pub(crate) static FX301_DECODE_BYTE_COMPARISONS: std::cell::Cell<usize> =
-            const { std::cell::Cell::new(0) };
-        /// Force the optional decode memo reservation to decline.
-        pub(crate) static FX301_DECODE_DECLINE_RESERVE: std::cell::Cell<bool> =
-            const { std::cell::Cell::new(false) };
-        /// Rows the last collection's memo held before its explicit drop.
-        pub(crate) static FX301_DECODE_MEMO_ROWS: std::cell::Cell<usize> =
-            const { std::cell::Cell::new(0) };
-    }
     use super::*;
 
     #[test]
     fn fx301_decoder_key_is_current_and_policy_specific() {
-        use crate::tests::{fx305_broken_png, fx305_rgba_png};
-        use std::cell::Cell;
-        let comparisons = || FX301_DECODE_BYTE_COMPARISONS.with(|count| count.replace(0));
-        comparisons();
-        let decodes = Cell::new(0);
-        let decode = |data: &Arc<[u8]>, content_type: &str| {
-            decodes.set(decodes.get() + 1);
-            decode_image(data, content_type)
-        };
-        let a: Arc<[u8]> = fx305_rgba_png(3, 2, 9).into();
-        let b: Arc<[u8]> = fx305_rgba_png(3, 2, 99).into();
-        let id = MediaId(42);
-        let mut memo = ImageDecodeMemo::new();
-
-        // First demand decodes and enrolls one owned source edge.
-        let first = memo
-            .get_or_decode(id, &a, "image/png", || decode(&a, "image/png"))
-            .unwrap();
-        assert_eq!(
-            (decodes.get(), memo.rows(), Arc::strong_count(&a)),
-            (1, 1, 2)
-        );
-        // The same immutable source hits without a byte comparison.
-        let hit = memo
-            .get_or_decode(id, &a, "image/png", || decode(&a, "image/png"))
-            .unwrap();
-        assert!(Arc::ptr_eq(&first, &hit));
-        assert_eq!((decodes.get(), comparisons()), (1, 0));
-        // Equal bytes in a new allocation hit only after a full comparison.
-        let equal: Arc<[u8]> = Arc::from(&*a);
-        let equal_hit = memo
-            .get_or_decode(id, &equal, "image/png", || decode(&equal, "image/png"))
-            .unwrap();
-        assert!(Arc::ptr_eq(&first, &equal_hit));
-        assert_eq!((decodes.get(), comparisons()), (1, 1));
-        // A changed MIME misses even though sniffing keeps the PNG route.
-        memo.get_or_decode(id, &a, "image/x-png", || decode(&a, "image/x-png"))
-            .unwrap();
-        assert_eq!(decodes.get(), 2);
-        // A forced ID collision with other bytes decodes its own pixels and
-        // replaces only that bucket. A then misses again.
-        let other = memo
-            .get_or_decode(id, &b, "image/png", || decode(&b, "image/png"))
-            .unwrap();
-        assert_eq!(decodes.get(), 3);
-        assert_ne!(other.data, first.data);
-        // The MIME-change row is current, so the MIME mismatch decides first.
-        assert_eq!(comparisons(), 0);
-        assert_eq!(Arc::strong_count(&a), 1);
-        let again = memo
-            .get_or_decode(id, &a, "image/png", || decode(&a, "image/png"))
-            .unwrap();
-        assert_eq!(again.data, first.data);
-        assert_eq!((decodes.get(), memo.rows(), comparisons()), (4, 1, 1));
+        // The route of the F-X306 image identity key. The PDF decode memo
+        // and its legs were removed as subsumed by that identity.
         // Unsniffed bytes select their route by MIME, so a route change misses.
-        let unknown: Arc<[u8]> = Arc::from(&b"not an image"[..]);
+        let unknown: &[u8] = b"not an image";
         assert_eq!(
-            image_decode_route(&unknown, "image/jpeg"),
+            image_decode_route(unknown, "image/jpeg"),
             ImageDecodeRoute::Jpeg
         );
         assert_eq!(
-            image_decode_route(&unknown, "image/png"),
+            image_decode_route(unknown, "image/png"),
             ImageDecodeRoute::Other
         );
-        // A failure is retried on every demand and never stored.
-        let broken: Arc<[u8]> = fx305_broken_png().into();
-        for _ in 0..3 {
-            assert!(
-                memo.get_or_decode(MediaId(7), &broken, "image/png", || decode(
-                    &broken,
-                    "image/png"
-                ))
-                .is_none()
-            );
-        }
-        assert_eq!((decodes.get(), memo.rows()), (7, 1));
-        // A declined reservation returns the success without a row.
-        FX301_DECODE_DECLINE_RESERVE.with(|decline| decline.set(true));
-        let declined = memo
-            .get_or_decode(MediaId(8), &b, "image/png", || decode(&b, "image/png"))
-            .unwrap();
-        FX301_DECODE_DECLINE_RESERVE.with(|decline| decline.set(false));
-        assert_eq!(declined.data, other.data);
-        assert_eq!((decodes.get(), memo.rows()), (8, 1));
-        // Dropping the memo releases its source edge, results stay valid.
-        assert_eq!(Arc::strong_count(&a), 2);
-        drop(memo);
-        assert_eq!(Arc::strong_count(&a), 1);
-        assert_eq!(first.width, 3);
     }
 
     #[test]
@@ -2689,5 +2689,297 @@ pub(crate) mod tests {
             crate::classify_image_draw(&black, "image/emf"),
             crate::ImageDrawClass::Drawn
         );
+    }
+
+    /// The IHDR body and concatenated IDAT bodies of a fixture PNG.
+    fn fx306_parts(png: &[u8]) -> (Vec<u8>, Vec<u8>) {
+        let (mut ihdr, mut idat, mut pos) = (Vec::new(), Vec::new(), 8);
+        while pos + 8 <= png.len() {
+            let length = u32::from_be_bytes(png[pos..pos + 4].try_into().unwrap()) as usize;
+            let body = &png[pos + 8..pos + 8 + length];
+            match &png[pos + 4..pos + 8] {
+                b"IHDR" => ihdr = body.to_vec(),
+                b"IDAT" => idat.extend_from_slice(body),
+                _ => {}
+            }
+            pos += 12 + length;
+        }
+        (ihdr, idat)
+    }
+
+    /// A PNG from an IHDR, extra chunks before IDAT, IDAT split into the given
+    /// pieces and bytes after IEND.
+    fn fx306_png(
+        ihdr: &[u8],
+        extra: &[(&[u8; 4], &[u8])],
+        idat: &[&[u8]],
+        trailer: &[u8],
+    ) -> Vec<u8> {
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        png.extend_from_slice(&png_chunk(b"IHDR", ihdr));
+        for (kind, body) in extra {
+            png.extend_from_slice(&png_chunk(kind, body));
+        }
+        for piece in idat {
+            png.extend_from_slice(&png_chunk(b"IDAT", piece));
+        }
+        png.extend_from_slice(&png_chunk(b"IEND", &[]));
+        png.extend_from_slice(trailer);
+        png
+    }
+
+    fn fx306_image(x: f64, data: Vec<u8>) -> oxml_layout::PositionedElement {
+        oxml_layout::PositionedElement::Image {
+            rect: oxml_layout::Rect {
+                x,
+                y: 10.0,
+                width: 20.0,
+                height: 20.0,
+            },
+            media_id: oxml_layout::MediaId::from_bytes(&data),
+            data: data.into(),
+            content_type: "image/png".to_owned(),
+        }
+    }
+
+    #[test]
+    fn fx306_png_passthrough_qualifies_complete_stream() {
+        use crate::tests::{fx306_pdf_objects, fx306_refs};
+        // Distinct dimensions name each fixture's XObject.
+        let rgb = fx281_png(7, 5, 2, false, false).0;
+        let gray = fx281_png(6, 5, 0, false, false).0;
+        let (multi_ihdr, multi_idat) = fx306_parts(&fx281_png(9, 5, 2, false, false).0);
+        let third = multi_idat.len() / 3;
+        let multi = fx306_png(
+            &multi_ihdr,
+            &[],
+            &[
+                &multi_idat[..third],
+                &multi_idat[third..2 * third],
+                &multi_idat[2 * third..],
+            ],
+            &[],
+        );
+        let rgba = fx281_png(5, 6, 6, false, false).0;
+        let palette = fx281_png(4, 7, 3, false, false).0;
+        let adam7 = fx281_png(11, 10, 2, true, false).0;
+        let loose = fx281_png(8, 3, 2, false, true).0;
+        let (gamma_ihdr, gamma_idat) = fx306_parts(&fx281_png(3, 3, 2, false, false).0);
+        let gamma = fx306_png(
+            &gamma_ihdr,
+            &[(b"gAMA", &[0, 0, 177, 143])],
+            &[&gamma_idat],
+            &[],
+        );
+        let (tail_ihdr, mut tail_idat) = fx306_parts(&fx281_png(10, 2, 2, false, false).0);
+        tail_idat.extend_from_slice(b"junk");
+        let compressed_tail = fx306_png(&tail_ihdr, &[], &[&tail_idat], &[]);
+        let (extra_ihdr, extra_idat) = fx306_parts(&fx281_png(2, 9, 2, false, false).0);
+        let mut extra_raw = miniz_oxide::inflate::decompress_to_vec_zlib(&extra_idat).unwrap();
+        extra_raw.extend_from_slice(&[0, 1, 2, 3, 4, 5, 6]);
+        let decoded_tail = fx306_png(
+            &extra_ihdr,
+            &[],
+            &[&miniz_oxide::deflate::compress_to_vec_zlib(&extra_raw, 6)],
+            &[],
+        );
+        // Exactly one decoded byte too many fills the sentinel slot and still
+        // ends the zlib stream, so only the output length declines it.
+        let (one_ihdr, one_idat) = fx306_parts(&fx281_png(2, 11, 2, false, false).0);
+        let mut one_raw = miniz_oxide::inflate::decompress_to_vec_zlib(&one_idat).unwrap();
+        one_raw.push(0);
+        let one_byte_tail = fx306_png(
+            &one_ihdr,
+            &[],
+            &[&miniz_oxide::deflate::compress_to_vec_zlib(&one_raw, 6)],
+            &[],
+        );
+        let (trailer_ihdr, trailer_idat) = fx306_parts(&fx281_png(12, 2, 2, false, false).0);
+        let container_tail = fx306_png(&trailer_ihdr, &[], &[&trailer_idat], b"tail");
+        let (adler_ihdr, mut adler_idat) = fx306_parts(&fx281_png(13, 2, 2, false, false).0);
+        let last = adler_idat.len() - 1;
+        adler_idat[last] ^= 0xff;
+        let bad_adler = fx306_png(&adler_ihdr, &[], &[&adler_idat], &[]);
+        let (cut_ihdr, cut_idat) = fx306_parts(&fx281_png(14, 4, 2, false, false).0);
+        let truncated = fx306_png(&cut_ihdr, &[], &[&cut_idat[..cut_idat.len() / 2]], &[]);
+        // An IHDR declaring bit depth 16 over 8-bit rows. The ordinary
+        // decoder refuses any depth but 8, so this is an invalid decode that
+        // keeps the old omission and never reaches the proof.
+        let mut deep_ihdr = fx281_png(15, 2, 2, false, false).0;
+        deep_ihdr[24] = 16;
+        let fixtures: Vec<(&str, Vec<u8>, bool)> = vec![
+            ("rgb", rgb, true),
+            ("gray", gray, true),
+            ("multi-idat", multi, true),
+            ("rgba", rgba, false),
+            ("palette", palette, false),
+            ("adam7", adam7, false),
+            ("loose-filter", loose, false),
+            ("ancillary", gamma, false),
+            ("compressed-tail", compressed_tail, false),
+            ("decoded-tail", decoded_tail, false),
+            ("one-byte-tail", one_byte_tail, false),
+            ("container-tail", container_tail, false),
+            ("bad-adler", bad_adler, false),
+            ("truncated", truncated, false),
+            ("invalid-depth-16", deep_ihdr, false),
+        ];
+        let page = oxml_layout::PageFrame::new(
+            1,
+            612.0,
+            792.0,
+            fixtures
+                .iter()
+                .enumerate()
+                .map(|(index, (_, png, _))| fx306_image(index as f64 * 30.0, png.clone()))
+                .collect(),
+        );
+        let layout = oxml_layout::LayoutResult::new(vec![page.into()], vec![], None, vec![]);
+        let pdf = crate::render_to_pdf_checked(&layout).unwrap();
+        let objects = fx306_pdf_objects(&pdf);
+        let masks = objects
+            .values()
+            .filter_map(|(dict, _)| dict.split("/SMask ").nth(1).map(fx306_refs))
+            .map(|refs| refs[0])
+            .collect::<Vec<_>>();
+        let image = |width: u32, height: u32| {
+            let found = objects
+                .iter()
+                .filter(|(number, (dict, _))| {
+                    !masks.contains(number)
+                        && dict.contains("/Subtype /Image")
+                        && dict.contains(&format!("/Width {width}\n"))
+                        && dict.contains(&format!("/Height {height}\n"))
+                })
+                .map(|(_, object)| object.clone())
+                .collect::<Vec<_>>();
+            assert!(found.len() <= 1);
+            found.into_iter().next()
+        };
+        let mut qualified = Vec::new();
+        for (label, png, qualifies) in &fixtures {
+            let ordinary = decode_image(png, "image/png");
+            let (ihdr, idat) = fx306_parts(png);
+            let width = u32::from_be_bytes(ihdr[0..4].try_into().unwrap());
+            let height = u32::from_be_bytes(ihdr[4..8].try_into().unwrap());
+            let object = image(width, height);
+            // The ordinary decoder stays the acceptance authority.
+            let Some(ordinary) = ordinary else {
+                assert!(object.is_none(), "{label} keeps the old omission");
+                assert!(!qualifies, "{label}");
+                continue;
+            };
+            let (dict, stream) = object.unwrap_or_else(|| panic!("{label} is drawn"));
+            let stream = stream.unwrap();
+            let inflated = miniz_oxide::inflate::decompress_to_vec_zlib(&stream).unwrap();
+            // Exact pixels through whichever filter the dictionary declares.
+            let channels = if ordinary.color_space == "DeviceGray" {
+                1
+            } else {
+                3
+            };
+            let stride = width as usize * channels;
+            let pixels = if dict.contains("/Predictor 15") {
+                let mut previous = vec![0u8; stride];
+                let mut out = Vec::new();
+                for line in inflated.chunks_exact(stride + 1) {
+                    let mut row = vec![0u8; stride];
+                    unfilter_png_row(&line[1..], &previous, &mut row, channels, line[0]).unwrap();
+                    out.extend_from_slice(&row);
+                    previous = row;
+                }
+                out
+            } else {
+                inflated
+            };
+            assert_eq!(pixels, ordinary.data, "{label} pixels");
+            assert_eq!(
+                dict.contains("/SMask"),
+                ordinary.alpha.is_some(),
+                "{label} soft mask"
+            );
+            qualified.push((*label, dict.contains("/DecodeParms"), stream == idat));
+        }
+        // Only the complete qualified domain embeds its own unchanged stream.
+        // The bad Adler, truncated and depth 16 fixtures are invalid ordinary
+        // decodes, absent here, and keep their old omission.
+        assert_eq!(
+            qualified,
+            vec![
+                ("rgb", true, true),
+                ("gray", true, true),
+                ("multi-idat", true, true),
+                ("rgba", false, false),
+                ("palette", false, false),
+                ("adam7", false, false),
+                ("loose-filter", false, false),
+                ("ancillary", false, false),
+                ("compressed-tail", false, false),
+                ("decoded-tail", false, false),
+                ("one-byte-tail", false, false),
+                ("container-tail", false, false),
+            ]
+        );
+        let text = String::from_utf8_lossy(&pdf);
+        assert_eq!(text.matches("/Predictor 15").count(), 3);
+        assert_eq!(text.matches("/Colors 1").count(), 1);
+        assert_eq!(text.matches("/Colors 3").count(), 2);
+        // fx306 additive legs begin
+        // The private proof on the same fixtures, after ordinary success.
+        for (label, png, qualifies) in &fixtures {
+            let Some(ordinary) = decode_image(png, "image/png") else {
+                continue;
+            };
+            let proof = try_pdf_png_stream(png, &ordinary);
+            assert_eq!(proof.is_some(), *qualifies, "{label}");
+            if let Some(proof) = proof {
+                let (ihdr, idat) = fx306_parts(png);
+                assert_eq!(proof.idat, idat, "{label}");
+                assert_eq!(proof.width, ordinary.width);
+                assert_eq!(proof.height, ordinary.height);
+                assert_eq!(proof.colors, if ihdr[9] == 0 { 1 } else { 3 });
+            }
+        }
+        let rgb = &fixtures[0].1;
+        let decoded = decode_image(rgb, "image/png").unwrap();
+        // Row equality, not the header, decides: same size, different pixels.
+        let other = decode_image(&fx281_png(7, 5, 2, false, false).0, "image/png").unwrap();
+        let mut changed = DecodedImage {
+            data: other.data.clone(),
+            ..other
+        };
+        changed.data[17] ^= 1;
+        assert!(try_pdf_png_stream(rgb, &changed).is_none());
+        let shifted = DecodedImage {
+            width: 5,
+            height: 7,
+            ..decode_image(rgb, "image/png").unwrap()
+        };
+        assert!(try_pdf_png_stream(rgb, &shifted).is_none());
+        let jpeg = DecodedImage {
+            is_jpeg: true,
+            ..decode_image(rgb, "image/png").unwrap()
+        };
+        assert!(try_pdf_png_stream(rgb, &jpeg).is_none());
+        // A soft mask or another colour space is not this stream's image.
+        let masked = DecodedImage {
+            alpha: Some(vec![255; 35]),
+            ..decode_image(rgb, "image/png").unwrap()
+        };
+        assert!(try_pdf_png_stream(rgb, &masked).is_none());
+        let gray_space = DecodedImage {
+            color_space: "DeviceGray",
+            ..decode_image(rgb, "image/png").unwrap()
+        };
+        assert!(try_pdf_png_stream(rgb, &gray_space).is_none());
+        // A stream the ordinary decoder rejects never qualifies against a
+        // borrowed decoded result, whatever its header says.
+        for broken in [&fixtures[12].1, &fixtures[13].1] {
+            assert!(try_pdf_png_stream(broken, &decoded).is_none());
+        }
+        // Zero CRC fixtures qualify: the proof claims no CRC validation.
+        assert_eq!(&rgb[29..33], &[0, 0, 0, 0]);
+        assert!(try_pdf_png_stream(rgb, &decoded).is_some());
+        // fx306 additive legs end
     }
 }

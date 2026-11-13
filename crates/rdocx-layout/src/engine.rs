@@ -3630,6 +3630,8 @@ struct RestartCache {
     outlines: Vec<oxml_layout::OutlineEntry>,
     checkpoints: Vec<paginator::PaginationCheckpoint>,
     font_trace: Vec<FontId>,
+    /// Persistent manager font of each result-local font ID in `pages`.
+    result_font_ids: Vec<FontId>,
     bytes: usize,
 }
 
@@ -6720,15 +6722,23 @@ impl Engine {
 
         // Remap persistent manager ids to result-local ids and omit faces that
         // are no longer present in the current layout.
-        let fonts = if self.font_manager.every_loaded_font_is_current() {
-            self.font_manager.all_font_data()
+        let (fonts, mut result_font_ids) = if self.font_manager.every_loaded_font_is_current() {
+            // Dense loaded IDs in current order: the identity mapping.
+            (
+                self.font_manager.all_font_data(),
+                self.font_manager.current_layout_fonts().to_vec(),
+            )
         } else {
             let current_fonts = self.font_manager.current_layout_fonts().to_vec();
             canonicalize_layout_fonts(&mut pages, &self.font_manager, &current_fonts)?
         };
         if let Some(cache) = self.restart_cache.as_ref() {
+            // A retained final page carries the result-local IDs of its own
+            // layout, so it is restored only under this layout's same mapping.
+            let same_font_map = cache.result_font_ids == result_font_ids;
             for (page_index, reuse) in reuse_result_pages.into_iter().enumerate() {
                 if reuse
+                    && same_font_map
                     && cache.policies.get(page_index) == page_policies.get(page_index)
                     && let Some(retained) = cache.pages.get(page_index)
                 {
@@ -6799,6 +6809,7 @@ impl Engine {
             outlines.shrink_to_fit();
             checkpoints.shrink_to_fit();
             font_trace.shrink_to_fit();
+            result_font_ids.shrink_to_fit();
             for fragments in &mut body_fragments {
                 fragments.shrink_to_fit();
             }
@@ -6818,6 +6829,7 @@ impl Engine {
                 outlines: outlines.clone(),
                 checkpoints,
                 font_trace,
+                result_font_ids,
                 bytes: 0,
             };
             candidate.outlines.shrink_to_fit();
@@ -8838,7 +8850,7 @@ fn canonicalize_layout_fonts(
     pages: &mut [Arc<PageFrame>],
     font_manager: &FontManager,
     current_fonts: &[FontId],
-) -> Result<Vec<oxml_layout::FontData>> {
+) -> Result<(Vec<oxml_layout::FontData>, Vec<FontId>)> {
     fn collect(
         elements: &[PositionedElement],
         remap: &mut HashMap<FontId, FontId>,
@@ -8902,7 +8914,7 @@ fn canonicalize_layout_fonts(
         collect(&page.elements, &mut remap, &mut order);
     }
     let mut fonts = Vec::with_capacity(order.len());
-    for persistent_id in order {
+    for &persistent_id in &order {
         let mut font = font_manager.font_data(persistent_id)?;
         font.id = remap[&persistent_id];
         fonts.push(font);
@@ -8910,7 +8922,7 @@ fn canonicalize_layout_fonts(
     for page in pages {
         rewrite(&mut Arc::make_mut(page).elements, &remap);
     }
-    Ok(fonts)
+    Ok((fonts, order))
 }
 
 fn restart_block_is_safe<B: LayoutBlockLike>(block: &B) -> bool {
@@ -9036,6 +9048,7 @@ fn restart_cache_bytes(cache: &RestartCache) -> usize {
             cache
                 .font_trace
                 .capacity()
+                .saturating_add(cache.result_font_ids.capacity())
                 .saturating_mul(std::mem::size_of::<FontId>()),
         );
     let paint_bytes = cache
@@ -25260,6 +25273,92 @@ mod tests {
     }
 
     #[test]
+    fn fx306_cached_pages_require_final_font_map() {
+        fn paragraph(text: &str, family: &str) -> BodyContent {
+            let mut paragraph = CT_P::new();
+            paragraph
+                .add_run(text)
+                .properties
+                .get_or_insert_default()
+                .font_ascii = Some(family.to_owned());
+            BodyContent::Paragraph(Box::new(paragraph))
+        }
+        let mut input = make_input_with_text("Opening paragraph");
+        for index in 0..150 {
+            input
+                .document
+                .body
+                .content
+                .push(std::sync::Arc::new(paragraph(
+                    &format!("Body paragraph {index}, long enough to wrap at the page width."),
+                    "Carlito",
+                )));
+        }
+        input
+            .document
+            .body
+            .content
+            .push(std::sync::Arc::new(paragraph(
+                "Last in a second family",
+                "Caladea",
+            )));
+        let last = input.document.body.content.len() - 1;
+        let cold = |input: &LayoutInput| {
+            Engine::new_deterministic()
+                .expect("bundled fonts load")
+                .layout(input)
+                .expect("cold layout")
+        };
+        let mut engine = Engine::new_deterministic().expect("bundled fonts load");
+        let first = engine.layout(&input).expect("first layout");
+        assert!(first.pages.len() >= 3, "{}", first.pages.len());
+        let map = |engine: &Engine| {
+            engine
+                .restart_cache
+                .as_ref()
+                .expect("restart record retained")
+                .result_font_ids
+                .clone()
+        };
+        let first_map = map(&engine);
+        assert_eq!(first_map.len(), first.fonts.len());
+
+        // Same final font map: compatible restart stays positive.
+        input.document.body.content[last] =
+            std::sync::Arc::new(paragraph("Last in the same second family", "Caladea"));
+        let warm = engine.layout(&input).expect("warm layout");
+        assert_eq!(format!("{warm:?}"), format!("{:?}", cold(&input)));
+        assert_eq!(map(&engine), first_map);
+        assert!(Arc::ptr_eq(&first.pages[0], &warm.pages[0]));
+
+        // The second family leaves, so the final map differs. Output still
+        // equals cold, and no retained final page from the old map returns.
+        let held = format!("{:?}", warm.pages);
+        input.document.body.content[last] =
+            std::sync::Arc::new(paragraph("Last now in the first family", "Carlito"));
+        let changed = engine.layout(&input).expect("changed map layout");
+        assert_eq!(format!("{changed:?}"), format!("{:?}", cold(&input)));
+        assert_ne!(map(&engine), first_map);
+        assert!(!Arc::ptr_eq(&warm.pages[0], &changed.pages[0]));
+        // The held pages, shared with the retained record that this layout
+        // remapped, read exactly as they did before it.
+        assert_eq!(format!("{:?}", warm.pages), held);
+
+        // The map's vector capacity is charged with the restart record.
+        let mut cache = engine
+            .restart_cache
+            .take()
+            .expect("restart record retained");
+        let before = restart_cache_bytes(&cache);
+        let capacity = cache.result_font_ids.capacity();
+        cache.result_font_ids.reserve_exact(capacity + 1_000);
+        assert_eq!(
+            restart_cache_bytes(&cache) - before,
+            (cache.result_font_ids.capacity() - capacity) * std::mem::size_of::<FontId>()
+        );
+    }
+
+    #[test]
     fn shared_layout_context_changes_cannot_serve_stale_blocks() {
         let mut input = make_input_with_text("context-sensitive cache identity");
         let mut warm_engine = Engine::new_deterministic().expect("bundled fonts load");
@@ -29191,6 +29290,7 @@ mod tests {
                 outlines: Vec::new(),
                 checkpoints: Vec::new(),
                 font_trace: Vec::new(),
+                result_font_ids: Vec::new(),
                 bytes: 0,
             };
             mutate(&mut candidate);
@@ -29221,6 +29321,9 @@ mod tests {
         });
         assert_capacity_rejected("font trace vector capacity is charged", |cache| {
             cache.font_trace = Vec::with_capacity(over_limit::<FontId>());
+        });
+        assert_capacity_rejected("result font map capacity is charged", |cache| {
+            cache.result_font_ids = Vec::with_capacity(over_limit::<FontId>());
         });
         assert_capacity_rejected("body payload capacity is charged", |cache| {
             cache.body.push(RestartBodyEntry::Paragraph {

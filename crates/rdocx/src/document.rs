@@ -8485,6 +8485,9 @@ pub struct Document {
     normal_layout_engine: Mutex<Option<rdocx_layout::engine::Engine>>,
     /// Bundled-font-only layout used by deterministic rendering.
     deterministic_layout_cache: Mutex<Option<Arc<rdocx_layout::WordLayoutResult>>>,
+    /// Deterministic engine retained after its last successful miss layout.
+    /// Locked only after `deterministic_layout_cache`.
+    deterministic_layout_engine: Mutex<Option<rdocx_layout::engine::Engine>>,
     /// Reusable bundled-font engine with caller faces at highest priority.
     bundled_fallback_layout_engine: Mutex<Option<rdocx_layout::engine::Engine>>,
 }
@@ -8494,6 +8497,7 @@ struct StagedCommitOrigin {
     package: OpcPackage,
     signature_invalidated: bool,
     normal_engine: Mutex<Option<rdocx_layout::engine::Engine>>,
+    deterministic_engine: Mutex<Option<rdocx_layout::engine::Engine>>,
     bundled_engine: Mutex<Option<rdocx_layout::engine::Engine>>,
 }
 
@@ -8671,6 +8675,7 @@ fn bundle_relationship_precedes_story(rel_type: &str) -> bool {
 #[cfg(test)]
 thread_local! {
     static LAYOUT_INVOCATIONS: Cell<usize> = const { Cell::new(0) };
+    static FX306_DETERMINISTIC_CONSTRUCTIONS: Cell<usize> = const { Cell::new(0) };
     static FX282_STYLES_WORK: Cell<[usize; 2]> = const { Cell::new([0, 0]) };
     static FX282_CELL_EDITS: Cell<[usize; 2]> = const { Cell::new([0, 0]) };
     static FAIL_NEXT_HEADER_FOOTER_SERIALIZATION: Cell<bool> = const { Cell::new(false) };
@@ -27235,6 +27240,7 @@ impl Document {
             layout_cache: Mutex::new(None),
             normal_layout_engine: Mutex::new(None),
             deterministic_layout_cache: Mutex::new(None),
+            deterministic_layout_engine: Mutex::new(None),
             bundled_fallback_layout_engine: Mutex::new(None),
             parsed: None,
             main_body_scans: Arc::new(Mutex::new(MainBodyScans::default())),
@@ -27401,6 +27407,7 @@ impl Document {
             layout_cache: Mutex::new(None),
             normal_layout_engine: Mutex::new(None),
             deterministic_layout_cache: Mutex::new(None),
+            deterministic_layout_engine: Mutex::new(None),
             bundled_fallback_layout_engine: Mutex::new(None),
         };
         #[cfg(debug_assertions)]
@@ -29332,6 +29339,10 @@ impl Document {
             package,
             signature_invalidated: self.package_signatures_invalidated,
             normal_engine: std::mem::replace(&mut self.normal_layout_engine, Mutex::new(None)),
+            deterministic_engine: std::mem::replace(
+                &mut self.deterministic_layout_engine,
+                Mutex::new(None),
+            ),
             bundled_engine: std::mem::replace(
                 &mut self.bundled_fallback_layout_engine,
                 Mutex::new(None),
@@ -29343,6 +29354,7 @@ impl Document {
         source_package: &OpcPackage,
         source_invalidated: bool,
         normal_engine: &mut Mutex<Option<rdocx_layout::engine::Engine>>,
+        deterministic_engine: &mut Mutex<Option<rdocx_layout::engine::Engine>>,
         bundled_engine: &mut Mutex<Option<rdocx_layout::engine::Engine>>,
         mut candidate: Self,
     ) -> Self {
@@ -29359,6 +29371,10 @@ impl Document {
                 ));
         std::mem::swap(normal_engine, &mut candidate.normal_layout_engine);
         std::mem::swap(
+            deterministic_engine,
+            &mut candidate.deterministic_layout_engine,
+        );
+        std::mem::swap(
             bundled_engine,
             &mut candidate.bundled_fallback_layout_engine,
         );
@@ -29370,6 +29386,7 @@ impl Document {
             &self.package,
             self.package_signatures_invalidated,
             &mut self.normal_layout_engine,
+            &mut self.deterministic_layout_engine,
             &mut self.bundled_fallback_layout_engine,
             candidate,
         );
@@ -29971,6 +29988,7 @@ impl Document {
             layout_cache: Mutex::new(None),
             normal_layout_engine: Mutex::new(None),
             deterministic_layout_cache: Mutex::new(None),
+            deterministic_layout_engine: Mutex::new(None),
             bundled_fallback_layout_engine: Mutex::new(None),
             parsed,
             main_body_scans: Arc::new(Mutex::new(MainBodyScans {
@@ -30096,11 +30114,30 @@ impl Document {
         let input = self.build_layout_input()?;
         #[cfg(test)]
         record_layout_invocation();
-        let mut engine = rdocx_layout::engine::Engine::new_deterministic()?;
+        // The attempt owns the engine. A failure or unwind drops it, so no
+        // history of a failed layout is retained.
+        let retained = self
+            .deterministic_layout_engine
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        let mut engine = match retained {
+            Some(engine) => engine,
+            None => {
+                let engine = rdocx_layout::engine::Engine::new_deterministic()?;
+                #[cfg(test)]
+                FX306_DETERMINISTIC_CONSTRUCTIONS.set(FX306_DETERMINISTIC_CONSTRUCTIONS.get() + 1);
+                engine
+            }
+        };
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         let layout = Arc::new(layout);
+        *self
+            .deterministic_layout_engine
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(engine);
         *cache = Some(Arc::clone(&layout));
         Ok(layout)
     }
@@ -36216,6 +36253,7 @@ impl Document {
                 &origin.package,
                 origin.signature_invalidated,
                 &mut origin.normal_engine,
+                &mut origin.deterministic_engine,
                 &mut origin.bundled_engine,
                 updated,
             ),
@@ -36259,6 +36297,7 @@ impl Document {
             &origin.package,
             origin.signature_invalidated,
             &mut origin.normal_engine,
+            &mut origin.deterministic_engine,
             &mut origin.bundled_engine,
             updated,
         );
@@ -52221,6 +52260,7 @@ impl Document {
                     &origin.package,
                     origin.signature_invalidated,
                     &mut origin.normal_engine,
+                    &mut origin.deterministic_engine,
                     &mut origin.bundled_engine,
                     updated,
                 ),
@@ -52721,6 +52761,7 @@ impl Document {
             &origin.package,
             origin.signature_invalidated,
             &mut origin.normal_engine,
+            &mut origin.deterministic_engine,
             &mut origin.bundled_engine,
             self,
         );
@@ -81216,7 +81257,9 @@ mod tests {
             assert!(Arc::ptr_eq(&bundled(&document), &b1), "bundled base kept");
         }
 
-        // One-shot caller and deterministic layouts are cold on every call.
+        // One-shot caller layouts are cold on every call. The deterministic
+        // Engine is separate from the bundled base. It is retained per
+        // Document (F-X306) and reuses its own registry base.
         let carlito: &[u8] = include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf");
         let caller = [("Calibri", carlito)];
         let o1 = picture(&document.layout_with_fonts(&caller).unwrap());
@@ -81226,10 +81269,16 @@ mod tests {
         edit(&mut document);
         let d2 = picture(&document.layout_deterministic().unwrap());
         for (index, cold) in [&o1, &o2, &d1, &d2].into_iter().enumerate() {
-            assert!(!Arc::ptr_eq(cold, &b1), "one-shot leg {index} is cold");
+            assert!(
+                !Arc::ptr_eq(cold, &b1),
+                "leg {index} keeps off the bundled base"
+            );
         }
         assert!(!Arc::ptr_eq(&o1, &o2));
-        assert!(!Arc::ptr_eq(&d1, &d2));
+        assert!(
+            Arc::ptr_eq(&d1, &d2),
+            "the retained deterministic Engine reuses its own registry base"
+        );
 
         // A staging clone, a reopened document and a new document start cold.
         let clone = document.clone_for_staging();
@@ -81274,7 +81323,23 @@ mod tests {
         let held = document
             .layout_with_fonts_and_bundled_fallback(&fonts)
             .unwrap();
+        // The retained deterministic Engine is warm on its own base before
+        // the replacement (F-X306).
+        let held_deterministic = document.layout_deterministic().unwrap();
+        assert!(
+            Arc::ptr_eq(&picture(&held_deterministic), &d2),
+            "the deterministic layout is warm"
+        );
         document.replace_image(&rel_id, &second).unwrap();
+        // The next deterministic layout carries the new bytes, and the held
+        // deterministic result keeps the old ones.
+        let replaced = picture(&document.layout_deterministic().unwrap());
+        assert_eq!(&*replaced, second.as_slice(), "deterministic new bytes");
+        assert_eq!(
+            &*picture(&held_deterministic),
+            first.as_slice(),
+            "held deterministic bytes"
+        );
         let r1 = bundled(&document);
         assert_eq!(&*r1, second.as_slice());
         assert!(!Arc::ptr_eq(&r1, &b1));
@@ -81285,6 +81350,7 @@ mod tests {
         );
         drop(document);
         assert_eq!(&*picture(&held), first.as_slice());
+        assert_eq!(&*picture(&held_deterministic), first.as_slice());
     }
 
     #[test]
@@ -84051,12 +84117,14 @@ mod tests {
             held_tracked_pages
         );
 
-        // Work, after every semantic result: the retained engine holds one
+        // Work, after every semantic result: each retained engine holds one
         // production Weak per plain owner, none for the nonplain paragraph,
         // and the edited slot's new owner is bound after its writer ran.
+        // The first reading follows the normal engine only. The second also
+        // follows the retained deterministic engine (F-X306).
         assert_eq!(
             (bound_first, bound_after_edit),
-            (vec![1, 1, 0, 1], vec![1, 1, 0, 1])
+            (vec![1, 1, 0, 1], vec![2, 2, 0, 2])
         );
     }
 
@@ -98714,6 +98782,371 @@ mod tests {
         assert!(!invalid);
         assert_eq!(work[2], [1, 1, 0, 0]);
         assert_eq!(extent, [0, 0, styles.len() as u64]);
+    }
+
+    /// `count` body paragraphs spanning several deterministic pages. The
+    /// first two carry one run each in `first` and `second`.
+    fn fx306_history_document(count: usize, first: &str, second: &str, tail: &str) -> Document {
+        let mut document = Document::new();
+        document
+            .add_paragraph("")
+            .add_run("Opening family")
+            .font(first);
+        document
+            .add_paragraph("")
+            .add_run("Second family")
+            .font(second);
+        // Kerning pairs, so the Word pair permission changes positions.
+        let mut kerned = document.add_paragraph("");
+        let mut run = kerned.add_run("AVA To WAVE, Yo LT");
+        run.set_font("Carlito");
+        run.set_kern_value(Some(1.0));
+        for index in 2..count {
+            document.add_paragraph(&format!(
+                "Paragraph {index} of the retained deterministic engine history, long enough to wrap."
+            ));
+        }
+        document.add_paragraph(tail);
+        document
+    }
+
+    #[test]
+    fn fx306_deterministic_engine_history_is_local() {
+        let pdf = |result: &rdocx_layout::WordLayoutResult| {
+            oxml_pdf::render_to_pdf_checked(&result.layout).unwrap()
+        };
+        let families = |result: &rdocx_layout::WordLayoutResult| {
+            result
+                .layout
+                .fonts
+                .iter()
+                .map(|font| (font.id, font.family.clone()))
+                .collect::<Vec<_>>()
+        };
+        let cold = |first: &str, second: &str, tail: &str, mode: Option<&str>| {
+            let mut document = fx306_history_document(120, first, second, tail);
+            if let Some(mode) = mode {
+                document
+                    .set_compatibility_setting(
+                        "compatibilityMode",
+                        "http://schemas.microsoft.com/office/word",
+                        mode,
+                    )
+                    .unwrap();
+            }
+            document.layout_deterministic().unwrap()
+        };
+        let mut document = fx306_history_document(120, "Carlito", "Caladea", "Tail one.");
+        let held = document.layout_deterministic().unwrap();
+        let held_pages = held.layout.pages.clone();
+        let held_pdf = pdf(&held);
+        assert!(held.layout.pages.len() >= 3, "{}", held.layout.pages.len());
+        // An unchanged default hit is the same completed result.
+        assert!(Arc::ptr_eq(
+            &held,
+            &document.layout_deterministic().unwrap()
+        ));
+
+        // A real edit after the first pages, then a deterministic miss.
+        document.add_paragraph("Appended after the held result.");
+        let warm = document.layout_deterministic().unwrap();
+        let mut expected = fx306_history_document(120, "Carlito", "Caladea", "Tail one.");
+        expected.add_paragraph("Appended after the held result.");
+        let expected = expected.layout_deterministic().unwrap();
+        assert!(pdf(&warm) == pdf(&expected), "warm and cold output agree");
+        assert_eq!(families(&warm), families(&expected));
+        assert!(document.to_pdf_deterministic().unwrap() == pdf(&expected));
+        // The held result and its page frames stay as they were.
+        assert!(pdf(&held) == held_pdf, "held output");
+        assert!(
+            held.layout
+                .pages
+                .iter()
+                .zip(&held_pages)
+                .all(|(page, before)| Arc::ptr_eq(page, before))
+        );
+        // Real compatible reuse: the retained engine restores the unchanged
+        // first page from its previous successful layout.
+        assert!(
+            Arc::ptr_eq(&held.layout.pages[0], &warm.layout.pages[0]),
+            "the default deterministic route reuses its own engine history"
+        );
+
+        // Both fonts stay used while their first-occurrence order reverses.
+        let mut document = fx306_history_document(120, "Carlito", "Caladea", "Tail two.");
+        document.layout_deterministic().unwrap();
+        document
+            .paragraph_mut(0)
+            .unwrap()
+            .run_mut(0)
+            .unwrap()
+            .set_font("Caladea");
+        document
+            .paragraph_mut(1)
+            .unwrap()
+            .run_mut(0)
+            .unwrap()
+            .set_font("Carlito");
+        let reversed = document.layout_deterministic().unwrap();
+        let expected = cold("Caladea", "Carlito", "Tail two.", None);
+        assert!(pdf(&reversed) == pdf(&expected), "reversed fonts");
+        assert_eq!(families(&reversed), families(&expected));
+        assert_eq!(families(&reversed)[0].1, "Caladea");
+        // Withholding the pair permission reaches the retained engine.
+        document
+            .set_compatibility_setting(
+                "compatibilityMode",
+                "http://schemas.microsoft.com/office/word",
+                "14",
+            )
+            .unwrap();
+        let withheld = document.layout_deterministic().unwrap();
+        assert!(
+            pdf(&withheld) != pdf(&reversed),
+            "the permission moves glyphs"
+        );
+        assert!(
+            pdf(&withheld) == pdf(&cold("Caladea", "Carlito", "Tail two.", Some("14"))),
+            "pair permission"
+        );
+
+        // A successful same-origin staged mutation carries the engine.
+        let before = document.layout_deterministic().unwrap();
+        let count = document.replace_all(&std::collections::HashMap::from([(
+            "Tail two.",
+            "Tail three.",
+        )]));
+        assert_eq!(count, 1);
+        let carried = document.layout_deterministic().unwrap();
+        // A staging copy of the same document lays out cold.
+        let expected = document.clone_for_staging().layout_deterministic().unwrap();
+        assert!(pdf(&carried) == pdf(&expected), "carried and cold agree");
+        assert!(
+            Arc::ptr_eq(&before.layout.pages[0], &carried.layout.pages[0]),
+            "the committed candidate keeps the retained deterministic engine"
+        );
+        // fx306 additive legs begin
+        let slot = |document: &Document| {
+            document
+                .deterministic_layout_engine
+                .lock()
+                .unwrap()
+                .as_ref()
+                .map(|engine| engine as *const _ as usize)
+        };
+        // The consumed owned route moves the engine into its candidate.
+        assert!(slot(&document).is_some());
+        let (mut staged, counts) = document
+            .try_replace_all_expected_owned(&[("Tail three.", "Tail four.", Some(1))])
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(counts, vec![1]);
+        let retained = slot(&staged);
+        assert!(retained.is_some());
+        // A staging copy, a new document and an opened document start cold.
+        let copy = staged.clone_for_staging();
+        assert!(slot(&copy).is_none());
+        assert!(slot(&Document::new()).is_none());
+        let reopened =
+            Document::from_bytes(&staged.clone_for_staging().to_bytes().unwrap()).unwrap();
+        assert!(slot(&reopened).is_none());
+        let copied = copy.layout_deterministic().unwrap();
+        assert!(!Arc::ptr_eq(
+            &carried.layout.pages[0],
+            &copied.layout.pages[0]
+        ));
+        // Tracked views, caller fonts and role-specific transfers keep their
+        // own engines and never touch this slot.
+        let tracked = staged
+            .layout_deterministic_with_options(RenderOptions {
+                revision_view: rdocx_layout::RevisionView::Tracked,
+                ..RenderOptions::default()
+            })
+            .unwrap();
+        assert!(!tracked.layout.pages.is_empty());
+        let (family, bytes) = oxml_layout::bundled_fonts::bundled_font_data()[0];
+        staged
+            .layout_with_fonts_and_bundled_fallback(&[(family, bytes)])
+            .unwrap();
+        let mut other = Document::new();
+        other.transfer_reusable_layout_from(&mut staged);
+        other.transfer_reusable_bundled_fallback_layout_from(&mut staged, &[(family, bytes)]);
+        assert_eq!(slot(&staged), retained);
+        assert!(slot(&other).is_none());
+        // The last owner drops its engine. Held results keep their pages.
+        drop(staged);
+        drop(copy);
+        assert!(pdf(&held) == held_pdf, "held output");
+        assert!(pdf(&carried) == pdf(&expected), "carried after drop");
+
+        // A consumed staged failure drops the engine its origin moved. A
+        // watcher copy shares the receiver's body owners, so the retained
+        // engine's restart owner rows show as Weak counts until it drops.
+        let weak = |document: &Document| {
+            document
+                .document
+                .body
+                .content
+                .iter()
+                .map(Arc::weak_count)
+                .collect::<Vec<_>>()
+        };
+        let consumed = fx306_history_document(40, "Carlito", "Caladea", "Tail five.");
+        consumed.layout_deterministic().unwrap();
+        let watcher = consumed.clone_for_staging();
+        let bound = weak(&watcher);
+        assert!(slot(&consumed).is_some());
+        assert!(bound.iter().any(|count| *count > 0), "{bound:?}");
+        let failed = consumed
+            .try_replace_all_expected_owned(&[("Tail five.", "Unused", Some(2))])
+            .unwrap();
+        assert!(failed.is_err());
+        assert_eq!(
+            weak(&watcher),
+            vec![0; bound.len()],
+            "the consumed failure dropped its moved engine"
+        );
+
+        // A pre-input failure has not taken the retained engine, and the next
+        // successful miss reuses it.
+        let mut prepared = fx306_history_document(40, "Carlito", "Caladea", "Tail six.");
+        let first = prepared.layout_deterministic().unwrap();
+        let engine = slot(&prepared);
+        assert!(engine.is_some());
+        let table = prepared.font_table.take();
+        let part = prepared
+            .font_table_part_name
+            .replace("/word/fontTable.xml".to_owned());
+        prepared.invalidate_layout();
+        let refused = prepared.layout_deterministic();
+        assert!(
+            matches!(&refused, Err(Error::Other(message)) if message == "font table is unmodeled"),
+            "{:?}",
+            refused.map(|_| ())
+        );
+        assert_eq!(
+            slot(&prepared),
+            engine,
+            "a pre-input failure keeps the slot"
+        );
+        prepared.font_table = table;
+        prepared.font_table_part_name = part;
+        prepared.invalidate_layout();
+        let constructions = FX306_DETERMINISTIC_CONSTRUCTIONS.get();
+        let again = prepared.layout_deterministic().unwrap();
+        assert!(
+            pdf(&again) == pdf(&first),
+            "restored input lays out as before"
+        );
+        assert_eq!(FX306_DETERMINISTIC_CONSTRUCTIONS.get(), constructions);
+        assert!(Arc::ptr_eq(&first.layout.pages[0], &again.layout.pages[0]));
+
+        // An embedded font alias change reaches the retained engine. The run
+        // family becomes an alias of an embedded face only after a warm layout.
+        let face = include_bytes!("../../oxml-layout/fonts/LiberationMono-Regular.ttf");
+        let mut aliased = fx306_history_document(40, "Carlito", "FX306 alias two", "Tail seven.");
+        aliased
+            .embed_font(
+                "FX306 alias source",
+                EmbeddedFont::new(
+                    EmbeddedFontKind::Regular,
+                    face.to_vec(),
+                    derive_font_key(face).unwrap(),
+                    FontEmbeddingLicense::new(true, "OFL 1.1"),
+                ),
+            )
+            .unwrap();
+        let unaliased = aliased.layout_deterministic().unwrap();
+        assert!(slot(&aliased).is_some());
+        let table = aliased.font_table.as_mut().map(Arc::make_mut).unwrap();
+        let reference = table
+            .fonts()
+            .iter()
+            .find(|font| font.name == "FX306 alias source")
+            .unwrap()
+            .embedded_fonts[0]
+            .clone();
+        table.set_font("FX306 alias two".to_owned(), None, None, None);
+        table.set_embedded_font("FX306 alias two", reference);
+        aliased.font_table_dirty = true;
+        aliased.invalidate_layout();
+        let realiased = aliased.layout_deterministic().unwrap();
+        let cold_alias = aliased.clone_for_staging().layout_deterministic().unwrap();
+        assert!(
+            pdf(&cold_alias) != pdf(&unaliased),
+            "the alias selects the embedded face"
+        );
+        assert!(
+            pdf(&realiased) == pdf(&cold_alias),
+            "an alias change reaches the retained engine"
+        );
+        assert_eq!(families(&realiased), families(&cold_alias));
+
+        // The empty caller-font route is the default deterministic route. Its
+        // miss takes the retained engine and publishes the shared result.
+        let mut empty = fx306_history_document(40, "Carlito", "Caladea", "Tail eight.");
+        let held_empty = empty.layout_deterministic().unwrap();
+        empty.add_paragraph("Appended for the empty caller-font route.");
+        let cold_empty = pdf(&empty.clone_for_staging().layout_deterministic().unwrap());
+        LAYOUT_INVOCATIONS.set(0);
+        let constructions = FX306_DETERMINISTIC_CONSTRUCTIONS.get();
+        let (bytes, _) = empty
+            .to_pdf_with_diagnostics(&[], RenderOptions::default())
+            .unwrap();
+        assert!(bytes == cold_empty, "empty caller fonts and cold agree");
+        let published = empty.layout_deterministic().unwrap();
+        assert!(pdf(&published) == cold_empty);
+        assert_eq!(
+            LAYOUT_INVOCATIONS.get(),
+            1,
+            "the empty route published the deterministic result"
+        );
+        assert_eq!(FX306_DETERMINISTIC_CONSTRUCTIONS.get(), constructions);
+        assert!(Arc::ptr_eq(
+            &held_empty.layout.pages[0],
+            &published.layout.pages[0]
+        ));
+
+        // A nonconsuming failed staging never takes the live receiver's engine.
+        let mut live = fx306_history_document(40, "Carlito", "Caladea", "Tail nine.");
+        let held_live = live.layout_deterministic().unwrap();
+        let engine = slot(&live);
+        assert!(engine.is_some());
+        let mismatch = live
+            .try_replace_all_expected(&[("Tail nine.", "Unused", Some(2))])
+            .unwrap();
+        assert!(mismatch.is_err());
+        assert!(
+            Arc::ptr_eq(&held_live, &live.layout_deterministic().unwrap()),
+            "the failed staging left the document unchanged"
+        );
+        assert_eq!(slot(&live), engine, "the failed staging left the engine");
+        // fx306 additive legs end
+    }
+
+    #[test]
+    fn fx306_count_real_completed_work() {
+        // One deterministic layout, then three public body edits each followed
+        // by a deterministic layout through the default bundled route.
+        let mut document = fx306_history_document(40, "Carlito", "Caladea", "Tail.");
+        LAYOUT_INVOCATIONS.set(0);
+        FX306_DETERMINISTIC_CONSTRUCTIONS.set(0);
+        let first = document.layout_deterministic().unwrap();
+        assert!(!first.layout.pages.is_empty());
+        for edit in 0..3 {
+            document.add_paragraph(&format!("Edit {edit}."));
+            let edited = document.layout_deterministic().unwrap();
+            assert!(!Arc::ptr_eq(&first, &edited));
+        }
+        // A completed-cache hit is not a layout and constructs nothing.
+        document.layout_deterministic().unwrap();
+        assert_eq!(LAYOUT_INVOCATIONS.get(), 4, "real layouts");
+        assert_eq!(
+            FX306_DETERMINISTIC_CONSTRUCTIONS.get(),
+            1,
+            "cold deterministic Engine constructions"
+        );
     }
 }
 

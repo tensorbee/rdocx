@@ -115,12 +115,12 @@ Intentional PDF resource/font-name/stream dedup and PNG encoding delta must be d
 ## Implementation checklist
 
 - [x] Root reconciled the selected source contract and answered design decisions. Actual implementation and final qualification are still pending.
-- [ ] Revalidate source pins, actual dependencies and shared file leases before claim.
-- [ ] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
-- [ ] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
-- [ ] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
-- [ ] Update exactly the HLD worklist, then obtain an actual independent microscope.
-- [ ] Integrate applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
+- [x] Revalidate source pins, actual dependencies and shared file leases before claim.
+- [x] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
+- [x] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
+- [x] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
+- [x] Update exactly the HLD worklist, then obtain an actual independent microscope.
+- [x] Integrate applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
 
 ## Contract closure
 
@@ -409,3 +409,5 @@ Recorded by the claude INT from the F-X306 writer's composition stop (`~/rdocx-t
 - A deterministic same-length image replacement leg is added beside the existing normal Engine leg. After a warm deterministic layout, replacing a picture with different bytes of the same length must give the new bytes in the next deterministic layout while a held earlier result keeps the old bytes. A test-only mutant keying the registry on length only must be RED on that leg.
 
 This adds to revision 4 of the composition clarification and changes no other F-X301 or F-X306 value.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f306-impl-1`. Microscope pass 1 found 0 defects and 3 smells, remediated in behaviour commit cfcdd9eb with a real Base observation of the repeated logo leg and five lifecycle legs whose mutants E1 to E5 are RED. Pass 2 ended at 0 defects and 0 smells. The worker then composed canonical at f58b5f6b under revision 4 of the composition clarification and composition note 2, removing the F-X301 decode memo in favour of the identity index, setting the F-X301 and F-X305 values the clarification lists, and adding the deterministic same-length replacement leg with M9 and L1 RED. Composition review pass 1 reproduced the F-X306-alone digest and the integrated page contents independently and ended at 0 defects and 0 smells. The writer amended the unpushed merge commit message to name its real second parent, and the review confirmed only the message changed. Final numerical, memory, public, typing, schema, WASM, archive, hash and pixel debt stays with the final sprint gate.
