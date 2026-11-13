@@ -717,3 +717,17 @@ Recorded by the claude INT from independent microscope pass 4 (`~/rdocx-temp-cus
 **Style `w:aliases`.** The Problem section and A3 treat `w:aliases` as a decoded style scalar. It is not modelled: it is style child rank 1 (`crates/rdocx-oxml/src/styles.rs:1952`), `style_scalar_rank` admits only ranks 0 and 2 to 11 (`:1977-1979`), so the element is captured into `extra_xml` and replayed byte for byte, with no read and no regeneration. The A3 `w:aliases` value therefore proves verbatim preservation, not decoding.
 
 **Numbering level `w:pStyle`.** The numbering level `w:lvl/w:pStyle` stays an unchanged R1 reader through `typed_leaf_value` (`numbering.rs:3334`, `:3460`, `decoded_and_normalized_value` at `:788-790`) and refuses a value it cannot decode, as before. Only the paragraph property `w:pStyle` (`paragraph_properties.rs:986`) gains the raw text fallback. The HLD 04 paragraph names the readers exactly.
+
+## Local provider checkpoint, 2026-11-13
+
+The claude INT approves the scoped local gate as the genuine LOCAL provider gate for the formal consumer F-X317, under the run-sprint dependency-prefix route. It actually passed:
+- predecessor RED and fixed GREEN on 75 Native integration legs.
+- the rdocx-oxml A1 to A5 legs.
+- the oxml-core and rpptx A12 legs.
+- Python A13, 20 of 20 on a composed wheel.
+- mutants M1 to M19.
+- strict lint, format and prose.
+- byte-identical composed, canonical and Base harness manifests.
+- independent microscope passes 1 to 5 and composition pass 1, ending at 0 defects and 0 smells.
+
+The provider source is integrated at `671ea8a9`, the squash of the reviewed worker head `bc6babe5`, and is an ancestor of the canonical head F-X317 claims from. The private `escape_attribute_value` in `crates/rpptx/src/lib.rs` that F-X317 reuses is in that source, with one definition and two custom property callers. Every final sprint obligation stays pending, including the complete installed Python suite on the integrated wheel and the hash harness. No AS_BUILT or SPRINT_TRACKER entry is written here.

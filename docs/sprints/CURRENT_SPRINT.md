@@ -51,7 +51,7 @@
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | M | done | - |
 | F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S | done | - |
 | F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | M | done | - |
-| F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | L | in-progress | claude |
+| F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | L | done | - |
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | done | - |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M | pending | - |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | pending | - |
