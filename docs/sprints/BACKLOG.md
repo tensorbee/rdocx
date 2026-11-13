@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 348 | 313 | 21 | 10 |
-| **Total** | **679** | **595** | **21** | **59** |
+| X, Cross-cutting | 348 | 313 | 22 | 9 |
+| **Total** | **679** | **595** | **22** | **58** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -902,7 +902,7 @@ HLD14 contract before adopting contributor changes.
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S97 | S | pending |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S96.1 | S | pending |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | S96.1 | M | pending |
-| F-X323 | Return the current layout after an owned text replacement | S96.1 | S | pending |
+| F-X323 | Return the current layout after an owned text replacement | S96.1 | S | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 
