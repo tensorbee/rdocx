@@ -233,14 +233,14 @@ Unchanged. The diff is confined to `crates/rpptx/tests/integration.rs`, which th
 
 ## Implementation checklist
 
-- [ ] Re-pin the claim Base by content as Dependency readiness states
-- [ ] Predecessor RED for A1 and A2 with only the new test, own target, fresh `TMPDIR`
-- [ ] Test-only change: the guard, the eleven helper return types, the two direct callers
-- [ ] GREEN for A1 to A3, then M1 to M4 with sha256 and restore
-- [ ] A4 controls
-- [ ] HLD 12 paragraph
-- [ ] Independent `/microscope` review
-- [ ] Labelled commit `F-X326, remove the temporary directories the issue435 tests create`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Re-pin the claim Base by content as Dependency readiness states
+- [x] Predecessor RED for A1 and A2 with only the new test, own target, fresh `TMPDIR`
+- [x] Test-only change: the guard, the eleven helper return types, the two direct callers
+- [x] GREEN for A1 to A3, then M1 to M4 with sha256 and restore
+- [x] A4 controls
+- [x] HLD 12 paragraph
+- [x] Independent `/microscope` review
+- [x] Labelled commit `F-X326, remove the temporary directories the issue435 tests create`, with `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 
@@ -257,3 +257,5 @@ Every producer of an `rpptx-issue435-*` directory is in the Problem table, and e
 ## INT approval, 2026-11-13
 
 The claude INT approves revision 2 (sha256 860deecb) after design contract passes 1 and 2, the last with 0 defects, 0 smells and 1 nitpick (`.claude/reviews/F-X326-design-contract-pass-2.md`). The reviewer confirmed the composition with F-X328's draft in the same file, with 0 temporary directories left in both profiles. The pass 2 nitpick is for the implementer: the HLD 12 paragraph also names the existing `F251OracleArtifacts` and `F252OracleArtifacts` Drop guards. Removal on failure follows the backlog row's pass or fail wording.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f326-impl-1`, and the worker ticked them in its behaviour commit. Predecessor RED left 62 directories and the fix left 0 in the filtered and the full binary runs, M1 to M4 behaved as planned, and independent microscope pass 1 ended at 0 defects and 0 smells. Its nitpick is an AS_BUILT note: the A2 count catches a root-normalized-metadata bypass but not a shared-open bypass that keeps its pass-only removal, the reviewer's surviving M5, which is an accepted residual.

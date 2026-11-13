@@ -38094,13 +38094,48 @@ fn issue435_refusals_preserve_populated_group_companions() {
 // implementation exists, because a missing API at compile time is not a
 // semantic RED.
 
-fn issue435_temp_directory(label: &str) -> PathBuf {
+/// One issue435 fixture file in its own fresh `rpptx-issue435-*` directory.
+/// Dropping it removes the directory, so a test leaves nothing behind whether
+/// it passes or fails. It dereferences to the file path, as
+/// `tempfile::TempPath` does, so the fixture helpers keep their call sites.
+/// Bind it to a name for as long as the file is used. A temporary such as
+/// `issue435_clean_deck("x").to_path_buf()` drops at the end of its statement
+/// and removes the directory with it.
+struct Issue435TempFile {
+    directory: PathBuf,
+    path: PathBuf,
+}
+
+impl Drop for Issue435TempFile {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
+impl std::ops::Deref for Issue435TempFile {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl AsRef<Path> for Issue435TempFile {
+    fn as_ref(&self) -> &Path {
+        &self.path
+    }
+}
+
+fn issue435_temp_file(label: &str, name: &str) -> Issue435TempFile {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let ordinal = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    std::env::temp_dir().join(format!(
+    let directory = std::env::temp_dir().join(format!(
         "rpptx-issue435-{label}-{}-{ordinal}",
         std::process::id()
-    ))
+    ));
+    fs::create_dir_all(&directory).unwrap();
+    let path = directory.join(name);
+    Issue435TempFile { directory, path }
 }
 
 #[test]
@@ -38161,9 +38196,7 @@ fn issue435_shared_opc_refusal_reaches_presentation_and_stored_file_validation()
             error.to_string().contains("ppt/slides/slide1.xml"),
             "{error}"
         );
-        let directory = issue435_temp_directory("shared-open");
-        fs::create_dir_all(&directory).unwrap();
-        let path = directory.join("fault.pptx");
+        let path = issue435_temp_file("shared-open", "fault.pptx");
         fs::write(&path, &bytes).unwrap();
         if duplicate {
             let error = rpptx::validate_presentation_file(&path).unwrap_err();
@@ -38180,7 +38213,6 @@ fn issue435_shared_opc_refusal_reaches_presentation_and_stored_file_validation()
             );
         }
         assert_eq!(fs::read(&path).unwrap(), before);
-        fs::remove_dir_all(directory).unwrap();
     }
 }
 
@@ -38232,14 +38264,16 @@ fn issue435_edit_presentation_xml(package: &mut OpcPackage, edit: impl FnOnce(&s
     package.set_part("/ppt/presentation.xml", edit(&xml).into_bytes());
 }
 
-fn issue435_fault_deck(label: &str, name: &str, mutate: impl FnOnce(&mut OpcPackage)) -> PathBuf {
+fn issue435_fault_deck(
+    label: &str,
+    name: &str,
+    mutate: impl FnOnce(&mut OpcPackage),
+) -> Issue435TempFile {
     let deck = issue435_probe_deck();
     let bytes = deck.to_bytes().unwrap();
     let mut package = OpcPackage::from_reader(Cursor::new(&bytes)).unwrap();
     mutate(&mut package);
-    let dir = issue435_temp_directory(label);
-    fs::create_dir_all(&dir).unwrap();
-    let path = dir.join(format!("{name}.pptx"));
+    let path = issue435_temp_file(label, &format!("{name}.pptx"));
     package.save(&path).unwrap();
     path
 }
@@ -38253,12 +38287,10 @@ fn issue435_raw_zip_fixture(
     name: &str,
     content_type_addition: &str,
     extra_parts: &[(&str, Vec<u8>)],
-) -> PathBuf {
+) -> Issue435TempFile {
     let source = issue435_probe_deck().to_bytes().unwrap();
     let mut reader = zip::ZipArchive::new(Cursor::new(&source)).unwrap();
-    let dir = issue435_temp_directory(label);
-    fs::create_dir_all(&dir).unwrap();
-    let path = dir.join(format!("{name}.pptx"));
+    let path = issue435_temp_file(label, &format!("{name}.pptx"));
     let file = fs::File::create(&path).unwrap();
     let mut writer = zip::ZipWriter::new(file);
     let options = zip::write::SimpleFileOptions::default()
@@ -38286,12 +38318,32 @@ fn issue435_raw_zip_fixture(
     path
 }
 
-fn issue435_clean_deck(label: &str) -> PathBuf {
-    let dir = issue435_temp_directory(label);
-    fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("clean.pptx");
+fn issue435_clean_deck(label: &str) -> Issue435TempFile {
+    let path = issue435_temp_file(label, "clean.pptx");
     issue435_probe_deck().save(&path).unwrap();
     path
+}
+
+#[test]
+fn issue435_fixture_directories_are_removed_pass_or_fail() {
+    let mut legs = Vec::new();
+    let passed = issue435_clean_deck("cleanup-pass");
+    let directory = passed.parent().unwrap().to_path_buf();
+    assert!(passed.is_file(), "{}", passed.display());
+    drop(passed);
+    legs.push(("pass", directory.exists()));
+
+    let failed = std::sync::Mutex::new(None);
+    let outcome = std::panic::catch_unwind(|| {
+        let fixture = issue435_clean_deck("cleanup-fail");
+        *failed.lock().unwrap() = Some(fixture.parent().unwrap().to_path_buf());
+        assert!(fixture.is_file(), "{}", fixture.display());
+        panic!("issue435 cleanup probe, an intended failure");
+    });
+    assert!(outcome.is_err());
+    let directory = failed.into_inner().unwrap().expect("the failing leg ran");
+    legs.push(("fail", directory.exists()));
+    assert_eq!(legs, [("pass", false), ("fail", false)]);
 }
 
 fn issue435_saved_xml(path: &Path, part: &str) -> String {
@@ -38299,7 +38351,7 @@ fn issue435_saved_xml(path: &Path, part: &str) -> String {
     String::from_utf8(package.get_part(part).unwrap().to_vec()).unwrap()
 }
 
-fn issue435_bogus_in_sptree(label: &str) -> PathBuf {
+fn issue435_bogus_in_sptree(label: &str) -> Issue435TempFile {
     let path = issue435_fault_deck(label, "bogus-in-sptree", |package| {
         issue435_edit_slide_xml(package, |xml| {
             let tree = xml.find("<p:spTree ").expect("spTree start tag");
@@ -38316,7 +38368,7 @@ fn issue435_bogus_in_sptree(label: &str) -> PathBuf {
     path
 }
 
-fn issue435_cnvpr_missing_name(label: &str) -> PathBuf {
+fn issue435_cnvpr_missing_name(label: &str) -> Issue435TempFile {
     let path = issue435_fault_deck(label, "cnvpr-missing-name", |package| {
         issue435_edit_slide_xml(package, |xml| {
             let owner = xml.find("<p:nvSpPr>").expect("nvSpPr");
@@ -38343,7 +38395,7 @@ fn issue435_cnvpr_missing_name(label: &str) -> PathBuf {
     path
 }
 
-fn issue435_notes_master_id_lst_after_sld_id_lst(label: &str) -> PathBuf {
+fn issue435_notes_master_id_lst_after_sld_id_lst(label: &str) -> Issue435TempFile {
     let path = issue435_fault_deck(label, "notesmaster-after-sldidlst", |package| {
         issue435_edit_presentation_xml(package, |xml| {
             let after_slides =
@@ -38362,7 +38414,7 @@ fn issue435_notes_master_id_lst_after_sld_id_lst(label: &str) -> PathBuf {
     path
 }
 
-fn issue435_sld_master_id_lst_after_sld_id_lst(label: &str) -> PathBuf {
+fn issue435_sld_master_id_lst_after_sld_id_lst(label: &str) -> Issue435TempFile {
     let path = issue435_fault_deck(label, "sldmaster-after-sldidlst", |package| {
         issue435_edit_presentation_xml(package, |xml| {
             let start = xml.find("<p:sldMasterIdLst>").expect("sldMasterIdLst");
@@ -38386,7 +38438,7 @@ fn issue435_sld_master_id_lst_after_sld_id_lst(label: &str) -> PathBuf {
     path
 }
 
-fn issue435_sld_sz_before_sld_id_lst(label: &str) -> PathBuf {
+fn issue435_sld_sz_before_sld_id_lst(label: &str) -> Issue435TempFile {
     let path = issue435_fault_deck(label, "sldsz-before-sldidlst", |package| {
         issue435_edit_presentation_xml(package, |xml| {
             let start = xml.find("<p:sldSz ").expect("sldSz");
@@ -38410,7 +38462,7 @@ fn issue435_sld_sz_before_sld_id_lst(label: &str) -> PathBuf {
     path
 }
 
-fn issue435_slide_override_removed_with_xml_default(label: &str) -> PathBuf {
+fn issue435_slide_override_removed_with_xml_default(label: &str) -> Issue435TempFile {
     let path = issue435_fault_deck(label, "override-removed-xml-default", |package| {
         package
             .content_types
@@ -38437,7 +38489,7 @@ fn issue435_slide_override_removed_with_xml_default(label: &str) -> PathBuf {
     path
 }
 
-fn issue435_slide_override_removed_without_fallback(label: &str) -> PathBuf {
+fn issue435_slide_override_removed_without_fallback(label: &str) -> Issue435TempFile {
     let path = issue435_fault_deck(label, "override-removed-no-fallback", |package| {
         package
             .content_types
@@ -38465,7 +38517,7 @@ fn issue435_slide_override_removed_without_fallback(label: &str) -> PathBuf {
     path
 }
 
-fn issue435_short_table_row(label: &str) -> PathBuf {
+fn issue435_short_table_row(label: &str) -> Issue435TempFile {
     let path = issue435_fault_deck(label, "short-table-row", |package| {
         issue435_edit_slide_xml(package, |xml| {
             let table = xml.find("<a:tbl ").expect("table");
@@ -39335,9 +39387,7 @@ fn issue435_stored_metadata_uses_loader_normalization_for_all_metadata() {
         ("_rels/.rels", "_rels/.rels/."),
     ] {
         for malformed in [false, true] {
-            let dir = issue435_temp_directory("root-normalized-metadata");
-            fs::create_dir_all(&dir).unwrap();
-            let path = dir.join("candidate.pptx");
+            let path = issue435_temp_file("root-normalized-metadata", "candidate.pptx");
             let mut reader = zip::ZipArchive::new(Cursor::new(&source)).unwrap();
             let mut writer = zip::ZipWriter::new(fs::File::create(&path).unwrap());
             let options = zip::write::SimpleFileOptions::default()

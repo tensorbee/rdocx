@@ -327,6 +327,17 @@ exactly one as its test gate.
 | `golden` | Byte or pixel comparison against a recorded baseline | the hash harness |
 | `differential` | Compared against an external oracle | LibreOffice for renders, python-docx and python-pptx for the bindings |
 
+The `rdocx-cli` and `rpptx-cli` integration binaries own their temporary
+directories through `TempWorkspace`, the `rpptx` issue435 fixtures own theirs
+through `Issue435TempFile`, and the `rdocx` integration and regression binaries
+own their F251 and F252 oracle artifact directories through
+`F251OracleArtifacts` and `F252OracleArtifacts`. Each guard's `Drop` removes
+its directory, so those tests leave nothing behind whether they pass or fail.
+Most other temporary writers in the `rpptx` and `rdocx` integration and
+regression binaries remove their output with an explicit call after their
+assertions pass, so a failing run keeps it. The F-116 ten-slide candidate is
+kept on failure on purpose, with its path and SHA-256 printed.
+
 The hash harness hashes inflated selected OOXML members, not whole ZIP files.
 The Stored media method policy therefore changes complete ZIP bytes and per
 entry methods while the 49 keys and seven pixels stay unchanged. Separate
