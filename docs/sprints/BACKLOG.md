@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 357 | 319 | 22 | 12 |
-| **Total** | **688** | **601** | **22** | **61** |
+| X, Cross-cutting | 357 | 320 | 21 | 12 |
+| **Total** | **688** | **602** | **21** | **61** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -907,7 +907,7 @@ HLD14 contract before adopting contributor changes.
 | F-X325 | Keep rpptx-cli lint-clean without the default template feature | S96.1 | S | done |
 | F-X326 | Remove the temporary directories the issue435 tests create | S96.1 | S | done |
 | F-X327 | Evaluate fields in even headers and footers while even and odd headers are off | S96.1 | S | done |
-| F-X328 | Compile the rpptx integration tests with only the default template feature | S96.1 | S | in-progress |
+| F-X328 | Compile the rpptx integration tests with only the default template feature | S96.1 | S | done |
 | F-X329 | Give template range copies their own header pictures and references | S96.1 | M | pending |
 | F-X330 | Keep document text literal in Markdown conversion | S96.1 | S | in-progress |
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S96.1 | S | pending |
