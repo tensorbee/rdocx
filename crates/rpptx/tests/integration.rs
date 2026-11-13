@@ -9635,7 +9635,7 @@ const F124_ARTIFACT_SHA256: &str =
 const F116_ARTIFACT_SHA256: &str =
     "d36da6e8849eabd4487d2572baea19c3716ee7d0fe03aaa4714a28ce3c41de4f";
 const F116_CURRENT_ARTIFACT_SHA256: &str =
-    "83a81fa7104e68df9737168792d74d0f362329bb23fee8debc7df7dac4f5e64b";
+    "5d4936fccd9c7b4d4313fd39ae546f367b9a54198dc6ef4db22f09a58d5a3eb4";
 const F116_FINAL_TITLES: [&str; 10] = [
     "F-116 slide 10",
     "F-116 slide 02",
