@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 348 | 308 | 24 | 12 |
-| **Total** | **679** | **590** | **24** | **61** |
+| X, Cross-cutting | 348 | 309 | 23 | 12 |
+| **Total** | **679** | **591** | **23** | **61** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -895,7 +895,7 @@ HLD14 contract before adopting contributor changes.
 | F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | S96.1 | M | done |
 | F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | S96.1 | L | done |
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S96.1 | S | done |
-| F-X316 | Keep each record's images and fragment parts in rich section mail merge | S96.1 | M | in-progress |
+| F-X316 | Keep each record's images and fragment parts in rich section mail merge | S96.1 | M | done |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S96.1 | S | in-progress |
 | F-X318 | Rename bookmark references in rich mail merge header and footer copies | S96.1 | L | pending |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S96.1 | S | pending |
