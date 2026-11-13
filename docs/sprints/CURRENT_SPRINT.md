@@ -54,7 +54,7 @@
 | F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | L | done | - |
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | done | - |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M | pending | - |
-| F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | pending | - |
+| F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | in-progress | claude |
 
 ## Sequencing note
 
