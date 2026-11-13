@@ -68,6 +68,7 @@
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S | pending | - |
 | F-X329 | Give template range copies their own header pictures and references | M | pending | - |
 | F-X330 | Escape carriage returns and table delimiter rows in Markdown conversion | S | pending | - |
+| F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S | pending | - |
 
 ## Sequencing note
 
@@ -343,6 +344,10 @@ The INT approved the F-X318 design on 2026-11-13 after three independent design 
 ## Word 16.115 user session checklist
 
 The single Word 16.115 session with the user, pinned under Q-S961-INT-34, carries these exports beyond the final native riders. F-X322 supplies the session package with preflight and postflight checks and its six fixtures. F-X327 A7 adds one fixture opened, toggled once for different odd and even pages, saved and inspected for its header references and setting. F-X329 A11 adds two template range exports from its `word-fixtures/`. Each story's plan names the exact files, and none of the added checks gates its story.
+
+## F-X331 intake
+
+On 2026-11-13 the F-X329 design contract pass 1 found that references outside a template range to a bookmark the range repeats stop resolving, because every copy renames the bookmark. The user moved it into S96.1 under Q-S961-INT-41 as F-X331, after F-X329 and before the F-X321 claim.
 
 ## F-X330 intake
 

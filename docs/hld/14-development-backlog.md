@@ -9556,3 +9556,13 @@ The F-X318 probes (P14) showed two template `{% for %}` range behaviours. A rang
 **Spec reference**: 10-bindings-spec.md Markdown conversion.
 
 The shared `rdocx-html` Markdown body writer, also used by Python and WASM `to_markdown`, misrepresents some document text. A lone carriage return in `w:t` text passes `escape_block_starts`, which splits on line feeds only, so `safe\r# heading\r- item` renders as a heading and a list. A pipe row followed by a delimiter row such as `|-|-|` or `:-|-:` renders as a table. No HTML is injected, but the output no longer shows the document's text. Found by the F-X324 design contract pass 1 on 2026-11-13 with the pinned pulldown-cmark 0.13.6, and moved into S96.1 by the user under Q-S961-INT-40. Escape both in the shared writer, so body text and, through the F-X324 helper, story text are fixed together. Actual predecessor RED and fixed GREEN, independent review and its own labelled commit. Any hash harness delta is declared exactly.
+
+### F-X331, Keep references from outside a template range resolving to its repeated bookmarks
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X329
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md template ranges.
+
+When a template `{% for %}` range repeats content that defines a bookmark, every copy receives a renamed bookmark, so a REF field, hyperlink anchor or other reference outside the range that names the original bookmark no longer resolves. This predates F-X329. Found by the F-X329 design contract pass 1 on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-41. Design a product rule, for example resolving the outside reference to the first copy or keeping the original name on one copy, checked against Word in the Word 16.115 session if needed. Sequenced after F-X329, which changes the range copies. Actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged.
