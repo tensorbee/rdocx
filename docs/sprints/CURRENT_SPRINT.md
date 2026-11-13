@@ -61,7 +61,7 @@
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
 | F-X323 | Return the current layout after an owned text replacement | S | done | - |
 | F-X324 | Escape story text and part names in CLI Markdown conversion | S | done | - |
-| F-X325 | Keep rpptx-cli lint-clean without the default template feature | S | in-progress | claude |
+| F-X325 | Keep rpptx-cli lint-clean without the default template feature | S | done | - |
 | F-X326 | Remove the temporary directories the issue435 tests create | S | done | - |
 | F-X327 | Evaluate fields in even headers and footers while even and odd headers are off | S | done | - |
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S | pending | - |

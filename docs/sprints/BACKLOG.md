@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 357 | 318 | 21 | 14 |
-| **Total** | **688** | **600** | **21** | **63** |
+| X, Cross-cutting | 357 | 319 | 20 | 14 |
+| **Total** | **688** | **601** | **20** | **63** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -904,7 +904,7 @@ HLD14 contract before adopting contributor changes.
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | S96.1 | M | pending |
 | F-X323 | Return the current layout after an owned text replacement | S96.1 | S | done |
 | F-X324 | Escape story text and part names in CLI Markdown conversion | S96.1 | S | done |
-| F-X325 | Keep rpptx-cli lint-clean without the default template feature | S96.1 | S | in-progress |
+| F-X325 | Keep rpptx-cli lint-clean without the default template feature | S96.1 | S | done |
 | F-X326 | Remove the temporary directories the issue435 tests create | S96.1 | S | done |
 | F-X327 | Evaluate fields in even headers and footers while even and odd headers are off | S96.1 | S | done |
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S96.1 | S | pending |
