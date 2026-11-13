@@ -9427,6 +9427,499 @@ Pedro Assumpcao and the rdocx maintainers.
         with self.assertRaises(AssertionError):
             self.assert_verify_checks_both_wasm_targets(mutated)
 
+    F325_REDUCED_PRESENTATION_LINTS = (
+        "cargo clippy -p rpptx --no-default-features -- -D warnings",
+        "cargo clippy -p rpptx-cli -- -D warnings",
+    )
+    F325_WORKFLOW_KEYS = ("name", "on", "permissions", "env", "jobs")
+    F325_WORKFLOW_ENV = ("env:", "  CARGO_TERM_COLOR: always")
+    F325_CLIPPY_JOB_LINES = (
+        "    if: ${{ !(github.event_name == 'workflow_dispatch'"
+        " && inputs.owner_compatibility == true) }}",
+        "    name: Clippy",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+    )
+    F325_CLIPPY_STEPS = (
+        ("uses: actions/checkout@v5",),
+        ("uses: dtolnay/rust-toolchain@stable", "with:", "  components: clippy"),
+        ("uses: Swatinem/rust-cache@v2",),
+        (
+            "run: >-",
+            "  cargo clippy --workspace --all-targets --all-features",
+            "  --exclude rdocx-py --exclude rpptx-py -- -D warnings",
+        ),
+        *((f"run: {command}",) for command in F325_REDUCED_PRESENTATION_LINTS),
+    )
+
+    def f325_workflow_entries(self, source: str) -> tuple[tuple[str, ...], ...]:
+        entries: list[list[str]] = []
+        for raw in source.splitlines():
+            line = raw.rstrip(" ")
+            if not line or line.lstrip(" ").startswith("#"):
+                continue
+            if not line.startswith(" "):
+                entries.append([])
+            self.assertTrue(entries, f"F-X325 workflow keys: {raw!r}")
+            entries[-1].append(line)
+        return tuple(tuple(entry) for entry in entries)
+
+    def f325_clippy_steps(self, clippy: str) -> tuple[tuple[str, ...], ...]:
+        """Parse the clippy job's steps exactly, refusing any other shape.
+
+        Each step becomes its key lines relative to the step's key column.
+        Block scalar content is kept verbatim, comments and blank lines in it
+        included, because YAML treats them as content there. Only ASCII spaces
+        are stripped, because YAML keeps every other character as content. A
+        step `name:` is dropped only as a plain scalar on one line, so it
+        cannot open a quoted scalar that continues past the job's end.
+        """
+        lines = clippy.splitlines()
+        self.assertIn("    steps:", lines, "F-X325 clippy steps")
+        steps: list[list[str]] = []
+        block_key_indent: int | None = None
+        for raw in lines[lines.index("    steps:") + 1 :]:
+            line = raw.rstrip(" ")
+            indent = len(line) - len(line.lstrip(" "))
+            if block_key_indent is not None:
+                if not line or indent > block_key_indent:
+                    steps[-1].append(line[8:])
+                    continue
+                block_key_indent = None
+            text = line.strip(" ")
+            if not text or text.startswith("#"):
+                continue
+            text = text.split(" #", 1)[0].rstrip(" ")
+            if indent == 6 and text.startswith("- "):
+                steps.append([])
+                text = text[2:]
+                indent = 8
+            self.assertTrue(steps and indent >= 8, f"F-X325 clippy steps: {raw!r}")
+            steps[-1].append(" " * (indent - 8) + text)
+            if re.search(r":\s+[|>][-+0-9]*$", text):
+                block_key_indent = indent
+        parsed = []
+        for step in steps:
+            while step and not step[-1]:
+                step.pop()
+            entries: list[list[str]] = []
+            for line in step:
+                if line and not line.startswith(" "):
+                    entries.append([line])
+                else:
+                    entries[-1].append(line)
+            parsed.append(
+                tuple(
+                    line
+                    for entry in entries
+                    if not (
+                        len(entry) == 1
+                        and (
+                            re.fullmatch(r"name: [A-Za-z0-9][\w .,()/-]*", entry[0])
+                            or entry[0] == "working-directory: crates/rpptx"
+                        )
+                    )
+                    for line in entry
+                )
+            )
+        return tuple(parsed)
+
+    def assert_reduced_presentation_profiles_are_linted(
+        self, verify: str, ci: str
+    ) -> None:
+        lint_step = verify.split("2. **Lint.**", 1)[1].split(
+            "3. **Run the affected local tests.**", 1
+        )[0]
+        normalized_lint_step = " ".join(lint_step.split())
+        self.assertIn(
+            "Under `--full`, and under `--fast` or `--scoped` when `rpptx` or"
+            " `rpptx-cli` changed, also run",
+            normalized_lint_step,
+            "F-X325 verify step 2 clause",
+        )
+        for command in self.F325_REDUCED_PRESENTATION_LINTS:
+            self.assertIn(
+                command, normalized_lint_step, "F-X325 verify step 2 command"
+            )
+        entries = self.f325_workflow_entries(ci)
+        self.assertEqual(
+            tuple(entry[0].split(":", 1)[0] for entry in entries),
+            self.F325_WORKFLOW_KEYS,
+            "F-X325 workflow keys",
+        )
+        self.assertEqual(
+            entries[self.F325_WORKFLOW_KEYS.index("env")],
+            self.F325_WORKFLOW_ENV,
+            "F-X325 workflow env",
+        )
+        jobs = entries[self.F325_WORKFLOW_KEYS.index("jobs")]
+        job_names = [
+            line[2:].split(":", 1)[0]
+            for line in jobs[1:]
+            if len(line) - len(line.lstrip(" ")) == 2
+        ]
+        self.assertEqual(
+            [name for name in job_names if not re.fullmatch(r"[A-Za-z_][\w-]*", name)],
+            [],
+            "F-X325 workflow jobs",
+        )
+        self.assertEqual(
+            sorted(name for name in set(job_names) if job_names.count(name) > 1),
+            [],
+            "F-X325 workflow jobs",
+        )
+        header = re.search(r"\n  clippy:\r?\n", ci)
+        self.assertIsNotNone(header, "F-X325 clippy ascii")
+        following = re.compile(r'\n {0,2}[!"$-~]').search(ci, header.end() - 1)
+        raw_clippy = ci[header.start() + 1 : following.start() if following else len(ci)]
+        self.assertEqual(
+            [
+                character
+                for character in raw_clippy
+                if not (" " <= character <= "~" or character in "\r\n")
+            ],
+            [],
+            "F-X325 clippy ascii",
+        )
+        clippy_lines = raw_clippy.splitlines()
+        header_end = (
+            clippy_lines.index("    steps:") + 1
+            if "    steps:" in clippy_lines
+            else len(clippy_lines)
+        )
+        self.assertEqual(
+            tuple(
+                line.split(" #", 1)[0].rstrip(" ")
+                for line in clippy_lines[1:header_end]
+                if line.strip(" ") and not line.lstrip(" ").startswith("#")
+            ),
+            self.F325_CLIPPY_JOB_LINES,
+            "F-X325 clippy job lines",
+        )
+        self.assertEqual(
+            self.f325_clippy_steps(raw_clippy),
+            self.F325_CLIPPY_STEPS,
+            "F-X325 clippy steps",
+        )
+        self.assertEqual(
+            [
+                line
+                for line in clippy_lines
+                if line.strip(" ") and not line.lstrip(" ").startswith("#")
+            ],
+            [
+                line
+                for line in self.yaml_block(ci, "  clippy:").splitlines()
+                if line.strip(" ") and not line.lstrip(" ").startswith("#")
+            ],
+            "F-X325 clippy block",
+        )
+
+    def test_reduced_presentation_profiles_are_linted(self) -> None:
+        verify = (workflow.REPO / ".claude/commands/verify.md").read_text(
+            encoding="utf-8"
+        )
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assert_reduced_presentation_profiles_are_linted(verify, ci)
+        rpptx_step = "      - run: " + self.F325_REDUCED_PRESENTATION_LINTS[0] + "\n"
+        cli_step = "      - run: " + self.F325_REDUCED_PRESENTATION_LINTS[1] + "\n"
+        workspace_end = "          --exclude rdocx-py --exclude rpptx-py -- -D warnings\n"
+        clippy = self.yaml_block(ci, "  clippy:")
+        scoped_clause = (
+            "Under `--full`, and under `--fast` or `--scoped` when `rpptx` or\n"
+            "   `rpptx-cli` changed, also run"
+        )
+        lint_sentence = verify.split("   Under `--full`, and under `--fast`", 1)[1].split(
+            "\n\n", 1
+        )[0]
+
+        def after(step: str, inserted: str) -> str:
+            return ci.replace(step, step + inserted, 1)
+
+        def suffix(line: str, added: str) -> str:
+            return ci.replace(line, line.removesuffix("\n") + added + "\n", 1)
+
+        def job(inserted: str) -> str:
+            return ci.replace(
+                clippy, clippy.replace("    steps:\n", inserted + "    steps:\n", 1), 1
+            )
+
+        controls = {
+            "step-name": after(rpptx_step, "        name: Lint the reduced rpptx graph\n"),
+            "step-opened-by-name": ci.replace(
+                cli_step,
+                "      - name: Lint the ordinary rpptx-cli graph\n"
+                + cli_step.replace("      - run:", "        run:", 1),
+                1,
+            ),
+            "step-working-directory": after(
+                rpptx_step, "        working-directory: crates/rpptx\n"
+            ),
+            "step-trailing-comment": suffix(cli_step, " # the ordinary CLI graph"),
+        }
+        for name, mutated_ci in controls.items():
+            self.assertNotEqual(mutated_ci, ci, name)
+            with self.subTest(control=name):
+                self.assert_reduced_presentation_profiles_are_linted(verify, mutated_ci)
+
+        clause = "F-X325 verify step 2 clause"
+        command = "F-X325 verify step 2 command"
+        steps = "F-X325 clippy steps"
+        job_lines = "F-X325 clippy job lines"
+        workflow_keys = "F-X325 workflow keys"
+        workflow_env = "F-X325 workflow env"
+        ascii_only = "F-X325 clippy ascii"
+        workflow_jobs = "F-X325 workflow jobs"
+        block = "F-X325 clippy block"
+        mutations = {
+            "cli-all-targets": (
+                verify.replace("-p rpptx-cli -- -D", "-p rpptx-cli --all-targets -- -D", 1),
+                ci,
+                command,
+            ),
+            "verify-outside-lint-step": (
+                verify.replace("   Under `--full`, and under `--fast`" + lint_sentence, "", 1)
+                + "\nUnder `--full`, and under `--fast`" + lint_sentence + "\n",
+                ci,
+                clause,
+            ),
+            "verify-full-only": (
+                verify.replace(scoped_clause, "Under `--full` only, also run", 1),
+                ci,
+                clause,
+            ),
+            "verify-never-run": (verify.replace(scoped_clause, "Never run", 1), ci, clause),
+            "ci-step-removed": (verify, ci.replace(rpptx_step, "", 1), steps),
+            "ci-step-commented": (
+                verify,
+                ci.replace(rpptx_step, rpptx_step.replace("- run:", "# - run:", 1), 1),
+                steps,
+            ),
+            "ci-step-or-true": (verify, suffix(cli_step, " || true"), steps),
+            "ci-workspace-or-true": (verify, suffix(workspace_end, " || true"), steps),
+            "ci-workspace-or-colon": (verify, suffix(workspace_end, " || :"), steps),
+            "ci-workspace-or-echo": (verify, suffix(workspace_end, " || echo skipped"), steps),
+            "ci-continue-on-error": (
+                verify,
+                after(rpptx_step, "        continue-on-error: true\n"),
+                steps,
+            ),
+            "ci-step-if-false": (verify, after(rpptx_step, "        if: false\n"), steps),
+            "ci-step-if-expression": (
+                verify,
+                after(rpptx_step, "        if: ${{ false }}\n"),
+                steps,
+            ),
+            "ci-step-if-single-quoted": (
+                verify,
+                after(rpptx_step, "        'if': false\n"),
+                steps,
+            ),
+            "ci-step-if-double-quoted": (
+                verify,
+                after(rpptx_step, '        "if": false\n'),
+                steps,
+            ),
+            "ci-step-if-spaced": (verify, after(rpptx_step, "        if : false\n"), steps),
+            "ci-continuation-allow-dead-code": (
+                verify,
+                after(rpptx_step, "          -A dead_code\n"),
+                steps,
+            ),
+            "ci-continuation-cap-lints": (
+                verify,
+                after(cli_step, "          --cap-lints allow\n"),
+                steps,
+            ),
+            "ci-continuation-or-echo": (
+                verify,
+                after(cli_step, "          || echo skipped\n"),
+                steps,
+            ),
+            "ci-continuation-pipe": (
+                verify,
+                after(cli_step, "          | tee /dev/null\n"),
+                steps,
+            ),
+            "ci-workspace-comment-line": (
+                verify,
+                ci.replace(workspace_end, "          #\n" + workspace_end, 1),
+                steps,
+            ),
+            "ci-step-shell": (verify, after(rpptx_step, "        shell: echo {0}\n"), steps),
+            "ci-step-env-rustflags": (
+                verify,
+                after(cli_step, "        env:\n          RUSTFLAGS: --cap-lints=allow\n"),
+                steps,
+            ),
+            "ci-step-working-directory-elsewhere": (
+                verify,
+                after(rpptx_step, "        working-directory: crates/rdocx\n"),
+                steps,
+            ),
+            "ci-job-env-rustflags": (
+                verify,
+                job("    env:\n      RUSTFLAGS: -A dead_code\n"),
+                job_lines,
+            ),
+            "ci-job-defaults-shell": (
+                verify,
+                job("    defaults:\n      run:\n        shell: echo {0}\n"),
+                job_lines,
+            ),
+            "ci-job-continue-on-error": (
+                verify,
+                job("    continue-on-error: true\n"),
+                job_lines,
+            ),
+            "ci-workflow-env-rustflags": (
+                verify,
+                ci.replace(
+                    "\nenv:\n",
+                    "\nenv:\n  RUSTFLAGS: --cap-lints=allow\n",
+                    1,
+                ),
+                workflow_env,
+            ),
+            "ci-workflow-defaults-shell": (
+                verify,
+                ci.replace(
+                    "\njobs:\n",
+                    "\ndefaults:\n  run:\n    shell: echo {0}\n\njobs:\n",
+                    1,
+                ),
+                workflow_keys,
+            ),
+            "ci-workflow-env-escaped-rustflags": (
+                verify,
+                ci.replace(
+                    "\nenv:\n",
+                    '\nenv:\n  "\\x52USTFLAGS": --cap-lints=allow\n',
+                    1,
+                ),
+                workflow_env,
+            ),
+            "ci-workflow-defaults-escaped-shell": (
+                verify,
+                ci.replace(
+                    "\njobs:\n",
+                    '\ndefaults:\n  run:\n    "\\x73hell": echo {0}\n\njobs:\n',
+                    1,
+                ),
+                workflow_keys,
+            ),
+            "ci-workflow-escaped-defaults-key": (
+                verify,
+                ci.replace(
+                    "\njobs:\n",
+                    '\n"\\x64efaults":\n  run:\n    shell: echo {0}\n\njobs:\n',
+                    1,
+                ),
+                workflow_keys,
+            ),
+            "ci-job-if-false-kept-exclusion": (
+                verify,
+                ci.replace(
+                    clippy,
+                    clippy.replace("    if: ${{ !(", "    if: ${{ false && !(", 1),
+                    1,
+                ),
+                job_lines,
+            ),
+            "ci-job-if-continuation": (
+                verify,
+                ci.replace(
+                    clippy,
+                    clippy.replace("    name: Clippy\n", "      && false\n    name: Clippy\n", 1),
+                    1,
+                ),
+                job_lines,
+            ),
+            "ci-job-key-after-steps": (
+                verify,
+                ci.replace(
+                    clippy, clippy.rstrip("\n") + "\n    continue-on-error: true\n\n", 1
+                ),
+                steps,
+            ),
+            "ci-duplicate-quoted-clippy-job": (
+                verify,
+                ci.replace(
+                    clippy,
+                    clippy + '  "clippy":\n    name: Clippy\n    runs-on: ubuntu-latest\n'
+                    "    steps:\n      - run: echo skipped\n\n",
+                    1,
+                ),
+                workflow_jobs,
+            ),
+            "ci-duplicate-plain-clippy-job": (
+                verify,
+                ci.replace(
+                    clippy,
+                    clippy + "  clippy:\n    name: Clippy\n    runs-on: ubuntu-latest\n"
+                    "    steps:\n      - run: echo skipped\n\n",
+                    1,
+                ),
+                workflow_jobs,
+            ),
+            "ci-shallow-comment-then-step-if": (
+                verify,
+                after(cli_step, "  # note\n        if: false\n"),
+                steps,
+            ),
+            "ci-shallow-comment-then-job-env": (
+                verify,
+                after(cli_step, " # note\n    env:\n      RUSTFLAGS: --cap-lints=allow\n"),
+                steps,
+            ),
+            "ci-shallow-comment-then-job-continue-on-error": (
+                verify,
+                after(cli_step, "  # note\n    continue-on-error: true\n"),
+                steps,
+            ),
+            "ci-column-zero-comment-then-job-continue-on-error": (
+                verify,
+                after(cli_step, "# note\n    continue-on-error: true\n"),
+                steps,
+            ),
+            "ci-unterminated-quoted-name": (
+                verify,
+                after(cli_step, '        name: "x\n y"\n    continue-on-error: true\n'),
+                steps,
+            ),
+            "ci-shallow-comment-between-steps": (
+                verify,
+                ci.replace(cli_step, "  # note\n" + cli_step, 1),
+                block,
+            ),
+            "ci-step-line-separator-comment": (
+                verify,
+                suffix(cli_step, "\u2028# || echo skipped"),
+                ascii_only,
+            ),
+            "ci-step-line-separator-line-start": (
+                verify,
+                ci.replace(cli_step, "\u2028" + cli_step, 1),
+                ascii_only,
+            ),
+            "ci-step-trailing-nbsp": (verify, suffix(cli_step, "\u00a0"), ascii_only),
+            "ci-step-trailing-ideographic-space": (
+                verify,
+                suffix(rpptx_step, "\u3000"),
+                ascii_only,
+            ),
+        }
+        for name, (mutated_verify, mutated_ci, check) in mutations.items():
+            self.assertNotEqual((mutated_verify, mutated_ci), (verify, ci), name)
+            with self.subTest(mutation=name):
+                with self.assertRaises(AssertionError) as raised:
+                    self.assert_reduced_presentation_profiles_are_linted(
+                        mutated_verify, mutated_ci
+                    )
+                self.assertIn(check, str(raised.exception))
+
     def test_every_test_publish_yml_names_resolves_to_a_real_test(self) -> None:
         wheels = (workflow.REPO / ".github/workflows/wheels.yml").read_text()
         script = (workflow.REPO / "scripts/sprint_workflow.py").read_text()

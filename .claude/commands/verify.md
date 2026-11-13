@@ -105,6 +105,11 @@ suites, native UI or corpora for metadata alone.
    `--full`, run `cargo clippy --workspace --all-targets --all-features
    -- -D warnings`. Include both PyO3 binding crates in this single workspace
    lint. Only cargo test excludes their un-linkable extension test binaries.
+   Under `--full`, and under `--fast` or `--scoped` when `rpptx` or
+   `rpptx-cli` changed, also run `cargo clippy -p rpptx --no-default-features
+   -- -D warnings` and `cargo clippy -p rpptx-cli -- -D warnings`. The
+   all-features lint turns `default-template` on, so it cannot see code that
+   is dead without it.
 
 3. **Run the affected local tests.** Under `--fast` and `--scoped`, use the
    approved plan's unique regression cases against the F-ID Base, not the sprint

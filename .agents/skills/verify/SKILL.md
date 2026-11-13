@@ -7,6 +7,6 @@ description: "The gate. Runs formatting, lints, tests, the hash harness and the 
 
 Canonical source: `.claude/commands/verify.md`.
 
-Source SHA-256: `e3d2e1c01ce958c4f2195f3302f3250702b1c5c7b26909db725a30665f7522a2`.
+Source SHA-256: `ece488fe3801a37f2688b000eff4f2a79b3fd8709c9dbbdf7f48144b38922140`.
 
 Read the canonical source in full before acting, and follow it with whatever tools this host provides. Treat any invocation arguments as arguments to that workflow. Where it names another slash command, follow the repository skill of the same name. Where it says to ask with `AskUserQuestion`, ask through this host's own question mechanism. `.claude/WORKFLOW.md` wins on any process question. Do not edit this generated adapter.

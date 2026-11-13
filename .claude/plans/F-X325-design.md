@@ -267,15 +267,15 @@ Unchanged. The harness builds its samples with default features, where both help
 
 ## Implementation checklist
 
-- [ ] The INT writes the F-X308 dependency-prefix checkpoint at claim. Re-pin the claim Base by content
-- [ ] Predecessor RED for A1 and A3 on the claim Base, own target
-- [ ] Product: the two `#[cfg(feature = "default-template")]` attributes
-- [ ] Gate: `verify.md` step 2, the CI `clippy` steps, the revision 3 policy test, regenerated adapter
-- [ ] GREEN on P1 to P12 and A3 with all eleven gate mutations rejected, then M1 to M4 with sha256 and restore, M4 through the wasm32 check
-- [ ] Controls C1 to C3, format, adapter check and prose
-- [ ] HLD 15 and HLD 12 sentences
-- [ ] Independent `/microscope` review
-- [ ] One labelled commit `F-X325, keep rpptx-cli lint-clean without the default template feature`, holding the source, gate, regenerated adapter, policy test and HLD edits, with a body paragraph naming the gate addition and why, and `Tests,` and `Harness, unchanged` trailer lines
+- [x] The INT writes the F-X308 dependency-prefix checkpoint at claim. Re-pin the claim Base by content
+- [x] Predecessor RED for A1 and A3 on the claim Base, own target
+- [x] Product: the two `#[cfg(feature = "default-template")]` attributes
+- [x] Gate: `verify.md` step 2, the CI `clippy` steps, the revision 3 policy test, regenerated adapter
+- [x] GREEN on P1 to P12 and A3 with all eleven gate mutations rejected, then M1 to M4 with sha256 and restore, M4 through the wasm32 check
+- [x] Controls C1 to C3, format, adapter check and prose
+- [x] HLD 15 and HLD 12 sentences
+- [x] Independent `/microscope` review
+- [x] One labelled commit `F-X325, keep rpptx-cli lint-clean without the default template feature`, holding the source, gate, regenerated adapter, policy test and HLD edits, with a body paragraph naming the gate addition and why, and `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 
@@ -300,3 +300,5 @@ Recorded by the claude INT from microscope pass 1 (`~/rdocx-temp-custody-2026111
 ## INT clarification 2, pinned workflow structure, 2026-11-13
 
 Recorded by the claude INT from microscope passes 2 and 3 (`~/rdocx-temp-custody-20261112/s961-f325-impl-1/reviews/`). Besides the clippy job's step tuple, the policy assertion pins the clippy job's lines before `steps:` with their values and requires exactly those lines there, requires the clippy block to be ASCII, checking the raw ci.yml text before any line splitting, pins the workflow's top-level keys to exactly `name`, `on`, `permissions`, `env` and `jobs` in that order and the top-level `env` entry exactly, and requires every job name under `jobs` to be unique. A new top-level workflow key, a new workflow `env` variable or a reordering therefore needs a deliberate test edit. F-X328 and F-X332 extend the same assertion.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f325-impl-1`, and the worker ticked them in its behaviour commit. The two cfg gates match every caller across the twelve profiles and the reviewers' extra profiles, and M1 to M4 behaved as planned. Five microscope passes hardened the CI policy assertion from line search to structure, ending at 0 defects and 0 smells with 47 named mutations rejected. Accepted residual: a double-quoted string opened in the previous job and closed in a comment line can swallow the clippy job under a lenient YAML loader, which strict YAML 1.2 refuses. Full YAML structure checks and the shared `yaml_block` early stop move to F-X332.

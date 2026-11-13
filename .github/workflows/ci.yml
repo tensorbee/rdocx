@@ -834,6 +834,8 @@ jobs:
       - run: >-
           cargo clippy --workspace --all-targets --all-features
           --exclude rdocx-py --exclude rpptx-py -- -D warnings
+      - run: cargo clippy -p rpptx --no-default-features -- -D warnings
+      - run: cargo clippy -p rpptx-cli -- -D warnings
 
   fmt:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true) }}

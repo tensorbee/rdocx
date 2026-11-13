@@ -376,6 +376,12 @@ edge for its two concrete binding consumers. Isolated CLI-support default and
 no-default graphs exclude OPC and crypto. Native defaults and WASM do not
 select signing. Python, WASM and CLI manifests do not select agile-encryption.
 
+The all-features workspace lint turns `default-template` on, so it cannot see
+code that is dead without it. `/verify` and the CI clippy job therefore also
+lint the reduced `rpptx` library graph with `--no-default-features` and the
+ordinary `rpptx-cli` graph, which selects `render` and `digital-signatures`
+without the template.
+
 The `parallel` feature adds no dependency and no runtime switch. Its only
 consumers are the two facades, the two CLIs and the two binding crates, and no
 default or standard distribution recipe selects it. `rdocx-wasm` and
