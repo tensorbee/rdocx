@@ -9546,3 +9546,13 @@ The rpptx integration test binary built with only the `default-template` feature
 **Spec reference**: 10-bindings-spec.md template ranges, 04-opc-and-packaging.md header and footer references.
 
 The F-X318 probes (P14) showed two template `{% for %}` range behaviours. A range whose section break references a header that holds a picture refuses with `invalid template: expanded owner has no prepared source provenance`. With a text-only header, both copies share one header part, so its `REF Loop` dangles, and the saved main part holds two `w:name="MailMerge1"` values. Logged on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-39. First establish what Word does with the same template expansion, then give each range copy correct header identities and references, consistent with F-X318's header and footer copy rules. Actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X330, Escape carriage returns and table delimiter rows in Markdown conversion
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X324
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md Markdown conversion.
+
+The shared `rdocx-html` Markdown body writer, also used by Python and WASM `to_markdown`, misrepresents some document text. A lone carriage return in `w:t` text passes `escape_block_starts`, which splits on line feeds only, so `safe\r# heading\r- item` renders as a heading and a list. A pipe row followed by a delimiter row such as `|-|-|` or `:-|-:` renders as a table. No HTML is injected, but the output no longer shows the document's text. Found by the F-X324 design contract pass 1 on 2026-11-13 with the pinned pulldown-cmark 0.13.6, and moved into S96.1 by the user under Q-S961-INT-40. Escape both in the shared writer, so body text and, through the F-X324 helper, story text are fixed together. Actual predecessor RED and fixed GREEN, independent review and its own labelled commit. Any hash harness delta is declared exactly.

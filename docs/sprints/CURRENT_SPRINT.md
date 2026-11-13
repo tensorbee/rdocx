@@ -67,6 +67,7 @@
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S | pending | - |
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S | pending | - |
 | F-X329 | Give template range copies their own header pictures and references | M | pending | - |
+| F-X330 | Escape carriage returns and table delimiter rows in Markdown conversion | S | pending | - |
 
 ## Sequencing note
 
@@ -338,6 +339,10 @@ The F-X321 design revision 4 run found that the full README gate fails at canoni
 ## F-X318 approval and Q-F318-6
 
 The INT approved the F-X318 design on 2026-11-13 after three independent design contract passes, the last at 0 defects and 0 smells. Q-F318-6 is answered B: bookmarks defined in imported note and comment copies that collide with later body bookmarks are folded into F-X318 with their own acceptance criterion and mutant, rather than registered as a new F-ID. The title becomes "Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct" in every carrier. Design contract pass 3 also saw `evaluate_fields` refuse a synthetic document whose first-page header part is retyped as an even header, on the unmerged source as well, so it predates F-X318 and F-X319. It is logged for later triage if an authored even header reproduces it.
+
+## F-X330 intake
+
+On 2026-11-13 the F-X324 design contract pass 1 found that the shared Markdown body writer lets a lone carriage return start a heading or list and lets a pipe row with a delimiter row become a table. The user moved it into S96.1 under Q-S961-INT-40 as F-X330, which depends on F-X324 and lands before the F-X321 claim. F-X324 keeps body Markdown unchanged, and the F-X330 fix reaches story text through the F-X324 helper.
 
 ## F-X320, F-X328 and F-X329 intake
 

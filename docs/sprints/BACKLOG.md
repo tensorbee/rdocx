@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 354 | 314 | 21 | 15 |
-| **Total** | **685** | **596** | **21** | **64** |
+| X, Cross-cutting | 355 | 314 | 21 | 16 |
+| **Total** | **686** | **596** | **21** | **65** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -909,6 +909,7 @@ HLD14 contract before adopting contributor changes.
 | F-X327 | Evaluate fields in a first-page header part retyped as an even header | S96.1 | S | pending |
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S96.1 | S | pending |
 | F-X329 | Give template range copies their own header pictures and references | S96.1 | M | pending |
+| F-X330 | Escape carriage returns and table delimiter rows in Markdown conversion | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
