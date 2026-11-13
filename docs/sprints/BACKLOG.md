@@ -897,7 +897,7 @@ HLD14 contract before adopting contributor changes.
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S96.1 | S | done |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | S96.1 | M | done |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S96.1 | S | in-progress |
-| F-X318 | Rename bookmark references in rich mail merge header and footer copies | S96.1 | L | pending |
+| F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | S96.1 | L | pending |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S96.1 | S | done |
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S97 | S | pending |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S96.1 | S | pending |

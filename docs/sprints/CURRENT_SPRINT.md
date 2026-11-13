@@ -55,7 +55,7 @@
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | done | - |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M | done | - |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | in-progress | claude |
-| F-X318 | Rename bookmark references in rich mail merge header and footer copies | L | pending | - |
+| F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | L | pending | - |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S | done | - |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
@@ -323,6 +323,10 @@ On 2026-11-13 the F-X306 writer confirmed on its claim Base that `try_replace_al
 The F-X318 design probes also showed that a fragment whose header defines a bookmark makes `mail_merge_sections_rich` refuse with a duplicate bookmark id, likely an F-X316 regression, and that copied headers repeat drawing id 1. Both are header identity faults in the code F-X318 already changes, so the INT folds them into F-X318, which assigns fresh identities to copied header and footer content as well as renaming its references.
 
 The INT also answered the F-X318 and F-X319 design questions on 2026-11-13. F-X318 repairs the shared fragment importer for every consumer, with no separate Python leg. F-X319 is claimed and integrated before F-X318, and F-X318 depends on F-X319. The template range behaviours seen in the F-X318 probes and a template-held note on a region row that names a bookmark inside the region are logged as findings outside both stories.
+
+## F-X318 approval and Q-F318-6
+
+The INT approved the F-X318 design on 2026-11-13 after three independent design contract passes, the last at 0 defects and 0 smells. Q-F318-6 is answered B: bookmarks defined in imported note and comment copies that collide with later body bookmarks are folded into F-X318 with their own acceptance criterion and mutant, rather than registered as a new F-ID. The title becomes "Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct" in every carrier. Design contract pass 3 also saw `evaluate_fields` refuse a synthetic document whose first-page header part is retyped as an even header, on the unmerged source as well, so it predates F-X318 and F-X319. It is logged for later triage if an authored even header reproduces it.
 
 ## F-X323 scope includes the unsavable-edit memo
 

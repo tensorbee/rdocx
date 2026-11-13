@@ -3568,7 +3568,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S |
-| F-X318 | Rename bookmark references in rich mail merge header and footer copies | L |
+| F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | L |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M |
