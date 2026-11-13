@@ -274,6 +274,133 @@ mod tests {
     use rdocx_oxml::document::{BodyContent, CT_Document};
     use rdocx_oxml::styles::CT_Styles;
     use rdocx_oxml::text::CT_P;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// Payload bytes passed to the base64 encoder in this test thread.
+        pub(crate) static FX301_BASE64_ENCODED_BYTES: Cell<usize> = const { Cell::new(0) };
+        /// Force the optional encoded-text reservation to decline.
+        pub(crate) static FX301_DECLINE_ENCODING_RESERVE: Cell<bool> = const { Cell::new(false) };
+    }
+
+    fn fx301_picture(relationship: &str, description: &str) -> CT_P {
+        use rdocx_oxml::drawing::{CT_Drawing, CT_Inline};
+        use rdocx_oxml::text::RunContent;
+        let mut inline = CT_Inline::new(relationship, 914400, 914400);
+        inline.description = Some(description.to_owned());
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("").content = vec![RunContent::Drawing(CT_Drawing::inline(inline))];
+        paragraph
+    }
+
+    /// Logo three times, in two body paragraphs and a table cell, a second
+    /// image once and one missing relationship.
+    fn fx301_repeated_image_input() -> HtmlInput {
+        let mut doc = CT_Document::new();
+        doc.body
+            .add_paragraph(fx301_picture("rIdLogo", "first <logo>"));
+        doc.body.add_paragraph(fx301_picture("rIdOther", "other"));
+        doc.body
+            .add_paragraph(fx301_picture("rIdLogo", "second | logo"));
+        doc.body
+            .add_paragraph(fx301_picture("rIdMissing", "missing"));
+        let mut table = rdocx_oxml::table::CT_Tbl::new();
+        let mut row = rdocx_oxml::table::CT_Row::new();
+        let mut cell = rdocx_oxml::table::CT_Tc::new();
+        cell.content = vec![rdocx_oxml::table::CellContent::Paragraph(fx301_picture(
+            "rIdLogo",
+            "cell logo",
+        ))];
+        row.cells.push(cell);
+        table.rows.push(row);
+        doc.body.add_table(table);
+        HtmlInput {
+            document: doc,
+            styles: CT_Styles::new_default(),
+            numbering: None,
+            images: HashMap::from([
+                (
+                    "rIdLogo".to_owned(),
+                    ImageData {
+                        data: (0..=200).collect(),
+                        content_type: "image/png".to_owned(),
+                    },
+                ),
+                (
+                    "rIdOther".to_owned(),
+                    ImageData {
+                        data: b"other image bytes".to_vec(),
+                        content_type: "image/gif".to_owned(),
+                    },
+                ),
+            ]),
+            hyperlink_urls: HashMap::new(),
+        }
+    }
+
+    fn fx301_fnv(text: &str) -> u64 {
+        text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
+    }
+
+    fn fx301_encoded() -> usize {
+        FX301_BASE64_ENCODED_BYTES.with(|bytes| bytes.replace(0))
+    }
+
+    const FX301_HTML_DIGEST: u64 = 4151427654705880133;
+    const FX301_MARKDOWN_DIGEST: u64 = 11231842691600941805;
+
+    #[test]
+    fn fx301_inline_encoding_uses_current_map_row() {
+        fx301_encoded();
+        FX301_DECLINE_ENCODING_RESERVE.with(|decline| decline.set(false));
+        let input = fx301_repeated_image_input();
+        let logo = input.images["rIdLogo"].data.len();
+        let other = input.images["rIdOther"].data.len();
+        let html = to_html_fragment(&input, &HtmlOptions::default());
+        let markdown = to_markdown(&input);
+        // Complete output first: every occurrence keeps its own element and
+        // alternate text, and the missing relationship stays omitted.
+        assert_eq!(html.matches("<img src=\"data:image/png;base64,").count(), 3);
+        assert_eq!(html.matches("<img src=\"data:image/gif;base64,").count(), 1);
+        assert_eq!(markdown.matches("](data:image/png;base64,").count(), 3);
+        for alt in ["![first \\<logo>]", "![second | logo]", "![cell logo]"] {
+            assert!(markdown.contains(alt), "{alt} in {markdown}");
+        }
+        assert_eq!(fx301_fnv(&html), FX301_HTML_DIGEST);
+        assert_eq!(fx301_fnv(&markdown), FX301_MARKDOWN_DIGEST);
+        fx301_encoded();
+
+        // Old work encoded the selected payload at every occurrence.
+        to_html_fragment(&input, &HtmlOptions::default());
+        assert_eq!(fx301_encoded(), logo + other);
+        to_markdown(&input);
+        assert_eq!(fx301_encoded(), logo + other);
+
+        // Disabled inline images never look a row up or encode it.
+        let disabled = HtmlOptions {
+            inline_images: false,
+        };
+        assert!(!to_html_fragment(&input, &disabled).contains("<img"));
+        assert_eq!(fx301_encoded(), 0);
+
+        // A declined reservation keeps the complete output and encodes again.
+        FX301_DECLINE_ENCODING_RESERVE.with(|decline| decline.set(true));
+        assert_eq!(
+            fx301_fnv(&to_html_fragment(&input, &HtmlOptions::default())),
+            FX301_HTML_DIGEST
+        );
+        assert_eq!(fx301_encoded(), 3 * logo + other);
+        FX301_DECLINE_ENCODING_RESERVE.with(|decline| decline.set(false));
+
+        // A changed input of a later call cannot reuse an earlier operation.
+        let mut changed = fx301_repeated_image_input();
+        changed.images.get_mut("rIdLogo").unwrap().data[0] ^= 1;
+        let changed_html = to_html_fragment(&changed, &HtmlOptions::default());
+        assert_ne!(changed_html, html);
+        assert_eq!(fx301_encoded(), logo + other);
+    }
 
     fn simple_input(text: &str) -> HtmlInput {
         let mut doc = CT_Document::new();

@@ -46962,6 +46962,74 @@ fn fx303_word_open_and_reopen_preserve_opaque_source_and_payload() {
 }
 
 #[test]
+fn fx301_public_byte_fields_are_shared_slices_and_held_results_keep_bytes() {
+    use std::sync::Arc;
+    fn shared(bytes: &Arc<[u8]>) -> &[u8] {
+        bytes
+    }
+    // External construction of all three migrated fields, with the
+    // re-exported FontFile naming the same type.
+    let image = rdocx_layout::ImageData {
+        data: Arc::from(&b"image"[..]),
+        content_type: "image/png".into(),
+    };
+    let owned: Vec<u8> = b"font".to_vec();
+    let font: oxml_layout::FontFile = rdocx_layout::FontFile {
+        family: "Family".into(),
+        data: owned.into(),
+    };
+    let positioned = oxml_layout::PositionedElement::Image {
+        rect: oxml_layout::Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 1.0,
+            height: 1.0,
+        },
+        data: Arc::clone(&image.data),
+        content_type: image.content_type.clone(),
+        media_id: oxml_layout::MediaId::from_bytes(&image.data),
+    };
+    let oxml_layout::PositionedElement::Image { data, .. } = &positioned else {
+        unreachable!();
+    };
+    assert_eq!(shared(data), b"image");
+    assert_eq!(shared(&font.data), b"font");
+    assert!(Arc::ptr_eq(data, &image.data));
+    // Copy on write keeps every older clone's bytes.
+    let mut edited = image.clone();
+    Arc::make_mut(&mut edited.data)[0] = b'I';
+    assert_eq!(&*image.data, b"image");
+    assert_eq!(&*edited.data, b"Image");
+    // A length change replaces the field.
+    let mut grown = edited.data.to_vec();
+    grown.push(b'!');
+    edited.data = grown.into();
+    assert_eq!(&*edited.data, b"Image!");
+    let empty: Arc<[u8]> = Arc::from(&[][..]);
+    assert!(empty.is_empty());
+
+    // Native layout: a held result keeps its picture bytes after the
+    // document is dropped, and the borrowed caller-font callable is unchanged.
+    let png = mhtml_pixel_png();
+    let mut document = Document::new();
+    document.add_picture(&png, "held.png", Length::inches(1.0), Length::inches(1.0));
+    let carlito: &[u8] = include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf");
+    let held = document
+        .layout_with_fonts(&[("Held Family", carlito)])
+        .unwrap();
+    drop(document);
+    let mut pictures = Vec::new();
+    for page in &held.layout.pages {
+        oxml_layout::walk(&page.elements, &mut |element, _| {
+            if let oxml_layout::PositionedElement::Image { data, .. } = element {
+                pictures.push(data.to_vec());
+            }
+        });
+    }
+    assert_eq!(pictures, vec![png]);
+}
+
+#[test]
 #[cfg(all(feature = "html-import", feature = "render"))]
 fn fx308_feature_consumers_have_exact_surface() {
     // Default Native consumers keep every backend and import operation.

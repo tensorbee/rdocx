@@ -3980,17 +3980,40 @@ fn png_bit_depth_is_valid(bit_depth: u8, colour_type: u8) -> bool {
     }
 }
 
-fn png_crc32(kind: &[u8], payload: &[u8]) -> u32 {
-    let mut crc = u32::MAX;
-    for byte in kind.iter().chain(payload) {
-        crc ^= u32::from(*byte);
-        for _ in 0..8 {
+/// The reflected PNG CRC polynomial folded eight bits at a time, one entry
+/// per byte value, built at compile time from the same bit steps.
+const PNG_CRC_TABLE: [u32; 256] = {
+    let mut table = [0u32; 256];
+    let mut value = 0;
+    while value < 256 {
+        let mut crc = value as u32;
+        let mut bit = 0;
+        while bit < 8 {
             crc = if crc & 1 == 0 {
                 crc >> 1
             } else {
                 (crc >> 1) ^ 0xedb8_8320
             };
+            bit += 1;
         }
+        table[value] = crc;
+        value += 1;
+    }
+    table
+};
+
+#[cfg(test)]
+thread_local! {
+    /// Runtime CRC table lookups in this test thread, one per folded byte.
+    static FX301_PNG_CRC_TABLE_FOLDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn png_crc32(kind: &[u8], payload: &[u8]) -> u32 {
+    let mut crc = u32::MAX;
+    for byte in kind.iter().chain(payload) {
+        #[cfg(test)]
+        FX301_PNG_CRC_TABLE_FOLDS.with(|folds| folds.set(folds.get() + 1));
+        crc = (crc >> 8) ^ PNG_CRC_TABLE[((crc ^ u32::from(*byte)) & 0xff) as usize];
     }
     !crc
 }
@@ -4239,6 +4262,73 @@ mod tests {
         0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 8, 29, 99, 96, 96, 96, 248, 15, 0,
         1, 4, 1, 0, 30, 115, 156, 64, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
     ];
+
+    fn fx301_bitwise_png_crc(kind: &[u8], payload: &[u8]) -> u32 {
+        let mut crc = u32::MAX;
+        for byte in kind.iter().chain(payload) {
+            crc ^= u32::from(*byte);
+            for _ in 0..8 {
+                crc = if crc & 1 == 0 {
+                    crc >> 1
+                } else {
+                    (crc >> 1) ^ 0xedb8_8320
+                };
+            }
+        }
+        !crc
+    }
+
+    #[test]
+    fn fx301_epub_crc_table_keeps_exact_chunk_ranges() {
+        for value in 0..=255u8 {
+            assert_eq!(
+                png_crc32(&[value], &[]),
+                fx301_bitwise_png_crc(&[value], &[])
+            );
+            assert_eq!(
+                png_crc32(&[], &[value]),
+                fx301_bitwise_png_crc(&[value], &[])
+            );
+        }
+        // Real split type and payload slices, checked against stored CRCs.
+        let mut position = 8;
+        let mut processed = 0;
+        while position < PNG_1X1.len() {
+            let length =
+                u32::from_be_bytes(PNG_1X1[position..position + 4].try_into().unwrap()) as usize;
+            let kind = &PNG_1X1[position + 4..position + 8];
+            let payload = &PNG_1X1[position + 8..position + 8 + length];
+            let stored = u32::from_be_bytes(
+                PNG_1X1[position + 8 + length..position + 12 + length]
+                    .try_into()
+                    .unwrap(),
+            );
+            assert_eq!(png_crc32(kind, payload), stored);
+            assert_eq!(fx301_bitwise_png_crc(kind, payload), stored);
+            processed += 4 + length;
+            position += 12 + length;
+        }
+        // A complete body folds each checked byte once through the table.
+        FX301_PNG_CRC_TABLE_FOLDS.with(|folds| folds.set(0));
+        assert!(valid_png_structure(PNG_1X1));
+        assert_eq!(
+            FX301_PNG_CRC_TABLE_FOLDS.with(|folds| folds.get()),
+            processed
+        );
+        // Every chunk, the IEND checksum included, still refuses corruption,
+        // and the structural refusals keep their order.
+        for corrupt_at in [32, 53, PNG_1X1.len() - 1] {
+            let mut corrupt = PNG_1X1.to_vec();
+            corrupt[corrupt_at] ^= 1;
+            assert!(!valid_png_structure(&corrupt), "byte {corrupt_at}");
+        }
+        let mut trailing = PNG_1X1.to_vec();
+        trailing.push(0);
+        assert!(!valid_png_structure(&trailing));
+        assert!(!valid_png_structure(&png_with_duplicate_ihdr()));
+        assert!(!valid_png_structure(&png_with_late_plte()));
+        assert!(valid_png_structure(&png_with_padding(5)));
+    }
 
     fn png_with_padding(padding: usize) -> Vec<u8> {
         let mut bytes = PNG_1X1[..33].to_vec();

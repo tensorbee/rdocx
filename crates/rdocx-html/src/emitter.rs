@@ -1,5 +1,6 @@
 //! HTML element generation from OXML types.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use rdocx_oxml::document::CT_Body;
@@ -24,6 +25,7 @@ pub(crate) fn emit_body(
     options: &HtmlOptions,
     charts: &HashMap<String, crate::ChartTable>,
 ) -> String {
+    let images = &mut InlineImageEncoding::new(images);
     let mut out = String::new();
     let mut list_stack: Vec<ListState> = Vec::new();
 
@@ -185,7 +187,7 @@ fn emit_paragraph(
     out: &mut String,
     para: &CT_P,
     styles: &CT_Styles,
-    images: &HashMap<String, ImageData>,
+    images: &mut InlineImageEncoding<'_>,
     hyperlink_urls: &HashMap<String, String>,
     options: &HtmlOptions,
 ) {
@@ -219,7 +221,7 @@ fn emit_paragraph_content(
     out: &mut String,
     para: &CT_P,
     _styles: &CT_Styles,
-    images: &HashMap<String, ImageData>,
+    images: &mut InlineImageEncoding<'_>,
     hyperlink_urls: &HashMap<String, String>,
     options: &HtmlOptions,
 ) {
@@ -280,7 +282,7 @@ fn emit_paragraph_content(
 fn emit_run(
     out: &mut String,
     run: &CT_R,
-    images: &HashMap<String, ImageData>,
+    images: &mut InlineImageEncoding<'_>,
     options: &HtmlOptions,
 ) {
     let tags = css::run_tags(run.properties.as_ref());
@@ -334,9 +336,9 @@ fn emit_run(
                         .or_else(|| drawing.anchor.as_ref().map(|a| a.embed_id.as_str()));
 
                     if let Some(eid) = embed_id
-                        && let Some(img_data) = images.get(eid)
+                        && let Some((img_data, base64)) = images.image(eid)
                     {
-                        emit_image(out, img_data);
+                        emit_image(out, img_data, &base64);
                     }
                 }
             }
@@ -440,8 +442,7 @@ fn emit_field_display(out: &mut String, text: &str, properties: Option<&CT_RPr>)
 }
 
 /// Emit an inline image as a base64 data URI.
-fn emit_image(out: &mut String, img: &ImageData) {
-    let base64 = base64_encode(&img.data);
+fn emit_image(out: &mut String, img: &ImageData, base64: &str) {
     // `content_type` is a public field, so it is not necessarily one of the
     // literals rdocx derives from the part name.
     out.push_str(&format!(
@@ -456,7 +457,7 @@ fn emit_table(
     out: &mut String,
     tbl: &CT_Tbl,
     styles: &CT_Styles,
-    images: &HashMap<String, ImageData>,
+    images: &mut InlineImageEncoding<'_>,
     hyperlink_urls: &HashMap<String, String>,
     options: &HtmlOptions,
 ) {
@@ -611,8 +612,49 @@ fn count_vmerge_span(rows_below: &[&CT_Row], col_idx: usize) -> u32 {
     span
 }
 
+/// One public operation's base64 text per demanded image-map row. Each row
+/// is selected from the operation's immutable input map, so its key cannot
+/// resolve to other bytes while the owner lives.
+pub(crate) struct InlineImageEncoding<'a> {
+    images: &'a HashMap<String, ImageData>,
+    encoded: HashMap<&'a str, String>,
+}
+
+impl<'a> InlineImageEncoding<'a> {
+    pub(crate) fn new(images: &'a HashMap<String, ImageData>) -> Self {
+        Self {
+            images,
+            encoded: HashMap::new(),
+        }
+    }
+
+    /// The selected row and its base64 text, encoded on first demand. A
+    /// declined optional reservation returns the produced text unstored.
+    pub(crate) fn image<'m>(
+        &'m mut self,
+        relationship: &str,
+    ) -> Option<(&'a ImageData, Cow<'m, str>)> {
+        let (key, image) = self.images.get_key_value(relationship)?;
+        if self.encoded.contains_key(key.as_str()) {
+            return Some((image, Cow::Borrowed(self.encoded[key.as_str()].as_str())));
+        }
+        let text = base64_encode(&image.data);
+        #[cfg(test)]
+        let declined = crate::tests::FX301_DECLINE_ENCODING_RESERVE.with(std::cell::Cell::get);
+        #[cfg(not(test))]
+        let declined = false;
+        if declined || self.encoded.try_reserve(1).is_err() {
+            return Some((image, Cow::Owned(text)));
+        }
+        let stored = self.encoded.entry(key.as_str()).or_insert(text);
+        Some((image, Cow::Borrowed(stored.as_str())))
+    }
+}
+
 /// Simple base64 encoding.
 pub(crate) fn base64_encode(data: &[u8]) -> String {
+    #[cfg(test)]
+    crate::tests::FX301_BASE64_ENCODED_BYTES.with(|bytes| bytes.set(bytes.get() + data.len()));
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
     let mut result = String::with_capacity(data.len().div_ceil(3) * 4);

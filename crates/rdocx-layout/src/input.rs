@@ -48,10 +48,44 @@ pub enum RevisionStyle {
 }
 
 /// Image data keyed by relationship/embed ID.
+///
+/// The payload is an immutable shared slice. Build it from owned or borrowed
+/// bytes, and copy on write or replace the field to change it.
+///
+/// ```
+/// use std::sync::Arc;
+/// let mut image = rdocx_layout::ImageData {
+///     data: vec![0x89, b'P', b'N', b'G'].into(),
+///     content_type: "image/png".into(),
+/// };
+/// let read: &[u8] = &image.data;
+/// assert_eq!(read.len(), 4);
+/// Arc::make_mut(&mut image.data)[0] = 0;
+/// image.data = Arc::from(&b"replaced"[..]);
+/// let owned: Vec<u8> = image.data.to_vec();
+/// assert_eq!(owned, b"replaced");
+/// ```
+///
+/// The earlier `Vec<u8>` construction and in-place growth no longer compile.
+///
+/// ```compile_fail
+/// let image = rdocx_layout::ImageData {
+///     data: vec![0x89, b'P', b'N', b'G'],
+///     content_type: "image/png".into(),
+/// };
+/// ```
+///
+/// ```compile_fail
+/// let mut image = rdocx_layout::ImageData {
+///     data: vec![0x89, b'P', b'N', b'G'].into(),
+///     content_type: "image/png".into(),
+/// };
+/// image.data.push(0);
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageData {
-    /// Raw image bytes (PNG, JPEG, etc.).
-    pub data: Vec<u8>,
+    /// Raw image bytes (PNG, JPEG, etc.), shared immutably.
+    pub data: Arc<[u8]>,
     /// MIME content type (e.g., "image/png").
     pub content_type: String,
 }
@@ -59,14 +93,85 @@ pub struct ImageData {
 /// Concrete result-local owner list shared by capture and VML cache custody.
 pub(crate) type PictureDrawOwners = Vec<(String, Option<String>)>;
 
-/// Collision-safe media lookup shared by layout and pagination.
-#[derive(Debug, Clone)]
-pub struct MediaRegistry {
+#[cfg(test)]
+thread_local! {
+    /// Cold registry work in this test thread: completed hash calls, bytes
+    /// passed through them and sort comparator invocations.
+    pub(crate) static FX301_REGISTRY_WORK: std::cell::Cell<(usize, usize, usize)> =
+        const { std::cell::Cell::new((0, 0, 0)) };
+}
+
+/// The immutable complete mapping one cold registry construction produced.
+/// It holds no scope, capture or diagnostic state.
+pub(crate) struct MediaRegistryBase {
     relationship_ids: HashMap<String, MediaId>,
-    media: Arc<HashMap<MediaId, ImageData>>,
+    media: HashMap<MediaId, ImageData>,
     missing_id: MediaId,
+}
+
+impl MediaRegistryBase {
+    /// Logical retained `(bytes, slots)` of this completed base: its Arc
+    /// allocation request, both maps' capacity times entry size, every key and
+    /// MIME String capacity and one image Arc request per media occurrence,
+    /// the missing-media sentinel included. `None` on overflow.
+    pub(crate) fn checked_retention_terms(&self) -> Option<(usize, usize)> {
+        let atomic = std::alloc::Layout::new::<std::sync::atomic::AtomicUsize>();
+        let prefix = atomic
+            .extend(atomic)
+            .ok()?
+            .0
+            .align_to(2)
+            .ok()?
+            .pad_to_align();
+        let mut bytes = prefix
+            .extend(std::alloc::Layout::new::<Self>())
+            .ok()?
+            .0
+            .pad_to_align()
+            .size();
+        bytes = bytes.checked_add(
+            self.relationship_ids
+                .capacity()
+                .checked_mul(std::mem::size_of::<(String, MediaId)>())?,
+        )?;
+        for key in self.relationship_ids.keys() {
+            bytes = bytes.checked_add(key.capacity())?;
+        }
+        bytes = bytes.checked_add(
+            self.media
+                .capacity()
+                .checked_mul(std::mem::size_of::<(MediaId, ImageData)>())?,
+        )?;
+        for image in self.media.values() {
+            bytes = bytes
+                .checked_add(image.content_type.capacity())?
+                .checked_add(crate::engine::shared_image_request_bytes(image.data.len())?)?;
+        }
+        let slots = self.relationship_ids.len().checked_add(self.media.len())?;
+        Some((bytes, slots))
+    }
+}
+
+/// Collision-safe media lookup shared by layout and pagination.
+#[derive(Clone)]
+pub struct MediaRegistry {
+    pub(crate) base: Arc<MediaRegistryBase>,
+    scoped_relationship_ids: Option<HashMap<String, MediaId>>,
     scope: Option<String>,
     picture_draw_owners: Arc<std::sync::Mutex<PictureDrawOwners>>,
+}
+
+impl std::fmt::Debug for MediaRegistry {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MediaRegistry")
+            .field("relationship_ids", self.relationship_ids())
+            .field("media", &self.base.media)
+            .field("missing_id", &self.base.missing_id)
+            .field("scope", &self.scope)
+            .field("picture_draw_owners", &self.picture_draw_owners)
+            .finish()
+    }
 }
 
 impl MediaRegistry {
@@ -75,12 +180,29 @@ impl MediaRegistry {
         Self::with_hasher(images, MediaId::from_bytes)
     }
 
+    /// A root registry over a completed base, with a brand new empty capture.
+    pub(crate) fn from_base(base: Arc<MediaRegistryBase>) -> Self {
+        Self {
+            base,
+            scoped_relationship_ids: None,
+            scope: None,
+            picture_draw_owners: Arc::default(),
+        }
+    }
+
+    /// The effective relationship map, scoped or global.
+    fn relationship_ids(&self) -> &HashMap<String, MediaId> {
+        self.scoped_relationship_ids
+            .as_ref()
+            .unwrap_or(&self.base.relationship_ids)
+    }
+
     /// Resolve the renderer-local ID for one package relationship.
     pub fn id_for_relationship(&self, relationship_id: &str) -> MediaId {
-        self.relationship_ids
+        self.relationship_ids()
             .get(relationship_id)
             .copied()
-            .unwrap_or(self.missing_id)
+            .unwrap_or(self.base.missing_id)
     }
 
     pub(crate) fn id_for_relationship_with_diagnostic(
@@ -88,7 +210,7 @@ impl MediaRegistry {
         relationship_id: &str,
         diagnostics: &mut Vec<Diagnostic>,
     ) -> MediaId {
-        let Some(media_id) = self.relationship_ids.get(relationship_id).copied() else {
+        let Some(media_id) = self.relationship_ids().get(relationship_id).copied() else {
             if let Some(scope) = self.scope.as_deref() {
                 let message = format!(
                     "image relationship {relationship_id} in related story {scope} was not resolved"
@@ -100,7 +222,7 @@ impl MediaRegistry {
                     diagnostics.push(Diagnostic { message });
                 }
             }
-            return self.missing_id;
+            return self.base.missing_id;
         };
         media_id
     }
@@ -110,15 +232,15 @@ impl MediaRegistry {
     pub(crate) fn scoped_to_part(&self, part_relationship_id: &str) -> Self {
         let prefix = format!("{part_relationship_id}\0");
         Self {
-            relationship_ids: self
-                .relationship_ids
-                .iter()
-                .filter_map(|(id, media_id)| {
-                    Some((id.strip_prefix(&prefix)?.to_owned(), *media_id))
-                })
-                .collect(),
-            media: Arc::clone(&self.media),
-            missing_id: self.missing_id,
+            base: Arc::clone(&self.base),
+            scoped_relationship_ids: Some(
+                self.relationship_ids()
+                    .iter()
+                    .filter_map(|(id, media_id)| {
+                        Some((id.strip_prefix(&prefix)?.to_owned(), *media_id))
+                    })
+                    .collect(),
+            ),
             scope: Some(part_relationship_id.to_owned()),
             picture_draw_owners: Arc::clone(&self.picture_draw_owners),
         }
@@ -155,24 +277,39 @@ impl MediaRegistry {
 
     /// Return the image bytes and content types keyed by resolved media ID.
     pub fn media(&self) -> &HashMap<MediaId, ImageData> {
-        &self.media
+        &self.base.media
     }
 
     pub(crate) fn with_hasher<F>(images: &HashMap<String, ImageData>, media_id_for_bytes: F) -> Self
     where
         F: Fn(&[u8]) -> MediaId,
     {
+        // Count only completed hashing over each input slice.
+        let media_id_for_bytes = |bytes: &[u8]| {
+            let media_id = media_id_for_bytes(bytes);
+            #[cfg(test)]
+            FX301_REGISTRY_WORK.with(|work| {
+                let (hashes, hashed_bytes, comparisons) = work.get();
+                work.set((hashes + 1, hashed_bytes + bytes.len(), comparisons));
+            });
+            media_id
+        };
         let missing_id = media_id_for_bytes(&[]);
         let mut media = HashMap::from([(
             missing_id,
             ImageData {
-                data: Vec::new(),
+                data: Arc::from([]),
                 content_type: String::new(),
             },
         )]);
         let mut relationship_ids = HashMap::new();
         let mut images = images.iter().collect::<Vec<_>>();
         images.sort_unstable_by(|(left_id, left), (right_id, right)| {
+            #[cfg(test)]
+            FX301_REGISTRY_WORK.with(|work| {
+                let (hashes, hashed_bytes, comparisons) = work.get();
+                work.set((hashes, hashed_bytes, comparisons + 1));
+            });
             left.data
                 .cmp(&right.data)
                 .then_with(|| left.content_type.cmp(&right.content_type))
@@ -194,13 +331,11 @@ impl MediaRegistry {
             relationship_ids.insert(relationship_id.clone(), media_id);
         }
 
-        Self {
+        Self::from_base(Arc::new(MediaRegistryBase {
             relationship_ids,
-            media: Arc::new(media),
+            media,
             missing_id,
-            scope: None,
-            picture_draw_owners: Arc::default(),
-        }
+        }))
     }
 }
 
@@ -299,14 +434,14 @@ mod tests {
             (
                 "rId7".to_owned(),
                 ImageData {
-                    data: b"body".to_vec(),
+                    data: b"body".to_vec().into(),
                     content_type: "image/png".to_owned(),
                 },
             ),
             (
                 "ownerHeader\0rId7".to_owned(),
                 ImageData {
-                    data: b"header".to_vec(),
+                    data: b"header".to_vec().into(),
                     content_type: "image/png".to_owned(),
                 },
             ),
@@ -314,7 +449,7 @@ mod tests {
         let media = MediaRegistry::new(&images);
         let header = media.scoped_to_part("ownerHeader");
         let header_id = header.id_for_relationship("rId7");
-        assert_eq!(header.media()[&header_id].data, b"header");
+        assert_eq!(&*header.media()[&header_id].data, b"header");
 
         let footer = media.scoped_to_part("ownerFooter");
         let mut diagnostics = Vec::new();

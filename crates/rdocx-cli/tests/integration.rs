@@ -8221,7 +8221,7 @@ fn cli_explicit_system_fonts_refuse_without_the_feature_and_publish_nothing() {
     let font_files = oxml_layout::FontFile::from_dir(&fonts).unwrap();
     let refs = font_files
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let caller_layout = Document::open(&input)
         .unwrap()
@@ -8511,7 +8511,7 @@ fn cli_font_policy_routes_bundled_omission_and_the_system_opt_in_per_command() {
     let caller_files = oxml_layout::FontFile::from_dir(&caller_fonts).unwrap();
     let caller_refs = caller_files
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let caller_layout = opened
         .layout_with_fonts_and_bundled_fallback_and_options(&caller_refs, RenderOptions::default())

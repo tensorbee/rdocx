@@ -1,5 +1,9 @@
 //! Image embedding for PDF output (JPEG pass-through, PNG decompression).
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use oxml_layout::MediaId;
 use oxml_media::{ImageFormat, probe};
 
 /// Decoded image data ready for PDF embedding.
@@ -60,12 +64,113 @@ pub fn classify_image_draw(data: &[u8], content_type: &str) -> ImageDrawClass {
 /// JPEG images are passed through directly (the PDF viewer decodes them).
 /// PNG images are decoded to raw RGB/RGBA pixels.
 pub(crate) fn decode_image(data: &[u8], content_type: &str) -> Option<DecodedImage> {
+    decode_selected_image(data, image_decode_route(data, content_type))
+}
+
+/// The backend decoder branch `decode_image` selects for these bytes and MIME.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ImageDecodeRoute {
+    Png,
+    Jpeg,
+    Emf,
+    Other,
+}
+
+/// Sniffed bytes override the declared MIME for PNG, JPEG and EMF. Otherwise
+/// a case-sensitive jpeg or jpg MIME selects JPEG.
+pub(crate) fn image_decode_route(data: &[u8], content_type: &str) -> ImageDecodeRoute {
     match ImageFormat::sniff(data) {
-        Some(ImageFormat::Png) => decode_png(data),
-        Some(ImageFormat::Jpeg) => decode_jpeg(data),
-        Some(ImageFormat::Emf) => decode_emf(data),
-        _ if content_type.contains("jpeg") || content_type.contains("jpg") => decode_jpeg(data),
-        _ => decode_png_or_other(data),
+        Some(ImageFormat::Png) => ImageDecodeRoute::Png,
+        Some(ImageFormat::Jpeg) => ImageDecodeRoute::Jpeg,
+        Some(ImageFormat::Emf) => ImageDecodeRoute::Emf,
+        _ if content_type.contains("jpeg") || content_type.contains("jpg") => {
+            ImageDecodeRoute::Jpeg
+        }
+        _ => ImageDecodeRoute::Other,
+    }
+}
+
+/// Run the complete decoder of one already selected route.
+pub(crate) fn decode_selected_image(data: &[u8], route: ImageDecodeRoute) -> Option<DecodedImage> {
+    match route {
+        ImageDecodeRoute::Png => decode_png(data),
+        ImageDecodeRoute::Jpeg => decode_jpeg(data),
+        ImageDecodeRoute::Emf => decode_emf(data),
+        ImageDecodeRoute::Other => decode_png_or_other(data),
+    }
+}
+
+/// One PDF image collection's successful decodes, one row per media bucket.
+/// A row owns its source handle and MIME, so no callback loan is retained.
+/// `MediaId` only selects the bucket. A hit also needs the same MIME, route
+/// and immutable bytes. Failures are never stored.
+pub(crate) struct ImageDecodeMemo {
+    entries: HashMap<MediaId, ImageDecodeEntry>,
+}
+
+struct ImageDecodeEntry {
+    source: Arc<[u8]>,
+    content_type: String,
+    route: ImageDecodeRoute,
+    value: Arc<DecodedImage>,
+}
+
+impl ImageDecodeMemo {
+    pub(crate) fn new() -> Self {
+        Self {
+            entries: HashMap::new(),
+        }
+    }
+
+    /// Reuse a qualified successful decode, or run `decode`, the occurrence's
+    /// complete existing decode job, and enroll its success.
+    pub(crate) fn get_or_decode(
+        &mut self,
+        id: MediaId,
+        source: &Arc<[u8]>,
+        content_type: &str,
+        decode: impl FnOnce() -> Option<DecodedImage>,
+    ) -> Option<Arc<DecodedImage>> {
+        let route = image_decode_route(source, content_type);
+        if let Some(entry) = self.entries.get(&id)
+            && entry.route == route
+            && entry.content_type == content_type
+            && (Arc::ptr_eq(&entry.source, source) || {
+                #[cfg(test)]
+                tests::FX301_DECODE_BYTE_COMPARISONS.with(|count| count.set(count.get() + 1));
+                *entry.source == **source
+            })
+        {
+            return Some(Arc::clone(&entry.value));
+        }
+        let value = Arc::new(decode()?);
+        #[cfg(test)]
+        let declined = tests::FX301_DECODE_DECLINE_RESERVE.with(std::cell::Cell::get);
+        #[cfg(not(test))]
+        let declined = false;
+        let mut owned_type = String::new();
+        if declined
+            || self.entries.try_reserve(1).is_err()
+            || owned_type.try_reserve_exact(content_type.len()).is_err()
+        {
+            return Some(value);
+        }
+        owned_type.push_str(content_type);
+        self.entries.insert(
+            id,
+            ImageDecodeEntry {
+                source: Arc::clone(source),
+                content_type: owned_type,
+                route,
+                value: Arc::clone(&value),
+            },
+        );
+        Some(value)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn rows(&self) -> usize {
+        self.entries.len()
     }
 }
 
@@ -1449,8 +1554,112 @@ fn paeth_predictor(a: i32, b: i32, c: i32) -> u8 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    thread_local! {
+        /// Complete byte comparisons of a nonidentical source in this thread.
+        pub(crate) static FX301_DECODE_BYTE_COMPARISONS: std::cell::Cell<usize> =
+            const { std::cell::Cell::new(0) };
+        /// Force the optional decode memo reservation to decline.
+        pub(crate) static FX301_DECODE_DECLINE_RESERVE: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
+        /// Rows the last collection's memo held before its explicit drop.
+        pub(crate) static FX301_DECODE_MEMO_ROWS: std::cell::Cell<usize> =
+            const { std::cell::Cell::new(0) };
+    }
     use super::*;
+
+    #[test]
+    fn fx301_decoder_key_is_current_and_policy_specific() {
+        use crate::tests::{fx305_broken_png, fx305_rgba_png};
+        use std::cell::Cell;
+        let comparisons = || FX301_DECODE_BYTE_COMPARISONS.with(|count| count.replace(0));
+        comparisons();
+        let decodes = Cell::new(0);
+        let decode = |data: &Arc<[u8]>, content_type: &str| {
+            decodes.set(decodes.get() + 1);
+            decode_image(data, content_type)
+        };
+        let a: Arc<[u8]> = fx305_rgba_png(3, 2, 9).into();
+        let b: Arc<[u8]> = fx305_rgba_png(3, 2, 99).into();
+        let id = MediaId(42);
+        let mut memo = ImageDecodeMemo::new();
+
+        // First demand decodes and enrolls one owned source edge.
+        let first = memo
+            .get_or_decode(id, &a, "image/png", || decode(&a, "image/png"))
+            .unwrap();
+        assert_eq!(
+            (decodes.get(), memo.rows(), Arc::strong_count(&a)),
+            (1, 1, 2)
+        );
+        // The same immutable source hits without a byte comparison.
+        let hit = memo
+            .get_or_decode(id, &a, "image/png", || decode(&a, "image/png"))
+            .unwrap();
+        assert!(Arc::ptr_eq(&first, &hit));
+        assert_eq!((decodes.get(), comparisons()), (1, 0));
+        // Equal bytes in a new allocation hit only after a full comparison.
+        let equal: Arc<[u8]> = Arc::from(&*a);
+        let equal_hit = memo
+            .get_or_decode(id, &equal, "image/png", || decode(&equal, "image/png"))
+            .unwrap();
+        assert!(Arc::ptr_eq(&first, &equal_hit));
+        assert_eq!((decodes.get(), comparisons()), (1, 1));
+        // A changed MIME misses even though sniffing keeps the PNG route.
+        memo.get_or_decode(id, &a, "image/x-png", || decode(&a, "image/x-png"))
+            .unwrap();
+        assert_eq!(decodes.get(), 2);
+        // A forced ID collision with other bytes decodes its own pixels and
+        // replaces only that bucket. A then misses again.
+        let other = memo
+            .get_or_decode(id, &b, "image/png", || decode(&b, "image/png"))
+            .unwrap();
+        assert_eq!(decodes.get(), 3);
+        assert_ne!(other.data, first.data);
+        // The MIME-change row is current, so the MIME mismatch decides first.
+        assert_eq!(comparisons(), 0);
+        assert_eq!(Arc::strong_count(&a), 1);
+        let again = memo
+            .get_or_decode(id, &a, "image/png", || decode(&a, "image/png"))
+            .unwrap();
+        assert_eq!(again.data, first.data);
+        assert_eq!((decodes.get(), memo.rows(), comparisons()), (4, 1, 1));
+        // Unsniffed bytes select their route by MIME, so a route change misses.
+        let unknown: Arc<[u8]> = Arc::from(&b"not an image"[..]);
+        assert_eq!(
+            image_decode_route(&unknown, "image/jpeg"),
+            ImageDecodeRoute::Jpeg
+        );
+        assert_eq!(
+            image_decode_route(&unknown, "image/png"),
+            ImageDecodeRoute::Other
+        );
+        // A failure is retried on every demand and never stored.
+        let broken: Arc<[u8]> = fx305_broken_png().into();
+        for _ in 0..3 {
+            assert!(
+                memo.get_or_decode(MediaId(7), &broken, "image/png", || decode(
+                    &broken,
+                    "image/png"
+                ))
+                .is_none()
+            );
+        }
+        assert_eq!((decodes.get(), memo.rows()), (7, 1));
+        // A declined reservation returns the success without a row.
+        FX301_DECODE_DECLINE_RESERVE.with(|decline| decline.set(true));
+        let declined = memo
+            .get_or_decode(MediaId(8), &b, "image/png", || decode(&b, "image/png"))
+            .unwrap();
+        FX301_DECODE_DECLINE_RESERVE.with(|decline| decline.set(false));
+        assert_eq!(declined.data, other.data);
+        assert_eq!((decodes.get(), memo.rows()), (8, 1));
+        // Dropping the memo releases its source edge, results stay valid.
+        assert_eq!(Arc::strong_count(&a), 2);
+        drop(memo);
+        assert_eq!(Arc::strong_count(&a), 1);
+        assert_eq!(first.width, 3);
+    }
 
     #[test]
     fn decode_jpeg_pass_through() {

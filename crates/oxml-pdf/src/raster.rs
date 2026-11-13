@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::error::Error;
 use std::fmt;
 use std::io::Cursor;
+use std::sync::Arc;
 
 use jpeg_encoder::{ColorType as JpegColorType, Encoder as JpegEncoder};
 use oxml_layout::{
@@ -115,13 +116,16 @@ impl Error for RasterError {}
 /// * `dpi` - Dots per inch (72 = 1:1 with points, 150 = 2x, 300 = 4.17x)
 pub fn render_page_to_png(layout: &LayoutResult, page_index: usize, dpi: f64) -> Option<Vec<u8>> {
     let page = layout.pages.get(page_index)?;
-    let pixmap = render_page_to_pixmap_with_background(page, &layout.fonts, dpi, false)?;
+    let mut images = RasterImageMemo::new();
+    let pixmap =
+        render_page_to_pixmap_with_background(page, &layout.fonts, dpi, false, &mut images)?;
     pixmap.encode_png().ok()
 }
 
 /// Render all pages to PNG bytes.
 pub fn render_all_pages(layout: &LayoutResult, dpi: f64) -> Vec<Vec<u8>> {
     let window = crate::two_job_window();
+    let mut memo = RasterImageMemo::new();
     let mut images = Vec::new();
     let mut page_index = 0;
     while let Some(page) = layout.pages.get(page_index) {
@@ -130,14 +134,14 @@ pub fn render_all_pages(layout: &LayoutResult, dpi: f64) -> Vec<Vec<u8>> {
             .get(page_index + 1)
             .filter(|later| window && direct_raster_page(page) && direct_raster_page(later));
         if later.is_none() {
-            images.extend(legacy_png_job(layout, page_index, dpi));
+            images.extend(legacy_png_job(layout, page_index, dpi, &mut memo));
             #[cfg(test)]
             crate::fx305_consumed("legacy", page_index);
             page_index += 1;
             continue;
         }
         // An omitted earlier page is normal progress, not an error.
-        match legacy_png_pair(layout, page_index, dpi) {
+        match legacy_png_pair(layout, page_index, dpi, &mut memo) {
             Some((earlier, later)) => {
                 images.extend(earlier);
                 #[cfg(test)]
@@ -147,10 +151,10 @@ pub fn render_all_pages(layout: &LayoutResult, dpi: f64) -> Vec<Vec<u8>> {
             }
             None => {
                 // Worker creation failed before either page job started.
-                images.extend(legacy_png_job(layout, page_index, dpi));
+                images.extend(legacy_png_job(layout, page_index, dpi, &mut memo));
                 #[cfg(test)]
                 crate::fx305_consumed("legacy", page_index);
-                images.extend(legacy_png_job(layout, page_index + 1, dpi));
+                images.extend(legacy_png_job(layout, page_index + 1, dpi, &mut memo));
             }
         }
         #[cfg(test)]
@@ -161,11 +165,16 @@ pub fn render_all_pages(layout: &LayoutResult, dpi: f64) -> Vec<Vec<u8>> {
 }
 
 /// The legacy all-pages operation for one page, `None` when it is omitted.
-fn legacy_png_job(layout: &LayoutResult, page_index: usize, dpi: f64) -> Option<Vec<u8>> {
+fn legacy_png_job<'a>(
+    layout: &'a LayoutResult,
+    page_index: usize,
+    dpi: f64,
+    images: &mut RasterImageMemo<'a>,
+) -> Option<Vec<u8>> {
     #[cfg(test)]
     let job = crate::fx305_job("legacy", page_index);
     let page = layout.pages.get(page_index)?;
-    let pixmap = render_page_to_pixmap_with_background(page, &layout.fonts, dpi, false);
+    let pixmap = render_page_to_pixmap_with_background(page, &layout.fonts, dpi, false, images);
     #[cfg(test)]
     if let Some(pixmap) = &pixmap {
         job.workspace(pixmap.data().len());
@@ -183,10 +192,11 @@ fn legacy_png_job(layout: &LayoutResult, page_index: usize, dpi: f64) -> Option<
 /// until the caller has kept or omitted the earlier page.
 #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
 #[allow(clippy::type_complexity)]
-fn legacy_png_pair(
-    layout: &LayoutResult,
+fn legacy_png_pair<'a>(
+    layout: &'a LayoutResult,
     earlier: usize,
     dpi: f64,
+    images: &mut RasterImageMemo<'a>,
 ) -> Option<(Option<Vec<u8>>, std::thread::Result<Option<Vec<u8>>>)> {
     #[cfg(test)]
     let probe = crate::fx305_pair_probe();
@@ -195,11 +205,12 @@ fn legacy_png_pair(
             .spawn_scoped(scope, move || {
                 #[cfg(test)]
                 let _probe = crate::fx305_install_worker(probe);
-                legacy_png_job(layout, earlier + 1, dpi)
+                // A worker page owns a fresh memo dropped with its job.
+                legacy_png_job(layout, earlier + 1, dpi, &mut RasterImageMemo::new())
             })
             .ok()?;
         let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            legacy_png_job(layout, earlier, dpi)
+            legacy_png_job(layout, earlier, dpi, images)
         }));
         Some((earlier, worker.join()))
     })?;
@@ -213,6 +224,7 @@ fn legacy_png_pair(
     _: &LayoutResult,
     _: usize,
     _: f64,
+    _: &mut RasterImageMemo<'_>,
 ) -> Option<(Option<Vec<u8>>, std::thread::Result<Option<Vec<u8>>>)> {
     None
 }
@@ -224,6 +236,7 @@ pub fn render_pages(
     options: RasterOptions,
 ) -> Result<RasterOutput, RasterError> {
     validate_request(layout, page_indices, options)?;
+    let mut memo = RasterImageMemo::new();
 
     match options.format {
         RasterFormat::Png { .. } | RasterFormat::Jpeg { .. } => {
@@ -238,13 +251,13 @@ pub fn render_pages(
                         && direct_raster_page(&layout.pages[later])
                 });
                 let Some(later_index) = later else {
-                    images.push(page_image_job(layout, page_index, options)?);
+                    images.push(page_image_job(layout, page_index, options, &mut memo)?);
                     #[cfg(test)]
                     crate::fx305_consumed("raster", page_index);
                     position += 1;
                     continue;
                 };
-                match page_image_pair(layout, page_index, later_index, options) {
+                match page_image_pair(layout, page_index, later_index, options, &mut memo) {
                     Some((earlier, later)) => {
                         images.push(earlier?);
                         #[cfg(test)]
@@ -255,10 +268,10 @@ pub fn render_pages(
                     }
                     None => {
                         // Worker creation failed before either page job started.
-                        images.push(page_image_job(layout, page_index, options)?);
+                        images.push(page_image_job(layout, page_index, options, &mut memo)?);
                         #[cfg(test)]
                         crate::fx305_consumed("raster", page_index);
-                        images.push(page_image_job(layout, later_index, options)?);
+                        images.push(page_image_job(layout, later_index, options, &mut memo)?);
                     }
                 }
                 #[cfg(test)]
@@ -267,17 +280,17 @@ pub fn render_pages(
             }
             Ok(RasterOutput::SeparatePages(images))
         }
-        RasterFormat::Tiff => {
-            encode_tiff(layout, page_indices, options.dpi).map(RasterOutput::MultiPageTiff)
-        }
+        RasterFormat::Tiff => encode_tiff(layout, page_indices, options.dpi, &mut memo)
+            .map(RasterOutput::MultiPageTiff),
     }
 }
 
 /// One selected page's complete rendering and PNG or JPEG encoding.
-fn page_image_job(
-    layout: &LayoutResult,
+fn page_image_job<'a>(
+    layout: &'a LayoutResult,
     page_index: usize,
     options: RasterOptions,
+    images: &mut RasterImageMemo<'a>,
 ) -> Result<Vec<u8>, RasterError> {
     #[cfg(test)]
     let job = crate::fx305_job("raster", page_index);
@@ -285,8 +298,13 @@ fn page_image_job(
         RasterFormat::Png {
             transparent_background,
         } => {
-            let pixmap =
-                render_selected_pixmap(layout, page_index, options.dpi, transparent_background)?;
+            let pixmap = render_selected_pixmap(
+                layout,
+                page_index,
+                options.dpi,
+                transparent_background,
+                images,
+            )?;
             #[cfg(test)]
             job.workspace(pixmap.data().len());
             pixmap
@@ -294,7 +312,7 @@ fn page_image_job(
                 .map_err(|_| RasterError::EncodeFailed { format: "PNG" })
         }
         RasterFormat::Jpeg { quality } => {
-            let pixmap = render_selected_pixmap(layout, page_index, options.dpi, false)?;
+            let pixmap = render_selected_pixmap(layout, page_index, options.dpi, false, images)?;
             #[cfg(test)]
             job.workspace(pixmap.data().len());
             encode_jpeg(&pixmap, quality)
@@ -313,11 +331,12 @@ fn page_image_job(
 /// until the caller has kept the earlier image.
 #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
 #[allow(clippy::type_complexity)]
-fn page_image_pair(
-    layout: &LayoutResult,
+fn page_image_pair<'a>(
+    layout: &'a LayoutResult,
     earlier: usize,
     later: usize,
     options: RasterOptions,
+    images: &mut RasterImageMemo<'a>,
 ) -> Option<(
     Result<Vec<u8>, RasterError>,
     std::thread::Result<Result<Vec<u8>, RasterError>>,
@@ -329,11 +348,12 @@ fn page_image_pair(
             .spawn_scoped(scope, move || {
                 #[cfg(test)]
                 let _probe = crate::fx305_install_worker(probe);
-                page_image_job(layout, later, options)
+                // A worker page owns a fresh memo dropped with its job.
+                page_image_job(layout, later, options, &mut RasterImageMemo::new())
             })
             .ok()?;
         let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            page_image_job(layout, earlier, options)
+            page_image_job(layout, earlier, options, images)
         }));
         Some((earlier, worker.join()))
     })?;
@@ -348,6 +368,7 @@ fn page_image_pair(
     _: usize,
     _: usize,
     _: RasterOptions,
+    _: &mut RasterImageMemo<'_>,
 ) -> Option<(
     Result<Vec<u8>, RasterError>,
     std::thread::Result<Result<Vec<u8>, RasterError>>,
@@ -410,17 +431,18 @@ fn validate_request(
     Ok(())
 }
 
-fn render_selected_pixmap(
-    layout: &LayoutResult,
+fn render_selected_pixmap<'a>(
+    layout: &'a LayoutResult,
     page_index: usize,
     dpi: f64,
     transparent_background: bool,
+    images: &mut RasterImageMemo<'a>,
 ) -> Result<Pixmap, RasterError> {
     let page = layout
         .pages
         .get(page_index)
         .ok_or(RasterError::InvalidDimensions)?;
-    render_page_to_pixmap_with_background(page, &layout.fonts, dpi, transparent_background)
+    render_page_to_pixmap_with_background(page, &layout.fonts, dpi, transparent_background, images)
         .ok_or(RasterError::InvalidDimensions)
 }
 
@@ -435,17 +457,18 @@ fn encode_jpeg(pixmap: &Pixmap, quality: u8) -> Result<Vec<u8>, RasterError> {
     Ok(output)
 }
 
-fn encode_tiff(
-    layout: &LayoutResult,
+fn encode_tiff<'a>(
+    layout: &'a LayoutResult,
     page_indices: &[usize],
     dpi: f64,
+    images: &mut RasterImageMemo<'a>,
 ) -> Result<Vec<u8>, RasterError> {
     let mut cursor = Cursor::new(Vec::new());
     {
         let mut encoder = tiff::encoder::TiffEncoder::new(&mut cursor)
             .map_err(|_| RasterError::EncodeFailed { format: "TIFF" })?;
         for &page_index in page_indices {
-            let pixmap = render_selected_pixmap(layout, page_index, dpi, false)?;
+            let pixmap = render_selected_pixmap(layout, page_index, dpi, false, images)?;
             let rgb = opaque_rgb(&pixmap);
             encoder
                 .write_image::<tiff::encoder::colortype::RGB8>(
@@ -477,14 +500,15 @@ fn render_page_to_pixmap(
     fonts: &[oxml_layout::FontData],
     dpi: f64,
 ) -> Option<Pixmap> {
-    render_page_to_pixmap_with_background(page, fonts, dpi, false)
+    render_page_to_pixmap_with_background(page, fonts, dpi, false, &mut RasterImageMemo::new())
 }
 
-fn render_page_to_pixmap_with_background(
-    page: &PageFrame,
+fn render_page_to_pixmap_with_background<'a>(
+    page: &'a PageFrame,
     fonts: &[oxml_layout::FontData],
     dpi: f64,
     transparent_background: bool,
+    images: &mut RasterImageMemo<'a>,
 ) -> Option<Pixmap> {
     let scale = dpi / 72.0; // points to pixels
     let width = (page.width * scale).ceil() as u32;
@@ -507,17 +531,18 @@ fn render_page_to_pixmap_with_background(
         });
         render_path(&mut pixmap, &path, Some(background), None, transform, None);
     }
-    render_elements(&mut pixmap, fonts, &page.elements, transform, None);
+    render_elements(&mut pixmap, fonts, &page.elements, transform, None, images);
 
     Some(pixmap)
 }
 
-fn render_elements(
+fn render_elements<'a>(
     pixmap: &mut Pixmap,
     fonts: &[oxml_layout::FontData],
-    elements: &[PositionedElement],
+    elements: &'a [PositionedElement],
     transform: Transform,
     mask: Option<&Mask>,
+    images: &mut RasterImageMemo<'a>,
 ) {
     for element in elements {
         match element {
@@ -584,7 +609,7 @@ fn render_elements(
                 ..
             } => {
                 if !data.is_empty() {
-                    render_image(pixmap, rect, data, content_type, transform, mask);
+                    render_image(pixmap, rect, data, content_type, transform, mask, images);
                 }
             }
             PositionedElement::LinkAnnotation { .. } => {}
@@ -647,6 +672,7 @@ fn render_elements(
                         &group.children,
                         child_transform,
                         child_mask_ref,
+                        images,
                     );
                 } else if let Some(mut layer) = Pixmap::new(pixmap.width(), pixmap.height()) {
                     render_elements(
@@ -655,6 +681,7 @@ fn render_elements(
                         &group.children,
                         child_transform,
                         child_mask_ref,
+                        images,
                     );
                     if group.effects.is_empty() {
                         pixmap.draw_pixmap(
@@ -706,7 +733,7 @@ fn render_elements(
                 }
             }
             PositionedElement::MarkedContent { children, .. } => {
-                render_elements(pixmap, fonts, children, transform, mask);
+                render_elements(pixmap, fonts, children, transform, mask, images);
             }
             _ => {}
         }
@@ -1403,19 +1430,52 @@ impl ttf_parser::OutlineBuilder for GlyphPathBuilder {
 }
 
 /// Render an image onto the pixmap.
-fn render_image(
+fn render_image<'a>(
     pixmap: &mut Pixmap,
     rect: &oxml_layout::Rect,
-    data: &[u8],
-    content_type: &str,
+    data: &'a Arc<[u8]>,
+    content_type: &'a str,
     transform: Transform,
     mask: Option<&Mask>,
+    images: &mut RasterImageMemo<'a>,
 ) {
-    // Decode the image
-    let decoded = crate::image::decode_image(data, content_type);
-    let Some(decoded) = decoded else {
+    let Some(img_pixmap) = images.image(data, content_type) else {
         return;
     };
+    let (width, height) = (img_pixmap.width(), img_pixmap.height());
+
+    // Calculate the transform to position and scale the image. Prepared
+    // pixels never have a zero dimension.
+    let sx = rect.width as f32 / width as f32;
+    let sy = rect.height as f32 / height as f32;
+
+    let img_transform = transform
+        .pre_translate(rect.x as f32, rect.y as f32)
+        .pre_scale(sx, sy);
+
+    let pattern = tiny_skia::Pattern::new(
+        (*img_pixmap).as_ref(),
+        tiny_skia::SpreadMode::Pad,
+        tiny_skia::FilterQuality::Bilinear,
+        1.0,
+        Transform::identity(),
+    );
+
+    let paint = Paint {
+        shader: pattern,
+        ..Paint::default()
+    };
+
+    let fill_rect = tiny_skia::Rect::from_xywh(0.0, 0.0, width as f32, height as f32);
+    if let Some(fill_rect) = fill_rect {
+        pixmap.fill_rect(fill_rect, &paint, img_transform, mask);
+    }
+}
+
+/// The current decode and RGBA conversion of one image, factored from its
+/// paint. A zero decoded dimension is refused after conversion, as before.
+fn prepare_image_pixmap(data: &[u8], route: crate::image::ImageDecodeRoute) -> Option<Pixmap> {
+    let decoded = crate::image::decode_selected_image(data, route)?;
 
     // Create a pixmap from the decoded image data
     let img_pixmap = if decoded.is_jpeg {
@@ -1447,43 +1507,118 @@ fn render_image(
         let size = tiny_skia::IntSize::from_wh(decoded.width, decoded.height);
         size.and_then(|s| Pixmap::from_vec(rgba, s))
     } else {
-        return;
+        return None;
     };
 
-    let Some(img_pixmap) = img_pixmap else {
-        return;
-    };
-
-    // Calculate the transform to position and scale the image. A zero
-    // dimension from a malformed image would make this an infinite scale.
+    let img_pixmap = img_pixmap?;
+    // A zero dimension from a malformed image would make an infinite scale.
     if decoded.width == 0 || decoded.height == 0 {
+        return None;
+    }
+    Some(img_pixmap)
+}
+
+/// One public raster operation's most recent successful image preparation.
+/// A hit needs the same MIME, route and immutable bytes. A failure is never
+/// stored and leaves the earlier success in place.
+struct RasterImageMemo<'a> {
+    recent: Option<RasterImageEntry<'a>>,
+}
+
+struct RasterImageEntry<'a> {
+    source: &'a Arc<[u8]>,
+    content_type: &'a str,
+    route: crate::image::ImageDecodeRoute,
+    pixels: Arc<Pixmap>,
+}
+
+impl<'a> RasterImageMemo<'a> {
+    fn new() -> Self {
+        Self { recent: None }
+    }
+
+    fn image(&mut self, data: &'a Arc<[u8]>, content_type: &'a str) -> Option<Arc<Pixmap>> {
+        let route = crate::image::image_decode_route(data, content_type);
+        if let Some(entry) = &self.recent
+            && entry.route == route
+            && entry.content_type == content_type
+            && (Arc::ptr_eq(entry.source, data) || **entry.source == **data)
+        {
+            return Some(Arc::clone(&entry.pixels));
+        }
+        #[cfg(test)]
+        fx301_raster_count(|counts| counts.preparations += 1);
+        let pixels = Arc::new(prepare_image_pixmap(data, route)?);
+        #[cfg(test)]
+        fx301_raster_count(|counts| {
+            counts.live_bytes += pixels.data().len();
+            counts.peak_live_bytes = counts.peak_live_bytes.max(counts.live_bytes);
+        });
+        self.recent = Some(RasterImageEntry {
+            source: data,
+            content_type,
+            route,
+            pixels: Arc::clone(&pixels),
+        });
+        Some(pixels)
+    }
+}
+
+#[cfg(test)]
+impl Drop for RasterImageEntry<'_> {
+    fn drop(&mut self) {
+        let bytes = self.pixels.data().len();
+        fx301_raster_count(|counts| counts.live_bytes = counts.live_bytes.saturating_sub(bytes));
+    }
+}
+
+/// Raster memo observations of one installed F-X305 probe, which caller and
+/// worker jobs of one test share.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Fx301RasterCounts {
+    pub(crate) preparations: usize,
+    pub(crate) live_bytes: usize,
+    pub(crate) peak_live_bytes: usize,
+}
+
+#[cfg(test)]
+static FX301_RASTER_COUNTS: std::sync::Mutex<Vec<(usize, Fx301RasterCounts)>> =
+    std::sync::Mutex::new(Vec::new());
+
+#[cfg(test)]
+fn fx301_raster_count(update: impl FnOnce(&mut Fx301RasterCounts)) {
+    let Some(probe) = crate::fx305_probe() else {
         return;
-    }
-    let sx = rect.width as f32 / decoded.width as f32;
-    let sy = rect.height as f32 / decoded.height as f32;
-
-    let img_transform = transform
-        .pre_translate(rect.x as f32, rect.y as f32)
-        .pre_scale(sx, sy);
-
-    let pattern = tiny_skia::Pattern::new(
-        img_pixmap.as_ref(),
-        tiny_skia::SpreadMode::Pad,
-        tiny_skia::FilterQuality::Bilinear,
-        1.0,
-        Transform::identity(),
-    );
-
-    let paint = Paint {
-        shader: pattern,
-        ..Paint::default()
     };
-
-    let fill_rect =
-        tiny_skia::Rect::from_xywh(0.0, 0.0, decoded.width as f32, decoded.height as f32);
-    if let Some(fill_rect) = fill_rect {
-        pixmap.fill_rect(fill_rect, &paint, img_transform, mask);
+    let key = Arc::as_ptr(&probe) as usize;
+    let mut counts = FX301_RASTER_COUNTS.lock().unwrap();
+    // Only a probe registered by an F-X301 control records, so another test's
+    // probe, or a later probe at a reused address, never pollutes a count.
+    if let Some(index) = counts.iter().position(|(owner, _)| *owner == key) {
+        update(&mut counts[index].1);
     }
+}
+
+/// Start recording observations under `probe` while it is alive.
+#[cfg(test)]
+pub(crate) fn fx301_register_raster_counts(probe: &crate::Fx305Probe) {
+    let key = std::ptr::from_ref(probe) as usize;
+    let mut counts = FX301_RASTER_COUNTS.lock().unwrap();
+    counts.retain(|(owner, _)| *owner != key);
+    counts.push((key, Fx301RasterCounts::default()));
+}
+
+/// Take and clear the observations recorded under `probe`.
+#[cfg(test)]
+pub(crate) fn fx301_take_raster_counts(probe: &crate::Fx305Probe) -> Fx301RasterCounts {
+    let key = std::ptr::from_ref(probe) as usize;
+    let mut counts = FX301_RASTER_COUNTS.lock().unwrap();
+    counts
+        .iter()
+        .position(|(owner, _)| *owner == key)
+        .map(|index| counts.swap_remove(index).1)
+        .unwrap_or_default()
 }
 
 fn decode_jpeg_pixmap(data: &[u8], width: u32, height: u32) -> Option<Pixmap> {
@@ -2138,7 +2273,7 @@ mod tests {
                     width: 32.0,
                     height: 32.0,
                 },
-                data: one_pixel_rgba_png([stored_rgb[0], stored_rgb[1], stored_rgb[2], 0]),
+                data: one_pixel_rgba_png([stored_rgb[0], stored_rgb[1], stored_rgb[2], 0]).into(),
                 content_type: "image/png".to_owned(),
                 media_id: MediaId(1),
             },
@@ -2494,7 +2629,7 @@ mod tests {
                 width: 6.0,
                 height: 25.0,
             },
-            data: jpeg.clone(),
+            data: jpeg.clone().into(),
             content_type: "image/jpeg".to_owned(),
             media_id: MediaId(1),
         };
@@ -3196,7 +3331,14 @@ mod tests {
             )],
         };
         let p = page(vec![PositionedElement::Group(g)]);
-        let image = super::render_page_to_pixmap_with_background(&p, &[], 72.0, true).unwrap();
+        let image = super::render_page_to_pixmap_with_background(
+            &p,
+            &[],
+            72.0,
+            true,
+            &mut super::RasterImageMemo::new(),
+        )
+        .unwrap();
         // x18 is outside the child, inside its shadow and mask.
         let alpha = image.pixel(18, 8).unwrap().alpha();
         assert!((54..=62).contains(&alpha), "{alpha}");
@@ -3234,6 +3376,200 @@ mod tests {
             })
             .collect();
         LayoutResult::new(pages, fonts.all_font_data(), None, vec![])
+    }
+
+    fn fx301_image(x: f64, data: &std::sync::Arc<[u8]>, content_type: &str) -> PositionedElement {
+        PositionedElement::Image {
+            rect: oxml_layout::Rect {
+                x,
+                y: 10.0,
+                width: 16.0,
+                height: 12.0,
+            },
+            data: std::sync::Arc::clone(data),
+            content_type: content_type.to_owned(),
+            media_id: MediaId::from_bytes(data),
+        }
+    }
+
+    fn fx301_page(elements: Vec<PositionedElement>) -> std::sync::Arc<PageFrame> {
+        PageFrame::new(1, 60.0, 40.0, elements).into()
+    }
+
+    fn fx301_raster_fnv(chunks: &[Vec<u8>]) -> u64 {
+        chunks
+            .iter()
+            .flatten()
+            .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+                (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
+            })
+    }
+
+    fn fx301_counted<T>(
+        force_sequential: bool,
+        fail_spawn: bool,
+        render: impl FnOnce() -> T,
+    ) -> (T, super::Fx301RasterCounts) {
+        let probe = std::sync::Arc::new(crate::Fx305Probe {
+            force_sequential,
+            fail_spawn,
+            ..crate::Fx305Probe::default()
+        });
+        super::fx301_register_raster_counts(&probe);
+        let installed = crate::fx305_install(Some(std::sync::Arc::clone(&probe)));
+        let value = render();
+        drop(installed);
+        (value, super::fx301_take_raster_counts(&probe))
+    }
+
+    const FX301_RASTER_DIGESTS: [u64; 4] = [
+        453273465762793236,
+        2034456691696215465,
+        4864001577409736389,
+        12527122644668270887,
+    ];
+
+    #[test]
+    fn fx301_recent_pixels_keep_each_paint_context() {
+        use crate::tests::{fx305_broken_png, fx305_expect_parallel, fx305_rgba_png};
+        let a: std::sync::Arc<[u8]> = fx305_rgba_png(5, 3, 17).into();
+        let b: std::sync::Arc<[u8]> = fx305_rgba_png(3, 5, 90).into();
+        let broken: std::sync::Arc<[u8]> = fx305_broken_png().into();
+        let slot = 5 * 3 * 4;
+        let png = RasterOptions {
+            dpi: 72.0,
+            format: RasterFormat::Png {
+                transparent_background: false,
+            },
+        };
+        let tiff = RasterOptions {
+            dpi: 72.0,
+            format: RasterFormat::Tiff,
+        };
+
+        // Pages 0 to 4 are direct and each draws A twice.
+        let direct = LayoutResult::new(
+            (0..5)
+                .map(|_| {
+                    fx301_page(vec![
+                        fx301_image(2.0, &a, "image/png"),
+                        fx301_image(30.0, &a, "image/png"),
+                    ])
+                })
+                .collect(),
+            vec![],
+            None,
+            vec![],
+        );
+        let all: Vec<usize> = (0..5).collect();
+        let parallel = fx305_expect_parallel();
+        let mut separate = Vec::new();
+        for (name, force_sequential, fail_spawn, window_pairs) in [
+            ("window off", true, false, false),
+            ("default", false, false, parallel),
+            ("fail spawn", false, true, false),
+        ] {
+            // Old work prepared every occurrence. One operation memo serves
+            // every calling-thread page, each worker page prepares in its own.
+            let expected = if window_pairs { 3 } else { 1 };
+            let (pages, counts) =
+                fx301_counted(force_sequential, fail_spawn, || {
+                    match render_pages(&direct, &all, png).unwrap() {
+                        RasterOutput::SeparatePages(pages) => pages,
+                        RasterOutput::MultiPageTiff(_) => unreachable!(),
+                    }
+                });
+            assert_eq!(fx301_raster_fnv(&pages), FX301_RASTER_DIGESTS[0], "{name}");
+            assert_eq!(counts.preparations, expected, "{name} render_pages");
+            assert_eq!(counts.live_bytes, 0, "{name} memos dropped");
+            assert_eq!(
+                counts.peak_live_bytes,
+                if window_pairs { 2 * slot } else { slot },
+                "{name} concurrent memo slots"
+            );
+            separate.push(pages);
+            let (legacy, counts) = fx301_counted(force_sequential, fail_spawn, || {
+                super::render_all_pages(&direct, 72.0)
+            });
+            assert_eq!(fx301_raster_fnv(&legacy), FX301_RASTER_DIGESTS[0], "{name}");
+            assert_eq!(counts.preparations, expected, "{name} render_all_pages");
+            let (container, counts) = fx301_counted(force_sequential, fail_spawn, || {
+                match render_pages(&direct, &all, tiff).unwrap() {
+                    RasterOutput::MultiPageTiff(bytes) => bytes,
+                    RasterOutput::SeparatePages(_) => unreachable!(),
+                }
+            });
+            assert_eq!(
+                fx301_raster_fnv(&[container]),
+                FX301_RASTER_DIGESTS[1],
+                "{name}"
+            );
+            assert_eq!(counts.preparations, 1, "{name} tiff");
+        }
+        assert!(separate.iter().all(|pages| *pages == separate[0]));
+
+        // One slot: A,B,A prepares three times, A,invalid,A prepares A, tries
+        // the invalid image and then hits A, and an invalid image is retried.
+        // Each paint context keeps its own crop, mask and group output.
+        let crop_group = |child: PositionedElement, opacity: f64| {
+            PositionedElement::Group(GroupElement {
+                transform: Transform::IDENTITY,
+                clip: Some(Path::rect(oxml_layout::Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 12.0,
+                    height: 8.0,
+                })),
+                opacity,
+                effects: vec![],
+                children: vec![child],
+            })
+        };
+        let sequences = LayoutResult::new(
+            vec![
+                fx301_page(vec![
+                    fx301_image(1.0, &a, "image/png"),
+                    fx301_image(20.0, &b, "image/png"),
+                    fx301_image(40.0, &a, "image/png"),
+                ]),
+                fx301_page(vec![
+                    fx301_image(1.0, &a, "image/png"),
+                    fx301_image(20.0, &broken, "image/png"),
+                    crop_group(fx301_image(4.0, &a, "image/png"), 0.5),
+                    fx301_image(30.0, &broken, "image/png"),
+                    fx301_image(40.0, &broken, "image/png"),
+                ]),
+                fx301_page(vec![
+                    fx301_image(1.0, &std::sync::Arc::from(&[][..]), "image/png"),
+                    crop_group(fx301_image(4.0, &b, "image/png"), 0.0),
+                    PositionedElement::MarkedContent {
+                        structure: None,
+                        children: vec![fx301_image(20.0, &a, "image/png")],
+                    },
+                ]),
+            ],
+            vec![],
+            None,
+            vec![],
+        );
+        let pages: Vec<usize> = (0..3).collect();
+        let (outputs, counts) = fx301_counted(true, false, || {
+            match render_pages(&sequences, &pages, png).unwrap() {
+                RasterOutput::SeparatePages(pages) => pages,
+                RasterOutput::MultiPageTiff(_) => unreachable!(),
+            }
+        });
+        assert_eq!(fx301_raster_fnv(&outputs), FX301_RASTER_DIGESTS[2]);
+        // Page 0 prepares A, B, A. Page 1 hits A, tries the invalid image three
+        // times and hits A between them. Page 2 skips the empty image and the
+        // transparent group and hits A in the marked content.
+        assert_eq!(counts.preparations, 3 + 3);
+        // A fresh public call starts empty, the legacy single page included.
+        let (single, counts) = fx301_counted(true, false, || {
+            super::render_page_to_png(&sequences, 1, 72.0).unwrap()
+        });
+        assert_eq!(fx301_raster_fnv(&[single]), FX301_RASTER_DIGESTS[3]);
+        assert_eq!(counts.preparations, 1 + 3);
     }
 
     #[test]

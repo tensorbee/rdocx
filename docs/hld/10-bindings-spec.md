@@ -3634,6 +3634,13 @@ locations return an error. The document bytes and normal, deterministic, and
 caller-font cache state remain unchanged. This is an additive pre-1.0 native
 Rust API. Python, WASM, and CLI gain no measurement surface.
 
+Font tuples and font directory files now become shared immutable slices at the
+binding boundary, built once from the accepted bytes. Keyword names, defaults,
+precedence, accepted types and every output stay unchanged. The Rust
+`FontFile.data`, `ImageData.data` and positioned image payloads are
+`Arc<[u8]>`, a deliberate source break for Rust callers at the next minor
+family boundary. Held Python results keep their bytes through later edits.
+
 ## Additive Rust Word shaping configuration
 
 FontManager exposes

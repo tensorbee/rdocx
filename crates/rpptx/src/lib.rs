@@ -381,6 +381,47 @@ fn semantic_pixel_bytes(width: usize, height: usize) -> std::result::Result<usiz
     Ok(size.unwrap_or(0))
 }
 
+/// The reflected PNG CRC polynomial folded eight bits at a time, one entry
+/// per byte value, built at compile time from the same bit steps.
+const SEMANTIC_PNG_CRC_TABLE: [u32; 256] = {
+    let mut table = [0u32; 256];
+    let mut value = 0;
+    while value < 256 {
+        let mut crc = value as u32;
+        let mut bit = 0;
+        while bit < 8 {
+            crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1));
+            bit += 1;
+        }
+        table[value] = crc;
+        value += 1;
+    }
+    table
+};
+
+#[cfg(test)]
+thread_local! {
+    /// Runtime CRC table lookups in this test thread, one per folded byte.
+    pub(crate) static FX301_CRC_TABLE_FOLDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Payload bytes hashed by semantic export SHA-256.
+    pub(crate) static FX301_SEMANTIC_SHA_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Payload bytes encoded by semantic export base64.
+    pub(crate) static FX301_SEMANTIC_BASE64_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Force the optional derived-text reservation to decline.
+    pub(crate) static FX301_DECLINE_PICTURE_TEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The PNG CRC of one chunk's type and payload bytes.
+fn semantic_png_crc32(bytes: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for byte in bytes {
+        #[cfg(test)]
+        FX301_CRC_TABLE_FOLDS.with(|folds| folds.set(folds.get() + 1));
+        crc = (crc >> 8) ^ SEMANTIC_PNG_CRC_TABLE[((crc ^ u32::from(*byte)) & 0xff) as usize];
+    }
+    !crc
+}
+
 pub(crate) fn validate_semantic_picture(
     data: &[u8],
     format: oxml_media::ImageFormat,
@@ -409,16 +450,10 @@ pub(crate) fn validate_semantic_picture(
                 if matches!(kind, b"acTL" | b"fcTL" | b"fdAT") {
                     return Err("animated PNG body is unsupported");
                 }
-                let mut crc = !0u32;
-                for byte in &data[position + 4..end - 4] {
-                    crc ^= u32::from(*byte);
-                    for _ in 0..8 {
-                        crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1));
-                    }
-                }
+                let crc = semantic_png_crc32(&data[position + 4..end - 4]);
                 let expected =
                     u32::from_be_bytes(data[end - 4..end].try_into().map_err(|_| invalid())?);
-                if !crc != expected {
+                if crc != expected {
                     return Err(invalid());
                 }
                 if kind == b"IEND" {
@@ -27071,7 +27106,7 @@ fn caller_font_files(font_files: &[(&str, &[u8])]) -> Vec<oxml_layout::FontFile>
         .iter()
         .map(|(family, data)| oxml_layout::FontFile {
             family: (*family).to_owned(),
-            data: data.to_vec(),
+            data: Arc::from(*data),
         })
         .collect()
 }
@@ -30640,7 +30675,7 @@ fn render_compatible_media(
                                 width,
                                 height,
                             },
-                            data: bytes.to_vec(),
+                            data: Arc::from(bytes),
                             content_type: content_type.to_owned(),
                             media_id,
                         },
@@ -37143,7 +37178,7 @@ mod write_tests {
             false,
             &[oxml_layout::FontFile {
                 family: "FX220 Alias 1999".to_owned(),
-                data: caller.to_vec(),
+                data: caller.to_vec().into(),
             }],
         )
         .unwrap();
@@ -37376,11 +37411,16 @@ mod write_tests {
         manager.load_additional_fonts(&[
             oxml_layout::FontFile {
                 family: "Caladea".to_owned(),
-                data: snapshot[0].faces[0].data.as_deref().unwrap().to_vec(),
+                data: snapshot[0].faces[0]
+                    .data
+                    .as_deref()
+                    .unwrap()
+                    .to_vec()
+                    .into(),
             },
             oxml_layout::FontFile {
                 family: "Caladea".to_owned(),
-                data: caller.to_vec(),
+                data: caller.to_vec().into(),
             },
         ]);
         let id = manager.resolve_font(Some("Caladea"), false, false).unwrap();
@@ -40511,7 +40551,7 @@ mod write_tests {
         let (input, layout) = presentation
             .render_deterministic_with_fonts(&inputs)
             .unwrap();
-        assert_eq!(input.fonts[0].data.as_slice(), bytes.as_slice());
+        assert_eq!(&*input.fonts[0].data, bytes.as_slice());
         assert!(
             layout
                 .fonts

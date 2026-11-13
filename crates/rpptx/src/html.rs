@@ -1,5 +1,6 @@
 //! Bounded HTML and CSS import into the native Presentation facade.
 
+use std::borrow::Cow;
 #[cfg(feature = "html-import")]
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -110,6 +111,17 @@ struct SemanticExporter<'a> {
     resources: HashMap<String, usize>,
     list_levels: Vec<(u8, bool, usize)>,
     numbers: HashMap<u8, (String, u32)>,
+    /// Successful derived picture text keyed by the selected part name.
+    picture_text: HashMap<String, PictureDerivedText<'a>>,
+}
+
+/// One validated picture's inline base64 or asset SHA-256 text. A row is
+/// reused only for the same mode, MIME and immutable bytes.
+struct PictureDerivedText<'a> {
+    bytes: &'a [u8],
+    content_type: String,
+    inline: bool,
+    text: String,
 }
 
 impl Presentation {
@@ -170,6 +182,7 @@ impl<'a> SemanticExporter<'a> {
             resources: HashMap::new(),
             list_levels: Vec::new(),
             numbers: HashMap::new(),
+            picture_text: HashMap::new(),
         }
     }
     fn diagnostic(&mut self, path: &str, message: &str) {
@@ -635,8 +648,55 @@ impl<'a> SemanticExporter<'a> {
         }
         Ok(Some(rel.target.clone()))
     }
-    fn picture(&mut self, index: usize, shape: ShapeRef<'_>, path: &str) -> Result<()> {
+    /// Inline base64 or asset hash text for a picture that has passed every
+    /// current admission check. Inline mode computes no unused hash.
+    fn picture_derived_text<'m>(&'m mut self, image: &PictureImage<'a>) -> Cow<'m, str> {
         use sha2::{Digest, Sha256};
+        let inline = self.options.inline_images;
+        let reusable = self.picture_text.get(&image.part_name).is_some_and(|row| {
+            row.inline == inline
+                && row.content_type == image.content_type
+                && ((std::ptr::eq(row.bytes.as_ptr(), image.bytes.as_ptr())
+                    && row.bytes.len() == image.bytes.len())
+                    || row.bytes == image.bytes)
+        });
+        if reusable {
+            return Cow::Borrowed(self.picture_text[&image.part_name].text.as_str());
+        }
+        let text = if inline {
+            semantic_base64(image.bytes)
+        } else {
+            #[cfg(test)]
+            crate::FX301_SEMANTIC_SHA_BYTES
+                .with(|bytes| bytes.set(bytes.get() + image.bytes.len()));
+            Sha256::digest(image.bytes)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        };
+        #[cfg(test)]
+        let declined = crate::FX301_DECLINE_PICTURE_TEXT.with(std::cell::Cell::get);
+        #[cfg(not(test))]
+        let declined = false;
+        if declined || self.picture_text.try_reserve(1).is_err() {
+            return Cow::Owned(text);
+        }
+        let row = PictureDerivedText {
+            bytes: image.bytes,
+            content_type: image.content_type.clone(),
+            inline,
+            text,
+        };
+        let stored = match self.picture_text.entry(image.part_name.clone()) {
+            std::collections::hash_map::Entry::Occupied(mut slot) => {
+                slot.insert(row);
+                slot.into_mut()
+            }
+            std::collections::hash_map::Entry::Vacant(slot) => slot.insert(row),
+        };
+        Cow::Borrowed(stored.text.as_str())
+    }
+    fn picture(&mut self, index: usize, shape: ShapeRef<'_>, path: &str) -> Result<()> {
         let id = shape
             .non_visual_id()
             .ok_or_else(|| semantic_error(path, "picture has no owned id"))?;
@@ -659,18 +719,19 @@ impl<'a> SemanticExporter<'a> {
         }
         validate_semantic_picture(image.bytes, detected)
             .map_err(|message| semantic_error(path, message))?;
-        let hash = Sha256::digest(image.bytes)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
-        let destination = if self.options.inline_images {
-            format!(
-                "data:{};base64,{}",
-                image.content_type,
-                semantic_base64(image.bytes)
-            )
+        let inline = self.options.inline_images;
+        let destination = {
+            let derived = self.picture_derived_text(&image);
+            if inline {
+                format!("data:{};base64,{derived}", image.content_type)
+            } else {
+                format!("image-{derived}.{extension}")
+            }
+        };
+        let destination = if inline {
+            destination
         } else {
-            let name = format!("image-{hash}.{extension}");
+            let name = destination;
             if !self.resources.contains_key(&name) {
                 self.resources
                     .insert(name.clone(), self.result.assets.len());
@@ -1420,6 +1481,8 @@ fn semantic_md_preserved(text: &str, content_start: bool, newline: MdNewline) ->
     semantic_md_chars(&raw, content_start, true, newline).concat()
 }
 fn semantic_base64(bytes: &[u8]) -> String {
+    #[cfg(test)]
+    crate::FX301_SEMANTIC_BASE64_BYTES.with(|count| count.set(count.get() + bytes.len()));
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in bytes.chunks(3) {
@@ -4011,5 +4074,246 @@ mod tests {
             reference,
             ("text", 100 * EMU_PER_CSS_PIXEL, 113)
         ));
+    }
+
+    fn fx301_png(width: u32, height: u32, red: u8) -> Vec<u8> {
+        let mut pixmap = tiny_skia::Pixmap::new(width, height).unwrap();
+        pixmap.fill(tiny_skia::Color::from_rgba8(red, 20, 30, 255));
+        pixmap.encode_png().unwrap()
+    }
+
+    fn fx301_fnv(bytes: &[u8]) -> u64 {
+        bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
+    }
+
+    fn fx301_export_digest(export: &PresentationTextExport) -> u64 {
+        let mut bytes = export.text.as_bytes().to_vec();
+        for (name, asset) in &export.assets {
+            bytes.extend_from_slice(name.as_bytes());
+            bytes.extend_from_slice(asset);
+        }
+        for diagnostic in &export.diagnostics {
+            bytes.extend_from_slice(diagnostic.as_bytes());
+        }
+        fx301_fnv(&bytes)
+    }
+
+    /// Logo A on slide 0 twice and on slide 1 once, then image B once.
+    fn fx301_repeated_picture_deck() -> (Presentation, usize, usize) {
+        let logo = fx301_png(2, 1, 200);
+        let other = fx301_png(1, 2, 10);
+        let mut deck = Presentation::new().unwrap();
+        deck.add_slide(6).unwrap();
+        deck.add_slide(6).unwrap();
+        for (slide, bytes, name) in [
+            (0, &logo, "logo.png"),
+            (0, &logo, "logo.png"),
+            (1, &logo, "logo.png"),
+            (1, &other, "other.png"),
+        ] {
+            deck.add_picture(slide, bytes, name, Emu(0), Emu(0), None, None)
+                .unwrap();
+        }
+        (deck, logo.len(), other.len())
+    }
+
+    fn fx301_take(counter: &'static std::thread::LocalKey<std::cell::Cell<usize>>) -> usize {
+        counter.with(|count| count.replace(0))
+    }
+
+    const FX301_EXPORT_DIGESTS: [u64; 4] = [
+        158781640965080709,
+        369310455309294070,
+        9356084130495330217,
+        3781415056908157424,
+    ];
+
+    #[test]
+    fn fx301_semantic_text_memo_does_not_admit_a_picture() {
+        crate::FX301_DECLINE_PICTURE_TEXT.with(|decline| decline.set(false));
+        let (deck, logo, other) = fx301_repeated_picture_deck();
+        let inline = PresentationTextExportOptions::default();
+        let assets = PresentationTextExportOptions {
+            inline_images: false,
+            ..PresentationTextExportOptions::default()
+        };
+        let mut digests = Vec::new();
+        let mut work = Vec::new();
+        for options in [&inline, &assets] {
+            for markdown in [false, true] {
+                fx301_take(&crate::FX301_SEMANTIC_SHA_BYTES);
+                fx301_take(&crate::FX301_SEMANTIC_BASE64_BYTES);
+                fx301_take(&crate::FX301_CRC_TABLE_FOLDS);
+                let export = if markdown {
+                    deck.to_markdown_with_options(options).unwrap()
+                } else {
+                    deck.to_html_with_options(options).unwrap()
+                };
+                // Every occurrence keeps its own element, and assets keep
+                // their first-name order and exact bytes.
+                let elements = if markdown {
+                    export.text.matches("![").count()
+                } else {
+                    export.text.matches("<img ").count()
+                };
+                assert_eq!(elements, 4);
+                if options.inline_images {
+                    assert!(export.assets.is_empty());
+                } else {
+                    assert_eq!(export.assets.len(), 2);
+                    assert_eq!(export.assets[0].1.len(), logo);
+                    assert_eq!(export.assets[1].1.len(), other);
+                }
+                digests.push(fx301_export_digest(&export));
+                work.push((
+                    fx301_take(&crate::FX301_SEMANTIC_SHA_BYTES),
+                    fx301_take(&crate::FX301_SEMANTIC_BASE64_BYTES),
+                ));
+            }
+        }
+        assert_eq!(digests, FX301_EXPORT_DIGESTS);
+        // Inline computes no unused SHA and encodes each selected part once.
+        // Assets hash each selected part once and never encode base64.
+        assert_eq!(
+            work,
+            vec![
+                (0, logo + other),
+                (0, logo + other),
+                (logo + other, 0),
+                (logo + other, 0),
+            ]
+        );
+
+        // A declined reservation repeats the real work with the same output.
+        crate::FX301_DECLINE_PICTURE_TEXT.with(|decline| decline.set(true));
+        let declined = deck.to_html_with_options(&assets).unwrap();
+        assert_eq!(fx301_export_digest(&declined), FX301_EXPORT_DIGESTS[2]);
+        assert_eq!(
+            fx301_take(&crate::FX301_SEMANTIC_SHA_BYTES),
+            3 * logo + other
+        );
+        crate::FX301_DECLINE_PICTURE_TEXT.with(|decline| decline.set(false));
+
+        // A valid repeated picture never admits a later corrupt body. The
+        // corrupt part fails its CRC on its own occurrence.
+        let mut package =
+            oxml_opc::OpcPackage::from_reader(Cursor::new(deck.to_bytes().unwrap())).unwrap();
+        let other_bytes = fx301_png(1, 2, 10);
+        let part = package
+            .parts
+            .iter()
+            .find(|(name, data)| name.starts_with("/ppt/media/") && ***data == other_bytes)
+            .map(|(name, _)| name.clone())
+            .unwrap();
+        let mut corrupt = other_bytes.clone();
+        let last = corrupt.len() - 1;
+        corrupt[last] ^= 1;
+        package.set_part(&part, corrupt);
+        let mut output = Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        let corrupted = Presentation::from_bytes(&output.into_inner()).unwrap();
+        for options in [&inline, &assets] {
+            let html = corrupted
+                .to_html_with_options(options)
+                .unwrap_err()
+                .to_string();
+            let markdown = corrupted
+                .to_markdown_with_options(options)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                html.contains("invalid or unsupported picture body"),
+                "{html}"
+            );
+            assert_eq!(html, markdown);
+        }
+    }
+
+    fn fx301_bitwise_crc(chunks: &[&[u8]]) -> (u32, usize) {
+        let mut crc = !0u32;
+        let mut steps = 0;
+        for chunk in chunks {
+            for byte in *chunk {
+                crc ^= u32::from(*byte);
+                for _ in 0..8 {
+                    crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1));
+                    steps += 1;
+                }
+            }
+        }
+        (!crc, steps)
+    }
+
+    #[test]
+    fn fx301_crc_table_keeps_exact_chunk_ranges() {
+        // Every single-byte seed and a real chunk split agree with the
+        // captured bitwise fold.
+        for value in 0..=255u8 {
+            assert_eq!(
+                crate::semantic_png_crc32(&[value]),
+                fx301_bitwise_crc(&[&[value]]).0
+            );
+        }
+        let png = fx301_png(3, 2, 77);
+        let mut position = 8;
+        let mut processed = 0;
+        while position < png.len() {
+            let length =
+                u32::from_be_bytes(png[position..position + 4].try_into().unwrap()) as usize;
+            let end = position + 12 + length;
+            let stored = u32::from_be_bytes(png[end - 4..end].try_into().unwrap());
+            let range = &png[position + 4..end - 4];
+            assert_eq!(crate::semantic_png_crc32(range), stored);
+            assert_eq!(fx301_bitwise_crc(&[&range[..4], &range[4..]]).0, stored);
+            processed += range.len();
+            position = end;
+        }
+
+        // A complete body folds each checked byte once through the table.
+        fx301_take(&crate::FX301_CRC_TABLE_FOLDS);
+        assert_eq!(
+            crate::validate_semantic_picture(&png, oxml_media::ImageFormat::Png),
+            Ok(())
+        );
+        assert_eq!(fx301_take(&crate::FX301_CRC_TABLE_FOLDS), processed);
+
+        // Corrupt chunks keep their exact first error and check order.
+        let chunk_starts = {
+            let mut starts = Vec::new();
+            let mut position = 8;
+            while position < png.len() {
+                starts.push(position);
+                let length =
+                    u32::from_be_bytes(png[position..position + 4].try_into().unwrap()) as usize;
+                position += 12 + length;
+            }
+            starts
+        };
+        for start in chunk_starts {
+            let mut corrupt = png.clone();
+            corrupt[start + 8 - 1] ^= 0x10;
+            assert_eq!(
+                crate::validate_semantic_picture(&corrupt, oxml_media::ImageFormat::Png),
+                Err("invalid or unsupported picture body"),
+                "chunk at {start}"
+            );
+        }
+        let mut trailing = png.clone();
+        trailing.push(0);
+        assert_eq!(
+            crate::validate_semantic_picture(&trailing, oxml_media::ImageFormat::Png),
+            Err("invalid or unsupported picture body")
+        );
+        let mut animated = png[..33].to_vec();
+        animated.extend_from_slice(&[0, 0, 0, 8]);
+        animated.extend_from_slice(b"acTL");
+        animated.extend_from_slice(&[0; 12]);
+        animated.extend_from_slice(&png[33..]);
+        assert_eq!(
+            crate::validate_semantic_picture(&animated, oxml_media::ImageFormat::Png),
+            Err("animated PNG body is unsupported")
+        );
     }
 }

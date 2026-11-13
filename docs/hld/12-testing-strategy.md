@@ -5841,3 +5841,19 @@ The `f295_final_growth` selector keeps these ordinary-release clocks and audits
 out of the LOCAL and ordinary functional CI phases. Final qualification still
 requires the original complete catalogue, public artifact/host proof and all
 original numerical, schema, memory, typing, WASM, archive, hash and pixel riders.
+
+## Shared media and derived work controls
+
+F-X301 controls assert complete output first, then the actual work at the
+real old site. Positioned payload conversions, caller selected-face copies,
+backend decodes, raster preparations, base64 and SHA input bytes, CRC folds and
+registry hash calls are counted where the work happens, never at a function
+entry. Each RED ran against a claim Base export with a test-only overlay. The
+overlay adds counters at the old sites plus `#[cfg(test)]` helpers and
+reference formulas, such as a copy of the shared image request size and the
+Base bitwise CRC fold, and changes no shipping path. Raster and PDF controls
+run with the optional window off, on and with worker creation refused, and
+assert per mode counts. Registry controls
+cover the complete key, staged success, permission, transfer, retention terms
+and the yield to each F-X300 optional owner, with a named mutant per leg. Pinned
+output digests are confirmed by a Base capture before any work assertion.

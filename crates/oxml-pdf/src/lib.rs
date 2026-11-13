@@ -1051,7 +1051,7 @@ mod tests {
                 height: 20.0,
             },
             media_id: MediaId::from_bytes(&data),
-            data,
+            data: data.into(),
             content_type: content_type.to_owned(),
         }
     }

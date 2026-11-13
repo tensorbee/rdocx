@@ -872,7 +872,8 @@ fn header_and_footer_pictures_render_from_story_relationships() {
         }
     });
     images.sort();
-    let mut expected = vec![body_image, header_image, footer_image];
+    let mut expected: Vec<std::sync::Arc<[u8]>> =
+        vec![body_image.into(), header_image.into(), footer_image.into()];
     expected.sort();
     assert_eq!(images, expected);
 

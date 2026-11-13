@@ -513,7 +513,7 @@ pub(crate) fn write_pdf_impl(
     // ── Image collection ─────────────────────────────────────────────
     // Collect all unique images across pages and allocate refs.
     struct ImageEntry {
-        decoded: image::DecodedImage,
+        decoded: Arc<image::DecodedImage>,
         xobject_ref: Ref,
         smask_ref: Option<Ref>,
     }
@@ -524,27 +524,29 @@ pub(crate) fn write_pdf_impl(
 
     // References are allocated only after a successful decode, in source
     // order, so a failed decode consumes no IDs.
-    let mut record = |page_idx: usize, current_idx: usize, decoded: Option<image::DecodedImage>| {
-        if let Some(decoded) = decoded {
-            let xobject_ref = alloc();
-            let smask_ref = if decoded.alpha.is_some() {
-                Some(alloc())
-            } else {
-                None
-            };
-            let idx = image_entries.len();
-            image_entries.push(ImageEntry {
-                decoded,
-                xobject_ref,
-                smask_ref,
-            });
-            image_map.insert((page_idx, current_idx), idx);
-        }
-        #[cfg(test)]
-        crate::fx305_consumed("image-decode", (page_idx << 16) | current_idx);
-    };
+    let mut record =
+        |page_idx: usize, current_idx: usize, decoded: Option<Arc<image::DecodedImage>>| {
+            if let Some(decoded) = decoded {
+                let xobject_ref = alloc();
+                let smask_ref = if decoded.alpha.is_some() {
+                    Some(alloc())
+                } else {
+                    None
+                };
+                let idx = image_entries.len();
+                image_entries.push(ImageEntry {
+                    decoded,
+                    xobject_ref,
+                    smask_ref,
+                });
+                image_map.insert((page_idx, current_idx), idx);
+            }
+            #[cfg(test)]
+            crate::fx305_consumed("image-decode", (page_idx << 16) | current_idx);
+        };
 
     let window = crate::two_job_window();
+    let mut decode_memo = image::ImageDecodeMemo::new();
     for (page_idx, page) in layout.pages.iter().enumerate() {
         if window && direct_decode_page(&page.elements) {
             // A flat page's slice order is the walker's identity-transformed
@@ -571,23 +573,31 @@ pub(crate) fn write_pdf_impl(
                     pending = Some((current_idx, data, content_type));
                     continue;
                 };
-                let later = (current_idx, data.as_slice(), content_type.as_str());
+                let later = (current_idx, &**data, content_type.as_str());
                 match decode_pair(page_idx, earlier, later) {
                     Some((decoded, later_decoded)) => {
-                        record(page_idx, earlier.0, decoded);
+                        record(page_idx, earlier.0, decoded.map(Arc::new));
                         let later_decoded = later_decoded
                             .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
-                        record(page_idx, current_idx, later_decoded);
+                        record(page_idx, current_idx, later_decoded.map(Arc::new));
                     }
                     None => {
                         // Worker creation failed before either decode started.
-                        record(page_idx, earlier.0, decode_job(page_idx, earlier));
-                        record(page_idx, current_idx, decode_job(page_idx, later));
+                        record(
+                            page_idx,
+                            earlier.0,
+                            decode_job(page_idx, earlier).map(Arc::new),
+                        );
+                        record(
+                            page_idx,
+                            current_idx,
+                            decode_job(page_idx, later).map(Arc::new),
+                        );
                     }
                 }
             }
             if let Some(last) = pending {
-                record(page_idx, last.0, decode_job(page_idx, last));
+                record(page_idx, last.0, decode_job(page_idx, last).map(Arc::new));
             }
             continue;
         }
@@ -600,17 +610,28 @@ pub(crate) fn write_pdf_impl(
             let current_idx = elem_idx;
             elem_idx += 1;
             if let PositionedElement::Image {
-                data, content_type, ..
+                data,
+                content_type,
+                media_id,
+                ..
             } = element
             {
                 if data.is_empty() {
                     return;
                 }
-                let decoded = decode_job(page_idx, (current_idx, data, content_type));
+                // Only this serial walk consults and fills the decode memo.
+                // A miss runs the occurrence's complete decode job.
+                let decoded = decode_memo.get_or_decode(*media_id, data, content_type, || {
+                    decode_job(page_idx, (current_idx, data, content_type))
+                });
                 record(page_idx, current_idx, decoded);
             }
         });
     }
+    #[cfg(test)]
+    crate::image::tests::FX301_DECODE_MEMO_ROWS.with(|rows| rows.set(decode_memo.rows()));
+    // Collection ends here. Each entry keeps its own decoded edge.
+    drop(decode_memo);
 
     // ── Annotation refs ──────────────────────────────────────────────
     let mut annotation_refs: HashMap<(usize, usize), Ref> = HashMap::new();
@@ -3743,6 +3764,123 @@ mod tests {
         assert!(font::collect_glyph_usage(&layout).contains_key(&font_id));
     }
 
+    /// Pages 0 to 2 are direct with PNG A twice, page 3 nests A in a Group
+    /// and page 4 is direct with A once. Every occurrence shares one source.
+    fn fx301_repeated_image_layout() -> (LayoutResult, Arc<[u8]>) {
+        use crate::tests::fx305_rgba_png;
+        let png: Arc<[u8]> = fx305_rgba_png(6, 5, 41).into();
+        let image = |x: f64| PositionedElement::Image {
+            rect: Rect {
+                x,
+                y: 40.0,
+                width: 30.0,
+                height: 20.0,
+            },
+            data: Arc::clone(&png),
+            content_type: "image/png".to_owned(),
+            media_id: MediaId::from_bytes(&png),
+        };
+        let pages = vec![
+            vec![image(5.0), image(60.0)],
+            vec![image(5.0), image(60.0)],
+            vec![image(5.0), image(60.0)],
+            vec![PositionedElement::Group(oxml_layout::GroupElement {
+                transform: Transform::IDENTITY,
+                clip: None,
+                opacity: 1.0,
+                effects: vec![],
+                children: vec![image(10.0)],
+            })],
+            vec![image(5.0)],
+        ];
+        let layout = LayoutResult::new(
+            pages
+                .into_iter()
+                .enumerate()
+                .map(|(index, elements)| PageFrame::new(index + 1, 200.0, 150.0, elements).into())
+                .collect(),
+            vec![],
+            None,
+            vec![],
+        );
+        (layout, png)
+    }
+
+    fn fx301_pdf_fnv(bytes: &[u8]) -> u64 {
+        bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
+    }
+
+    const FX301_REPEATED_IMAGE_PDF_DIGEST: u64 = 12577948115270441739;
+
+    #[test]
+    fn fx301_decoded_images_share_records_keep_occurrence_objects() {
+        use crate::tests::{fx305_expect_parallel, fx305_run};
+        use crate::{Fx305Probe, render_to_pdf_checked};
+        let (layout, png) = fx301_repeated_image_layout();
+        let decodes = |probe: &Fx305Probe| {
+            probe
+                .state
+                .lock()
+                .unwrap()
+                .completed
+                .iter()
+                .filter(|(stage, _, _)| *stage == "image-decode")
+                .count()
+        };
+        let parallel = fx305_expect_parallel();
+        let mut outputs = Vec::new();
+        for (name, probe, window_on) in [
+            (
+                "window off",
+                Fx305Probe {
+                    force_sequential: true,
+                    ..Fx305Probe::default()
+                },
+                false,
+            ),
+            ("default", Fx305Probe::default(), parallel),
+            (
+                "fail spawn",
+                Fx305Probe {
+                    fail_spawn: true,
+                    ..Fx305Probe::default()
+                },
+                parallel,
+            ),
+        ] {
+            let (pdf, probe) = fx305_run(probe, || render_to_pdf_checked(&layout).unwrap());
+            // Every occurrence keeps its own XObject and soft mask.
+            let text = String::from_utf8_lossy(&pdf);
+            for image in [
+                "/Im0_0 ", "/Im0_1 ", "/Im1_0 ", "/Im1_1 ", "/Im2_0 ", "/Im2_1 ", "/Im3_0 ",
+                "/Im4_0 ",
+            ] {
+                assert!(text.contains(image), "{name}: missing {image}");
+            }
+            assert_eq!(text.matches("/SMask ").count(), 8, "{name}");
+            assert_eq!(
+                fx301_pdf_fnv(&pdf),
+                FX301_REPEATED_IMAGE_PDF_DIGEST,
+                "{name}"
+            );
+            outputs.push(pdf);
+            // Old work decoded every occurrence. With the window on, pair,
+            // fallback and last unpaired occurrences still decode as before.
+            assert_eq!(decodes(&probe), if window_on { 8 } else { 1 }, "{name}");
+            assert_eq!(
+                crate::image::tests::FX301_DECODE_MEMO_ROWS.with(std::cell::Cell::get),
+                1,
+                "{name}"
+            );
+        }
+        assert!(outputs.iter().all(|pdf| *pdf == outputs[0]));
+        // The memo dropped at the end of collection, the layout keeps its own
+        // source edges.
+        assert_eq!(Arc::strong_count(&png), 9);
+    }
+
     #[test]
     fn grouped_image_registers_and_uses_xobject() {
         let png = tiny_skia::Pixmap::new(1, 1)
@@ -3756,7 +3894,7 @@ mod tests {
                 width: 3.0,
                 height: 4.0,
             },
-            data: png,
+            data: png.into(),
             content_type: "image/png".to_owned(),
             media_id: MediaId(9),
         };
@@ -3801,7 +3939,7 @@ mod tests {
                 width: 3.0,
                 height: 4.0,
             },
-            data: png,
+            data: png.into(),
             content_type: "image/png".to_owned(),
             media_id: MediaId(10),
         };
@@ -4046,7 +4184,7 @@ mod tests {
                     width: 70.0,
                     height: 80.0,
                 },
-                data: vec![1],
+                data: vec![1].into(),
                 content_type: "image/png".to_owned(),
                 media_id: MediaId(1),
             },
@@ -4295,9 +4433,10 @@ mod tests {
         // Direct page 0 pairs leaves 4 with 5 and 6 with 7. Page 2 is nested.
         assert_eq!(decoded(5, true), fx305_expect_parallel());
         assert_eq!(decoded(7, true), fx305_expect_parallel());
-        assert!(
+        assert_eq!(
             decoded(2 << 16, false),
-            "nested page keeps the walker on the caller"
+            fx305_expect_parallel(),
+            "a window-off walker hits the D1 memo enrolled at page 0 leaf 4"
         );
 
         // Whole-frontier selection for pages, compression and decode.

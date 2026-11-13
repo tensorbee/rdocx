@@ -439,7 +439,7 @@ pub fn layout(
         .unwrap_or_default();
     let refs = fonts
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let layout = if refs.is_empty() {
         if system_fonts {
@@ -850,7 +850,7 @@ pub fn convert(
         .unwrap_or_default();
     let font_refs = fonts
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let output_path = match output {
         Some(p) => p.to_path_buf(),
@@ -2324,7 +2324,7 @@ pub fn render(
         .unwrap_or_default();
     let font_refs = fonts
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let render_options = rdocx::RenderOptions {
         revision_view: options.revision_view,

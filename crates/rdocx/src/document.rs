@@ -54454,7 +54454,7 @@ impl Document {
                 .iter()
                 .map(|(family, data)| rdocx_layout::FontFile {
                     family: (*family).to_owned(),
-                    data: data.to_vec(),
+                    data: Arc::from(*data),
                 }),
         );
         Ok(input)
@@ -55139,7 +55139,7 @@ impl Document {
                         images.insert(
                             format!("{part_rel_id}\0{}", image_relationship.id),
                             ImageData {
-                                data: data.to_vec(),
+                                data: Arc::from(data),
                                 content_type: oxml_media::resolve(data, &image_part)
                                     .content_type()
                                     .to_owned(),
@@ -55207,7 +55207,7 @@ impl Document {
                             images.insert(
                                 rel.id.clone(),
                                 ImageData {
-                                    data: data.to_vec(),
+                                    data: Arc::from(data),
                                     content_type,
                                 },
                             );
@@ -55715,7 +55715,10 @@ impl Document {
                         .and_then(|s| s.to_str())
                         .unwrap_or("Unknown")
                         .to_string();
-                    fonts.push(rdocx_layout::FontFile { family, data });
+                    fonts.push(rdocx_layout::FontFile {
+                        family,
+                        data: data.into(),
+                    });
                 }
             }
         }
@@ -81124,6 +81127,161 @@ mod tests {
     }
 
     #[test]
+    fn fx301_native_engines_start_cold_stay_separate_and_hold_replaced_bytes() {
+        // Every Native call builds its layout input with a fresh payload
+        // allocation, so a result's picture Arc names the registry that served
+        // it. A cold registry yields this call's allocation and a reused base
+        // yields the allocation of the call that built the base.
+        fn picture(layout: &rdocx_layout::WordLayoutResult) -> Arc<[u8]> {
+            let mut found = Vec::new();
+            for page in &layout.layout.pages {
+                oxml_layout::walk(&page.elements, &mut |element, _| {
+                    if let oxml_layout::PositionedElement::Image { data, .. } = element {
+                        found.push(Arc::clone(data));
+                    }
+                });
+            }
+            assert_eq!(found.len(), 1, "one picture occurrence");
+            found.pop().unwrap()
+        }
+        let (family, font) = caller_only_font();
+        let fonts = [(family, font.as_slice())];
+        let first = fx307_png_payload(301);
+        let second = fx307_png_payload(302);
+        assert_eq!(first.len(), second.len());
+        assert_ne!(first, second);
+        let mut document = Document::new();
+        let slot = document.paragraphs().len();
+        document.add_picture(
+            &first,
+            "fx301.png",
+            Length::inches(1.0),
+            Length::inches(1.0),
+        );
+        document.add_paragraph("fx301 tail");
+        let rel_id = document.images()[0].embed_id.clone();
+        // Editing the picture paragraph makes every layout place it again.
+        let mut edits = 0;
+        let mut edit = |document: &mut Document| {
+            edits += 1;
+            document
+                .paragraph_mut(slot)
+                .expect("picture paragraph")
+                .add_run(&format!(" edit{edits}"));
+        };
+        let bundled = |document: &Document| {
+            picture(
+                &document
+                    .layout_with_fonts_and_bundled_fallback(&fonts)
+                    .unwrap(),
+            )
+        };
+
+        // A reused bundled Engine serves its retained base, the contrast that
+        // makes each cold leg below discriminate.
+        let b1 = bundled(&document);
+        assert_eq!(&*b1, first.as_slice());
+        edit(&mut document);
+        let b2 = bundled(&document);
+        assert!(Arc::ptr_eq(&b2, &b1), "the bundled Engine reuses its base");
+
+        // The normal Engine starts cold beside a warm bundled Engine, keeps
+        // its own base, and leaves the bundled base in place.
+        if cfg!(feature = "system-fonts") {
+            let normal = |document: &Document| {
+                picture(
+                    &document
+                        .layout_with_options(RenderOptions {
+                            use_system_fonts: true,
+                            ..RenderOptions::default()
+                        })
+                        .unwrap(),
+                )
+            };
+            let n1 = normal(&document);
+            assert!(!Arc::ptr_eq(&n1, &b1), "the normal Engine starts cold");
+            edit(&mut document);
+            let n2 = normal(&document);
+            assert!(
+                Arc::ptr_eq(&n2, &n1),
+                "the normal Engine reuses its own base"
+            );
+            edit(&mut document);
+            assert!(Arc::ptr_eq(&bundled(&document), &b1), "bundled base kept");
+        }
+
+        // One-shot caller and deterministic layouts are cold on every call.
+        let carlito: &[u8] = include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf");
+        let caller = [("Calibri", carlito)];
+        let o1 = picture(&document.layout_with_fonts(&caller).unwrap());
+        edit(&mut document);
+        let o2 = picture(&document.layout_with_fonts(&caller).unwrap());
+        let d1 = picture(&document.layout_deterministic().unwrap());
+        edit(&mut document);
+        let d2 = picture(&document.layout_deterministic().unwrap());
+        for (index, cold) in [&o1, &o2, &d1, &d2].into_iter().enumerate() {
+            assert!(!Arc::ptr_eq(cold, &b1), "one-shot leg {index} is cold");
+        }
+        assert!(!Arc::ptr_eq(&o1, &o2));
+        assert!(!Arc::ptr_eq(&d1, &d2));
+
+        // A staging clone, a reopened document and a new document start cold.
+        let clone = document.clone_for_staging();
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let mut fresh = Document::new();
+        fresh.add_picture(
+            &first,
+            "fx301.png",
+            Length::inches(1.0),
+            Length::inches(1.0),
+        );
+        for (name, other) in [("clone", &clone), ("reopened", &reopened), ("new", &fresh)] {
+            assert!(
+                other
+                    .bundled_fallback_layout_engine
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .is_none(),
+                "{name} carries no Engine"
+            );
+            let cold = bundled(other);
+            assert_eq!(&*cold, first.as_slice());
+            assert!(!Arc::ptr_eq(&cold, &b1), "{name} starts cold");
+        }
+
+        // A one-shot measurement touches neither reusable Engine, and the
+        // bundled base is still the one the earlier layouts built.
+        let before = document.redaction_cache_identity();
+        let location = document.direct_body_item_location(slot).unwrap().unwrap();
+        document
+            .measure_content(&location, Length::inches(6.5), RenderOptions::default())
+            .unwrap();
+        assert_eq!(document.redaction_cache_identity(), before);
+        edit(&mut document);
+        assert!(
+            Arc::ptr_eq(&bundled(&document), &b1),
+            "measurement left the base"
+        );
+
+        // Same-length replacement bytes miss the retained base. The held
+        // result keeps its own bytes through replacement and document drop.
+        let held = document
+            .layout_with_fonts_and_bundled_fallback(&fonts)
+            .unwrap();
+        document.replace_image(&rel_id, &second).unwrap();
+        let r1 = bundled(&document);
+        assert_eq!(&*r1, second.as_slice());
+        assert!(!Arc::ptr_eq(&r1, &b1));
+        edit(&mut document);
+        assert!(
+            Arc::ptr_eq(&bundled(&document), &r1),
+            "the new base is retained"
+        );
+        drop(document);
+        assert_eq!(&*picture(&held), first.as_slice());
+    }
+
+    #[test]
     fn bundled_fallback_engine_reuses_and_transfers_exact_context() {
         let (caller_family, caller_bytes) = caller_only_font();
         let fonts = [(caller_family, caller_bytes.as_slice())];
@@ -93011,7 +93169,7 @@ mod tests {
             .collect::<Vec<_>>();
 
         assert_eq!(images.len(), 2);
-        assert!(images.iter().all(|(data, _, _)| data.as_slice() == png));
+        assert!(images.iter().all(|(data, _, _)| &***data == png));
         assert!(
             images
                 .iter()
@@ -99094,7 +99252,7 @@ mod watermark_tests {
             .images
             .iter()
             .filter(|(id, _)| id.ends_with("\0rId1"))
-            .map(|(_, image)| image.data.as_slice())
+            .map(|(_, image)| &*image.data)
             .collect::<Vec<_>>();
         assert_eq!(scoped.len(), 2);
         assert!(scoped.contains(&PNG));

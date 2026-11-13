@@ -4061,3 +4061,32 @@ preexisting A9 position once in libtests. Outside that test context, its absent
 failed-prefix extent makes an active observation invalid, never a claimed zero.
 Instrumentation adds no parse, serializer, namespace lookup or generic I/O query to measure work and does not authorize
 omitting existing Source, Field, resource or first-error checks.
+
+## Shared media and caller-font bytes
+
+`rdocx_layout::ImageData.data`, `oxml_layout::PositionedElement::Image.data`
+and `oxml_layout::FontFile.data` are immutable `Arc<[u8]>` payloads. Word
+package and Python byte ingress build the shared slice directly from the
+selected bytes. Clones of a layout input, a retained context, a revision
+layout or a positioned page share one backing allocation. An edit replaces the
+field or copies on write, so every held result keeps the bytes it owned. The
+PowerPoint renderer's `MediaData.bytes` and the Word HTML `ImageData.data`
+remain separate owned Vec boundaries.
+
+Caller font registration hands fontdb an erased owner that clones the caller's
+slice handle. The manager seeds its selected-face byte map only for the IDs
+that registration returned, and only while the registered Binary source is the
+exact same allocation. Constructor rows survive a source rebuild only with their
+base source and face index. Additional rows follow the current registration,
+and pruning keeps a current caller row even when one layout left it unused.
+
+Each Engine owns at most one retained media registry, the last successful
+operation's complete image-key snapshot plus an immutable mapping base. Every
+layout transaction and detached measurement first compares the complete current
+image map by key, MIME and immutable bytes, then reuses the base with a fresh
+picture-owner capture. A miss runs the complete cold sort, hash and collision
+algorithm. Only a successful operation publishes its stage. A real permission
+change clears the registry, and a transfer keeps its old admission and drops a
+stale registry afterwards. The registry is the lowest priority optional owner in
+the shared 64MiB and 5,216 entry headroom. It yields to old work, to the
+restart owner rows and to the paragraph lookup index, and never raises a limit.

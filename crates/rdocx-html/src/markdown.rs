@@ -9,7 +9,7 @@ use rdocx_oxml::styles::CT_Styles;
 use rdocx_oxml::table::CT_Tbl;
 use rdocx_oxml::text::{BreakType, CT_P, CT_R, RunContent, SpecialCharacter};
 
-use crate::{Block, HtmlInput, ImageData, body_blocks, cell_blocks};
+use crate::{Block, HtmlInput, body_blocks, cell_blocks};
 
 /// Emit the full body content as Markdown.
 pub(crate) fn emit_markdown(
@@ -18,7 +18,7 @@ pub(crate) fn emit_markdown(
 ) -> String {
     let styles = &input.styles;
     let hyperlink_urls = &input.hyperlink_urls;
-    let images = &input.images;
+    let images = &mut crate::emitter::InlineImageEncoding::new(&input.images);
     let mut out = String::new();
     // The open list levels, each with the column its item text starts at.
     let mut list_levels: Vec<(u32, usize, u32)> = Vec::new();
@@ -60,7 +60,7 @@ pub(crate) fn emit_markdown(
         previous_quote_owner = owner;
         match block {
             Block::Paragraph(p, boundaries) => {
-                emit_paragraph(&mut out, &p, &boundaries, input, &mut list_levels);
+                emit_paragraph(&mut out, &p, &boundaries, input, images, &mut list_levels);
                 for id in crate::paragraph_chart_ids(&p) {
                     if let Some(chart) = charts.get(&id) {
                         leave_list(&mut out, &mut list_levels);
@@ -221,12 +221,12 @@ fn emit_paragraph(
     para: &CT_P,
     boundaries: &[usize],
     input: &HtmlInput,
+    images: &mut crate::emitter::InlineImageEncoding<'_>,
     list_levels: &mut Vec<(u32, usize, u32)>,
 ) {
     let styles = &input.styles;
     let numbering = input.numbering.as_ref();
     let hyperlink_urls = &input.hyperlink_urls;
-    let images = &input.images;
     let mut heading_level = detect_heading_level(para.properties.as_ref(), styles);
     let list_info = detect_list(para, numbering);
 
@@ -566,7 +566,7 @@ fn collect_paragraph_text(
     para: &CT_P,
     styles: &CT_Styles,
     hyperlink_urls: &HashMap<String, String>,
-    images: &HashMap<String, ImageData>,
+    images: &mut crate::emitter::InlineImageEncoding<'_>,
     boundaries: &[usize],
 ) -> String {
     let mut out = String::new();
@@ -694,7 +694,7 @@ fn push_escaped(text: &mut String, character: char) {
 fn collect_run_pieces(
     run: &CT_R,
     styles: &CT_Styles,
-    images: &HashMap<String, ImageData>,
+    images: &mut crate::emitter::InlineImageEncoding<'_>,
     pieces: &mut Vec<(String, Marks)>,
 ) {
     let marks = Marks::from_rpr(run.properties.as_ref());
@@ -758,16 +758,15 @@ fn collect_run_pieces(
                             .map(|anchor| (anchor.embed_id.as_str(), anchor.description.as_deref()))
                     });
                 if let Some((relationship, description)) = picture
-                    && let Some(image) = images.get(relationship)
+                    && let Some((image, base64)) = images.image(relationship)
                 {
                     let mut alt = String::new();
                     for character in description.unwrap_or("").chars() {
                         push_escaped(&mut alt, character);
                     }
                     raw.push_str(&format!(
-                        "![{alt}](data:{};base64,{})",
+                        "![{alt}](data:{};base64,{base64})",
                         image.content_type,
-                        crate::emitter::base64_encode(&image.data)
                     ));
                 }
             }
@@ -1105,7 +1104,7 @@ fn emit_table(
     tbl: &CT_Tbl,
     styles: &CT_Styles,
     hyperlink_urls: &HashMap<String, String>,
-    images: &HashMap<String, ImageData>,
+    images: &mut crate::emitter::InlineImageEncoding<'_>,
 ) {
     if tbl.rows().is_empty() {
         return;
@@ -1190,7 +1189,7 @@ fn collect_cell_text(
     cell: &rdocx_oxml::table::CT_Tc,
     styles: &CT_Styles,
     hyperlink_urls: &HashMap<String, String>,
-    images: &HashMap<String, ImageData>,
+    images: &mut crate::emitter::InlineImageEncoding<'_>,
 ) -> String {
     let mut parts = Vec::new();
 

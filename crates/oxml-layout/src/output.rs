@@ -367,9 +367,34 @@ pub enum PositionedElement {
     /// A filled rectangle (for shading, highlights).
     FilledRect { rect: Rect, color: Color },
     /// An inline image.
+    ///
+    /// ```
+    /// use std::sync::Arc;
+    /// let data: Arc<[u8]> = Arc::from(&b"png"[..]);
+    /// let image = oxml_layout::PositionedElement::Image {
+    ///     rect: oxml_layout::Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 },
+    ///     media_id: oxml_layout::MediaId::from_bytes(&data),
+    ///     data: Arc::clone(&data),
+    ///     content_type: "image/png".into(),
+    /// };
+    /// assert!(matches!(image, oxml_layout::PositionedElement::Image { .. }));
+    /// ```
+    ///
+    /// The earlier `Vec<u8>` payload no longer compiles.
+    ///
+    /// ```compile_fail
+    /// let data = b"png".to_vec();
+    /// let image = oxml_layout::PositionedElement::Image {
+    ///     rect: oxml_layout::Rect { x: 0.0, y: 0.0, width: 1.0, height: 1.0 },
+    ///     media_id: oxml_layout::MediaId::from_bytes(&data),
+    ///     data,
+    ///     content_type: "image/png".into(),
+    /// };
+    /// ```
     Image {
         rect: Rect,
-        data: Vec<u8>,
+        /// Encoded image bytes, shared immutably between occurrences.
+        data: Arc<[u8]>,
         content_type: String,
         media_id: MediaId,
     },
@@ -684,7 +709,7 @@ mod media_id_tests {
                 width: 10.0,
                 height: 20.0,
             },
-            data: b"image bytes".to_vec(),
+            data: b"image bytes".to_vec().into(),
             content_type: "image/png".to_owned(),
             media_id,
         };

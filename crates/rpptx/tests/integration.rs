@@ -7475,7 +7475,7 @@ fn decoded_jpeg_pixel_hash(payload: &[u8], width: u32, height: u32) -> u64 {
                 width: f64::from(width),
                 height: f64::from(height),
             },
-            data: payload.to_vec(),
+            data: payload.to_vec().into(),
             content_type: "image/jpeg".to_owned(),
             media_id: MediaId::from_bytes(payload),
         }],
@@ -10167,7 +10167,7 @@ fn m21_normalize_movie_frame(png: &[u8]) -> Vec<u8> {
             width: 960.0,
             height: 540.0,
         },
-        data: png.to_vec(),
+        data: png.to_vec().into(),
         content_type: "image/png".to_owned(),
         media_id: MediaId(1),
     };
@@ -14659,7 +14659,10 @@ fn supported_and_fallback_charts_render_deterministically() {
                 cached_images.push(data.clone());
             }
         });
-        assert_eq!(cached_images, vec![preview.clone()]);
+        assert_eq!(
+            cached_images,
+            vec![std::sync::Arc::<[u8]>::from(preview.clone())]
+        );
     }
 
     for bytes in [&jpeg_fallback, &mismatched_jpeg, &metafile_declared_jpeg] {
@@ -14670,7 +14673,10 @@ fn supported_and_fallback_charts_render_deterministically() {
                 cached_jpegs.push(data.clone());
             }
         });
-        assert_eq!(cached_jpegs, vec![jpeg.clone()]);
+        assert_eq!(
+            cached_jpegs,
+            vec![std::sync::Arc::<[u8]>::from(jpeg.clone())]
+        );
     }
 
     let rendered_sparse = render_presentation_package(&sparse_fallback);
@@ -14680,7 +14686,10 @@ fn supported_and_fallback_charts_render_deterministically() {
             cached_sparse_images.push(data.clone());
         }
     });
-    assert_eq!(cached_sparse_images, vec![sparse]);
+    assert_eq!(
+        cached_sparse_images,
+        vec![std::sync::Arc::<[u8]>::from(sparse)]
+    );
 
     for (case, bytes) in [
         ("missing", &missing),
@@ -23600,7 +23609,7 @@ fn normalize_powerpoint_timeline_oracle_frame_for_comparison(
             width: page_width,
             height: page_height,
         },
-        data: raw_oracle_png.to_vec(),
+        data: raw_oracle_png.to_vec().into(),
         content_type: "image/png".to_owned(),
         media_id: MediaId(1),
     };

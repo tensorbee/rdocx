@@ -3772,7 +3772,7 @@ fn anchored_elements(
             let image = media.get(media_id);
             produced.push_non_field(PositionedElement::Image {
                 rect,
-                data: image.map_or_else(Vec::new, |image| image.data.clone()),
+                data: image.map_or_else(|| Arc::from([]), |image| Arc::clone(&image.data)),
                 content_type: image.map_or_else(String::new, |image| image.content_type.clone()),
                 media_id: *media_id,
             })?;
@@ -6261,7 +6261,7 @@ fn render_paragraph_lines(
                             width: *width,
                             height: *height,
                         },
-                        data: image.map_or_else(Vec::new, |image| image.data.clone()),
+                        data: image.map_or_else(|| Arc::from([]), |image| Arc::clone(&image.data)),
                         content_type: image
                             .map_or_else(String::new, |image| image.content_type.clone()),
                         media_id: *media_id,
@@ -6372,7 +6372,8 @@ fn render_paragraph_lines(
                                     width: *width,
                                     height: *height,
                                 },
-                                data: image.map_or_else(Vec::new, |image| image.data.clone()),
+                                data: image
+                                    .map_or_else(|| Arc::from([]), |image| Arc::clone(&image.data)),
                                 content_type: image
                                     .map_or_else(String::new, |image| image.content_type.clone()),
                                 media_id: *media_id,

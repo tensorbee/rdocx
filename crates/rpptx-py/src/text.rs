@@ -471,7 +471,7 @@ impl PyTextFrame {
             .unwrap_or_default();
         let refs = files
             .iter()
-            .map(|f| (f.family.as_str(), f.data.as_slice()))
+            .map(|f| (f.family.as_str(), &*f.data))
             .collect::<Vec<_>>();
         let mut presentation = self.presentation.try_borrow_mut(py)?;
         let slide = slide_index(&self.path)?;

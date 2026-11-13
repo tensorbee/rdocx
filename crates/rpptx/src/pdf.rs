@@ -1712,7 +1712,7 @@ impl Importer<'_> {
                 height: 1.0,
             },
             media_id: MediaId::from_bytes(&data),
-            data: data.clone(),
+            data: data.clone().into(),
             content_type,
         };
         page.layout.push(PositionedElement::Group(GroupElement {
@@ -3449,7 +3449,10 @@ fn embedded_fonts<'a>(
                     format!("embedded font bytes exceed limit {limit}"),
                 ));
             }
-            result.push(FontFile { family, data });
+            result.push(FontFile {
+                family,
+                data: data.into(),
+            });
         }
     }
     for (id, data) in decoded_maps {

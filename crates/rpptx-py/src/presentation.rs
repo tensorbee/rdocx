@@ -1199,7 +1199,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
 
@@ -1223,7 +1223,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let font_refs = font_refs.as_deref().unwrap_or(&[]);
@@ -1248,7 +1248,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
 
@@ -1277,7 +1277,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let font_refs = font_refs.as_deref().unwrap_or(&[]);
@@ -1303,7 +1303,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
 
@@ -1329,7 +1329,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let font_refs = font_refs.as_deref().unwrap_or(&[]);
@@ -1358,7 +1358,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
 
@@ -1396,7 +1396,7 @@ impl PyPresentation {
         let files = collect_caller_fonts(py, fonts, font_dir, font_dirs)?.unwrap_or_default();
         let refs = files
             .iter()
-            .map(|font| (font.family.as_str(), font.data.as_slice()))
+            .map(|font| (font.family.as_str(), &*font.data))
             .collect::<Vec<_>>();
         let (rendered, _) = py
             .detach(|| {
@@ -1432,7 +1432,7 @@ impl PyPresentation {
         let files = collect_caller_fonts(py, fonts, font_dir, font_dirs)?.unwrap_or_default();
         let refs = files
             .iter()
-            .map(|f| (f.family.as_str(), f.data.as_slice()))
+            .map(|f| (f.family.as_str(), &*f.data))
             .collect::<Vec<_>>();
         let result = py
             .detach(|| self.inner.fit_report(&refs))
@@ -1452,7 +1452,7 @@ impl PyPresentation {
         let files = collect_caller_fonts(py, fonts, font_dir, font_dirs)?.unwrap_or_default();
         let refs = files
             .iter()
-            .map(|f| (f.family.as_str(), f.data.as_slice()))
+            .map(|f| (f.family.as_str(), &*f.data))
             .collect::<Vec<_>>();
         let result = py
             .detach(|| self.inner.refresh_autofit(&refs))
@@ -1472,7 +1472,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
 
@@ -1502,7 +1502,7 @@ impl PyPresentation {
         let files = collect_caller_fonts(py, fonts, font_dir, font_dirs)?.unwrap_or_default();
         let refs = files
             .iter()
-            .map(|font| (font.family.as_str(), font.data.as_slice()))
+            .map(|font| (font.family.as_str(), &*font.data))
             .collect::<Vec<_>>();
         py.detach(|| self.inner.to_pdfa_deterministic_with_fonts(profile, &refs))
             .map(|bytes| PyBytes::new(py, &bytes))
@@ -1523,7 +1523,7 @@ impl PyPresentation {
         let files = collect_caller_fonts(py, fonts, font_dir, font_dirs)?.unwrap_or_default();
         let refs = files
             .iter()
-            .map(|font| (font.family.as_str(), font.data.as_slice()))
+            .map(|font| (font.family.as_str(), &*font.data))
             .collect::<Vec<_>>();
         py.detach(|| {
             self.inner
@@ -1547,7 +1547,7 @@ impl PyPresentation {
         let files = collect_caller_fonts(py, fonts, font_dir, font_dirs)?.unwrap_or_default();
         let refs = files
             .iter()
-            .map(|font| (font.family.as_str(), font.data.as_slice()))
+            .map(|font| (font.family.as_str(), &*font.data))
             .collect::<Vec<_>>();
         let pages = py
             .detach(|| {
@@ -1740,7 +1740,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
 
@@ -1767,7 +1767,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let font_refs = font_refs.as_deref().unwrap_or(&[]);
@@ -1790,7 +1790,7 @@ impl PyPresentation {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let font_refs = font_refs.as_deref().unwrap_or(&[]);
@@ -5572,7 +5572,7 @@ pub(crate) fn collect_caller_fonts<'py>(
         .into_iter()
         .map(|(family, data)| oxml_layout::FontFile {
             family,
-            data: data.as_bytes().to_vec(),
+            data: std::sync::Arc::from(data.as_bytes()),
         })
         .collect::<Vec<_>>();
     let directories = match font_dirs {

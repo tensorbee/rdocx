@@ -13785,7 +13785,7 @@ impl PyDocument {
         let refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let options = rdocx::RenderOptions {
@@ -14810,7 +14810,7 @@ impl PyDocument {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         py.detach(|| match font_refs.as_deref() {
@@ -14849,7 +14849,7 @@ impl PyDocument {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let (payload, diagnostics) = py
@@ -14909,7 +14909,7 @@ impl PyDocument {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         py.detach(|| match font_refs.as_deref() {
@@ -14958,7 +14958,7 @@ impl PyDocument {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let (payload, diagnostics) = py
@@ -15002,7 +15002,7 @@ impl PyDocument {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let rendered = py
@@ -15057,7 +15057,7 @@ impl PyDocument {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let pages = py
@@ -15101,7 +15101,7 @@ impl PyDocument {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let (payload, diagnostics) = py
@@ -15188,7 +15188,7 @@ impl PyDocument {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let (rendered, diagnostics) = py
@@ -17181,7 +17181,7 @@ impl PyDocument {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         let fragments = py
@@ -17243,7 +17243,7 @@ impl PyDocument {
         let font_refs = caller_fonts.as_ref().map(|files| {
             files
                 .iter()
-                .map(|font| (font.family.as_str(), font.data.as_slice()))
+                .map(|font| (font.family.as_str(), &*font.data))
                 .collect::<Vec<_>>()
         });
         py.detach(|| {
@@ -18742,7 +18742,7 @@ fn collect_caller_fonts<'py>(
         .into_iter()
         .map(|(family, data)| oxml_layout::FontFile {
             family,
-            data: data.as_bytes().to_vec(),
+            data: std::sync::Arc::from(data.as_bytes()),
         })
         .collect::<Vec<_>>();
     let directories = match font_dirs {

@@ -39,7 +39,8 @@ use crate::block::{
 };
 use crate::convert;
 use crate::input::{
-    EmbeddedFontSource, LayoutInput, MediaRegistry, PictureDrawOwners, RevisionStyle, RevisionView,
+    EmbeddedFontSource, ImageData, LayoutInput, MediaRegistry, MediaRegistryBase,
+    PictureDrawOwners, RevisionStyle, RevisionView,
 };
 use crate::notes::NoteRegistry;
 use crate::paginator::{
@@ -3132,6 +3133,9 @@ pub struct Engine {
     last_field_source_xml: HashMap<FieldSource, Vec<u8>>,
     last_text_box_owner_indices: HashMap<WordStory, usize>,
     last_picture_draw_owners: PictureDrawOwners,
+    /// The last successful operation's complete image-key snapshot and
+    /// immutable mapping base, the lowest priority optional cache owner.
+    retained_media_registry: Option<RetainedMediaRegistry>,
     #[cfg(test)]
     owned_context_builds: usize,
     #[cfg(test)]
@@ -3152,6 +3156,92 @@ pub struct Engine {
     last_restart_identity_memo_peak_slots: usize,
     #[cfg(test)]
     last_restart_identity_memo_peak_bytes: usize,
+}
+
+/// The last successful operation's complete image-key snapshot, its
+/// immutable mapping base and their cached logical reservation.
+struct RetainedMediaRegistry {
+    images: HashMap<String, ImageData>,
+    base: Arc<MediaRegistryBase>,
+    bytes: usize,
+    slots: usize,
+}
+
+/// One operation's registry demand, published only after success.
+enum MediaRegistryStage {
+    Unprepared,
+    Retained,
+    Prepared(RetainedMediaRegistry),
+    Declined,
+}
+
+impl RetainedMediaRegistry {
+    /// Every key, MIME and immutable byte payload of the current map, with
+    /// pointer equality first and complete byte equality otherwise.
+    fn matches_images(&self, images: &HashMap<String, ImageData>) -> bool {
+        self.images.len() == images.len()
+            && self.images.iter().all(|(key, retained)| {
+                images.get(key).is_some_and(|current| {
+                    current.content_type == retained.content_type
+                        && (Arc::ptr_eq(&current.data, &retained.data) || {
+                            #[cfg(test)]
+                            fx300_count(&FX301_REGISTRY_KEY_BYTE_COMPARISONS);
+                            *current.data == *retained.data
+                        })
+                })
+            })
+    }
+
+    /// The optional snapshot for the base of the cold registry just built
+    /// from `images`. Every optional reservation or checked term failure
+    /// declines retention.
+    fn try_for_images(
+        images: &HashMap<String, ImageData>,
+        base: &Arc<MediaRegistryBase>,
+    ) -> Option<Self> {
+        #[cfg(test)]
+        if FX301_REGISTRY_DECLINE_SNAPSHOT.get() {
+            return None;
+        }
+        let mut snapshot = HashMap::new();
+        snapshot.try_reserve(images.len()).ok()?;
+        let mut bytes = std::mem::size_of::<Self>();
+        for (key, image) in images {
+            let mut owned_key = String::new();
+            owned_key.try_reserve_exact(key.len()).ok()?;
+            owned_key.push_str(key);
+            let mut content_type = String::new();
+            content_type
+                .try_reserve_exact(image.content_type.len())
+                .ok()?;
+            content_type.push_str(&image.content_type);
+            bytes = bytes
+                .checked_add(owned_key.capacity())?
+                .checked_add(content_type.capacity())?
+                .checked_add(shared_image_request_bytes(image.data.len())?)?;
+            snapshot.insert(
+                owned_key,
+                ImageData {
+                    data: Arc::clone(&image.data),
+                    content_type,
+                },
+            );
+        }
+        bytes = bytes.checked_add(
+            snapshot
+                .capacity()
+                .checked_mul(std::mem::size_of::<(String, ImageData)>())?,
+        )?;
+        #[cfg(test)]
+        fx300_count(&FX301_REGISTRY_BASE_ACCOUNTING);
+        let (base_bytes, base_slots) = base.checked_retention_terms()?;
+        Some(Self {
+            images: snapshot,
+            base: Arc::clone(base),
+            bytes: bytes.checked_add(base_bytes)?,
+            slots: images.len().checked_add(base_slots)?,
+        })
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -3215,6 +3305,12 @@ thread_local! {
     static FX300_RESTART_ROW_SORT_COMPARISONS: Cell<usize> = const { Cell::new(0) };
     static FX300_RESTART_ROW_SEARCH_COMPARISONS: Cell<usize> = const { Cell::new(0) };
     static FX300_RESTART_ROW_SEAL_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    // F-X301 registry observations: complete key byte comparisons of a
+    // nonidentical payload, completed base accounting passes and a forced
+    // optional snapshot decline.
+    static FX301_REGISTRY_KEY_BYTE_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    static FX301_REGISTRY_BASE_ACCOUNTING: Cell<usize> = const { Cell::new(0) };
+    static FX301_REGISTRY_DECLINE_SNAPSHOT: Cell<bool> = const { Cell::new(false) };
 }
 
 #[cfg(test)]
@@ -4504,6 +4600,7 @@ impl Engine {
             last_field_source_xml: HashMap::new(),
             last_text_box_owner_indices: HashMap::new(),
             last_picture_draw_owners: Vec::new(),
+            retained_media_registry: None,
             #[cfg(test)]
             owned_context_builds: 0,
             #[cfg(test)]
@@ -4582,6 +4679,7 @@ impl Engine {
         self.last_field_source_xml.clear();
         self.last_text_box_owner_indices.clear();
         self.last_picture_draw_owners.clear();
+        self.retained_media_registry = None;
     }
 
     /// Set byte-free caller aliases from requested family to loaded family.
@@ -4632,7 +4730,17 @@ impl Engine {
                 && engine.pending_table_cache.is_none()
                 && engine.pending_header_footer_cache.is_none()
         });
-        compatible.then(|| source.take()).flatten()
+        let mut engine = compatible.then(|| source.take()).flatten()?;
+        // A registry match never authorizes transfer. After the old admission
+        // a stale optional mapping drops, and the transfer itself stands.
+        if engine
+            .retained_media_registry
+            .as_ref()
+            .is_some_and(|retained| !retained.matches_images(&input.images))
+        {
+            engine.retained_media_registry = None;
+        }
+        Some(engine)
     }
 
     /// Lay out the entire document.
@@ -4663,9 +4771,27 @@ impl Engine {
             .load_embedded_fonts(&input.embedded_fonts)?;
         self.font_manager.load_additional_fonts(&input.fonts);
         self.font_manager.begin_layout();
-        let media = MediaRegistry::new(&input.images);
+        let mut stage = MediaRegistryStage::Unprepared;
+        let media = self.registry_for_images(&input.images, &mut stage);
+        let result =
+            self.measure_with_media(input, content, available_width, related_story_scope, &media);
+        // Only a successful measurement publishes its registry stage.
+        if result.is_ok() {
+            self.publish_media_registry(stage);
+        }
+        result
+    }
+
+    fn measure_with_media(
+        &mut self,
+        input: &LayoutInput,
+        content: &std::sync::Arc<BodyContent>,
+        available_width: f64,
+        related_story_scope: Option<&str>,
+        media: &MediaRegistry,
+    ) -> Result<(f64, Vec<Diagnostic>)> {
         let scoped_media = related_story_scope.map(|scope| media.scoped_to_part(scope));
-        let media = scoped_media.as_ref().unwrap_or(&media);
+        let media = scoped_media.as_ref().unwrap_or(media);
         let mut numbering = NumberingState::new();
         let mut diagnostics = Vec::new();
         // Caller-width measurement loads what whole-document layout loads, so
@@ -4906,6 +5032,7 @@ impl Engine {
             reset_restart_body_identity_computations();
         }
 
+        let mut media_stage = MediaRegistryStage::Unprepared;
         let mut reference_seed = None;
         let mut result = match self.layout_transaction(
             input,
@@ -4914,6 +5041,7 @@ impl Engine {
             None,
             None,
             &line_number_context,
+            &mut media_stage,
         ) {
             Ok((first, references)) if needs_ref_projection => {
                 self.discard_paragraph_lookup_index();
@@ -4942,6 +5070,7 @@ impl Engine {
                         Some(&references),
                         None,
                         &line_number_context,
+                        &mut media_stage,
                     )
                     .map(|(result, _)| result);
                 reference_seed = Some(references);
@@ -4974,6 +5103,7 @@ impl Engine {
                         reference_seed.as_ref(),
                         Some(&pages),
                         &line_number_context,
+                        &mut media_stage,
                     )?;
                     let stable = note_reference_pages(&next) == pages;
                     current = next;
@@ -5037,6 +5167,7 @@ impl Engine {
             for entry in pending_header_footers {
                 self.publish_header_footer_cache_entry(entry);
             }
+            self.publish_media_registry(media_stage);
         }
         let current_fonts = self
             .font_manager
@@ -5087,6 +5218,7 @@ impl Engine {
         reference_seed: Option<&NumberingState>,
         note_pages: Option<&HashMap<NoteRef, usize>>,
         line_number_context: &(Option<paginator::WordLineNumberStyle>, Vec<Diagnostic>),
+        media_stage: &mut MediaRegistryStage,
     ) -> Result<(LayoutResult, NumberingState)> {
         let retained_context_matches = self.retained_context_matches_full;
         let styles = &input.styles;
@@ -5105,7 +5237,7 @@ impl Engine {
                 }
             }
         }
-        let media = MediaRegistry::new(&input.images);
+        let media = self.registry_for_images(&input.images, media_stage);
         let mut diagnostics = line_number_context.1.clone();
         if let Some(failure) = input
             .sequence_snapshot
@@ -6717,6 +6849,7 @@ impl Engine {
                     fresh_owners,
                 );
                 self.enforce_restart_owner_rows_charge();
+                self.retire_registry_over_budget();
             } else {
                 self.restart_cache = None;
             }
@@ -7253,17 +7386,138 @@ impl Engine {
     /// aggregate space beside the unchanged payload, including the retained
     /// restart record. Payload is never evicted or refused for them.
     fn enforce_restart_owner_rows_charge(&mut self) {
-        let fits = match (&self.restart_owner_rows, &self.restart_cache) {
-            (None, _) => true,
-            (Some(rows), Some(cache)) => restart_owner_rows_charge(rows)
-                .and_then(|charge| cache.bytes.checked_add(charge))
-                .is_some_and(|bytes| {
-                    self.restart_candidate_fits_aggregate(restart_cache_entries(cache), bytes)
-                }),
-            (Some(_), None) => false,
+        let charged = match (&self.restart_owner_rows, &self.restart_cache) {
+            (None, _) => None,
+            (Some(rows), Some(cache)) => Some(
+                restart_owner_rows_charge(rows)
+                    .and_then(|charge| cache.bytes.checked_add(charge))
+                    .map(|bytes| (restart_cache_entries(cache), bytes)),
+            ),
+            (Some(_), None) => Some(None),
         };
+        let Some(charged) = charged else {
+            return;
+        };
+        let fits = charged
+            .is_some_and(|(entries, bytes)| self.restart_candidate_fits_aggregate(entries, bytes));
         if !fits {
             self.restart_owner_rows = None;
+            return;
+        }
+        // The rows fit their old predicate. A registry that alone would make
+        // them fail yields first.
+        if let (Some((entries, bytes)), Some(retained)) = (charged, &self.retained_media_registry)
+            && !entries
+                .checked_add(retained.slots)
+                .zip(bytes.checked_add(retained.bytes))
+                .is_some_and(|(entries, bytes)| {
+                    self.restart_candidate_fits_aggregate(entries, bytes)
+                })
+        {
+            self.retained_media_registry = None;
+        }
+    }
+
+    /// The old retained and pending entries, the retained restart entries,
+    /// the payload bytes, the restart record and the owner-row charge `Q`.
+    fn registry_headroom_totals(&self) -> Option<(usize, usize)> {
+        let pending = |queue: Option<usize>| queue.unwrap_or(0);
+        let entries = self
+            .paragraph_cache
+            .len()
+            .checked_add(self.table_cache.len())?
+            .checked_add(self.header_footer_cache.len())?
+            .checked_add(pending(
+                self.pending_paragraph_cache.as_ref().map(VecDeque::len),
+            ))?
+            .checked_add(pending(
+                self.pending_table_cache.as_ref().map(VecDeque::len),
+            ))?
+            .checked_add(pending(
+                self.pending_header_footer_cache.as_ref().map(VecDeque::len),
+            ))?
+            .checked_add(self.restart_cache.as_ref().map_or(0, restart_cache_entries))?;
+        let mut bytes = self.cache_aggregate_bytes()?;
+        if let Some(rows) = &self.restart_owner_rows {
+            bytes = bytes.checked_add(restart_owner_rows_charge(rows)?)?;
+        }
+        Some((entries, bytes))
+    }
+
+    /// Whether a registry reservation fits the headroom every old owner and
+    /// the F-X300 optional owners leave.
+    fn media_registry_fits(&self, bytes: usize, slots: usize) -> bool {
+        self.registry_headroom_totals()
+            .and_then(|(entries, old_bytes)| {
+                Some((entries.checked_add(slots)?, old_bytes.checked_add(bytes)?))
+            })
+            .is_some_and(|(entries, bytes)| {
+                entries <= CACHE_MAX_ENTRIES && bytes <= CACHE_MAX_BYTES
+            })
+    }
+
+    /// Retire the optional registry when it no longer fits. Old work is never
+    /// evicted or refused for it.
+    fn retire_registry_over_budget(&mut self) {
+        if self
+            .retained_media_registry
+            .as_ref()
+            .is_some_and(|retained| !self.media_registry_fits(retained.bytes, retained.slots))
+        {
+            self.retained_media_registry = None;
+        }
+    }
+
+    /// The registry's cached `(bytes, slots)`, or zero without one.
+    fn registry_terms(&self) -> (usize, usize) {
+        self.retained_media_registry
+            .as_ref()
+            .map_or((0, 0), |retained| (retained.bytes, retained.slots))
+    }
+
+    /// The mapping for one old registry construction point. A prepared or
+    /// retained base serves only after the complete current key matches,
+    /// always with a fresh capture. A miss runs the complete cold algorithm.
+    fn registry_for_images(
+        &self,
+        images: &HashMap<String, ImageData>,
+        stage: &mut MediaRegistryStage,
+    ) -> MediaRegistry {
+        if let MediaRegistryStage::Prepared(candidate) = stage {
+            if candidate.matches_images(images) {
+                return MediaRegistry::from_base(Arc::clone(&candidate.base));
+            }
+            *stage = MediaRegistryStage::Unprepared;
+        }
+        if let Some(retained) = &self.retained_media_registry
+            && retained.matches_images(images)
+        {
+            *stage = MediaRegistryStage::Retained;
+            return MediaRegistry::from_base(Arc::clone(&retained.base));
+        }
+        let registry = MediaRegistry::new(images);
+        *stage = match RetainedMediaRegistry::try_for_images(images, &registry.base) {
+            Some(candidate) => MediaRegistryStage::Prepared(candidate),
+            None => MediaRegistryStage::Declined,
+        };
+        registry
+    }
+
+    /// Commit a successful operation's registry stage. Allocates nothing and
+    /// returns no error.
+    fn publish_media_registry(&mut self, stage: MediaRegistryStage) {
+        match stage {
+            MediaRegistryStage::Retained => self.retire_registry_over_budget(),
+            MediaRegistryStage::Prepared(candidate) => {
+                // Replacement excludes the previous reservation.
+                self.retained_media_registry = None;
+                if self.media_registry_fits(candidate.bytes, candidate.slots) {
+                    self.retained_media_registry = Some(candidate);
+                }
+            }
+            MediaRegistryStage::Declined | MediaRegistryStage::Unprepared => {
+                self.retained_media_registry = None;
+            }
         }
     }
 
@@ -7288,21 +7542,33 @@ impl Engine {
 
     /// Whether an index of `capacity` rows fits only the unused paragraph and
     /// aggregate space left by the unchanged payload.
-    fn paragraph_lookup_index_fits(&self, capacity: usize) -> bool {
+    fn paragraph_lookup_index_fits(&mut self, capacity: usize) -> bool {
         let Some(charge) = capacity.checked_mul(std::mem::size_of::<(u64, usize)>()) else {
             return false;
         };
-        self.paragraph_cache_bytes
+        let aggregate = self
+            .cache_aggregate_bytes()
+            .and_then(|bytes| bytes.checked_add(charge))
+            .and_then(|bytes| match &self.restart_owner_rows {
+                Some(rows) => bytes.checked_add(restart_owner_rows_charge(rows)?),
+                None => Some(bytes),
+            });
+        let fits = self
+            .paragraph_cache_bytes
             .checked_add(charge)
             .is_some_and(|bytes| bytes <= PARAGRAPH_CACHE_MAX_BYTES)
-            && self
-                .cache_aggregate_bytes()
-                .and_then(|bytes| bytes.checked_add(charge))
-                .and_then(|bytes| match &self.restart_owner_rows {
-                    Some(rows) => bytes.checked_add(restart_owner_rows_charge(rows)?),
-                    None => Some(bytes),
-                })
+            && aggregate.is_some_and(|bytes| bytes <= CACHE_MAX_BYTES);
+        // The index fits its old predicate. A registry that alone would make
+        // its 64MiB comparison fail yields first.
+        if fits
+            && let Some(retained) = &self.retained_media_registry
+            && !aggregate
+                .and_then(|bytes| bytes.checked_add(retained.bytes))
                 .is_some_and(|bytes| bytes <= CACHE_MAX_BYTES)
+        {
+            self.retained_media_registry = None;
+        }
+        fits
     }
 
     /// Build the sorted `(fingerprint, ordinal)` rows over the current
@@ -7367,6 +7633,7 @@ impl Engine {
         self.paragraph_cache_bytes = bytes;
         self.paragraph_cache.push_back(entry);
         self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
     }
 
     fn restart_candidate_fits_aggregate(
@@ -7431,6 +7698,7 @@ impl Engine {
                 .max(self.pending_paragraph_cache_bytes);
         }
         self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
     }
 
     fn publish_table_cache_entry(&mut self, entry: TableCacheEntry) {
@@ -7449,14 +7717,17 @@ impl Engine {
         self.table_cache_bytes += entry.bytes;
         self.table_cache.push_back(entry);
         self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
+        let (registry_bytes, registry_slots) = self.registry_terms();
         let restart_entries = self.restart_cache.as_ref().map_or(0, restart_cache_entries);
         let restart_bytes = self.restart_cache.as_ref().map_or(0, |cache| cache.bytes);
         debug_assert!(
-            self.paragraph_cache.len() + self.table_cache.len() + restart_entries
+            self.paragraph_cache.len() + self.table_cache.len() + restart_entries + registry_slots
                 <= CACHE_MAX_ENTRIES
         );
         debug_assert!(
-            self.paragraph_cache_bytes + self.table_cache_bytes + restart_bytes <= CACHE_MAX_BYTES
+            self.paragraph_cache_bytes + self.table_cache_bytes + restart_bytes + registry_bytes
+                <= CACHE_MAX_BYTES
         );
     }
 
@@ -7488,6 +7759,7 @@ impl Engine {
                 .max(self.pending_table_cache_bytes);
         }
         self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
     }
 
     #[cfg(test)]
@@ -7516,6 +7788,8 @@ impl Engine {
         self.header_footer_cache_bytes += entry.bytes;
         self.header_footer_cache.push_back(entry);
         self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
+        let (registry_bytes, registry_slots) = self.registry_terms();
         let restart_entries = self.restart_cache.as_ref().map_or(0, restart_cache_entries);
         let restart_bytes = self.restart_cache.as_ref().map_or(0, |cache| cache.bytes);
         debug_assert!(
@@ -7523,6 +7797,7 @@ impl Engine {
                 + self.table_cache.len()
                 + self.header_footer_cache.len()
                 + restart_entries
+                + registry_slots
                 <= CACHE_MAX_ENTRIES
         );
         debug_assert!(
@@ -7530,6 +7805,7 @@ impl Engine {
                 + self.table_cache_bytes
                 + self.header_footer_cache_bytes
                 + restart_bytes
+                + registry_bytes
                 <= CACHE_MAX_BYTES
         );
     }
@@ -7567,6 +7843,7 @@ impl Engine {
                 .max(self.pending_header_footer_cache_bytes);
         }
         self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
     }
 }
 
@@ -8852,6 +9129,24 @@ fn restart_cache_bytes(cache: &RestartCache) -> usize {
         .saturating_add(outline_bytes)
 }
 
+/// The logical allocation request of one `Arc<[u8]>` holding `len` image
+/// bytes: the pinned `repr(C, align(2))` pair of atomic counters extended by
+/// the byte array, padded to alignment. This is a request reservation, not
+/// allocator usable size. `None` on layout overflow, which callers charge as
+/// unfit rather than understating it.
+pub(crate) fn shared_image_request_bytes(len: usize) -> Option<usize> {
+    let atomic = std::alloc::Layout::new::<std::sync::atomic::AtomicUsize>();
+    let prefix = atomic
+        .extend(atomic)
+        .ok()?
+        .0
+        .align_to(2)
+        .ok()?
+        .pad_to_align();
+    let payload = std::alloc::Layout::array::<u8>(len).ok()?;
+    Some(prefix.extend(payload).ok()?.0.pad_to_align().size())
+}
+
 fn page_frame_retained_bytes(page: &PageFrame) -> usize {
     fn glyph_bytes(run: &GlyphRun) -> usize {
         run.text
@@ -8901,7 +9196,9 @@ fn page_frame_retained_bytes(page: &PageFrame) -> usize {
             PositionedElement::MultilingualText(run) => multilingual_glyph_bytes(run),
             PositionedElement::Image {
                 data, content_type, ..
-            } => data.capacity().saturating_add(content_type.capacity()),
+            } => shared_image_request_bytes(data.len())
+                .unwrap_or(usize::MAX)
+                .saturating_add(content_type.capacity()),
             PositionedElement::LinkAnnotation { url, .. } => url.capacity(),
             PositionedElement::Group(group) => group
                 .children
@@ -15514,7 +15811,10 @@ fn collect_anchored_drawings(
                                         width,
                                         height,
                                     },
-                                    data: image.map_or_else(Vec::new, |image| image.data.clone()),
+                                    data: image.map_or_else(
+                                        || Arc::from([]),
+                                        |image| Arc::clone(&image.data),
+                                    ),
                                     content_type: image.map_or_else(String::new, |image| {
                                         image.content_type.clone()
                                     }),
@@ -19224,7 +19524,8 @@ mod tests {
             family: "FX300 Caller".to_owned(),
             data: oxml_layout::bundled_fonts::bundled_font_data()[0]
                 .1
-                .to_vec(),
+                .to_vec()
+                .into(),
         });
         fx300_take_index_counters();
         let changed = engine.layout(&fonts).unwrap();
@@ -19560,7 +19861,7 @@ mod tests {
         invalid_bytes[head_offset + 18..head_offset + 20].copy_from_slice(&0u16.to_be_bytes());
         let fonts = vec![oxml_layout::FontFile {
             family: invalid_family.to_owned(),
-            data: invalid_bytes,
+            data: invalid_bytes.into(),
         }];
         let mut broken = Engine::with_font_manager(FontManager::new_with_fonts(vec![(
             valid_family.to_owned(),
@@ -19696,6 +19997,524 @@ mod tests {
         }));
     }
 
+    /// A body picture of rIdLogo plus one unused image row.
+    fn fx301_registry_input() -> LayoutInput {
+        use rdocx_oxml::drawing::{CT_Drawing, CT_Inline};
+        let mut input = make_input_with_text("fx301 registry");
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("").content = vec![RunContent::Drawing(CT_Drawing::inline(
+            CT_Inline::new("rIdLogo", 254_000, 254_000),
+        ))];
+        input
+            .document
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
+        for (id, data) in [("rIdLogo", vec![1, 2, 3, 4]), ("rIdUnused", vec![9, 8, 7])] {
+            input.images.insert(
+                id.into(),
+                ImageData {
+                    data: data.into(),
+                    content_type: "image/png".into(),
+                },
+            );
+        }
+        input
+    }
+
+    /// Cold registry work since the last call: hash calls, hashed bytes and
+    /// sort comparisons.
+    fn fx301_registry_work() -> (usize, usize, usize) {
+        crate::input::FX301_REGISTRY_WORK.with(|work| work.replace((0, 0, 0)))
+    }
+
+    fn fx301_cold_hashes(input: &LayoutInput) -> usize {
+        1 + input.images.len()
+    }
+
+    #[test]
+    fn fx301_restart_image_charge_uses_shared_request() {
+        let image = |data: std::sync::Arc<[u8]>| PositionedElement::Image {
+            rect: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1.0,
+                height: 1.0,
+            },
+            data,
+            content_type: String::from("image/png"),
+            media_id: MediaId(1),
+        };
+        let page = |elements: Vec<PositionedElement>| PageFrame::new(1, 10.0, 10.0, elements);
+        let element = std::mem::size_of::<PositionedElement>();
+        let mime = String::from("image/png").capacity();
+        let request = |len| shared_image_request_bytes(len).unwrap();
+        // The pinned request is 16 counter bytes plus the payload, padded to 8.
+        assert_eq!((request(10), request(33), request(0)), (32, 56, 16));
+        // An old Vec with spare capacity and a tight one charge the same
+        // request for their length, never the historical capacity.
+        let mut spare = Vec::with_capacity(400);
+        spare.extend_from_slice(&[7u8; 10]);
+        let tight = vec![7u8; 10];
+        let spare_page = page(vec![image(spare.into())]);
+        let tight_page = page(vec![image(tight.into())]);
+        let fixed =
+            std::mem::size_of::<PageFrame>() + format!("{:?}", None::<oxml_layout::Paint>).len();
+        let one = fixed + element + request(10) + mime;
+        assert_eq!(page_frame_retained_bytes(&spare_page), one);
+        assert_eq!(page_frame_retained_bytes(&tight_page), one);
+        // Aliased occurrences are charged per occurrence, nested too.
+        let shared: std::sync::Arc<[u8]> = std::sync::Arc::from(&[1u8; 33][..]);
+        let group = PositionedElement::Group(oxml_layout::GroupElement {
+            transform: oxml_layout::Transform::IDENTITY,
+            clip: None,
+            opacity: 1.0,
+            effects: vec![],
+            children: vec![image(std::sync::Arc::clone(&shared))],
+        });
+        let marked = PositionedElement::MarkedContent {
+            structure: None,
+            children: vec![image(std::sync::Arc::clone(&shared))],
+        };
+        let aliased = page(vec![image(std::sync::Arc::clone(&shared)), group, marked]);
+        let group_effects = format!("{:?}", Vec::<oxml_layout::Effect>::new()).len();
+        assert_eq!(
+            page_frame_retained_bytes(&aliased),
+            fixed + 3 * element + 2 * element + 3 * (request(33) + mime) + group_effects
+        );
+        // The empty payload still reserves its counter prefix.
+        let empty = page(vec![image(std::sync::Arc::from(&[][..]))]);
+        assert_eq!(
+            page_frame_retained_bytes(&empty),
+            fixed + element + 16 + mime
+        );
+    }
+
+    #[test]
+    fn fx301_engine_registry_hits_only_complete_current_images() {
+        let input = fx301_registry_input();
+        let fresh =
+            |input: &LayoutInput| Engine::new_deterministic().unwrap().layout(input).unwrap();
+        let mut engine = Engine::new_deterministic().unwrap();
+        fx301_registry_work();
+        let cold = engine.layout(&input).unwrap();
+        let payload = input
+            .images
+            .values()
+            .map(|image| image.data.len())
+            .sum::<usize>();
+        let (hashes, hashed, _) = fx301_registry_work();
+        assert_eq!((hashes, hashed), (fx301_cold_hashes(&input), payload));
+
+        // Output first, then the work predicate: old warm layouts repeated
+        // the complete sort and hashing.
+        let warm = engine.layout(&input).unwrap();
+        let warm_work = fx301_registry_work();
+        assert_layout_results_equal(&warm, &cold);
+        assert_layout_results_equal(&warm, &fresh(&input));
+        assert_eq!(warm_work, (0, 0, 0));
+
+        // Detached measurement reuses the same complete mapping.
+        fx301_registry_work();
+        let measured = engine
+            .measure_content(&input, &input.document.body.content[1], 468.0, None)
+            .unwrap();
+        let measure_work = fx301_registry_work();
+        let measured_fresh = Engine::new_deterministic()
+            .unwrap()
+            .measure_content(&input, &input.document.body.content[1], 468.0, None)
+            .unwrap();
+        assert_eq!(measured.0, measured_fresh.0);
+        assert_eq!(measured.1, measured_fresh.1);
+        assert_eq!(measure_work, (0, 0, 0));
+
+        // Equal bytes in new allocations hit only after full equality.
+        FX301_REGISTRY_KEY_BYTE_COMPARISONS.set(0);
+        FX301_REGISTRY_BASE_ACCOUNTING.set(0);
+        let mut equal = input.clone();
+        for image in equal.images.values_mut() {
+            image.data = std::sync::Arc::from(&*image.data);
+        }
+        fx301_registry_work();
+        let equal_output = engine.layout(&equal).unwrap();
+        assert_eq!(fx301_registry_work(), (0, 0, 0));
+        assert_layout_results_equal(&equal_output, &cold);
+        assert_eq!(FX301_REGISTRY_KEY_BYTE_COMPARISONS.get(), 2);
+        assert_eq!(FX301_REGISTRY_BASE_ACCOUNTING.get(), 0);
+
+        // MIME only, a same-length byte edit, a remap and an added or removed
+        // unused row are all misses, even when drawn pixels are unchanged.
+        let mut variants = Vec::new();
+        let mut mime = input.clone();
+        mime.images.get_mut("rIdUnused").unwrap().content_type = "image/jpeg".into();
+        variants.push(mime);
+        let mut edited = input.clone();
+        edited.images.get_mut("rIdUnused").unwrap().data = vec![9, 8, 6].into();
+        variants.push(edited);
+        let mut remapped = input.clone();
+        let unused = remapped.images["rIdUnused"].clone();
+        remapped.images.insert("rIdLogo".into(), unused);
+        variants.push(remapped);
+        let mut removed = input.clone();
+        removed.images.remove("rIdUnused");
+        variants.push(removed);
+        let mut added = input.clone();
+        added.images.insert(
+            "rIdExtra".into(),
+            ImageData {
+                data: vec![5].into(),
+                content_type: "image/png".into(),
+            },
+        );
+        variants.push(added);
+        for variant in &variants {
+            fx301_registry_work();
+            FX301_REGISTRY_BASE_ACCOUNTING.set(0);
+            let output = engine.layout(variant).unwrap();
+            let hashes = fx301_registry_work().0;
+            let accounting = FX301_REGISTRY_BASE_ACCOUNTING.get();
+            assert_layout_results_equal(&output, &fresh(variant));
+            assert_eq!(hashes, fx301_cold_hashes(variant));
+            assert_eq!(accounting, 1);
+        }
+
+        // Insertion order alone changes nothing.
+        let mut reordered = input.clone();
+        let mut keys = input.images.keys().cloned().collect::<Vec<_>>();
+        keys.sort();
+        reordered.images = HashMap::new();
+        for key in keys.into_iter().rev() {
+            let image = input.images[&key].clone();
+            reordered.images.insert(key, image);
+        }
+        assert_layout_results_equal(&engine.layout(&reordered).unwrap(), &cold);
+    }
+
+    #[test]
+    fn fx301_registry_stage_commits_only_success() {
+        let a = fx301_registry_input();
+        let mut b = fx301_registry_input();
+        b.images.get_mut("rIdUnused").unwrap().data = vec![6, 6, 6].into();
+        let mut engine = Engine::new_deterministic().unwrap();
+        engine.layout(&a).unwrap();
+        fx301_registry_work();
+
+        // A failed measurement of B builds B's registry cold, keeps its
+        // original first cause and publishes nothing.
+        let raw = std::sync::Arc::new(BodyContent::RawXml(Box::new(b"<w:p/>".to_vec())));
+        let error = engine.measure_content(&b, &raw, 468.0, None).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "layout error: only paragraphs and tables can be measured"
+        );
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&b));
+        // The bounded earlier success still serves A after a full key check.
+        let again = engine.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work(), (0, 0, 0));
+        assert_layout_results_equal(
+            &again,
+            &Engine::new_deterministic().unwrap().layout(&a).unwrap(),
+        );
+        fx301_registry_work();
+        // A successful B replaces it, and then A is cold again.
+        engine.layout(&b).unwrap();
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&b));
+        engine.layout(&b).unwrap();
+        assert_eq!(fx301_registry_work(), (0, 0, 0));
+        engine.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&a));
+
+        // A declined optional snapshot keeps cold-correct output and retires
+        // the older owner on a successful differing input.
+        FX301_REGISTRY_DECLINE_SNAPSHOT.set(true);
+        let declined = engine.layout(&b).unwrap();
+        FX301_REGISTRY_DECLINE_SNAPSHOT.set(false);
+        assert!(engine.retained_media_registry.is_none());
+        assert_layout_results_equal(
+            &declined,
+            &Engine::new_deterministic().unwrap().layout(&b).unwrap(),
+        );
+        fx301_registry_work();
+        engine.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&a));
+    }
+
+    #[test]
+    fn fx301_registry_follows_permission_and_transfer() {
+        let a = fx301_registry_input();
+        let mut b = fx301_registry_input();
+        b.images.get_mut("rIdUnused").unwrap().data = vec![6, 6, 6].into();
+        let mut engine = Engine::new_deterministic().unwrap();
+        engine.layout(&a).unwrap();
+        // The identical permission keeps its no-op and the registry.
+        engine.set_word_open_type_pair_permission(None);
+        fx301_registry_work();
+        engine.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work(), (0, 0, 0));
+        // A real permission change clears it with the other owned work.
+        engine.set_word_open_type_pair_permission(Some(false));
+        engine.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&a));
+        engine.set_word_open_type_pair_permission(None);
+        engine.layout(&a).unwrap();
+
+        // A successful measurement of B moves the registry but not the
+        // paragraph context. The transfer for A stays admitted and drops the
+        // stale optional mapping.
+        engine
+            .measure_content(&b, &b.document.body.content[1], 468.0, None)
+            .unwrap();
+        let mut source = Some(engine);
+        let mut taken =
+            Engine::take_if_compatible_with_word_pair_permission(&mut source, &a, &[], None)
+                .expect("old admission still succeeds");
+        assert!(source.is_none());
+        assert!(
+            taken.retained_media_registry.is_none(),
+            "stale B registry dropped"
+        );
+        fx301_registry_work();
+        taken.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&a));
+        // An incompatible permission keeps the donor and refuses transfer.
+        let mut donor = Some(taken);
+        assert!(
+            Engine::take_if_compatible_with_word_pair_permission(&mut donor, &a, &[], Some(true))
+                .is_none()
+        );
+        assert!(donor.is_some());
+    }
+
+    #[test]
+    fn fx301_registry_retention_terms_are_exact() {
+        // Empty and sentinel only.
+        let empty = MediaRegistry::new(&HashMap::new());
+        let base = &empty.base;
+        let (bytes, slots) = base.checked_retention_terms().unwrap();
+        assert_eq!(slots, 1);
+        let atomic = std::alloc::Layout::new::<std::sync::atomic::AtomicUsize>();
+        let prefix = atomic
+            .extend(atomic)
+            .unwrap()
+            .0
+            .align_to(2)
+            .unwrap()
+            .pad_to_align();
+        let base_request = prefix
+            .extend(std::alloc::Layout::new::<MediaRegistryBase>())
+            .unwrap()
+            .0
+            .pad_to_align()
+            .size();
+        let sentinel_bytes = base_request
+            + empty.media().capacity() * std::mem::size_of::<(MediaId, ImageData)>()
+            + shared_image_request_bytes(0).unwrap();
+        assert_eq!(bytes, sentinel_bytes);
+        // Aliased payloads are charged per occurrence, MIME per row.
+        let input = fx301_registry_input();
+        let mut images = input.images.clone();
+        let logo = images["rIdLogo"].clone();
+        images.insert("rIdAlias".into(), logo);
+        let registry = MediaRegistry::new(&images);
+        let retained = RetainedMediaRegistry::try_for_images(&images, &registry.base).unwrap();
+        let (base_bytes, base_slots) = registry.base.checked_retention_terms().unwrap();
+        let snapshot = std::mem::size_of::<RetainedMediaRegistry>()
+            + retained.images.capacity() * std::mem::size_of::<(String, ImageData)>()
+            + retained
+                .images
+                .iter()
+                .map(|(key, image)| {
+                    key.capacity()
+                        + image.content_type.capacity()
+                        + shared_image_request_bytes(image.data.len()).unwrap()
+                })
+                .sum::<usize>();
+        assert_eq!(retained.bytes, snapshot + base_bytes);
+        assert_eq!(retained.slots, 3 + base_slots);
+        // Three relationship rows map to two payloads plus the sentinel.
+        assert_eq!(base_slots, 3 + 3);
+        // The pinned Arc request is 16 bytes of counters padded to eight.
+        assert_eq!(shared_image_request_bytes(0), Some(16));
+        assert_eq!(shared_image_request_bytes(1), Some(24));
+        assert_eq!(shared_image_request_bytes(8), Some(24));
+        assert_eq!(shared_image_request_bytes(usize::MAX), None);
+    }
+
+    #[test]
+    fn fx301_registry_yields_to_f300_optional_owners() {
+        // I1 and I2, the paragraph index. Kills a registry that never yields
+        // and one that refuses the index in its place.
+        let mut input = fx300_paragraph_input(13);
+        input.images = fx301_registry_input().images;
+        let index_engine = || {
+            let mut engine = Engine::new_deterministic().unwrap();
+            engine.layout(&input).unwrap();
+            let template = fx300_duplicate_entry(engine.paragraph_cache.front().unwrap(), "f");
+            // Enough rows that one index charge exceeds the registry bytes.
+            let (registry_bytes, _) = engine.registry_terms();
+            while engine.paragraph_cache.len() * 16 <= registry_bytes + 32 {
+                engine.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "row"));
+            }
+            let mut fill = fx300_duplicate_entry(&template, "fill");
+            fill.bytes = 40 * 1024 * 1024;
+            engine.publish_paragraph_cache_entry(fill);
+            engine.pending_paragraph_cache = Some(VecDeque::new());
+            (engine, template)
+        };
+        for (leg, extra) in [("I1", 0usize), ("I2", 1)] {
+            let (mut engine, template) = index_engine();
+            assert!(engine.retained_media_registry.is_some(), "{leg}");
+            let (registry_bytes, _) = engine.registry_terms();
+            let charge = (engine.paragraph_cache.len()) * 16;
+            assert!(charge > registry_bytes, "{leg}");
+            let headroom = CACHE_MAX_BYTES - engine.registry_headroom_totals().unwrap().1;
+            let mut pending = fx300_duplicate_entry(&template, "pending");
+            pending.bytes = headroom - charge + extra;
+            engine.stage_paragraph_cache_entry(pending);
+            // Staging left room for the registry, not for registry and index.
+            assert!(engine.retained_media_registry.is_some(), "{leg}");
+            engine.prepare_paragraph_lookup_index();
+            if extra == 0 {
+                fx300_assert_complete_index(&engine);
+                assert!(engine.retained_media_registry.is_none(), "{leg}");
+            } else {
+                assert_eq!(engine.paragraph_lookup_index, Some(Vec::new()), "{leg}");
+                assert!(engine.retained_media_registry.is_some(), "{leg}");
+            }
+        }
+
+        // R1 and R2, the restart owner rows. Kills a registry that never
+        // yields and one that drops the rows in its place.
+        let mut restart_input = fx300_restart_plain_input();
+        restart_input.images = fx301_registry_input().images;
+        for (leg, over) in [("R1", false), ("R2", true)] {
+            let mut engine = Engine::new_deterministic().unwrap();
+            engine.layout(&restart_input).unwrap();
+            assert!(engine.restart_owner_rows.is_some(), "{leg}");
+            assert!(engine.retained_media_registry.is_some(), "{leg}");
+            let charge = fx300_independent_rows_charge(engine.restart_owner_rows.as_ref().unwrap());
+            let (registry_bytes, _) = engine.registry_terms();
+            assert!(charge > registry_bytes + 1, "{leg}");
+            let template = fx300_duplicate_entry(engine.paragraph_cache.front().unwrap(), "f");
+            let mut fill = fx300_duplicate_entry(&template, "fill");
+            fill.bytes = 40 * 1024 * 1024;
+            engine.publish_paragraph_cache_entry(fill);
+            engine.pending_paragraph_cache = Some(VecDeque::new());
+            let mut pending = fx300_duplicate_entry(&template, "pending");
+            pending.bytes = if over {
+                CACHE_MAX_BYTES - fx300_payload_aggregate(&engine) - charge + 1
+            } else {
+                CACHE_MAX_BYTES - fx300_payload_aggregate(&engine) - charge - (registry_bytes - 1)
+            };
+            engine.stage_paragraph_cache_entry(pending);
+            if over {
+                assert!(engine.restart_owner_rows.is_none(), "{leg}");
+                assert!(engine.retained_media_registry.is_some(), "{leg}");
+            } else {
+                assert!(engine.restart_owner_rows.is_some(), "{leg}");
+                assert!(engine.retained_media_registry.is_none(), "{leg}");
+            }
+        }
+    }
+
+    #[test]
+    fn fx301_registry_hit_then_index_retire_cycles() {
+        // Real layouts reach the 64MiB index refusal only with a multi-MiB
+        // restart record, so this drives the same registry_for_images,
+        // prepare_paragraph_lookup_index and publish_media_registry sequence
+        // that layout_inner runs, with pending work making the headroom tight.
+        let mut input = fx300_paragraph_input(13);
+        input.images = fx301_registry_input().images;
+        let mut engine = Engine::new_deterministic().unwrap();
+        engine.layout(&input).unwrap();
+        let template = fx300_duplicate_entry(engine.paragraph_cache.front().unwrap(), "f");
+        let (registry_bytes, _) = engine.registry_terms();
+        while engine.paragraph_cache.len() * 16 <= registry_bytes + 32 {
+            engine.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "row"));
+        }
+        let mut fill = fx300_duplicate_entry(&template, "fill");
+        fill.bytes = 40 * 1024 * 1024;
+        engine.publish_paragraph_cache_entry(fill);
+        let charge = engine.paragraph_cache.len() * 16;
+        let transaction = |engine: &mut Engine| {
+            engine.pending_paragraph_cache = Some(VecDeque::new());
+            let headroom = CACHE_MAX_BYTES - engine.registry_headroom_totals().unwrap().1;
+            let mut pending = fx300_duplicate_entry(&template, "pending");
+            pending.bytes = headroom - charge;
+            let mut stage = MediaRegistryStage::Unprepared;
+            fx301_registry_work();
+            engine.registry_for_images(&input.images, &mut stage);
+            let hashes = fx301_registry_work().0;
+            engine.stage_paragraph_cache_entry(pending);
+            let staged_registry = engine.retained_media_registry.is_some();
+            engine.prepare_paragraph_lookup_index();
+            let retired_by_index = engine.retained_media_registry.is_none();
+            // The tail discard and pending take precede publication.
+            engine.discard_paragraph_lookup_index();
+            engine.pending_paragraph_cache = None;
+            engine.pending_paragraph_cache_bytes = 0;
+            engine.publish_media_registry(stage);
+            (
+                hashes,
+                staged_registry && retired_by_index,
+                engine.retained_media_registry.is_some(),
+            )
+        };
+        // A Retained hit retired by the index, then a cold Prepared install,
+        // then the same pair again.
+        let cold = fx301_cold_hashes(&input);
+        assert_eq!(transaction(&mut engine), (0, true, false));
+        assert_eq!(transaction(&mut engine), (cold, false, true));
+        assert_eq!(transaction(&mut engine), (0, true, false));
+        assert_eq!(transaction(&mut engine), (cold, false, true));
+        // This replay fixes the tail order itself, so it cannot see a
+        // layout_inner that published the registry before its tail discard
+        // and pending take. No real layout can either. registry_headroom_totals
+        // counts the pending queues and never the index charge, so such a
+        // reorder changes the fit only when the tail clears, filters or evicts
+        // retained tiers while the 64MiB aggregate is tight. Even then it only
+        // declines an install the settled tail allows, never admits one over
+        // budget, and output is unchanged.
+    }
+
+    #[test]
+    fn fx301_one_shot_entry_points_start_cold() {
+        let input = fx301_registry_input();
+        let cold = fx301_cold_hashes(&input);
+        let content = std::sync::Arc::clone(&input.document.body.content[1]);
+        // A reused Engine reports warm work, the contrast for every cold leg.
+        let mut reused = Engine::new_deterministic().unwrap();
+        fx301_registry_work();
+        reused.layout(&input).unwrap();
+        assert_eq!(fx301_registry_work().0, cold);
+        reused.layout(&input).unwrap();
+        assert_eq!(fx301_registry_work().0, 0);
+        // Each one-shot public entry point builds its registry cold on every
+        // call, while another Engine still retains a base for the same images.
+        let mut caller = input.clone();
+        caller.fonts.push(oxml_layout::FontFile {
+            family: "Caller Carlito".to_owned(),
+            data: include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf")
+                .as_slice()
+                .into(),
+        });
+        for leg in 0..2 {
+            crate::layout_document_deterministic(&input).unwrap();
+            assert_eq!(fx301_registry_work().0, cold, "deterministic layout {leg}");
+            crate::layout_document_deterministic_with_provenance(&input).unwrap();
+            assert_eq!(fx301_registry_work().0, cold, "provenance layout {leg}");
+            crate::layout_document_with_caller_fonts_and_provenance(&caller).unwrap();
+            assert_eq!(fx301_registry_work().0, cold, "caller-font layout {leg}");
+            crate::measure_content_deterministic(&input, &content, 468.0, None).unwrap();
+            assert_eq!(fx301_registry_work().0, cold, "one-shot measurement {leg}");
+        }
+        assert!(reused.retained_media_registry.is_some());
+        reused.layout(&input).unwrap();
+        assert_eq!(fx301_registry_work().0, 0);
+    }
+
     #[test]
     fn fx281_picture_owners_follow_fresh_cache_and_transaction_custody() {
         use rdocx_oxml::drawing::{CT_Anchor, CT_Drawing, CT_Inline};
@@ -19728,7 +20547,7 @@ mod tests {
             input.images.insert(
                 id.into(),
                 ImageData {
-                    data: vec![1, 2, 3, 4],
+                    data: vec![1, 2, 3, 4].into(),
                     content_type: "image/png".into(),
                 },
             );
@@ -19740,12 +20559,35 @@ mod tests {
             ("rIdWatermark".into(), Some("rId-default-header".into())),
         ];
         expected.sort();
-        let mut engine = Engine::new_deterministic().unwrap();
-        for _ in 0..2 {
-            let mut actual = crate::layout_document_with_reusable_engine(&mut engine, &input)
+        let owners = |engine: &mut Engine, input: &LayoutInput| {
+            crate::layout_document_with_reusable_engine(engine, input)
                 .unwrap()
                 .picture_draw_owners()
-                .to_vec();
+                .to_vec()
+        };
+        let fresh_order =
+            |input: &LayoutInput| owners(&mut Engine::new_deterministic().unwrap(), input);
+        let cold_order = fresh_order(&input);
+        // The actual document order, not only its sorted membership.
+        assert_eq!(
+            cold_order,
+            vec![
+                ("rIdBody".into(), None),
+                ("rIdAnchor".into(), None),
+                ("rIdCell".into(), None),
+                ("rIdWatermark".into(), Some("rId-default-header".into())),
+            ]
+        );
+        let mut engine = Engine::new_deterministic().unwrap();
+        fx301_registry_work();
+        for layout in 0..2 {
+            let actual = owners(&mut engine, &input);
+            // The second layout reuses the retained base, and its fresh
+            // capture holds no first-layout rows.
+            let hashes = fx301_registry_work().0;
+            assert_eq!(hashes, [fx301_cold_hashes(&input), 0][layout]);
+            assert_eq!(actual, cold_order);
+            let mut actual = actual;
             actual.sort();
             assert_eq!(actual, expected);
         }
@@ -19753,6 +20595,25 @@ mod tests {
             engine.header_footer_cache_hits > 0,
             "VML owner replay must run"
         );
+        // Measurements served by the same base, one of them in a related
+        // story scope, record only into their own captures.
+        let unused = std::sync::Arc::new(BodyContent::Paragraph(Box::new(picture(
+            "rIdUnused",
+            false,
+        ))));
+        let watermark = std::sync::Arc::new(BodyContent::Paragraph(Box::new(picture(
+            "rIdWatermark",
+            false,
+        ))));
+        engine
+            .measure_content(&input, &unused, 468.0, None)
+            .unwrap();
+        engine
+            .measure_content(&input, &watermark, 468.0, Some("rId-default-header"))
+            .unwrap();
+        assert_eq!(fx301_registry_work().0, 0, "measurements reuse the base");
+        assert_eq!(owners(&mut engine, &input), cold_order);
+        assert_eq!(fx301_registry_work().0, 0);
         for entry in &engine.header_footer_cache {
             let owned_bytes = header_footer_cache_entry_bytes(
                 &entry.key,
@@ -19776,10 +20637,11 @@ mod tests {
             .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
                 reference,
             ))));
-        let mut actual = crate::layout_document_with_reusable_engine(&mut engine, &input)
-            .unwrap()
-            .picture_draw_owners()
-            .to_vec();
+        // Each retried transaction starts an empty capture over one base.
+        let actual = owners(&mut engine, &input);
+        assert_eq!(fx301_registry_work().0, 0);
+        assert_eq!(actual, cold_order);
+        let mut actual = actual;
         actual.sort();
         assert_eq!(actual, expected);
         // A resolved related owner has its real story id, even with identical bytes.
@@ -19792,17 +20654,16 @@ mod tests {
             input.images.insert(
                 format!("rId-first-header\0{id}"),
                 ImageData {
-                    data: vec![1, 2, 3, 4],
+                    data: vec![1, 2, 3, 4].into(),
                     content_type: "image/png".into(),
                 },
             );
             expected.push((id.into(), Some("rId-first-header".into())));
         }
         expected.sort();
-        let mut actual = crate::layout_document_with_reusable_engine(&mut engine, &input)
-            .unwrap()
-            .picture_draw_owners()
-            .to_vec();
+        let actual = owners(&mut engine, &input);
+        assert_eq!(actual, fresh_order(&input));
+        let mut actual = actual;
         actual.sort();
         assert_eq!(actual, expected);
         input.images.remove("rId-default-header\0rIdWatermark");
@@ -21643,7 +22504,7 @@ mod tests {
                 );
                 oxml_layout::FontFile {
                     family: family.to_owned(),
-                    data,
+                    data: data.into(),
                 }
             })
             .collect()
@@ -21679,8 +22540,7 @@ mod tests {
         engine.layout(&input).expect("prime caller-font layout");
         assert_eq!(engine.paragraph_cache_counts(), (0, 1));
 
-        let last = input.fonts[0]
-            .data
+        let last = Arc::make_mut(&mut input.fonts[0].data)
             .last_mut()
             .expect("generated font has padding");
         *last ^= 1;
@@ -21702,8 +22562,7 @@ mod tests {
         engine.layout(&input).expect("prime caller-font layout");
         let mut source = Some(engine);
 
-        let last = input.fonts[0]
-            .data
+        let last = Arc::make_mut(&mut input.fonts[0].data)
             .last_mut()
             .expect("generated font has padding");
         *last ^= 1;
@@ -22550,7 +23409,7 @@ mod tests {
         input.images.insert(
             "rId-default-header\0rIdWatermark".to_owned(),
             ImageData {
-                data: vec![1, 2, 3, 4],
+                data: vec![1, 2, 3, 4].into(),
                 content_type: "image/png".to_owned(),
             },
         );
@@ -22721,12 +23580,13 @@ mod tests {
             );
         });
         assert_header_footer_context_miss(&base, "media bytes", |input| {
-            input
+            let image = input
                 .images
                 .get_mut("rId-default-header\0rIdWatermark")
-                .expect("watermark image")
-                .data
-                .push(5);
+                .expect("watermark image");
+            let mut grown = image.data.to_vec();
+            grown.push(5);
+            image.data = grown.into();
         });
         assert_header_footer_context_miss(&base, "watermark", |input| {
             input.headers.insert(
@@ -22765,7 +23625,7 @@ mod tests {
             let (family, data) = oxml_layout::bundled_fonts::bundled_font_data()[0];
             input.fonts.push(oxml_layout::FontFile {
                 family: family.to_owned(),
-                data: data.to_vec(),
+                data: data.to_vec().into(),
             });
         });
 
@@ -22885,7 +23745,7 @@ mod tests {
         failing_input.document.body.add_paragraph(later);
         failing_input.fonts.push(oxml_layout::FontFile {
             family: invalid_family.to_owned(),
-            data: invalid_bytes,
+            data: invalid_bytes.into(),
         });
         let mut failing = Engine::with_font_manager(FontManager::new_with_fonts(vec![(
             valid_family.to_owned(),
@@ -23334,7 +24194,7 @@ mod tests {
         let data = cjk_word_metric_font_bytes();
         fm.load_additional_fonts(&[oxml_layout::FontFile {
             family: "Noto Sans SC".into(),
-            data: data.clone(),
+            data: data.clone().into(),
         }]);
         let id = fm.resolve_font(Some("Noto Sans SC"), false, false).unwrap();
         assert_eq!(fm.font_data(id).unwrap().data.as_ref(), data.as_slice());
@@ -23526,7 +24386,7 @@ mod tests {
                 }
                 input.fonts = vec![oxml_layout::FontFile {
                     family: "Noto Sans SC".into(),
-                    data: cjk_word_metric_font_bytes(),
+                    data: cjk_word_metric_font_bytes().into(),
                 }];
                 let output = deterministic_layout(&input);
                 let runs = multilingual_runs(&output);
@@ -24441,7 +25301,7 @@ mod tests {
         input.images.insert(
             "rIdImage".to_owned(),
             crate::input::ImageData {
-                data: vec![1, 2, 3],
+                data: vec![1, 2, 3].into(),
                 content_type: "image/png".to_owned(),
             },
         );
@@ -24458,7 +25318,8 @@ mod tests {
             family: "Embedded".to_owned(),
             data: oxml_layout::bundled_fonts::bundled_font_data()[0]
                 .1
-                .to_vec(),
+                .to_vec()
+                .into(),
         });
         let warm = warm_engine.layout(&input).expect("warm font mutation");
         let cold = Engine::new_deterministic()
@@ -24568,7 +25429,7 @@ mod tests {
         changed.images.insert(
             "rIdImage".to_owned(),
             crate::input::ImageData {
-                data: vec![1, 2, 3],
+                data: vec![1, 2, 3].into(),
                 content_type: "image/png".to_owned(),
             },
         );
@@ -24612,7 +25473,7 @@ mod tests {
         let mut changed = base.clone();
         changed.fonts.push(oxml_layout::FontFile {
             family: "Changed".to_owned(),
-            data: vec![1, 2, 3],
+            data: vec![1, 2, 3].into(),
         });
         assert_rejected("fonts", changed);
 
@@ -27537,7 +28398,9 @@ mod tests {
         input.revision_view = RevisionView::Tracked;
         input.fonts.push(oxml_layout::FontFile {
             family: "FX232 Caller".into(),
-            data: include_bytes!("../../oxml-layout/fonts/Selawik-Regular.ttf").to_vec(),
+            data: include_bytes!("../../oxml-layout/fonts/Selawik-Regular.ttf")
+                .to_vec()
+                .into(),
         });
         let mut engine = Engine::new_deterministic().unwrap();
         for changed in [false, true] {
@@ -27569,7 +28432,7 @@ mod tests {
                 assert!(
                     warm.fonts
                         .iter()
-                        .any(|font| font.data.as_ref() == input.fonts[0].data.as_slice()),
+                        .any(|font| font.data.as_ref() == &*input.fonts[0].data),
                     "actual caller font must shape revised related stories"
                 );
                 let mut note_fragments = 0;
@@ -28764,7 +29627,7 @@ mod tests {
         failing_input.document.body.add_paragraph(later);
         failing_input.fonts.push(oxml_layout::FontFile {
             family: invalid_family.to_owned(),
-            data: invalid_bytes,
+            data: invalid_bytes.into(),
         });
         assert!(failing.layout(&failing_input).is_err());
         assert!(failing.paragraph_cache.is_empty());
@@ -30873,7 +31736,9 @@ mod tests {
         });
         input.fonts.push(oxml_layout::FontFile {
             family: "Caller Carlito".to_owned(),
-            data: include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf").to_vec(),
+            data: include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf")
+                .to_vec()
+                .into(),
         });
 
         let normal = crate::layout_document_with_provenance(&input).expect("caller font layout");
@@ -30885,7 +31750,7 @@ mod tests {
                     .layout
                     .fonts
                     .iter()
-                    .any(|font| font.data.as_ref() == input.fonts[0].data.as_slice()),
+                    .any(|font| font.data.as_ref() == &*input.fonts[0].data),
                 "the caller-provided font bytes shaped the result"
             );
             let runs = result
@@ -31416,14 +32281,14 @@ mod tests {
         input.images.insert(
             "rIdStory\0rIdInline".to_string(),
             ImageData {
-                data: vec![1, 2, 3],
+                data: vec![1, 2, 3].into(),
                 content_type: "image/png".to_string(),
             },
         );
         input.images.insert(
             "rIdStory\0rIdAnchor".to_string(),
             ImageData {
-                data: vec![4, 5, 6],
+                data: vec![4, 5, 6].into(),
                 content_type: "image/jpeg".to_string(),
             },
         );
@@ -31508,7 +32373,7 @@ mod tests {
                     content_type,
                     media_id,
                     ..
-                } => Some((data.as_slice(), content_type.as_str(), *media_id)),
+                } => Some((&**data, content_type.as_str(), *media_id)),
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -31523,14 +32388,14 @@ mod tests {
         input.images.insert(
             "rIdHeader\0rIdOrdinary".to_owned(),
             ImageData {
-                data: vec![1],
+                data: vec![1].into(),
                 content_type: "image/png".to_owned(),
             },
         );
         input.images.insert(
             "rIdHeader\0rIdWatermark".to_owned(),
             ImageData {
-                data: vec![2],
+                data: vec![2].into(),
                 content_type: "image/png".to_owned(),
             },
         );
@@ -31559,7 +32424,7 @@ mod tests {
             panic!("expected watermark image");
         };
         assert_eq!(*media_id, expected);
-        assert_eq!(data, &[2]);
+        assert_eq!(&**data, &[2]);
         assert!(diagnostics.is_empty());
     }
 
@@ -32991,7 +33856,7 @@ mod tests {
         images.insert(
             "rId1".to_string(),
             ImageData {
-                data: vec![0u8; 8],
+                data: vec![0u8; 8].into(),
                 content_type: "image/png".to_string(),
             },
         );
@@ -33366,7 +34231,7 @@ mod tests {
         images.insert(
             "rId1".to_string(),
             ImageData {
-                data: vec![0u8; 8],
+                data: vec![0u8; 8].into(),
                 content_type: "image/png".to_string(),
             },
         );
@@ -33464,7 +34329,7 @@ mod tests {
         images.insert(
             "rId1".to_string(),
             ImageData {
-                data: vec![0u8; 8],
+                data: vec![0u8; 8].into(),
                 content_type: "image/png".to_string(),
             },
         );
@@ -33817,7 +34682,7 @@ mod tests {
         images.insert(
             "rId1".to_string(),
             ImageData {
-                data: vec![0u8; 8],
+                data: vec![0u8; 8].into(),
                 content_type: "image/png".to_string(),
             },
         );
@@ -34634,7 +35499,7 @@ mod tests {
         input.images.insert(
             "rIdImage".to_owned(),
             ImageData {
-                data: vec![0u8; 8],
+                data: vec![0u8; 8].into(),
                 content_type: "image/png".to_owned(),
             },
         );

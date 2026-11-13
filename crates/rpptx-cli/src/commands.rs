@@ -426,7 +426,7 @@ pub fn convert(
         .unwrap_or_default();
     let font_refs = fonts
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let image_format = parse_image_format(format, image.quality, image.transparent);
     let extension = match (format, image_format.as_ref()) {
@@ -698,7 +698,7 @@ pub fn render(
         .unwrap_or_default();
     let font_refs = fonts
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let (format, extension) = parse_image_format(format, image.quality, image.transparent)?;
     let selected = selected_zero_based_slides(presentation.len(), image.slides)?;
@@ -767,7 +767,7 @@ pub fn thumbnail(
         .unwrap_or_default();
     let font_refs = fonts
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let presentation = Presentation::open(file)?;
     if presentation.is_empty() {
@@ -1806,7 +1806,7 @@ pub fn fit(file: &Path, as_json: bool, font_dir: Option<&Path>) -> Result<bool> 
         .unwrap_or_default();
     let refs = fonts
         .iter()
-        .map(|f| (f.family.as_str(), f.data.as_slice()))
+        .map(|f| (f.family.as_str(), &*f.data))
         .collect::<Vec<_>>();
     let presentation = Presentation::open(file)?;
     let report = presentation.fit_report(&refs)?;

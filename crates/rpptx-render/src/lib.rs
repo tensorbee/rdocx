@@ -781,6 +781,7 @@ pub(crate) fn layout_resolved_slide_with_diagnostics(
             }
         }
     }
+    let mut owners = PictureByteOwners::new(&input.media);
     let mut elements = Vec::new();
     let mut background_paint = None;
     match slide.background.as_ref() {
@@ -813,7 +814,7 @@ pub(crate) fn layout_resolved_slide_with_diagnostics(
                 width: slide.size.0,
                 height: slide.size.1,
             })];
-            elements.extend(lower_picture(input, &shape, &paths, image)?);
+            elements.extend(lower_picture(input, &shape, &paths, image, &mut owners)?);
         }
         None => {}
     }
@@ -828,6 +829,7 @@ pub(crate) fn layout_resolved_slide_with_diagnostics(
                     input,
                     shape,
                     font_manager,
+                    &mut owners,
                     page_number,
                     text_directions
                         .and_then(|directions| directions.get(shape_index))
@@ -917,6 +919,7 @@ fn lower_shape(
     input: &RenderInput,
     shape: &ResolvedShape,
     font_manager: &mut FontManager,
+    owners: &mut PictureByteOwners<'_>,
     page_number: usize,
     text_directions: Option<&[Vec<oxml_layout::TextDirection>]>,
     diagnostics: &mut Vec<String>,
@@ -946,12 +949,12 @@ fn lower_shape(
     let mut children = shape
         .image_fill
         .as_ref()
-        .map(|image| lower_picture(input, shape, &paths, image))
+        .map(|image| lower_picture(input, shape, &paths, image, owners))
         .transpose()?
         .unwrap_or_default();
     match &shape.content {
         ResolvedContent::Image(image) => {
-            children.extend(lower_picture(input, shape, &paths, image)?)
+            children.extend(lower_picture(input, shape, &paths, image, owners)?)
         }
         ResolvedContent::Text(text_body) => {
             let (_, text_transform, stacked) = stack_shape_text(
@@ -1465,6 +1468,7 @@ fn lower_picture(
     shape: &ResolvedShape,
     paths: &[Path],
     resolved_image: &ResolvedImage,
+    owners: &mut PictureByteOwners<'_>,
 ) -> Result<Vec<PositionedElement>, RenderInputError> {
     let media_id = resolved_image.media;
     let media = input
@@ -1479,7 +1483,12 @@ fn lower_picture(
                 picture_coverage_rect(shape, resolved_image.rotate_with_shape),
                 fill_rect,
             );
-            let image = picture_image(media_id, media, expanded_crop_rect(destination, crop));
+            let image = picture_image(
+                media_id,
+                media,
+                expanded_crop_rect(destination, crop),
+                owners,
+            );
             let image = counter_rotate_image(image, shape, resolved_image.rotate_with_shape);
             let mut image = if crop.is_some() {
                 clipped_group(Path::rect(destination), vec![image])
@@ -1502,6 +1511,7 @@ fn lower_picture(
             tile,
             resolved_image.dpi,
             resolved_image.rotate_with_shape,
+            owners,
         )?,
     };
     if resolved_image.opacity < 1.0 {
@@ -1526,6 +1536,7 @@ fn lower_tiled_picture(
     tile: &ResolvedTilePlacement,
     declared_dpi: Option<f64>,
     rotate_with_shape: bool,
+    owners: &mut PictureByteOwners<'_>,
 ) -> Result<Vec<PositionedElement>, RenderInputError> {
     let info = oxml_media::probe(&media.bytes).ok_or(RenderInputError::InvalidPicture {
         media: media_id,
@@ -1601,7 +1612,7 @@ fn lower_tiled_picture(
                 width: tile_width,
                 height: tile_height,
             };
-            let image = picture_image(media_id, media, expanded_crop_rect(rect, crop));
+            let image = picture_image(media_id, media, expanded_crop_rect(rect, crop), owners);
             let image = if crop.is_some() {
                 clipped_group(Path::rect(rect), vec![image])
             } else {
@@ -1708,12 +1719,62 @@ fn expanded_crop_rect(destination: Rect, crop: Option<CropRect>) -> Rect {
     }
 }
 
-fn picture_image(media_id: MediaId, media: &MediaData, rect: Rect) -> PositionedElement {
+fn picture_image(
+    media_id: MediaId,
+    media: &MediaData,
+    rect: Rect,
+    owners: &mut PictureByteOwners<'_>,
+) -> PositionedElement {
     PositionedElement::Image {
         rect,
-        data: media.bytes.clone(),
+        data: owners.image_bytes(media_id, media),
         content_type: media.content_type.clone(),
         media_id,
+    }
+}
+
+/// One slide lowering's shared positioned payloads, bound to that call's
+/// immutable media map. Background, stretch, fill and tile pictures of one
+/// selected media slot reuse one converted owner. A selected value that is not
+/// the map's own slot for its ID gets an uncached conversion.
+struct PictureByteOwners<'a> {
+    media: &'a HashMap<MediaId, MediaData>,
+    owners: HashMap<MediaId, Arc<[u8]>>,
+}
+
+impl<'a> PictureByteOwners<'a> {
+    fn new(media: &'a HashMap<MediaId, MediaData>) -> Self {
+        Self {
+            media,
+            owners: HashMap::new(),
+        }
+    }
+
+    fn image_bytes(&mut self, id: MediaId, selected: &MediaData) -> Arc<[u8]> {
+        let current = self
+            .media
+            .get(&id)
+            .is_some_and(|slot| std::ptr::eq(slot, selected));
+        if current && let Some(owner) = self.owners.get(&id) {
+            return Arc::clone(owner);
+        }
+        #[cfg(test)]
+        tests::FX301_PICTURE_CONVERSIONS.with(|count| {
+            count.set(count.get() + 1);
+        });
+        #[cfg(test)]
+        tests::FX301_PICTURE_CONVERTED_BYTES.with(|bytes| {
+            bytes.set(bytes.get() + selected.bytes.len());
+        });
+        let owner: Arc<[u8]> = Arc::from(selected.bytes.as_slice());
+        #[cfg(test)]
+        let declined = tests::FX301_PICTURE_DECLINE_RESERVE.with(std::cell::Cell::get);
+        #[cfg(not(test))]
+        let declined = false;
+        if current && !declined && self.owners.try_reserve(1).is_ok() {
+            self.owners.insert(id, Arc::clone(&owner));
+        }
+        owner
     }
 }
 
@@ -2202,6 +2263,16 @@ pub fn resolve_media_relationship(
 mod tests {
     use super::*;
     use oxml_drawing::color::ColorMap;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// Completed positioned payload conversions in this test thread.
+        pub(super) static FX301_PICTURE_CONVERSIONS: Cell<usize> = const { Cell::new(0) };
+        /// Encoded bytes copied by those conversions.
+        pub(super) static FX301_PICTURE_CONVERTED_BYTES: Cell<usize> = const { Cell::new(0) };
+        /// Force the optional owner reservation to decline.
+        pub(super) static FX301_PICTURE_DECLINE_RESERVE: Cell<bool> = const { Cell::new(false) };
+    }
     use oxml_drawing::text::CT_TextListStyle;
     use oxml_layout::{
         Color, Diagnostic, Effect, FieldKind, FillRule, GradientStop, GroupElement, Paint, Path,
@@ -4210,7 +4281,12 @@ mod tests {
         assert_eq!(repeated_origin(0.0, -2.1, 1.0), -3.0);
         assert_eq!(repeated_tile_index(-0.5, 2.5, 1.0, media_id).unwrap(), -3);
         let flipped = flip_tile(
-            picture_image(media_id, input.media.get(&media_id).unwrap(), rects[4]),
+            picture_image(
+                media_id,
+                input.media.get(&media_id).unwrap(),
+                rects[4],
+                &mut PictureByteOwners::new(&input.media),
+            ),
             rects[4],
             ResolvedTileFlip::Both,
             true,
@@ -4367,6 +4443,242 @@ mod tests {
         collect_image_ids(&layout.pages[0].elements, &mut ids);
         assert_eq!(ids, [media_id, media_id]);
         assert_eq!(input.media.len(), 1);
+    }
+
+    fn fx301_counts() -> (usize, usize) {
+        (
+            FX301_PICTURE_CONVERSIONS.with(Cell::get),
+            FX301_PICTURE_CONVERTED_BYTES.with(Cell::get),
+        )
+    }
+
+    fn fx301_reset() {
+        FX301_PICTURE_CONVERSIONS.with(|count| count.set(0));
+        FX301_PICTURE_CONVERTED_BYTES.with(|bytes| bytes.set(0));
+        FX301_PICTURE_DECLINE_RESERVE.with(|decline| decline.set(false));
+    }
+
+    fn fx301_image_payloads(elements: &[PositionedElement]) -> Vec<&[u8]> {
+        fn visit<'e>(elements: &'e [PositionedElement], payloads: &mut Vec<&'e [u8]>) {
+            for element in elements {
+                match element {
+                    PositionedElement::Image { data, .. } => payloads.push(&**data),
+                    PositionedElement::Group(group) => visit(&group.children, payloads),
+                    PositionedElement::MarkedContent { children, .. } => visit(children, payloads),
+                    _ => {}
+                }
+            }
+        }
+        let mut payloads = Vec::new();
+        visit(elements, &mut payloads);
+        payloads
+    }
+
+    /// One media slot used by a background, a stretch picture, an image fill,
+    /// a cropped picture and a two-tile picture on one slide.
+    fn fx301_repeated_picture_input() -> (RenderInput, Vec<u8>, MediaId) {
+        let png = horizontal_png(&[[255, 0, 0, 255], [0, 0, 255, 255]]);
+        let media_id = MediaId::from_bytes(&png);
+        let image = |placement| ResolvedImage {
+            media: media_id,
+            src_rect: None,
+            placement,
+            dpi: None,
+            rotate_with_shape: true,
+            opacity: 1.0,
+        };
+        let bounds = |x| Rect {
+            x,
+            y: 0.0,
+            width: 4.0,
+            height: 2.0,
+        };
+        let stretch = picture_shape(
+            bounds(0.0),
+            media_id,
+            None,
+            ResolvedImagePlacement::default(),
+            None,
+        );
+        let mut filled = shape(bounds(5.0), ResolvedGeometry::Rectangle, None, None);
+        filled.image_fill = Some(image(ResolvedImagePlacement::default()));
+        let cropped = picture_shape(
+            bounds(10.0),
+            media_id,
+            Some(CropRect {
+                left: 0.25,
+                ..CropRect::default()
+            }),
+            ResolvedImagePlacement::default(),
+            None,
+        );
+        let tiled = picture_shape(
+            Rect {
+                x: 15.0,
+                y: 0.0,
+                width: 4.0,
+                height: 1.0,
+            },
+            media_id,
+            None,
+            ResolvedImagePlacement::Tile(ResolvedTilePlacement {
+                translation: Point { x: 0.0, y: 0.0 },
+                scale_x: 1.0,
+                scale_y: 1.0,
+                flip: ResolvedTileFlip::None,
+                alignment: ResolvedRectAlignment::TopLeft,
+            }),
+            Some(72.0),
+        );
+        let mut resolved = slide((20.0, 4.0), vec![stretch, filled, cropped, tiled]);
+        resolved.background = Some(ResolvedBackground::Image(ResolvedImage {
+            opacity: 0.5,
+            ..image(ResolvedImagePlacement::default())
+        }));
+        let input =
+            render_input_with_media(vec![resolved], HashMap::from([(media_id, media(&png))]));
+        (input, png, media_id)
+    }
+
+    /// FNV-1a over the complete positioned element Debug text. Encoded
+    /// payloads print as byte lists for both the owned and shared field.
+    fn fx301_page_digest(page: &PageFrame) -> MediaId {
+        MediaId::from_bytes(format!("{:?}", page.elements).as_bytes())
+    }
+
+    const FX301_REPEATED_PICTURE_DIGEST: u64 = 17393875487844611102;
+
+    #[test]
+    fn fx301_picture_owner_shares_one_conversion_per_render_call() {
+        fx301_reset();
+        let (input, png, media_id) = fx301_repeated_picture_input();
+        let page = layout_slide(&input, 0).expect("lower repeated picture media");
+        let mut ids = Vec::new();
+        collect_image_ids(&page.elements, &mut ids);
+        let payloads = fx301_image_payloads(&page.elements);
+        let occurrences = payloads.len();
+        assert_eq!(
+            occurrences, 6,
+            "background, stretch, fill, crop and two tiles"
+        );
+        assert_eq!(ids, vec![media_id; occurrences]);
+        assert!(payloads.iter().all(|payload| *payload == png.as_slice()));
+        assert_eq!(fx301_page_digest(&page).0, FX301_REPEATED_PICTURE_DIGEST);
+
+        // Old work copied the selected media once per occurrence.
+        assert_eq!(fx301_counts(), (1, png.len()));
+        assert!(
+            payloads
+                .iter()
+                .all(|payload| std::ptr::eq(payload.as_ptr(), payloads[0].as_ptr()))
+        );
+
+        // A second render call starts with a fresh owner and its own payload.
+        let again = layout_slide(&input, 0).expect("lower repeated picture media again");
+        assert_eq!(fx301_page_digest(&again), fx301_page_digest(&page));
+        assert_eq!(fx301_counts(), (2, 2 * png.len()));
+        let again_payloads = fx301_image_payloads(&again.elements);
+        assert!(!std::ptr::eq(
+            again_payloads[0].as_ptr(),
+            payloads[0].as_ptr()
+        ));
+
+        // Pages own their payloads after the input drops.
+        drop(again_payloads);
+        drop(payloads);
+        drop(input);
+        assert!(
+            fx301_image_payloads(&page.elements)
+                .iter()
+                .all(|payload| *payload == png.as_slice())
+        );
+        fx301_reset();
+    }
+
+    #[test]
+    fn fx301_picture_owner_keeps_each_occurrence_error_and_declines_cleanly() {
+        fx301_reset();
+        // A valid picture primes the owner, the second occurrence of the same
+        // media still fails its own crop check.
+        let png = horizontal_png(&[[0, 255, 0, 255]]);
+        let media_id = MediaId::from_bytes(&png);
+        let bounds = Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 4.0,
+            height: 4.0,
+        };
+        let valid = picture_shape(
+            bounds,
+            media_id,
+            None,
+            ResolvedImagePlacement::default(),
+            None,
+        );
+        let invalid = picture_shape(
+            bounds,
+            media_id,
+            Some(CropRect {
+                left: 0.5,
+                right: 0.5,
+                ..CropRect::default()
+            }),
+            ResolvedImagePlacement::default(),
+            None,
+        );
+        let input = render_input_with_media(
+            vec![slide((5.0, 5.0), vec![valid, invalid])],
+            HashMap::from([(media_id, media(&png))]),
+        );
+        assert_eq!(
+            layout_slide(&input, 0).unwrap_err(),
+            text_layout_context(
+                RenderInputError::InvalidPicture {
+                    media: media_id,
+                    detail: "source crop",
+                },
+                "shape 2 in draw order: ",
+            )
+        );
+        assert_eq!(fx301_counts(), (1, png.len()));
+
+        // A declined optional reservation converts per occurrence, with the
+        // same complete output and no new error.
+        fx301_reset();
+        let (input, png, _) = fx301_repeated_picture_input();
+        FX301_PICTURE_DECLINE_RESERVE.with(|decline| decline.set(true));
+        let declined = layout_slide(&input, 0).expect("declined owner still lowers");
+        assert_eq!(
+            fx301_page_digest(&declined).0,
+            FX301_REPEATED_PICTURE_DIGEST
+        );
+        assert_eq!(fx301_counts(), (6, 6 * png.len()));
+        fx301_reset();
+    }
+
+    #[test]
+    fn fx301_picture_owner_refuses_a_foreign_selected_value() {
+        fx301_reset();
+        let png = horizontal_png(&[[1, 2, 3, 255]]);
+        let media_id = MediaId(7);
+        let map = HashMap::from([(media_id, media(&png))]);
+        let mut owners = PictureByteOwners::new(&map);
+        let first = owners.image_bytes(media_id, &map[&media_id]);
+        let hit = owners.image_bytes(media_id, &map[&media_id]);
+        assert!(Arc::ptr_eq(&first, &hit));
+        // Same forced ID, different bytes, not the map's own slot.
+        let foreign = media(b"other bytes");
+        let other = owners.image_bytes(media_id, &foreign);
+        assert_eq!(&*other, b"other bytes");
+        assert_eq!(
+            &*owners.image_bytes(media_id, &map[&media_id]),
+            png.as_slice()
+        );
+        assert_eq!(owners.owners.len(), 1);
+        assert_eq!(fx301_counts(), (2, png.len() + b"other bytes".len()));
+        drop(owners);
+        assert_eq!(Arc::strong_count(&first), 2);
+        fx301_reset();
     }
 
     #[test]

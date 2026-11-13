@@ -112,10 +112,10 @@ Expected unchanged, including PDF object ordering/names, raster, HTML/Markdown t
 ## Implementation checklist
 
 - [x] Select exactly three public Arc<[u8]> fields and the explicit minor-version migration boundary.
-- [ ] Pin every actual copy and processing consumer with current-state diagnostics.
-- [ ] Close complete positive memo keys, invalidators, capacity and error schedules.
-- [ ] Implement no duplicate AST/history or mandatory-read skip.
-- [ ] Prove same bytes/physical fonts/held behavior with actual work sensitivity.
+- [x] Pin every actual copy and processing consumer with current-state diagnostics.
+- [x] Close complete positive memo keys, invalidators, capacity and error schedules.
+- [x] Implement no duplicate AST/history or mandatory-read skip.
+- [x] Prove same bytes/physical fonts/held behavior with actual work sensitivity.
 - [ ] Reconcile F286 final-source overlay/accounting and all final gates.
 
 ## Open questions
@@ -829,3 +829,5 @@ Recorded by the claude INT with the F-X306 composition clarification revision 4 
 **HLD.** F-X306's HLD 08 update rewrites this story's "Output-neutral decoded image reuse" paragraph to describe the F-X306 identity index in place of the PDF decode memo, keeping the raster memo text. F-X306's AS_BUILT entry records the removal.
 
 Nothing else in F-X301 changes.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the first four items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f301-impl-1`. Microscope pass 1 found 1 defect and 2 smells, all remediated, and pass 2 on product diff 001e29d2 ended at 0 defects and 0 smells. The writer then composed canonical 6283bf73 into the worker at bd166993, taking F-X308's registered bundled font source in the bundled branch of `font_data_for_face`, keeping `Cow` ungated beside F-X308's `html-import` gate, and migrating one F-X308 test literal to the shared byte field. Composition review pass 1 found that F-X301's caller face seeding made F-X308's caller-only registry leg vacuous, and the test-only fix bc6db5b9 restored it with F-X308 mutant M05 RED on the composed tree. Composition review pass 2 ended at 0 findings. The fifth item stays open for the F-X286 reconciliation and the final sprint gate.

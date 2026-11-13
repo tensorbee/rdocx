@@ -16,12 +16,36 @@ use crate::line::TextSegment;
 use crate::output::{Diagnostic, FontId, SourceSpan};
 
 /// Font data provided by the user or extracted from an OOXML file.
+///
+/// The font bytes are an immutable shared slice.
+///
+/// ```
+/// use std::sync::Arc;
+/// let borrowed = oxml_layout::FontFile {
+///     family: "Family".into(),
+///     data: Arc::from(&b"font"[..]),
+/// };
+/// let owned = oxml_layout::FontFile {
+///     family: "Family".into(),
+///     data: b"font".to_vec().into(),
+/// };
+/// assert_eq!(borrowed, owned);
+/// ```
+///
+/// The earlier `Vec<u8>` construction no longer compiles.
+///
+/// ```compile_fail
+/// let font = oxml_layout::FontFile {
+///     family: "Family".into(),
+///     data: b"font".to_vec(),
+/// };
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FontFile {
     /// Font family name (e.g., "Calibri", "Arial").
     pub family: String,
-    /// Raw font file bytes (TTF/OTF).
-    pub data: Vec<u8>,
+    /// Raw font file bytes (TTF/OTF), shared immutably.
+    pub data: Arc<[u8]>,
 }
 
 impl FontFile {
@@ -72,7 +96,10 @@ impl FontFile {
                     ))
                 })?
                 .to_owned();
-            fonts.push(Self { family, data });
+            fonts.push(Self {
+                family,
+                data: data.into(),
+            });
         }
         Ok(fonts)
     }
@@ -1730,13 +1757,45 @@ impl FontManager {
         }
         let mut caller_aliases = self.base_caller_aliases.clone();
         let mut caller_families = self.base_caller_families.clone();
+        // Constructor rows survive only while the new database still holds
+        // the exact base Binary source and face index that produced them.
+        let base_caller_ids = self
+            .base_caller_aliases
+            .values()
+            .chain(self.base_caller_families.values())
+            .flatten()
+            .copied()
+            .collect::<HashSet<_>>();
+        let mut memory = HashMap::new();
+        for (id, owner) in &self.memory_face_data {
+            if !base_caller_ids.contains(id) {
+                continue;
+            }
+            let (Some(current), Some(base)) = (self.db.face(*id), self.base_db.face(*id)) else {
+                continue;
+            };
+            let same_source = match (&current.source, &base.source) {
+                (fontdb::Source::Binary(current), fontdb::Source::Binary(base)) => {
+                    Arc::ptr_eq(current, base)
+                }
+                #[allow(unreachable_patterns)]
+                _ => false,
+            };
+            if same_source
+                && current.index == base.index
+                && binary_source_owns_bytes(&self.base_db, *id, owner)
+            {
+                memory.insert(*id, Arc::clone(owner));
+            }
+        }
         for font_file in font_files {
             Self::load_caller_font(
                 &mut db,
                 &mut caller_aliases,
                 &mut caller_families,
+                &mut memory,
                 &font_file.family,
-                font_file.data.clone(),
+                Arc::clone(&font_file.data),
             );
         }
         // CSS ranking still compares every face. On an equal rank, retain
@@ -1760,7 +1819,7 @@ impl FontManager {
         self.caller_families = caller_families;
         self.embedded_aliases = embedded_aliases;
         self.cache.clear();
-        self.memory_face_data.clear();
+        self.memory_face_data = memory;
         self.fonts.clear();
         self.next_id = 0;
         self.coverage_fallbacks.clear();
@@ -1785,16 +1844,19 @@ impl FontManager {
         let mut db = fontdb::Database::new();
         let mut caller_aliases = HashMap::new();
         let mut caller_families = HashMap::new();
-        for (family, data) in &fonts {
+        let mut memory = HashMap::new();
+        for (family, data) in fonts {
             Self::load_caller_font(
                 &mut db,
                 &mut caller_aliases,
                 &mut caller_families,
-                family,
-                data.clone(),
+                &mut memory,
+                &family,
+                data.into(),
             );
         }
         let mut manager = Self::from_base_database(db);
+        manager.memory_face_data = memory;
         manager.base_caller_aliases = caller_aliases.clone();
         manager.base_caller_families = caller_families.clone();
         manager.caller_aliases = caller_aliases;
@@ -1834,11 +1896,19 @@ impl FontManager {
         db: &mut fontdb::Database,
         aliases: &mut HashMap<String, Vec<fontdb::ID>>,
         families: &mut HashMap<String, Vec<fontdb::ID>>,
+        memory: &mut HashMap<fontdb::ID, Arc<[u8]>>,
         family: &str,
-        data: Vec<u8>,
+        data: Arc<[u8]>,
     ) {
         let before = db.len();
-        db.load_font_data(data);
+        // The erased source owns a clone of the caller's slice handle, so the
+        // registered faces and the selected-face bytes share one payload.
+        let registered = db.load_font_source(fontdb::Source::Binary(Arc::new(Arc::clone(&data))));
+        for id in registered {
+            if binary_source_owns_bytes(db, id, &data) {
+                memory.insert(id, Arc::clone(&data));
+            }
+        }
         let loaded_faces = db
             .faces()
             .skip(before)
@@ -2338,8 +2408,20 @@ impl FontManager {
             .iter()
             .map(|font| font.db_id)
             .collect::<HashSet<_>>();
-        self.memory_face_data
-            .retain(|db_id, _| active_db_ids.contains(db_id));
+        // A registered caller face keeps its producer-seeded byte owner while
+        // its exact Binary source is current, even when this layout left it unused.
+        let caller_ids = self
+            .caller_aliases
+            .values()
+            .chain(self.caller_families.values())
+            .flatten()
+            .copied()
+            .collect::<HashSet<_>>();
+        let db = &self.db;
+        self.memory_face_data.retain(|db_id, owner| {
+            active_db_ids.contains(db_id)
+                || (caller_ids.contains(db_id) && binary_source_owns_bytes(db, *db_id, owner))
+        });
 
         let memo = self
             .shaping_memo
@@ -4428,6 +4510,25 @@ fn bundled_font_database() -> fontdb::Database {
         .clone()
 }
 
+/// Whether `owner` is the exact borrowed byte view of face `id`'s current
+/// Binary source. Address and length together identify that one allocation.
+fn binary_source_owns_bytes(db: &fontdb::Database, id: fontdb::ID, owner: &Arc<[u8]>) -> bool {
+    if owner.is_empty() {
+        return false;
+    }
+    let Some(face) = db.face(id) else {
+        return false;
+    };
+    match &face.source {
+        fontdb::Source::Binary(source) => {
+            let bytes = source.as_ref().as_ref();
+            std::ptr::eq(bytes.as_ptr(), owner.as_ptr()) && bytes.len() == owner.len()
+        }
+        #[allow(unreachable_patterns)]
+        _ => false,
+    }
+}
+
 fn font_data_for_face(
     db: &fontdb::Database,
     id: fontdb::ID,
@@ -4456,6 +4557,9 @@ fn font_data_for_face(
                     #[cfg(test)]
                     tests::FX300_SELECTED_COPY_BYTES
                         .fetch_add(data.as_ref().as_ref().len(), Ordering::Relaxed);
+                    #[cfg(test)]
+                    tests::FX301_SELECTED_COPY_BYTES
+                        .with(|bytes| bytes.set(bytes.get() + data.as_ref().as_ref().len()));
                     Arc::from(data.as_ref().as_ref().to_vec())
                 });
                 memory_face_data.insert(id, Arc::clone(&data));
@@ -4574,6 +4678,10 @@ mod tests {
     pub(super) static FX300_BUNDLED_REGISTRATIONS: AtomicUsize = AtomicUsize::new(0);
     pub(super) static FX300_SELECTED_COPY_BYTES: AtomicUsize = AtomicUsize::new(0);
     thread_local! {
+        /// Bytes of the unseeded fallback copy in `font_data_for_face`, seen by
+        /// this test thread only. Built-in faces share their process owner and
+        /// never reach it.
+        pub(super) static FX301_SELECTED_COPY_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
         pub(super) static FX300_TRACE_ENABLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
         pub(super) static FX300_SHAPING_TRACE: std::cell::RefCell<Vec<(usize, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
         pub(super) static FX300_ICU_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -4582,6 +4690,82 @@ mod tests {
         pub(super) static FX300_INDEX_BUILD_ROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
         pub(super) static FX300_INDEX_SORT_COMPARISONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
         pub(super) static FX300_INDEX_SEARCH_COMPARISONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn fx301_caller_font_registration_seeds_selected_face_owner() {
+        let carlito: &[u8] = include_bytes!("../fonts/Carlito-Regular.ttf");
+        let caladea: &[u8] = include_bytes!("../fonts/Caladea-Regular.ttf");
+        let gelasio: &[u8] = include_bytes!("../fonts/Gelasio-Regular.ttf");
+        FX301_SELECTED_COPY_BYTES.with(|bytes| bytes.set(0));
+        // Constructor registration: exact bytes, face and priority first.
+        let mut manager = FontManager::new_with_fonts(vec![("Caller".into(), carlito.to_vec())]);
+        let constructor = manager.resolve_font(Some("Caller"), false, false).unwrap();
+        let constructor_data = manager.font_data(constructor).unwrap();
+        assert_eq!(constructor_data.data.as_ref(), carlito);
+        assert_eq!(constructor_data.face_index, 0);
+        // Old selection copied the registered caller payload again.
+        assert_eq!(FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get), 0);
+
+        // Additional registration shares the caller's own owner.
+        let extra: Arc<[u8]> = Arc::from(caladea);
+        let files = [FontFile {
+            family: "Extra".into(),
+            data: Arc::clone(&extra),
+        }];
+        assert!(manager.load_additional_fonts(&files));
+        let added = manager.resolve_font(Some("Extra"), false, false).unwrap();
+        let held = manager.font_data(added).unwrap();
+        assert_eq!(held.data.as_ref(), caladea);
+        assert_eq!(FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get), 0);
+        assert!(Arc::ptr_eq(&held.data, &extra));
+        // The constructor row survived that rebuild with its base source.
+        let constructor = manager.resolve_font(Some("Caller"), false, false).unwrap();
+        assert_eq!(
+            manager.font_data(constructor).unwrap().data.as_ref(),
+            carlito
+        );
+        assert_eq!(FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get), 0);
+
+        // A registered caller left unused by one layout keeps its row.
+        manager.begin_layout();
+        manager.resolve_font(Some("Caller"), false, false).unwrap();
+        manager.retain_current_fonts();
+        let added = manager.resolve_font(Some("Extra"), false, false).unwrap();
+        assert!(Arc::ptr_eq(&manager.font_data(added).unwrap().data, &extra));
+        assert_eq!(FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get), 0);
+
+        // An equal-value new allocation is the existing no-op.
+        let equal = [FontFile {
+            family: "Extra".into(),
+            data: Arc::from(caladea),
+        }];
+        assert!(!manager.load_additional_fonts(&equal));
+        // A replaced source never returns the old payload, and the held
+        // result keeps its own owner.
+        let replaced = [FontFile {
+            family: "Extra".into(),
+            data: Arc::from(gelasio),
+        }];
+        assert!(manager.load_additional_fonts(&replaced));
+        let added = manager.resolve_font(Some("Extra"), false, false).unwrap();
+        let current = manager.font_data(added).unwrap();
+        assert_eq!(current.data.as_ref(), gelasio);
+        assert!(Arc::ptr_eq(&current.data, &replaced[0].data));
+        assert_eq!(held.data.as_ref(), caladea);
+        drop(files);
+        assert_eq!(Arc::strong_count(&extra), 2, "held result and local only");
+        assert_eq!(FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get), 0);
+
+        // An unrelated manager's colliding IDs grant nothing.
+        let other = FontManager::new_with_fonts(vec![("Caller".into(), caladea.to_vec())]);
+        let first = manager.db.faces().next().unwrap().id;
+        assert!(!binary_source_owns_bytes(&other.db, first, &extra));
+        assert!(!binary_source_owns_bytes(
+            &manager.db,
+            first,
+            &Arc::from(&[][..])
+        ));
     }
 
     fn fx300_assert_shape(actual: &ShapedText, expected: &ShapedText) {
@@ -4783,7 +4967,7 @@ mod tests {
         );
         let overlay = FontFile {
             family: "FX300 overlay".into(),
-            data: sources[1].1.to_vec(),
+            data: sources[1].1.to_vec().into(),
         };
         assert!(first.load_additional_fonts(std::slice::from_ref(&overlay)));
         assert_eq!(first.db.faces().count(), 33);
@@ -4921,11 +5105,22 @@ mod tests {
         let mut caller =
             FontManager::new_with_fonts(vec![("FX308 caller".into(), originals[0].clone())]);
         let caller_face = caller.db.faces().next().unwrap().id;
+        // F-X301 seeds each registered caller face's owner at construction,
+        // which would answer this lookup before the registry decision. Drop
+        // that row so an unseeded caller Binary source reaches
+        // registered_bundled_ordinal and then the fallback copy.
+        assert!(caller.memory_face_data.remove(&caller_face).is_some());
+        FX301_SELECTED_COPY_BYTES.with(|bytes| bytes.set(0));
         let (caller_bytes, caller_index) =
             font_data_for_face(&caller.db, caller_face, &mut caller.memory_face_data).unwrap();
         assert_eq!(
             (caller_bytes.as_ref(), caller_index),
             (originals[0].as_slice(), 0)
+        );
+        assert_eq!(
+            FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get),
+            originals[0].len(),
+            "the unseeded lookup passed the registry decision to the fallback"
         );
         assert!(fx308_source(32).is_none());
         assert!(
@@ -5058,7 +5253,7 @@ mod tests {
         // A caller overlay with built-in bytes stays an independent owner.
         let overlay = FontFile {
             family: "FX308 overlay".into(),
-            data: originals[1].clone(),
+            data: originals[1].clone().into(),
         };
         assert!(first.load_additional_fonts(std::slice::from_ref(&overlay)));
         let overlay_id = first
@@ -5067,6 +5262,7 @@ mod tests {
         let overlay_data = first.font_data(overlay_id).unwrap();
         assert_eq!(overlay_data.data.as_ref(), originals[1].as_slice());
         assert!(!Arc::ptr_eq(&overlay_data.data, &fx308_source(1).unwrap()));
+        assert!(Arc::ptr_eq(&overlay_data.data, &overlay.data));
         assert_eq!(decodes(), vec![1; 32]);
     }
 
@@ -5341,7 +5537,7 @@ mod tests {
         assert_eq!(fm.shaping_memo.lock().unwrap().scan_visits_since_drop, 1);
         assert!(fm.load_additional_fonts(&[FontFile {
             family: "isolated".into(),
-            data: bundled_font_data()[0].1.to_vec()
+            data: bundled_font_data()[0].1.to_vec().into()
         }]));
         assert_eq!(fm.shaping_memo_counts(), (0, 0, 0, 0));
         assert!(fm.shaping_memo.lock().unwrap().lookup_index.is_none());
@@ -5951,11 +6147,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["a", "z"]
         );
-        assert!(
-            fonts
-                .iter()
-                .all(|font| font.data.as_slice() == bytes.as_slice())
-        );
+        assert!(fonts.iter().all(|font| &*font.data == bytes.as_slice()));
         assert!(FontFile::from_dir(&path.join("z.ttf")).is_err());
         std::fs::write(path.join("bad.otf"), b"invalid font").unwrap();
         assert!(FontFile::from_dir(&path).is_err());
@@ -6190,7 +6382,7 @@ mod tests {
         let mut fonts = FontManager::new_deterministic().unwrap();
         fonts.load_additional_fonts(&[FontFile {
             family: "F206 private smcp oracle".to_owned(),
-            data,
+            data: data.into(),
         }]);
         let text = "Small caps Straße";
         let mut seed = multilingual_test_segment(&mut fonts, text, 24.0, None);
@@ -6417,7 +6609,7 @@ for feature in ['smcp=0','smcp=1']:
                 };
                 manager.load_additional_fonts(&[FontFile {
                     family: label.into(),
-                    data: data.clone(),
+                    data: data.clone().into(),
                 }]);
                 let id = manager.resolve_font(Some(label), false, false).unwrap();
                 assert_eq!(
@@ -6504,7 +6696,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut manager = FontManager::new_deterministic().unwrap();
         manager.load_additional_fonts(&[FontFile {
             family: "Missing OS2".into(),
-            data: missing,
+            data: missing.into(),
         }]);
         let id = manager
             .resolve_font(Some("Missing OS2"), false, false)
@@ -6573,11 +6765,11 @@ for feature in ['smcp=0','smcp=1']:
         manager.load_additional_fonts(&[
             FontFile {
                 family: "Document Serif".to_owned(),
-                data: caladea.to_vec(),
+                data: caladea.to_vec().into(),
             },
             FontFile {
                 family: "Carlito".to_owned(),
-                data: caladea.to_vec(),
+                data: caladea.to_vec().into(),
             },
         ]);
 
@@ -6610,7 +6802,7 @@ for feature in ['smcp=0','smcp=1']:
 
         manager.load_additional_fonts(&[FontFile {
             family: "Caladea".to_owned(),
-            data: caladea.to_vec(),
+            data: caladea.to_vec().into(),
         }]);
         assert!(manager.caller_aliases.is_empty());
 
@@ -6648,7 +6840,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut manager = FontManager::new_deterministic().expect("bundled fonts load");
         manager.load_additional_fonts(&[FontFile {
             family: "Caladea".to_owned(),
-            data: caladea.to_vec(),
+            data: caladea.to_vec().into(),
         }]);
         let aliases = vec![
             ("Document Serif A".to_owned(), "Caladea".to_owned()),
@@ -6734,7 +6926,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut manager = FontManager::new_deterministic().expect("bundled fonts load");
         manager.load_additional_fonts(&[FontFile {
             family: "Document Serif".to_owned(),
-            data: caller.clone(),
+            data: caller.clone().into(),
         }]);
 
         let resolved = manager
@@ -6758,7 +6950,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut manager = FontManager::new_deterministic().expect("bundled fonts load");
         manager.load_additional_fonts(&[FontFile {
             family: "caladea".to_owned(),
-            data: caller.clone(),
+            data: caller.clone().into(),
         }]);
 
         let resolved = manager
@@ -6788,7 +6980,7 @@ for feature in ['smcp=0','smcp=1']:
 
         manager.load_additional_fonts(&[FontFile {
             family: "Additional Sans".to_owned(),
-            data: carlito.to_vec(),
+            data: carlito.to_vec().into(),
         }]);
 
         let resolved = manager
@@ -6815,7 +7007,7 @@ for feature in ['smcp=0','smcp=1']:
 
         manager.load_additional_fonts(&[FontFile {
             family: "Caladea".to_owned(),
-            data: replacement,
+            data: replacement.into(),
         }]);
 
         let resolved = manager
@@ -6953,7 +7145,7 @@ for feature in ['smcp=0','smcp=1']:
         let caller = include_bytes!("../fonts/Carlito-Regular.ttf").to_vec();
         manager.load_additional_fonts(&[FontFile {
             family: "FX220 Alias 1999".to_owned(),
-            data: caller.clone(),
+            data: caller.clone().into(),
         }]);
         let id = manager
             .resolve_font(Some("FX220 Alias 1999"), false, false)
@@ -7003,7 +7195,7 @@ for feature in ['smcp=0','smcp=1']:
         assert_eq!(constructor.font_data(id).unwrap().data.as_ref(), caller);
         manager.load_additional_fonts(&[FontFile {
             family: "Embedded FX220".to_owned(),
-            data: caller.clone(),
+            data: caller.clone().into(),
         }]);
         let id = manager
             .resolve_font(Some("Embedded FX220"), false, false)
@@ -7027,7 +7219,7 @@ for feature in ['smcp=0','smcp=1']:
                 FontManager::new_with_fonts(vec![(family.to_owned(), constructor.clone())]);
             let files = vec![FontFile {
                 family: family.to_owned(),
-                data: additional,
+                data: additional.into(),
             }];
             assert!(manager.load_additional_fonts(&files));
             let id = manager.resolve_font(Some(family), false, false).unwrap();
@@ -7040,15 +7232,15 @@ for feature in ['smcp=0','smcp=1']:
             assert!(manager.load_additional_fonts(&[
                 FontFile {
                     family: family.to_owned(),
-                    data: bold.clone()
+                    data: bold.clone().into()
                 },
                 FontFile {
                     family: family.to_owned(),
-                    data: italic.clone()
+                    data: italic.clone().into()
                 },
                 FontFile {
                     family: family.to_owned(),
-                    data: bold_italic.clone()
+                    data: bold_italic.clone().into()
                 },
             ]));
             for (is_bold, is_italic, expected) in [
@@ -7073,7 +7265,7 @@ for feature in ['smcp=0','smcp=1']:
                     .into_iter()
                     .map(|data| FontFile {
                         family: family.to_owned(),
-                        data,
+                        data: data.into(),
                     })
                     .collect::<Vec<_>>(),
             );
@@ -7117,7 +7309,7 @@ for feature in ['smcp=0','smcp=1']:
         }
         assert!(constructor.load_additional_fonts(&[FontFile {
             family: family.to_owned(),
-            data: second.clone(),
+            data: second.clone().into(),
         }]));
         for requested in [family, "Constructor Alias"] {
             let selected = constructor
@@ -7132,11 +7324,11 @@ for feature in ['smcp=0','smcp=1']:
         let mut files = vec![
             FontFile {
                 family: family.to_owned(),
-                data: first.clone(),
+                data: first.clone().into(),
             },
             FontFile {
                 family: family.to_owned(),
-                data: second.clone(),
+                data: second.clone().into(),
             },
         ];
         assert!(manager.load_additional_fonts(&files));
@@ -7158,7 +7350,7 @@ for feature in ['smcp=0','smcp=1']:
         let bold = font_with_family(include_bytes!("../fonts/Carlito-Bold.ttf"), family);
         assert!(constructor.load_additional_fonts(&[FontFile {
             family: family.to_owned(),
-            data: bold.clone(),
+            data: bold.clone().into(),
         }]));
         let selected = constructor.resolve_font(Some(family), true, false).unwrap();
         assert_eq!(constructor.font_data(selected).unwrap().data.as_ref(), bold);
@@ -7166,11 +7358,11 @@ for feature in ['smcp=0','smcp=1']:
         assert!(manager.load_additional_fonts(&[
             FontFile {
                 family: family.to_owned(),
-                data: bold.clone(),
+                data: bold.clone().into(),
             },
             FontFile {
                 family: family.to_owned(),
-                data: second.clone(),
+                data: second.clone().into(),
             },
         ]));
         let selected = manager.resolve_font(Some(family), true, false).unwrap();
@@ -7389,7 +7581,9 @@ for feature in ['smcp=0','smcp=1']:
         assert!(manager.set_optional_gpos_pair_kerning_permission(Some(false)));
         manager.load_additional_fonts(&[FontFile {
             family: "Carlito".into(),
-            data: include_bytes!("../fonts/Carlito-Regular.ttf").to_vec(),
+            data: include_bytes!("../fonts/Carlito-Regular.ttf")
+                .to_vec()
+                .into(),
         }]);
         assert_eq!(manager.optional_gpos_pair_kerning_permission(), Some(false));
         assert_eq!(manager.shaping_memo_counts(), (0, 0, 0, 0));
@@ -7652,7 +7846,7 @@ for feature in ['smcp=0','smcp=1']:
 
         let replacement = FontFile {
             family: "Carlito".to_owned(),
-            data: bundled_font_data()[1].1.to_vec(),
+            data: bundled_font_data()[1].1.to_vec().into(),
         };
         fm.load_additional_fonts(&[replacement]);
         assert_eq!(fm.shaping_memo_counts(), (0, 0, 0, 0));
@@ -9043,13 +9237,13 @@ for feature in ['smcp=0','smcp=1']:
         let mut fonts = FontManager::new_deterministic().unwrap();
         fonts.load_additional_fonts(&[FontFile {
             family: "Wingdings".to_owned(),
-            data: source.to_vec(),
+            data: source.to_vec().into(),
         }]);
         let alias = fonts.resolve_font(Some("Wingdings"), false, false).unwrap();
         assert!(!fonts.has_original_symbol_coverage(alias, Some("Wingdings"), "ÿ"));
         fonts.load_additional_fonts(&[FontFile {
             family: "Wingdings".to_owned(),
-            data: font_with_family(source, "Wingdings"),
+            data: font_with_family(source, "Wingdings").into(),
         }]);
         let actual = fonts.resolve_font(Some("Wingdings"), false, false).unwrap();
         assert!(fonts.has_original_symbol_coverage(actual, Some("Wingdings"), "ÿ"));
@@ -9271,7 +9465,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut fonts = FontManager::new_deterministic().unwrap();
         fonts.load_additional_fonts(&[FontFile {
             family: "Aptos".to_owned(),
-            data: source.to_vec(),
+            data: source.to_vec().into(),
         }]);
         fonts.begin_layout();
         let selected = fonts.resolve_font(Some("Aptos"), false, false).unwrap();
@@ -9307,7 +9501,7 @@ for feature in ['smcp=0','smcp=1']:
 
         fonts.load_additional_fonts(&[FontFile {
             family: "Wingdings".to_owned(),
-            data: source.to_vec(),
+            data: source.to_vec().into(),
         }]);
         let aliased = fonts.resolve_font(Some("Wingdings"), false, false).unwrap();
         let index = fonts.index_of(aliased).unwrap();
@@ -9359,7 +9553,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut fonts = FontManager::new_deterministic().unwrap();
         fonts.load_additional_fonts(&[FontFile {
             family: "Two physical families".to_owned(),
-            data: collection.clone(),
+            data: collection.clone().into(),
         }]);
         let selected = fonts.resolve_font(Some("Carlito"), false, false).unwrap();
         let index = fonts.index_of(selected).unwrap();

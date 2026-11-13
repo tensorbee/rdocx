@@ -2979,6 +2979,30 @@ the owned bundle. Unsupported and undecodable sentences retain relationship and
 story identity and appear once in diagnostics before encoding. Missing VML
 parts keep their existing unresolved sentence.
 
+### Output-neutral decoded image reuse
+
+The PDF writer keeps one successful decode per media bucket during image
+collection on its serial walk. A hit requires the same MIME, decoder route and
+immutable bytes, and every occurrence still receives its own XObject, soft mask
+and references in the original order. Failures are retried and never stored,
+and the memo drops when collection ends. With the optional `parallel` window
+on, pair, fallback and last unpaired window occurrences decode exactly as
+before, and only walker pages consult the memo.
+
+The rasteriser keeps one recent successful prepared pixmap per public raster
+operation. Pages on the calling thread share that operation memo. A worker
+page of a spawned pair uses a fresh memo that drops with its job, so no mutable
+memo crosses workers. Every occurrence keeps its own transform, clip, mask,
+opacity and bilinear paint. One PowerPoint slide lowering converts each
+selected media slot to a shared payload once, after that occurrence's own
+crop, geometry and tile budget checks. PDF object deduplication and PNG pass
+through remain separate output changes.
+
+Retained restart pages charge each image occurrence the pinned `Arc<[u8]>`
+allocation request for its length, 16 counter bytes padded to alignment 8 on
+the qualified target, instead of a Vec capacity. Aliased occurrences are
+charged per occurrence. Overflow declines the cache.
+
 ## Chart numeric labels
 
 Numeric label pictures support zero and optional digits, decimal rounding,

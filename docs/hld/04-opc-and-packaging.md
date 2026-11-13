@@ -2782,6 +2782,16 @@ failure leaves the source and existing outputs unchanged and removes newly
 published outputs. CLI staging applies its explicit overwrite policy to the
 whole output set while protecting the input, including aliases and hard links.
 
+Within one export, a picture's derived text is reused only after that
+occurrence's owner, relationship, MIME, sniff and complete body validation all
+succeed again. A reuse requires the same selected part, mode, MIME and
+immutable bytes. Inline output computes no SHA-256 because its result has no
+consumer. Asset output keeps the exact lowercase hash name, first-name winner
+and asset order. The PNG chunk CRC uses a compile-time table of the same
+reflected polynomial over the same type and payload range, in the same check
+order. The Word EPUB validator uses its own identical table. No validation
+result, failure or cross-export history is retained.
+
 ## ZIP identity and container metadata
 
 The workspace uses zip9.0.3. Decoded names try UTF8 regardless of the ZIP flag and otherwise CP437. OPC normalization and duplicate detection operate on those decoded names. ODT retains its separate raw central-name UTF8 check. ODP keeps contextual decoder errors and existing traversal, duplicate, compression and expansion limits. No new strict raw-name policy is implied.

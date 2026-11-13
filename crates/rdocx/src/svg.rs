@@ -3672,7 +3672,7 @@ mod tests {
                         },
                         content_type: "image/png".to_owned(),
                         media_id: MediaId(5),
-                        data: golden_png(),
+                        data: golden_png().into(),
                     },
                     effected_group,
                     PositionedElement::LinkAnnotation {

@@ -858,7 +858,7 @@ pub(crate) mod tests {
             for bytes in &caller_faces {
                 inputs.push(crate::FontFile {
                     family: family.to_owned(),
-                    data: bytes.to_vec(),
+                    data: bytes.to_vec().into(),
                 });
             }
         }
