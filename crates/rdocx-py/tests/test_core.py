@@ -20922,6 +20922,7 @@ def test_fx287_public_authentic_legacy_nonempty_A_safe_operations():
     from pathlib import Path
     import rdocx
     path = os.environ.get("RDOCX_FX287_ACTUAL_A")
+    fallback_edited = None
     if path:
         source = Path(path).read_bytes()
         assert hashlib.sha256(source).hexdigest() == "794a4c435ca5df8fd0df57b06afc97bad06c57ffebf1114509fd174f9fb91a14"
@@ -20935,6 +20936,17 @@ def test_fx287_public_authentic_legacy_nonempty_A_safe_operations():
             for name, payload in members.items():
                 archive.writestr(name, payload)
         source = out.getvalue()
+        # Build the unrelated edit from the same raw root. Re-serializing this
+        # minimal root changes the held paragraph's source scope, which is a
+        # generic existing-revision refusal unrelated to note custody.
+        assert members["word/document.xml"].count(b">payment<") == 1
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as archive:
+            for name, payload in members.items():
+                if name == "word/document.xml":
+                    payload = payload.replace(b">payment<", b">updated payment<")
+                archive.writestr(name, payload)
+        fallback_edited = out.getvalue()
     document = rdocx.Document.from_bytes(source)
     count = len(document.revisions)
     assert count > 0
@@ -20948,8 +20960,11 @@ def test_fx287_public_authentic_legacy_nonempty_A_safe_operations():
         _ = held.text
     _fx287_assert_settled(document.to_bytes(), owners)
     pending = rdocx.Document.from_bytes(before)
-    edited = rdocx.Document.from_bytes(before)
-    assert edited.try_replace_text("payment", "updated payment") == 1
+    if fallback_edited is None:
+        edited = rdocx.Document.from_bytes(before)
+        assert edited.try_replace_text("payment", "updated payment") == 1
+    else:
+        edited = rdocx.Document.from_bytes(fallback_edited)
     assert pending.compare(edited, "Other", _FX287_DATE) == ()
     assert any(paragraph.text == "updated payment" for paragraph in pending.paragraphs)
 

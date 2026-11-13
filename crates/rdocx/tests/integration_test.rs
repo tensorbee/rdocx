@@ -41310,7 +41310,7 @@ fn issue430_comparison_note_paragraph_can_be_empty() {
     );
     original.compare(&edited, "A", ISSUE430_DATE).unwrap();
     let pending = issue430_note_xml(&mut original).unwrap();
-    assert!(pending.contains("P01N"));
+    assert!(pending.contains("_rdocxCmpN1F1P01D01O00000005N"));
     let mut rejected = issue430_roundtrip(&mut original);
     rejected.reject_all().unwrap();
     issue430_assert_settled(&mut rejected, &[], false);
@@ -44322,6 +44322,7 @@ fn fx287_known_root_pair_corruption_refuses_without_promoting_unknown_or_opaque_
 #[test]
 fn fx287_actual_legacy_nonempty_interval_safe_accept_and_unrelated_compare() {
     use sha2::{Digest, Sha256};
+    let mut fallback_edited = None;
     let source = if let Some(path) = std::env::var_os("RDOCX_FX287_ACTUAL_A") {
         let bytes = std::fs::read(path).unwrap();
         assert_eq!(
@@ -44336,6 +44337,14 @@ fn fx287_actual_legacy_nonempty_interval_safe_accept_and_unrelated_compare() {
         // Source-derived shape fallback only. The configured local cohort
         // consumes the exact authenticated retained Word A package above.
         let (body, notes) = fx287_v1_parts("_rdocxCmpNoteF5P11B", None, &issue430_ref(2));
+        // Build the unrelated edit from the same raw root. Re-serializing this
+        // minimal root changes the held paragraph's source scope, which is a
+        // generic existing-revision refusal unrelated to note custody.
+        assert_eq!(body.matches(">payment<").count(), 1);
+        fallback_edited = Some(issue430_fixture(
+            &body.replace(">payment<", ">updated payment<"),
+            Some(&notes),
+        ));
         issue430_fixture(&body, Some(&notes)).to_bytes().unwrap()
     };
     let mut document = Document::from_bytes(&source).unwrap();
@@ -44355,8 +44364,11 @@ fn fx287_actual_legacy_nonempty_interval_safe_accept_and_unrelated_compare() {
             .iter()
             .any(|pair| pair.name.starts_with("_rdocxCmpNoteF") && pair.start.end < pair.end.start)
     );
-    let mut edited = Document::from_bytes(&pending).unwrap();
-    assert_eq!(edited.replace_text("payment", "updated payment"), 1);
+    let edited = fallback_edited.unwrap_or_else(|| {
+        let mut edited = Document::from_bytes(&pending).unwrap();
+        assert_eq!(edited.replace_text("payment", "updated payment"), 1);
+        edited
+    });
     document.compare(&edited, "Other", ISSUE430_DATE).unwrap();
     assert!(document.text().contains("updated payment"));
     let mut document = Document::from_bytes(&pending).unwrap();

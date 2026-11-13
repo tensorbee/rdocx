@@ -5762,7 +5762,7 @@ fn retain_footnote_tombstones(
         } else {
             before.token
         };
-        let endpoints = note_marker_endpoint_xml(&unit.body_source, before, token, pair_id)?;
+        let endpoints = note_marker_endpoint_xml(&unit.body_source, before, token, pair_id, true)?;
         let mut pair = endpoints[0].clone();
         pair.extend_from_slice(&endpoints[1]);
         let mut output = source.to_vec();
@@ -6177,6 +6177,7 @@ fn note_marker_endpoint_xml(
     marker: &NoteMarker,
     token: i32,
     pair_id: i32,
+    close_scope: bool,
 ) -> Result<[Vec<u8>; 2]> {
     let tree = crate::revision::XmlTree::parse(source)?;
     let name = note_marker_identity(
@@ -6249,6 +6250,11 @@ fn note_marker_endpoint_xml(
                 raw.splice(range, value);
             }
         }
+        // An in-place rename keeps its actual scope. Only relocation closes it.
+        if !close_scope {
+            output[slot] = raw;
+            continue;
+        }
         let bindings = tree
             .source_scope(index)
             .into_iter()
@@ -6281,7 +6287,7 @@ fn rewrite_note_marker_pair(
         .package
         .get_part(&marker.part)
         .expect("custody marker part");
-    let endpoints = note_marker_endpoint_xml(source, marker, token, pair_id)?;
+    let endpoints = note_marker_endpoint_xml(source, marker, token, pair_id, false)?;
     if let Some(trace) = publication {
         let edits = marker
             .endpoints
@@ -7551,7 +7557,7 @@ fn project_resolved_note_tombstones(
     units: &[FootnoteCustody],
 ) -> Result<()> {
     let current = validate_footnote_custody(after, &crate::revision::RevisionScope::All)?;
-    if !current.iter().any(|unit| !unit.revisions.is_empty()) {
+    if !footnote_work_pending(after)? {
         return Ok(());
     }
     let retained = units
@@ -27211,8 +27217,27 @@ mod tests {
                 .iter()
                 .all(|revision| revision.author == "ReviewerB")
         );
+        // Every segment of the split source wrapper, the reference segment
+        // included, carries the source header with its own fresh id.
+        let segments = tree
+            .elements
+            .iter()
+            .filter(|node| node.revision.is_some())
+            .collect::<Vec<_>>();
+        let mut segment_ids = std::collections::HashSet::new();
+        for segment in &segments {
+            let opening = std::str::from_utf8(&xml[segment.start..segment.open_end]).unwrap();
+            assert!(opening.contains("p:keep=\"yes\""), "{opening}");
+            assert!(segment_ids.insert(segment.revision.as_ref().unwrap().id));
+        }
+        assert_eq!(segment_ids.len(), 3);
+        assert!(segments.iter().any(|segment| {
+            std::str::from_utf8(&xml[segment.start..segment.end])
+                .unwrap()
+                .contains("footnoteReference")
+        }));
         let xml = std::str::from_utf8(xml).unwrap();
-        assert_eq!(xml.matches("p:keep=\"yes\"").count(), 2);
+        assert_eq!(xml.matches("p:keep=\"yes\"").count(), 3);
         assert!(xml.contains("left changed") && xml.contains("right changed"));
     }
 

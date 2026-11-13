@@ -1991,8 +1991,10 @@ actual pair cardinality, source scopes, admitted owner paths and full current
 reference closure. Known endpoint elements cannot contain unrelated interior
 payload. A valid nonempty B interval contains its payload between the endpoints,
 not inside either endpoint. Already equal token and pair identities preserve
-endpoint source bytes exactly during reconciliation. Real identity changes and
-relocation still retain required namespace closure. A missing N permits only the positively contained current
+endpoint source bytes exactly during reconciliation. A real identity change
+renames each endpoint in place, editing only its qualified id and name values
+within its actual source scope. Only relocation closes the complete source
+scope. A missing N permits only the positively contained current
 reference to identify a V1 owner through the discovered relationship. The
 provenance number is never a current target lookup. Legacy orphan markers and
 collapsed unbound intervals do not acquire owner or baseline proof.

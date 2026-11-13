@@ -10033,10 +10033,28 @@ fn fx287_cli_numeric_noop_and_date_preserve_immediate_input() {
         prior_count
     );
     fx287_cli_settled(&accepted, &owners);
-    let mut edited = Document::from_bytes(&legacy_raw).unwrap();
-    assert_eq!(edited.replace_text("payment", "updated payment"), 1);
     let edited_path = temp.path.join("legacy-edited.docx");
-    edited.save(&edited_path).unwrap();
+    if std::env::var("RDOCX_FX287_ACTUAL_A").is_ok() {
+        let mut edited = Document::from_bytes(&legacy_raw).unwrap();
+        assert_eq!(edited.replace_text("payment", "updated payment"), 1);
+        edited.save(&edited_path).unwrap();
+    } else {
+        // Keep the fallback's raw root. Re-serializing it changes the held
+        // paragraph's source scope, which is a generic existing-revision
+        // refusal unrelated to note custody.
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(&legacy_raw)).unwrap();
+        let main = std::str::from_utf8(package.get_part("/word/document.xml").unwrap())
+            .unwrap()
+            .to_owned();
+        assert_eq!(main.matches(">payment<").count(), 1);
+        package.set_part(
+            "/word/document.xml",
+            main.replace(">payment<", ">updated payment<").into_bytes(),
+        );
+        let mut zip = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut zip).unwrap();
+        fs::write(&edited_path, zip.into_inner()).unwrap();
+    }
     let edited_bytes = fs::read(&edited_path).unwrap();
     let compared = temp.path.join("legacy-compared.docx");
     let out = cli(&[
