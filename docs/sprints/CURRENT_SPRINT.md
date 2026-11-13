@@ -59,7 +59,7 @@
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S | done | - |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
-| F-X323 | Return the current layout after an owned text replacement | S | in-progress | claude |
+| F-X323 | Return the current layout after an owned text replacement | S | done | - |
 
 ## Sequencing note
 
