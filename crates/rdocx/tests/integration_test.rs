@@ -33411,6 +33411,1199 @@ fn rich_region_row_companions_follow_renamed_bookmarks() {
     assert_eq!(legs, expected);
 }
 
+/// F-X318. Header and footer parts copied from a merged or imported fragment
+/// receive fresh identities, and their REF fields and anchors follow the
+/// fragment's renamed bookmarks in rich and section mail merge, region rows
+/// and `Document::import_fragment`. Bookmark ids defined in imported notes and
+/// comments stay distinct from body bookmarks.
+#[test]
+fn rich_merge_header_and_footer_copies_follow_renamed_bookmarks() {
+    use rdocx::{
+        ContentLocation, DocumentFragment, FieldEvaluationContext, FragmentConflictPolicy,
+        MailMergeData, MailMergeRecord, MailMergeValue,
+    };
+    use std::collections::{BTreeMap, BTreeSet};
+
+    const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
+    const COLOURS: [&str; 3] = ["red", "green", "blue"];
+
+    fn simple(target: &str) -> String {
+        format!(
+            r#"<w:fldSimple w:instr=" REF {target} \h "><w:r><w:t>ref</w:t></w:r></w:fldSimple><w:hyperlink w:anchor="{target}"><w:r><w:t>jump</w:t></w:r></w:hyperlink>"#
+        )
+    }
+    fn complex(target: &str) -> String {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> REF {target} \h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>cref</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:hyperlink w:anchor="{target}"><w:r><w:t>fjump</w:t></w:r></w:hyperlink>"#
+        )
+    }
+    fn field(name: &str) -> String {
+        format!(
+            r#"<w:p><w:fldSimple w:instr=" MERGEFIELD {name} "><w:r><w:t>{name}</w:t></w:r></w:fldSimple></w:p>"#
+        )
+    }
+    fn package_of(bytes: Vec<u8>) -> OpcPackage {
+        OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap()
+    }
+    fn written(package: &OpcPackage) -> Vec<u8> {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        bytes.into_inner()
+    }
+    fn part(package: &OpcPackage, name: &str) -> String {
+        package
+            .get_part(name)
+            .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+            .unwrap_or_default()
+    }
+    fn attr_values(xml: &str, needle: &str) -> Vec<String> {
+        xml.split(needle)
+            .skip(1)
+            .filter_map(|tail| tail.split('"').next())
+            .map(str::to_owned)
+            .collect()
+    }
+    fn edit_part(bytes: Vec<u8>, name: &str, edit: impl FnOnce(String) -> String) -> Vec<u8> {
+        let mut package = package_of(bytes);
+        let edited = edit(part(&package, name));
+        package.set_part(name, edited.into_bytes());
+        written(&package)
+    }
+    fn insert_after(xml: String, needle: &str, add: &str) -> String {
+        assert!(xml.contains(needle), "{needle}: {xml}");
+        xml.replacen(needle, &format!("{needle}{add}"), 1)
+    }
+    // The saved final `w:sectPr` of a main part.
+    fn final_sect(main: &str) -> String {
+        let start = main.rfind("<w:sectPr").unwrap();
+        let end = main.rfind("</w:sectPr>").unwrap() + "</w:sectPr>".len();
+        main[start..end].to_owned()
+    }
+    // The final `w:sectPr` copied into a new paragraph before it.
+    fn mid_body_section(main: String) -> String {
+        let start = main.rfind("<w:sectPr").unwrap();
+        let sect = final_sect(&main);
+        format!(
+            "{}<w:p><w:pPr>{sect}</w:pPr></w:p>{}",
+            &main[..start],
+            &main[start..]
+        )
+    }
+    // A body made of `inner`, with `seed`'s final section, over its package.
+    fn template(seed: &Document, inner: &str) -> Document {
+        let mut package = package_of(seed.clone_for_staging().to_bytes().unwrap());
+        let main = part(&package, "/word/document.xml");
+        let sect = main
+            .rfind("<w:sectPr")
+            .map(|start| main[start..main.rfind("</w:body>").unwrap()].to_owned())
+            .unwrap_or_else(|| "<w:sectPr/>".to_owned());
+        package.set_part(
+            "/word/document.xml",
+            format!("<w:document {W}><w:body>{inner}{sect}</w:body></w:document>").into_bytes(),
+        );
+        Document::from_bytes(&written(&package)).unwrap()
+    }
+    fn region(name: &str, inner: &str) -> String {
+        format!(
+            r#"<w:p><w:fldSimple w:instr=" MERGEFIELD TableStart:{name} "><w:r><w:t>s</w:t></w:r></w:fldSimple></w:p>{inner}<w:p><w:fldSimple w:instr=" MERGEFIELD TableEnd:{name} "><w:r><w:t>e</w:t></w:r></w:fldSimple></w:p>"#
+        )
+    }
+    fn record(values: Vec<(&str, MailMergeValue)>) -> MailMergeRecord {
+        let mut record = MailMergeRecord::default();
+        for (name, value) in values {
+            record.values.insert(name.to_owned(), value);
+        }
+        record
+    }
+    fn data(records: Vec<MailMergeRecord>) -> MailMergeData {
+        MailMergeData {
+            records,
+            sources: Default::default(),
+        }
+    }
+    // One `Body` record per tag.
+    fn bodies(tags: &[&str], build: fn(&str) -> Vec<u8>) -> MailMergeData {
+        data(
+            tags.iter()
+                .map(|tag| record(vec![("Body", MailMergeValue::Fragment(build(tag)))]))
+                .collect(),
+        )
+    }
+    // One record whose `Items` region holds one row per tag.
+    fn tagged_region(tags: &[&str], build: fn(&str) -> Vec<u8>) -> MailMergeData {
+        let mut parent = MailMergeRecord::default();
+        parent.regions.insert(
+            "Items".to_owned(),
+            tags.iter()
+                .map(|tag| record(vec![("Body", MailMergeValue::Fragment(build(tag)))]))
+                .collect(),
+        );
+        data(vec![parent])
+    }
+    // `records` records of `per` `Items` rows each, coloured in turn.
+    fn rows(records: usize, per: usize, build: fn(&str) -> Vec<u8>) -> MailMergeData {
+        data(
+            (0..records)
+                .map(|index| {
+                    let mut parent =
+                        record(vec![("Name", MailMergeValue::Text(format!("rec{index}")))]);
+                    parent.regions.insert(
+                        "Items".to_owned(),
+                        (0..per)
+                            .map(|row| {
+                                record(vec![(
+                                    "Body",
+                                    MailMergeValue::Fragment(build(
+                                        COLOURS[(index * per + row) % 3],
+                                    )),
+                                )])
+                            })
+                            .collect(),
+                    );
+                    parent
+                })
+                .collect(),
+        )
+    }
+    fn png() -> Vec<u8> {
+        let mut pixmap = resvg::tiny_skia::Pixmap::new(2, 2).unwrap();
+        pixmap.fill(resvg::tiny_skia::Color::from_rgba8(200, 0, 0, 255));
+        pixmap.encode_png().unwrap()
+    }
+    // The first header or footer part name with `prefix`, sorted.
+    fn first_part(bytes: &[u8], prefix: &str) -> String {
+        let package = package_of(bytes.to_vec());
+        let mut names = package
+            .parts
+            .keys()
+            .filter(|name| name.starts_with(prefix))
+            .cloned()
+            .collect::<Vec<_>>();
+        names.sort();
+        names.remove(0)
+    }
+    // The story fragment for `tag` and `target`: header text, then a simple
+    // REF and an anchor to `target`; footer text, then a complex REF and an
+    // anchor to `target`; a mid-body section break; and bookmark `Target`
+    // with text `target-T` first in the body.
+    fn story_fragment(tag: &str, target: &str) -> Vec<u8> {
+        let mut source = Document::new();
+        source.set_header(&format!("hdr-{tag}"));
+        source.set_footer(&format!("ftr-{tag}"));
+        source.add_paragraph(&format!("body-{tag}"));
+        let mut package = package_of(source.to_bytes().unwrap());
+        let stories = package
+            .parts
+            .keys()
+            .filter(|name| name.starts_with("/word/header") || name.starts_with("/word/footer"))
+            .cloned()
+            .collect::<Vec<_>>();
+        let mut edited = 0;
+        for name in stories {
+            let xml = part(&package, &name);
+            for (needle, add) in [
+                (format!("hdr-{tag}</w:t></w:r>"), simple(target)),
+                (format!("ftr-{tag}</w:t></w:r>"), complex(target)),
+            ] {
+                if xml.contains(&needle) {
+                    package.set_part(&name, insert_after(xml.clone(), &needle, &add).into_bytes());
+                    edited += 1;
+                }
+            }
+        }
+        assert_eq!(edited, 2, "header and footer edited");
+        let main = mid_body_section(part(&package, "/word/document.xml"));
+        let main = insert_after(
+            main,
+            "<w:body>",
+            &format!(
+                r#"<w:p><w:bookmarkStart w:id="0" w:name="Target"/><w:r><w:t>target-{tag}</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>"#
+            ),
+        );
+        package.set_part("/word/document.xml", main.into_bytes());
+        written(&package)
+    }
+    fn target_story(tag: &str) -> Vec<u8> {
+        story_fragment(tag, "Target")
+    }
+    fn mark_story(tag: &str) -> Vec<u8> {
+        story_fragment(tag, "Mark")
+    }
+    // The story fragment whose header defines `HdrMark` and references it,
+    // with a body paragraph referencing `HdrMark` first.
+    fn header_bookmark_fragment(tag: &str) -> Vec<u8> {
+        let bytes = target_story(tag);
+        let header = first_part(&bytes, "/word/header");
+        let bytes = edit_part(bytes, &header, |xml| {
+            insert_after(
+                xml,
+                &format!("hdr-{tag}</w:t></w:r>"),
+                &format!(
+                    r#"<w:bookmarkStart w:id="7" w:name="HdrMark"/><w:r><w:t>hm-{tag}</w:t></w:r><w:bookmarkEnd w:id="7"/>{}"#,
+                    simple("HdrMark")
+                ),
+            )
+        });
+        edit_part(bytes, "/word/document.xml", |xml| {
+            insert_after(
+                xml,
+                "<w:body>",
+                &format!("<w:p>{}</w:p>", simple("HdrMark")),
+            )
+        })
+    }
+    // A header picture, block content control 5, a paragraph with
+    // `w14:paraId`, and insertion 9, a body picture and a mid-body break.
+    fn header_identity_fragment(tag: &str) -> Vec<u8> {
+        let mut source = Document::new();
+        let png = png();
+        source.set_header_image(&png, "h.png", Length::inches(1.0), Length::inches(1.0));
+        source.add_paragraph(&format!("body-{tag}"));
+        source.add_picture(&png, "b.png", Length::inches(1.0), Length::inches(1.0));
+        let bytes = source.to_bytes().unwrap();
+        let header = first_part(&bytes, "/word/header");
+        let bytes = edit_part(bytes, &header, |xml| {
+            let at = xml.rfind("</w:hdr>").unwrap();
+            format!(
+                r#"{}<w:sdt><w:sdtPr><w:id w:val="5"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>sdt-{tag}</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:paraId="1A2B3C4D" w14:textId="77777777"><w:r><w:t>para-{tag}</w:t></w:r></w:p><w:p><w:ins w:id="9" w:author="F318" w:date="2026-01-01T00:00:00Z"><w:r><w:t>ins-{tag}</w:t></w:r></w:ins></w:p>{}"#,
+                &xml[..at],
+                &xml[at..]
+            )
+        });
+        edit_part(bytes, "/word/document.xml", mid_body_section)
+    }
+    // The header identity fragment with its picture paragraph repeated.
+    fn repeated_drawing_fragment(tag: &str) -> Vec<u8> {
+        let bytes = header_identity_fragment(tag);
+        let header = first_part(&bytes, "/word/header");
+        edit_part(bytes, &header, |xml| {
+            let drawing = xml.find("<w:drawing").unwrap();
+            let start = xml[..drawing]
+                .rfind("<w:p>")
+                .or_else(|| xml[..drawing].rfind("<w:p "))
+                .unwrap();
+            let end = drawing + xml[drawing..].find("</w:p>").unwrap() + "</w:p>".len();
+            let paragraph = xml[start..end].to_owned();
+            format!("{}{paragraph}{}", &xml[..end], &xml[end..])
+        })
+    }
+    // The body holds `Target`, then a REF and anchor to the companion mark.
+    fn companion_body(bytes: Vec<u8>, tag: &str, mark: &str) -> Vec<u8> {
+        edit_part(bytes, "/word/document.xml", |xml| {
+            insert_after(
+                xml,
+                "<w:body>",
+                &format!(
+                    r#"<w:p><w:bookmarkStart w:id="0" w:name="Target"/><w:r><w:t>target-{tag}</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p><w:p>{}</w:p>"#,
+                    simple(mark)
+                ),
+            )
+        })
+    }
+    // The footnote defines `NoteMark` with id 5.
+    fn note_mark_fragment(tag: &str) -> Vec<u8> {
+        let mut source = Document::new();
+        let id = source.add_footnote(&format!("note-{tag}"));
+        source
+            .add_paragraph(&format!("body-{tag}"))
+            .add_footnote_ref(id);
+        let bytes = edit_part(source.to_bytes().unwrap(), "/word/footnotes.xml", |xml| {
+            insert_after(
+                xml,
+                &format!("note-{tag}</w:t></w:r>"),
+                &format!(
+                    r#"<w:bookmarkStart w:id="5" w:name="NoteMark"/><w:r><w:t>nm-{tag}</w:t></w:r><w:bookmarkEnd w:id="5"/>"#
+                ),
+            )
+        });
+        companion_body(bytes, tag, "NoteMark")
+    }
+    // The comment defines `CommentMark` with id 6.
+    fn comment_mark_fragment(tag: &str) -> Vec<u8> {
+        let mut source = Document::new();
+        source.add_paragraph(&format!("commented-{tag}"));
+        source
+            .add_comment(
+                RunRange {
+                    start: RunPosition {
+                        body_index: 0,
+                        run_index: 0,
+                    },
+                    end: RunPosition {
+                        body_index: 0,
+                        run_index: 1,
+                    },
+                },
+                "F318",
+                None,
+                &format!("comment-{tag}"),
+            )
+            .unwrap();
+        let bytes = edit_part(source.to_bytes().unwrap(), "/word/comments.xml", |xml| {
+            insert_after(
+                xml,
+                &format!("comment-{tag}</w:t></w:r>"),
+                &format!(
+                    r#"<w:bookmarkStart w:id="6" w:name="CommentMark"/><w:r><w:t>cm-{tag}</w:t></w:r><w:bookmarkEnd w:id="6"/>"#
+                ),
+            )
+        });
+        companion_body(bytes, tag, "CommentMark")
+    }
+    // The note mark fragment whose body `Target` takes the footnote's id 5.
+    fn shared_id_fragment(tag: &str) -> Vec<u8> {
+        edit_part(note_mark_fragment(tag), "/word/document.xml", |xml| {
+            xml.replacen(
+                r#"<w:bookmarkStart w:id="0" w:name="Target"/>"#,
+                r#"<w:bookmarkStart w:id="5" w:name="Target"/>"#,
+                1,
+            )
+            .replacen(
+                r#"<w:bookmarkEnd w:id="0"/>"#,
+                r#"<w:bookmarkEnd w:id="5"/>"#,
+                1,
+            )
+        })
+    }
+    // The header defines `HdrMark` and references `FtrMark`, the footer
+    // defines `FtrMark` and references `HdrMark`. With `footer_first`, every
+    // section lists its footer reference first.
+    fn cross_fragment(tag: &str, footer_first: bool) -> Vec<u8> {
+        let bytes = target_story(tag);
+        let header = first_part(&bytes, "/word/header");
+        let footer = first_part(&bytes, "/word/footer");
+        let bytes = edit_part(bytes, &header, |xml| {
+            insert_after(
+                xml,
+                &format!("hdr-{tag}</w:t></w:r>"),
+                &format!(
+                    r#"<w:bookmarkStart w:id="7" w:name="HdrMark"/><w:r><w:t>hm-{tag}</w:t></w:r><w:bookmarkEnd w:id="7"/>{}"#,
+                    simple("FtrMark")
+                ),
+            )
+        });
+        let bytes = edit_part(bytes, &footer, |xml| {
+            insert_after(
+                xml,
+                &format!("ftr-{tag}</w:t></w:r>"),
+                &format!(
+                    r#"<w:bookmarkStart w:id="8" w:name="FtrMark"/><w:r><w:t>fm-{tag}</w:t></w:r><w:bookmarkEnd w:id="8"/>{}"#,
+                    simple("HdrMark")
+                ),
+            )
+        });
+        if !footer_first {
+            return bytes;
+        }
+        edit_part(bytes, "/word/document.xml", |xml| {
+            let tag_of = |open: &str| {
+                let at = xml.find(open).unwrap();
+                xml[at..at + xml[at..].find("/>").unwrap() + 2].to_owned()
+            };
+            let (h, f) = (tag_of("<w:headerReference"), tag_of("<w:footerReference"));
+            let swapped = xml.replace(&format!("{h}{f}"), &format!("{f}{h}"));
+            assert_ne!(swapped, xml, "header and footer references not adjacent");
+            swapped
+        })
+    }
+    fn cross_header_first(tag: &str) -> Vec<u8> {
+        cross_fragment(tag, false)
+    }
+    fn cross_footer_first(tag: &str) -> Vec<u8> {
+        cross_fragment(tag, true)
+    }
+    // The story fragment with an original body bookmark `MailMerge1`, text
+    // `decoy-T`, after the `Target` paragraph.
+    fn decoy_body_fragment(tag: &str) -> Vec<u8> {
+        edit_part(target_story(tag), "/word/document.xml", |xml| {
+            insert_after(
+                xml,
+                &format!(r#"target-{tag}</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>"#),
+                &format!(
+                    r#"<w:p><w:bookmarkStart w:id="9" w:name="MailMerge1"/><w:r><w:t>decoy-{tag}</w:t></w:r><w:bookmarkEnd w:id="9"/></w:p>"#
+                ),
+            )
+        })
+    }
+    // The story fragment whose header defines an original `MailMerge1`, text
+    // `hdecoy-T`, beside its REF to `Target`.
+    fn decoy_header_fragment(tag: &str) -> Vec<u8> {
+        let bytes = target_story(tag);
+        let header = first_part(&bytes, "/word/header");
+        edit_part(bytes, &header, |xml| {
+            insert_after(
+                xml,
+                &format!("hdr-{tag}</w:t></w:r>"),
+                &format!(
+                    r#"<w:bookmarkStart w:id="9" w:name="MailMerge1"/><w:r><w:t>hdecoy-{tag}</w:t></w:r><w:bookmarkEnd w:id="9"/>"#
+                ),
+            )
+        })
+    }
+
+    // The saved main part cut after each `</w:sectPr>` or `<w:sectPr/>`.
+    fn sections(xml: &str) -> Vec<&str> {
+        let mut out = Vec::new();
+        let mut rest = xml;
+        while let Some(end) = ["</w:sectPr>", "<w:sectPr/>"]
+            .iter()
+            .filter_map(|close| rest.find(close).map(|at| at + close.len()))
+            .min()
+        {
+            out.push(&rest[..end]);
+            rest = &rest[end..];
+        }
+        out
+    }
+    // Each simple REF, complex REF and anchor name in a story.
+    fn references(xml: &str) -> Vec<(&'static str, String)> {
+        let mut out = attr_values(xml, r#"w:instr=""#)
+            .into_iter()
+            .filter(|instr| instr.trim_start().starts_with("REF"))
+            .map(|instr| {
+                (
+                    "ref",
+                    instr.split_whitespace().nth(1).unwrap_or("").to_owned(),
+                )
+            })
+            .collect::<Vec<_>>();
+        for tail in xml.split("<w:instrText").skip(1) {
+            let text = &tail[tail.find('>').unwrap() + 1..tail.find("</w:instrText>").unwrap()];
+            if text.trim_start().starts_with("REF") {
+                out.push((
+                    "cref",
+                    text.split_whitespace().nth(1).unwrap_or("").to_owned(),
+                ));
+            }
+        }
+        out.extend(
+            attr_values(xml, r#"w:anchor=""#)
+                .into_iter()
+                .map(|name| ("anchor", name)),
+        );
+        out
+    }
+    fn reference_ids(slice: &str, element: &str) -> Vec<String> {
+        slice
+            .split(element)
+            .skip(1)
+            .filter_map(|tail| {
+                let tag = &tail[..tail.find("/>").unwrap_or(tail.len())];
+                attr_values(tag, r#"r:id=""#).into_iter().next()
+            })
+            .collect()
+    }
+    // The header and footer part names one section references, in order.
+    fn section_parts(package: &OpcPackage, slice: &str) -> Vec<Result<String, String>> {
+        let rels = package
+            .get_part_rels("/word/document.xml")
+            .cloned()
+            .unwrap_or_default();
+        reference_ids(slice, "<w:headerReference")
+            .into_iter()
+            .chain(reference_ids(slice, "<w:footerReference"))
+            .map(|id| {
+                rels.get_by_id(&id)
+                    .map(|rel| OpcPackage::resolve_rel_target("/word/document.xml", &rel.target))
+                    .ok_or(id)
+            })
+            .collect()
+    }
+    fn tags<'a>(xml: &'a str, open: &str) -> Vec<&'a str> {
+        xml.split(open)
+            .skip(1)
+            .map(|tail| &tail[..tail.find('>').unwrap_or(tail.len())])
+            .collect()
+    }
+    fn distinct(values: &[String]) -> bool {
+        values.iter().collect::<BTreeSet<_>>().len() == values.len()
+    }
+    // Every REF outcome a field update would apply, on the reopened bytes.
+    fn evaluations(bytes: &[u8], instruction: bool) -> Vec<String> {
+        Document::from_bytes(bytes)
+            .unwrap()
+            .evaluate_fields(&FieldEvaluationContext::default())
+            .unwrap()
+            .into_iter()
+            .filter(|evaluation| evaluation.instruction.trim_start().starts_with("REF"))
+            .map(|evaluation| {
+                if instruction {
+                    format!(
+                        "{} => {:?}",
+                        evaluation.instruction.trim(),
+                        evaluation.outcome
+                    )
+                } else {
+                    format!("{:?}", evaluation.outcome)
+                }
+            })
+            .collect()
+    }
+    // Per section, each REF and anchor of the header and footer parts it
+    // references: `own` when that section holds the bookmark, `other` when
+    // another section does, `dangling` otherwise. Then every REF outcome.
+    fn story_report(document: &mut Document) -> String {
+        let bytes = document.to_bytes().unwrap();
+        let package = package_of(bytes.clone());
+        let main = part(&package, "/word/document.xml");
+        let all_marks = attr_values(&main, r#"w:name=""#);
+        let mut shown = Vec::new();
+        for (index, slice) in sections(&main).iter().enumerate() {
+            let marks = attr_values(slice, r#"w:name=""#);
+            let mut seen = BTreeSet::new();
+            for name in section_parts(&package, slice) {
+                let name = match name {
+                    Ok(name) => name,
+                    Err(id) => {
+                        shown.push(format!("s{index} {id} missing"));
+                        continue;
+                    }
+                };
+                if !seen.insert(name.clone()) {
+                    continue;
+                }
+                for (kind, target) in references(&part(&package, &name)) {
+                    let state = if marks.contains(&target) {
+                        "own"
+                    } else if all_marks.contains(&target) {
+                        "other"
+                    } else {
+                        "dangling"
+                    };
+                    shown.push(format!(
+                        "s{index} {} {kind} {target} {state}",
+                        name.trim_start_matches("/word/")
+                    ));
+                }
+            }
+        }
+        format!(
+            "marks {all_marks:?} stories {shown:?} evaluations {:?}",
+            evaluations(&bytes, true)
+        )
+    }
+    // For the main part and every header and footer part, the bookmark
+    // `id:name` pairs, `wp:docPr`, `pic:cNvPr`, content control and `w:ins`
+    // ids and the `w14:paraId` count, whether each kind is distinct across
+    // them, then per section whether each body REF to a name the body does
+    // not define names a bookmark of a header that section references. Then
+    // every REF outcome.
+    fn identity_report(document: &mut Document) -> String {
+        let bytes = document.to_bytes().unwrap();
+        let package = package_of(bytes.clone());
+        let main = part(&package, "/word/document.xml");
+        let mut names = package
+            .parts
+            .keys()
+            .filter(|name| name.starts_with("/word/header") || name.starts_with("/word/footer"))
+            .cloned()
+            .collect::<Vec<_>>();
+        names.sort();
+        let mut all = BTreeMap::<&str, Vec<String>>::new();
+        let mut shown = Vec::new();
+        for name in std::iter::once("/word/document.xml".to_owned()).chain(names) {
+            let xml = part(&package, &name);
+            let marks = tags(&xml, "<w:bookmarkStart")
+                .into_iter()
+                .map(|tag| {
+                    format!(
+                        "{}:{}",
+                        attr_values(tag, r#"w:id=""#).join(""),
+                        attr_values(tag, r#"w:name=""#).join("")
+                    )
+                })
+                .collect::<Vec<_>>();
+            let doc_pr = attr_values(&xml, r#"<wp:docPr id=""#);
+            let nv = attr_values(&xml, r#"<pic:cNvPr id=""#);
+            let sdt = attr_values(&xml, r#"<w:id w:val=""#);
+            let ins = attr_values(&xml, r#"<w:ins w:id=""#);
+            let para = xml.matches("w14:paraId=").count();
+            for (kind, values) in [
+                (
+                    "bookmark id",
+                    marks
+                        .iter()
+                        .map(|mark| mark.split(':').next().unwrap().to_owned())
+                        .collect::<Vec<_>>(),
+                ),
+                (
+                    "bookmark name",
+                    marks
+                        .iter()
+                        .map(|mark| mark.split(':').nth(1).unwrap().to_owned())
+                        .collect(),
+                ),
+                ("docPr", doc_pr.clone()),
+                ("sdt", sdt.clone()),
+                ("ins", ins.clone()),
+            ] {
+                all.entry(kind).or_default().extend(values);
+            }
+            shown.push(format!(
+                "{} marks {marks:?} docPr {doc_pr:?} cNvPr {nv:?} sdt {sdt:?} ins {ins:?} paraId {para}",
+                name.trim_start_matches("/word/")
+            ));
+        }
+        let flags = all
+            .iter()
+            .map(|(kind, values)| format!("{kind} distinct {}", distinct(values)))
+            .collect::<Vec<_>>();
+        let mut body_refs = Vec::new();
+        for (index, slice) in sections(&main).iter().enumerate() {
+            let mut own = BTreeSet::new();
+            for name in section_parts(&package, slice).into_iter().flatten() {
+                for tag in tags(&part(&package, &name), "<w:bookmarkStart") {
+                    own.extend(attr_values(tag, r#"w:name=""#));
+                }
+            }
+            let body_marks = attr_values(slice, r#"w:name=""#);
+            for (kind, target) in references(slice) {
+                if kind == "anchor" || body_marks.contains(&target) {
+                    continue;
+                }
+                let state = if own.contains(&target) {
+                    "own-header"
+                } else {
+                    "not-own"
+                };
+                body_refs.push(format!("s{index} body {kind} {target} {state}"));
+            }
+        }
+        format!(
+            "{flags:?} parts {shown:?} body {body_refs:?} evaluations {:?}",
+            evaluations(&bytes, true)
+        )
+    }
+    // Bookmark `id:name` pairs of the main, footnotes and comments parts,
+    // whether ids and names are each distinct across them, then every REF
+    // outcome.
+    fn companion_ids_report(document: &mut Document) -> String {
+        let bytes = document.to_bytes().unwrap();
+        let package = package_of(bytes.clone());
+        let mut ids = Vec::new();
+        let mut names = Vec::new();
+        let mut shown = Vec::new();
+        for name in [
+            "/word/document.xml",
+            "/word/footnotes.xml",
+            "/word/comments.xml",
+        ] {
+            let xml = part(&package, name);
+            let marks = tags(&xml, "<w:bookmarkStart")
+                .into_iter()
+                .map(|tag| {
+                    let id = attr_values(tag, r#"w:id=""#).join("");
+                    let mark = attr_values(tag, r#"w:name=""#).join("");
+                    ids.push(id.clone());
+                    names.push(mark.clone());
+                    format!("{id}:{mark}")
+                })
+                .collect::<Vec<_>>();
+            shown.push(format!("{} {marks:?}", name.trim_start_matches("/word/")));
+        }
+        format!(
+            "ids distinct {} names distinct {} {shown:?} evaluations {:?}",
+            distinct(&ids),
+            distinct(&names),
+            evaluations(&bytes, true)
+        )
+    }
+    // Per section, each REF and anchor of the header and footer parts it
+    // references to a name that is not a main-body bookmark, `own` when one
+    // of those parts defines it, `dangling` otherwise. Then every REF outcome.
+    fn cross_report(document: &mut Document) -> String {
+        let bytes = document.to_bytes().unwrap();
+        let package = package_of(bytes.clone());
+        let main = part(&package, "/word/document.xml");
+        let body_marks = attr_values(&main, r#"w:name=""#);
+        let mut shown = Vec::new();
+        for (index, slice) in sections(&main).iter().enumerate() {
+            let parts = section_parts(&package, slice)
+                .into_iter()
+                .flatten()
+                .collect::<BTreeSet<_>>();
+            let defined = parts
+                .iter()
+                .flat_map(|name| {
+                    tags(&part(&package, name), "<w:bookmarkStart")
+                        .into_iter()
+                        .flat_map(|tag| attr_values(tag, r#"w:name=""#))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<BTreeSet<_>>();
+            for name in &parts {
+                for (kind, target) in references(&part(&package, name)) {
+                    if target == "Target"
+                        || (target.starts_with("MailMerge")
+                            && !defined.contains(&target)
+                            && body_marks.contains(&target))
+                    {
+                        continue;
+                    }
+                    let state = if defined.contains(&target) {
+                        "own"
+                    } else {
+                        "dangling"
+                    };
+                    shown.push(format!(
+                        "s{index} {} {kind} {target} {state}",
+                        name.trim_start_matches("/word/")
+                    ));
+                }
+            }
+        }
+        format!("{shown:?} evaluations {:?}", evaluations(&bytes, false))
+    }
+
+    // Runs one merge, folding a changed template into the outcome.
+    fn merged<T>(
+        template: &Document,
+        merge: impl FnOnce(&Document) -> rdocx::Result<T>,
+    ) -> Result<T, String> {
+        let before = template.clone_for_staging().to_bytes().unwrap();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| merge(template)));
+        if template.clone_for_staging().to_bytes().unwrap() != before {
+            return Err("template changed".to_owned());
+        }
+        match result {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(error)) => Err(format!("error {error:?}")),
+            Err(_) => Err("panic".to_owned()),
+        }
+    }
+    // One leg per rich output, then one leg for the sections merge.
+    fn both(
+        leg: &str,
+        template: &Document,
+        records: &MailMergeData,
+        report: fn(&mut Document) -> String,
+    ) -> Vec<(String, String)> {
+        let mut legs = match merged(template, |template| template.mail_merge_rich(records, None)) {
+            Ok(outputs) => outputs
+                .into_iter()
+                .enumerate()
+                .map(|(index, mut output)| (format!("{leg} rich{index}"), report(&mut output)))
+                .collect(),
+            Err(error) => vec![(format!("{leg} rich"), error)],
+        };
+        let outcome = match merged(template, |template| {
+            template.mail_merge_sections_rich(records, None)
+        }) {
+            Ok(mut output) => report(&mut output),
+            Err(error) => error,
+        };
+        legs.push((format!("{leg} sections"), outcome));
+        legs
+    }
+    // `import_fragment` of each tag's whole fragment body at the end of a
+    // one-paragraph destination body, in order.
+    fn imported(
+        build: fn(&str) -> Vec<u8>,
+        tags: &[&str],
+        policy: FragmentConflictPolicy,
+        report: fn(&mut Document) -> String,
+    ) -> String {
+        let mut destination = Document::new();
+        destination.add_paragraph("destination");
+        let outcome = (|| -> rdocx::Result<String> {
+            for tag in tags {
+                let source = Document::from_bytes(&build(tag))?;
+                let start = source.direct_body_item_location(0)?.unwrap();
+                let end = ContentLocation::end(start.story().clone());
+                let fragment = DocumentFragment::from_range(&source, &start, &end, false)?;
+                let story = body_story(&destination);
+                destination.import_fragment(&ContentLocation::end(story), &fragment, policy)?;
+            }
+            Ok(report(&mut destination))
+        })();
+        outcome.unwrap_or_else(|error| format!("error {error:?}"))
+    }
+
+    let seed = Document::new();
+    let body = template(&seed, &field("Body"));
+    let region_body = template(&seed, &region("Items", &field("Body")));
+    let abc = ["a", "b", "c"];
+    let mut legs = Vec::new();
+    // A1, A2. Header and footer name the fragment's own bookmark `Target`.
+    legs.extend(both(
+        "A1A2",
+        &body,
+        &bodies(&COLOURS, target_story),
+        story_report,
+    ));
+    // A3. The template holds `Mark` around `Name`, and each fragment header
+    // and footer name `Mark`.
+    let mark = r#"<w:p><w:bookmarkStart w:id="0" w:name="Mark"/><w:fldSimple w:instr=" MERGEFIELD Name "><w:r><w:t>Name</w:t></w:r></w:fldSimple><w:bookmarkEnd w:id="0"/></w:p>"#;
+    let marked = template(&seed, &format!("{mark}{}", field("Body")));
+    let mark_records = data(
+        COLOURS
+            .iter()
+            .map(|colour| {
+                record(vec![
+                    ("Name", MailMergeValue::Text(format!("name-{colour}"))),
+                    ("Body", MailMergeValue::Fragment(mark_story(colour))),
+                ])
+            })
+            .collect(),
+    );
+    legs.extend(both("A3", &marked, &mark_records, story_report));
+    // A4. A template-held header, referenced from a template section break
+    // that every record copies, names the template bookmark `Mark`.
+    let mut held = Document::new();
+    held.set_header("tmpl-hdr");
+    let held_bytes = held.to_bytes().unwrap();
+    let header_name = {
+        let package = package_of(held_bytes.clone());
+        package
+            .parts
+            .keys()
+            .find(|name| part(&package, name).contains("tmpl-hdr"))
+            .cloned()
+            .unwrap()
+    };
+    let held_bytes = edit_part(held_bytes, &header_name, |xml| {
+        insert_after(xml, "tmpl-hdr</w:t></w:r>", &simple("Mark"))
+    });
+    let held = Document::from_bytes(&held_bytes).unwrap();
+    let held_sect = final_sect(&part(&package_of(held_bytes), "/word/document.xml"));
+    let held_template = template(
+        &held,
+        &format!(
+            "{mark}{}<w:p><w:pPr>{held_sect}</w:pPr></w:p>",
+            field("Body")
+        ),
+    );
+    let outcome = match merged(&held_template, |template| {
+        template.mail_merge_sections_rich(&mark_records, None)
+    }) {
+        Ok(mut output) => {
+            let package = package_of(output.to_bytes().unwrap());
+            format!(
+                "held {:?} report {}",
+                references(&part(&package, &header_name)),
+                story_report(&mut output)
+            )
+        }
+        Err(error) => error,
+    };
+    legs.push(("A4 sections".to_owned(), outcome));
+    // A4 region. The template section break that references the held header
+    // sits inside an `Items` region beside the `Mark` paragraph, and every
+    // row renames `Mark`. The held header keeps its references and bytes.
+    let held_region = template(
+        &held,
+        &region(
+            "Items",
+            &format!("{mark}<w:p><w:pPr>{held_sect}</w:pPr></w:p>"),
+        ),
+    );
+    let held_header = part(
+        &package_of(held_region.clone_for_staging().to_bytes().unwrap()),
+        &header_name,
+    );
+    let named_rows = {
+        let mut parent = MailMergeRecord::default();
+        parent.regions.insert(
+            "Items".to_owned(),
+            ["red", "green"]
+                .iter()
+                .map(|colour| {
+                    record(vec![(
+                        "Name",
+                        MailMergeValue::Text(format!("name-{colour}")),
+                    )])
+                })
+                .collect(),
+        );
+        data(vec![parent])
+    };
+    let held_report = |document: &mut Document| {
+        let header = part(&package_of(document.to_bytes().unwrap()), &header_name);
+        format!(
+            "held {:?} unchanged {}",
+            references(&header),
+            header == held_header
+        )
+    };
+    let outcome = match merged(&held_region, |template| {
+        template.mail_merge_rich(&named_rows, None)
+    }) {
+        Ok(outputs) => outputs
+            .into_iter()
+            .map(|mut output| held_report(&mut output))
+            .collect::<Vec<_>>()
+            .join(" | "),
+        Err(error) => error,
+    };
+    legs.push(("A4 region rich".to_owned(), outcome));
+    let outcome = match merged(&held_region, |template| {
+        template.mail_merge_sections_rich(&named_rows, None)
+    }) {
+        Ok(mut output) => held_report(&mut output),
+        Err(error) => error,
+    };
+    legs.push(("A4 region sections".to_owned(), outcome));
+    // A5. `import_fragment` of the story fragment twice.
+    for (leg, policy, tags) in [
+        (
+            "A5a import default",
+            FragmentConflictPolicy::default(),
+            ["red", "green"],
+        ),
+        (
+            "A5b import rename_all",
+            FragmentConflictPolicy::rename_all(),
+            ["red", "green"],
+        ),
+        (
+            "A5c import default same twice",
+            FragmentConflictPolicy::default(),
+            ["red", "red"],
+        ),
+    ] {
+        legs.push((
+            leg.to_owned(),
+            imported(target_story, &tags, policy, story_report),
+        ));
+    }
+    // A6. Region rows whose fragment carries the header and footer.
+    legs.extend(both(
+        "A6",
+        &region_body,
+        &rows(2, 2, target_story),
+        story_report,
+    ));
+    // A7. The destination already holds a header byte-equal to the
+    // fragment's, so the default policy reuses it unchanged.
+    let outcome = (|| -> rdocx::Result<String> {
+        let mut destination = Document::from_bytes(&target_story("red"))?;
+        let before = package_of(destination.clone_for_staging().to_bytes()?);
+        let source = Document::from_bytes(&target_story("red"))?;
+        let start = source.direct_body_item_location(0)?.unwrap();
+        let end = ContentLocation::end(start.story().clone());
+        let fragment = DocumentFragment::from_range(&source, &start, &end, false)?;
+        let story = body_story(&destination);
+        destination.import_fragment(
+            &ContentLocation::end(story),
+            &fragment,
+            FragmentConflictPolicy::default(),
+        )?;
+        let after = package_of(destination.clone_for_staging().to_bytes()?);
+        let mut names = after.parts.keys().cloned().collect::<Vec<_>>();
+        names.sort();
+        let stories = names
+            .iter()
+            .filter(|name| name.starts_with("/word/header") || name.starts_with("/word/footer"))
+            .map(|name| {
+                format!(
+                    "{} {:?} same-as-before {}",
+                    name.trim_start_matches("/word/"),
+                    references(&part(&after, name)),
+                    part(&after, name) == part(&before, name)
+                )
+            })
+            .collect::<Vec<_>>();
+        Ok(format!("{stories:?} {}", story_report(&mut destination)))
+    })();
+    legs.push((
+        "A7 reuse".to_owned(),
+        outcome.unwrap_or_else(|error| format!("error {error:?}")),
+    ));
+    // A10, A11. Header-defined bookmarks, and header drawing, content
+    // control, paragraph and revision ids, through every importer consumer.
+    for (leg, build) in [
+        ("A10", header_bookmark_fragment as fn(&str) -> Vec<u8>),
+        ("A11", header_identity_fragment),
+    ] {
+        legs.extend(both(
+            &format!("{leg}ab"),
+            &body,
+            &bodies(&COLOURS, build),
+            identity_report,
+        ));
+        for (name, policy) in [
+            ("default", FragmentConflictPolicy::default()),
+            ("rename_all", FragmentConflictPolicy::rename_all()),
+        ] {
+            legs.push((
+                format!("{leg}c import {name}"),
+                imported(build, &["red", "green"], policy, identity_report),
+            ));
+        }
+        legs.extend(both(
+            &format!("{leg}d region"),
+            &region_body,
+            &rows(1, 2, build),
+            identity_report,
+        ));
+    }
+    // A12. Two drawings in one header share one `wp:docPr` id.
+    legs.extend(both(
+        "A12",
+        &body,
+        &bodies(&COLOURS, repeated_drawing_fragment),
+        identity_report,
+    ));
+    // A13. Bookmarks defined in imported notes and comments.
+    for (sections, region_rows, import, build) in [
+        (
+            "A13a",
+            "A13b region",
+            "A13c import",
+            note_mark_fragment as fn(&str) -> Vec<u8>,
+        ),
+        ("A13d", "A13e region", "A13f import", comment_mark_fragment),
+    ] {
+        legs.extend(both(
+            sections,
+            &body,
+            &bodies(&abc, build),
+            companion_ids_report,
+        ));
+        legs.extend(both(
+            region_rows,
+            &region_body,
+            &tagged_region(&["d", "e"], build),
+            companion_ids_report,
+        ));
+        legs.push((
+            import.to_owned(),
+            imported(
+                build,
+                &["f", "g"],
+                FragmentConflictPolicy::rename_all(),
+                companion_ids_report,
+            ),
+        ));
+    }
+    legs.extend(both(
+        "A13g",
+        &body,
+        &bodies(&abc, shared_id_fragment),
+        companion_ids_report,
+    ));
+    // A14. A header references a footer bookmark and the footer a header
+    // bookmark, header listed first and footer listed first.
+    legs.extend(both(
+        "A14a",
+        &body,
+        &bodies(&abc, cross_header_first),
+        cross_report,
+    ));
+    legs.extend(both(
+        "A14b",
+        &body,
+        &bodies(&abc, cross_footer_first),
+        cross_report,
+    ));
+    // A15. Original names of the fresh `MailMerge` form, in the body and in
+    // the header.
+    for (leg, build) in [
+        ("A15a", decoy_body_fragment as fn(&str) -> Vec<u8>),
+        ("A15b", decoy_header_fragment),
+    ] {
+        legs.extend(both(leg, &body, &bodies(&abc, build), story_report));
+        legs.push((
+            format!("{leg} import"),
+            imported(
+                build,
+                &["f", "g"],
+                FragmentConflictPolicy::rename_all(),
+                story_report,
+            ),
+        ));
+    }
+
+    // The revision 4 prototype's outcomes and the A4 region legs, one
+    // `leg: outcome` line each.
+    const EXPECTED: &str = r#"A1A2 rich0: marks ["MailMerge1"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge1 \\h => Resolved(\"target-red\")"]
+A1A2 rich1: marks ["MailMerge1"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-green\")", "REF MailMerge1 \\h => Resolved(\"target-green\")"]
+A1A2 rich2: marks ["MailMerge1"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-blue\")", "REF MailMerge1 \\h => Resolved(\"target-blue\")"]
+A1A2 sections: marks ["MailMerge1", "MailMerge4", "MailMerge5"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own", "s2 header1-merge-1.xml ref MailMerge4 own", "s2 header1-merge-1.xml anchor MailMerge4 own", "s2 footer1-merge-1.xml cref MailMerge4 own", "s2 footer1-merge-1.xml anchor MailMerge4 own", "s4 header1-merge-2.xml ref MailMerge5 own", "s4 header1-merge-2.xml anchor MailMerge5 own", "s4 footer1-merge-2.xml cref MailMerge5 own", "s4 footer1-merge-2.xml anchor MailMerge5 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge4 \\h => Resolved(\"target-green\")", "REF MailMerge5 \\h => Resolved(\"target-blue\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge4 \\h => Resolved(\"target-green\")", "REF MailMerge5 \\h => Resolved(\"target-blue\")"]
+A3 rich0: marks ["Mark", "MailMerge1"] stories ["s0 header1.xml ref Mark own", "s0 header1.xml anchor Mark own", "s0 footer1.xml cref Mark own", "s0 footer1.xml anchor Mark own"] evaluations ["REF Mark \\h => Resolved(\"name-red\")", "REF Mark \\h => Resolved(\"name-red\")"]
+A3 rich1: marks ["Mark", "MailMerge1"] stories ["s0 header1.xml ref Mark own", "s0 header1.xml anchor Mark own", "s0 footer1.xml cref Mark own", "s0 footer1.xml anchor Mark own"] evaluations ["REF Mark \\h => Resolved(\"name-green\")", "REF Mark \\h => Resolved(\"name-green\")"]
+A3 rich2: marks ["Mark", "MailMerge1"] stories ["s0 header1.xml ref Mark own", "s0 header1.xml anchor Mark own", "s0 footer1.xml cref Mark own", "s0 footer1.xml anchor Mark own"] evaluations ["REF Mark \\h => Resolved(\"name-blue\")", "REF Mark \\h => Resolved(\"name-blue\")"]
+A3 sections: marks ["Mark", "MailMerge1", "MailMerge4", "MailMerge5", "MailMerge6", "MailMerge7"] stories ["s0 header1.xml ref Mark own", "s0 header1.xml anchor Mark own", "s0 footer1.xml cref Mark own", "s0 footer1.xml anchor Mark own", "s2 header1-merge-1.xml ref MailMerge4 own", "s2 header1-merge-1.xml anchor MailMerge4 own", "s2 footer1-merge-1.xml cref MailMerge4 own", "s2 footer1-merge-1.xml anchor MailMerge4 own", "s4 header1-merge-2.xml ref MailMerge6 own", "s4 header1-merge-2.xml anchor MailMerge6 own", "s4 footer1-merge-2.xml cref MailMerge6 own", "s4 footer1-merge-2.xml anchor MailMerge6 own"] evaluations ["REF Mark \\h => Resolved(\"name-red\")", "REF MailMerge4 \\h => Resolved(\"name-green\")", "REF MailMerge6 \\h => Resolved(\"name-blue\")", "REF Mark \\h => Resolved(\"name-red\")", "REF MailMerge4 \\h => Resolved(\"name-green\")", "REF MailMerge6 \\h => Resolved(\"name-blue\")"]
+A4 sections: held [("ref", "Mark"), ("anchor", "Mark")] report marks ["Mark", "MailMerge1", "MailMerge4", "MailMerge5", "MailMerge6", "MailMerge7"] stories ["s0 header1-merge-1.xml ref Mark own", "s0 header1-merge-1.xml anchor Mark own", "s0 footer1.xml cref Mark own", "s0 footer1.xml anchor Mark own", "s1 header1.xml ref Mark other", "s1 header1.xml anchor Mark other", "s2 header1.xml ref Mark other", "s2 header1.xml anchor Mark other", "s3 header1-merge-2.xml ref MailMerge4 own", "s3 header1-merge-2.xml anchor MailMerge4 own", "s3 footer1-merge-1.xml cref MailMerge4 own", "s3 footer1-merge-1.xml anchor MailMerge4 own", "s4 header1.xml ref Mark other", "s4 header1.xml anchor Mark other", "s5 header1.xml ref Mark other", "s5 header1.xml anchor Mark other", "s6 header1-merge-3.xml ref MailMerge6 own", "s6 header1-merge-3.xml anchor MailMerge6 own", "s6 footer1-merge-2.xml cref MailMerge6 own", "s6 footer1-merge-2.xml anchor MailMerge6 own", "s7 header1.xml ref Mark other", "s7 header1.xml anchor Mark other", "s8 header1.xml ref Mark other", "s8 header1.xml anchor Mark other"] evaluations ["REF Mark \\h => Resolved(\"name-red\")", "REF Mark \\h => Resolved(\"name-red\")", "REF MailMerge4 \\h => Resolved(\"name-green\")", "REF MailMerge6 \\h => Resolved(\"name-blue\")", "REF Mark \\h => Resolved(\"name-red\")", "REF MailMerge4 \\h => Resolved(\"name-green\")", "REF MailMerge6 \\h => Resolved(\"name-blue\")"]
+A4 region rich: held [("ref", "Mark"), ("anchor", "Mark")] unchanged true
+A4 region sections: held [("ref", "Mark"), ("anchor", "Mark")] unchanged true
+A5a import default: marks ["MailMerge1", "MailMerge2"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own", "s1 header1-merge-1.xml ref MailMerge2 own", "s1 header1-merge-1.xml anchor MailMerge2 own", "s1 footer1-merge-1.xml cref MailMerge2 own", "s1 footer1-merge-1.xml anchor MailMerge2 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge2 \\h => Resolved(\"target-green\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge2 \\h => Resolved(\"target-green\")"]
+A5b import rename_all: marks ["MailMerge1", "MailMerge2"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own", "s1 header1-merge-1.xml ref MailMerge2 own", "s1 header1-merge-1.xml anchor MailMerge2 own", "s1 footer1-merge-1.xml cref MailMerge2 own", "s1 footer1-merge-1.xml anchor MailMerge2 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge2 \\h => Resolved(\"target-green\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge2 \\h => Resolved(\"target-green\")"]
+A5c import default same twice: marks ["MailMerge1", "MailMerge2"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own", "s1 header1-merge-1.xml ref MailMerge2 own", "s1 header1-merge-1.xml anchor MailMerge2 own", "s1 footer1-merge-1.xml cref MailMerge2 own", "s1 footer1-merge-1.xml anchor MailMerge2 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge2 \\h => Resolved(\"target-red\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge2 \\h => Resolved(\"target-red\")"]
+A6 rich0: marks ["MailMerge2", "MailMerge4"] stories ["s0 header1.xml ref MailMerge2 own", "s0 header1.xml anchor MailMerge2 own", "s0 footer1.xml cref MailMerge2 own", "s0 footer1.xml anchor MailMerge2 own", "s1 header1-merge-1.xml ref MailMerge4 own", "s1 header1-merge-1.xml anchor MailMerge4 own", "s1 footer1-merge-1.xml cref MailMerge4 own", "s1 footer1-merge-1.xml anchor MailMerge4 own"] evaluations ["REF MailMerge2 \\h => Resolved(\"target-red\")", "REF MailMerge4 \\h => Resolved(\"target-green\")", "REF MailMerge2 \\h => Resolved(\"target-red\")", "REF MailMerge4 \\h => Resolved(\"target-green\")"]
+A6 rich1: marks ["MailMerge2", "MailMerge4"] stories ["s0 header1.xml ref MailMerge2 own", "s0 header1.xml anchor MailMerge2 own", "s0 footer1.xml cref MailMerge2 own", "s0 footer1.xml anchor MailMerge2 own", "s1 header1-merge-1.xml ref MailMerge4 own", "s1 header1-merge-1.xml anchor MailMerge4 own", "s1 footer1-merge-1.xml cref MailMerge4 own", "s1 footer1-merge-1.xml anchor MailMerge4 own"] evaluations ["REF MailMerge2 \\h => Resolved(\"target-blue\")", "REF MailMerge4 \\h => Resolved(\"target-red\")", "REF MailMerge2 \\h => Resolved(\"target-blue\")", "REF MailMerge4 \\h => Resolved(\"target-red\")"]
+A6 sections: marks ["MailMerge2", "MailMerge4", "MailMerge9", "MailMerge10"] stories ["s0 header1.xml ref MailMerge2 own", "s0 header1.xml anchor MailMerge2 own", "s0 footer1.xml cref MailMerge2 own", "s0 footer1.xml anchor MailMerge2 own", "s1 header1-merge-1.xml ref MailMerge4 own", "s1 header1-merge-1.xml anchor MailMerge4 own", "s1 footer1-merge-1.xml cref MailMerge4 own", "s1 footer1-merge-1.xml anchor MailMerge4 own", "s3 header1-merge-2.xml ref MailMerge9 own", "s3 header1-merge-2.xml anchor MailMerge9 own", "s3 footer1-merge-2.xml cref MailMerge9 own", "s3 footer1-merge-2.xml anchor MailMerge9 own", "s4 header1-merge-3.xml ref MailMerge10 own", "s4 header1-merge-3.xml anchor MailMerge10 own", "s4 footer1-merge-3.xml cref MailMerge10 own", "s4 footer1-merge-3.xml anchor MailMerge10 own"] evaluations ["REF MailMerge2 \\h => Resolved(\"target-red\")", "REF MailMerge4 \\h => Resolved(\"target-green\")", "REF MailMerge9 \\h => Resolved(\"target-blue\")", "REF MailMerge10 \\h => Resolved(\"target-red\")", "REF MailMerge2 \\h => Resolved(\"target-red\")", "REF MailMerge4 \\h => Resolved(\"target-green\")", "REF MailMerge9 \\h => Resolved(\"target-blue\")", "REF MailMerge10 \\h => Resolved(\"target-red\")"]
+A7 reuse: ["footer1.xml [(\"cref\", \"Target\"), (\"anchor\", \"Target\")] same-as-before true", "header1.xml [(\"ref\", \"Target\"), (\"anchor\", \"Target\")] same-as-before true"] marks ["Target", "MailMerge1"] stories ["s0 header1.xml ref Target own", "s0 header1.xml anchor Target own", "s0 footer1.xml cref Target own", "s0 footer1.xml anchor Target own", "s1 header1.xml ref Target other", "s1 header1.xml anchor Target other", "s1 footer1.xml cref Target other", "s1 footer1.xml anchor Target other", "s2 header1.xml ref Target other", "s2 header1.xml anchor Target other", "s2 footer1.xml cref Target other", "s2 footer1.xml anchor Target other"] evaluations ["REF Target \\h => Resolved(\"target-red\")", "REF Target \\h => Resolved(\"target-red\")"]
+A10ab rich0: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [\"0:MailMerge1\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1.xml marks [\"1:MailMerge2\"] docPr [] cNvPr [] sdt [] ins [] paraId 0"] body ["s0 body ref MailMerge2 own-header"] evaluations ["REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge1 \\h => Resolved(\"target-red\")"]
+A10ab rich1: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [\"0:MailMerge1\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1.xml marks [\"1:MailMerge2\"] docPr [] cNvPr [] sdt [] ins [] paraId 0"] body ["s0 body ref MailMerge2 own-header"] evaluations ["REF MailMerge2 \\h => Resolved(\"hm-green\")", "REF MailMerge2 \\h => Resolved(\"hm-green\")", "REF MailMerge1 \\h => Resolved(\"target-green\")", "REF MailMerge1 \\h => Resolved(\"target-green\")"]
+A10ab rich2: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [\"0:MailMerge1\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1.xml marks [\"1:MailMerge2\"] docPr [] cNvPr [] sdt [] ins [] paraId 0"] body ["s0 body ref MailMerge2 own-header"] evaluations ["REF MailMerge2 \\h => Resolved(\"hm-blue\")", "REF MailMerge2 \\h => Resolved(\"hm-blue\")", "REF MailMerge1 \\h => Resolved(\"target-blue\")", "REF MailMerge1 \\h => Resolved(\"target-blue\")"]
+A10ab sections: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [\"0:MailMerge1\", \"2:MailMerge7\", \"4:MailMerge8\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1-merge-1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1-merge-2.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [\"3:MailMerge4\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1-merge-2.xml marks [\"5:MailMerge6\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1.xml marks [\"1:MailMerge2\"] docPr [] cNvPr [] sdt [] ins [] paraId 0"] body ["s0 body ref MailMerge2 own-header", "s2 body ref MailMerge4 own-header", "s4 body ref MailMerge6 own-header"] evaluations ["REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge4 \\h => Resolved(\"hm-green\")", "REF MailMerge6 \\h => Resolved(\"hm-blue\")", "REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge4 \\h => Resolved(\"hm-green\")", "REF MailMerge7 \\h => Resolved(\"target-green\")", "REF MailMerge6 \\h => Resolved(\"hm-blue\")", "REF MailMerge8 \\h => Resolved(\"target-blue\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge7 \\h => Resolved(\"target-green\")", "REF MailMerge8 \\h => Resolved(\"target-blue\")"]
+A10c import default: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [\"0:MailMerge1\", \"2:MailMerge3\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1-merge-1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [\"3:MailMerge4\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1.xml marks [\"1:MailMerge2\"] docPr [] cNvPr [] sdt [] ins [] paraId 0"] body ["s0 body ref MailMerge2 own-header", "s1 body ref MailMerge4 own-header"] evaluations ["REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge4 \\h => Resolved(\"hm-green\")", "REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge4 \\h => Resolved(\"hm-green\")", "REF MailMerge3 \\h => Resolved(\"target-green\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge3 \\h => Resolved(\"target-green\")"]
+A10c import rename_all: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [\"0:MailMerge1\", \"2:MailMerge3\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1-merge-1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [\"3:MailMerge4\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1.xml marks [\"1:MailMerge2\"] docPr [] cNvPr [] sdt [] ins [] paraId 0"] body ["s0 body ref MailMerge2 own-header", "s1 body ref MailMerge4 own-header"] evaluations ["REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge4 \\h => Resolved(\"hm-green\")", "REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge4 \\h => Resolved(\"hm-green\")", "REF MailMerge3 \\h => Resolved(\"target-green\")", "REF MailMerge1 \\h => Resolved(\"target-red\")", "REF MailMerge3 \\h => Resolved(\"target-green\")"]
+A10d region rich0: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [\"0:MailMerge3\", \"2:MailMerge6\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1-merge-1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [\"4:MailMerge5\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1.xml marks [\"1:MailMerge2\"] docPr [] cNvPr [] sdt [] ins [] paraId 0"] body ["s0 body ref MailMerge2 own-header", "s1 body ref MailMerge5 own-header"] evaluations ["REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge5 \\h => Resolved(\"hm-green\")", "REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge3 \\h => Resolved(\"target-red\")", "REF MailMerge5 \\h => Resolved(\"hm-green\")", "REF MailMerge6 \\h => Resolved(\"target-green\")", "REF MailMerge3 \\h => Resolved(\"target-red\")", "REF MailMerge6 \\h => Resolved(\"target-green\")"]
+A10d region sections: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [\"0:MailMerge3\", \"2:MailMerge6\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1-merge-1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "footer1.xml marks [] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [\"4:MailMerge5\"] docPr [] cNvPr [] sdt [] ins [] paraId 0", "header1.xml marks [\"1:MailMerge2\"] docPr [] cNvPr [] sdt [] ins [] paraId 0"] body ["s0 body ref MailMerge2 own-header", "s1 body ref MailMerge5 own-header"] evaluations ["REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge5 \\h => Resolved(\"hm-green\")", "REF MailMerge2 \\h => Resolved(\"hm-red\")", "REF MailMerge3 \\h => Resolved(\"target-red\")", "REF MailMerge5 \\h => Resolved(\"hm-green\")", "REF MailMerge6 \\h => Resolved(\"target-green\")", "REF MailMerge3 \\h => Resolved(\"target-red\")", "REF MailMerge6 \\h => Resolved(\"target-green\")"]
+A11ab rich0: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"1\"] cNvPr [\"1\"] sdt [] ins [] paraId 0", "header1.xml marks [] docPr [\"2\"] cNvPr [\"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A11ab rich1: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"1\"] cNvPr [\"1\"] sdt [] ins [] paraId 0", "header1.xml marks [] docPr [\"2\"] cNvPr [\"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A11ab rich2: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"1\"] cNvPr [\"1\"] sdt [] ins [] paraId 0", "header1.xml marks [] docPr [\"2\"] cNvPr [\"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A11ab sections: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"1\", \"7\", \"8\"] cNvPr [\"1\", \"7\", \"8\"] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [] docPr [\"4\"] cNvPr [\"4\"] sdt [\"2\"] ins [\"1\"] paraId 0", "header1-merge-2.xml marks [] docPr [\"6\"] cNvPr [\"6\"] sdt [\"3\"] ins [\"2\"] paraId 0", "header1.xml marks [] docPr [\"2\"] cNvPr [\"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A11c import default: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"1\", \"3\"] cNvPr [\"1\", \"3\"] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [] docPr [\"4\"] cNvPr [\"4\"] sdt [\"2\"] ins [\"1\"] paraId 0", "header1.xml marks [] docPr [\"2\"] cNvPr [\"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A11c import rename_all: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"1\", \"3\"] cNvPr [\"1\", \"3\"] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [] docPr [\"4\"] cNvPr [\"4\"] sdt [\"2\"] ins [\"1\"] paraId 0", "header1.xml marks [] docPr [\"2\"] cNvPr [\"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A11d region rich0: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"3\", \"6\"] cNvPr [\"3\", \"6\"] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [] docPr [\"5\"] cNvPr [\"5\"] sdt [\"2\"] ins [\"1\"] paraId 0", "header1.xml marks [] docPr [\"2\"] cNvPr [\"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A11d region sections: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"3\", \"6\"] cNvPr [\"3\", \"6\"] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [] docPr [\"5\"] cNvPr [\"5\"] sdt [\"2\"] ins [\"1\"] paraId 0", "header1.xml marks [] docPr [\"2\"] cNvPr [\"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A12 rich0: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"1\"] cNvPr [\"1\"] sdt [] ins [] paraId 0", "header1.xml marks [] docPr [\"2\", \"3\"] cNvPr [\"2\", \"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A12 rich1: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"1\"] cNvPr [\"1\"] sdt [] ins [] paraId 0", "header1.xml marks [] docPr [\"2\", \"3\"] cNvPr [\"2\", \"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A12 rich2: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"1\"] cNvPr [\"1\"] sdt [] ins [] paraId 0", "header1.xml marks [] docPr [\"2\", \"3\"] cNvPr [\"2\", \"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A12 sections: ["bookmark id distinct true", "bookmark name distinct true", "docPr distinct true", "ins distinct true", "sdt distinct true"] parts ["document.xml marks [] docPr [\"1\", \"10\", \"11\"] cNvPr [\"1\", \"7\", \"8\"] sdt [] ins [] paraId 0", "header1-merge-1.xml marks [] docPr [\"5\", \"6\"] cNvPr [\"4\", \"4\"] sdt [\"2\"] ins [\"1\"] paraId 0", "header1-merge-2.xml marks [] docPr [\"8\", \"9\"] cNvPr [\"6\", \"6\"] sdt [\"3\"] ins [\"2\"] paraId 0", "header1.xml marks [] docPr [\"2\", \"3\"] cNvPr [\"2\", \"2\"] sdt [\"1\"] ins [\"0\"] paraId 0"] body [] evaluations []
+A13a rich0: ids distinct true names distinct true ["document.xml [\"0:MailMerge1\"]", "footnotes.xml [\"1:MailMerge2\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-a\")"]
+A13a rich1: ids distinct true names distinct true ["document.xml [\"0:MailMerge1\"]", "footnotes.xml [\"1:MailMerge2\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-b\")"]
+A13a rich2: ids distinct true names distinct true ["document.xml [\"0:MailMerge1\"]", "footnotes.xml [\"1:MailMerge2\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-c\")"]
+A13a sections: ids distinct true names distinct true ["document.xml [\"0:MailMerge1\", \"2:MailMerge7\", \"4:MailMerge8\"]", "footnotes.xml [\"1:MailMerge2\", \"3:MailMerge4\", \"5:MailMerge6\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-a\")", "REF MailMerge4 \\h => Resolved(\"nm-b\")", "REF MailMerge6 \\h => Resolved(\"nm-c\")"]
+A13b region rich0: ids distinct true names distinct true ["document.xml [\"0:MailMerge3\", \"2:MailMerge6\"]", "footnotes.xml [\"1:MailMerge2\", \"4:MailMerge5\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-d\")", "REF MailMerge5 \\h => Resolved(\"nm-e\")"]
+A13b region sections: ids distinct true names distinct true ["document.xml [\"0:MailMerge3\", \"2:MailMerge6\"]", "footnotes.xml [\"1:MailMerge2\", \"4:MailMerge5\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-d\")", "REF MailMerge5 \\h => Resolved(\"nm-e\")"]
+A13c import: ids distinct true names distinct true ["document.xml [\"0:MailMerge1\", \"2:MailMerge3\"]", "footnotes.xml [\"1:MailMerge2\", \"3:MailMerge4\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-f\")", "REF MailMerge4 \\h => Resolved(\"nm-g\")"]
+A13d rich0: ids distinct true names distinct true ["document.xml [\"0:MailMerge1\"]", "footnotes.xml []", "comments.xml [\"1:MailMerge2\"]"] evaluations ["REF MailMerge2 \\h => Resolved(\"cm-a\")"]
+A13d rich1: ids distinct true names distinct true ["document.xml [\"0:MailMerge1\"]", "footnotes.xml []", "comments.xml [\"1:MailMerge2\"]"] evaluations ["REF MailMerge2 \\h => Resolved(\"cm-b\")"]
+A13d rich2: ids distinct true names distinct true ["document.xml [\"0:MailMerge1\"]", "footnotes.xml []", "comments.xml [\"1:MailMerge2\"]"] evaluations ["REF MailMerge2 \\h => Resolved(\"cm-c\")"]
+A13d sections: ids distinct true names distinct true ["document.xml [\"0:MailMerge1\", \"2:MailMerge7\", \"4:MailMerge8\"]", "footnotes.xml []", "comments.xml [\"1:MailMerge2\", \"3:MailMerge4\", \"5:MailMerge6\"]"] evaluations ["REF MailMerge2 \\h => Resolved(\"cm-a\")", "REF MailMerge4 \\h => Resolved(\"cm-b\")", "REF MailMerge6 \\h => Resolved(\"cm-c\")"]
+A13e region rich0: ids distinct true names distinct true ["document.xml [\"0:MailMerge3\", \"2:MailMerge6\"]", "footnotes.xml []", "comments.xml [\"1:MailMerge2\", \"4:MailMerge5\"]"] evaluations ["REF MailMerge2 \\h => Resolved(\"cm-d\")", "REF MailMerge5 \\h => Resolved(\"cm-e\")"]
+A13e region sections: ids distinct true names distinct true ["document.xml [\"0:MailMerge3\", \"2:MailMerge6\"]", "footnotes.xml []", "comments.xml [\"1:MailMerge2\", \"4:MailMerge5\"]"] evaluations ["REF MailMerge2 \\h => Resolved(\"cm-d\")", "REF MailMerge5 \\h => Resolved(\"cm-e\")"]
+A13f import: ids distinct true names distinct true ["document.xml [\"0:MailMerge1\", \"2:MailMerge3\"]", "footnotes.xml []", "comments.xml [\"1:MailMerge2\", \"3:MailMerge4\"]"] evaluations ["REF MailMerge2 \\h => Resolved(\"cm-f\")", "REF MailMerge4 \\h => Resolved(\"cm-g\")"]
+A13g rich0: ids distinct true names distinct true ["document.xml [\"1:MailMerge1\"]", "footnotes.xml [\"0:MailMerge2\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-a\")"]
+A13g rich1: ids distinct true names distinct true ["document.xml [\"1:MailMerge1\"]", "footnotes.xml [\"0:MailMerge2\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-b\")"]
+A13g rich2: ids distinct true names distinct true ["document.xml [\"1:MailMerge1\"]", "footnotes.xml [\"0:MailMerge2\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-c\")"]
+A13g sections: ids distinct true names distinct true ["document.xml [\"3:MailMerge1\", \"4:MailMerge7\", \"5:MailMerge8\"]", "footnotes.xml [\"0:MailMerge2\", \"1:MailMerge4\", \"2:MailMerge6\"]", "comments.xml []"] evaluations ["REF MailMerge2 \\h => Resolved(\"nm-a\")", "REF MailMerge4 \\h => Resolved(\"nm-b\")", "REF MailMerge6 \\h => Resolved(\"nm-c\")"]
+A14a rich0: ["s0 footer1.xml ref MailMerge2 own", "s0 footer1.xml anchor MailMerge2 own", "s0 header1.xml ref MailMerge3 own", "s0 header1.xml anchor MailMerge3 own"] evaluations ["Resolved(\"fm-a\")", "Resolved(\"target-a\")", "Resolved(\"hm-a\")", "Resolved(\"target-a\")"]
+A14a rich1: ["s0 footer1.xml ref MailMerge2 own", "s0 footer1.xml anchor MailMerge2 own", "s0 header1.xml ref MailMerge3 own", "s0 header1.xml anchor MailMerge3 own"] evaluations ["Resolved(\"fm-b\")", "Resolved(\"target-b\")", "Resolved(\"hm-b\")", "Resolved(\"target-b\")"]
+A14a rich2: ["s0 footer1.xml ref MailMerge2 own", "s0 footer1.xml anchor MailMerge2 own", "s0 header1.xml ref MailMerge3 own", "s0 header1.xml anchor MailMerge3 own"] evaluations ["Resolved(\"fm-c\")", "Resolved(\"target-c\")", "Resolved(\"hm-c\")", "Resolved(\"target-c\")"]
+A14a sections: ["s0 footer1.xml ref MailMerge2 own", "s0 footer1.xml anchor MailMerge2 own", "s0 header1.xml ref MailMerge3 own", "s0 header1.xml anchor MailMerge3 own", "s2 footer1-merge-1.xml ref MailMerge5 own", "s2 footer1-merge-1.xml anchor MailMerge5 own", "s2 header1-merge-1.xml ref MailMerge6 own", "s2 header1-merge-1.xml anchor MailMerge6 own", "s4 footer1-merge-2.xml ref MailMerge8 own", "s4 footer1-merge-2.xml anchor MailMerge8 own", "s4 header1-merge-2.xml ref MailMerge9 own", "s4 header1-merge-2.xml anchor MailMerge9 own"] evaluations ["Resolved(\"fm-a\")", "Resolved(\"target-a\")", "Resolved(\"fm-b\")", "Resolved(\"target-b\")", "Resolved(\"fm-c\")", "Resolved(\"target-c\")", "Resolved(\"hm-a\")", "Resolved(\"target-a\")", "Resolved(\"hm-b\")", "Resolved(\"target-b\")", "Resolved(\"hm-c\")", "Resolved(\"target-c\")"]
+A14b rich0: ["s0 footer1.xml ref MailMerge3 own", "s0 footer1.xml anchor MailMerge3 own", "s0 header1.xml ref MailMerge2 own", "s0 header1.xml anchor MailMerge2 own"] evaluations ["Resolved(\"fm-a\")", "Resolved(\"target-a\")", "Resolved(\"hm-a\")", "Resolved(\"target-a\")"]
+A14b rich1: ["s0 footer1.xml ref MailMerge3 own", "s0 footer1.xml anchor MailMerge3 own", "s0 header1.xml ref MailMerge2 own", "s0 header1.xml anchor MailMerge2 own"] evaluations ["Resolved(\"fm-b\")", "Resolved(\"target-b\")", "Resolved(\"hm-b\")", "Resolved(\"target-b\")"]
+A14b rich2: ["s0 footer1.xml ref MailMerge3 own", "s0 footer1.xml anchor MailMerge3 own", "s0 header1.xml ref MailMerge2 own", "s0 header1.xml anchor MailMerge2 own"] evaluations ["Resolved(\"fm-c\")", "Resolved(\"target-c\")", "Resolved(\"hm-c\")", "Resolved(\"target-c\")"]
+A14b sections: ["s0 footer1.xml ref MailMerge3 own", "s0 footer1.xml anchor MailMerge3 own", "s0 header1.xml ref MailMerge2 own", "s0 header1.xml anchor MailMerge2 own", "s2 footer1-merge-1.xml ref MailMerge6 own", "s2 footer1-merge-1.xml anchor MailMerge6 own", "s2 header1-merge-1.xml ref MailMerge5 own", "s2 header1-merge-1.xml anchor MailMerge5 own", "s4 footer1-merge-2.xml ref MailMerge9 own", "s4 footer1-merge-2.xml anchor MailMerge9 own", "s4 header1-merge-2.xml ref MailMerge8 own", "s4 header1-merge-2.xml anchor MailMerge8 own"] evaluations ["Resolved(\"fm-a\")", "Resolved(\"target-a\")", "Resolved(\"fm-b\")", "Resolved(\"target-b\")", "Resolved(\"fm-c\")", "Resolved(\"target-c\")", "Resolved(\"hm-a\")", "Resolved(\"target-a\")", "Resolved(\"hm-b\")", "Resolved(\"target-b\")", "Resolved(\"hm-c\")", "Resolved(\"target-c\")"]
+A15a rich0: marks ["MailMerge1", "MailMerge2"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-a\")", "REF MailMerge1 \\h => Resolved(\"target-a\")"]
+A15a rich1: marks ["MailMerge1", "MailMerge2"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-b\")", "REF MailMerge1 \\h => Resolved(\"target-b\")"]
+A15a rich2: marks ["MailMerge1", "MailMerge2"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-c\")", "REF MailMerge1 \\h => Resolved(\"target-c\")"]
+A15a sections: marks ["MailMerge1", "MailMerge2", "MailMerge7", "MailMerge8", "MailMerge9", "MailMerge10"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own", "s2 header1-merge-1.xml ref MailMerge7 own", "s2 header1-merge-1.xml anchor MailMerge7 own", "s2 footer1-merge-1.xml cref MailMerge7 own", "s2 footer1-merge-1.xml anchor MailMerge7 own", "s4 header1-merge-2.xml ref MailMerge9 own", "s4 header1-merge-2.xml anchor MailMerge9 own", "s4 footer1-merge-2.xml cref MailMerge9 own", "s4 footer1-merge-2.xml anchor MailMerge9 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-a\")", "REF MailMerge7 \\h => Resolved(\"target-b\")", "REF MailMerge9 \\h => Resolved(\"target-c\")", "REF MailMerge1 \\h => Resolved(\"target-a\")", "REF MailMerge7 \\h => Resolved(\"target-b\")", "REF MailMerge9 \\h => Resolved(\"target-c\")"]
+A15a import: marks ["MailMerge1", "MailMerge2", "MailMerge3", "MailMerge4"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own", "s1 header1-merge-1.xml ref MailMerge3 own", "s1 header1-merge-1.xml anchor MailMerge3 own", "s1 footer1-merge-1.xml cref MailMerge3 own", "s1 footer1-merge-1.xml anchor MailMerge3 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-f\")", "REF MailMerge3 \\h => Resolved(\"target-g\")", "REF MailMerge1 \\h => Resolved(\"target-f\")", "REF MailMerge3 \\h => Resolved(\"target-g\")"]
+A15b rich0: marks ["MailMerge1"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-a\")", "REF MailMerge1 \\h => Resolved(\"target-a\")"]
+A15b rich1: marks ["MailMerge1"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-b\")", "REF MailMerge1 \\h => Resolved(\"target-b\")"]
+A15b rich2: marks ["MailMerge1"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-c\")", "REF MailMerge1 \\h => Resolved(\"target-c\")"]
+A15b sections: marks ["MailMerge1", "MailMerge7", "MailMerge8"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own", "s2 header1-merge-1.xml ref MailMerge7 own", "s2 header1-merge-1.xml anchor MailMerge7 own", "s2 footer1-merge-1.xml cref MailMerge7 own", "s2 footer1-merge-1.xml anchor MailMerge7 own", "s4 header1-merge-2.xml ref MailMerge8 own", "s4 header1-merge-2.xml anchor MailMerge8 own", "s4 footer1-merge-2.xml cref MailMerge8 own", "s4 footer1-merge-2.xml anchor MailMerge8 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-a\")", "REF MailMerge7 \\h => Resolved(\"target-b\")", "REF MailMerge8 \\h => Resolved(\"target-c\")", "REF MailMerge1 \\h => Resolved(\"target-a\")", "REF MailMerge7 \\h => Resolved(\"target-b\")", "REF MailMerge8 \\h => Resolved(\"target-c\")"]
+A15b import: marks ["MailMerge1", "MailMerge3"] stories ["s0 header1.xml ref MailMerge1 own", "s0 header1.xml anchor MailMerge1 own", "s0 footer1.xml cref MailMerge1 own", "s0 footer1.xml anchor MailMerge1 own", "s1 header1-merge-1.xml ref MailMerge3 own", "s1 header1-merge-1.xml anchor MailMerge3 own", "s1 footer1-merge-1.xml cref MailMerge3 own", "s1 footer1-merge-1.xml anchor MailMerge3 own"] evaluations ["REF MailMerge1 \\h => Resolved(\"target-f\")", "REF MailMerge3 \\h => Resolved(\"target-g\")", "REF MailMerge1 \\h => Resolved(\"target-f\")", "REF MailMerge3 \\h => Resolved(\"target-g\")"]"#;
+
+    for (leg, outcome) in &legs {
+        println!("F-X318 {leg}: {outcome}");
+    }
+    let expected = EXPECTED
+        .lines()
+        .map(|line| {
+            let (leg, outcome) = line.split_once(": ").unwrap();
+            (leg.to_owned(), outcome.to_owned())
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(legs, expected);
+}
+
 fn form_tag(tag: &str) -> rdocx::FormFieldTarget {
     rdocx::FormFieldTarget::ContentControlTag(tag.to_owned())
 }

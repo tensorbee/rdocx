@@ -548,14 +548,14 @@ Unchanged. `scripts/hash_harness.py` runs only `crates/rdocx/examples/generate_a
 
 ## Implementation checklist
 
-- [ ] Confirm F-X316 and F-X319 are `done` or covered by an approved dependency-prefix checkpoint, and complete every re-pin in Dependency readiness
-- [ ] Predecessor RED: the new test alone on an export of the claim Base, own target, failure diff recorded. Stop and revise if a control differs
-- [ ] Product: Rules 1 to 3, including the companion bookmark loop, in `crates/rdocx/src/field.rs` and `DocumentIdentifiers::preserve_bookmark_id` in `crates/rdocx/src/document.rs`, as Approach shows
-- [ ] GREEN on the fixed source, then M1 to M15 with mutated sha256 and verified restore
-- [ ] Existing controls, exits, counts and the F-X316 digest comparison from the runs
-- [ ] HLD 04 and HLD 10 sentences
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X318, give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Confirm F-X316 and F-X319 are `done` or covered by an approved dependency-prefix checkpoint, and complete every re-pin in Dependency readiness
+- [x] Predecessor RED: the new test alone on an export of the claim Base, own target, failure diff recorded. Stop and revise if a control differs
+- [x] Product: Rules 1 to 3, including the companion bookmark loop, in `crates/rdocx/src/field.rs` and `DocumentIdentifiers::preserve_bookmark_id` in `crates/rdocx/src/document.rs`, as Approach shows
+- [x] GREEN on the fixed source, then M1 to M15 with mutated sha256 and verified restore
+- [x] Existing controls, exits, counts and the F-X316 digest comparison from the runs
+- [x] HLD 04 and HLD 10 sentences
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X318, give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct`, with `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 
@@ -582,3 +582,5 @@ Provisional IDs. The INT answered every question on 2026-11-13. Q-F318-1, Q-F318
 ## INT approval, 2026-11-13
 
 The claude INT approves revision 4 (sha256 2ec8ffed) after design contract passes 1 to 3, the last with 0 defects, 0 smells and 6 nitpicks (`.claude/reviews/F-X318-design-contract-pass-3.md`, sha256 4c35c859). Q-F318-6 is recorded here as answered B, fold it into F-X318. At approval the INT applied the title to all six carriers and the backlog sentence to `docs/hld/14-development-backlog.md`. Following pass 3 N4, the applied sentence says the refusal is gone in either rich merge method, because the shared-id case A13 (g) also refused in `mail_merge_rich`. The other pass 3 nitpicks are left for the implementer: N1, the consumer map still names `freshen_copied_story`, which revision 4 removed. N2, revision 3 was RED for every `mail_merge_rich` output, not only record 1. N3, re-pin by content the anchors F-X319 rewrote. N5, the carrier lines. N6, cite the passing revision 4 lint logs and count 166 changed lines. Pass 3 also saw `evaluate_fields` refuse a synthetic first-page header retyped as even, on the unmerged source too. That is outside this story and is logged as a finding.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f318-impl-1`. Predecessor RED reproduced the design run on all 68 Base legs, the fixed source passed all 74 legs, and M1 to M15 ran in place against a saved fixed file with a verified restore. Microscope pass 1 found a region rows test gap, closed with two A4 region legs that the reviewer's X7 mutant turns RED, and pass 2 ended at 0 defects and 0 smells. The pass 2 deviations are accepted: no `type_complexity` allow on `allocate_copied_story`, and the unreachable missing part message reads `document fragment story part {part} is missing`. Before the squash the INT built the merge-tree of canonical and the worker head, which carries F-X301, and strict rdocx lint plus the rich merge, F-X301, regression and lib filters passed on it (`logs/int-composed`).

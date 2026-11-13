@@ -6343,6 +6343,12 @@ impl DocumentIdentifiers {
         Ok(id)
     }
 
+    /// Keep a bookmark id reserved for a header, footer, note or comment part
+    /// occupied when main-body bookmark ids are canonicalized.
+    pub(crate) fn preserve_bookmark_id(&mut self, id: i32) {
+        self.preserved_bookmark_ids.insert(id);
+    }
+
     pub(crate) fn reserve_preferred_bookmark_id(&mut self, preferred: i32) -> Result<i32> {
         if preferred >= 0 && self.bookmark_ids.insert(preferred) {
             Ok(preferred)

@@ -1817,10 +1817,14 @@ uses that owner's physical part for relationship references. Caller policy
 chooses equivalent reuse independently for styles, numbering and related leaf
 parts. The import closes note, comment, binding-store and reachable OPC
 companions and remaps conflicting identities in one package-authoritative
-transaction. The candidate serializes and reopens before publication, and a
-failed import leaves the destination unchanged. These are additive pre-1.0
-APIs in the published `rdocx` crate. Python, WASM and CLI gain no fragment-import
-surface here.
+transaction. A header or footer part copied for a section break inside the
+fragment receives fresh identities of its own, and its REF fields and anchors
+follow the fragment's renamed bookmarks. Bookmarks defined in the fragment's
+notes and comments keep ids distinct from the destination's body bookmarks.
+The candidate serializes and reopens before publication, and a failed import
+leaves the destination unchanged. These are additive pre-1.0 APIs in the
+published `rdocx` crate. Python, WASM and CLI gain no fragment-import surface
+here.
 
 Native Rust also exposes fallible story-scoped relationship operations on the
 same pre-1.0 `Document` facade. `add_picture_to_story` and

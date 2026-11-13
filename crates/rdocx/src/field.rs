@@ -5228,12 +5228,8 @@ impl Document {
                 &mut formatter,
             )?);
         }
-        let (shared_notes, shared_comments) = if records.len() > 1 {
-            let xml = self.document.to_xml()?;
-            (
-                fragment_note_references(&xml)?,
-                body_identity_values(&xml)?.comment_ids,
-            )
+        let (shared_notes, shared_comments, shared_stories) = if records.len() > 1 {
+            rich_shared_companions(&candidate, &template)?
         } else {
             Default::default()
         };
@@ -5245,6 +5241,7 @@ impl Document {
                 &remap,
                 &shared_notes,
                 &shared_comments,
+                &shared_stories,
             )?;
         }
         let sect_pr = candidate.document.body.sect_pr.clone();
@@ -5457,7 +5454,7 @@ fn expand_rich_body(
                     }
                     let end = find_body_region_end(items, index + 1, &name)?;
                     let records = resolve_region_records(scopes, data, &name)?;
-                    let (shared_notes, shared_comments) =
+                    let (shared_notes, shared_comments, shared_stories) =
                         rich_shared_companions(document, &items[index + 1..end])?;
                     region_path.push(name.clone());
                     for (child_index, child) in records.iter().enumerate() {
@@ -5484,6 +5481,7 @@ fn expand_rich_body(
                             &remap,
                             &shared_notes,
                             &shared_comments,
+                            &shared_stories,
                         )?;
                         output.extend(child_content);
                     }
@@ -6496,7 +6494,15 @@ fn import_fragment_content_with_state(
         }
     }
     let mut copied = HashSet::new();
+    let mut copied_stories = Vec::new();
     for (selected_owner, destination_owner, relationship_id, relationship, source_part) in imports {
+        // A header or footer copied under a fresh name, not an equivalent part
+        // the destination already held, receives fresh identities below.
+        let fresh_story = [rel_types::HEADER, rel_types::FOOTER]
+            .contains(&relationship.rel_type.as_str())
+            && part_map
+                .get(&source_part)
+                .is_some_and(|part| document.package.get_part(part).is_none());
         let destination_part = copy_fragment_part(
             &fragment.package,
             document,
@@ -6504,6 +6510,9 @@ fn import_fragment_content_with_state(
             &part_map,
             &mut copied,
         )?;
+        if fresh_story {
+            copied_stories.push(destination_part.clone());
+        }
         let target = relative_fragment_target(&destination_owner, &destination_part);
         let destination_id = document
             .add_internal_relationship_checked(
@@ -6671,10 +6680,13 @@ fn import_fragment_content_with_state(
         crate::document::DocumentModel::unproved(CT_Document::from_xml(&fragment_xml)?)
     };
     let mut identity_xml = fragment_xml.clone();
+    // Bookmark ids defined in note and comment copies, which main-body
+    // bookmark canonicalization must treat as occupied once renamed.
+    let mut companion_bookmark_ids = Vec::new();
     for note in &note_copies {
-        validate_fragment_identity_ownership(&body_identity_values(&wrap_fragment_companion(
-            &note.xml,
-        ))?)?;
+        let values = body_identity_values(&wrap_fragment_companion(&note.xml))?;
+        validate_fragment_identity_ownership(&values)?;
+        companion_bookmark_ids.extend(values.bookmark_ids);
         identity_xml.extend_from_slice(&note.xml);
     }
     if let Some(comments) = Document::fragment_comment_dependency_xml(
@@ -6685,6 +6697,8 @@ fn import_fragment_content_with_state(
         fragment.comments_extended.as_deref(),
         companion_comment_ids,
     )? {
+        companion_bookmark_ids
+            .extend(body_identity_values(&wrap_fragment_companion(&comments))?.bookmark_ids);
         identity_xml.extend(comments);
     }
     let (_, mut identity_remap) = remap_fragment_xml_identities(
@@ -6693,6 +6707,47 @@ fn import_fragment_content_with_state(
         identity_state,
         false,
     )?;
+    for old in &companion_bookmark_ids {
+        if let Some(new) = identity_remap.bookmark_ids.get(old) {
+            let new = new
+                .parse::<i32>()
+                .map_err(|_| Error::Other(format!("invalid reserved bookmark id {new}")))?;
+            Arc::make_mut(&mut document.identifiers).preserve_bookmark_id(new);
+        }
+    }
+    // Each copied header or footer receives fresh identities of its own. Every
+    // part is allocated, and the names it defines joined to the map, before
+    // any part is patched, so each part is patched exactly once and references
+    // between copied parts follow in either order. The body, notes and
+    // comments take the joined map below. Both joins use `or_insert`: a name
+    // defined in a copied part and elsewhere in the fragment keeps the earlier
+    // definition's rename in the joined map, and each part keeps its own rename
+    // inside itself. Only malformed input observes that precedence, because
+    // Word does not repeat a bookmark name across stories.
+    let mut stories = Vec::with_capacity(copied_stories.len());
+    for part in &copied_stories {
+        let (xml, wrapped, remap) = allocate_copied_story(document, identity_state, part)?;
+        for (old, new) in &remap.bookmark_names {
+            identity_remap
+                .bookmark_names
+                .entry(old.clone())
+                .or_insert_with(|| new.clone());
+        }
+        stories.push((part, xml, wrapped, remap));
+    }
+    for (part, xml, wrapped, mut remap) in stories {
+        for (old, new) in &identity_remap.bookmark_names {
+            remap
+                .bookmark_names
+                .entry(old.clone())
+                .or_insert_with(|| new.clone());
+        }
+        let patched = unwrap_fragment_companion(&patch_body_identity_attributes(&wrapped, &remap)?);
+        let patched = freshen_fragment_marker_ids(document, &patched)?;
+        if patched != xml {
+            document.package.set_part(part, patched);
+        }
+    }
     let patched_comments = Document::fragment_comment_dependency_xml(
         fragment
             .comments
@@ -7465,13 +7520,14 @@ fn remap_rich_body_content(
     Ok(remap)
 }
 
-/// The notes and comments that template content references. Every record and
-/// region row that copies the content shares them.
+/// The notes, comments and header and footer parts that template content
+/// references. Every record and region row that copies the content shares
+/// them.
 #[allow(clippy::type_complexity)]
 fn rich_shared_companions(
     document: &Document,
     content: &[Arc<BodyContent>],
-) -> Result<(Vec<(StoryKind, i32)>, Vec<String>)> {
+) -> Result<(Vec<(StoryKind, i32)>, Vec<String>, Vec<String>)> {
     let mut occurrence = document.clone_for_staging();
     occurrence.document.body.content = content.to_vec();
     occurrence.document.body.sect_pr = None;
@@ -7479,22 +7535,91 @@ fn rich_shared_companions(
     Ok((
         fragment_note_references(&xml)?,
         body_identity_values(&xml)?.comment_ids,
+        header_footer_part_names(&occurrence),
     ))
 }
 
+/// Every header and footer part that a document's sections reference.
+fn header_footer_part_names(document: &Document) -> Vec<String> {
+    [true, false]
+        .into_iter()
+        .flat_map(|is_header| referenced_header_footer_parts(document, is_header, true))
+        .map(|(part, _)| part)
+        .collect()
+}
+
+/// Rename, by `names`, the bookmarks one whole header or footer part
+/// references or defines.
+fn patch_story_bookmark_names(
+    document: &mut Document,
+    part: &str,
+    names: &BodyIdentityRemap,
+) -> Result<()> {
+    if names.bookmark_names.is_empty() {
+        return Ok(());
+    }
+    let xml = document
+        .package
+        .get_part(part)
+        .ok_or_else(|| Error::Other(format!("rich mail merge story part {part} is missing")))?;
+    let patched = unwrap_fragment_companion(&patch_body_identity_attributes(
+        &wrap_fragment_companion(xml),
+        names,
+    )?);
+    if patched != xml {
+        document.package.set_part(part, patched);
+    }
+    Ok(())
+}
+
+/// Allocate fresh identities for one copied header or footer part, as the
+/// fragment body receives them: bookmark ids and names, content control ids,
+/// drawing ids and non-visual drawing ids, with paragraph ids dropped. The
+/// reserved bookmark ids are preserved for main-body canonicalization.
+/// Returns the part's bytes, its uniquified wrapped form and its own map.
+fn allocate_copied_story(
+    document: &mut Document,
+    identity_state: &mut BodyIdentityState,
+    part: &str,
+) -> Result<(Vec<u8>, Vec<u8>, BodyIdentityRemap)> {
+    let xml = document
+        .package
+        .get_part(part)
+        .ok_or_else(|| Error::Other(format!("document fragment story part {part} is missing")))?
+        .to_vec();
+    let wrapped = uniquify_drawing_ids_in_xml(&wrap_fragment_companion(&xml))?;
+    let (_, remap) = remap_fragment_xml_identities(
+        &wrapped,
+        Arc::make_mut(&mut document.identifiers),
+        identity_state,
+        true,
+    )?;
+    // Main-body bookmark canonicalization must treat these ids as occupied.
+    for id in remap.bookmark_ids.values() {
+        let id = id
+            .parse::<i32>()
+            .map_err(|_| Error::Other(format!("invalid reserved bookmark id {id}")))?;
+        Arc::make_mut(&mut document.identifiers).preserve_bookmark_id(id);
+    }
+    Ok((xml, wrapped, remap))
+}
+
 /// Apply a later section record's or a region row's bookmark renames to the
-/// notes and comments that record or row imported, so their REF fields and
-/// anchors name its final bookmarks. The notes and comments are the closure
-/// the importer copies: those its body references, the notes and comments a
-/// selected note or comment references, and the replies linked to a selected
-/// comment through commentsExtended. Notes and comments the template content
-/// references are shared by every record and row and keep their references.
+/// header and footer parts, notes and comments that record or row imported, so
+/// their REF fields and anchors name its final bookmarks. The headers and
+/// footers are those its own section breaks reference. The notes and comments
+/// are the closure the importer copies: those its body references, the notes
+/// and comments a selected note or comment references, and the replies linked
+/// to a selected comment through commentsExtended. Headers, footers, notes and
+/// comments the template content references are shared by every record and
+/// row and keep their references.
 fn remap_rich_record_companions(
     document: &mut Document,
     content: &[BodyContent],
     remap: &BodyIdentityRemap,
     shared_notes: &[(StoryKind, i32)],
     shared_comments: &[String],
+    shared_stories: &[String],
 ) -> Result<()> {
     if remap.bookmark_names.is_empty() {
         return Ok(());
@@ -7506,6 +7631,12 @@ fn remap_rich_record_companions(
     let mut occurrence = document.clone_for_staging();
     occurrence.document.body.content = content.iter().cloned().map(Arc::new).collect();
     occurrence.document.body.sect_pr = None;
+    // Header and footer parts the record's own section breaks reference.
+    for part in header_footer_part_names(&occurrence) {
+        if !shared_stories.contains(&part) {
+            patch_story_bookmark_names(document, &part, &names)?;
+        }
+    }
     let xml = occurrence.document.to_xml()?;
     let mut pending_notes = fragment_note_references(&xml)?;
     let mut pending_comments = body_identity_values(&xml)?.comment_ids;

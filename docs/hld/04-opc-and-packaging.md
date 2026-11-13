@@ -2179,24 +2179,33 @@ every main-body relationship reference, rejects dangling or external targets,
 and discovers the complete internal descendant closure. It allocates every
 destination part name first, copies bytes and content types, preserves
 part-local relationship ids, and rewrites main-body relationship ids to the
-new document scope. Reachable styles and numbering receive deterministic
-collision maps, and each repeated region or fragment occurrence receives fresh
-document identities before insertion. REF fields and anchors in the notes and
-comments that a region row's fragment imported follow that row's renamed
-bookmarks. Section mode expands every top-level record into one staged
-candidate rather than one package per record. Each record's images, fragment
-parts, notes, comments, numbering and binding stores therefore receive distinct
-relationship ids, part names and identities from allocators that have seen
-every earlier record, while template-held parts stay shared. A later record's
-style that differs from an earlier record's is renamed, and an equal one is
-reused. Records after the first receive the fresh bookmark, control and drawing
-identities that flat section mode assigns, REF fields and anchors in the notes
-and comments they imported follow those renamed bookmarks, and the combined
-result is serialized and reopened once. A later record whose fragment part,
-style or binding store collides with an earlier record's takes the importer's
-rename path, so that path's existing refusals apply to it. Any value-kind,
-marker, relationship, identity, callback, allocation, serialization, or reopen
-failure discards the entire prospective result.
+new document scope. A header or footer part copied for a section break inside
+the fragment receives fresh bookmark, content control, drawing and annotation
+identities of its own and loses its paragraph ids, and its REF fields and
+anchors name the fragment's renamed bookmarks. References elsewhere in the
+fragment, including in another copied header or footer, to a bookmark the
+header or footer defines follow its new name. A destination part reused as
+equivalent is left unchanged, so the imported section's references through it
+resolve to the destination's bookmarks. Bookmarks defined in the fragment's
+notes and comments keep ids distinct from every body bookmark. Reachable styles
+and numbering receive deterministic collision maps, and each repeated region or
+fragment occurrence receives fresh document identities before insertion. REF
+fields and anchors in the header and footer parts, notes and comments that a
+region row's fragment imported follow that row's renamed bookmarks. Section
+mode expands every top-level record into one staged candidate rather than one
+package per record. Each record's images, fragment parts, notes, comments,
+numbering and binding stores therefore receive distinct relationship ids, part
+names and identities from allocators that have seen every earlier record, while
+template-held parts stay shared. A later record's style that differs from an
+earlier record's is renamed, and an equal one is reused. Records after the
+first receive the fresh bookmark, control and drawing identities that flat
+section mode assigns, REF fields and anchors in the header and footer parts,
+notes and comments they imported follow those renamed bookmarks, and the
+combined result is serialized and reopened once. A later record whose fragment
+part, style or binding store collides with an earlier record's takes the
+importer's rename path, so that path's existing refusals apply to it. Any
+value-kind, marker, relationship, identity, callback, allocation,
+serialization, or reopen failure discards the entire prospective result.
 
 Versioned template expansion uses that same staged fragment transaction for a
 repeated range in any checked physical owner. Each copy receives fresh
