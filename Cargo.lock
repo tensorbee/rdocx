@@ -1544,6 +1544,7 @@ dependencies = [
  "oxml-pdf",
  "quick-xml",
  "rdocx",
+ "rdocx-html",
  "rdocx-oxml",
  "serde_json",
 ]

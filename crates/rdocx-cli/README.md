@@ -190,7 +190,9 @@ block content control with its story `index_path`, its `kind`, and its `text`.
 
 `convert --to md` and `convert --to html` append the same stories after the
 body, one section per part under a bold label. They leave comments out,
-because comments annotate a document rather than belong to it.
+because comments annotate a document rather than belong to it. Markdown
+escapes the story text and part names with the same Markdown escaping as the
+document body, and HTML escapes them as HTML.
 
 `convert` to PDF or images and `render` use the accepted revision view by
 default. `--revision-view tracked` shows both sides of tracked changes, and

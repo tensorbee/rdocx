@@ -792,7 +792,7 @@ fn text_views_read_comments_but_conversions_leave_them_out() {
     }
     assert_eq!(
         fs::read_to_string(&markdown).unwrap(),
-        "Reviewed text\n\n---\n\n**header** (/word/header1.xml)\n\nHead <b> & co\n\n"
+        "Reviewed text\n\n---\n\n**header** (/word/header1.xml)\n\nHead \\<b> & co\n\n"
     );
     let html = fs::read_to_string(&html).unwrap();
     assert!(
@@ -803,6 +803,146 @@ fn text_views_read_comments_but_conversions_leave_them_out() {
         "{html}"
     );
     assert!(!html.contains("Check this"), "{html}");
+}
+
+/// F-X324: story text and part names in converted Markdown are escaped as the
+/// body writer escapes its own text, so a header cannot inject Markdown or raw
+/// HTML. Plain text and HTML conversion keep the raw text.
+#[test]
+fn markdown_conversion_escapes_story_text_and_part_names_as_the_body_does() {
+    const LINES: [&str; 15] = [
+        "*bold*",
+        "[link](x)",
+        "<img src=x onerror=alert(1)>",
+        "# heading",
+        "- item",
+        "`code`",
+        "1. one",
+        "> quote",
+        "~~strike~~",
+        "_under_",
+        r"back\slash",
+        "![img](x)",
+        "+ plus",
+        "===",
+        "Plain text, with commas. And (parens) & ampersand 100% fine!",
+    ];
+    let temp = TempWorkspace::new("markdown-story-escaping");
+    let input = temp.path.join("stories.docx");
+    let mut document = fixture_document(&LINES);
+    document.set_header("HEADER-SEED");
+    document.set_footer("FOOTER-SEED");
+    document.save(&input).unwrap();
+    let mut story = String::new();
+    for line in LINES {
+        let text = line
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        story.push_str(&format!(
+            r#"<w:p><w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>"#
+        ));
+    }
+    story.push_str(r#"<w:p><w:r><w:t>safe</w:t></w:r><w:r><w:br/></w:r><w:r><w:t xml:space="preserve"># second line</w:t></w:r></w:p>"#);
+    // Story text is trimmed before it is escaped, so four leading spaces
+    // cannot hide a block marker from the escaper. The body writer keeps
+    // such a line as indented code, so the paragraph is in the stories only.
+    story.push_str(
+        r#"<w:p><w:r><w:t xml:space="preserve">    # four space heading</w:t></w:r></w:p>"#,
+    );
+    let header = header_part_name(&input);
+    let renamed = "/word/h*e*a_d_~~er~~+(x).xml";
+    let mut package = OpcPackage::open(&input).unwrap();
+    for (seed, part) in [
+        ("HEADER-SEED", header.clone()),
+        ("FOOTER-SEED", "/word/footer1.xml".to_owned()),
+    ] {
+        let xml = String::from_utf8(package.get_part(&part).unwrap().to_vec()).unwrap();
+        let at = xml.find(seed).unwrap();
+        let start = xml[..at].rfind("<w:p>").unwrap();
+        let end = at + xml[at..].find("</w:p>").unwrap() + "</w:p>".len();
+        let mut edited = xml.clone();
+        edited.replace_range(start..end, &story);
+        package.set_part(&part, edited.into_bytes());
+    }
+    let header_xml = package.get_part(&header).unwrap().to_vec();
+    package.remove_part(&header).unwrap();
+    package.set_part(renamed, header_xml);
+    package.content_types.add_override(
+        renamed,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let relationships = package.get_or_create_part_rels("/word/document.xml");
+    for relationship in &mut relationships.items {
+        if relationship.target == header.trim_start_matches("/word/") {
+            relationship.target = renamed.trim_start_matches("/word/").to_owned();
+        }
+    }
+    package.save(&input).unwrap();
+
+    let markdown_path = temp.path.join("stories.md");
+    let html_path = temp.path.join("stories.html");
+    for (format, path) in [("md", &markdown_path), ("html", &html_path)] {
+        let output = cli(&[
+            "convert",
+            path_text(&input),
+            "--to",
+            format,
+            "-o",
+            path_text(path),
+        ]);
+        assert_success(&output, "convert");
+    }
+    let markdown = fs::read_to_string(&markdown_path).unwrap();
+    let escaped = [
+        r"\*bold\*",
+        r"\[link\](x)",
+        r"\<img src=x onerror=alert(1)>",
+        r"\# heading",
+        r"\- item",
+        r"\`code\`",
+        r"1\. one",
+        r"\> quote",
+        r"\~\~strike\~\~",
+        r"\_under\_",
+        r"back\\slash",
+        r"!\[img\](x)",
+        r"\+ plus",
+        r"\===",
+        "Plain text, with commas. And (parens) & ampersand 100% fine!",
+        "safe\n\\# second line",
+        r"\# four space heading",
+    ];
+    let body = escaped[..LINES.len()].join("\n\n");
+    let story = escaped.join("\n\n");
+    // The body writer's own output is the reference, and each story part
+    // repeats it line for line.
+    assert_eq!(
+        markdown,
+        format!(
+            "{body}\n\n---\n\n\
+             **header** (/word/h\\*e\\*a\\_d\\_\\~\\~er\\~\\~+(x).xml)\n\n{story}\n\n\
+             **footer** (/word/footer1.xml)\n\n{story}\n\n"
+        )
+    );
+
+    // HTML escapes for HTML only, and the plain text view keeps the raw text.
+    let html = fs::read_to_string(&html_path).unwrap();
+    assert!(
+        html.contains(
+            "<p><strong>header</strong> (/word/h*e*a_d_~~er~~+(x).xml)</p>\n<p>*bold*</p>\n<p>[link](x)</p>\n\
+             <p>&lt;img src=x onerror=alert(1)&gt;</p>\n<p># heading</p>"
+        ),
+        "{html}"
+    );
+    let plain = cli(&["text", path_text(&input)]);
+    assert_success(&plain, "plain text");
+    assert!(
+        String::from_utf8(plain.stdout)
+            .unwrap()
+            .contains("---\n*bold*\n[link](x)\n<img src=x onerror=alert(1)>\n# heading\n- item\n"),
+        "plain text keeps the raw story text"
+    );
 }
 
 #[test]

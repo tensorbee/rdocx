@@ -185,16 +185,17 @@ Unchanged. The harness hashes sample DOCX parts, PNG and PDF (`scripts/hash_harn
 
 ## Implementation checklist
 
-- [ ] Re-pin the claim Base by content as Dependency readiness states
-- [ ] Predecessor RED with only the new test added, own target
-- [ ] Product: the `rdocx-html` function and re-export, the CLI manifest and lock line, the two call sites
-- [ ] Extend the custody test text from 8 lines to the 15 of A1 and rustfmt it
-- [ ] Update the A5 expectation, then GREEN on the fixed source
-- [ ] N1 to N6 with sha256 and verified restore
-- [ ] fmt, clippy, `rdocx-html` tests, prose check
-- [ ] HLD 10 sentence and the `crates/rdocx-cli/README.md` sentence
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X324, escape story text and part names in CLI Markdown conversion`, with `Tests,` and `Harness, unchanged` trailer lines and a body line naming the one moved expectation
+- [x] Re-pin the claim Base by content as Dependency readiness states
+- [x] Predecessor RED with only the new test added, own target
+- [x] Product: the `rdocx-html` function and re-export, the CLI manifest and lock line, the two call sites
+- [x] Extend the custody test text from 8 lines to the 15 of A1 and rustfmt it
+- [x] Update the A5 expectation, then GREEN on the fixed source
+- [x] N1 to N6 with sha256 and verified restore
+- [x] fmt, clippy, `rdocx-html` tests, prose check
+- [x] HLD 10 sentence and the `crates/rdocx-cli/README.md` sentence
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X324, escape story text and part names in CLI Markdown conversion`, with `Tests,` and `Harness, unchanged` trailer lines and a body line naming the one moved expectation
+- [ ] Final sprint: `cargo publish --dry-run` for the seven-package family and `/verify --full` with the hash harness
 
 ## Contract closure
 
@@ -221,3 +222,5 @@ Evidence is the design contract pass 1 probe on an 8af7366b export (`DESIGN/F-X3
 ## INT approval, 2026-11-13
 
 The claude INT approves the current revision (sha256 6c28c645) after 3 independent design contract passes, the last with 0 defects, 0 smells and 1 nitpick (`.claude/reviews/F-X324-design-contract-pass-3.md`). The pass 3 nitpick is for the implementer: Dependency readiness cites the intake at `CURRENT_SPRINT.md:348`, which is the F-X324 to F-X327 intake heading. Re-pin by heading text. F-X330 owns the carriage return and table delimiter fidelity in the shared body writer.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the local items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f324-impl-1`, and the worker ticked them in its behaviour commit. Predecessor RED and fixed GREEN held, N1 to N6 were RED, microscope pass 1 found that trimming before escaping was unpinned, and the story-only four-space heading leg closed it with the reviewer's N11 RED. Pass 2 ended at 0 defects and 0 smells. A hostile 45-paragraph document let no raw HTML, comment or script link through the story section. Entity reference decoding found by pass 1 is folded into F-X330 under Q-F330-4.

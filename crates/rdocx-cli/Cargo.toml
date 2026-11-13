@@ -42,6 +42,7 @@ doc = false
 [dependencies]
 rdocx = { workspace = true, features = ["digital-signatures", "render", "html-import"] }
 rdocx-oxml = { workspace = true }
+rdocx-html = { workspace = true }
 oxml-layout = { workspace = true }
 oxml-pdf = { workspace = true }
 oxml-opc = { workspace = true }

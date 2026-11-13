@@ -483,6 +483,20 @@ fn escape_block_starts(text: &str) -> String {
         .join("\n")
 }
 
+/// Escape plain text as the body writer escapes document text: each character
+/// that would start emphasis, a code span, a link, raw HTML or strikethrough,
+/// then a block marker at the start of any line. For callers in this
+/// workspace that write other text beside a converted body, not a stable
+/// interface.
+#[doc(hidden)]
+pub fn escape_markdown_text(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        push_escaped(&mut escaped, character);
+    }
+    escape_block_starts(&escaped)
+}
+
 /// A hard line break inside a paragraph.
 const LINE_BREAK: &str = "  \n";
 /// A page break, written as a thematic break between blank lines. Without

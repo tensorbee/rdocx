@@ -373,6 +373,7 @@ fn converted_story_parts(stories: &[StoryText]) -> Vec<(StoryKind, &str, Vec<&st
 }
 
 /// Append the stories after the Markdown body, each part under a bold label.
+/// Story text and part names are escaped as the body writer escapes its text.
 fn push_markdown_stories(markdown: &mut String, stories: &[StoryText]) {
     let parts = converted_story_parts(stories);
     if parts.is_empty() {
@@ -389,10 +390,14 @@ fn push_markdown_stories(markdown: &mut String, stories: &[StoryText]) {
         markdown.push_str("---\n\n");
     }
     for (kind, part_name, texts) in parts {
-        markdown.push_str(&format!("**{}** ({part_name})\n\n", story_kind_name(kind)));
+        markdown.push_str(&format!(
+            "**{}** ({})\n\n",
+            story_kind_name(kind),
+            rdocx_html::escape_markdown_text(part_name)
+        ));
         for text in texts.iter().map(|text| text.trim()) {
             if !text.is_empty() {
-                markdown.push_str(text);
+                markdown.push_str(&rdocx_html::escape_markdown_text(text));
                 markdown.push_str("\n\n");
             }
         }

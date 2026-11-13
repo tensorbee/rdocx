@@ -5,6 +5,8 @@ mod emitter;
 mod markdown;
 mod sanitize;
 
+pub use markdown::escape_markdown_text;
+
 use std::borrow::Cow;
 use std::collections::HashMap;
 
