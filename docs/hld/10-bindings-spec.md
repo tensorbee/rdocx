@@ -2810,19 +2810,27 @@ merged by native code.
 Native Word callers opt into advanced merge with `MailMergeData`,
 `MailMergeRecord`, and `MailMergeValue`, plus owned image and formatter result
 types. `Document::mail_merge_rich` returns one reopened document per top-level
-record. `Document::mail_merge_sections_rich` combines those validated bodies
-through the same section assembly contract as flat merge. Whole-block merge
-fields define nested paragraph and row regions. Text values use the established
-field switches, images use exact `Length` dimensions, and DOCX fragments import
-their internal relationship closure only from a field-only top-level
-paragraph. The optional `FnMut` formatter receives lexical source and ordered
-field context and may replace text and run properties. Invalid markers, value
-kinds, dimensions, XML text, fragments, relationships, or callback results fail
-atomically. An image value on a template whose main relationship id range is
-exhausted fails the same way with `relationship id range is exhausted`, after
-its dimension check and before its drawing id and any later field. These types
-and methods are additive native Rust APIs. The flat methods and Python, WASM,
-and CLI surfaces remain unchanged.
+record. `Document::mail_merge_sections_rich` expands every record into one
+staged document, so each record's images and fragment parts receive distinct
+relationship ids and part names, and then applies the section assembly contract
+of flat merge. Whole-block merge fields define nested paragraph and row
+regions. Text values use the established field switches, images use exact
+`Length` dimensions, and DOCX fragments import their internal relationship
+closure only from a field-only top-level paragraph. The optional `FnMut`
+formatter receives lexical source and ordered field context and may replace
+text and run properties. Invalid markers, value kinds, dimensions, XML text,
+fragments, relationships, or callback results fail atomically. An image value
+on a template whose main relationship id range is exhausted fails the same way
+with `relationship id range is exhausted`, after its dimension check and before
+its drawing id and any later field. In section mode the range is shared across
+records, so an image or fragment of a later record can exhaust it on a template
+that is not itself exhausted. A fragment then fails with
+`rich mail merge relationship allocation failed for {owner}: relationship id range is exhausted`,
+where `{owner}` is the destination part that owns the relationship, the main
+document part for a main-body relationship. A later record's fragment whose
+opaque payload embeds a part name or target that must be renamed fails with the
+importer's existing refusal. These types and methods are additive native Rust
+APIs. The flat methods and Python, WASM, and CLI surfaces remain unchanged.
 
 Native Word and Python also author the mail-merge package without running a
 merge. `set_mail_merge_package`, `mail_merge_package`,

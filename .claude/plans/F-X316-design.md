@@ -329,14 +329,16 @@ Unchanged. `scripts/hash_harness.py` runs `crates/rdocx/examples/generate_all_sa
 
 ## Implementation checklist
 
-- [ ] Confirm F-X315 is `done` or covered by an approved dependency-prefix checkpoint, and complete every re-pin in Dependency readiness
-- [ ] Predecessor RED: the new test alone on an export of the claim Base, own target, failure diff recorded with the RED legs and the A6 (a) and A8 (c) digests. Stop and revise if a control differs
-- [ ] Product: `mail_merge_sections_rich`, `assemble_mail_merge_sections` and the flat caller in `crates/rdocx/src/field.rs`, as Approach shows
-- [ ] GREEN on the fixed source with equal digests, then M1 to M6, each in its own export and target
-- [ ] Existing controls, exits and counts from the runs
-- [ ] HLD 10 replacement and exhaustion sentences, HLD 04 sentences
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X316, keep each record's parts in rich section mail merge`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Confirm F-X315 is `done` or covered by an approved dependency-prefix checkpoint, and complete every re-pin in Dependency readiness
+- [x] Predecessor RED: the new test alone on an export of the claim Base, own target, failure diff recorded with the RED legs and the A6 (a) and A8 (c) digests. Stop and revise if a control differs
+- [x] Product: `mail_merge_sections_rich`, `assemble_mail_merge_sections` and the flat caller in `crates/rdocx/src/field.rs`, as Approach shows
+- [x] GREEN on the fixed source with equal digests, then M1 to M6, each in its own export and target
+- [x] Existing controls, exits and counts from the runs
+- [x] HLD 10 replacement and exhaustion sentences, HLD 04 sentences
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X316, keep each record's parts in rich section mail merge`, with `Tests,` and `Harness, unchanged` trailer lines
+
+Checklist note, 2026-11-13, claude INT at batch integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f316-impl-1`. Mutants ran in place against a saved fixed file in one target under the user's disk rule, each with its mutated sha and a verified restore, and M7 to M13 were added for the note, comment and reply closure. The behaviour commit landed with the subject `F-X316, keep each record's images and fragment parts in rich section mail merge`. The header and footer route raised by microscope pass 4 is F-X318.
 
 ## Contract closure
 

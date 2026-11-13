@@ -5136,7 +5136,11 @@ impl Document {
                 &mut identity_state,
             )?;
         }
-        combine_mail_merge_sections(candidates)
+        let bodies = candidates
+            .iter()
+            .map(|candidate| candidate.document.body.clone())
+            .collect();
+        assemble_mail_merge_sections(candidates.remove(0), bodies)
     }
 
     /// Materialize independent documents from nested, typed mail merge data.
@@ -5190,25 +5194,68 @@ impl Document {
     pub fn mail_merge_sections_rich(
         &self,
         data: &MailMergeData,
-        formatter: Option<
+        mut formatter: Option<
             &mut dyn FnMut(&MailMergeFormatContext<'_>, &mut MailMergeFormattedText) -> Result<()>,
         >,
     ) -> Result<Document> {
-        let mut candidates = self.mail_merge_rich(data, formatter)?;
-        let mut identity_state = BodyIdentityState::from_documents(&candidates)?;
-        let mut identifiers = candidates
-            .first()
-            .ok_or_else(|| Error::Other("rich mail merge requires at least one record".to_owned()))?
-            .identifiers
-            .clone();
-        for candidate in candidates.iter_mut().skip(1) {
-            remap_body_identities(
-                candidate,
-                Arc::make_mut(&mut identifiers),
+        if data.records.is_empty() {
+            return Err(Error::Other(
+                "rich mail merge requires at least one record".to_owned(),
+            ));
+        }
+        // Every record expands into one staging candidate, so each record's
+        // images, fragment parts and relationships get their own names and ids.
+        let mut candidate = self.clone_for_staging();
+        let mut identity_state =
+            BodyIdentityState::from_documents(std::slice::from_ref(&candidate))?;
+        let template = std::mem::take(&mut candidate.document.body.content);
+        let mut records = Vec::with_capacity(data.records.len());
+        for (record_index, record) in data.records.iter().enumerate() {
+            let record_number = one_based_record_number(record_index)?;
+            let mut region_path = Vec::new();
+            let scopes = vec![record];
+            let mut output_sequence_number = 0;
+            records.push(expand_rich_body(
+                &mut candidate,
+                &template,
+                data,
+                &scopes,
+                "records",
+                &mut region_path,
+                record_number,
+                &mut output_sequence_number,
                 &mut identity_state,
+                &mut formatter,
+            )?);
+        }
+        let (shared_notes, shared_comments) = if records.len() > 1 {
+            let xml = self.document.to_xml()?;
+            (
+                fragment_note_references(&xml)?,
+                body_identity_values(&xml)?.comment_ids,
+            )
+        } else {
+            Default::default()
+        };
+        for record in records.iter_mut().skip(1) {
+            let remap = remap_rich_body_content(&mut candidate, record, &mut identity_state)?;
+            remap_rich_record_companions(
+                &mut candidate,
+                record,
+                &remap,
+                &shared_notes,
+                &shared_comments,
             )?;
         }
-        combine_mail_merge_sections(candidates)
+        let sect_pr = candidate.document.body.sect_pr.clone();
+        let bodies = records
+            .into_iter()
+            .map(|content| CT_Body {
+                content: content.into_iter().map(Arc::new).collect(),
+                sect_pr: sect_pr.clone(),
+            })
+            .collect();
+        assemble_mail_merge_sections(candidate, bodies)
     }
 
     /// Update typed field caches, then save the package to a file path.
@@ -5248,12 +5295,7 @@ fn one_based_record_number(index: usize) -> Result<u32> {
         .ok_or_else(|| Error::Other("rich mail merge record count exceeds u32".to_owned()))
 }
 
-fn combine_mail_merge_sections(mut candidates: Vec<Document>) -> Result<Document> {
-    let bodies = candidates
-        .iter()
-        .map(|candidate| candidate.document.body.clone())
-        .collect::<Vec<_>>();
-    let mut combined = candidates.remove(0);
+fn assemble_mail_merge_sections(mut combined: Document, bodies: Vec<CT_Body>) -> Result<Document> {
     combined.document.body.content.clear();
     combined.document.body.sect_pr = None;
     let final_index = bodies.len() - 1;
@@ -7392,11 +7434,11 @@ fn remap_rich_body_content(
     document: &mut Document,
     content: &mut Vec<BodyContent>,
     identity_state: &mut BodyIdentityState,
-) -> Result<()> {
+) -> Result<BodyIdentityRemap> {
     let mut occurrence = document.clone_for_staging();
     occurrence.document.body.content = std::mem::take(content).into_iter().map(Arc::new).collect();
     occurrence.document.body.sect_pr = None;
-    remap_body_identities(
+    let remap = remap_body_identities(
         &mut occurrence,
         Arc::make_mut(&mut document.identifiers),
         identity_state,
@@ -7409,7 +7451,259 @@ fn remap_rich_body_content(
         .into_iter()
         .map(Arc::unwrap_or_clone)
         .collect();
+    Ok(remap)
+}
+
+/// Apply a later section record's bookmark renames to the notes and comments
+/// that record imported, so their REF fields and anchors name the record's
+/// final bookmarks. The record's notes and comments are the closure the
+/// importer copies: those its body references, the notes and comments a
+/// selected note or comment references, and the replies linked to a selected
+/// comment through commentsExtended. Notes and
+/// comments the template body references are shared by every record and keep
+/// their references.
+fn remap_rich_record_companions(
+    document: &mut Document,
+    content: &[BodyContent],
+    remap: &BodyIdentityRemap,
+    shared_notes: &[(StoryKind, i32)],
+    shared_comments: &[String],
+) -> Result<()> {
+    if remap.bookmark_names.is_empty() {
+        return Ok(());
+    }
+    let names = BodyIdentityRemap {
+        bookmark_names: remap.bookmark_names.clone(),
+        ..Default::default()
+    };
+    let mut occurrence = document.clone_for_staging();
+    occurrence.document.body.content = content.iter().cloned().map(Arc::new).collect();
+    occurrence.document.body.sect_pr = None;
+    let xml = occurrence.document.to_xml()?;
+    let mut pending_notes = fragment_note_references(&xml)?;
+    let mut pending_comments = body_identity_values(&xml)?.comment_ids;
+    let mut notes = HashSet::new();
+    let mut comments = BTreeSet::new();
+    let mut note_parts = HashMap::new();
+    let mut comment_entries = None;
+    while !pending_notes.is_empty() || !pending_comments.is_empty() {
+        for note in std::mem::take(&mut pending_notes) {
+            if shared_notes.contains(&note) || !notes.insert(note) {
+                continue;
+            }
+            let (_, _, entries) = match note_parts.entry(note.0) {
+                std::collections::hash_map::Entry::Occupied(slot) => slot.into_mut(),
+                std::collections::hash_map::Entry::Vacant(slot) => {
+                    let part = document.ensure_fragment_note_part_staged(note.0)?;
+                    let xml = document
+                        .package
+                        .get_part(&part)
+                        .ok_or_else(|| {
+                            Error::Other(format!("rich mail merge note part {part} is missing"))
+                        })?
+                        .to_vec();
+                    let entries = rich_companion_entries(&xml)?;
+                    slot.insert((part, xml, entries))
+                }
+            };
+            if let Some(entry) = entries.get(&note.1.to_string()) {
+                pending_notes.extend(entry.notes.iter().copied());
+                pending_comments.extend(entry.comments.iter().cloned());
+            }
+        }
+        for comment in std::mem::take(&mut pending_comments) {
+            if shared_comments.contains(&comment) || !comments.insert(comment.clone()) {
+                continue;
+            }
+            if comment_entries.is_none() {
+                let mut all = document.comments.as_deref().cloned().unwrap_or_default();
+                all.extra_xml.clear();
+                comment_entries = Some(rich_companion_entries(&all.to_xml()?)?);
+            }
+            if let Some(entry) = comment_entries
+                .as_ref()
+                .and_then(|entries| entries.get(&comment))
+            {
+                pending_notes.extend(entry.notes.iter().copied());
+                pending_comments.extend(entry.comments.iter().cloned());
+            }
+            // Replies linked to this comment through commentsExtended, which
+            // the importer copies with their parent.
+            if let Some(model) = document.comments.as_deref()
+                && let Some(extended) = document.comments_extended.as_deref()
+                && let Some(parent) = model
+                    .comments
+                    .iter()
+                    .find(|entry| entry.id.to_string() == comment)
+            {
+                let paragraphs = parent
+                    .paragraph_ids
+                    .iter()
+                    .flatten()
+                    .collect::<HashSet<_>>();
+                for link in &extended.comments {
+                    if link
+                        .para_id_parent
+                        .as_ref()
+                        .is_some_and(|up| paragraphs.contains(up))
+                        && let Some(reply) = model.comments.iter().find(|entry| {
+                            entry
+                                .paragraph_ids
+                                .iter()
+                                .flatten()
+                                .any(|id| *id == link.para_id)
+                        })
+                    {
+                        pending_comments.push(reply.id.to_string());
+                    }
+                }
+            }
+        }
+    }
+    for (kind, (part, xml, entries)) in note_parts {
+        let spans = notes
+            .iter()
+            .filter(|note| note.0 == kind)
+            .filter_map(|note| entries.get(&note.1.to_string()))
+            .map(|entry| entry.span.clone())
+            .collect::<Vec<_>>();
+        // The edits are found in the wrapped part, then applied only inside
+        // the record's own entries.
+        let open = FRAGMENT_COMPANION_OPEN.len();
+        let mut updated = xml.clone();
+        for edit in body_identity_edits(&wrap_fragment_companion(&xml), &names)?
+            .into_iter()
+            .rev()
+        {
+            let (Some(start), Some(end)) =
+                (edit.start.checked_sub(open), edit.end.checked_sub(open))
+            else {
+                continue;
+            };
+            if spans
+                .iter()
+                .any(|span| span.start <= start && end <= span.end)
+            {
+                updated.splice(start..end, edit.replacement);
+            }
+        }
+        if updated != xml {
+            document.package.set_part(&part, updated);
+        }
+    }
+    let Some(model) = document
+        .comments
+        .as_deref()
+        .filter(|_| !comments.is_empty())
+    else {
+        return Ok(());
+    };
+    let mut selected = model.clone();
+    selected
+        .comments
+        .retain(|comment| comments.contains(&comment.id.to_string()));
+    selected.extra_xml.clear();
+    let xml = selected.to_xml()?;
+    let patched = unwrap_fragment_companion(&patch_body_identity_attributes(
+        &wrap_fragment_companion(&xml),
+        &names,
+    )?);
+    if patched == xml {
+        return Ok(());
+    }
+    let patched = CT_Comments::from_xml(&patched)?;
+    if let Some(model) = document.comments.as_mut().map(Arc::make_mut) {
+        for comment in patched.comments {
+            if let Some(slot) = model.comments.iter_mut().find(|slot| slot.id == comment.id) {
+                *slot = comment;
+            }
+        }
+    }
+    document.comments_dirty = true;
     Ok(())
+}
+
+/// A note or comment entry of a story part: its byte span and the notes and
+/// comments it references.
+struct RichCompanionEntry {
+    span: std::ops::Range<usize>,
+    notes: Vec<(StoryKind, i32)>,
+    comments: Vec<String>,
+}
+
+/// Every root child entry with a `w:id` in a notes or comments part, by id.
+fn rich_companion_entries(xml: &[u8]) -> Result<HashMap<String, RichCompanionEntry>> {
+    let mut reader = NsReader::from_reader(xml);
+    let mut buffer = Vec::new();
+    let mut depth = 0usize;
+    let mut open = None::<(String, RichCompanionEntry)>;
+    let mut entries = HashMap::new();
+    loop {
+        let before = reader.buffer_position() as usize;
+        let event = reader
+            .read_event_into(&mut buffer)
+            .map_err(|error| Error::Other(format!("invalid rich mail merge story XML: {error}")))?;
+        let after = reader.buffer_position() as usize;
+        let start = matches!(event, Event::Start(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let id = resolved_element_attribute(
+                    &element,
+                    reader.resolver(),
+                    b"id",
+                    AttributeNamespace::Word,
+                )?
+                .map(|(_, value)| value);
+                let (namespace, local) = reader.resolver().resolve_element(element.name());
+                if depth == 1 && start {
+                    open = id.map(|id| {
+                        (
+                            id,
+                            RichCompanionEntry {
+                                span: before..before,
+                                notes: Vec::new(),
+                                comments: Vec::new(),
+                            },
+                        )
+                    });
+                } else if let Some((_, entry)) = open.as_mut()
+                    && namespace_is_word(&namespace)
+                    && let Some(id) = id
+                {
+                    match local.as_ref() {
+                        b"footnoteReference" | b"endnoteReference" => {
+                            let kind = if local.as_ref() == b"footnoteReference" {
+                                StoryKind::Footnote
+                            } else {
+                                StoryKind::Endnote
+                            };
+                            if let Ok(id) = id.parse::<i32>() {
+                                entry.notes.push((kind, id));
+                            }
+                        }
+                        b"commentReference" | b"commentRangeStart" => entry.comments.push(id),
+                        _ => {}
+                    }
+                }
+                if start {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                if depth == 1
+                    && let Some((id, mut entry)) = open.take()
+                {
+                    entry.span.end = after;
+                    entries.insert(id, entry);
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buffer.clear();
+    }
+    Ok(entries)
 }
 
 fn remap_rich_rows(

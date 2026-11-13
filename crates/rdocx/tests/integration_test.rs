@@ -31095,6 +31095,1704 @@ fn template_merge_and_typed_insert_follow_the_same_rule() {
     );
 }
 
+/// F-X316. Rich section mail merge keeps each record's images, fragment parts
+/// and relationships. The first record keeps the template's identities and
+/// later records receive fresh ones.
+#[test]
+fn rich_section_merge_keeps_each_record_part_and_identity() {
+    use rdocx::{
+        MailMergeData, MailMergeFormatContext, MailMergeFormattedText, MailMergeImage,
+        MailMergeRecord, MailMergeValue,
+    };
+    use sha2::{Digest, Sha256};
+    use std::collections::BTreeSet;
+
+    fn field(name: &str) -> String {
+        format!(
+            r#"<w:p><w:fldSimple w:instr=" MERGEFIELD {name} "><w:r><w:t>{name}</w:t></w:r></w:fldSimple></w:p>"#
+        )
+    }
+    fn package_of(bytes: Vec<u8>) -> OpcPackage {
+        OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap()
+    }
+    fn written(package: &OpcPackage) -> Vec<u8> {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        bytes.into_inner()
+    }
+    // `inner` goes directly after `<w:body>` of `seed`'s saved main part.
+    // `exhausted` pushes the External hyperlink rId4294967294.
+    fn with_body(seed: &mut Document, inner: &str, exhausted: bool) -> Vec<u8> {
+        let mut package = package_of(seed.to_bytes().unwrap());
+        let xml =
+            String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        assert!(xml.contains("<w:body>"));
+        let xml = xml.replacen("<w:body>", &format!("<w:body>{inner}"), 1);
+        package.set_part("/word/document.xml", xml.into_bytes());
+        if exhausted {
+            package
+                .get_or_create_part_rels("/word/document.xml")
+                .items
+                .push(oxml_opc::relationship::Relationship {
+                    id: format!("rId{}", u32::MAX - 1),
+                    rel_type: rel_types::HYPERLINK.to_owned(),
+                    target: "https://example.com/max".to_owned(),
+                    target_mode: Some("External".to_owned()),
+                });
+        }
+        written(&package)
+    }
+    fn edit_part(bytes: Vec<u8>, part: &str, edit: impl FnOnce(Vec<u8>) -> Vec<u8>) -> Vec<u8> {
+        let mut package = package_of(bytes);
+        let edited = edit(package.get_part(part).unwrap().to_vec());
+        package.set_part(part, edited);
+        written(&package)
+    }
+    fn record(values: Vec<(&str, MailMergeValue)>) -> MailMergeRecord {
+        let mut record = MailMergeRecord::default();
+        for (name, value) in values {
+            record.values.insert(name.to_owned(), value);
+        }
+        record
+    }
+    fn data(records: Vec<MailMergeRecord>) -> MailMergeData {
+        MailMergeData {
+            records,
+            sources: Default::default(),
+        }
+    }
+    fn image(bytes: &[u8], colour: &str) -> MailMergeValue {
+        MailMergeValue::Image(MailMergeImage {
+            data: bytes.to_vec(),
+            filename: format!("{colour}.png"),
+            width: Length::inches(1.0),
+            height: Length::inches(1.0),
+        })
+    }
+    fn text(value: &str) -> MailMergeValue {
+        MailMergeValue::Text(value.to_owned())
+    }
+    fn fragment(build: impl FnOnce(&mut Document)) -> Vec<u8> {
+        let mut source = Document::new();
+        build(&mut source);
+        source.to_bytes().unwrap()
+    }
+    fn picture_fragment(bytes: &[u8]) -> Vec<u8> {
+        fragment(|source| {
+            source.add_picture(bytes, "x.png", Length::inches(1.0), Length::inches(1.0));
+        })
+    }
+    // The fragment bytes and its chart's embedded workbook bytes.
+    fn chart_fragment(colour: &str, value: f64) -> (Vec<u8>, Vec<u8>) {
+        let bytes = fragment(|source| {
+            source
+                .add_chart(
+                    rdocx::ChartKind::Bar,
+                    Length::inches(3.0),
+                    Length::inches(2.0),
+                    &rdocx::ChartData {
+                        categories: vec!["North".to_owned()],
+                        series: vec![(format!("S-{colour}"), vec![value])],
+                        ..rdocx::ChartData::default()
+                    },
+                )
+                .unwrap();
+        });
+        let workbook = package_of(bytes.clone())
+            .get_part("/word/embeddings/Workbook1.xlsx")
+            .unwrap()
+            .to_vec();
+        (bytes, workbook)
+    }
+    // Runs one merge, folding a changed template into the outcome.
+    fn merged<T>(
+        template: &Document,
+        merge: impl FnOnce(&Document) -> rdocx::Result<T>,
+    ) -> Result<T, String> {
+        let before = template.clone_for_staging().to_bytes().unwrap();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| merge(template)));
+        if template.clone_for_staging().to_bytes().unwrap() != before {
+            return Err("template changed".to_owned());
+        }
+        match result {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(error)) => Err(format!("error {error:?}")),
+            Err(_) => Err("panic".to_owned()),
+        }
+    }
+    fn saved(document: &mut Document) -> (OpcPackage, String, Document) {
+        let bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        let package = package_of(bytes);
+        let xml =
+            String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        (package, xml, reopened)
+    }
+    // The saved main part cut after each `</w:sectPr>` or `<w:sectPr/>`.
+    fn sections(xml: &str) -> Vec<&str> {
+        let mut out = Vec::new();
+        let mut rest = xml;
+        while let Some(end) = ["</w:sectPr>", "<w:sectPr/>"]
+            .iter()
+            .filter_map(|close| rest.find(close).map(|at| at + close.len()))
+            .min()
+        {
+            out.push(&rest[..end]);
+            rest = &rest[end..];
+        }
+        out
+    }
+    fn attr_values<'a>(xml: &'a str, needle: &str) -> Vec<&'a str> {
+        xml.split(needle)
+            .skip(1)
+            .filter_map(|tail| tail.split('"').next())
+            .collect()
+    }
+    fn doc_pr(xml: &str) -> String {
+        let ids = attr_values(xml, r#"<wp:docPr id=""#);
+        let distinct = ids.iter().collect::<BTreeSet<_>>().len() == ids.len();
+        format!("docPr {} distinct {distinct}", ids.len())
+    }
+    fn main_rels(package: &OpcPackage) -> oxml_opc::relationship::Relationships {
+        package
+            .get_part_rels("/word/document.xml")
+            .cloned()
+            .unwrap_or_default()
+    }
+    // Each main part `r:embed` in document order, by section.
+    fn embeds(document: &mut Document, colours: &[(&str, &[u8])]) -> Vec<String> {
+        let (package, xml, _) = saved(document);
+        let rels = main_rels(&package);
+        let mut shown = Vec::new();
+        for (section, slice) in sections(&xml).iter().enumerate() {
+            for id in attr_values(slice, r#"r:embed=""#) {
+                let bytes = rels.get_by_id(id).and_then(|rel| {
+                    package.get_part(&OpcPackage::resolve_rel_target(
+                        "/word/document.xml",
+                        &rel.target,
+                    ))
+                });
+                shown.push(match bytes {
+                    None => format!("s{section}:dangling {id}"),
+                    Some(bytes) => {
+                        let colour = colours
+                            .iter()
+                            .find(|(_, colour)| *colour == bytes)
+                            .map_or("other", |(name, _)| *name);
+                        format!("s{section}:{id}:{colour}")
+                    }
+                });
+            }
+        }
+        shown
+    }
+    // `fx265_shown_colours` unwraps the relationship lookup, so a dangling
+    // embed is reported first.
+    fn shown(document: &mut Document, colours: &[(&str, &[u8])]) -> String {
+        let dangling = embeds(document, colours)
+            .into_iter()
+            .filter(|label| label.contains("dangling"))
+            .collect::<Vec<_>>();
+        if dangling.is_empty() {
+            format!("{:?}", fx265_shown_colours(document, 0, colours))
+        } else {
+            format!("{dangling:?}")
+        }
+    }
+    fn image_parts(package: &OpcPackage) -> String {
+        let images = main_rels(package)
+            .items
+            .into_iter()
+            .filter(|rel| rel.rel_type == rel_types::IMAGE)
+            .collect::<Vec<_>>();
+        let parts = images
+            .iter()
+            .map(|rel| OpcPackage::resolve_rel_target("/word/document.xml", &rel.target))
+            .collect::<BTreeSet<_>>();
+        format!(
+            "image relationships {} media parts {}",
+            images.len(),
+            parts.len()
+        )
+    }
+    fn digests(label: &str, document: &mut Document) {
+        let hex = |bytes: &[u8]| {
+            Sha256::digest(bytes)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        };
+        let bytes = document.to_bytes().unwrap();
+        println!("F316 digest {label} whole-package {}", hex(&bytes));
+        let package = package_of(bytes);
+        let mut names = package.parts.keys().cloned().collect::<Vec<_>>();
+        names.sort();
+        for name in names {
+            println!(
+                "F316 digest {label} {name} {}",
+                hex(package.get_part(&name).unwrap())
+            );
+            if let Some(rels) = package.get_part_rels(&name) {
+                println!(
+                    "F316 digest {label} {name}.rels {}",
+                    hex(&rels.to_xml().unwrap())
+                );
+            }
+        }
+    }
+    fn region_bookmarks(document: &mut Document) -> Vec<String> {
+        let (_, xml, _) = saved(document);
+        xml.split("<w:bookmarkStart ")
+            .skip(1)
+            .map(|tail| {
+                let start = &tail[..tail.find("/>").unwrap()];
+                format!(
+                    "{}:{}",
+                    attr_values(start, r#"w:id=""#)[0],
+                    attr_values(start, r#"w:name=""#)[0]
+                )
+            })
+            .collect()
+    }
+
+    let red = fx265_png([200, 0, 0]);
+    let green = fx265_png([0, 200, 0]);
+    let blue = fx265_png([0, 0, 200]);
+    let yellow = fx265_png([200, 200, 0]);
+    let colours: [(&str, &[u8]); 4] = [
+        ("red", &red),
+        ("green", &green),
+        ("blue", &blue),
+        ("yellow", &yellow),
+    ];
+    let rgb = &colours[..3];
+    let name_picture = document_with_body_inner(&format!("{}{}", field("Name"), field("Picture")));
+    let picture = document_with_body_inner(&field("Picture"));
+    let body = document_with_body_inner(&field("Body"));
+    let mut legs: Vec<(&str, String)> = Vec::new();
+
+    // A0 and A1. Three image records.
+    let three = data(
+        rgb.iter()
+            .map(|(colour, bytes)| {
+                record(vec![
+                    ("Name", text(colour)),
+                    ("Picture", image(bytes, colour)),
+                ])
+            })
+            .collect(),
+    );
+    legs.push((
+        "A0",
+        match merged(&name_picture, |template| {
+            template.mail_merge_rich(&three, None)
+        }) {
+            Ok(outputs) => format!(
+                "returned {:?}",
+                outputs
+                    .into_iter()
+                    .map(|mut output| fx265_shown_colours(&mut output, 0, &colours))
+                    .collect::<Vec<_>>()
+            ),
+            Err(error) => error,
+        },
+    ));
+    match merged(&name_picture, |template| {
+        template.mail_merge_sections_rich(&three, None)
+    }) {
+        Ok(mut document) => {
+            legs.push(("A1a", shown(&mut document, &colours)));
+            let (package, xml, _) = saved(&mut document);
+            legs.push(("A1b", image_parts(&package)));
+            legs.push((
+                "A1c",
+                format!(
+                    "nextPage {}",
+                    xml.matches(r#"w:type w:val="nextPage""#).count()
+                ),
+            ));
+            legs.push(("A1d", doc_pr(&xml)));
+        }
+        Err(error) => {
+            for leg in ["A1a", "A1b", "A1c", "A1d"] {
+                legs.push((leg, error.clone()));
+            }
+        }
+    }
+
+    // A2. A text record first, then two images.
+    let text_first = data(vec![
+        record(vec![
+            ("Name", text("text")),
+            ("Picture", text("no picture")),
+        ]),
+        record(vec![
+            ("Name", text("green")),
+            ("Picture", image(&green, "green")),
+        ]),
+        record(vec![
+            ("Name", text("blue")),
+            ("Picture", image(&blue, "blue")),
+        ]),
+    ]);
+    legs.push((
+        "A2",
+        match merged(&name_picture, |template| {
+            template.mail_merge_sections_rich(&text_first, None)
+        }) {
+            Ok(mut document) => format!("{:?}", embeds(&mut document, &colours)),
+            Err(error) => error,
+        },
+    ));
+
+    // A3 (a). Fragment pictures.
+    let fragment_pictures = data(
+        rgb.iter()
+            .map(|(_, bytes)| {
+                record(vec![(
+                    "Picture",
+                    MailMergeValue::Fragment(picture_fragment(bytes)),
+                )])
+            })
+            .collect(),
+    );
+    match merged(&picture, |template| {
+        template.mail_merge_sections_rich(&fragment_pictures, None)
+    }) {
+        Ok(mut document) => {
+            legs.push(("A3a", shown(&mut document, &colours)));
+            let (package, xml, _) = saved(&mut document);
+            legs.push(("A3a parts", image_parts(&package)));
+            legs.push(("A3a docPr", doc_pr(&xml)));
+        }
+        Err(error) => {
+            for leg in ["A3a", "A3a parts", "A3a docPr"] {
+                legs.push((leg, error.clone()));
+            }
+        }
+    }
+
+    // A3 (b). Chart fragments, each with an embedded workbook.
+    let chart_colours = ["red", "green", "blue"];
+    let charts = chart_colours
+        .iter()
+        .enumerate()
+        .map(|(index, colour)| chart_fragment(colour, (index + 1) as f64))
+        .collect::<Vec<_>>();
+    let chart_records = data(
+        charts
+            .iter()
+            .map(|(bytes, _)| record(vec![("Body", MailMergeValue::Fragment(bytes.clone()))]))
+            .collect(),
+    );
+    legs.push((
+        "A3b rich",
+        match merged(&body, |template| {
+            template.mail_merge_rich(&chart_records, None)
+        }) {
+            Ok(outputs) => format!("returned {}", outputs.len()),
+            Err(error) => error,
+        },
+    ));
+    match merged(&body, |template| {
+        template.mail_merge_sections_rich(&chart_records, None)
+    }) {
+        Ok(mut document) => {
+            let (package, xml, _) = saved(&mut document);
+            let rels = main_rels(&package);
+            let mut shown = Vec::new();
+            for (section, slice) in sections(&xml).iter().enumerate() {
+                for tail in slice.split("<c:chart ").skip(1) {
+                    let id = attr_values(tail, r#"r:id=""#)[0];
+                    let chart = rels.get_by_id(id).map(|rel| {
+                        OpcPackage::resolve_rel_target("/word/document.xml", &rel.target)
+                    });
+                    let chart_xml = chart
+                        .as_deref()
+                        .and_then(|chart| package.get_part(chart))
+                        .map(|xml| String::from_utf8_lossy(xml).into_owned());
+                    let (Some(chart), Some(chart_xml)) = (chart, chart_xml) else {
+                        shown.push(format!("s{section}:dangling {id}"));
+                        continue;
+                    };
+                    let series = chart_colours
+                        .into_iter()
+                        .find(|colour| chart_xml.contains(&format!("S-{colour}")))
+                        .unwrap_or("other");
+                    let workbook = package.get_part_rels(&chart).and_then(|chart_rels| {
+                        let rel = chart_rels
+                            .items
+                            .iter()
+                            .find(|rel| rel.rel_type == rel_types::PACKAGE)?;
+                        let part = OpcPackage::resolve_rel_target(&chart, &rel.target);
+                        let bytes = package.get_part(&part);
+                        let owner = charts
+                            .iter()
+                            .position(|(_, workbook)| Some(workbook.as_slice()) == bytes)
+                            .map_or("other", |index| chart_colours[index]);
+                        Some(format!("{part}:{owner}"))
+                    });
+                    shown.push(format!(
+                        "s{section}:{id}:{chart}:{series}:{}",
+                        workbook.unwrap_or_else(|| "no workbook".to_owned())
+                    ));
+                }
+            }
+            legs.push(("A3b", format!("{shown:?}")));
+            legs.push(("A3b docPr", doc_pr(&xml)));
+        }
+        Err(error) => {
+            legs.push(("A3b", error.clone()));
+            legs.push(("A3b docPr", error));
+        }
+    }
+
+    // A4. Fragment notes, comments, lists, styles and binding stores.
+    let notes = data(
+        rgb.iter()
+            .map(|(colour, _)| {
+                record(vec![(
+                    "Body",
+                    MailMergeValue::Fragment(fragment(|source| {
+                        let id = source.add_footnote(&format!("note-{colour}"));
+                        source
+                            .add_paragraph(&format!("body-{colour}"))
+                            .add_footnote_ref(id);
+                    })),
+                )])
+            })
+            .collect(),
+    );
+    legs.push((
+        "A4a",
+        match merged(&body, |template| {
+            template.mail_merge_sections_rich(&notes, None)
+        }) {
+            Ok(mut document) => {
+                let (_, xml, reopened) = saved(&mut document);
+                let footnotes = reopened.footnotes();
+                let shown = sections(&xml)
+                    .iter()
+                    .map(|slice| {
+                        attr_values(slice, r#"<w:footnoteReference w:id=""#)
+                            .iter()
+                            .map(|id| {
+                                footnotes
+                                    .iter()
+                                    .find(|(note, _)| note.to_string() == *id)
+                                    .map_or(format!("{id}:missing"), |(_, text)| {
+                                        format!("{id}:{}", text.trim())
+                                    })
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>();
+                format!("{shown:?}")
+            }
+            Err(error) => error,
+        },
+    ));
+    let comments = data(
+        rgb.iter()
+            .map(|(colour, _)| {
+                record(vec![(
+                    "Body",
+                    MailMergeValue::Fragment(fragment(|source| {
+                        source.add_paragraph(&format!("commented-{colour}"));
+                        source
+                            .add_comment(
+                                RunRange {
+                                    start: RunPosition {
+                                        body_index: 0,
+                                        run_index: 0,
+                                    },
+                                    end: RunPosition {
+                                        body_index: 0,
+                                        run_index: 1,
+                                    },
+                                },
+                                "F316",
+                                None,
+                                &format!("comment-{colour}"),
+                            )
+                            .unwrap();
+                    })),
+                )])
+            })
+            .collect(),
+    );
+    legs.push((
+        "A4b",
+        match merged(&body, |template| {
+            template.mail_merge_sections_rich(&comments, None)
+        }) {
+            Ok(mut document) => {
+                let (_, xml, reopened) = saved(&mut document);
+                let all = reopened
+                    .comments()
+                    .iter()
+                    .map(|comment| (comment.id().to_string(), comment.text()))
+                    .collect::<Vec<_>>();
+                let shown = sections(&xml)
+                    .iter()
+                    .map(|slice| {
+                        attr_values(slice, r#"<w:commentReference w:id=""#)
+                            .iter()
+                            .map(|id| {
+                                all.iter()
+                                    .find(|(comment, _)| comment == id)
+                                    .map_or(format!("{id}:missing"), |(_, text)| {
+                                        format!("{id}:{text}")
+                                    })
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>();
+                format!("{shown:?}")
+            }
+            Err(error) => error,
+        },
+    ));
+    let lists = data(
+        [false, true, false]
+            .into_iter()
+            .map(|bullet| {
+                record(vec![(
+                    "Body",
+                    MailMergeValue::Fragment(fragment(|source| {
+                        if bullet {
+                            source.add_bullet_list_item("item-bullet", 0);
+                        } else {
+                            source.add_numbered_list_item("item-number", 0);
+                        }
+                    })),
+                )])
+            })
+            .collect(),
+    );
+    legs.push((
+        "A4c",
+        match merged(&body, |template| {
+            template.mail_merge_sections_rich(&lists, None)
+        }) {
+            Ok(mut document) => {
+                let (_, xml, reopened) = saved(&mut document);
+                let shown = sections(&xml)
+                    .iter()
+                    .map(|slice| {
+                        attr_values(slice, r#"<w:numId w:val=""#)
+                            .iter()
+                            .map(|id| {
+                                let bullet = id
+                                    .parse::<u32>()
+                                    .ok()
+                                    .and_then(|id| reopened.numbering_is_bullet(id));
+                                format!("{id}:{bullet:?}")
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>();
+                format!("{shown:?}")
+            }
+            Err(error) => error,
+        },
+    ));
+    let styled = data(
+        [("red", "FF0000"), ("green", "00FF00"), ("blue", "0000FF")]
+            .into_iter()
+            .map(|(colour, hex)| {
+                let mut source = Document::new();
+                source
+                    .add_paragraph(&format!("styled-{colour}"))
+                    .style("Fancy");
+                let mut source = fx265_restyle(source, None, &fx265_style("Fancy", "Fancy", hex));
+                record(vec![(
+                    "Body",
+                    MailMergeValue::Fragment(source.to_bytes().unwrap()),
+                )])
+            })
+            .collect(),
+    );
+    legs.push((
+        "A4d",
+        match merged(&body, |template| {
+            template.mail_merge_sections_rich(&styled, None)
+        }) {
+            Ok(mut document) => {
+                let (package, xml, _) = saved(&mut document);
+                let styles =
+                    String::from_utf8(package.get_part("/word/styles.xml").unwrap().to_vec())
+                        .unwrap();
+                let shown = sections(&xml)
+                    .iter()
+                    .map(|slice| {
+                        attr_values(slice, r#"<w:pStyle w:val=""#)
+                            .iter()
+                            .map(|id| {
+                                let colour =
+                                    styles.find(&format!(r#"w:styleId="{id}""#)).and_then(|at| {
+                                        let style = &styles[at..];
+                                        let style = &style[..style.find("</w:style>")?];
+                                        attr_values(style, r#"<w:color w:val=""#)
+                                            .first()
+                                            .map(|colour| (*colour).to_owned())
+                                    });
+                                format!("{id}:{}", colour.unwrap_or_else(|| "missing".to_owned()))
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>();
+                format!("{shown:?}")
+            }
+            Err(error) => error,
+        },
+    ));
+    let stores = data(
+        ["red", "green"]
+            .into_iter()
+            .map(|colour| {
+                let mut source = Document::new();
+                let id = source
+                    .add_custom_xml_store(
+                        format!(r#"<c:root xmlns:c="urn:c"><c:name>{colour}</c:name></c:root>"#)
+                            .as_bytes(),
+                        &[],
+                    )
+                    .unwrap();
+                let bytes = with_body(
+                    &mut source,
+                    &format!(
+                        r#"<w:sdt><w:sdtPr><w:tag w:val="bound"/><w:dataBinding w:storeItemID="{id}" w:xpath="/c:root/c:name" w:prefixMappings="xmlns:c='urn:c'"/><w:text/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>{colour}</w:t></w:r></w:p></w:sdtContent></w:sdt>"#
+                    ),
+                    false,
+                );
+                record(vec![("Body", MailMergeValue::Fragment(bytes))])
+            })
+            .collect(),
+    );
+    legs.push((
+        "A4e",
+        match merged(&body, |template| {
+            template.mail_merge_sections_rich(&stores, None)
+        }) {
+            Ok(mut document) => {
+                let (package, xml, _) = saved(&mut document);
+                // Store item id to the colour its item part holds.
+                let mut held = BTreeMap::new();
+                for (name, item) in &package.parts {
+                    if !name.starts_with("/customXml/item") || name.contains("Props") {
+                        continue;
+                    }
+                    let Some(rels) = package.get_part_rels(name) else {
+                        continue;
+                    };
+                    for rel in &rels.items {
+                        let props = OpcPackage::resolve_rel_target(name, &rel.target);
+                        let Some(props) = package.get_part(&props) else {
+                            continue;
+                        };
+                        let props = String::from_utf8_lossy(props);
+                        if let Some(id) = attr_values(&props, r#"itemID=""#).first() {
+                            let item = String::from_utf8_lossy(item);
+                            let colour = ["red", "green"]
+                                .into_iter()
+                                .find(|colour| item.contains(&format!(">{colour}<")))
+                                .unwrap_or("other");
+                            held.insert((*id).to_owned(), colour);
+                        }
+                    }
+                }
+                let shown = sections(&xml)
+                    .iter()
+                    .map(|slice| {
+                        attr_values(slice, r#"w:storeItemID=""#)
+                            .iter()
+                            .map(|id| {
+                                format!("{id}:{}", held.get(*id).copied().unwrap_or("missing"))
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>();
+                format!("{shown:?}")
+            }
+            Err(error) => error,
+        },
+    ));
+
+    // A5. A template-held yellow picture after the merged one in each section.
+    let mut seed = Document::new();
+    seed.add_picture(
+        &yellow,
+        "yellow.png",
+        Length::inches(1.0),
+        Length::inches(1.0),
+    );
+    let held = Document::from_bytes(&with_body(&mut seed, &field("Picture"), false)).unwrap();
+    let two_images = data(vec![
+        record(vec![("Picture", image(&red, "red"))]),
+        record(vec![("Picture", image(&green, "green"))]),
+    ]);
+    match merged(&held, |template| {
+        template.mail_merge_sections_rich(&two_images, None)
+    }) {
+        Ok(mut document) => {
+            legs.push(("A5", shown(&mut document, &colours)));
+            let (package, xml, _) = saved(&mut document);
+            let rels = main_rels(&package);
+            let yellow_ids = attr_values(&xml, r#"r:embed=""#)
+                .into_iter()
+                .filter(|id| {
+                    rels.get_by_id(id).is_some_and(|rel| {
+                        package.get_part(&OpcPackage::resolve_rel_target(
+                            "/word/document.xml",
+                            &rel.target,
+                        )) == Some(yellow.as_slice())
+                    })
+                })
+                .collect::<BTreeSet<_>>();
+            let yellow_parts = package
+                .parts
+                .values()
+                .filter(|part| part.as_slice() == yellow.as_slice())
+                .count();
+            legs.push((
+                "A5 held",
+                format!(
+                    "yellow relationships {} yellow parts {yellow_parts}",
+                    yellow_ids.len()
+                ),
+            ));
+            legs.push(("A5 docPr", doc_pr(&xml)));
+        }
+        Err(error) => {
+            for leg in ["A5", "A5 held", "A5 docPr"] {
+                legs.push((leg, error.clone()));
+            }
+        }
+    }
+
+    // A6 (a). Top-level bookmark, REF, anchor, control and a plain region.
+    let identities = document_with_body_inner(concat!(
+        r#"<w:p><w:bookmarkStart w:id="0" w:name="Mark"/><w:fldSimple w:instr=" MERGEFIELD Name "><w:r><w:t>Name</w:t></w:r></w:fldSimple><w:bookmarkEnd w:id="0"/></w:p>"#,
+        r#"<w:p><w:fldSimple w:instr=" REF Mark \h "><w:r><w:t>ref</w:t></w:r></w:fldSimple><w:hyperlink w:anchor="Mark"><w:r><w:t>jump</w:t></w:r></w:hyperlink></w:p>"#,
+        r#"<w:sdt><w:sdtPr><w:id w:val="7"/><w:tag w:val="t"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>ctl</w:t></w:r></w:p></w:sdtContent></w:sdt>"#,
+        r#"<w:p><w:fldSimple w:instr=" MERGEFIELD TableStart:Items "><w:r><w:t>s</w:t></w:r></w:fldSimple></w:p>"#,
+        r#"<w:p><w:fldSimple w:instr=" MERGEFIELD Item "><w:r><w:t>Item</w:t></w:r></w:fldSimple></w:p>"#,
+        r#"<w:p><w:fldSimple w:instr=" MERGEFIELD TableEnd:Items "><w:r><w:t>e</w:t></w:r></w:fldSimple></w:p>"#,
+    ));
+    let rows = |count: usize| {
+        data(
+            (0..count)
+                .map(|index| {
+                    let mut row = record(vec![("Name", text(&format!("r{index}")))]);
+                    row.regions.insert(
+                        "Items".to_owned(),
+                        vec![
+                            record(vec![("Item", text(&format!("r{index}a")))]),
+                            record(vec![("Item", text(&format!("r{index}b")))]),
+                        ],
+                    );
+                    row
+                })
+                .collect(),
+        )
+    };
+    legs.push((
+        "A6a",
+        match merged(&identities, |template| {
+            template.mail_merge_sections_rich(&rows(3), None)
+        }) {
+            Ok(mut document) => {
+                digests("A6a", &mut document);
+                let (_, xml, reopened) = saved(&mut document);
+                let bookmarks = reopened
+                    .bookmarks()
+                    .iter()
+                    .map(|bookmark| bookmark.name().unwrap_or("").to_owned())
+                    .collect::<Vec<_>>();
+                format!(
+                    "bookmarks {bookmarks:?} controls {:?} anchors {:?} instr {:?}",
+                    attr_values(&xml, r#"<w:id w:val=""#),
+                    attr_values(&xml, r#"w:anchor=""#),
+                    attr_values(&xml, r#"w:instr=""#)
+                )
+            }
+            Err(error) => error,
+        },
+    ));
+
+    // A6 (b). A bookmark inside the region row.
+    let region_bookmark = document_with_body_inner(concat!(
+        r#"<w:p><w:fldSimple w:instr=" MERGEFIELD TableStart:Items "><w:r><w:t>s</w:t></w:r></w:fldSimple></w:p>"#,
+        r#"<w:p><w:bookmarkStart w:id="1" w:name="Item"/><w:fldSimple w:instr=" MERGEFIELD Item "><w:r><w:t>Item</w:t></w:r></w:fldSimple><w:bookmarkEnd w:id="1"/></w:p>"#,
+        r#"<w:p><w:fldSimple w:instr=" MERGEFIELD TableEnd:Items "><w:r><w:t>e</w:t></w:r></w:fldSimple></w:p>"#,
+    ));
+    for (leg, count) in [("A6b two", 2), ("A6b three", 3)] {
+        legs.push((
+            leg,
+            match merged(&region_bookmark, |template| {
+                template.mail_merge_sections_rich(&rows(count), None)
+            }) {
+                Ok(mut document) => format!("{:?}", region_bookmarks(&mut document)),
+                Err(error) => error,
+            },
+        ));
+    }
+
+    // A6 (c). Each fragment's footnote and comment hold `REF Target \h` and an
+    // anchor to its body bookmark `Target`. Every reference must name a
+    // bookmark in its own record's section.
+    let referencing = rgb
+        .iter()
+        .map(|(colour, _)| {
+            let bytes = fragment(|source| {
+                let id = source.add_footnote(&format!("note-{colour}"));
+                source
+                    .add_paragraph(&format!("body-{colour}"))
+                    .add_footnote_ref(id);
+                source.add_paragraph(&format!("commented-{colour}"));
+                source
+                    .add_comment(
+                        RunRange {
+                            start: RunPosition {
+                                body_index: 1,
+                                run_index: 0,
+                            },
+                            end: RunPosition {
+                                body_index: 1,
+                                run_index: 1,
+                            },
+                        },
+                        "F316",
+                        None,
+                        &format!("comment-{colour}"),
+                    )
+                    .unwrap();
+            });
+            let references = r#"<w:fldSimple w:instr=" REF Target \h "><w:r><w:t>ref</w:t></w:r></w:fldSimple><w:hyperlink w:anchor="Target"><w:r><w:t>jump</w:t></w:r></w:hyperlink>"#;
+            let bytes = edit_part(bytes, "/word/document.xml", |xml| {
+                String::from_utf8(xml)
+                    .unwrap()
+                    .replacen(
+                        "<w:body>",
+                        &format!(
+                            r#"<w:body><w:p><w:bookmarkStart w:id="0" w:name="Target"/><w:r><w:t>target-{colour}</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>"#
+                        ),
+                        1,
+                    )
+                    .into_bytes()
+            });
+            let mut bytes = bytes;
+            for (part, text) in [
+                ("/word/footnotes.xml", format!("note-{colour}")),
+                ("/word/comments.xml", format!("comment-{colour}")),
+            ] {
+                bytes = edit_part(bytes, part, |xml| {
+                    let xml = String::from_utf8(xml).unwrap();
+                    let needle = format!("{text}</w:t></w:r>");
+                    assert!(xml.contains(&needle), "{part}: {xml}");
+                    xml.replacen(&needle, &format!("{needle}{references}"), 1)
+                        .into_bytes()
+                });
+            }
+            record(vec![("Body", MailMergeValue::Fragment(bytes))])
+        })
+        .collect::<Vec<_>>();
+    let referencing = data(referencing);
+    // Per section, each REF and anchor in the notes and comments its body
+    // reaches, directly or through other notes and comments, `ok` when that
+    // section holds the bookmark.
+    let companion_references = |document: &mut Document| {
+        let (package, xml, _) = saved(document);
+        let part = |name: &str| {
+            package
+                .get_part(name)
+                .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+                .unwrap_or_default()
+        };
+        let (notes, comments) = (part("/word/footnotes.xml"), part("/word/comments.xml"));
+        let entry = |kind: &str, id: &str| {
+            let (xml, open, close) = if kind == "note" {
+                (&notes, "<w:footnote ", "</w:footnote>")
+            } else {
+                (&comments, "<w:comment ", "</w:comment>")
+            };
+            xml.split(open)
+                .skip(1)
+                .find(|tail| attr_values(tail, r#"w:id=""#).first() == Some(&id))
+                .map(|tail| tail[..tail.find(close).unwrap_or(tail.len())].to_owned())
+        };
+        let reached = |xml: &str| {
+            attr_values(xml, r#"<w:footnoteReference w:id=""#)
+                .into_iter()
+                .map(|id| ("note", id.to_owned()))
+                .chain(
+                    attr_values(xml, r#"<w:commentReference w:id=""#)
+                        .into_iter()
+                        .map(|id| ("comment", id.to_owned())),
+                )
+                .collect::<Vec<_>>()
+        };
+        sections(&xml)
+            .iter()
+            .map(|slice| {
+                let marks = attr_values(slice, r#"w:name=""#);
+                let mut pending = std::collections::VecDeque::from(reached(slice));
+                let mut seen = BTreeSet::new();
+                let mut shown = Vec::new();
+                while let Some((kind, id)) = pending.pop_front() {
+                    if !seen.insert((kind, id.clone())) {
+                        continue;
+                    }
+                    let Some(entry) = entry(kind, &id) else {
+                        shown.push(format!("{kind} {id} missing"));
+                        continue;
+                    };
+                    let names = attr_values(&entry, r#"w:instr=""#)
+                        .into_iter()
+                        .map(|instr| ("ref", instr.split_whitespace().nth(1).unwrap_or("")))
+                        .chain(
+                            attr_values(&entry, r#"w:anchor=""#)
+                                .into_iter()
+                                .map(|name| ("anchor", name)),
+                        );
+                    for (reference, name) in names {
+                        shown.push(if marks.contains(&name) {
+                            format!("{kind} {reference} ok")
+                        } else {
+                            format!("{kind} {reference} dangling {name}")
+                        });
+                    }
+                    pending.extend(reached(&entry));
+                }
+                shown
+            })
+            .collect::<Vec<_>>()
+    };
+    legs.push((
+        "A6c rich",
+        match merged(&body, |template| {
+            template.mail_merge_rich(&referencing, None)
+        }) {
+            Ok(outputs) => format!(
+                "returned {:?}",
+                outputs
+                    .into_iter()
+                    .map(|mut output| companion_references(&mut output))
+                    .collect::<Vec<_>>()
+            ),
+            Err(error) => error,
+        },
+    ));
+    legs.push((
+        "A6c",
+        match merged(&body, |template| {
+            template.mail_merge_sections_rich(&referencing, None)
+        }) {
+            Ok(mut document) => format!("{:?}", companion_references(&mut document)),
+            Err(error) => error,
+        },
+    ));
+    // A template-held note, referenced from every section, keeps naming the
+    // template bookmark `Mark` that the first record keeps.
+    let mut seed = Document::new();
+    let held_id = seed.add_footnote("held");
+    seed.add_paragraph("held-body").add_footnote_ref(held_id);
+    let held_note = Document::from_bytes(&edit_part(
+        with_body(
+            &mut seed,
+            &format!(
+                r#"<w:p><w:bookmarkStart w:id="0" w:name="Mark"/><w:r><w:t>mark</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>{}"#,
+                field("Body")
+            ),
+            false,
+        ),
+        "/word/footnotes.xml",
+        |xml| {
+            let xml = String::from_utf8(xml).unwrap();
+            let needle = "held</w:t></w:r>";
+            assert!(xml.contains(needle), "{xml}");
+            xml.replacen(
+                needle,
+                &format!(
+                    r#"{needle}<w:fldSimple w:instr=" REF Mark \h "><w:r><w:t>ref</w:t></w:r></w:fldSimple><w:hyperlink w:anchor="Mark"><w:r><w:t>jump</w:t></w:r></w:hyperlink>"#
+                ),
+                1,
+            )
+            .into_bytes()
+        },
+    ))
+    .unwrap();
+    legs.push((
+        "A6c shared",
+        match merged(&held_note, |template| {
+            template.mail_merge_sections_rich(&referencing, None)
+        }) {
+            Ok(mut document) => {
+                let (package, _, _) = saved(&mut document);
+                let notes =
+                    String::from_utf8_lossy(package.get_part("/word/footnotes.xml").unwrap())
+                        .into_owned();
+                let held = notes
+                    .split("<w:footnote ")
+                    .skip(1)
+                    .find(|tail| {
+                        attr_values(tail, r#"w:id=""#).first()
+                            == Some(&held_id.to_string().as_str())
+                    })
+                    .map(|tail| tail[..tail.find("</w:footnote>").unwrap_or(tail.len())].to_owned())
+                    .unwrap_or_default();
+                let mut names = attr_values(&held, r#"w:instr=""#)
+                    .into_iter()
+                    .map(|instr| instr.split_whitespace().nth(1).unwrap_or(""))
+                    .collect::<Vec<_>>();
+                names.extend(attr_values(&held, r#"w:anchor=""#));
+                format!("held note names {names:?}")
+            }
+            Err(error) => error,
+        },
+    ));
+
+    // A6 (c) closure. The importer also copies notes that a copied note or a
+    // copied comment references, and comments inside copied notes.
+    fn insert_after(xml: Vec<u8>, needle: &str, add: &str) -> Vec<u8> {
+        let xml = String::from_utf8(xml).unwrap();
+        assert!(xml.contains(needle), "{needle}: {xml}");
+        xml.replacen(needle, &format!("{needle}{add}"), 1)
+            .into_bytes()
+    }
+    fn with_target(bytes: Vec<u8>, colour: &str) -> Vec<u8> {
+        edit_part(bytes, "/word/document.xml", |xml| {
+            insert_after(
+                xml,
+                "<w:body>",
+                &format!(
+                    r#"<w:p><w:bookmarkStart w:id="0" w:name="Target"/><w:r><w:t>target-{colour}</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>"#
+                ),
+            )
+        })
+    }
+    fn comment_on(source: &mut Document, body_index: usize, text: &str) {
+        source
+            .add_comment(
+                RunRange {
+                    start: RunPosition {
+                        body_index,
+                        run_index: 0,
+                    },
+                    end: RunPosition {
+                        body_index,
+                        run_index: 1,
+                    },
+                },
+                "F316",
+                None,
+                text,
+            )
+            .unwrap();
+    }
+    const TARGET_REFERENCES: &str = r#"<w:fldSimple w:instr=" REF Target \h "><w:r><w:t>ref</w:t></w:r></w:fldSimple><w:hyperlink w:anchor="Target"><w:r><w:t>jump</w:t></w:r></w:hyperlink>"#;
+    // The body references footnote A, A references footnote B, and B holds
+    // the references.
+    fn nested_note(colour: &str) -> Vec<u8> {
+        let mut source = Document::new();
+        let outer = source.add_footnote(&format!("outer-{colour}"));
+        let inner = source.add_footnote(&format!("inner-{colour}"));
+        source
+            .add_paragraph(&format!("body-{colour}"))
+            .add_footnote_ref(outer);
+        let bytes = edit_part(source.to_bytes().unwrap(), "/word/footnotes.xml", |xml| {
+            let xml = insert_after(
+                xml,
+                &format!("outer-{colour}</w:t></w:r>"),
+                &format!(r#"<w:r><w:footnoteReference w:id="{inner}"/></w:r>"#),
+            );
+            insert_after(
+                xml,
+                &format!("inner-{colour}</w:t></w:r>"),
+                TARGET_REFERENCES,
+            )
+        });
+        with_target(bytes, colour)
+    }
+    // A body comment references a footnote that holds the references.
+    fn note_in_comment(colour: &str) -> Vec<u8> {
+        let mut source = Document::new();
+        let note = source.add_footnote(&format!("cnote-{colour}"));
+        source.add_paragraph(&format!("commented-{colour}"));
+        comment_on(&mut source, 0, &format!("comment-{colour}"));
+        let bytes = edit_part(source.to_bytes().unwrap(), "/word/comments.xml", |xml| {
+            insert_after(
+                xml,
+                &format!("comment-{colour}</w:t></w:r>"),
+                &format!(r#"<w:r><w:footnoteReference w:id="{note}"/></w:r>"#),
+            )
+        });
+        let bytes = edit_part(bytes, "/word/footnotes.xml", |xml| {
+            insert_after(
+                xml,
+                &format!("cnote-{colour}</w:t></w:r>"),
+                TARGET_REFERENCES,
+            )
+        });
+        with_target(bytes, colour)
+    }
+    // The comment markers sit inside a body-referenced footnote, and the
+    // comment holds the references.
+    fn comment_in_note(colour: &str) -> Vec<u8> {
+        let mut source = Document::new();
+        let note = source.add_footnote(&format!("note-{colour}"));
+        source
+            .add_paragraph(&format!("body-{colour}"))
+            .add_footnote_ref(note);
+        source.add_paragraph(&format!("commented-{colour}"));
+        comment_on(&mut source, 1, &format!("comment-{colour}"));
+        let mut moved = String::new();
+        let bytes = edit_part(source.to_bytes().unwrap(), "/word/document.xml", |xml| {
+            let mut xml = String::from_utf8(xml).unwrap();
+            for open in ["<w:commentRangeStart", "<w:commentRangeEnd"] {
+                let at = xml.find(open).unwrap();
+                let end = at + xml[at..].find("/>").unwrap() + 2;
+                moved.push_str(&xml[at..end]);
+                xml.replace_range(at..end, "");
+            }
+            let at = xml.find("<w:commentReference").unwrap();
+            let start = xml[..at]
+                .rfind("<w:r>")
+                .max(xml[..at].rfind("<w:r "))
+                .unwrap();
+            let end = at + xml[at..].find("</w:r>").unwrap() + "</w:r>".len();
+            moved.push_str(&xml[start..end]);
+            xml.replace_range(start..end, "");
+            xml.into_bytes()
+        });
+        let bytes = edit_part(bytes, "/word/footnotes.xml", |xml| {
+            insert_after(xml, &format!("note-{colour}</w:t></w:r>"), &moved)
+        });
+        let bytes = edit_part(bytes, "/word/comments.xml", |xml| {
+            insert_after(
+                xml,
+                &format!("comment-{colour}</w:t></w:r>"),
+                TARGET_REFERENCES,
+            )
+        });
+        with_target(bytes, colour)
+    }
+    for (leg, build) in [
+        ("A6c nested note", nested_note as fn(&str) -> Vec<u8>),
+        ("A6c note in comment", note_in_comment),
+        ("A6c comment in note", comment_in_note),
+    ] {
+        let records = data(
+            ["red", "green", "blue"]
+                .into_iter()
+                .map(|colour| record(vec![("Body", MailMergeValue::Fragment(build(colour)))]))
+                .collect(),
+        );
+        legs.push((
+            leg,
+            match merged(&body, |template| {
+                template.mail_merge_sections_rich(&records, None)
+            }) {
+                Ok(mut document) => format!("{:?}", companion_references(&mut document)),
+                Err(error) => error,
+            },
+        ));
+    }
+    // A template-held comment, on a paragraph every section copies, keeps
+    // naming the template bookmark `Mark` that the first record keeps.
+    let mut seed = Document::new();
+    seed.add_paragraph("held");
+    comment_on(&mut seed, 0, "tcomment");
+    let held_comment = Document::from_bytes(&edit_part(
+        with_body(
+            &mut seed,
+            &format!(
+                r#"<w:p><w:bookmarkStart w:id="0" w:name="Mark"/><w:r><w:t>mark</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>{}"#,
+                field("Body")
+            ),
+            false,
+        ),
+        "/word/comments.xml",
+        |xml| {
+            insert_after(
+                xml,
+                "tcomment</w:t></w:r>",
+                r#"<w:fldSimple w:instr=" REF Mark \h "><w:r><w:t>ref</w:t></w:r></w:fldSimple>"#,
+            )
+        },
+    ))
+    .unwrap();
+    legs.push((
+        "A6c shared comment",
+        match merged(&held_comment, |template| {
+            template.mail_merge_sections_rich(&referencing, None)
+        }) {
+            Ok(mut document) => {
+                let (package, _, _) = saved(&mut document);
+                let comments =
+                    String::from_utf8_lossy(package.get_part("/word/comments.xml").unwrap())
+                        .into_owned();
+                let held = comments
+                    .split("<w:comment ")
+                    .skip(1)
+                    .find(|tail| tail.contains("tcomment"))
+                    .map(|tail| tail[..tail.find("</w:comment>").unwrap_or(tail.len())].to_owned())
+                    .unwrap_or_default();
+                let names = attr_values(&held, r#"w:instr=""#)
+                    .into_iter()
+                    .map(|instr| instr.split_whitespace().nth(1).unwrap_or(""))
+                    .collect::<Vec<_>>();
+                format!("held comment names {names:?}")
+            }
+            Err(error) => error,
+        },
+    ));
+
+    // A6 (c) replies. The importer also copies a reply that only its
+    // commentsExtended parent link reaches. Each body comment has a reply
+    // whose text holds the references. With `strip` the reply's own body
+    // markers are removed.
+    fn reply_fragment(colour: &str, strip: bool) -> Vec<u8> {
+        let mut source = Document::new();
+        source.add_paragraph(&format!("commented-{colour}"));
+        comment_on(&mut source, 0, &format!("parent-{colour}"));
+        let parent = source.comments()[0].id();
+        let reply = source
+            .reply_to(parent, "F316", &format!("reply-{colour}"))
+            .unwrap();
+        let bytes = edit_part(source.to_bytes().unwrap(), "/word/comments.xml", |xml| {
+            insert_after(
+                xml,
+                &format!("reply-{colour}</w:t></w:r>"),
+                TARGET_REFERENCES,
+            )
+        });
+        let bytes = if strip {
+            edit_part(bytes, "/word/document.xml", |xml| {
+                let mut xml = String::from_utf8(xml).unwrap();
+                for marker in [
+                    format!(r#"<w:commentRangeStart w:id="{reply}"/>"#),
+                    format!(r#"<w:commentRangeEnd w:id="{reply}"/>"#),
+                ] {
+                    assert!(xml.contains(&marker), "{marker}: {xml}");
+                    xml = xml.replacen(&marker, "", 1);
+                }
+                let marker = format!(r#"<w:commentReference w:id="{reply}"/>"#);
+                let at = xml.find(&marker).unwrap();
+                let start = xml[..at]
+                    .rfind("<w:r>")
+                    .max(xml[..at].rfind("<w:r "))
+                    .unwrap();
+                let end = at + xml[at..].find("</w:r>").unwrap() + "</w:r>".len();
+                xml.replace_range(start..end, "");
+                xml.into_bytes()
+            })
+        } else {
+            bytes
+        };
+        with_target(bytes, colour)
+    }
+    // Per section, each REF and anchor in the replies to the comments its body
+    // references, found through commentsExtended parent links.
+    let reply_references = |document: &mut Document| {
+        let (package, xml, _) = saved(document);
+        let part = |name: &str| {
+            package
+                .get_part(name)
+                .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+                .unwrap_or_default()
+        };
+        let (comments, extended) = (
+            part("/word/comments.xml"),
+            part("/word/commentsExtended.xml"),
+        );
+        let entries = comments
+            .split("<w:comment ")
+            .skip(1)
+            .map(|tail| tail[..tail.find("</w:comment>").unwrap_or(tail.len())].to_owned())
+            .collect::<Vec<_>>();
+        let links = extended
+            .split("<w15:commentEx ")
+            .skip(1)
+            .filter_map(|tail| {
+                let tail = &tail[..tail.find("/>").unwrap_or(tail.len())];
+                Some((
+                    attr_values(tail, r#"w15:paraId=""#).first()?.to_string(),
+                    attr_values(tail, r#"w15:paraIdParent=""#)
+                        .first()?
+                        .to_string(),
+                ))
+            })
+            .collect::<Vec<_>>();
+        sections(&xml)
+            .iter()
+            .map(|slice| {
+                let marks = attr_values(slice, r#"w:name=""#);
+                let mut shown = Vec::new();
+                for id in attr_values(slice, r#"<w:commentReference w:id=""#) {
+                    let Some(parent) = entries
+                        .iter()
+                        .find(|entry| attr_values(entry, r#"w:id=""#).first() == Some(&id))
+                    else {
+                        continue;
+                    };
+                    let parent_paragraphs = attr_values(parent, r#"w14:paraId=""#);
+                    for (reply_paragraph, _) in links
+                        .iter()
+                        .filter(|(_, up)| parent_paragraphs.contains(&up.as_str()))
+                    {
+                        let Some(reply) = entries.iter().find(|entry| {
+                            attr_values(entry, r#"w14:paraId=""#)
+                                .contains(&reply_paragraph.as_str())
+                        }) else {
+                            shown.push(format!("reply {reply_paragraph} missing"));
+                            continue;
+                        };
+                        let names = attr_values(reply, r#"w:instr=""#)
+                            .into_iter()
+                            .map(|instr| ("ref", instr.split_whitespace().nth(1).unwrap_or("")))
+                            .chain(
+                                attr_values(reply, r#"w:anchor=""#)
+                                    .into_iter()
+                                    .map(|name| ("anchor", name)),
+                            );
+                        for (reference, name) in names {
+                            shown.push(if marks.contains(&name) {
+                                format!("reply {reference} ok")
+                            } else {
+                                format!("reply {reference} dangling {name}")
+                            });
+                        }
+                    }
+                }
+                shown
+            })
+            .collect::<Vec<_>>()
+    };
+    for (leg, strip) in [
+        ("A6c reply with markers", false),
+        ("A6c reply by parent link", true),
+    ] {
+        let records = data(
+            ["red", "green", "blue"]
+                .into_iter()
+                .map(|colour| {
+                    record(vec![(
+                        "Body",
+                        MailMergeValue::Fragment(reply_fragment(colour, strip)),
+                    )])
+                })
+                .collect(),
+        );
+        legs.push((
+            leg,
+            match merged(&body, |template| {
+                template.mail_merge_sections_rich(&records, None)
+            }) {
+                Ok(mut document) => format!("{:?}", reply_references(&mut document)),
+                Err(error) => error,
+            },
+        ));
+    }
+
+    // A7 (a) to (d). The template's main relationships hold rId4294967294.
+    let exhausted = Document::from_bytes(&with_body(
+        &mut Document::new(),
+        &format!("{}{}", field("Name"), field("Picture")),
+        true,
+    ))
+    .unwrap();
+    let red_then = |second: MailMergeValue| {
+        data(vec![
+            record(vec![("Name", text("red")), ("Picture", image(&red, "red"))]),
+            record(vec![("Name", text("second")), ("Picture", second)]),
+        ])
+    };
+    for (leg, second) in [
+        ("A7a", image(&green, "green")),
+        ("A7c", text("none")),
+        ("A7d", MailMergeValue::Fragment(picture_fragment(&green))),
+    ] {
+        legs.push((
+            leg,
+            match merged(&exhausted, |template| {
+                template.mail_merge_sections_rich(&red_then(second), None)
+            }) {
+                Ok(mut document) => format!("returned {:?}", embeds(&mut document, &colours)),
+                Err(error) => error,
+            },
+        ));
+    }
+    legs.push((
+        "A7b",
+        match merged(&exhausted, |template| {
+            template.mail_merge_rich(&red_then(image(&green, "green")), None)
+        }) {
+            Ok(outputs) => format!("returned {}", outputs.len()),
+            Err(error) => error,
+        },
+    ));
+
+    // A7 (e) and (f). A payload that names a part or target record 2 renames.
+    let part_name_payload = edit_part(
+        picture_fragment(&red),
+        "/word/media/image1.png",
+        |mut bytes| {
+            bytes.extend_from_slice(b"/word/media/image1.png");
+            bytes
+        },
+    );
+    let target_payload = edit_part(
+        chart_fragment("red", 1.0).0,
+        "/word/charts/chart1.xml",
+        |bytes| {
+            let xml = String::from_utf8(bytes).unwrap();
+            let at = xml.find("?>").map_or(0, |at| at + 2);
+            format!(
+                "{}<!-- /word/embeddings/Workbook1.xlsx -->{}",
+                &xml[..at],
+                &xml[at..]
+            )
+            .into_bytes()
+        },
+    );
+    for (labels, template, name, payload) in [
+        (
+            ["A7e one", "A7e two", "A7e rich"],
+            &picture,
+            "Picture",
+            &part_name_payload,
+        ),
+        (
+            ["A7f one", "A7f two", "A7f rich"],
+            &body,
+            "Body",
+            &target_payload,
+        ),
+    ] {
+        let records = |count: usize| {
+            data(
+                (0..count)
+                    .map(|_| record(vec![(name, MailMergeValue::Fragment(payload.clone()))]))
+                    .collect(),
+            )
+        };
+        for (leg, count) in [(labels[0], 1), (labels[1], 2)] {
+            legs.push((
+                leg,
+                match merged(template, |template| {
+                    template.mail_merge_sections_rich(&records(count), None)
+                }) {
+                    Ok(mut document) => {
+                        let (_, xml, _) = saved(&mut document);
+                        format!(
+                            "returned {:?}",
+                            attr_values(&xml.replace("r:embed=", "r:id="), r#"r:id=""#)
+                        )
+                    }
+                    Err(error) => error,
+                },
+            ));
+        }
+        legs.push((
+            labels[2],
+            match merged(template, |template| {
+                template.mail_merge_rich(&records(2), None)
+            }) {
+                Ok(outputs) => format!("returned {}", outputs.len()),
+                Err(error) => error,
+            },
+        ));
+    }
+
+    // A8 (a). Error order and formatter calls.
+    let order = data(vec![
+        record(vec![("Name", text("one")), ("Picture", image(&red, "red"))]),
+        record(vec![
+            ("Name", text("\u{1}")),
+            ("Picture", image(&red, "red")),
+        ]),
+        record(vec![
+            ("Name", text("three")),
+            (
+                "Picture",
+                MailMergeValue::Image(MailMergeImage {
+                    data: red.clone(),
+                    filename: "zero.png".to_owned(),
+                    width: Length::emu(0),
+                    height: Length::emu(1),
+                }),
+            ),
+        ]),
+    ]);
+    let mut log = Vec::new();
+    let mut formatter = |context: &MailMergeFormatContext<'_>,
+                         _text: &mut MailMergeFormattedText| {
+        log.push(format!("{}#{}", context.field_name, context.record_number));
+        Ok(())
+    };
+    let outcome = match merged(&name_picture, |template| {
+        template.mail_merge_sections_rich(&order, Some(&mut formatter))
+    }) {
+        Ok(_) => "returned".to_owned(),
+        Err(error) => error,
+    };
+    legs.push(("A8a", format!("{outcome} log {log:?}")));
+
+    // A8 (b) to (d).
+    legs.push((
+        "A8b",
+        match merged(&name_picture, |template| {
+            template.mail_merge_sections_rich(&data(Vec::new()), None)
+        }) {
+            Ok(_) => "returned".to_owned(),
+            Err(error) => error,
+        },
+    ));
+    let logo = Document::from_bytes(&with_body(
+        &mut Document::new(),
+        r#"<w:p><w:fldSimple w:instr="MERGEFIELD Logo"><w:r><w:t>stored</w:t></w:r></w:fldSimple></w:p>"#,
+        false,
+    ))
+    .unwrap();
+    let one_logo = data(vec![record(vec![("Logo", image(&red, "logo"))])]);
+    legs.push((
+        "A8c",
+        match merged(&logo, |template| {
+            template.mail_merge_sections_rich(&one_logo, None)
+        }) {
+            Ok(mut document) => {
+                digests("A8c", &mut document);
+                "returned".to_owned()
+            }
+            Err(error) => error,
+        },
+    ));
+    let external = data(vec![record(vec![(
+        "Body",
+        MailMergeValue::Fragment(fragment(|source| {
+            source.append_hyperlink("link", "https://example.com/");
+        })),
+    )])]);
+    legs.push((
+        "A8d",
+        match merged(&body, |template| {
+            template.mail_merge_sections_rich(&external, None)
+        }) {
+            Ok(_) => "returned".to_owned(),
+            Err(error) => error,
+        },
+    ));
+
+    for (leg, outcome) in &legs {
+        println!("F316 leg {leg} {outcome}");
+    }
+    let expected: Vec<(&str, String)> = [
+        ("A0", r#"returned [["red"], ["green"], ["blue"]]"#),
+        ("A1a", r#"["red", "green", "blue"]"#),
+        ("A1b", "image relationships 3 media parts 3"),
+        ("A1c", "nextPage 2"),
+        ("A1d", "docPr 3 distinct true"),
+        ("A2", r#"["s1:rId1:green", "s2:rId2:blue"]"#),
+        ("A3a", r#"["red", "green", "blue"]"#),
+        ("A3a parts", "image relationships 3 media parts 3"),
+        ("A3a docPr", "docPr 3 distinct true"),
+        ("A3b rich", "returned 3"),
+        (
+            "A3b",
+            r#"["s0:rId1:/word/charts/chart1.xml:red:/word/embeddings/Workbook1.xlsx:red", "s1:rId2:/word/charts/chart1-merge-1.xml:green:/word/embeddings/Workbook1-merge-1.xlsx:green", "s2:rId3:/word/charts/chart1-merge-2.xml:blue:/word/embeddings/Workbook1-merge-2.xlsx:blue"]"#,
+        ),
+        ("A3b docPr", "docPr 3 distinct true"),
+        (
+            "A4a",
+            r#"[["3:note-red"], ["4:note-green"], ["5:note-blue"]]"#,
+        ),
+        (
+            "A4b",
+            r#"[["0:comment-red"], ["1:comment-green"], ["2:comment-blue"]]"#,
+        ),
+        (
+            "A4c",
+            r#"[["1:Some(false)"], ["2:Some(true)"], ["3:Some(false)"]]"#,
+        ),
+        (
+            "A4d",
+            r#"[["Fancy:FF0000"], ["FancyMerge1:00FF00"], ["FancyMerge2:0000FF"]]"#,
+        ),
+        (
+            "A4e",
+            r#"[["{00000000-0000-4000-8000-000000000000}:red"], ["{F2760000-0000-4000-8000-000000000001}:green"]]"#,
+        ),
+        ("A5", r#"["red", "yellow", "green", "yellow"]"#),
+        ("A5 held", "yellow relationships 1 yellow parts 1"),
+        ("A5 docPr", "docPr 4 distinct true"),
+        (
+            "A6a",
+            r#"bookmarks ["Mark", "MailMerge1", "MailMerge2"] controls ["7", "1", "2"] anchors ["Mark", "MailMerge1", "MailMerge2"] instr [" REF Mark \\h ", " REF MailMerge1 \\h ", " REF MailMerge2 \\h "]"#,
+        ),
+        (
+            "A6b two",
+            r#"["0:MailMerge1", "1:MailMerge2", "2:MailMerge5", "3:MailMerge6"]"#,
+        ),
+        (
+            "A6b three",
+            r#"["0:MailMerge1", "1:MailMerge2", "2:MailMerge7", "3:MailMerge8", "4:MailMerge9", "5:MailMerge10"]"#,
+        ),
+        (
+            "A6c rich",
+            r#"returned [[["note ref ok", "note anchor ok", "comment ref ok", "comment anchor ok"]], [["note ref ok", "note anchor ok", "comment ref ok", "comment anchor ok"]], [["note ref ok", "note anchor ok", "comment ref ok", "comment anchor ok"]]]"#,
+        ),
+        (
+            "A6c",
+            r#"[["note ref ok", "note anchor ok", "comment ref ok", "comment anchor ok"], ["note ref ok", "note anchor ok", "comment ref ok", "comment anchor ok"], ["note ref ok", "note anchor ok", "comment ref ok", "comment anchor ok"]]"#,
+        ),
+        ("A6c shared", r#"held note names ["Mark", "Mark"]"#),
+        ("A6c nested note", r#"[["note ref ok", "note anchor ok"], ["note ref ok", "note anchor ok"], ["note ref ok", "note anchor ok"]]"#),
+        ("A6c note in comment", r#"[["note ref ok", "note anchor ok"], ["note ref ok", "note anchor ok"], ["note ref ok", "note anchor ok"]]"#),
+        ("A6c comment in note", r#"[["comment ref ok", "comment anchor ok"], ["comment ref ok", "comment anchor ok"], ["comment ref ok", "comment anchor ok"]]"#),
+        ("A6c shared comment", r#"held comment names ["Mark"]"#),
+        ("A6c reply with markers", r#"[["reply ref ok", "reply anchor ok"], ["reply ref ok", "reply anchor ok"], ["reply ref ok", "reply anchor ok"]]"#),
+        ("A6c reply by parent link", r#"[["reply ref ok", "reply anchor ok"], ["reply ref ok", "reply anchor ok"], ["reply ref ok", "reply anchor ok"]]"#),
+        ("A7a", r#"error Other("relationship id range is exhausted")"#),
+        ("A7c", r#"returned ["s0:rId4294967295:red"]"#),
+        (
+            "A7d",
+            r#"error Other("rich mail merge relationship allocation failed for /word/document.xml: relationship id range is exhausted")"#,
+        ),
+        ("A7b", "returned 2"),
+        ("A7e one", r#"returned ["rId1"]"#),
+        (
+            "A7e two",
+            r#"error Other("document fragment part /word/media/image1.png embeds renamed part name /word/media/image1.png; opaque payload cannot be rewritten safely for /word/media/image1-merge-1.png")"#,
+        ),
+        ("A7e rich", "returned 2"),
+        ("A7f one", r#"returned ["rId1"]"#),
+        (
+            "A7f two",
+            r#"error Other("document fragment part /word/charts/chart1.xml embeds renamed target /word/embeddings/Workbook1.xlsx; opaque payload cannot be rewritten safely")"#,
+        ),
+        ("A7f rich", "returned 2"),
+        (
+            "A8a",
+            r#"error Other("rich mail merge field Name contains invalid XML character U+0001") log ["Name#1", "Name#2"]"#,
+        ),
+        (
+            "A8b",
+            r#"error Other("rich mail merge requires at least one record")"#,
+        ),
+        ("A8c", "returned"),
+        (
+            "A8d",
+            r#"error Other("rich mail merge fragment has a non-internal relationship")"#,
+        ),
+    ]
+    .into_iter()
+    .map(|(leg, outcome)| (leg, outcome.to_owned()))
+    .collect();
+    assert_eq!(legs, expected);
+}
+
 fn form_tag(tag: &str) -> rdocx::FormFieldTarget {
     rdocx::FormFieldTarget::ContentControlTag(tag.to_owned())
 }
