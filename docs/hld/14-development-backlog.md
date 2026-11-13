@@ -9576,3 +9576,13 @@ When a template `{% for %}` range repeats content that defines a bookmark, every
 **Spec reference**: 12-testing-strategy.md what CI runs, 15-build-and-toolchain.md CI.
 
 The repository ruleset requires only the `CI gate` status, and the `ci-gate` job in `.github/workflows/ci.yml` reads the results of the clippy, fmt, doc, no-default-features, release-regressions and package-oxml-layout jobs only in owner mode, so a pull request whose clippy or fmt job fails can still show a passing gate. `/verify` enforces those checks locally. Found by the F-X325 microscope pass 2 on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-42. Make `ci-gate` require every job the gate is meant to cover in every mode, with a structural policy assertion in `scripts/test_sprint_workflow.py` and named mutations, and land it before the final hosted CI push of Q-S961-INT-36. CI and policy only, with no product source change. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X333, Credit template range header copies in the scoped Field work ledger
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X329
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md template ranges, 04-opc-and-packaging.md scoped publication.
+
+F-X329 gives each template range copy its own header and footer parts. A copied header paragraph that holds a scalar such as `{{ title }}` beside a REF the copy renames still refuses atomically with "normalized result exceeds its preflight source work", because the scoped operation's Field work ledger (`WordOperationWork::reserve_source_publication_copy`, `rdocx-oxml` text.rs) credits only the template header's own Field interval and gives a copy none. Notes avoid this because their paragraphs are frozen at ingress. Found by the F-X329 design contract passes on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-43. Add a bounded credit for header and footer parts copied by template range expansion: each copied Field interval is credited from its origin's admitted interval once per published copy, plus any rename delta, through a crate-public `ScopedWordOperation` call the importer makes under `for_template_repeat`. A Field that does not derive from an admitted origin still refuses, and total credit stays bounded by the origin's Field bytes times the copies published. rdocx-oxml tests cover one and several copies, a lengthening and a shortening rename, an unadmitted Field and the sticky refusal. In rdocx the F-X329 A12 case renders on the versioned, legacy, formatter and loop-only routes. Depends on F-X329, sequenced with F-X331. Independent review and its own labelled commit. The hash harness is expected unchanged.

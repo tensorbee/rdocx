@@ -3583,6 +3583,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X330 | Keep document text literal in Markdown conversion | S |
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S |
 | F-X332 | Make the CI gate fail when any required CI job fails | S |
+| F-X333 | Credit template range header copies in the scoped Field work ledger | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
