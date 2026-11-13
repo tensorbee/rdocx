@@ -8831,7 +8831,7 @@ impl Presentation {
                 owner.start + reader.buffer_position() as usize - if owner.empty { 2 } else { 1 };
             let mut bytes = source[..insertion].to_vec();
             bytes.extend_from_slice(
-                format!(" name=\"{}\"", quick_xml::escape::escape(name)).as_bytes(),
+                format!(" name=\"{}\"", escape_attribute_value(name)).as_bytes(),
             );
             bytes.extend_from_slice(&source[insertion..]);
             bytes
@@ -16569,7 +16569,7 @@ fn patch_theme_attribute(
     if original == value {
         return Ok(source.to_vec());
     }
-    let escaped = quick_xml::escape::escape(value);
+    let escaped = escape_attribute_value(value);
     let mut result = source[..*begin].to_vec();
     result.extend_from_slice(escaped.as_bytes());
     result.extend_from_slice(&source[*end..]);
@@ -35783,6 +35783,421 @@ mod write_tests {
             assert!(deck.set_theme_name(usize::MAX, "invalid owner").is_err());
             assert_eq!(deck.to_bytes().unwrap(), saved);
         }
+    }
+
+    #[cfg(feature = "default-template")]
+    #[test]
+    fn fx317_theme_name_whitespace_round_trips_on_both_paths() {
+        const FX317_WHITESPACE: [(&str, &str); 6] = [
+            ("A\tB", "A&#9;B"),
+            ("A\nB", "A&#10;B"),
+            ("A\rB", "A&#13;B"),
+            ("A\r\nB", "A&#13;&#10;B"),
+            ("A\t\tB", "A&#9;&#9;B"),
+            ("\tAB\t", "&#9;AB&#9;"),
+        ];
+        const FX317_CONTROLS: [(&str, &str); 4] = [
+            ("Plain Name", "Plain Name"),
+            ("A  B", "A  B"),
+            ("", ""),
+            (
+                "A \"q\" & <n> 'x'",
+                "A &quot;q&quot; &amp; &lt;n&gt; &apos;x&apos;",
+            ),
+        ];
+
+        // Where the fixture's root `name` is written: over a source
+        // attribute in its own quote, or inserted before the closing `>`.
+        enum Fx317Root {
+            Replace {
+                attribute: &'static str,
+                quote: char,
+            },
+            Insert {
+                at: usize,
+            },
+        }
+
+        // F1 to F4 of the plan, each from `Presentation::new()`, with the
+        // root start tag found through `theme_source_owner` and one event.
+        fn fx317_fixture(fixture: &str) -> (Presentation, String, Vec<u8>, Fx317Root) {
+            let mut deck = Presentation::new().unwrap();
+            let part = deck.theme_part_for_edit(0).unwrap();
+            let original = required_part(&deck.package, None, &part).unwrap().to_vec();
+            let owner = theme_source_owner(&original, &["theme"]).unwrap().unwrap();
+            let mut reader = NsReader::from_reader(&original[owner.start..]);
+            let mut buffer = Vec::new();
+            reader.read_event_into(&mut buffer).unwrap();
+            let head_end = owner.start + reader.buffer_position() as usize;
+            let head = std::str::from_utf8(&original[owner.start..head_end]).unwrap();
+            assert!(head.ends_with(" name=\"Office Theme\">"), "{head}");
+            assert_eq!(
+                String::from_utf8_lossy(&original)
+                    .matches("name=\"Office Theme\"")
+                    .count(),
+                1
+            );
+            let opening = match fixture {
+                "F1" => {
+                    let root = Fx317Root::Replace {
+                        attribute: "name=\"Office Theme\"",
+                        quote: '"',
+                    };
+                    return (deck, part, original, root);
+                }
+                "F2" => head.replacen(" name=\"Office Theme\"", "", 1),
+                "F3" | "F4" => format!(
+                    "<a:theme xmlns:a=\"{A_NS}\" xmlns:x='urn:foreign' x:keep='a > b' x:name='shadow'{}>",
+                    if fixture == "F3" {
+                        " name='Before'"
+                    } else {
+                        ""
+                    },
+                ),
+                _ => unreachable!("{fixture}"),
+            };
+            let mut source = original[..owner.start].to_vec();
+            source.extend_from_slice(opening.as_bytes());
+            source.extend_from_slice(&original[head_end..]);
+            Arc::make_mut(&mut deck.package).set_part(&part, source.clone());
+            let root = if fixture == "F3" {
+                Fx317Root::Replace {
+                    attribute: "name='Before'",
+                    quote: '\'',
+                }
+            } else {
+                Fx317Root::Insert {
+                    at: owner.start + opening.len() - 1,
+                }
+            };
+            (deck, part, source, root)
+        }
+
+        fn fx317_expected(source: &[u8], root: &Fx317Root, written: &str) -> Vec<u8> {
+            match root {
+                Fx317Root::Replace { attribute, quote } => String::from_utf8(source.to_vec())
+                    .unwrap()
+                    .replacen(attribute, &format!("name={quote}{written}{quote}"), 1)
+                    .into_bytes(),
+                Fx317Root::Insert { at } => {
+                    let mut bytes = source[..*at].to_vec();
+                    bytes.extend_from_slice(format!(" name=\"{written}\"").as_bytes());
+                    bytes.extend_from_slice(&source[*at..]);
+                    bytes
+                }
+            }
+        }
+
+        fn fx317_parts(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+            let package = OpcPackage::from_reader(Cursor::new(bytes.to_vec())).unwrap();
+            let mut parts = package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.clone(), bytes.to_vec()))
+                .collect::<Vec<_>>();
+            parts.sort();
+            parts
+        }
+
+        // Every leg is recorded, so one run reports each failing leg.
+        fn fx317_check<T: PartialEq + std::fmt::Debug>(
+            failures: &mut Vec<String>,
+            label: &str,
+            actual: T,
+            expected: T,
+        ) {
+            if actual == expected {
+                println!("FX317 PASS {label}");
+            } else {
+                let message = format!("{label}: actual {actual:?}, expected {expected:?}");
+                println!("FX317 FAIL {message}");
+                failures.push(message);
+            }
+        }
+
+        fn fx317_bytes(failures: &mut Vec<String>, label: &str, actual: &[u8], expected: &[u8]) {
+            if actual == expected {
+                println!("FX317 PASS {label}");
+                return;
+            }
+            let at = actual
+                .iter()
+                .zip(expected)
+                .position(|(left, right)| left != right)
+                .unwrap_or(actual.len().min(expected.len()));
+            let window = |bytes: &[u8]| {
+                String::from_utf8_lossy(&bytes[at.saturating_sub(24)..(at + 40).min(bytes.len())])
+                    .into_owned()
+            };
+            let message = format!(
+                "{label}: first difference at byte {at}, actual {:?}, expected {:?}",
+                window(actual),
+                window(expected)
+            );
+            println!("FX317 FAIL {message}");
+            failures.push(message);
+        }
+
+        let mut failures = Vec::new();
+
+        // A1 (F1, F3 replace), A2 (F2, F4 insert) and A3 (controls, other
+        // parts, re-set after reopen), each against the whole theme part.
+        for fixture in ["F1", "F2", "F3", "F4"] {
+            for (name, written) in FX317_WHITESPACE.iter().chain(FX317_CONTROLS.iter()) {
+                let label = format!("A1-A3 {fixture} {name:?}");
+                let (mut deck, part, source, root) = fx317_fixture(fixture);
+                let before = deck.to_bytes().unwrap();
+                if let Err(error) = deck.set_theme_name(0, name) {
+                    fx317_check(&mut failures, &label, Err(error.to_string()), Ok(()));
+                    continue;
+                }
+                let expected = fx317_expected(&source, &root, written);
+                let live = required_part(&deck.package, None, &part).unwrap();
+                fx317_bytes(
+                    &mut failures,
+                    &format!("{label} live part"),
+                    live,
+                    &expected,
+                );
+                let saved = deck.to_bytes().unwrap();
+                let (theme, others): (Vec<_>, Vec<_>) = fx317_parts(&saved)
+                    .into_iter()
+                    .partition(|(entry, _)| entry == &part);
+                fx317_bytes(
+                    &mut failures,
+                    &format!("{label} saved part"),
+                    &theme[0].1,
+                    &expected,
+                );
+                let before_others = fx317_parts(&before)
+                    .into_iter()
+                    .filter(|(entry, _)| entry != &part)
+                    .collect::<Vec<_>>();
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} other parts"),
+                    others == before_others,
+                    true,
+                );
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} live name"),
+                    deck.theme(0).unwrap().unwrap().name.as_deref(),
+                    Some(*name),
+                );
+                let mut reopened = Presentation::from_bytes(&saved).unwrap();
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} reopened name"),
+                    reopened.theme(0).unwrap().unwrap().name.as_deref(),
+                    Some(*name),
+                );
+                reopened.set_theme_name(0, name).unwrap();
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} reopened re-set bytes"),
+                    reopened.to_bytes().unwrap() == saved,
+                    true,
+                );
+                deck.set_theme_name(0, name).unwrap();
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} live re-set bytes"),
+                    deck.to_bytes().unwrap() == saved,
+                    true,
+                );
+            }
+        }
+
+        // A4, opened reference spellings and a literal tab.
+        let (mut deck, part, source, _) = fx317_fixture("F1");
+        let source = String::from_utf8(source).unwrap();
+        let spelled = source.replacen("name=\"Office Theme\"", "name=\"a&#9;b&#x9;c&#10;d\"", 1);
+        Arc::make_mut(&mut deck.package).set_part(&part, spelled.clone().into_bytes());
+        let spelled_name = Some("a\tb\tc\nd");
+        fx317_check(
+            &mut failures,
+            "A4 spelled read",
+            deck.theme(0).unwrap().unwrap().name.as_deref(),
+            spelled_name,
+        );
+        let saved = deck.to_bytes().unwrap();
+        let saved_theme = fx317_parts(&saved)
+            .into_iter()
+            .find(|(entry, _)| entry == &part)
+            .unwrap()
+            .1;
+        fx317_bytes(
+            &mut failures,
+            "A4 spelled saved part",
+            &saved_theme,
+            spelled.as_bytes(),
+        );
+        deck.set_theme_name(0, "a\tb\tc\nd").unwrap();
+        fx317_check(
+            &mut failures,
+            "A4 spelled re-set bytes",
+            deck.to_bytes().unwrap() == saved,
+            true,
+        );
+        assert_eq!(
+            spelled
+                .matches("<a:accent1><a:srgbClr val=\"4F81BD\"/>")
+                .count(),
+            1
+        );
+        deck.set_theme_color(0, "accent1", RgbColor::new(1, 2, 3))
+            .unwrap();
+        let colored = spelled.replacen(
+            "<a:accent1><a:srgbClr val=\"4F81BD\"/>",
+            "<a:accent1><a:srgbClr val=\"010203\"/>",
+            1,
+        );
+        fx317_bytes(
+            &mut failures,
+            "A4 spelled after color part",
+            required_part(&deck.package, None, &part).unwrap(),
+            colored.as_bytes(),
+        );
+        let reopened = Presentation::from_bytes(&deck.to_bytes().unwrap()).unwrap();
+        fx317_check(
+            &mut failures,
+            "A4 spelled after color reopened name",
+            reopened.theme(0).unwrap().unwrap().name.as_deref(),
+            spelled_name,
+        );
+        let (mut deck, part, _, _) = fx317_fixture("F1");
+        let literal = source.replacen("name=\"Office Theme\"", "name=\"a\tb\"", 1);
+        Arc::make_mut(&mut deck.package).set_part(&part, literal.into_bytes());
+        fx317_check(
+            &mut failures,
+            "A4 literal tab read",
+            deck.theme(0).unwrap().unwrap().name.as_deref(),
+            Some("a b"),
+        );
+        let before = deck.to_bytes().unwrap();
+        deck.set_theme_name(0, "a b").unwrap();
+        fx317_check(
+            &mut failures,
+            "A4 literal tab set space bytes",
+            deck.to_bytes().unwrap() == before,
+            true,
+        );
+
+        // A5, the siblings sharing `patch_theme_attribute`.
+        let control = "edit theme font failed: typeface contains a control character";
+        for (typeface, message) in [
+            ("A\tB", control),
+            ("A\nB", control),
+            (
+                "A\u{1}B",
+                "edit theme font failed: invalid value: theme typeface holds U+0001 at character 2, a character XML 1.0 cannot carry",
+            ),
+        ] {
+            let (mut deck, _, _, _) = fx317_fixture("F1");
+            let before = deck.to_bytes().unwrap();
+            let result = deck
+                .set_theme_font(0, true, "latin", typeface)
+                .map_err(|error| error.to_string());
+            fx317_check(
+                &mut failures,
+                &format!("A5 font {typeface:?} refusal"),
+                result,
+                Err(message.to_owned()),
+            );
+            fx317_check(
+                &mut failures,
+                &format!("A5 font {typeface:?} bytes"),
+                deck.to_bytes().unwrap() == before,
+                true,
+            );
+        }
+        let (mut deck, part, _, _) = fx317_fixture("F1");
+        assert_eq!(
+            source
+                .matches("<a:accent2><a:srgbClr val=\"C0504D\"/>")
+                .count(),
+            1
+        );
+        assert_eq!(
+            source
+                .matches("<a:minorFont><a:latin typeface=\"Calibri\"/>")
+                .count(),
+            1
+        );
+        deck.set_theme_color(0, "accent2", RgbColor::new(0x11, 0x22, 0x33))
+            .unwrap();
+        deck.set_theme_font(0, false, "latin", "Carlito & <Co>")
+            .unwrap();
+        let siblings = source
+            .replacen(
+                "<a:accent2><a:srgbClr val=\"C0504D\"/>",
+                "<a:accent2><a:srgbClr val=\"112233\"/>",
+                1,
+            )
+            .replacen(
+                "<a:minorFont><a:latin typeface=\"Calibri\"/>",
+                "<a:minorFont><a:latin typeface=\"Carlito &amp; &lt;Co&gt;\"/>",
+                1,
+            );
+        fx317_bytes(
+            &mut failures,
+            "A5 color and font part",
+            required_part(&deck.package, None, &part).unwrap(),
+            siblings.as_bytes(),
+        );
+
+        // A6, the non-XML refusal on F1 and F2 only, whose `name` value or
+        // insertion point starts at line 2, column 80.
+        for fixture in ["F1", "F2"] {
+            for (name, line, column) in [("A\u{1}B", 2, 81), ("A\nB\u{1}", 2, 87)] {
+                let label = format!("A6 {fixture} {name:?}");
+                let (mut deck, part, _, _) = fx317_fixture(fixture);
+                let before = deck.to_bytes().unwrap();
+                let result = deck.set_theme_name(0, name);
+                let message = result.as_ref().map_err(ToString::to_string).err();
+                match result {
+                    Err(Error::Package(OpcError::InvalidXmlCharacter {
+                        part: refused,
+                        code_point,
+                        line: refused_line,
+                        column: refused_column,
+                    })) => fx317_check(
+                        &mut failures,
+                        &format!("{label} refusal"),
+                        (refused, code_point, refused_line, refused_column),
+                        (part.clone(), 1, line, column),
+                    ),
+                    other => fx317_check(
+                        &mut failures,
+                        &format!("{label} refusal"),
+                        format!("{other:?}"),
+                        "InvalidXmlCharacter".to_owned(),
+                    ),
+                }
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} message"),
+                    message,
+                    Some(format!(
+                        "/ppt/theme/theme1.xml holds U+0001 at line {line}, column {column}, a character XML 1.0 cannot carry"
+                    )),
+                );
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} bytes"),
+                    deck.to_bytes().unwrap() == before,
+                    true,
+                );
+            }
+        }
+
+        assert!(
+            failures.is_empty(),
+            "{} FX317 legs failed:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
     }
 
     #[test]

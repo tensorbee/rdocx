@@ -10275,6 +10275,53 @@ def test_fx211c_theme_name_is_live_and_preserves_source_parts():
     assert Presentation.from_bytes(saved).slide_masters[0].theme.name == theme.name
 
 
+def test_fx317_theme_name_keeps_tab_line_feed_and_carriage_return():
+    import copy
+    import rpptx
+    from rpptx import Presentation
+    names = [
+        ("A\tB", "A&#9;B"),
+        ("A\nB", "A&#10;B"),
+        ("A\rB", "A&#13;B"),
+        ("A\r\nB", "A&#13;&#10;B"),
+        ("A\t\tB", "A&#9;&#9;B"),
+        ("\tAB\t", "&#9;AB&#9;"),
+    ]
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(Presentation().to_bytes())) as source, zipfile.ZipFile(output, "w") as target:
+        for info in source.infolist():
+            data = source.read(info)
+            if info.filename == "ppt/theme/theme1.xml":
+                assert data.count(b' name="Office Theme"') == 1
+                data = data.replace(b' name="Office Theme"', b"")
+            target.writestr(copy.copy(info), data)
+    nameless = output.getvalue()
+    for root in ("default", "nameless"):
+        for name, written in names:
+            prs = Presentation() if root == "default" else Presentation.from_bytes(nameless)
+            master = prs.slide_masters[0]
+            theme = master.theme
+            before = zipfile.ZipFile(io.BytesIO(prs.to_bytes()))
+            before_parts = {entry: before.read(entry) for entry in before.namelist()}
+            theme.name = name
+            assert theme.name == master.theme.name == name, (root, name)
+            saved = prs.to_bytes()
+            after = zipfile.ZipFile(io.BytesIO(saved))
+            assert sorted(after.namelist()) == sorted(before_parts)
+            assert f' name="{written}">'.encode() in after.read("ppt/theme/theme1.xml"), (root, name)
+            changed = {entry for entry in before_parts if before_parts[entry] != after.read(entry)}
+            assert changed and all(entry.startswith("ppt/theme/") for entry in changed), (root, name, changed)
+            assert Presentation.from_bytes(saved).slide_masters[0].theme.name == name, (root, name)
+            theme.name = name
+            assert prs.to_bytes() == saved, (root, name)
+    prs = Presentation()
+    before = prs.to_bytes()
+    with pytest.raises(rpptx.PackageError) as failure:
+        prs.slide_masters[0].theme.name = "A\x01B"
+    assert "U+0001" in str(failure.value) and "ppt/theme/theme1.xml" in str(failure.value)
+    assert prs.to_bytes() == before
+
+
 def test_fx211c_alt_text_and_highlight_alias_reach_saved_native_properties():
     from rpptx import Presentation
     import xml.etree.ElementTree as ET

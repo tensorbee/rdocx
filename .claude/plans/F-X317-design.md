@@ -217,16 +217,18 @@ Unchanged. `scripts/hash_harness.py` runs only the rdocx example `generate_all_s
 
 ## Implementation checklist
 
-- [ ] Confirm F-X314 is integrated and `done` or covered by an approved dependency-prefix checkpoint, and that the claim Base passes the helper checks in One helper in the file
-- [ ] Recheck the claim Base pins in Dependency readiness and record the moved anchors
-- [ ] Predecessor RED: the Rust test on a predecessor export and the Python test on a predecessor wheel, each in its own target, failure output and wheel hash recorded
-- [ ] Product: the two call sites in `crates/rpptx/src/lib.rs`, `patch_theme_attribute` and the insert splice, calling the existing `escape_attribute_value`. No new function
-- [ ] GREEN on the fixed source and a fresh fixed wheel, then W1 to W6, each in its own export and target
-- [ ] Existing controls and F-X314's `custom_property_names` rpptx leg, exits and counts from the runs
-- [ ] Helper checks at `/complete-feature --prepare` and after `/integrate-feature`: one definition, one body, four calls
-- [ ] HLD 10 and HLD 06 sentences
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X317, round-trip tab, line feed and carriage return in theme names`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Confirm F-X314 is integrated and `done` or covered by an approved dependency-prefix checkpoint, and that the claim Base passes the helper checks in One helper in the file
+- [x] Recheck the claim Base pins in Dependency readiness and record the moved anchors
+- [x] Predecessor RED: the Rust test on a predecessor export and the Python test on a predecessor wheel, each in its own target, failure output and wheel hash recorded
+- [x] Product: the two call sites in `crates/rpptx/src/lib.rs`, `patch_theme_attribute` and the insert splice, calling the existing `escape_attribute_value`. No new function
+- [x] GREEN on the fixed source and a fresh fixed wheel, then W1 to W6, each in its own export and target
+- [x] Existing controls and F-X314's `custom_property_names` rpptx leg, exits and counts from the runs
+- [x] Helper checks at `/complete-feature --prepare` and after `/integrate-feature`: one definition, one body, four calls
+- [x] HLD 10 and HLD 06 sentences
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X317, round-trip tab, line feed and carriage return in theme names`, with `Tests,` and `Harness, unchanged` trailer lines
+
+Checklist note, 2026-11-13, claude INT at batch integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f317-impl-1`. W1 to W6 ran in place against a saved fixed file in one target under the user's disk rule, each with its mutated sha and a verified restore, which the microscope accepted. The behaviour commit landed as 20fe1cd8 with the subject `F-X317, write theme name whitespace as decimal character references`. The helper checks after integration hold: one definition, one body and four calls. Final sprint checks stay pending.
 
 ## Contract closure
 

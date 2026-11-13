@@ -1361,7 +1361,9 @@ rows, columns and cells retire with the first topology-edit cause. Newly
 returned indexed members bind the prepared successor. Invalid edits and
 no-ops leave both collection and member authority unchanged. Parent removal
 retires the table collections. `Theme.name` reads and
-updates the owned theme root. An absent `CoreProperties.author` reads as None,
+updates the owned theme root. A name holding a tab, line feed or carriage
+return is written as `&#9;`, `&#10;` or `&#13;` and reads back exactly. An
+absent `CoreProperties.author` reads as None,
 while an explicitly empty creator remains an empty string. `Paragraph.text`
 retains its paragraph and properties, replacing its run children and retiring
 the affected captured runs.
