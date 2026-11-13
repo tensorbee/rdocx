@@ -38,14 +38,14 @@
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | in-progress | claude |
 | F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | in-progress | codex |
 | F-X300 | Reuse bundled fonts and index shaping and layout caches | M | done | - |
-| F-X301 | Share media and caller-font bytes through layout, export and output | L | pending | - |
+| F-X301 | Share media and caller-font bytes through layout, export and output | L | in-progress | claude |
 | F-X302 | Prefilter and single-pass text replacement | M | in-progress | codex |
 | F-X303 | Reduce package open copies and XML capture allocations | M | in-progress | codex |
 | F-X304 | Release the GIL for open, save and structural edits | S | in-progress | claude |
 | F-X305 | Render and export pages in parallel behind a feature | M | in-progress | claude |
 | F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L | pending | - |
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | in-progress | claude |
-| F-X308 | Reduce binary size and tune build profiles | L | pending | - |
+| F-X308 | Reduce binary size and tune build profiles | L | in-progress | claude |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M | in-progress | codex |
 | F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S | in-progress | claude |
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | M | done | - |
