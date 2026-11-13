@@ -62,7 +62,7 @@
 | F-X323 | Return the current layout after an owned text replacement | S | done | - |
 | F-X324 | Escape story text and part names in CLI Markdown conversion | S | pending | - |
 | F-X325 | Keep rpptx-cli lint-clean without the default template feature | S | pending | - |
-| F-X326 | Remove the temporary directories the issue435 tests create | S | pending | - |
+| F-X326 | Remove the temporary directories the issue435 tests create | S | in-progress | claude |
 | F-X327 | Evaluate fields in even headers and footers while even and odd headers are off | S | in-progress | claude |
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S | pending | - |
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S | pending | - |
