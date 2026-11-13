@@ -71,6 +71,8 @@
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S | pending | - |
 | F-X332 | Make the CI gate fail when any required CI job fails | S | in-progress | claude |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | pending | - |
+| F-X334 | Write field results without a redundant run-level w namespace | S | pending | - |
+| F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | pending | - |
 
 ## Sequencing note
 
@@ -347,9 +349,17 @@ The INT approved the F-X318 design on 2026-11-13 after three independent design 
 
 The single Word 16.115 session with the user, pinned under Q-S961-INT-34, carries these exports beyond the final native riders. F-X322 supplies the session package with preflight and postflight checks and its six fixtures. F-X327 A7 adds one fixture opened, toggled once for different odd and even pages, saved and inspected for its header references and setting. F-X329 A11 adds two template range exports from its `word-fixtures/`. Each story's plan names the exact files, and none of the added checks gates its story.
 
+## F-X335 intake
+
+On 2026-11-13 the F-X330 microscope pass 2 found, outside the F-X330 diff, that Word Markdown conversion can write emphasis next to punctuation that CommonMark does not read as emphasis, so the markers render literally. The user moved the repair into S96.1 under Q-S961-INT-46 as F-X335, after F-X330, which edits the same writer.
+
+## F-X334 intake
+
+On 2026-11-13 the F-X320 design contract passes found that the field result publishers using `xml_fragment_with_namespaces` can write a redundant `xmlns:w` on a run or paragraph whose parent binds `w`. F-X320 excludes them because their bytes sit under the field update, TOC and bibliography contracts. The user moved the repair into S96.1 under Q-S961-INT-44 as F-X334, after F-X320.
+
 ## F-X333 intake
 
-On 2026-11-13 the F-X329 design contract passes traced a remaining template range refusal, a copied header paragraph with a scalar beside a renamed REF, to the rdocx-oxml scoped Field work ledger, which gives a copied header part no credit. The user moved the bounded credit into S96.1 under Q-S961-INT-43 as F-X333, after F-X329 and sequenced with F-X331. Until it lands, F-X329 refuses that case with a template error naming the cause.
+On 2026-11-13 the F-X329 design contract passes traced a remaining template range refusal, a copied header paragraph with a scalar beside a renamed REF, to the rdocx-oxml scoped Field work ledger, which gives a copied header part no credit. The user moved the bounded credit into S96.1 under Q-S961-INT-43 as F-X333, after F-X329 and sequenced with F-X331. Until it lands, F-X329 refuses that case with a template error naming the cause. Under Q-S961-INT-45 the user confirmed on 2026-11-13 that the case must render in S96.1, and F-X333 covers any field beside the scalar, including an unrenamed PAGE field, and removes the interim refusal.
 
 ## F-X332 intake
 
