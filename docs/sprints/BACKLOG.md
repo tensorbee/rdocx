@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 358 | 320 | 21 | 13 |
-| **Total** | **689** | **602** | **21** | **62** |
+| X, Cross-cutting | 358 | 320 | 22 | 12 |
+| **Total** | **689** | **602** | **22** | **61** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -911,7 +911,7 @@ HLD14 contract before adopting contributor changes.
 | F-X329 | Give template range copies their own header pictures and references | S96.1 | M | pending |
 | F-X330 | Keep document text literal in Markdown conversion | S96.1 | S | in-progress |
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S96.1 | S | pending |
-| F-X332 | Make the CI gate fail when any required CI job fails | S96.1 | S | pending |
+| F-X332 | Make the CI gate fail when any required CI job fails | S96.1 | S | in-progress |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
