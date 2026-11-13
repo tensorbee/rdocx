@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 #[cfg(test)]
 use std::cell::Cell;
@@ -3079,6 +3079,11 @@ pub struct Engine {
     caller_font_aliases: Vec<(String, String)>,
     paragraph_cache_context: Option<ReusableEngineContext>,
     paragraph_cache: VecDeque<ParagraphCacheEntry>,
+    /// Disposable sorted `(fingerprint, ordinal)` rows over `paragraph_cache`.
+    /// None is not built in this phase, an empty vector a declined or empty index.
+    paragraph_lookup_index: Option<Vec<(u64, usize)>>,
+    /// Old-route scan visits since the last drop. They fund an index build.
+    paragraph_scan_visits_since_drop: usize,
     paragraph_cache_bytes: usize,
     paragraph_cache_hits: usize,
     paragraph_cache_builds: usize,
@@ -3113,6 +3118,9 @@ pub struct Engine {
     pending_header_footer_cache_peak_bytes: usize,
     header_footer_cache_reads_enabled: bool,
     restart_cache: Option<RestartCache>,
+    /// Sorted, sealed `(retained ordinal, owner)` rows proving that a
+    /// restart body entry was written from that exact plain allocation.
+    restart_owner_rows: Option<Vec<(usize, Weak<BodyContent>)>>,
     numbering_by_source: HashMap<SourceNodeId, ResolvedNumbering>,
     navigation_by_source: HashMap<SourceNodeId, crate::ParagraphNavigation>,
     bookmark_numbering: HashMap<String, ResolvedNumbering>,
@@ -3191,6 +3199,37 @@ struct ReusableEngineContext {
 thread_local! {
     static RETAINED_CONTEXT_FONT_BYTES_COMPARED: Cell<usize> = const { Cell::new(0) };
     static RESTART_BODY_IDENTITY_COMPUTATIONS: Cell<usize> = const { Cell::new(0) };
+    // F-X300 paragraph lookup observations: (ordinal, stage) where stage 0 is a
+    // fingerprint miss, 1 a complete-model inequality, 2 a later context
+    // mismatch after equality and 3 the chosen success.
+    static FX300_PARAGRAPH_TRACE: std::cell::RefCell<Vec<(usize, u8)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    static FX300_PARAGRAPH_INDEX_BUILD_ROWS: Cell<usize> = const { Cell::new(0) };
+    static FX300_PARAGRAPH_INDEX_SORT_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    static FX300_PARAGRAPH_INDEX_SEARCH_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    static FX300_PARAGRAPH_INDEX_FAIL_RESERVE: Cell<bool> = const { Cell::new(false) };
+    static FX300_PARAGRAPH_INDEX_RESERVE_ERRORS: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_SEARCHES: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_HITS: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_REMAPS: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_SORT_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_SEARCH_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_SEAL_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+fn fx300_paragraph_trace(ordinal: usize, stage: u8) {
+    FX300_PARAGRAPH_TRACE.with(|trace| trace.borrow_mut().push((ordinal, stage)));
+}
+
+#[cfg(test)]
+fn fx300_count(counter: &'static std::thread::LocalKey<Cell<usize>>) {
+    counter.set(
+        counter
+            .get()
+            .checked_add(1)
+            .expect("F-X300 counter overflow"),
+    );
 }
 
 fn retained_context_fonts_match(
@@ -3522,16 +3561,26 @@ impl RestartBodyEntry {
         self.identity_matches(restart_body_identity(content).as_deref())
     }
 
+    /// Fingerprint first, then, only for a not-yet-computed slot, the sealed
+    /// row proving this entry was written from the same live allocation.
+    /// Every other case runs the old memoized writer.
     fn matches_memoized(
         &self,
-        content: &BodyContent,
-        index: usize,
+        owner: &Arc<BodyContent>,
+        current_index: usize,
         memo: &mut RestartBodyIdentityMemo,
+        retained_index: usize,
+        owner_rows: Option<&[(usize, Weak<BodyContent>)]>,
     ) -> bool {
-        if !self.fingerprint_matches(content) {
+        if !self.fingerprint_matches(owner.as_ref()) {
             return false;
         }
-        self.identity_matches(memo.identity(index, content))
+        if memo.is_not_computed(current_index)
+            && owner_rows.is_some_and(|rows| restart_owner_row_matches(rows, retained_index, owner))
+        {
+            return true;
+        }
+        self.identity_matches(memo.identity(current_index, owner))
     }
 
     #[cfg(test)]
@@ -3564,25 +3613,25 @@ impl RestartBodyEntry {
     #[cfg(test)]
     fn for_content(content: &BodyContent, view: RevisionView) -> Option<Self> {
         let identity = restart_body_identity(content)?;
-        Self::for_content_with_identity(content, view, identity)
+        Self::for_content_with_identity(&Arc::new(content.clone()), view, identity)
     }
 
     fn for_content_memoized(
-        content: &BodyContent,
+        owner: &Arc<BodyContent>,
         view: RevisionView,
         index: usize,
         memo: &mut RestartBodyIdentityMemo,
     ) -> Option<Self> {
-        let identity = memo.take_identity(index, content)?;
-        Self::for_content_with_identity(content, view, identity)
+        let identity = memo.take_identity(index, owner)?;
+        Self::for_content_with_identity(owner, view, identity)
     }
 
     fn for_content_with_identity(
-        content: &BodyContent,
+        owner: &Arc<BodyContent>,
         view: RevisionView,
         identity: Vec<u8>,
     ) -> Option<Self> {
-        match content {
+        match owner.as_ref() {
             BodyContent::Paragraph(paragraph) => {
                 let mut note_references = paragraph_note_references(paragraph, view).ok()?;
                 note_references.shrink_to_fit();
@@ -3658,14 +3707,21 @@ impl RestartBodyIdentityMemo {
         }
     }
 
-    fn compute(&mut self, index: usize, content: &BodyContent) {
+    fn is_not_computed(&self, index: usize) -> bool {
+        matches!(
+            self.slots.get(index),
+            Some(RestartBodyIdentitySlot::NotComputed)
+        )
+    }
+
+    fn compute(&mut self, index: usize, owner: &Arc<BodyContent>) {
         let Some(slot) = self.slots.get(index) else {
             return;
         };
         if !matches!(slot, RestartBodyIdentitySlot::NotComputed) {
             return;
         }
-        let identity = restart_body_identity(content);
+        let identity = restart_body_identity(owner.as_ref());
         #[cfg(test)]
         {
             self.computations = self.computations.saturating_add(1);
@@ -3687,16 +3743,16 @@ impl RestartBodyIdentityMemo {
         }
     }
 
-    fn identity(&mut self, index: usize, content: &BodyContent) -> Option<&[u8]> {
-        self.compute(index, content);
+    fn identity(&mut self, index: usize, owner: &Arc<BodyContent>) -> Option<&[u8]> {
+        self.compute(index, owner);
         match self.slots.get(index)? {
             RestartBodyIdentitySlot::Computed(identity) => Some(identity),
             RestartBodyIdentitySlot::NotComputed | RestartBodyIdentitySlot::Unserializable => None,
         }
     }
 
-    fn take_identity(&mut self, index: usize, content: &BodyContent) -> Option<Vec<u8>> {
-        self.compute(index, content);
+    fn take_identity(&mut self, index: usize, owner: &Arc<BodyContent>) -> Option<Vec<u8>> {
+        self.compute(index, owner);
         let RestartBodyIdentitySlot::Computed(identity) = self.slots.get_mut(index)? else {
             return None;
         };
@@ -3729,6 +3785,251 @@ fn restart_body_identity(content: &BodyContent) -> Option<Vec<u8>> {
     let mut identity = document.to_xml().ok()?;
     identity.shrink_to_fit();
     Some(identity)
+}
+
+/// The complete plain restart-owner domain. Every field is named, so a new
+/// model field cannot qualify without a decision here. Plainness grants no
+/// writer, Source or note success by itself.
+fn restart_owner_is_plain(content: &BodyContent) -> bool {
+    fn run(value: &CT_R) -> bool {
+        let CT_R {
+            properties,
+            content,
+            extra_xml,
+            extra_xml_positions,
+            alt_drawings,
+        } = value;
+        properties.is_none()
+            && extra_xml.is_empty()
+            && extra_xml_positions.is_empty()
+            && alt_drawings.is_empty()
+            && content
+                .iter()
+                .all(|content| matches!(content, RunContent::Text(_)))
+    }
+    fn paragraph(value: &CT_P) -> bool {
+        let CT_P {
+            properties,
+            runs,
+            hyperlinks,
+            comment_ranges,
+            bookmark_markers,
+            extra_xml,
+            content_controls,
+            revisions,
+            equations,
+            rubies,
+        } = value;
+        properties.is_none()
+            && hyperlinks.is_empty()
+            && comment_ranges.is_empty()
+            && bookmark_markers.is_empty()
+            && extra_xml.is_empty()
+            && content_controls.is_empty()
+            && revisions.is_empty()
+            && equations.is_empty()
+            && rubies.is_empty()
+            && runs.iter().all(run)
+    }
+    fn cell(value: &CT_Tc) -> bool {
+        let CT_Tc {
+            properties,
+            content,
+            extra_xml,
+        } = value;
+        properties.is_none()
+            && extra_xml.is_empty()
+            && content.iter().all(|content| match content {
+                CellContent::Paragraph(value) => paragraph(value),
+                CellContent::Table(_) | CellContent::ContentControl(_) => false,
+            })
+    }
+    fn row(value: &CT_Row) -> bool {
+        let CT_Row {
+            table_property_exception,
+            properties,
+            cells,
+            extra_xml,
+            content_controls,
+        } = value;
+        table_property_exception.is_none()
+            && properties.is_none()
+            && extra_xml.is_empty()
+            && content_controls.is_empty()
+            && cells.iter().all(cell)
+    }
+    fn table(value: &CT_Tbl) -> bool {
+        let CT_Tbl {
+            properties,
+            grid,
+            rows,
+            extra_xml,
+            content_controls,
+        } = value;
+        // Current columns are layout data. A tracked grid change or a raw
+        // child is not.
+        let grid_plain = grid.as_ref().is_none_or(|grid| {
+            let rdocx_oxml::table::CT_TblGrid {
+                columns: _,
+                grid_change_xml,
+                extra_xml,
+            } = grid;
+            grid_change_xml.is_none() && extra_xml.is_empty()
+        });
+        properties.is_none()
+            && grid_plain
+            && extra_xml.is_empty()
+            && content_controls.is_empty()
+            && rows.iter().all(row)
+    }
+    match content {
+        BodyContent::Paragraph(value) => paragraph(value),
+        BodyContent::Table(value) => table(value),
+        BodyContent::ContentControl(_) | BodyContent::RawXml(_) => false,
+    }
+}
+
+/// Binary search the sealed rows for one retained ordinal, then hold a
+/// temporary upgrade only through the pointer comparison.
+fn restart_owner_row_matches(
+    rows: &[(usize, Weak<BodyContent>)],
+    retained_index: usize,
+    owner: &Arc<BodyContent>,
+) -> bool {
+    #[cfg(test)]
+    fx300_count(&FX300_RESTART_ROW_SEARCHES);
+    let Ok(position) = rows.binary_search_by(|(ordinal, _)| {
+        #[cfg(test)]
+        fx300_count(&FX300_RESTART_ROW_SEARCH_COMPARISONS);
+        ordinal.cmp(&retained_index)
+    }) else {
+        return false;
+    };
+    // Sealed rows are strictly increasing. The neighbours are a bounded guard.
+    let unique = position
+        .checked_sub(1)
+        .is_none_or(|before| rows[before].0 != retained_index)
+        && rows
+            .get(position + 1)
+            .is_none_or(|(after, _)| *after != retained_index);
+    if !unique {
+        return false;
+    }
+    let Some(strong) = rows[position].1.upgrade() else {
+        return false;
+    };
+    let same = Arc::ptr_eq(&strong, owner);
+    drop(strong);
+    #[cfg(test)]
+    if same {
+        fx300_count(&FX300_RESTART_ROW_HITS);
+    }
+    same
+}
+
+/// Produce the replacement rows once. Prefix rows keep their ordinals,
+/// suffix rows move by the length change, prefix wins any overlap, fresh
+/// rows bind only successful middle entries. The result is sorted once and
+/// sealed, and an ambiguous or out-of-range set drops only this metadata.
+fn restart_owner_rows_for_replacement(
+    old_rows: Option<Vec<(usize, Weak<BodyContent>)>>,
+    prefix: usize,
+    suffix: usize,
+    old_len: usize,
+    new_len: usize,
+    fresh: Vec<(usize, Weak<BodyContent>)>,
+) -> Option<Vec<(usize, Weak<BodyContent>)>> {
+    let suffix_start_new = new_len.checked_sub(suffix)?;
+    let suffix_start_old = old_len.checked_sub(suffix)?;
+    let mut rows = Vec::new();
+    rows.try_reserve_exact(
+        old_rows
+            .as_ref()
+            .map_or(0, Vec::len)
+            .checked_add(fresh.len())?,
+    )
+    .ok()?;
+    for (ordinal, owner) in old_rows.into_iter().flatten() {
+        #[cfg(test)]
+        fx300_count(&FX300_RESTART_ROW_REMAPS);
+        let target = if ordinal < prefix {
+            ordinal
+        } else if ordinal >= suffix_start_old {
+            let target = ordinal
+                .checked_sub(suffix_start_old)?
+                .checked_add(suffix_start_new)?;
+            // The producer took this ordinal from the prefix instead.
+            if target < prefix {
+                continue;
+            }
+            target
+        } else {
+            continue;
+        };
+        if target >= new_len {
+            continue;
+        }
+        rows.push((target, owner));
+    }
+    rows.extend(fresh);
+    rows.sort_unstable_by(|left, right| {
+        #[cfg(test)]
+        fx300_count(&FX300_RESTART_ROW_SORT_COMPARISONS);
+        left.0.cmp(&right.0)
+    });
+    let sealed = rows.windows(2).all(|pair| {
+        #[cfg(test)]
+        fx300_count(&FX300_RESTART_ROW_SEAL_COMPARISONS);
+        pair[0].0 < pair[1].0
+    }) && rows.last().is_none_or(|(ordinal, _)| *ordinal < new_len);
+    sealed.then_some(rows)
+}
+
+/// The logical allocation request one shared `Arc<BodyContent>` backing
+/// makes on the source-qualified target: two pointer-width counters with
+/// minimum alignment two, then the compiled payload, padded. This is a
+/// declared reservation, not an allocator-usable or RSS measurement. Other
+/// targets return None and keep the old writer without owner rows.
+fn restart_owner_backing_request_reservation() -> Option<usize> {
+    #[cfg(all(
+        target_arch = "aarch64",
+        target_os = "macos",
+        target_pointer_width = "64",
+        target_has_atomic = "ptr"
+    ))]
+    {
+        use std::alloc::Layout;
+        use std::sync::atomic::AtomicUsize;
+        let counter = Layout::new::<AtomicUsize>();
+        if counter.size() != 8 || counter.align() != 8 {
+            return None;
+        }
+        let (prefix, _) = Layout::from_size_align(0, 2).ok()?.extend(counter).ok()?;
+        let (prefix, _) = prefix.extend(counter).ok()?;
+        let (backing, _) = prefix.extend(Layout::new::<BodyContent>()).ok()?;
+        Some(backing.pad_to_align().size())
+    }
+    #[cfg(not(all(
+        target_arch = "aarch64",
+        target_os = "macos",
+        target_pointer_width = "64",
+        target_has_atomic = "ptr"
+    )))]
+    {
+        None
+    }
+}
+
+/// `Q = F + c*R + n*A_C` with checked arithmetic. A dead Weak keeps its
+/// backing, and two rows naming one allocation each reserve one backing.
+fn restart_owner_rows_charge(rows: &Vec<(usize, Weak<BodyContent>)>) -> Option<usize> {
+    let backing = restart_owner_backing_request_reservation()?;
+    std::mem::size_of::<Option<Vec<(usize, Weak<BodyContent>)>>>()
+        .checked_add(
+            rows.capacity()
+                .checked_mul(std::mem::size_of::<(usize, Weak<BodyContent>)>())?,
+        )?
+        .checked_add(rows.len().checked_mul(backing)?)
 }
 
 #[cfg(test)]
@@ -4070,6 +4371,20 @@ struct FieldSubstitutionInputs {
 const CACHE_MAX_ENTRIES: usize = 5_216;
 const CACHE_MAX_BYTES: usize = 64 * 1024 * 1024;
 const PARAGRAPH_CACHE_MAX_ENTRIES: usize = 4_096;
+/// The oldest entries visited in the old order before an indexed search. It
+/// covers the two binary searches over the largest queue.
+const PARAGRAPH_INDEX_PROBE_LEN: usize = 26;
+const _: () = assert!(
+    PARAGRAPH_INDEX_PROBE_LEN
+        >= 2 * (PARAGRAPH_CACHE_MAX_ENTRIES.next_power_of_two().ilog2() as usize + 1)
+);
+
+/// `6 * n * (floor(log2 n) + 1)`, a ceiling on one index build's rows plus
+/// actual sort comparisons, proved for the pinned toolchain's standard
+/// library sort and requalified when that toolchain changes.
+fn index_build_budget(rows: usize) -> usize {
+    rows.saturating_mul(6 * (rows.ilog2() as usize + 1))
+}
 const PARAGRAPH_CACHE_MAX_BYTES: usize = 50 * 1024 * 1024;
 const TABLE_CACHE_MAX_ENTRIES: usize = 32;
 const TABLE_CACHE_MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -4141,6 +4456,8 @@ impl Engine {
             caller_font_aliases: Vec::new(),
             paragraph_cache_context: None,
             paragraph_cache: VecDeque::new(),
+            paragraph_lookup_index: None,
+            paragraph_scan_visits_since_drop: 0,
             paragraph_cache_bytes: 0,
             paragraph_cache_hits: 0,
             paragraph_cache_builds: 0,
@@ -4175,6 +4492,7 @@ impl Engine {
             pending_header_footer_cache_peak_bytes: 0,
             header_footer_cache_reads_enabled: false,
             restart_cache: None,
+            restart_owner_rows: None,
             numbering_by_source: HashMap::new(),
             navigation_by_source: HashMap::new(),
             bookmark_numbering: HashMap::new(),
@@ -4233,6 +4551,7 @@ impl Engine {
         {
             return;
         }
+        self.discard_paragraph_lookup_index();
         self.paragraph_cache_context = None;
         self.paragraph_cache.clear();
         self.paragraph_cache_bytes = 0;
@@ -4251,6 +4570,7 @@ impl Engine {
         self.pending_header_footer_cache_bytes = 0;
         self.header_footer_cache_reads_enabled = false;
         self.restart_cache = None;
+        self.restart_owner_rows = None;
         self.numbering_by_source.clear();
         self.navigation_by_source.clear();
         self.bookmark_numbering.clear();
@@ -4317,7 +4637,18 @@ impl Engine {
 
     /// Lay out the entire document.
     pub fn layout(&mut self, input: &LayoutInput) -> Result<LayoutResult> {
-        self.layout_inner(prepared_semantic_layout_input(input)?, None)
+        let result =
+            prepared_semantic_layout_input(input).and_then(|input| self.layout_inner(input, None));
+        self.clear_restart_owner_rows_on_error(result)
+    }
+
+    /// Return a public wrapper's bound result unchanged. A refused layout,
+    /// including every early return, clears only the optional owner rows.
+    fn clear_restart_owner_rows_on_error<T>(&mut self, result: Result<T>) -> Result<T> {
+        if result.is_err() {
+            self.restart_owner_rows = None;
+        }
+        result
     }
 
     #[doc(hidden)]
@@ -4398,12 +4729,15 @@ impl Engine {
         &mut self,
         input: &LayoutInput,
     ) -> Result<(LayoutResult, Vec<WordSourcePath>)> {
-        let input = prepared_semantic_layout_input(input)?;
-        let sources = SourceRegistry::for_input(input.as_ref())?;
-        let result = self.layout_inner(input, Some(&sources))?;
-        self.last_field_source_xml = sources.field_source_xml;
-        self.last_text_box_owner_indices = sources.text_box_owner_indices;
-        Ok((result, sources.nodes))
+        let result = (|| {
+            let input = prepared_semantic_layout_input(input)?;
+            let sources = SourceRegistry::for_input(input.as_ref())?;
+            let result = self.layout_inner(input, Some(&sources))?;
+            self.last_field_source_xml = sources.field_source_xml;
+            self.last_text_box_owner_indices = sources.text_box_owner_indices;
+            Ok((result, sources.nodes))
+        })();
+        self.clear_restart_owner_rows_on_error(result)
     }
 
     pub(crate) fn take_field_snapshot(
@@ -4520,6 +4854,8 @@ impl Engine {
         let line_number_context = prepare_word_line_numbers(input, &mut self.font_manager);
         let has_wrapping_drawing = document_has_wrapping_drawing(input);
 
+        // Context, pending and queue state below all change shared headroom.
+        self.discard_paragraph_lookup_index();
         if font_context_changed {
             self.paragraph_cache.clear();
             self.paragraph_cache_bytes = 0;
@@ -4580,6 +4916,7 @@ impl Engine {
             &line_number_context,
         ) {
             Ok((first, references)) if needs_ref_projection => {
+                self.discard_paragraph_lookup_index();
                 self.navigation_by_source.clear();
                 self.numbering_by_source.clear();
                 self.bookmark_numbering.clear();
@@ -4617,6 +4954,7 @@ impl Engine {
             result = result.and_then(|mut current| {
                 for _ in 0..4 {
                     let pages = note_reference_pages(&current);
+                    self.discard_paragraph_lookup_index();
                     self.navigation_by_source.clear();
                     self.numbering_by_source.clear();
                     self.bookmark_numbering.clear();
@@ -4652,6 +4990,7 @@ impl Engine {
         {
             self.last_restart_identity_computations = restart_body_identity_computations();
         }
+        self.discard_paragraph_lookup_index();
         let pending = self.pending_paragraph_cache.take().unwrap_or_default();
         let pending_tables = self.pending_table_cache.take().unwrap_or_default();
         let pending_header_footers = self.pending_header_footer_cache.take().unwrap_or_default();
@@ -5259,7 +5598,13 @@ impl Engine {
                         .zip(&cache.body)
                         .enumerate()
                         .all(|(index, (content, retained))| {
-                            retained.matches_memoized(content, index, &mut restart_identity_memo)
+                            retained.matches_memoized(
+                                content,
+                                index,
+                                &mut restart_identity_memo,
+                                index,
+                                self.restart_owner_rows.as_deref(),
+                            )
                         })
             });
         let first_changed = reusable_restart.then(|| {
@@ -5274,7 +5619,13 @@ impl Engine {
                 .position(|(index, (current, previous))| {
                     cache.paint.get(index)
                         != producer_paints.as_ref().and_then(|paint| paint.get(index))
-                        || !previous.matches_memoized(current, index, &mut restart_identity_memo)
+                        || !previous.matches_memoized(
+                            current,
+                            index,
+                            &mut restart_identity_memo,
+                            index,
+                            self.restart_owner_rows.as_deref(),
+                        )
                 })
                 .unwrap_or_else(|| input.document.body.content.len().min(cache.body.len()))
         });
@@ -5291,7 +5642,13 @@ impl Engine {
                 .take_while(|((index, current), (old_index, previous))| {
                     cache.paint.get(*old_index)
                         == producer_paints.as_ref().and_then(|paint| paint.get(*index))
-                        && previous.matches_memoized(current, *index, &mut restart_identity_memo)
+                        && previous.matches_memoized(
+                            current,
+                            *index,
+                            &mut restart_identity_memo,
+                            *old_index,
+                            self.restart_owner_rows.as_deref(),
+                        )
                 })
                 .count()
         });
@@ -6258,6 +6615,8 @@ impl Engine {
             creator: Some("rdocx".to_string()),
         });
 
+        // Restart replacement changes aggregate headroom in every branch.
+        self.discard_paragraph_lookup_index();
         if restart_record_eligible
             && pages.len().max(checkpoints.len()) <= RESTART_CACHE_MAX_ENTRIES
             && let Some(raw_pages) = raw_pages.as_mut()
@@ -6271,6 +6630,8 @@ impl Engine {
             let suffix = common_suffix.unwrap_or(0);
             let new_len = input.document.body.content.len();
             let old_len = old_body.map_or(0, <[RestartBodyEntry]>::len);
+            let owner_keys = restart_owner_backing_request_reservation().is_some();
+            let mut fresh_owners = Vec::new();
             let mut body = input
                 .document
                 .body
@@ -6285,12 +6646,17 @@ impl Engine {
                         let old_index = old_len.saturating_sub(new_len - index);
                         return old_body.and_then(|body| body.get(old_index)).cloned();
                     }
-                    RestartBodyEntry::for_content_memoized(
+                    let entry = RestartBodyEntry::for_content_memoized(
                         content,
                         input.revision_view,
                         index,
                         &mut restart_identity_memo,
-                    )
+                    );
+                    // Only the actual successful writer's owner is bound.
+                    if owner_keys && entry.is_some() && restart_owner_is_plain(content) {
+                        fresh_owners.push((index, Arc::downgrade(content)));
+                    }
+                    entry
                 })
                 .collect::<Vec<_>>();
             let body_complete = body.len() == new_len;
@@ -6338,14 +6704,25 @@ impl Engine {
                 self.last_restart_candidate_bytes = bytes;
             }
             let entries = restart_cache_entries(&candidate);
+            let old_rows = self.restart_owner_rows.take();
             if self.restart_candidate_fits_aggregate(entries, bytes) {
                 candidate.bytes = bytes;
                 self.restart_cache = Some(candidate);
+                self.restart_owner_rows = restart_owner_rows_for_replacement(
+                    old_rows,
+                    prefix,
+                    suffix,
+                    old_len,
+                    new_len,
+                    fresh_owners,
+                );
+                self.enforce_restart_owner_rows_charge();
             } else {
                 self.restart_cache = None;
             }
         } else {
             self.restart_cache = None;
+            self.restart_owner_rows = None;
         }
         #[cfg(test)]
         {
@@ -6510,18 +6887,81 @@ impl Engine {
         let fingerprint = paragraph_fingerprint(paragraph);
         let notes_allow_reuse = self.paragraph_cache_notes_match
             || paragraph_note_references(paragraph, input.revision_view)?.is_empty();
-        if self.paragraph_cache_reads_enabled
-            && notes_allow_reuse
-            && let Some(entry) = self.paragraph_cache.iter().find(|entry| {
-                entry.fingerprint == fingerprint
-                    && entry.key.paragraph == *paragraph
-                    && entry.key.content_width_bits == content_width.to_bits()
-                    && entry.key.revision_view == input.revision_view
-                    && entry.key.revision_style == input.revision_style
-                    && entry.key.doc_grid.as_ref() == doc_grid
-                    && entry.key.allow_singleton_script == allow_singleton_script
-            })
+        // The complete old predicate, in its old order. Full model equality
+        // precedes every later context check.
+        let candidate_matches = |_ordinal: usize, entry: &ParagraphCacheEntry| {
+            let same_fingerprint = entry.fingerprint == fingerprint;
+            let equal = same_fingerprint && entry.key.paragraph == *paragraph;
+            let matched = equal
+                && entry.key.content_width_bits == content_width.to_bits()
+                && entry.key.revision_view == input.revision_view
+                && entry.key.revision_style == input.revision_style
+                && entry.key.doc_grid.as_ref() == doc_grid
+                && entry.key.allow_singleton_script == allow_singleton_script;
+            #[cfg(test)]
+            fx300_paragraph_trace(
+                _ordinal,
+                u8::from(same_fingerprint) + u8::from(equal) + u8::from(matched),
+            );
+            matched
+        };
+        let reads = self.paragraph_cache_reads_enabled && notes_allow_reuse;
+        if reads
+            && self.paragraph_cache.len() > PARAGRAPH_INDEX_PROBE_LEN
+            && self.paragraph_scan_visits_since_drop
+                >= index_build_budget(self.paragraph_cache.len())
         {
+            self.prepare_paragraph_lookup_index();
+        }
+        // The index is only a collision filter. An old-order probe of the
+        // oldest 26 entries runs first, then only same-fingerprint ordinals
+        // beyond it, in the same forward order. A missing or declined index
+        // keeps the scan.
+        let found = match self
+            .paragraph_lookup_index
+            .as_deref()
+            .filter(|index| reads && !index.is_empty())
+        {
+            Some(index) => self
+                .paragraph_cache
+                .iter()
+                .enumerate()
+                .take(PARAGRAPH_INDEX_PROBE_LEN)
+                .find(|(ordinal, entry)| candidate_matches(*ordinal, entry))
+                .or_else(|| {
+                    let first = index.partition_point(|&(candidate, ordinal)| {
+                        #[cfg(test)]
+                        fx300_count(&FX300_PARAGRAPH_INDEX_SEARCH_COMPARISONS);
+                        (candidate, ordinal) < (fingerprint, PARAGRAPH_INDEX_PROBE_LEN)
+                    });
+                    let last = index.partition_point(|(candidate, _)| {
+                        #[cfg(test)]
+                        fx300_count(&FX300_PARAGRAPH_INDEX_SEARCH_COMPARISONS);
+                        *candidate <= fingerprint
+                    });
+                    index[first..last]
+                        .iter()
+                        .map(|(_, ordinal)| (*ordinal, &self.paragraph_cache[*ordinal]))
+                        .find(|(ordinal, entry)| candidate_matches(*ordinal, entry))
+                }),
+            None if reads => {
+                let mut visits = 0usize;
+                let found = self
+                    .paragraph_cache
+                    .iter()
+                    .enumerate()
+                    .find(|(ordinal, entry)| {
+                        visits += 1;
+                        candidate_matches(*ordinal, entry)
+                    });
+                // The old route's actual visits fund a later index build.
+                self.paragraph_scan_visits_since_drop =
+                    self.paragraph_scan_visits_since_drop.saturating_add(visits);
+                found
+            }
+            None => None,
+        };
+        if let Some((_, entry)) = found {
             diagnostics.extend(entry.diagnostics.iter().cloned());
             self.font_manager
                 .replay_font_trace_events(&entry.font_trace)?;
@@ -6802,10 +7242,114 @@ impl Engine {
         )
     }
 
+    /// Drop the disposable lookup index, including its capacity, before a
+    /// queue, context, permission, pending or restart headroom mutation.
+    fn discard_paragraph_lookup_index(&mut self) {
+        self.paragraph_lookup_index = None;
+        self.paragraph_scan_visits_since_drop = 0;
+    }
+
+    /// Keep the optional owner rows only while their charge fits the unused
+    /// aggregate space beside the unchanged payload, including the retained
+    /// restart record. Payload is never evicted or refused for them.
+    fn enforce_restart_owner_rows_charge(&mut self) {
+        let fits = match (&self.restart_owner_rows, &self.restart_cache) {
+            (None, _) => true,
+            (Some(rows), Some(cache)) => restart_owner_rows_charge(rows)
+                .and_then(|charge| cache.bytes.checked_add(charge))
+                .is_some_and(|bytes| {
+                    self.restart_candidate_fits_aggregate(restart_cache_entries(cache), bytes)
+                }),
+            (Some(_), None) => false,
+        };
+        if !fits {
+            self.restart_owner_rows = None;
+        }
+    }
+
+    /// The six retained and pending payload tiers, the one sum every
+    /// aggregate admission uses.
+    fn cache_tier_bytes(&self) -> Option<usize> {
+        self.paragraph_cache_bytes
+            .checked_add(self.table_cache_bytes)
+            .and_then(|bytes| bytes.checked_add(self.header_footer_cache_bytes))
+            .and_then(|bytes| bytes.checked_add(self.pending_paragraph_cache_bytes))
+            .and_then(|bytes| bytes.checked_add(self.pending_table_cache_bytes))
+            .and_then(|bytes| bytes.checked_add(self.pending_header_footer_cache_bytes))
+    }
+
+    /// The old retained and pending payload scalars plus the retained restart
+    /// record, without any index charge.
+    fn cache_aggregate_bytes(&self) -> Option<usize> {
+        self.cache_tier_bytes().and_then(|bytes| {
+            bytes.checked_add(self.restart_cache.as_ref().map_or(0, |cache| cache.bytes))
+        })
+    }
+
+    /// Whether an index of `capacity` rows fits only the unused paragraph and
+    /// aggregate space left by the unchanged payload.
+    fn paragraph_lookup_index_fits(&self, capacity: usize) -> bool {
+        let Some(charge) = capacity.checked_mul(std::mem::size_of::<(u64, usize)>()) else {
+            return false;
+        };
+        self.paragraph_cache_bytes
+            .checked_add(charge)
+            .is_some_and(|bytes| bytes <= PARAGRAPH_CACHE_MAX_BYTES)
+            && self
+                .cache_aggregate_bytes()
+                .and_then(|bytes| bytes.checked_add(charge))
+                .and_then(|bytes| match &self.restart_owner_rows {
+                    Some(rows) => bytes.checked_add(restart_owner_rows_charge(rows)?),
+                    None => Some(bytes),
+                })
+                .is_some_and(|bytes| bytes <= CACHE_MAX_BYTES)
+    }
+
+    /// Build the sorted `(fingerprint, ordinal)` rows over the current
+    /// retained queue. A refused admission or reservation records an empty
+    /// index and the caller keeps the old scan. Payload is never evicted.
+    fn prepare_paragraph_lookup_index(&mut self) {
+        if self.paragraph_lookup_index.is_some() {
+            return;
+        }
+        self.paragraph_lookup_index = Some(Vec::new());
+        let rows = self.paragraph_cache.len();
+        if rows == 0 || !self.paragraph_lookup_index_fits(rows) {
+            return;
+        }
+        let mut index = Vec::new();
+        #[cfg(test)]
+        let rows = if FX300_PARAGRAPH_INDEX_FAIL_RESERVE.get() {
+            usize::MAX
+        } else {
+            rows
+        };
+        if index.try_reserve_exact(rows).is_err() {
+            #[cfg(test)]
+            fx300_count(&FX300_PARAGRAPH_INDEX_RESERVE_ERRORS);
+            return;
+        }
+        if !self.paragraph_lookup_index_fits(index.capacity()) {
+            return;
+        }
+        for (ordinal, entry) in self.paragraph_cache.iter().enumerate() {
+            #[cfg(test)]
+            fx300_count(&FX300_PARAGRAPH_INDEX_BUILD_ROWS);
+            index.push((entry.fingerprint, ordinal));
+        }
+        index.sort_unstable_by(|left, right| {
+            #[cfg(test)]
+            fx300_count(&FX300_PARAGRAPH_INDEX_SORT_COMPARISONS);
+            left.cmp(right)
+        });
+        self.paragraph_lookup_index = Some(index);
+    }
+
     fn publish_paragraph_cache_entry(&mut self, entry: ParagraphCacheEntry) {
         if entry.bytes > PARAGRAPH_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         while self.paragraph_cache.len() >= PARAGRAPH_CACHE_MAX_ENTRIES
             || self.paragraph_cache_bytes.saturating_add(entry.bytes) > PARAGRAPH_CACHE_MAX_BYTES
         {
@@ -6822,6 +7366,7 @@ impl Engine {
         }
         self.paragraph_cache_bytes = bytes;
         self.paragraph_cache.push_back(entry);
+        self.enforce_restart_owner_rows_charge();
     }
 
     fn restart_candidate_fits_aggregate(
@@ -6848,12 +7393,7 @@ impl Engine {
             .and_then(|entries| entries.checked_add(pending_header_footer_entries))
             .and_then(|entries| entries.checked_add(candidate_entries));
         let bytes = self
-            .paragraph_cache_bytes
-            .checked_add(self.table_cache_bytes)
-            .and_then(|bytes| bytes.checked_add(self.header_footer_cache_bytes))
-            .and_then(|bytes| bytes.checked_add(self.pending_paragraph_cache_bytes))
-            .and_then(|bytes| bytes.checked_add(self.pending_table_cache_bytes))
-            .and_then(|bytes| bytes.checked_add(self.pending_header_footer_cache_bytes))
+            .cache_tier_bytes()
             .and_then(|bytes| bytes.checked_add(candidate_bytes));
         entries.is_some_and(|entries| entries <= CACHE_MAX_ENTRIES)
             && bytes.is_some_and(|bytes| bytes <= CACHE_MAX_BYTES)
@@ -6863,6 +7403,7 @@ impl Engine {
         if entry.bytes > PARAGRAPH_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         let Some(pending) = self.pending_paragraph_cache.as_mut() else {
             return;
         };
@@ -6889,12 +7430,14 @@ impl Engine {
                 .pending_paragraph_cache_peak_bytes
                 .max(self.pending_paragraph_cache_bytes);
         }
+        self.enforce_restart_owner_rows_charge();
     }
 
     fn publish_table_cache_entry(&mut self, entry: TableCacheEntry) {
         if entry.bytes > TABLE_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         while self.table_cache.len() >= TABLE_CACHE_MAX_ENTRIES
             || self.table_cache_bytes.saturating_add(entry.bytes) > TABLE_CACHE_MAX_BYTES
         {
@@ -6905,6 +7448,7 @@ impl Engine {
         }
         self.table_cache_bytes += entry.bytes;
         self.table_cache.push_back(entry);
+        self.enforce_restart_owner_rows_charge();
         let restart_entries = self.restart_cache.as_ref().map_or(0, restart_cache_entries);
         let restart_bytes = self.restart_cache.as_ref().map_or(0, |cache| cache.bytes);
         debug_assert!(
@@ -6920,6 +7464,7 @@ impl Engine {
         if entry.bytes > TABLE_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         let Some(pending) = self.pending_table_cache.as_mut() else {
             return;
         };
@@ -6942,6 +7487,7 @@ impl Engine {
                 .pending_table_cache_peak_bytes
                 .max(self.pending_table_cache_bytes);
         }
+        self.enforce_restart_owner_rows_charge();
     }
 
     #[cfg(test)]
@@ -6956,6 +7502,7 @@ impl Engine {
         if entry.bytes > HEADER_FOOTER_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         while self.header_footer_cache.len() >= HEADER_FOOTER_CACHE_MAX_ENTRIES
             || self.header_footer_cache_bytes.saturating_add(entry.bytes)
                 > HEADER_FOOTER_CACHE_MAX_BYTES
@@ -6968,6 +7515,7 @@ impl Engine {
         }
         self.header_footer_cache_bytes += entry.bytes;
         self.header_footer_cache.push_back(entry);
+        self.enforce_restart_owner_rows_charge();
         let restart_entries = self.restart_cache.as_ref().map_or(0, restart_cache_entries);
         let restart_bytes = self.restart_cache.as_ref().map_or(0, |cache| cache.bytes);
         debug_assert!(
@@ -6990,6 +7538,7 @@ impl Engine {
         if entry.bytes > HEADER_FOOTER_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         let Some(pending) = self.pending_header_footer_cache.as_mut() else {
             return;
         };
@@ -7017,6 +7566,7 @@ impl Engine {
                 .pending_header_footer_cache_peak_bytes
                 .max(self.pending_header_footer_cache_bytes);
         }
+        self.enforce_restart_owner_rows_charge();
     }
 }
 
@@ -18282,6 +18832,803 @@ mod tests {
         assert_layout_results_equal(&warm, &fresh.layout(&input).unwrap());
     }
 
+    fn fx300_take_paragraph_trace() -> Vec<(usize, u8)> {
+        FX300_PARAGRAPH_TRACE.with(|trace| std::mem::take(&mut *trace.borrow_mut()))
+    }
+
+    fn fx300_paragraph_input(count: usize) -> LayoutInput {
+        let mut input = make_input_with_text("fx300 paragraph 00");
+        for index in 1..count {
+            let mut paragraph = CT_P::new();
+            paragraph.add_run(&format!("fx300 paragraph {index:02}"));
+            input.document.body.add_paragraph(paragraph);
+        }
+        input
+    }
+
+    fn fx300_duplicate_entry(entry: &ParagraphCacheEntry, marker: &str) -> ParagraphCacheEntry {
+        ParagraphCacheEntry {
+            fingerprint: entry.fingerprint,
+            key: entry.key.clone(),
+            block: Arc::clone(&entry.block),
+            paint: Arc::clone(&entry.paint),
+            diagnostics: vec![Diagnostic {
+                message: marker.to_owned(),
+            }],
+            font_trace: entry.font_trace.clone(),
+            reflow_direction: entry.reflow_direction,
+            bytes: entry.bytes,
+        }
+    }
+
+    /// Read and reset (build rows, sort comparisons, search comparisons).
+    fn fx300_take_index_counters() -> (usize, usize, usize) {
+        (
+            FX300_PARAGRAPH_INDEX_BUILD_ROWS.replace(0),
+            FX300_PARAGRAPH_INDEX_SORT_COMPARISONS.replace(0),
+            FX300_PARAGRAPH_INDEX_SEARCH_COMPARISONS.replace(0),
+        )
+    }
+
+    fn fx300_assert_complete_index(engine: &Engine) {
+        let index = engine
+            .paragraph_lookup_index
+            .as_ref()
+            .expect("index prepared");
+        assert_eq!(index.len(), engine.paragraph_cache.len());
+        assert!(index.windows(2).all(|pair| pair[0] < pair[1]));
+        let mut ordinals = index
+            .iter()
+            .map(|(_, ordinal)| *ordinal)
+            .collect::<Vec<_>>();
+        ordinals.sort_unstable();
+        assert_eq!(
+            ordinals,
+            (0..engine.paragraph_cache.len()).collect::<Vec<_>>()
+        );
+        for (fingerprint, ordinal) in index {
+            assert_eq!(engine.paragraph_cache[*ordinal].fingerprint, *fingerprint);
+        }
+    }
+
+    fn fx300_has_diagnostic(output: &LayoutResult, marker: &str) -> bool {
+        output
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message == marker)
+    }
+
+    #[test]
+    fn fx300_paragraph_index_preserves_eq_order_and_lifecycle() {
+        let mut failed = Vec::new();
+        fx300_paragraph_leg(&mut failed, "existing", fx300_paragraph_existing_leg);
+        fx300_paragraph_leg(&mut failed, "P-chain", fx300_paragraph_leg_chain);
+        fx300_paragraph_leg(&mut failed, "P-miss", fx300_paragraph_leg_miss);
+        fx300_paragraph_leg(&mut failed, "P-gate", fx300_paragraph_leg_gate);
+        fx300_paragraph_leg(&mut failed, "P-err", fx300_paragraph_leg_err);
+        fx300_paragraph_leg(&mut failed, "P-reduce", fx300_paragraph_leg_reduce);
+        assert!(failed.is_empty(), "failed legs {failed:?}");
+    }
+
+    fn fx300_paragraph_existing_leg() {
+        // Subcase 1: warm exact hits keep the cold output and the old counts.
+        let input = fx300_paragraph_input(12);
+        let mut engine = Engine::new_deterministic().unwrap();
+        let cold = engine.layout(&input).unwrap();
+        assert_eq!(engine.paragraph_cache_counts(), (0, 12));
+        assert_eq!(engine.paragraph_cache.len(), 12);
+        fx300_take_paragraph_trace();
+        fx300_take_index_counters();
+        let warm = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&cold, &warm);
+        assert_eq!(engine.paragraph_cache_counts(), (12, 12));
+        let warm_trace = fx300_take_paragraph_trace();
+        // Every lookup chose its own oldest exact owner.
+        let successes = warm_trace
+            .iter()
+            .filter(|(_, stage)| *stage == 3)
+            .map(|(ordinal, _)| *ordinal)
+            .collect::<Vec<_>>();
+        assert_eq!(successes, (0..12).collect::<Vec<_>>());
+        // Below the 26-row gate every lookup is the old oldest-first scan:
+        // 1 + 2 + ... + 12 visits, no build, no search, reset at the end.
+        let (built, sorted, searched) = fx300_take_index_counters();
+        assert_eq!(warm_trace.len(), 78);
+        assert_eq!(built, 0);
+        assert_eq!(sorted, 0);
+        assert_eq!(searched, 0);
+        assert!(engine.paragraph_lookup_index.is_none());
+        assert_eq!(engine.paragraph_scan_visits_since_drop, 0);
+
+        // Subcase 2: forced collision, every later context field after Eq,
+        // and two complete successes where the oldest must win.
+        let target = 5;
+        let fingerprint = engine.paragraph_cache[target].fingerprint;
+        let template = fx300_duplicate_entry(&engine.paragraph_cache[target], "unused");
+        let mut contexts = Vec::new();
+        for field in 0..5 {
+            let mut entry = fx300_duplicate_entry(&template, &format!("fx300 context {field}"));
+            match field {
+                0 => entry.key.revision_view = RevisionView::Tracked,
+                1 => entry.key.revision_style = crate::input::RevisionStyle::Legal,
+                2 => entry.key.doc_grid = Some(CT_DocGrid::default()),
+                // F-X290 withdrew the body distribution key field. A second
+                // width mismatch keeps five context duplicates after Eq.
+                3 => entry.key.content_width_bits ^= 2,
+                _ => entry.key.allow_singleton_script = !entry.key.allow_singleton_script,
+            }
+            contexts.push(entry);
+        }
+        // The original owner keeps its ordinal and now differs only in width.
+        engine.paragraph_cache[target].key.content_width_bits ^= 1;
+        engine.paragraph_cache[target].diagnostics = vec![Diagnostic {
+            message: "fx300 width".to_owned(),
+        }];
+        // An older unrelated model shares the fingerprint, so Eq must refuse it.
+        engine.paragraph_cache[2].fingerprint = fingerprint;
+        for entry in contexts {
+            engine.publish_paragraph_cache_entry(entry);
+        }
+        engine.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "fx300 first"));
+        engine.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "fx300 second"));
+        assert_eq!(engine.paragraph_cache.len(), 19);
+        fx300_take_index_counters();
+        let collided = engine.layout(&input).unwrap();
+        // The marker diagnostics are the intended difference, pages are not.
+        assert_eq!(cold.pages.len(), collided.pages.len());
+        for (left, right) in cold.pages.iter().zip(&collided.pages) {
+            assert_eq!(left.elements, right.elements);
+        }
+        assert!(fx300_has_diagnostic(&collided, "fx300 first"));
+        assert!(!fx300_has_diagnostic(&collided, "fx300 second"));
+        assert!(!fx300_has_diagnostic(&collided, "fx300 width"));
+        for field in 0..5 {
+            assert!(!fx300_has_diagnostic(
+                &collided,
+                &format!("fx300 context {field}")
+            ));
+        }
+        let trace = fx300_take_paragraph_trace();
+        // The target's same-fingerprint candidates keep old ordinal order:
+        // Eq refusal, width mismatch, five context mismatches, then success.
+        let target_rows = trace
+            .iter()
+            .copied()
+            .filter(|(ordinal, stage)| {
+                *stage > 0 && (*ordinal == 2 || *ordinal == target || *ordinal >= 12)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            target_rows,
+            vec![
+                (2, 1),
+                (target, 2),
+                (12, 2),
+                (13, 2),
+                (14, 2),
+                (15, 2),
+                (16, 2),
+                (17, 3)
+            ]
+        );
+        // The refused paragraph 2 missed and was rebuilt, the rest hit.
+        assert_eq!(engine.paragraph_cache_counts(), (23, 13));
+
+        // Work: below the gate this is the exact old scan, including every
+        // fingerprint-miss visit, and no index is built.
+        assert_eq!(trace.iter().filter(|(_, stage)| *stage == 0).count(), 88);
+        assert_eq!(trace.len(), 106);
+        assert_eq!(fx300_take_index_counters().0, 0);
+        assert!(engine.paragraph_lookup_index.is_none());
+        assert_eq!(engine.paragraph_scan_visits_since_drop, 0);
+
+        // Subcase 3: every cache addition seam, permission and transfer.
+        let mut seams_input = cacheable_header_footer_input("fx300 seam body");
+        seams_input
+            .document
+            .body
+            .add_table(safe_table("fx300 seam table one"));
+        seams_input
+            .document
+            .body
+            .add_table(safe_table("fx300 seam table two"));
+        let mut seams = Engine::new_deterministic().unwrap();
+        seams.layout(&seams_input).unwrap();
+        assert!(seams.table_cache.len() >= 2 && seams.header_footer_cache.len() >= 2);
+        let first_table = seams.table_cache.pop_back().unwrap();
+        let second_table = seams.table_cache.pop_back().unwrap();
+        seams.table_cache_bytes = seams.table_cache.iter().map(|entry| entry.bytes).sum();
+        let first_part = seams.header_footer_cache.pop_back().unwrap();
+        let second_part = seams.header_footer_cache.pop_back().unwrap();
+        seams.header_footer_cache_bytes = seams
+            .header_footer_cache
+            .iter()
+            .map(|entry| entry.bytes)
+            .sum();
+        let paragraph_entry = fx300_duplicate_entry(seams.paragraph_cache.front().unwrap(), "a");
+        let staged_entry = fx300_duplicate_entry(seams.paragraph_cache.front().unwrap(), "b");
+        // Each seam starts from a built index and a nonzero visit count.
+        let prepared = |engine: &mut Engine| {
+            engine.prepare_paragraph_lookup_index();
+            fx300_assert_complete_index(engine);
+            engine.paragraph_scan_visits_since_drop = 1;
+        };
+        let dropped = |engine: &Engine, seam: &str| {
+            assert!(engine.paragraph_lookup_index.is_none(), "{seam} drops");
+            assert_eq!(engine.paragraph_scan_visits_since_drop, 0, "{seam} resets");
+        };
+        prepared(&mut seams);
+        seams.publish_paragraph_cache_entry(paragraph_entry);
+        dropped(&seams, "paragraph publish");
+        prepared(&mut seams);
+        seams.publish_table_cache_entry(first_table);
+        dropped(&seams, "table publish");
+        prepared(&mut seams);
+        seams.publish_header_footer_cache_entry(first_part);
+        dropped(&seams, "part publish");
+        seams.pending_paragraph_cache = Some(VecDeque::new());
+        seams.pending_table_cache = Some(VecDeque::new());
+        seams.pending_header_footer_cache = Some(VecDeque::new());
+        prepared(&mut seams);
+        seams.stage_paragraph_cache_entry(staged_entry);
+        dropped(&seams, "paragraph stage");
+        prepared(&mut seams);
+        seams.stage_table_cache_entry(second_table);
+        dropped(&seams, "table stage");
+        prepared(&mut seams);
+        seams.stage_header_footer_cache_entry(second_part);
+        dropped(&seams, "part stage");
+        assert_eq!(seams.pending_paragraph_cache.as_ref().unwrap().len(), 1);
+        assert_eq!(seams.pending_table_cache.as_ref().unwrap().len(), 1);
+        assert_eq!(seams.pending_header_footer_cache.as_ref().unwrap().len(), 1);
+        seams.pending_paragraph_cache = None;
+        seams.pending_paragraph_cache_bytes = 0;
+        seams.pending_table_cache = None;
+        seams.pending_table_cache_bytes = 0;
+        seams.pending_header_footer_cache = None;
+        seams.pending_header_footer_cache_bytes = 0;
+        // An unchanged permission keeps the index, the transfer carries it
+        // with its queue and a refusal leaves the donor untouched.
+        prepared(&mut seams);
+        seams.paragraph_scan_visits_since_drop = 5;
+        let before = seams.paragraph_lookup_index.clone();
+        seams.set_word_open_type_pair_permission(None);
+        assert_eq!(seams.paragraph_lookup_index, before);
+        assert_eq!(seams.paragraph_scan_visits_since_drop, 5);
+        let mut donor = Some(seams);
+        assert!(Engine::take_if_compatible(&mut donor, &input).is_none());
+        assert_eq!(donor.as_ref().unwrap().paragraph_lookup_index, before);
+        assert_eq!(donor.as_ref().unwrap().paragraph_scan_visits_since_drop, 5);
+        let mut seams = Engine::take_if_compatible(&mut donor, &seams_input).unwrap();
+        assert_eq!(seams.paragraph_lookup_index, before);
+        assert_eq!(seams.paragraph_scan_visits_since_drop, 5);
+        fx300_assert_complete_index(&seams);
+        seams.paragraph_scan_visits_since_drop = 1;
+        seams.set_word_open_type_pair_permission(Some(true));
+        dropped(&seams, "permission change");
+        seams.paragraph_scan_visits_since_drop = 7;
+        seams.discard_paragraph_lookup_index();
+        assert_eq!(seams.paragraph_scan_visits_since_drop, 0, "discard body");
+
+        // Subcase 4: exact paragraph and aggregate headroom, reservation
+        // refusal, all without changing payload admission.
+        let mut bounded = Engine::new_deterministic().unwrap();
+        bounded.layout(&input).unwrap();
+        let row = std::mem::size_of::<(u64, usize)>();
+        let template = fx300_duplicate_entry(bounded.paragraph_cache.front().unwrap(), "fill");
+        let mut fill = fx300_duplicate_entry(&template, "fill");
+        fill.bytes = PARAGRAPH_CACHE_MAX_BYTES - bounded.paragraph_cache_bytes - 13 * row;
+        bounded.publish_paragraph_cache_entry(fill);
+        assert_eq!(bounded.paragraph_cache.len(), 13);
+        assert_eq!(
+            bounded.paragraph_cache_bytes,
+            PARAGRAPH_CACHE_MAX_BYTES - 13 * row
+        );
+        bounded.prepare_paragraph_lookup_index();
+        fx300_assert_complete_index(&bounded);
+        let mut over = fx300_duplicate_entry(&template, "over");
+        over.bytes = 15;
+        bounded.publish_paragraph_cache_entry(over);
+        assert_eq!(bounded.paragraph_cache.len(), 14);
+        assert_eq!(
+            bounded.paragraph_cache_bytes,
+            PARAGRAPH_CACHE_MAX_BYTES - 13 * row + 15
+        );
+        bounded.prepare_paragraph_lookup_index();
+        assert_eq!(bounded.paragraph_lookup_index, Some(Vec::new()));
+        // A declined index keeps the old scan, its hits and its output.
+        fx300_take_paragraph_trace();
+        fx300_take_index_counters();
+        let hits = bounded.paragraph_cache_counts().0;
+        let declined = bounded.layout(&input).unwrap();
+        assert_layout_results_equal(&cold, &declined);
+        assert_eq!(bounded.paragraph_cache_counts().0, hits + 12);
+        assert!(
+            fx300_take_paragraph_trace()
+                .iter()
+                .any(|(_, stage)| *stage == 0)
+        );
+        assert_eq!(fx300_take_index_counters().0, 0);
+
+        let mut aggregate = Engine::new_deterministic().unwrap();
+        aggregate.layout(&input).unwrap();
+        let mut fill = fx300_duplicate_entry(&template, "fill");
+        fill.bytes = 40 * 1024 * 1024;
+        aggregate.publish_paragraph_cache_entry(fill);
+        assert_eq!(aggregate.paragraph_cache.len(), 13);
+        aggregate.pending_paragraph_cache = Some(VecDeque::new());
+        let headroom = CACHE_MAX_BYTES - aggregate.cache_aggregate_bytes().unwrap();
+        let mut pending = fx300_duplicate_entry(&template, "pending");
+        pending.bytes = headroom - 13 * row;
+        assert!(pending.bytes <= PARAGRAPH_CACHE_MAX_BYTES);
+        aggregate.stage_paragraph_cache_entry(pending);
+        aggregate.prepare_paragraph_lookup_index();
+        fx300_assert_complete_index(&aggregate);
+        let mut pending = fx300_duplicate_entry(&template, "pending");
+        pending.bytes = 1;
+        aggregate.stage_paragraph_cache_entry(pending);
+        assert!(aggregate.paragraph_lookup_index.is_none());
+        aggregate.prepare_paragraph_lookup_index();
+        assert_eq!(aggregate.paragraph_lookup_index, Some(Vec::new()));
+        assert_eq!(aggregate.paragraph_cache.len(), 13);
+        assert_eq!(aggregate.pending_paragraph_cache.as_ref().unwrap().len(), 2);
+        // The paragraph tier alone still had room, only the aggregate refused.
+        assert!(aggregate.paragraph_cache_bytes + 13 * row <= PARAGRAPH_CACHE_MAX_BYTES);
+
+        aggregate.discard_paragraph_lookup_index();
+        aggregate.pending_paragraph_cache = None;
+        aggregate.pending_paragraph_cache_bytes = 0;
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(true);
+        aggregate.prepare_paragraph_lookup_index();
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(false);
+        assert_eq!(aggregate.paragraph_lookup_index, Some(Vec::new()));
+        aggregate.discard_paragraph_lookup_index();
+        aggregate.prepare_paragraph_lookup_index();
+        fx300_assert_complete_index(&aggregate);
+
+        // Subcase 5: FIFO at the entry and byte ceilings is unchanged by
+        // interleaved index builds, and every rebuild maps current ordinals.
+        let mut control = Engine::new_deterministic().unwrap();
+        let mut indexed = Engine::new_deterministic().unwrap();
+        for index in 0..=PARAGRAPH_CACHE_MAX_ENTRIES {
+            let mut paragraph = CT_P::new();
+            paragraph.add_run(&format!("fx300 fifo {index}"));
+            let mut entry = fx300_duplicate_entry(&template, "fifo");
+            entry.fingerprint = paragraph_fingerprint(&paragraph);
+            entry.key.paragraph = paragraph;
+            entry.bytes = 4096;
+            let mut copy = fx300_duplicate_entry(&entry, "fifo");
+            copy.key = entry.key.clone();
+            control.publish_paragraph_cache_entry(entry);
+            indexed.publish_paragraph_cache_entry(copy);
+            if index % 512 == 0 || index == PARAGRAPH_CACHE_MAX_ENTRIES {
+                indexed.prepare_paragraph_lookup_index();
+                fx300_assert_complete_index(&indexed);
+            }
+        }
+        assert_eq!(indexed.paragraph_cache.len(), PARAGRAPH_CACHE_MAX_ENTRIES);
+        assert_eq!(indexed.paragraph_cache_bytes, control.paragraph_cache_bytes);
+        assert!(
+            indexed
+                .paragraph_cache
+                .iter()
+                .zip(&control.paragraph_cache)
+                .all(|(left, right)| left.fingerprint == right.fingerprint
+                    && left.key.paragraph == right.key.paragraph)
+        );
+
+        // Subcase 6: font context and alias changes disable reads, so no
+        // index is built, and the output is the fresh engine's.
+        let mut fonts = input.clone();
+        fonts.fonts.push(oxml_layout::FontFile {
+            family: "FX300 Caller".to_owned(),
+            data: oxml_layout::bundled_fonts::bundled_font_data()[0]
+                .1
+                .to_vec(),
+        });
+        fx300_take_index_counters();
+        let changed = engine.layout(&fonts).unwrap();
+        assert_eq!(fx300_take_index_counters().0, 0);
+        assert!(engine.paragraph_lookup_index.is_none());
+        assert_layout_results_equal(
+            &changed,
+            &Engine::new_deterministic().unwrap().layout(&fonts).unwrap(),
+        );
+        let aliases = [("FX300 Alias".to_owned(), "Carlito".to_owned())];
+        engine.set_caller_font_aliases(&aliases);
+        let aliased = engine.layout(&fonts).unwrap();
+        assert_eq!(fx300_take_index_counters().0, 0);
+        let mut fresh = Engine::new_deterministic().unwrap();
+        fresh.set_caller_font_aliases(&aliases);
+        assert_layout_results_equal(&aliased, &fresh.layout(&fonts).unwrap());
+
+        // Subcase 7: a Field paragraph never reaches the cache lookup.
+        let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mut field = make_input_with_text("");
+        field.document = rdocx_oxml::CT_Document::from_xml(xml).unwrap();
+        let mut field_engine = Engine::new_deterministic().unwrap();
+        let field_cold = field_engine.layout(&field).unwrap();
+        fx300_take_paragraph_trace();
+        fx300_take_index_counters();
+        let field_warm = field_engine.layout(&field).unwrap();
+        assert_layout_results_equal(&field_cold, &field_warm);
+        assert!(fx300_take_paragraph_trace().is_empty());
+        assert_eq!(fx300_take_index_counters(), (0, 0, 0));
+    }
+
+    /// Run one leg with zeroed counters and trace. A failed leg is recorded
+    /// and the next leg still runs, so one run reports every leg.
+    fn fx300_paragraph_leg(failed: &mut Vec<&'static str>, name: &'static str, leg: fn()) {
+        fx300_take_paragraph_trace();
+        fx300_take_index_counters();
+        FX300_PARAGRAPH_INDEX_RESERVE_ERRORS.set(0);
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(false);
+        let ok = std::panic::catch_unwind(leg).is_ok();
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(false);
+        eprintln!("FX300_LEG {name} {}", if ok { "ok" } else { "FAILED" });
+        if !ok {
+            failed.push(name);
+        }
+    }
+
+    fn fx300_paragraph_texts(texts: &[String], family: Option<&str>) -> LayoutInput {
+        let mut input = make_input_with_text("");
+        input.document.body.content.clear();
+        for text in texts {
+            let mut paragraph = CT_P::new();
+            let run = paragraph.add_run(text);
+            if let Some(family) = family {
+                run.properties.get_or_insert_default().font_ascii = Some(family.to_owned());
+            }
+            input.document.body.add_paragraph(paragraph);
+        }
+        input
+    }
+
+    /// A body of `fx300 paragraph NN` paragraphs, D_i for each index i.
+    fn fx300_paragraph_sequence(indices: &[usize]) -> LayoutInput {
+        fx300_paragraph_texts(
+            &indices
+                .iter()
+                .map(|index| format!("fx300 paragraph {index:02}"))
+                .collect::<Vec<_>>(),
+            None,
+        )
+    }
+
+    /// Per-lookup trace segments. Every lookup visits ordinal 0 first.
+    fn fx300_segments(trace: &[(usize, u8)]) -> Vec<Vec<(usize, u8)>> {
+        let mut segments: Vec<Vec<(usize, u8)>> = Vec::new();
+        for row in trace {
+            if row.0 == 0 || segments.is_empty() {
+                segments.push(Vec::new());
+            }
+            segments.last_mut().unwrap().push(*row);
+        }
+        segments
+    }
+
+    /// A fresh engine's first layout has reads off: no visit, no index work.
+    fn fx300_assert_cold_unread() {
+        assert!(fx300_take_paragraph_trace().is_empty());
+        assert_eq!(fx300_take_index_counters(), (0, 0, 0));
+    }
+
+    fn fx300_stage_zero(trace: &[(usize, u8)]) -> usize {
+        trace.iter().filter(|(_, stage)| *stage == 0).count()
+    }
+
+    fn fx300_paragraph_ceiling(rows: usize) -> usize {
+        let f = rows.ilog2() as usize;
+        2 * rows - 1 + (43 * f * rows).div_ceil(8)
+    }
+
+    fn fx300_assert_paragraph_sort(sort: usize, rows: usize) {
+        assert!(
+            rows - 1 <= sort && sort <= fx300_paragraph_ceiling(rows) - rows,
+            "sort {sort} for {rows} rows"
+        );
+    }
+
+    fn fx300_layout_counted(
+        engine: &mut Engine,
+        input: &LayoutInput,
+        hits: usize,
+        builds: usize,
+    ) -> LayoutResult {
+        let before = engine.paragraph_cache_counts();
+        let result = engine.layout(input).unwrap();
+        let after = engine.paragraph_cache_counts();
+        assert_eq!(
+            (after.0 - before.0, after.1 - before.1),
+            (hits, builds),
+            "one lookup per body paragraph"
+        );
+        result
+    }
+
+    /// The 64-paragraph chain engine with two forged collisions, a width
+    /// mismatch, five context duplicates and two complete successes.
+    fn fx300_chain_engine() -> Engine {
+        let mut chain = Engine::new_deterministic().unwrap();
+        let cold = fx300_paragraph_sequence(&(0..64).collect::<Vec<_>>());
+        fx300_layout_counted(&mut chain, &cold, 0, 64);
+        assert_eq!(
+            chain
+                .paragraph_cache
+                .iter()
+                .map(|entry| entry.fingerprint)
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            64
+        );
+        let target = chain.paragraph_cache[40].fingerprint;
+        let template = fx300_duplicate_entry(&chain.paragraph_cache[40], "unused");
+        chain.paragraph_cache[10].fingerprint = target;
+        chain.paragraph_cache[30].fingerprint = target;
+        chain.paragraph_cache[40].key.content_width_bits ^= 1;
+        chain.paragraph_cache[40].diagnostics = vec![Diagnostic {
+            message: "fx300 width".to_owned(),
+        }];
+        for field in 0..5 {
+            let mut entry = fx300_duplicate_entry(&template, &format!("fx300 context {field}"));
+            match field {
+                0 => entry.key.revision_view = RevisionView::Tracked,
+                1 => entry.key.revision_style = crate::input::RevisionStyle::Legal,
+                2 => entry.key.doc_grid = Some(CT_DocGrid::default()),
+                // F-X290 withdrew the body distribution key field. A second
+                // width mismatch keeps five context duplicates after Eq.
+                3 => entry.key.content_width_bits ^= 2,
+                _ => entry.key.allow_singleton_script = !entry.key.allow_singleton_script,
+            }
+            chain.publish_paragraph_cache_entry(entry);
+        }
+        chain.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "fx300 first"));
+        chain.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "fx300 second"));
+        assert_eq!(chain.paragraph_cache.len(), 71);
+        assert_eq!(index_build_budget(71), 2_982);
+        chain
+    }
+
+    fn fx300_chain_prefix() -> Vec<usize> {
+        let mut indices = (0..64)
+            .filter(|index| *index != 10 && *index != 30)
+            .collect::<Vec<_>>();
+        indices.extend([63; 14]);
+        indices
+    }
+
+    fn fx300_d40_tail() -> Vec<(usize, u8)> {
+        let mut tail = vec![(30, 1), (40, 2)];
+        tail.extend((64..69).map(|ordinal| (ordinal, 2)));
+        tail.push((69, 3));
+        tail
+    }
+
+    fn fx300_paragraph_leg_chain() {
+        let mut chain = fx300_chain_engine();
+        // Doc A: one visit below B(71), so D40 still scans.
+        let mut doc_a = fx300_chain_prefix();
+        doc_a.extend([0; 18]);
+        doc_a.push(40);
+        let output_a = fx300_layout_counted(&mut chain, &fx300_paragraph_sequence(&doc_a), 95, 0);
+        let trace = fx300_take_paragraph_trace();
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (3_051, 2_940));
+        assert_eq!(fx300_take_index_counters(), (0, 0, 0));
+        let mut expected = vec![(10, 1)];
+        expected.extend(fx300_d40_tail());
+        let last = fx300_segments(&trace).pop().unwrap();
+        assert_eq!(last.len(), 70);
+        assert_eq!(
+            last.iter()
+                .copied()
+                .filter(|(_, stage)| *stage > 0)
+                .collect::<Vec<_>>(),
+            expected
+        );
+        assert_eq!(chain.paragraph_scan_visits_since_drop, 0);
+        let firsts = output_a
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.message == "fx300 first")
+            .count();
+        assert_eq!(firsts, 2);
+        for marker in ["fx300 second", "fx300 width"]
+            .into_iter()
+            .map(str::to_owned)
+            .chain((0..5).map(|field| format!("fx300 context {field}")))
+        {
+            assert!(!fx300_has_diagnostic(&output_a, &marker), "{marker}");
+        }
+        // Doc B: exactly B(71) before D40, which builds, probes and searches.
+        let mut doc_b = fx300_chain_prefix();
+        doc_b.extend([0; 19]);
+        doc_b.extend([40, 25, 26, 0]);
+        let doc_b = fx300_paragraph_sequence(&doc_b);
+        let output_b = fx300_layout_counted(&mut chain, &doc_b, 99, 0);
+        let trace = fx300_take_paragraph_trace();
+        let (rows, sort, search) = fx300_take_index_counters();
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (3_070, 2_955));
+        assert_eq!((rows, search), (71, 32));
+        fx300_assert_paragraph_sort(sort, 71);
+        let segments = fx300_segments(&trace);
+        let tail = &segments[segments.len() - 4..];
+        let mut d40 = (0..26)
+            .map(|ordinal| (ordinal, u8::from(ordinal == 10)))
+            .collect::<Vec<_>>();
+        d40.extend(fx300_d40_tail());
+        assert_eq!(tail[0], d40);
+        let mut d25 = (0..25).map(|ordinal| (ordinal, 0)).collect::<Vec<_>>();
+        d25.push((25, 3));
+        assert_eq!(tail[1], d25);
+        let mut d26 = (0..26).map(|ordinal| (ordinal, 0)).collect::<Vec<_>>();
+        d26.push((26, 3));
+        assert_eq!(tail[2], d26);
+        assert_eq!(tail[3], [(0, 3)]);
+        assert!(trace.len() + rows + sort + search <= 2 * 3_106);
+        // P-decline: the same document with the reservation refused.
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(true);
+        FX300_PARAGRAPH_INDEX_RESERVE_ERRORS.set(0);
+        let declined = fx300_layout_counted(&mut chain, &doc_b, 99, 0);
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(false);
+        let trace = fx300_take_paragraph_trace();
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (3_106, 2_991));
+        assert_eq!(fx300_take_index_counters(), (0, 0, 0));
+        assert_eq!(FX300_PARAGRAPH_INDEX_RESERVE_ERRORS.get(), 1);
+        assert_layout_results_equal(&output_b, &declined);
+        // P-start: the layout start drops and resets a stale count.
+        chain.paragraph_scan_visits_since_drop = 2_981;
+        fx300_layout_counted(
+            &mut chain,
+            &fx300_paragraph_sequence(&(0..10).collect::<Vec<_>>()),
+            10,
+            0,
+        );
+        assert_eq!(fx300_take_paragraph_trace().len(), 55);
+        assert_eq!(fx300_take_index_counters().0, 0);
+    }
+
+    fn fx300_paragraph_leg_miss() {
+        let mut missy = Engine::new_deterministic().unwrap();
+        let cold = fx300_paragraph_sequence(&(0..128).collect::<Vec<_>>());
+        fx300_layout_counted(&mut missy, &cold, 0, 128);
+        fx300_assert_cold_unread();
+        let mut texts = Vec::new();
+        for changed in 0..64 {
+            texts.extend((0..9).map(|_| "fx300 paragraph 00".to_owned()));
+            texts.push(format!("fx300 changed {changed}"));
+        }
+        fx300_layout_counted(&mut missy, &fx300_paragraph_texts(&texts, None), 576, 64);
+        let trace = fx300_take_paragraph_trace();
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (8_768, 8_192));
+        assert_eq!(fx300_take_index_counters(), (0, 0, 0));
+    }
+
+    fn fx300_paragraph_leg_gate() {
+        let mut at_gate = Engine::new_deterministic().unwrap();
+        fx300_layout_counted(
+            &mut at_gate,
+            &fx300_paragraph_sequence(&(0..26).collect::<Vec<_>>()),
+            0,
+            26,
+        );
+        fx300_assert_cold_unread();
+        let mut warm = (0..26).collect::<Vec<_>>();
+        warm.extend([25; 18]);
+        fx300_layout_counted(&mut at_gate, &fx300_paragraph_sequence(&warm), 44, 0);
+        assert_eq!(fx300_take_paragraph_trace().len(), 819);
+        assert_eq!(fx300_take_index_counters().0, 0, "no build at n = 26");
+        let mut above = Engine::new_deterministic().unwrap();
+        fx300_layout_counted(
+            &mut above,
+            &fx300_paragraph_sequence(&(0..27).collect::<Vec<_>>()),
+            0,
+            27,
+        );
+        fx300_assert_cold_unread();
+        let mut warm = (0..27).collect::<Vec<_>>();
+        warm.extend([26; 17]);
+        fx300_layout_counted(&mut above, &fx300_paragraph_sequence(&warm), 44, 0);
+        let trace = fx300_take_paragraph_trace();
+        assert_eq!(trace.len(), 837);
+        let (rows, sort, search) = fx300_take_index_counters();
+        assert_eq!((rows, search), (27, 12));
+        fx300_assert_paragraph_sort(sort, 27);
+        let mut last = (0..26).map(|ordinal| (ordinal, 0)).collect::<Vec<_>>();
+        last.push((26, 3));
+        assert_eq!(fx300_segments(&trace).pop().unwrap(), last);
+    }
+
+    fn fx300_paragraph_leg_err() {
+        // The corrupted-font fixture of the reviewed late-failure test.
+        let (valid_family, valid_bytes) = oxml_layout::bundled_fonts::bundled_font_data()[0];
+        let (invalid_family, invalid_source) = oxml_layout::bundled_fonts::bundled_font_data()[4];
+        let mut invalid_bytes = invalid_source.to_vec();
+        let table_count = u16::from_be_bytes([invalid_bytes[4], invalid_bytes[5]]) as usize;
+        let head_offset = (0..table_count)
+            .find_map(|table| {
+                let record = 12 + table * 16;
+                (&invalid_bytes[record..record + 4] == b"head").then(|| {
+                    u32::from_be_bytes(
+                        invalid_bytes[record + 8..record + 12]
+                            .try_into()
+                            .expect("head offset"),
+                    ) as usize
+                })
+            })
+            .expect("font has head table");
+        invalid_bytes[head_offset + 18..head_offset + 20].copy_from_slice(&0u16.to_be_bytes());
+        let fonts = vec![oxml_layout::FontFile {
+            family: invalid_family.to_owned(),
+            data: invalid_bytes,
+        }];
+        let mut broken = Engine::with_font_manager(FontManager::new_with_fonts(vec![(
+            valid_family.to_owned(),
+            valid_bytes.to_vec(),
+        )]));
+        let texts = (0..64)
+            .map(|index| format!("fx300 paragraph {index:02}"))
+            .collect::<Vec<_>>();
+        let mut cold = fx300_paragraph_texts(&texts, Some(valid_family));
+        cold.fonts.clone_from(&fonts);
+        fx300_layout_counted(&mut broken, &cold, 0, 64);
+        assert_eq!(broken.paragraph_cache.len(), 64);
+        fx300_assert_cold_unread();
+        let mut warm_texts = texts.clone();
+        warm_texts.extend((0..10).map(|_| texts[63].clone()));
+        let mut warm = fx300_paragraph_texts(&warm_texts, Some(valid_family));
+        let mut failing = CT_P::new();
+        failing
+            .add_run("fx300 failing")
+            .properties
+            .get_or_insert_default()
+            .font_ascii = Some(invalid_family.to_owned());
+        warm.document.body.add_paragraph(failing);
+        warm.fonts.clone_from(&fonts);
+        let before = broken.paragraph_cache_counts();
+        assert!(broken.layout(&warm).is_err());
+        let after = broken.paragraph_cache_counts();
+        assert_eq!((after.0 - before.0, after.1 - before.1), (74, 0));
+        let trace = fx300_take_paragraph_trace();
+        let (rows, sort, search) = fx300_take_index_counters();
+        assert_eq!((rows, search), (64, 14));
+        fx300_assert_paragraph_sort(sort, 64);
+        assert_eq!(
+            fx300_segments(&trace).pop().unwrap(),
+            (0..26).map(|ordinal| (ordinal, 0)).collect::<Vec<_>>()
+        );
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (2_746, 2_672));
+        assert!(trace.len() + rows + sort + search <= 2 * 2_784);
+        // The layout tail dropped the index and reset the count.
+        assert!(broken.paragraph_lookup_index.is_none());
+        assert_eq!(broken.paragraph_scan_visits_since_drop, 0);
+        assert_eq!(broken.paragraph_cache.len(), 64);
+        fx300_layout_counted(&mut broken, &cold, 64, 0);
+        assert_eq!(fx300_take_paragraph_trace().len(), 2_080);
+        assert_eq!(fx300_take_index_counters().0, 0);
+    }
+
+    fn fx300_paragraph_leg_reduce() {
+        let mut engine = Engine::new_deterministic().unwrap();
+        let input = fx300_paragraph_sequence(&(0..256).collect::<Vec<_>>());
+        let cold = fx300_layout_counted(&mut engine, &input, 0, 256);
+        fx300_assert_cold_unread();
+        let warm = fx300_layout_counted(&mut engine, &input, 256, 0);
+        assert_layout_results_equal(&cold, &warm);
+        let trace = fx300_take_paragraph_trace();
+        let (rows, sort, search) = fx300_take_index_counters();
+        assert_eq!((rows, search), (256, 1_620));
+        fx300_assert_paragraph_sort(sort, 256);
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (16_291, 16_035));
+        let segments = fx300_segments(&trace);
+        assert_eq!(segments.len(), 256);
+        for (lookup, segment) in segments.iter().enumerate() {
+            let expected = if lookup < 166 { lookup + 1 } else { 27 };
+            assert_eq!(segment.len(), expected, "segment {}", lookup + 1);
+        }
+        assert!(trace.len() + rows + sort + search < 32_896);
+    }
+
     #[test]
     fn issue290_singleton_domain_excludes_source_wrappers_contexts_and_other_owners() {
         let original = make_input_with_text("Different ordinary text");
@@ -23706,15 +25053,704 @@ mod tests {
             retained.fingerprint(),
             paragraph_fingerprint(candidate_paragraph)
         );
-        assert!(!retained.matches_memoized(&candidate, 0, &mut memo));
+        assert!(!retained.matches_memoized(&Arc::new(candidate.clone()), 0, &mut memo, 0, None));
         assert_eq!(memo.computations(), 1);
 
         let mut changed_text = candidate_paragraph.clone();
         changed_text.add_run("fingerprint miss");
         let changed_text = BodyContent::Paragraph(changed_text);
         let mut fingerprint_miss_memo = RestartBodyIdentityMemo::new(1);
-        assert!(!retained.matches_memoized(&changed_text, 0, &mut fingerprint_miss_memo));
+        assert!(!retained.matches_memoized(
+            &Arc::new(changed_text),
+            0,
+            &mut fingerprint_miss_memo,
+            0,
+            None
+        ));
         assert_eq!(fingerprint_miss_memo.computations(), 0);
+    }
+
+    /// Plain paragraphs and plain tables, one paragraph with run italic.
+    fn fx300_restart_plain_input() -> LayoutInput {
+        let mut input = make_input_with_text("fx300 restart 00");
+        for index in 1..30 {
+            if index % 7 == 0 {
+                input
+                    .document
+                    .body
+                    .add_table(safe_table(&format!("fx300 table {index:02}")));
+            } else {
+                let mut paragraph = CT_P::new();
+                paragraph.add_run(&format!("fx300 restart {index:02}"));
+                if index == 3 {
+                    paragraph.runs[0].properties = Some(CT_RPr {
+                        italic: Some(false),
+                        ..CT_RPr::default()
+                    });
+                }
+                input.document.body.add_paragraph(paragraph);
+            }
+        }
+        input
+    }
+
+    #[test]
+    fn fx300_restart_owner_success_fallback_and_sorted_storage() {
+        let mut input = fx300_restart_plain_input();
+        let blocks = input.document.body.content.len();
+        let mut engine = Engine::new_deterministic().unwrap();
+        let cold = engine.layout(&input).unwrap();
+        assert!(engine.restart_cache.is_some());
+        // The first layout runs the old writer once per block.
+        assert_eq!(engine.restart_identity_memo_computations(), blocks);
+
+        // Same live owners: all three traversals match.
+        let warm = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&cold, &warm);
+        assert_eq!(engine.last_rebuilt_page_range, Some(0..0));
+        let warm_writes = engine.restart_identity_memo_computations();
+
+        // A detached middle edit: the prefix and suffix still match.
+        set_body_paragraph_text(&mut input, 12, "fx300 restart edited");
+        let edited = engine.layout(&input).unwrap();
+        assert_layout_results_equal(
+            &edited,
+            &Engine::new_deterministic().unwrap().layout(&input).unwrap(),
+        );
+        let edited_writes = engine.restart_identity_memo_computations();
+
+        // A fingerprint-equal serialized change keeps exact bytes authoritative.
+        let BodyContent::Paragraph(language) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[3])
+        else {
+            panic!("block 3 is a paragraph");
+        };
+        language.runs[0].properties.as_mut().unwrap().italic = None;
+        let changed_language = engine.layout(&input).unwrap();
+        assert_layout_results_equal(
+            &changed_language,
+            &Engine::new_deterministic().unwrap().layout(&input).unwrap(),
+        );
+        let language_writes = engine.restart_identity_memo_computations();
+
+        // Equal-new owners: equal values in new allocations, old ones dead.
+        let mut equal_new = fx300_restart_plain_input();
+        set_body_paragraph_text(&mut equal_new, 12, "fx300 restart edited");
+        let BodyContent::Paragraph(language) =
+            std::sync::Arc::make_mut(&mut equal_new.document.body.content[3])
+        else {
+            panic!("block 3 is a paragraph");
+        };
+        language.runs[0].properties.as_mut().unwrap().italic = None;
+        drop(input);
+        let renewed = engine.layout(&equal_new).unwrap();
+        assert_layout_results_equal(&changed_language, &renewed);
+        assert_eq!(engine.last_rebuilt_page_range, Some(0..0));
+        let equal_new_writes = engine.restart_identity_memo_computations();
+
+        // A page-note retry runs a second transaction, but old eligibility
+        // disables retained-context reuse there. Negative control only.
+        let mut retry = fx300_restart_plain_input();
+        retry.note_defaults[0] = Some(rdocx_oxml::document::CT_NoteProperties {
+            num_restart: Some("eachPage".to_owned()),
+            ..Default::default()
+        });
+        assert!(input_uses_page_note_restart(&retry));
+        let mut retry_engine = Engine::new_deterministic().unwrap();
+        let retried = retry_engine.layout(&retry).unwrap();
+        assert_layout_results_equal(
+            &retried,
+            &Engine::new_deterministic().unwrap().layout(&retry).unwrap(),
+        );
+        let retry_writes = retry_engine.restart_identity_memo_computations();
+
+        // A reference second pass also runs a second transaction. Its old
+        // retained-context rule disables restart reuse in both transactions,
+        // so it is a second negative eligibility control. No positive retry
+        // activation is claimed.
+        let mut reference = fx300_restart_plain_input();
+        let styleref = rdocx_oxml::CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr=" STYLEREF Heading1 "><w:r><w:t>x</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#,
+        )
+        .unwrap();
+        reference
+            .document
+            .body
+            .content
+            .push(Arc::clone(&styleref.body.content[0]));
+        assert!(document_has_ref_projection(&reference));
+        let mut reference_engine = Engine::new_deterministic().unwrap();
+        let reference_cold = reference_engine.layout(&reference).unwrap();
+        let reference_warm = reference_engine.layout(&reference).unwrap();
+        assert_layout_results_equal(&reference_cold, &reference_warm);
+        let reference_writes = reference_engine.restart_identity_memo_computations();
+
+        // Work, after every semantic result above: the old writer runs only
+        // for nonplain, changed or not-proved owners.
+        assert_eq!(
+            (
+                warm_writes,
+                edited_writes,
+                language_writes,
+                equal_new_writes,
+                retry_writes,
+                reference_writes
+            ),
+            (1, 2, 1, blocks, 2 * blocks, 2 * (blocks + 1))
+        );
+
+        // GREEN-only: sidecar rows, traversal counts and owner-proof states.
+        let input = fx300_restart_plain_input();
+        let mut engine = Engine::new_deterministic().unwrap();
+        engine.layout(&input).unwrap();
+        let rows = engine.restart_owner_rows.as_ref().unwrap();
+        let plain = (0..blocks).filter(|index| *index != 3).collect::<Vec<_>>();
+        assert_eq!(
+            rows.iter().map(|(ordinal, _)| *ordinal).collect::<Vec<_>>(),
+            plain
+        );
+        for (ordinal, owner) in rows {
+            let strong = owner.upgrade().unwrap();
+            assert!(Arc::ptr_eq(&strong, &input.document.body.content[*ordinal]));
+        }
+        FX300_RESTART_ROW_SEARCHES.set(0);
+        FX300_RESTART_ROW_HITS.set(0);
+        FX300_RESTART_ROW_SEARCH_COMPARISONS.set(0);
+        FX300_RESTART_ROW_SEAL_COMPARISONS.set(0);
+        engine.layout(&input).unwrap();
+        // Each search is a binary search over the 29 sealed rows, at most
+        // ceil(log2 29) + 1 comparisons, and the replacement seals once.
+        let per_search = 29usize.next_power_of_two().ilog2() as usize + 1;
+        let comparisons = FX300_RESTART_ROW_SEARCH_COMPARISONS.get();
+        // Every search compares at least once, at most ceil(log2 29) + 1 times.
+        assert!(
+            FX300_RESTART_ROW_SEARCHES.get() <= comparisons
+                && comparisons <= FX300_RESTART_ROW_SEARCHES.get() * per_search,
+            "{comparisons} matcher comparisons"
+        );
+        assert_eq!(FX300_RESTART_ROW_SEAL_COMPARISONS.get(), 28);
+        // Block 3 searches once, then its computed slot skips the rows.
+        assert_eq!(
+            (
+                FX300_RESTART_ROW_SEARCHES.get(),
+                FX300_RESTART_ROW_HITS.get()
+            ),
+            (30 + 29 + 29, 29 * 3)
+        );
+
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("fx300 owner");
+        let owner = Arc::new(BodyContent::Paragraph(Box::new(paragraph)));
+        let retained =
+            RestartBodyEntry::for_content(owner.as_ref(), RevisionView::Accepted).unwrap();
+        let rows = vec![(0, Arc::downgrade(&owner))];
+        let mut memo = RestartBodyIdentityMemo::new(1);
+        assert!(retained.matches_memoized(&owner, 0, &mut memo, 0, Some(&rows)));
+        assert_eq!(memo.computations(), 0);
+        // A computed slot keeps its old bytes and does not consult the rows.
+        let mut computed = RestartBodyIdentityMemo::new(1);
+        assert!(computed.identity(0, &owner).is_some());
+        let searches = FX300_RESTART_ROW_SEARCHES.get();
+        assert!(retained.matches_memoized(&owner, 0, &mut computed, 0, Some(&rows)));
+        assert_eq!(FX300_RESTART_ROW_SEARCHES.get(), searches);
+        // An unserializable slot stays a failure even with a live row.
+        let mut failed = RestartBodyIdentityMemo::new(1);
+        failed.slots[0] = RestartBodyIdentitySlot::Unserializable;
+        assert!(!retained.matches_memoized(&owner, 0, &mut failed, 0, Some(&rows)));
+        // A missing slot never reaches the rows.
+        let mut missing = RestartBodyIdentityMemo::new(1);
+        assert!(!retained.matches_memoized(&owner, 5, &mut missing, 0, Some(&rows)));
+        assert_eq!(missing.computations(), 0);
+        // Equal-new, wrong ordinal and duplicate rows all run the writer.
+        let equal_new = Arc::new(owner.as_ref().clone());
+        for (candidate, rows) in [
+            (&equal_new, rows.clone()),
+            (&owner, vec![(1, Arc::downgrade(&owner))]),
+            (
+                &owner,
+                vec![(0, Arc::downgrade(&owner)), (0, Arc::downgrade(&owner))],
+            ),
+        ] {
+            let mut memo = RestartBodyIdentityMemo::new(1);
+            assert!(retained.matches_memoized(candidate, 0, &mut memo, 0, Some(&rows)));
+            assert_eq!(memo.computations(), 1);
+        }
+        // A dead owner runs the writer against the current equal value.
+        let dead = Arc::downgrade(&owner);
+        drop(owner);
+        let mut memo = RestartBodyIdentityMemo::new(1);
+        assert!(retained.matches_memoized(&equal_new, 0, &mut memo, 0, Some(&[(0, dead)])));
+        assert_eq!(memo.computations(), 1);
+
+        // Producer remap: prefix kept, suffix moved, fresh middle, one sort.
+        let anchor = Arc::new(BodyContent::Paragraph(Box::new(CT_P::new())));
+        let weak = || Arc::downgrade(&anchor);
+        let old = [0, 1, 2, 5, 6, 7]
+            .into_iter()
+            .map(|ordinal| (ordinal, weak()))
+            .collect::<Vec<_>>();
+        FX300_RESTART_ROW_REMAPS.set(0);
+        FX300_RESTART_ROW_SEAL_COMPARISONS.set(0);
+        let produced =
+            restart_owner_rows_for_replacement(Some(old), 3, 3, 8, 10, vec![(4, weak())]).unwrap();
+        assert_eq!(FX300_RESTART_ROW_SEAL_COMPARISONS.get(), produced.len() - 1);
+        assert_eq!(
+            produced
+                .iter()
+                .map(|(ordinal, _)| *ordinal)
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2, 4, 7, 8, 9]
+        );
+        assert_eq!(FX300_RESTART_ROW_REMAPS.get(), 6);
+        // Prefix priority over an overlapping suffix, the same allocation at
+        // two ordinals, then duplicate and impossible ranges refused.
+        let overlap = (0..5).map(|ordinal| (ordinal, weak())).collect::<Vec<_>>();
+        let produced =
+            restart_owner_rows_for_replacement(Some(overlap), 3, 3, 5, 3, Vec::new()).unwrap();
+        assert_eq!(
+            produced
+                .iter()
+                .map(|(ordinal, _)| *ordinal)
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
+        assert!(Arc::ptr_eq(
+            &produced[0].1.upgrade().unwrap(),
+            &produced[2].1.upgrade().unwrap()
+        ));
+        assert!(
+            restart_owner_rows_for_replacement(
+                Some(vec![(1, weak())]),
+                2,
+                0,
+                4,
+                4,
+                vec![(1, weak())]
+            )
+            .is_none()
+        );
+        assert!(restart_owner_rows_for_replacement(None, 0, 6, 5, 5, Vec::new()).is_none());
+        assert!(restart_owner_rows_for_replacement(None, 0, 0, 3, 3, vec![(3, weak())]).is_none());
+
+        // The plain domain names every field. Each disqualifier is refused.
+        let plain_paragraph = || {
+            let mut paragraph = CT_P::new();
+            paragraph.add_run("plain");
+            paragraph
+        };
+        assert!(restart_owner_is_plain(&BodyContent::Paragraph(Box::new(
+            plain_paragraph()
+        ))));
+        assert!(restart_owner_is_plain(&BodyContent::Table(Box::new(
+            safe_table("plain")
+        ))));
+        let mut refused = Vec::new();
+        let mut value = plain_paragraph();
+        value.properties = Some(CT_PPr::default());
+        refused.push(BodyContent::Paragraph(Box::new(value)));
+        let mut value = plain_paragraph();
+        value.runs[0].properties = Some(CT_RPr::default());
+        refused.push(BodyContent::Paragraph(Box::new(value)));
+        let mut value = plain_paragraph();
+        value.extra_xml.push((0, b"<w:proofErr/>".to_vec()));
+        refused.push(BodyContent::Paragraph(Box::new(value)));
+        let field = rdocx_oxml::CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#,
+        )
+        .unwrap();
+        refused.push(field.body.content[0].as_ref().clone());
+        let mut value = safe_table("nested");
+        value.rows[0].cells[0]
+            .content
+            .push(CellContent::Table(safe_table("inner")));
+        refused.push(BodyContent::Table(Box::new(value)));
+        let mut value = safe_table("row");
+        value.rows[0].table_property_exception = Some(b"<w:tblPrEx/>".to_vec());
+        refused.push(BodyContent::Table(Box::new(value)));
+        refused.push(BodyContent::RawXml(Box::new(b"<w:customXml/>".to_vec())));
+        // A grid with a tracked change record or a raw child is not plain.
+        let mut value = safe_table("grid change");
+        value.grid = Some(rdocx_oxml::table::CT_TblGrid {
+            grid_change_xml: Some(
+                br#"<w:tblGridChange w:id="1"><w:tblGrid/></w:tblGridChange>"#.to_vec(),
+            ),
+            ..Default::default()
+        });
+        refused.push(BodyContent::Table(Box::new(value)));
+        let mut value = safe_table("grid raw");
+        value.grid = Some(rdocx_oxml::table::CT_TblGrid {
+            extra_xml: vec![b"<w14:unknown/>".to_vec()],
+            ..Default::default()
+        });
+        refused.push(BodyContent::Table(Box::new(value)));
+        // Content control, revision, table control and malformed raw XML.
+        let parsed = rdocx_oxml::CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:sdt><w:sdtContent><w:p><w:r><w:t>control</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:ins w:id="1" w:author="R" w:date="2024-01-01T00:00:00Z"><w:r><w:t>tracked</w:t></w:r></w:ins></w:p></w:body></w:document>"#,
+        )
+        .unwrap();
+        let BodyContent::ContentControl(control) = parsed.body.content[0].as_ref() else {
+            panic!("slot 0 is a content control");
+        };
+        refused.push(parsed.body.content[0].as_ref().clone());
+        refused.push(parsed.body.content[1].as_ref().clone());
+        let mut value = safe_table("table control");
+        value
+            .content_controls
+            .push((0, 0, control.as_ref().clone()));
+        refused.push(BodyContent::Table(Box::new(value)));
+        let mut value = plain_paragraph();
+        value.extra_xml.push((0, b"<w:broken".to_vec()));
+        refused.push(BodyContent::Paragraph(Box::new(value)));
+        for (index, content) in refused.iter().enumerate() {
+            assert!(!restart_owner_is_plain(content), "refused case {index}");
+        }
+
+        // A real writer failure cannot follow layout validation. The single
+        // block writer serializes raw, control and field text verbatim, and
+        // its only fallible gate, Word owner admission, already ran on the
+        // whole document in prepared_semantic_layout_input. These nonplain
+        // owners all write successfully and none qualifies for a row.
+        let mut field_text = plain_paragraph();
+        field_text.runs[0].content = vec![RunContent::Field(rdocx_oxml::text::Field::new(
+            " PAGE \u{1} ",
+            "1\u{1}",
+        ))];
+        let mut unbound = plain_paragraph();
+        unbound.extra_xml.push((0, b"<zz:unbound/>".to_vec()));
+        for content in [
+            BodyContent::Paragraph(Box::new(field_text)),
+            BodyContent::Paragraph(Box::new(unbound)),
+        ] {
+            assert!(restart_body_identity(&content).is_some());
+            assert!(!restart_owner_is_plain(&content));
+        }
+
+        // A note failure after a successful writer is unreachable in layout:
+        // the transaction extracts every body paragraph's notes before any
+        // restart admission, and a plain owner has no Field to fail. This
+        // nonplain revision field writes, extracts and constructs an entry,
+        // and still gets no row.
+        let uri = format!("urn:{}", "u".repeat(400));
+        let runs = "<w:r><x:opaque/></w:r>".repeat(250);
+        let note_xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins xmlns:x="{uri}" w:id="1" w:author="Ada"><w:fldSimple w:instr="PAGE">{runs}</w:fldSimple></w:ins></w:p></w:body></w:document>"#
+        );
+        let note_document = CT_Document::from_xml(note_xml.as_bytes()).unwrap();
+        let note_owner = Arc::clone(&note_document.body.content[0]);
+        let BodyContent::Paragraph(note_paragraph) = note_owner.as_ref() else {
+            panic!("slot 0 is a paragraph");
+        };
+        let writer_ok = restart_body_identity(note_owner.as_ref()).is_some();
+        let notes_fail = paragraph_note_references(note_paragraph, RevisionView::Accepted).is_err();
+        let mut memo = RestartBodyIdentityMemo::new(1);
+        let entry = RestartBodyEntry::for_content_memoized(
+            &note_owner,
+            RevisionView::Accepted,
+            0,
+            &mut memo,
+        );
+        assert_eq!(
+            (writer_ok, notes_fail, entry.is_some(), memo.computations()),
+            (true, false, true, 1)
+        );
+        assert!(!restart_owner_is_plain(note_owner.as_ref()));
+    }
+
+    /// The checked logical request reservation for one shared owner backing,
+    /// computed independently of the production function.
+    fn fx300_independent_backing() -> usize {
+        let align = std::mem::align_of::<BodyContent>().max(8);
+        (16 + std::mem::size_of::<BodyContent>()).div_ceil(align) * align
+    }
+
+    fn fx300_independent_rows_charge(rows: &Vec<(usize, Weak<BodyContent>)>) -> usize {
+        std::mem::size_of::<Option<Vec<(usize, Weak<BodyContent>)>>>()
+            + rows.capacity() * std::mem::size_of::<(usize, Weak<BodyContent>)>()
+            + rows.len() * fx300_independent_backing()
+    }
+
+    fn fx300_payload_aggregate(engine: &Engine) -> usize {
+        engine.paragraph_cache_bytes
+            + engine.table_cache_bytes
+            + engine.header_footer_cache_bytes
+            + engine.pending_paragraph_cache_bytes
+            + engine.pending_table_cache_bytes
+            + engine.pending_header_footer_cache_bytes
+            + engine.restart_cache.as_ref().map_or(0, |cache| cache.bytes)
+    }
+
+    #[test]
+    fn fx300_restart_weak_charge_cow_and_lifecycle() {
+        let input = fx300_restart_plain_input();
+        let blocks = input.document.body.content.len();
+        let mut engine = Engine::new_deterministic().unwrap();
+        let cold = engine.layout(&input).unwrap();
+        // Borrow only: a cloned row would be an added observer Weak.
+        let rows = engine.restart_owner_rows.as_ref().unwrap();
+        assert_eq!(rows.len(), blocks - 1);
+        let charge = fx300_independent_rows_charge(rows);
+
+        // Weak effects on the caller's owners: one production Weak, no
+        // leaked temporary strong after a warm hit, get_mut refused,
+        // make_mut detaching without a deep clone, shared COW unchanged.
+        let warm = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&cold, &warm);
+        let owned = input.clone();
+        for (ordinal, owner) in input.document.body.content.iter().enumerate() {
+            assert_eq!(Arc::strong_count(owner), 2, "input and its clone");
+            assert_eq!(Arc::weak_count(owner), usize::from(ordinal != 3));
+        }
+        drop(owned);
+        let mut unique = input.clone();
+        drop(input);
+        assert!(Arc::get_mut(&mut unique.document.body.content[0]).is_none());
+        assert!(Arc::get_mut(&mut unique.document.body.content[3]).is_some());
+        let before = Arc::as_ptr(&unique.document.body.content[0]);
+        set_body_paragraph_text(&mut unique, 0, "fx300 detached");
+        assert_ne!(Arc::as_ptr(&unique.document.body.content[0]), before);
+        assert_eq!(Arc::weak_count(&unique.document.body.content[0]), 0);
+        // The detached owner's row is now dead but still charged.
+        let rows = engine.restart_owner_rows.as_ref().unwrap();
+        assert!(rows[0].1.upgrade().is_none());
+        assert_eq!(fx300_independent_rows_charge(rows), charge);
+        let detached = engine.layout(&unique).unwrap();
+        assert_layout_results_equal(
+            &detached,
+            &Engine::new_deterministic()
+                .unwrap()
+                .layout(&unique)
+                .unwrap(),
+        );
+        // The middle row now binds the new owner, and no production Weak
+        // still names the dead backing, so its last edge is gone.
+        let rows = engine.restart_owner_rows.as_ref().unwrap();
+        assert!(Arc::ptr_eq(
+            &rows[0].1.upgrade().unwrap(),
+            &unique.document.body.content[0]
+        ));
+        assert!(
+            rows.iter()
+                .all(|(_, owner)| !std::ptr::addr_eq(owner.as_ptr(), before))
+        );
+
+        // A refused layout keeps its error and clears the optional rows.
+        let flow = "<w:p><w:r><w:t>CYCLE_FLOW</w:t></w:r></w:p>";
+        let plain_input = issue424_drawing_furniture_input("", flow);
+        let plain = crate::layout_document_deterministic_with_provenance(&plain_input).unwrap();
+        let baseline = issue424_positioned_text(&plain, "CYCLE_FLOW")[0].1;
+        let y = ((baseline - 10.0) * 20.0).round() as i32;
+        let footer = format!(
+            r#"<w:p><w:pPr><w:framePr w:w="2400" w:h="400" w:hRule="exact" w:hAnchor="margin" w:vAnchor="page" w:y="{y}" w:wrap="notBeside"/></w:pPr><w:r><w:t>CYCLE_FRAME</w:t></w:r></w:p>{flow}"#
+        );
+        let failing = issue424_drawing_furniture_input("", &footer);
+        let mut errors = Engine::new_deterministic().unwrap();
+        errors.layout(&unique).unwrap();
+        assert!(errors.restart_owner_rows.is_some());
+        let restart_before = errors.restart_cache.as_ref().map(|cache| cache.bytes);
+        let error = errors.layout(&failing).unwrap_err().to_string();
+        assert!(error.contains("repeats a non-stable state"), "{error}");
+        assert_eq!(
+            errors.restart_cache.as_ref().map(|cache| cache.bytes),
+            restart_before
+        );
+        let rows_after_failure = errors.restart_owner_rows.is_some();
+        let recovered = errors.layout(&unique).unwrap();
+        assert_layout_results_equal(&recovered, &detached);
+
+        // Six cache additions: old payload acceptance is unchanged, and the
+        // optional rows are kept at exact fit and dropped without slack.
+        let mut donor = Engine::new_deterministic().unwrap();
+        let mut donor_input = cacheable_header_footer_input("fx300 donor");
+        donor_input
+            .document
+            .body
+            .add_table(safe_table("fx300 donor table"));
+        donor.layout(&donor_input).unwrap();
+        let mut seam_rows = Vec::new();
+        for seam in 0..6 {
+            let mut seams = Engine::new_deterministic().unwrap();
+            seams.layout(&unique).unwrap();
+            let charge = fx300_independent_rows_charge(seams.restart_owner_rows.as_ref().unwrap());
+            let template = fx300_duplicate_entry(seams.paragraph_cache.front().unwrap(), "f");
+            let mut fill = fx300_duplicate_entry(&template, "fill");
+            fill.bytes = 40 * 1024 * 1024;
+            seams.publish_paragraph_cache_entry(fill);
+            seams.pending_paragraph_cache = Some(VecDeque::new());
+            seams.pending_table_cache = Some(VecDeque::new());
+            seams.pending_header_footer_cache = Some(VecDeque::new());
+            let slack = 1000;
+            let mut pending = fx300_duplicate_entry(&template, "pending");
+            pending.bytes = CACHE_MAX_BYTES - fx300_payload_aggregate(&seams) - charge - slack;
+            seams.stage_paragraph_cache_entry(pending);
+            assert_eq!(
+                fx300_payload_aggregate(&seams) + charge + slack,
+                CACHE_MAX_BYTES
+            );
+            let kept = seams.restart_owner_rows.is_some();
+            let payload = fx300_payload_aggregate(&seams);
+            let added = slack + 1;
+            match seam {
+                0 => {
+                    let mut entry = fx300_duplicate_entry(&template, "seam");
+                    entry.bytes = added;
+                    seams.publish_paragraph_cache_entry(entry);
+                }
+                1 => {
+                    let mut entry = fx300_duplicate_entry(&template, "seam");
+                    entry.bytes = added;
+                    seams.stage_paragraph_cache_entry(entry);
+                }
+                2 | 3 => {
+                    let mut entry = donor.table_cache.pop_front().unwrap_or_else(|| {
+                        donor.layout(&donor_input).unwrap();
+                        donor.table_cache.pop_front().unwrap()
+                    });
+                    donor.table_cache_bytes = 0;
+                    entry.bytes = added;
+                    if seam == 2 {
+                        seams.publish_table_cache_entry(entry);
+                    } else {
+                        seams.stage_table_cache_entry(entry);
+                    }
+                }
+                _ => {
+                    let mut entry = donor.header_footer_cache.pop_front().unwrap();
+                    donor.header_footer_cache_bytes = 0;
+                    entry.bytes = added;
+                    if seam == 4 {
+                        seams.publish_header_footer_cache_entry(entry);
+                    } else {
+                        seams.stage_header_footer_cache_entry(entry);
+                    }
+                }
+            }
+            // Payload admission accepted the addition exactly as before.
+            assert_eq!(fx300_payload_aggregate(&seams), payload + added);
+            seam_rows.push((kept, seams.restart_owner_rows.is_some()));
+        }
+
+        // Early public-wrapper errors: semantic preparation refuses before
+        // layout_inner runs. Each wrapper keeps its old error and clears only
+        // the optional rows.
+        let uri = format!("urn:{}", "u".repeat(400));
+        let runs = "<w:r><x:opaque/></w:r>".repeat(250);
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins xmlns:x="{uri}" w:id="1" w:author="Ada"><w:fldSimple w:instr="PAGE">{runs}</w:fldSimple></w:ins></w:p></w:body></w:document>"#
+        );
+        let mut early = make_input_with_text("");
+        early.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let expected_early = prepared_semantic_layout_input(&early)
+            .expect_err("preparation refuses before layout_inner")
+            .to_string();
+        let mut early_engine = Engine::new_deterministic().unwrap();
+        early_engine.layout(&unique).unwrap();
+        assert!(early_engine.restart_owner_rows.is_some());
+        let restart_before = early_engine.restart_cache.as_ref().map(|cache| cache.bytes);
+        assert_eq!(
+            early_engine.layout(&early).unwrap_err().to_string(),
+            expected_early
+        );
+        assert_eq!(
+            early_engine.restart_cache.as_ref().map(|cache| cache.bytes),
+            restart_before
+        );
+        let rows_after_early_layout = early_engine.restart_owner_rows.is_some();
+        let mut provenance_engine = Engine::new_deterministic().unwrap();
+        provenance_engine.layout_with_provenance(&unique).unwrap();
+        assert!(provenance_engine.restart_owner_rows.is_some());
+        assert_eq!(
+            provenance_engine
+                .layout_with_provenance(&early)
+                .unwrap_err()
+                .to_string(),
+            expected_early
+        );
+        let rows_after_early_provenance = provenance_engine.restart_owner_rows.is_some();
+
+        // Work and metadata after every semantic result above.
+        assert!(!rows_after_early_layout && !rows_after_early_provenance);
+        assert!(!rows_after_failure);
+        assert_eq!(seam_rows, vec![(true, false); 6]);
+
+        // GREEN-only: the production reservation and charge equal the
+        // independent target Layout relation.
+        let backing = restart_owner_backing_request_reservation().unwrap();
+        assert_eq!(backing, fx300_independent_backing());
+        assert!(backing >= 16 + std::mem::size_of::<BodyContent>());
+        assert_eq!(backing % std::mem::align_of::<BodyContent>().max(8), 0);
+        let rows = engine.restart_owner_rows.as_ref().unwrap();
+        assert_eq!(
+            restart_owner_rows_charge(rows),
+            Some(fx300_independent_rows_charge(rows))
+        );
+        assert_eq!(
+            restart_owner_rows_charge(&Vec::new()),
+            Some(std::mem::size_of::<Option<Vec<(usize, Weak<BodyContent>)>>>())
+        );
+
+        // The paragraph index shares the aggregate headroom left by payload
+        // and rows: exact fit admits, one byte less declines, rows stay.
+        let mut shared = Engine::new_deterministic().unwrap();
+        shared.layout(&unique).unwrap();
+        let template = fx300_duplicate_entry(shared.paragraph_cache.front().unwrap(), "f");
+        let mut fill = fx300_duplicate_entry(&template, "fill");
+        fill.bytes = 40 * 1024 * 1024;
+        shared.publish_paragraph_cache_entry(fill);
+        let index_charge = shared.paragraph_cache.len() * std::mem::size_of::<(u64, usize)>();
+        let rows_charge =
+            fx300_independent_rows_charge(shared.restart_owner_rows.as_ref().unwrap());
+        shared.pending_paragraph_cache = Some(VecDeque::new());
+        let mut pending = fx300_duplicate_entry(&template, "pending");
+        pending.bytes =
+            CACHE_MAX_BYTES - fx300_payload_aggregate(&shared) - rows_charge - index_charge;
+        shared.stage_paragraph_cache_entry(pending);
+        assert!(shared.restart_owner_rows.is_some());
+        shared.prepare_paragraph_lookup_index();
+        fx300_assert_complete_index(&shared);
+        let mut pending = fx300_duplicate_entry(&template, "pending");
+        pending.bytes = 1;
+        shared.stage_paragraph_cache_entry(pending);
+        shared.prepare_paragraph_lookup_index();
+        assert_eq!(shared.paragraph_lookup_index, Some(Vec::new()));
+        assert!(shared.restart_owner_rows.is_some());
+
+        // Compatible transfer moves the same rows with the Engine, a refusal
+        // leaves the donor's rows, and the receiver still hits them.
+        let rows_ptr = engine.restart_owner_rows.as_ref().unwrap().as_ptr();
+        let mut donor = Some(engine);
+        assert!(
+            Engine::take_if_compatible_with_word_pair_permission(
+                &mut donor,
+                &unique,
+                &[],
+                Some(true)
+            )
+            .is_none()
+        );
+        assert_eq!(
+            donor
+                .as_ref()
+                .unwrap()
+                .restart_owner_rows
+                .as_ref()
+                .unwrap()
+                .as_ptr(),
+            rows_ptr
+        );
+        let mut engine = Engine::take_if_compatible(&mut donor, &unique).unwrap();
+        assert_eq!(
+            engine.restart_owner_rows.as_ref().unwrap().as_ptr(),
+            rows_ptr
+        );
+        FX300_RESTART_ROW_HITS.set(0);
+        let transferred = engine.layout(&unique).unwrap();
+        assert_layout_results_equal(&transferred, &detached);
+        assert!(FX300_RESTART_ROW_HITS.get() > 0);
+        assert_eq!(engine.restart_identity_memo_computations(), 1);
+
+        // A permission change releases the rows and their dead backings.
+        engine.set_word_open_type_pair_permission(Some(true));
+        assert!(engine.restart_owner_rows.is_none());
     }
 
     #[test]

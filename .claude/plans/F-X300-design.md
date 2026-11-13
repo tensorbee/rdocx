@@ -125,12 +125,14 @@ Expected unchanged for every layout/PDF/raster/source result. F290 intentional r
 
 ## Implementation checklist
 
-- [ ] Pin dependency source and actual base/selected-face copy sites.
+- [x] Pin dependency source and actual base/selected-face copy sites.
 - [x] Select the exact queue/index representation and unused-headroom accounting below.
-- [ ] Preserve all invalidators, key order and Field/private work.
-- [ ] Close both scalar-offset consumers and SA property predicate.
-- [ ] Close real restart authority or retain the unqualified pending substage.
+- [x] Preserve all invalidators, key order and Field/private work.
+- [x] Close both scalar-offset consumers and SA property predicate.
+- [x] Close real restart authority or retain the unqualified pending substage.
 - [ ] Obtain source-sensitive local proof and final unchanged output/font union.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the local items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f300-claude-impl-1` (VERIFY-SCOPED.md, RUNS.json runs 000 to 153), with source-sensitive local proof in LOCAL12 and the amendment 2 legs. The final unchanged output and font union stays pending at the sprint gate, although the composed tree already matched the tracked hash baseline and golden pixels.
 
 ## Open questions
 

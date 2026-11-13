@@ -43,11 +43,13 @@ impl FontManager {
 }
 ```
 
-The constructor starts with a fresh font database and loads only the checked-in
-bundled font bytes. It never calls system-font discovery or clones the normal
-process snapshot. Document-embedded fonts remain explicit layout inputs, so
-they are deterministic too. Caller-font construction starts from an empty
-database and likewise cannot observe bundled or system fonts.
+The constructor clones the metadata of one immutable process bundled database.
+That base registers only the checked-in bundled font bytes, through their
+original static slices, and is built once per process. The constructor never
+calls system-font discovery or clones the normal process snapshot.
+Document-embedded fonts remain explicit layout inputs, so they are
+deterministic too. Caller-font construction starts from an empty database and
+likewise cannot observe bundled or system fonts.
 
 Word font authoring takes bytes directly from the caller and stores the
 obfuscated bytes as document package parts. The font-table relationship and

@@ -83621,6 +83621,226 @@ mod tests {
     }
 
     #[test]
+    fn fx300_native_projection_preserves_actual_plain_owners() {
+        // Native projection: plain paragraph and table slots keep their
+        // actual Arc through the model clone, even-header filtering,
+        // inheritance, Source binding and semantic projection. Nonplain but
+        // untouched slots stay shared, a projected revision slot detaches.
+        let body = concat!(
+            r#"<w:p><w:r><w:t>plain zero</w:t></w:r></w:p>"#,
+            r#"<w:tbl><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>plain cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+            r#"<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>nonplain two</w:t></w:r></w:p>"#,
+            r#"<w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>"#,
+            r#"<w:sdt><w:sdtContent><w:p><w:r><w:t>control four</w:t></w:r></w:p></w:sdtContent></w:sdt>"#,
+            r#"<w:p><w:ins w:id="1" w:author="R" w:date="2024-01-01T00:00:00Z"><w:r><w:t>tracked five</w:t></w:r></w:ins></w:p>"#,
+            r#"<w:p><w:r><w:t>plain six</w:t></w:r></w:p>"#,
+        );
+        let projected = fx298_open_body(body);
+        let BodyContent::Table(table) = projected.document.body.content[1].as_ref() else {
+            panic!("slot 1 is a table");
+        };
+        assert!(table.properties.is_none());
+        let input = projected.build_layout_input().unwrap();
+        let detached = (0..projected.document.body.content.len())
+            .filter(|slot| {
+                !Arc::ptr_eq(
+                    &projected.document.body.content[*slot],
+                    &input.document.body.content[*slot],
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(detached, vec![5], "only the projected revision slot");
+        // An even reference with even headers off detaches only its section
+        // paragraph, the plain siblings stay the document's own owners.
+        let mut even = fx298_open_body(concat!(
+            r#"<w:p><w:r><w:t>plain before</w:t></w:r></w:p>"#,
+            r#"<w:p><w:pPr><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:pPr><w:r><w:t>section</w:t></w:r></w:p>"#,
+            r#"<w:p><w:r><w:t>plain after</w:t></w:r></w:p>"#,
+        ));
+        let BodyContent::Paragraph(section) = Arc::make_mut(&mut even.document.body.content[1])
+        else {
+            panic!("slot 1 is the section paragraph");
+        };
+        section
+            .properties
+            .as_mut()
+            .and_then(|properties| properties.sect_pr.as_mut())
+            .unwrap()
+            .header_refs
+            .push(HdrFtrRef {
+                hdr_ftr_type: HdrFtrType::Even,
+                rel_id: "rIdFx300Even".to_owned(),
+            });
+        assert!(!even.even_headers_enabled());
+        let input = even.build_layout_input().unwrap();
+        let shared = (0..3)
+            .map(|slot| {
+                Arc::ptr_eq(
+                    &even.document.body.content[slot],
+                    &input.document.body.content[slot],
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(shared, vec![true, false, true]);
+        // A raw body record and a drawing holder are slots the Native
+        // projection may touch, so each detaches, and the plain siblings
+        // around them stay the document's own owners.
+        let touched = fx298_open_body(&format!(
+            "{}{}{}{}",
+            r#"<w:p><w:r><w:t>plain before</w:t></w:r></w:p>"#,
+            r#"<x:unknown xmlns:x="urn:fx300:raw"><x:child/></x:unknown>"#,
+            fx298_text_box_form("box", 1),
+            r#"<w:p><w:r><w:t>plain after</w:t></w:r></w:p>"#,
+        ));
+        assert!(matches!(
+            touched.document.body.content[1].as_ref(),
+            BodyContent::RawXml(_)
+        ));
+        let input = touched.build_layout_input().unwrap();
+        let shared = (0..4)
+            .map(|slot| {
+                Arc::ptr_eq(
+                    &touched.document.body.content[slot],
+                    &input.document.body.content[slot],
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(shared, vec![true, false, false, true]);
+        assert_eq!(
+            format!("{:?}", touched.document.body.content[1]),
+            format!("{:?}", input.document.body.content[1]),
+            "the raw record is detached, not changed"
+        );
+
+        // The Document's retained engine: real Native layout, an edit through
+        // the public route, held output, fresh and deterministic agreement.
+        let plain_body = |edited: &str| {
+            format!(
+                "{}{}{}<w:p><w:r><w:t>{edited}</w:t></w:r></w:p>",
+                r#"<w:p><w:r><w:t>plain zero</w:t></w:r></w:p>"#,
+                r#"<w:tbl><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>plain cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+                r#"<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>nonplain two</w:t></w:r></w:p>"#,
+            )
+        };
+        let weak = |document: &Document| {
+            document
+                .document
+                .body
+                .content
+                .iter()
+                .map(Arc::weak_count)
+                .collect::<Vec<_>>()
+        };
+        let pages = |layout: &rdocx_layout::WordLayoutResult| {
+            layout
+                .layout
+                .pages
+                .iter()
+                .map(|page| format!("{:?}", page.elements))
+                .collect::<Vec<_>>()
+        };
+        let mut document = fx298_open_body(&plain_body("plain three"));
+        let held = document
+            .layout_for_options(RenderOptions::default(), false)
+            .unwrap();
+        let held_pages = pages(&held);
+        let bound_first = weak(&document);
+        let unchanged = (0..3)
+            .map(|slot| Arc::as_ptr(&document.document.body.content[slot]))
+            .collect::<Vec<_>>();
+        document
+            .paragraph_mut(2)
+            .unwrap()
+            .set_text("plain three edited")
+            .unwrap();
+        assert_eq!(
+            (0..3)
+                .map(|slot| Arc::as_ptr(&document.document.body.content[slot]))
+                .collect::<Vec<_>>(),
+            unchanged
+        );
+        let warm = document
+            .layout_for_options(RenderOptions::default(), false)
+            .unwrap();
+        let fresh = fx298_open_body(&plain_body("plain three edited"));
+        assert_eq!(
+            pages(&warm),
+            pages(
+                &fresh
+                    .layout_for_options(RenderOptions::default(), false)
+                    .unwrap()
+            )
+        );
+        assert_ne!(pages(&warm), held_pages);
+        assert_eq!(pages(&held), held_pages, "held output is unchanged");
+        let deterministic = document
+            .layout_for_options(RenderOptions::default(), true)
+            .unwrap();
+        assert_eq!(
+            pages(&deterministic),
+            pages(
+                &fresh
+                    .layout_for_options(RenderOptions::default(), true)
+                    .unwrap()
+            )
+        );
+        let bound_after_edit = weak(&document);
+
+        // Failure atomicity on the retained engine's uncached tracked route:
+        // a refused layout publishes nothing, keeps the held output and the
+        // document's owners, and the restored document lays out as before.
+        let tracked = RenderOptions {
+            revision_view: rdocx_layout::RevisionView::Tracked,
+            ..RenderOptions::default()
+        };
+        let held_tracked = document.layout_for_options(tracked, false).unwrap();
+        let held_tracked_pages = pages(&held_tracked);
+        let uri = format!("urn:{}", "u".repeat(400));
+        let runs = "<w:r><x:opaque/></w:r>".repeat(250);
+        let refusing = CT_Document::from_xml(format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins xmlns:x="{uri}" w:id="1" w:author="Ada"><w:fldSimple w:instr="PAGE">{runs}</w:fldSimple></w:ins></w:p></w:body></w:document>"#
+        ).as_bytes())
+        .unwrap();
+        let owners = document
+            .document
+            .body
+            .content
+            .iter()
+            .map(Arc::as_ptr)
+            .collect::<Vec<_>>();
+        document
+            .document
+            .body
+            .content
+            .push(Arc::clone(&refusing.body.content[0]));
+        assert!(document.layout_for_options(tracked, false).is_err());
+        assert_eq!(pages(&held_tracked), held_tracked_pages);
+        document.document.body.content.pop();
+        assert_eq!(
+            document
+                .document
+                .body
+                .content
+                .iter()
+                .map(Arc::as_ptr)
+                .collect::<Vec<_>>(),
+            owners
+        );
+        assert_eq!(
+            pages(&document.layout_for_options(tracked, false).unwrap()),
+            held_tracked_pages
+        );
+
+        // Work, after every semantic result: the retained engine holds one
+        // production Weak per plain owner, none for the nonplain paragraph,
+        // and the edited slot's new owner is bound after its writer ran.
+        assert_eq!(
+            (bound_first, bound_after_edit),
+            (vec![1, 1, 0, 1], vec![1, 1, 0, 1])
+        );
+    }
+
+    #[test]
     fn deterministic_pdf_facade_reuses_bundled_font_layout() {
         let mut doc = Document::new();
         doc.add_paragraph("Deterministic PDF rendering");

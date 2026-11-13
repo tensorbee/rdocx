@@ -1629,6 +1629,7 @@ fn append_legacy_breakable_item(
         }
     };
 
+    let mut source_cursor = seg.source.map(|_| (0usize, 0u32));
     for tb in &breaks {
         let chunk = &seg.text[tb.start..tb.end];
         if chunk.is_empty() {
@@ -1643,11 +1644,34 @@ fn append_legacy_breakable_item(
             ));
         }
 
+        // Count each scalar once for monotone source-bearing slices only.
+        // Full clones and source-free text keep their original early behavior.
+        let source_range = if tb.start == 0 && tb.end == seg.text.len() {
+            None
+        } else {
+            let range = source_cursor.and_then(|(previous_byte, previous_scalar)| {
+                let count = |text: &str| {
+                    let chars = text.chars();
+                    #[cfg(test)]
+                    let chars = chars.inspect(|_| {
+                        tests::FX300_SOURCE_SCALARS
+                            .set(tests::FX300_SOURCE_SCALARS.get().checked_add(1).unwrap());
+                    });
+                    u32::try_from(chars.count()).ok()
+                };
+                let start =
+                    previous_scalar.checked_add(count(seg.text.get(previous_byte..tb.start)?)?)?;
+                let end = start.checked_add(count(seg.text.get(tb.start..tb.end)?)?)?;
+                Some((start, end))
+            });
+            source_cursor = range.map(|(_, end)| (tb.end, end));
+            range
+        };
         // Create a sub-segment for just this chunk (not the entire text)
         let sub_item = if matches!(item, InlineItem::MultilingualText(_)) {
-            split_hyphenation_item(item, tb.start, tb.end, spacing, fm)?
+            split_hyphenation_item(item, tb.start, tb.end, spacing, fm, source_range)?
         } else {
-            split_text_subsegment(seg, tb.start, tb.end, spacing, fm)?
+            split_text_subsegment(seg, tb.start, tb.end, spacing, fm, source_range)?
         };
         let language = match item {
             InlineItem::HyphenatedText { language, .. } => Some(language.as_str()),
@@ -1699,6 +1723,7 @@ fn split_text_subsegment(
     byte_end: usize,
     spacing: f64,
     fm: &FontManager,
+    source_range: Option<(u32, u32)>,
 ) -> Result<InlineItem> {
     // If this is the full segment, just clone it
     if byte_start == 0 && byte_end == seg.text.len() {
@@ -1713,8 +1738,27 @@ fn split_text_subsegment(
     shaped.width += spacing * shaped.advances.len() as f64;
 
     let source = seg.source.map(|source| {
-        let start = seg.text[..byte_start].chars().count() as u32;
-        let end = seg.text[..byte_end].chars().count() as u32;
+        if let Some((start, end)) = source_range {
+            return SourceSpan {
+                node: source.node,
+                char_start: source.char_start + start,
+                char_end: source.char_start + end,
+            };
+        }
+        let start_chars = seg.text[..byte_start].chars();
+        #[cfg(test)]
+        let start_chars = start_chars.inspect(|_| {
+            tests::FX300_SOURCE_SCALARS
+                .set(tests::FX300_SOURCE_SCALARS.get().checked_add(1).unwrap())
+        });
+        let start = start_chars.count() as u32;
+        let end_chars = seg.text[..byte_end].chars();
+        #[cfg(test)]
+        let end_chars = end_chars.inspect(|_| {
+            tests::FX300_SOURCE_SCALARS
+                .set(tests::FX300_SOURCE_SCALARS.get().checked_add(1).unwrap())
+        });
+        let end = end_chars.count() as u32;
         SourceSpan {
             node: source.node,
             char_start: source.char_start + start,
@@ -1815,6 +1859,7 @@ fn split_hyphenation_item(
     end: usize,
     spacing: f64,
     fm: &FontManager,
+    source_range: Option<(u32, u32)>,
 ) -> Result<InlineItem> {
     let base = hyphenation_base(item)?;
     if start == 0 && end == base.text.len() {
@@ -1823,16 +1868,39 @@ fn split_hyphenation_item(
     if let InlineItem::MultilingualText(span) = item {
         let mut slice = base.clone();
         slice.text = base.text[start..end].to_owned();
-        slice.source = base.source.map(|source| SourceSpan {
-            node: source.node,
-            char_start: source.char_start + base.text[..start].chars().count() as u32,
-            char_end: source.char_start + base.text[..end].chars().count() as u32,
+        slice.source = base.source.map(|source| {
+            if let Some((start, end)) = source_range {
+                return SourceSpan {
+                    node: source.node,
+                    char_start: source.char_start + start,
+                    char_end: source.char_start + end,
+                };
+            }
+            let start_chars = base.text[..start].chars();
+            #[cfg(test)]
+            let start_chars = start_chars.inspect(|_| {
+                tests::FX300_SOURCE_SCALARS
+                    .set(tests::FX300_SOURCE_SCALARS.get().checked_add(1).unwrap())
+            });
+            let char_start = source.char_start + start_chars.count() as u32;
+            let end_chars = base.text[..end].chars();
+            #[cfg(test)]
+            let end_chars = end_chars.inspect(|_| {
+                tests::FX300_SOURCE_SCALARS
+                    .set(tests::FX300_SOURCE_SCALARS.get().checked_add(1).unwrap())
+            });
+            let char_end = source.char_start + end_chars.count() as u32;
+            SourceSpan {
+                node: source.node,
+                char_start,
+                char_end,
+            }
         });
         return fm
             .reshape_context_segment(span, slice, spacing)
             .map(InlineItem::MultilingualText);
     }
-    split_text_subsegment(base, start, end, spacing, fm)
+    split_text_subsegment(base, start, end, spacing, fm, source_range)
 }
 
 fn fitting_hyphenation(
@@ -1854,13 +1922,14 @@ fn fitting_hyphenation(
         _ => InlineItem::Text(generated_hyphen(base, spacing, fm)?),
     };
     for &break_point in break_points.iter().rev() {
-        let prefix = split_hyphenation_item(segment, 0, break_point, spacing, fm)?;
+        let prefix = split_hyphenation_item(segment, 0, break_point, spacing, fm, None)?;
         if current_width + inline_item_width(&prefix) + inline_item_width(&hyphen)
             > available_width + 0.01
         {
             continue;
         }
-        let remainder = split_hyphenation_item(segment, break_point, base.text.len(), spacing, fm)?;
+        let remainder =
+            split_hyphenation_item(segment, break_point, base.text.len(), spacing, fm, None)?;
         let remaining_points = break_points
             .iter()
             .copied()
@@ -2342,6 +2411,228 @@ fn compute_line_height(
 #[cfg(test)]
 mod tests {
     use super::*;
+    thread_local! {
+        pub(super) static FX300_SOURCE_SCALARS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn fx300_scalar_cursor_preserves_chunk_and_arbitrary_range_sources() {
+        let mut fm = deterministic_font_manager();
+        let mut work_failures = Vec::new();
+        for text in [
+            "é e\u{301} אבג words more words",
+            "  alpha  beta ",
+            "",
+            "single",
+        ] {
+            let mut base = shaped_text_segment(&mut fm, text, 0.5);
+            base.source = Some(SourceSpan {
+                node: crate::SourceNodeId::new(300).unwrap(),
+                char_start: 17,
+                char_end: 17 + text.chars().count() as u32,
+            });
+            let mut items = vec![InlineItem::Text(base.clone())];
+            let rich = fm
+                .shape_paragraph_with_kerning(
+                    vec![(base.clone(), None)],
+                    TextDirection::LeftToRight,
+                    false,
+                    &[false],
+                    true,
+                )
+                .unwrap();
+            items.extend(rich.into_iter().map(InlineItem::MultilingualText));
+            for item in items {
+                let segment = hyphenation_base(&item).unwrap();
+                let spacing = match &item {
+                    InlineItem::MultilingualText(span) => {
+                        fm.context_character_spacing(span).unwrap()
+                    }
+                    _ => text_segment_spacing(segment, &fm).unwrap(),
+                };
+                let ranges = split_text_at_break_opportunities(segment);
+                let expected = if segment.text.is_empty() {
+                    vec![item.clone()]
+                } else {
+                    ranges
+                        .iter()
+                        .filter(|range| range.start != range.end)
+                        .map(|range| {
+                            split_hyphenation_item(
+                                &item,
+                                range.start,
+                                range.end,
+                                spacing,
+                                &fm,
+                                None,
+                            )
+                            .unwrap()
+                        })
+                        .collect::<Vec<_>>()
+                };
+                FX300_SOURCE_SCALARS.set(0);
+                let mut groups = Vec::new();
+                let mut pending = Vec::new();
+                let mut origins = Vec::new();
+                append_legacy_breakable_item(&item, &fm, &mut groups, &mut pending, &mut origins)
+                    .unwrap();
+                assert!(pending.is_empty());
+                let actual = groups
+                    .into_iter()
+                    .flat_map(|group| match group {
+                        BreakableSegment::Items(items, _) => items,
+                        other => panic!("unexpected non-hyphenating group {other:?}"),
+                    })
+                    .collect::<Vec<_>>();
+                let visits = FX300_SOURCE_SCALARS.get();
+                assert_eq!(
+                    format!("{actual:?}"),
+                    format!("{expected:?}"),
+                    "complete item/glyph/context/source for {item:?}"
+                );
+                let bound = if ranges.len() == 1
+                    && ranges[0].start == 0
+                    && ranges[0].end == segment.text.len()
+                {
+                    0
+                } else {
+                    segment.text.chars().count()
+                };
+                eprintln!(
+                    "FX300_SCALAR_ROW text={:?} multilingual={} actual_prefix_visits={visits} monotone_bound={bound}",
+                    segment.text,
+                    matches!(item, InlineItem::MultilingualText(_))
+                );
+                if visits > bound {
+                    work_failures.push((segment.text.clone(), visits, bound));
+                }
+                // Arbitrary decreasing ranges retain independently derived offsets.
+                let boundaries = segment
+                    .text
+                    .char_indices()
+                    .map(|(byte, _)| byte)
+                    .chain(std::iter::once(segment.text.len()))
+                    .collect::<Vec<_>>();
+                for pair in boundaries.windows(2).rev().take(3) {
+                    let sliced =
+                        split_hyphenation_item(&item, pair[0], pair[1], spacing, &fm, None)
+                            .unwrap();
+                    let source = hyphenation_base(&sliced).unwrap().source.unwrap();
+                    let original = segment.source.unwrap();
+                    assert_eq!(
+                        (source.char_start, source.char_end),
+                        (
+                            original.char_start + segment.text[..pair[0]].chars().count() as u32,
+                            original.char_start + segment.text[..pair[1]].chars().count() as u32
+                        )
+                    );
+                    assert_eq!(
+                        hyphenation_base(&sliced).unwrap().text,
+                        segment.text[pair[0]..pair[1]]
+                    );
+                }
+                FX300_SOURCE_SCALARS.set(0);
+                let full = split_hyphenation_item(&item, 0, segment.text.len(), spacing, &fm, None)
+                    .unwrap();
+                assert_eq!(format!("{full:?}"), format!("{item:?}"));
+                assert_eq!(
+                    FX300_SOURCE_SCALARS.get(),
+                    0,
+                    "full clone has no prefix walk"
+                );
+            }
+            base.source = None;
+            let mut no_source = vec![InlineItem::Text(base.clone())];
+            no_source.extend(
+                fm.shape_paragraph_with_kerning(
+                    vec![(base, None)],
+                    TextDirection::LeftToRight,
+                    false,
+                    &[false],
+                    true,
+                )
+                .unwrap()
+                .into_iter()
+                .map(InlineItem::MultilingualText),
+            );
+            for item in no_source {
+                FX300_SOURCE_SCALARS.set(0);
+                let mut groups = Vec::new();
+                append_legacy_breakable_item(
+                    &item,
+                    &fm,
+                    &mut groups,
+                    &mut Vec::new(),
+                    &mut Vec::new(),
+                )
+                .unwrap();
+                assert_eq!(
+                    FX300_SOURCE_SCALARS.get(),
+                    0,
+                    "no-source plain/rich route has no prefix walk"
+                );
+            }
+        }
+        let mut hyphenated = shaped_text_segment(&mut fm, "representation", 0.0);
+        hyphenated.source = Some(SourceSpan {
+            node: crate::SourceNodeId::new(301).unwrap(),
+            char_start: 9,
+            char_end: 23,
+        });
+        let width = fm
+            .shape_text(hyphenated.font_id, "repres-", hyphenated.font_size)
+            .unwrap()
+            .width;
+        let selected =
+            fitting_hyphenation(&InlineItem::Text(hyphenated), &[3, 6, 9], 0.0, width, &fm)
+                .unwrap()
+                .unwrap();
+        assert_eq!(
+            hyphenation_base(&selected.prefix)
+                .unwrap()
+                .source
+                .unwrap()
+                .char_start,
+            9
+        );
+        assert_eq!(
+            hyphenation_base(&selected.remainder)
+                .unwrap()
+                .source
+                .unwrap()
+                .char_end,
+            23
+        );
+        let boundary = 9 + u32::try_from(
+            hyphenation_base(&selected.prefix)
+                .unwrap()
+                .text
+                .chars()
+                .count(),
+        )
+        .unwrap();
+        assert_eq!(
+            hyphenation_base(&selected.prefix)
+                .unwrap()
+                .source
+                .unwrap()
+                .char_end,
+            boundary
+        );
+        assert_eq!(
+            hyphenation_base(&selected.remainder)
+                .unwrap()
+                .source
+                .unwrap()
+                .char_start,
+            boundary
+        );
+        assert!(hyphenation_base(&selected.hyphen).unwrap().source.is_none());
+        assert!(
+            work_failures.is_empty(),
+            "actual monotone prefix work after all semantic checks: {work_failures:?}"
+        );
+    }
 
     fn make_text_segment(text: &str, width: f64) -> TextSegment {
         TextSegment {

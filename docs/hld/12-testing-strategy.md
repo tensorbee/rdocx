@@ -1887,6 +1887,39 @@ structure, provenance, and nested table paths while public block APIs remain
 unchanged. Compile-time checks also pin the 5,216-entry and 64 MiB combined
 envelope.
 
+Each F-X300 RED leg runs its semantic assertions before its work assertion, so
+an old source run is a real RED. Legs that observe only new index or row state
+follow and are GREEN only. The paragraph-index control forces a
+fingerprint collision, an equal model with each later context field changed and
+two complete successes, and requires the old trace order and the oldest
+success. Below the build gate it requires the exact old scan, including every
+fingerprint-miss visit. It drops the index at all six cache additions
+and at permission change, resets the visit count with it, carries it through
+compatible transfer, and checks exact paragraph and aggregate headroom,
+reservation refusal and FIFO at the 4,096-entry ceiling. The build controls
+take each memo to one visit below its budget `6 * n * (ilog2(n) + 1)` and then
+exactly to it, at more than one row count. They require no build, then a build
+of n rows, a search of exactly `2 * (ceil(log2 n) + 1)` comparisons and a probe
+of 24 or 26 visits. An error-path control lays out a warm document whose last
+paragraph fails after its lookup has built the index, and requires the layout
+tail to drop the index and reset the visit count. Each work control requires
+visits plus build rows plus actual sort comparisons plus search comparisons to
+stay within twice the old scan visits on the same stream, and below them on the
+lookup-heavy streams. Miss-dominated streams build nothing and do exactly the
+old work. The restart-owner control counts actual identity writer
+runs across live, edited, serialized-only, equal-new and retry layouts. It
+counts binary search and seal comparisons, so a linear row lookup is RED, and
+checks the producer remap, prefix priority, duplicate refusal and every named
+plain-domain refusal, including a grid change or raw grid child. Its charge
+control compares the reservation with an independent Layout relation, keeps
+payload acceptance while dropping rows at each addition without slack, clears
+rows on early and late wrapper errors, carries them through compatible
+transfer and observes that no production Weak names a dead backing after its
+replacement. The Native control compares actual Arc slots through projection
+and the production `Weak` count in the Document's retained engine. Both
+reached retry fixtures disable restart reuse under the old rules, so positive
+retry activation remains unproved.
+
 The restart-pagination regression gate compares warm edits at the start,
 middle, tail, and a retained page boundary with a fresh deterministic engine.
 It requires complete equality of pages, fonts, diagnostics, provenance,

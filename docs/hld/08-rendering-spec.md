@@ -1672,6 +1672,31 @@ Monochrome Unicode substitutes preserve the measured semantic symbol, not
 original Wingdings outlines, dimensions or advances. U2610 checkbox coverage
 is separate from the WingdingsA7 section-square mapping.
 
+### Cache candidate order, offsets and restart authority
+
+The shaping memo keeps its newest-first exact-key choice and the Word
+paragraph cache its oldest-first choice. Their sorted fingerprint indexes visit
+only same-fingerprint candidates, in those orders, and each candidate still
+runs complete model equality before any width, revision, grid or script
+context check. A collision grants only a candidate.
+An indexed lookup first visits the newest 24 shaping entries or the oldest 26
+paragraph entries in the old order, then only same-fingerprint candidates
+beyond that window, so every equality and context check runs on the same
+entries in the same order as the old scan, and output is unchanged.
+
+The monotone line splitter carries checked scalar offsets through its plain and
+multilingual seams instead of recounting prefixes. Arbitrary hyphenation ranges
+keep their independent derivation, and checked uncertainty falls back to it.
+The multilingual break pass skips only the ICU segmenter when no character has
+the ComplexContext line-break class. UAX14 opportunities and the final
+multilingual filter always run.
+
+A restart body entry matches only after its fingerprint. A not yet computed
+memo slot may then accept a sealed row whose temporary upgrade is the same
+allocation as the current input owner. Every equal-new, dead, different,
+nonplain, failed or already computed case runs the old identity writer, so
+exact serialized bytes remain authoritative. Output is unchanged.
+
 ### Word-only Wingdings 2 mapping
 
 Qualified numbering bullets and explicit `w:sym` runs in `Wingdings 2` map both

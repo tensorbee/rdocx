@@ -257,6 +257,44 @@ Engine requires physical element membership in that same input. Equal cloned
 blocks retain the independent route. No source read, revision projection or
 resource admission is replaced by this ownership proof.
 
+## Immutable font base and retained cache ownership
+
+`oxml-layout` owns one immutable process bundled font base. Its first use
+registers the 32 original static slices, in their existing order, through the
+dependency's existing `Source::Binary` owner, and keeps the same source `Arc`
+beside each row. Every deterministic or normal `FontManager` receives a clone
+of the database metadata only. Caller, embedded, alias, system and permission
+state, the shaping memo and selected face bytes stay manager-local. A selected
+bundled face materializes its full byte owner once per process source and is
+then shared. A caller-only lookup reads the base with `get`, so it never
+initializes the built-ins. The base and at most 32 selected owners are process
+roots that intentionally survive the last document, and memory accounting must
+count them.
+
+The shaping memo and the Word engine's retained paragraph cache each keep their
+payload queue and gain only a disposable sorted `(fingerprint, ordinal)` index
+over that queue. The index is a collision filter, not a key. It is admitted
+only into unused tier and aggregate space, it never evicts payload, and every
+queue, context, permission, pending or restart headroom mutation drops it
+first. The same drop resets a count of old-scan visits. A lookup builds the
+index only when the queue holds more than the probe length, 24 shaping rows or
+26 paragraph rows, and that count has reached `6 * n * (ilog2(n) + 1)` for n
+rows, a ceiling on the build's rows and sort comparisons proved for the pinned
+toolchain's standard library sort and requalified when that toolchain changes.
+Until then, and after a declined admission, which is tried once per drop,
+lookups use the old scan.
+
+The engine also owns one optional sidecar of sorted `(retained ordinal, Weak)`
+rows for restart body entries. A row is created only after the old identity
+writer, note extraction, complete entry and payload admission succeed for a
+plain paragraph or table owner, and it names that actual input `Arc`. The rows
+are replaced and cleared with the restart record and on permission change.
+Each public layout wrapper binds its complete result and clears only the rows
+on any error, including early preparation and source errors. A `Weak` keeps
+the owner's backing allocation after its last strong reference drops and makes
+a later `make_mut` move the value to a new allocation, so the rows carry an
+explicit charge.
+
 ## Owned publication and causal paths
 
 Checked Word body insertion shares native namespace replay policy across the four Rust `try_` methods and the existing Python insertion publishers. The guard runs before model, layout or owner revision changes. Its cached answer is invalidated before mutable model access that clears layout, and when the main source changes. A cold proof can clone and replay the body. This is not a constant-time claim.
