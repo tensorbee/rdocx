@@ -1433,3 +1433,14 @@ Recorded by the claude INT from the whole-overlay microscope of the Stage 2 rebu
 **Hash harness.** Stage 2 ran no hash harness output, because every overlay constructor requires an installed policy and the sample generator installs none. The completion record states this. `hash_harness.py --check` runs on the composed ordinary tree inside `/verify --full`, and any delta blocks. No record claims that private Normal output equals ordinary output, which is A286-4 calibration and was not part of Stage 2.
 
 **Wording.** The helper calls in the binding owner files do nothing outside test builds, and a release test build still compiles the debug-only selector and its read, without the setter.
+
+## INT correction to the P1 scope, 2026-11-13
+
+Recorded by the claude INT from the batch 3 writer's stop report (`~/rdocx-temp-custody-20261112/s961-f286-rebuild-1/S1-STOP.md`, sha256 75bd2d16, runs 112 to 120). No user decision changes.
+
+The P1 scope sentence of the clarification at aee0a32d is corrected. P1 comes from the story editor reference, so it appears under every policy that commits directly, not only Normal. Asserting those checkpoints exactly makes the five per-endpoint metadata tests fail on P1 before they can show any omission difference (runs 114 to 118).
+
+The rule is now:
+- Normal keeps record-and-continue with the controller's exact receipt.
+- Every other direct-commit policy asserts, in process, that the checkpoint difference is exactly the retained P1: mismatch set `["package.save_equivalent"]`, both main parts at the retained sizes and SHA256s (878 bytes `4cf86b7c` against 1180 bytes `d63e1705`), only `/word/document.xml` differing in the saved bytes, and equal typed values. Any other difference fails the test.
+- A test-only mutant that restores the old record path for every direct-commit policy must be RED on that assertion.
