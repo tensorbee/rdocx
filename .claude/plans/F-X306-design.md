@@ -269,10 +269,132 @@ due. A defensive guard without a reachable old mismatch receives no fake RED.
 
 ## INT clarification, composition with F-X305, F-X300 and F-X301, 2026-11-13
 
-Recorded by the claude INT from the implementation start checks at claim Base 2107127b (`~/rdocx-temp-custody-20261112/s961-f306-impl-1/F-X306-progress.md`, sha256 b2ff1a7b). No user decision changes. F-X300 is done at its provider checkpoint 77e10d34, so the plan's Dependency readiness note that it is pending is superseded.
+Recorded by the claude INT from the implementation start checks at claim Base 2107127b (`~/rdocx-temp-custody-20261112/s961-f306-impl-1/F-X306-progress.md`, sha256 b2ff1a7b). Revision 4 answers the independent reviews `F-X306-composition-clarification-pass-1.md` (sha256 7d422ba3, 3 defects, 5 smells, 3 nitpicks), `-pass-2.md` (sha256 1d367c15, 1 defect, 2 smells, 3 nitpicks) and `-pass-3.md` (sha256 e3c58a8f, 1 defect, 3 smells, 2 nitpicks) in `~/rdocx-temp-custody-20261112/s961-f306-impl-1/reviews/`, and records the INT ordering decision for F-X301. This text replaces the whole first version committed at 853a168c. Revisions 2 (`CLARIFICATION-r2.md`, sha256 fb9e723b) and 3 (`CLARIFICATION-r3.md`, sha256 58a13027) are kept unchanged beside this file as history. No user decision changes and no A305 row, no A301 row and no Q-S961-03, Q-S961-04, Q-S961-05, Q-S961-08 or Q-S961-09 answer changes. Source lines are at Base 2107127b, which carries the same product source as 853a168c.
 
-**C1, image dedup and the F-X305 pair windows.** The F-X305 schedule stays unchanged, as for F-X301 (bfb11dfe). On the serial walk the identity lookup runs before any new decoder, reference, SMask or entry publication, as section I requires. On the F-X305 window route both members of a pair are decoded in `decode_pair` before `record` sees them, so the identity lookup runs in `record` after the decode and a repeated image still decodes there. Output is identical in every mode. Section I's lookup-before-decode wording and the A306-5 decode savings apply to the serial walk only, and A306-5 asserts its counts per mode: feature off, `force_sequential` and the window route. The F-X305 assertion at `crates/oxml-pdf/src/writer.rs:4298` to 4301 changes under both F-X301 and F-X306, because page 2 repeats an image from page 0. Whichever of the two integrates second reconciles the composed value against both clarifications and records it in its composition review. No decode saving is credited twice.
+### C1, image identity and the F-X305 pair windows
 
-**C2, PNG predictor proof.** `try_pdf_png_stream` runs on the caller when a new image entry is published, once per identity, and the F-X305 decode jobs stay unchanged. A qualifying image has no alpha and no raw compression, so it forms no colour and alpha deflate pair.
+The F-X305 schedule stays exactly as it is, as for F-X301 (bfb11dfe). Pair formation, the pair jobs, the probe records and the order of every serial consumer are unchanged. `record` (`writer.rs:527` to 546) still runs, with its `fx305_consumed("image-decode", ...)` call, for every nonempty occurrence, including an identity hit.
 
-**C6, private overlay pieces.** The DeterministicEngine omission endpoint, its constructor hooks and its census stay out of ordinary source and are owned by the F-X286 private overlay, which carries the composition amendment "S96.1 F306 DeterministicEngine", as for F-X308 (f95fa0d8). Shipping source adds only the engine slot and its lifecycle.
+**Modes.** The window is on when `two_job_window` (`lib.rs:92`) returns true: the opt-in `parallel` feature, a non-WASM target, more than one host thread and no `force_sequential` probe. Three modes follow.
+
+- Window off. Feature off, WASM, a one-thread host and the `force_sequential` probe all take this one route, the serial walk on every page.
+- Window on. The default probe with the feature on and more than one thread. Direct pages (`direct_decode_page`, `writer.rs:1406`) take the window route and every other page takes the serial walk.
+- `fail_spawn`. The window is on and `worker_builder` (`lib.rs:110` to 114) declines, so every pair takes the creation-failure fallback.
+
+**Decode sites.** Every site keeps its old decoder call. Only the position of the identity lookup is fixed here.
+
+| Site | Source | Identity lookup | Decoder on an identity hit |
+|---|---|---|---|
+| Serial walk | `writer.rs:595` to 611 | Before `decode_job` | None |
+| Window pair, earlier on the caller and later on the worker | `writer.rs:574` to 581, `decode_pair` at 1449 | In `record`, after both decodes, earlier then later | Both members still decode as Base. A hit drops its decoded value |
+| Window creation-failure fallback | `writer.rs:582` to 586 | Before each `decode_job`, earlier then later | None |
+| Window last unpaired occurrence | `writer.rs:589` to 590 | Before `decode_job` | None |
+
+On every site an identity hit publishes no entry, allocates no reference or SMask and maps the occurrence to the first successful owner. A miss publishes in first successful occurrence order, so entries, references, SMasks and the PDF are the same in every mode. That identity holds whenever the C2 proof's fallible reservations (`F-X306-design.md:225`) succeed in every mode compared. An allocation decline takes the existing raw writer, as line 225 already permits. An invalid or unsupported decode installs no identity on any site.
+
+**Superseded approved text.**
+
+| Plan line | Approved text | Replacement |
+|---|---|---|
+| 55 | F-X300 "remains pending" | F-X300 is done at its provider checkpoint 77e10d34, an ancestor of claim Base 2107127b |
+| 65 | A306-5 "Actual decode/encode/XObject/engine-construction counts reduce" | XObject, SMask, raw compression and engine-construction counts reduce in every mode. Decode counts reduce on the serial walk, the fallback and the last unpaired site, and stay at Base on window pairs. Values below |
+| 90 | "Genuine per-occurrence XObject/decode ... work RED" | Per-occurrence XObject and engine-construction work is RED in every mode. Per-occurrence decode work is RED with the window off and under `fail_spawn` |
+| 204 | The F-X301 memo "at the old occurrence decode point" | Applies only until F-X306 composes, at the serial walk decode point (F-X301 line 376 is already superseded). The composition removes the PDF decode memo (Composition with F-X301 below), so no memo position remains afterwards |
+| 208 | "Resolve a prior successful identity before repeated decode work" | Before repeated decode work on the serial walk, the fallback and the last unpaired site. On a window pair, before any repeated entry, reference or SMask publication |
+| 210 | "Lookup finds the FIRST matching entry before any new decoder/ref/SMask/entry publication" | Unchanged for reference, SMask and entry publication on every site. Unchanged for the decoder on the serial walk, the fallback and the last unpaired site. On a window pair only the decoder may precede the lookup |
+| 212 | "On a genuine complete-search miss run the SAME ordinary decoder or actual F301 memo once" | On a genuine complete-search miss run the ordinary decoder once. The "actual F301 memo" alternative applies only until F-X306 composes and is removed by the composition. On a window pair each member decodes once as Base before its lookup |
+| 254 | A306-5 cohort "decoded route/misses" | Counted per mode against the fixtures and values below |
+
+### C1 values on named fixtures
+
+**F-X305 fixture.** `fx305_layout` (`lib.rs:1090` to 1254) has eight nonempty image occurrences. Page 0 leaves 4 (A, `fx305_rgba_png(5, 4, 3)`), 5 (a broken PNG), 6 (`fx305_jpeg(9)`) and 7 (B, `fx305_rgba_png(3, 6, 101)`). Page 1 leaves 2 (B) and 3 (`fx305_jpeg(40)`). Page 2 leaf 0 (A, nested in a group, serial walk). Page 3 leaf 2 (A, alone on a direct page, last unpaired). Completed `image-decode` jobs:
+
+| Mode | Base | F-X306 | Sites that decode under F-X306 |
+|---|---|---|---|
+| Window off | 8 | 5 | Page 0 leaves 4, 5, 6 and 7, page 1 leaf 3 |
+| Window on | 8 | 6 | Both pairs of page 0, the page 1 pair (B decodes and is dropped), none on page 2 or page 3 |
+| `fail_spawn` | 8 | 5 | As window off |
+
+In every mode F-X306 writes 4 image XObjects (A, the two JPEGs and B), 2 SMasks (A and B) and 4 raw image compressions (colour and alpha of A and B). This fixture carries text, and font subset and CMap compression share the `deflate` probe stage and its ordinals 0 and 1 (`writer.rs:852`, 863, 905 and 923). Raw image compressions are therefore counted structurally, as image XObject and SMask objects whose dictionary declares `/FlateDecode` without `/DecodeParms`. Base writes 7 image XObjects, 5 SMasks and 10 raw image compressions. The `/Subtype /Image` count, which includes SMask objects, falls from 12 to 6.
+
+**A306-5 repeated logo.** One qualified 8-bit RGB noninterlaced PNG L with no ancillary chunk. Pages 0 to 3 are direct and each draws L twice. Page 4 nests L once in a group. Nine occurrences.
+
+| Mode | Base decodes | F-X306 decodes | F-X306 XObjects | F-X306 SMasks | F-X306 raw image compressions | F-X306 predictor proofs |
+|---|---|---|---|---|---|---|
+| Window off | 9 | 1 | 1 | 0 | 0 | 1 |
+| Window on | 9 | 8 | 1 | 0 | 0 | 1 |
+| `fail_spawn` | 9 | 1 | 1 | 0 | 0 | 1 |
+
+Base writes 9 XObjects, no SMask, 9 raw image compressions and no predictor proof in every mode. The logo fixture carries no text, so no font compression enters the `deflate` stage and page content compression records the `page` stage. The test reads raw image compressions from the `deflate` records and also checks them structurally as above. A predictor proof is counted where `try_pdf_png_stream` returns `Some`. The equal XObject, SMask, compression and proof counts across the three modes are themselves asserted.
+
+**A306-5 repeated edit.** A Word document laid out through the default bundled route, then edited three times through a public body edit, with a deterministic layout after each edit. Base constructs 4 deterministic Engines and F-X306 constructs 1. Both record 4 layout invocations (`record_layout_invocation`, `document.rs:9453`). The construction count comes from a `#[cfg(test)]` counter at the deterministic miss constructor in `cached_deterministic_layout` (`document.rs:30092`), compiled out of shipping builds like the F-X305 probes. A counter inside `Engine::new_deterministic` would compile out of rdocx's test build, and the other `new_deterministic` callers (`document.rs:30157`, 54308, 54381 and 54423) are not counted.
+
+### Changed F-X305 assertions under F-X306 alone
+
+- `writer.rs:4298` to 4301 in `fx305_error_index_and_atomic_output`. Page 2 leaf 0 repeats A, which `record` publishes at page 0 leaf 4 on every route, so the serial walk resolves it as an identity hit and starts no decode job. The new value is false in every mode, `assert!(!decoded(2 << 16, false), "the nested walker resolves page 0 leaf 4's identity without decoding")`. This is not the entry token that `F-X305-design.md:94` rejects. `decoded` reads `completed`, which only `Fx305Job::done` writes after a real decode.
+- `lib.rs:1441` in `fx305_real_jobs_activate_after_layout`. `assert_eq!(text.matches("/SMask").count(), 5, "alpha masks")` becomes 2 in every mode, the masks of identities A and B. The message names the two identities.
+
+The remaining `image-decode` controls keep their values: `writer.rs:4296` and 4297 (page 0 leaves 5 and 7 on the worker, both first occurrences), the decode leg of the frontier cases at `writer.rs:4305` (leaves 4 and 5, both first occurrences), and `lib.rs:1695` to 1708 (per-page distinct images). The names checked at `writer.rs:4279` to 4286, every output equality across modes, the worker stage set at `lib.rs:1452` to 1463 and every raster, font and page control keep their values.
+
+### Composition with F-X301
+
+**Order, an INT decision.** F-X301 integrates first. It is in remediation, so its source and line numbers below are read-only pins of the F-X301 worktree `rdocx-s961-f-x301-claude` (claim Base 983d8b4e, uncommitted `crates/oxml-pdf/src/writer.rs` sha256 5d81304b, `image.rs` sha256 5806d628) and are re-pinned against its integrated source before F-X306 composes. F-X306 composes after it and waits while F-X301 has not integrated. A line re-pin carries these values over only when the F-X301 fixture and control are unchanged. If F-X301's remediation changes `fx301_repeated_image_layout`, adds or changes an assertion of `fx301_decoded_images_share_records_keep_occurrence_objects`, or changes the memo or its route, this composition reopens for review before F-X306 composes.
+
+**The F-X301 PDF decode memo is subsumed.** The F-X301 memo key is exact MIME, route and Arc identity or full bytes (`F-X301-design.md:377` to 378). The F-X306 identity uses the same equality (`F-X306-design.md:206`), publishes every successful decode as a mandatory entry and runs first. Every row the memo could enroll therefore already has a matching F-X306 entry, so the memo can never hit and saves no decode. F-X306's composition removes it and its charge as subsumed work: `ImageDecodeMemo`, its rows and its `decode_memo` call and drop in `write_pdf_impl`, the `FX301_DECODE_MEMO_ROWS`, `FX301_DECODE_BYTE_COMPARISONS` and `FX301_DECODE_DECLINE_RESERVE` test cells, and the memo legs of `fx301_decoder_key_is_current_and_policy_specific`. Its `image_decode_route` legs stay, because `ImageDecodeRoute` and `image_decode_route` stay as the route of the F-X306 identity key. The F-X286 composed census counts no PDF decode memo row and credits it no saving. Every decode avoided on a repeat is credited to F-X306 alone. The F-X301 raster memo (D2) is unaffected and stays, with every raster control and value. Nothing else in F-X301 changes.
+
+**A306-3 carries the PDF evidence of F-X301 A2 and A3.** The removed memo legs covered F-X301 rows A2 and A3 (`F-X301-design.md:62` to 63) on the PDF backend and killed its mutant M7 `decode-memo-media-id-only`. After composition `writer::tests::fx306_image_dedup_is_exact` carries that evidence. Besides its approved legs (MIME and route discriminator, forced digest collision, invalid and empty occurrences, enrollment decline), it adds:
+- a forced same-`MediaId`, different-bytes leg. Two occurrences share one `MediaId` and differ in encoded bytes. Each decodes, each owns its own XObject and pixels, and a later repeat of the first maps to the first owner. This kills the F-X306 analogue of F-X301's M7, an identity that admits `MediaId` equality.
+- an Arc identity leg. A repeat that shares the first occurrence's encoded `Arc` hits with no full byte comparison, and equal bytes in a new allocation hit after exactly one full comparison. Comparisons are counted by a `#[cfg(test)]` counter at the comparison site.
+- a repeated first-invalid leg. An invalid occurrence decodes again at every repeat and installs no identity.
+
+**Composed values.** F-X306 carries every value below in its own composition diff.
+
+- `writer.rs:4298` to 4301 is false in every mode, the F-X306-alone value above, replacing F-X301's `fx305_expect_parallel()` (`F-X301-design.md:760`).
+- `lib.rs:1441` is 2 in every mode.
+- `fx301_decoded_images_share_records_keep_occurrence_objects` (F-X301 worktree `writer.rs:3818` to 3882). Pages 0 to 2 are direct with A (`fx305_rgba_png(6, 5, 41)`, RGBA) twice, page 3 nests A in a group and page 4 is direct with A once.
+  - Completed `image-decode` jobs: window off 1, the default probe with the window on 6 (the three page pairs, no decode on page 3 or page 4), `fail_spawn` with the window on 1. Where `fx305_expect_parallel()` is false every mode is 1. This replaces `if window_on { 8 } else { 1 }` at `:3871`.
+  - `text.matches("/SMask ").count()` is 1 in every mode, replacing 8 at `:3862`.
+  - The `FX301_DECODE_MEMO_ROWS` assertion at `:3872` to 3876 is removed with the memo.
+  - The eight `/Im` name checks at `:3856` to 3861, the cross-mode byte equality at `:3878` and `Arc::strong_count(&png) == 9` at `:3881` keep their values. The last holds because F-X306's entry keys drop before public return (`F-X306-design.md:214`).
+  - The exact PDF digest at `:3863` to 3867, constant `FX301_REPEATED_IMAGE_PDF_DIGEST` at `:3815`, is derived independently. F-X301 is output-neutral (`F-X301-design.md:30` and 110), so the composed PDF must be byte-equal to the same fixture rendered by F-X306's own head before it rebases onto F-X301. On that head the fixture is built with the same PNG bytes, `MediaId`s, rectangles, pages and font list in the head's own `Vec` field representation, and rendered with `render_to_pdf_checked` in each of the three modes. The new constant is the digest of that F-X306-alone output. The composed output in every mode must be byte-equal to it, so the shared XObject and SMask dictionaries and streams, every page's `/Resources` and every other object are pinned by an independent build. The structural predicates stay as additional checks: cross-mode byte equality, the eight `/Im` names, 1 SMask, a `/Subtype /Image` count of 2, 2 raw image compressions counted structurally, the decode counts above, and every page's inflated content stream equal to the integrated F-X301 output without F-X306. The F-X306 receipt records the old constant 12577948115270441739, the new constant, both source identities (the F-X306 head before rebase and the composed tree) and both exact commands.
+  - The comments stating that every occurrence keeps its own XObject and soft mask, and that the window decodes every occurrence, are rewritten to the shared XObject and the per-site lookup above. This replaces "every occurrence keeps its own XObject, references and paint" (`F-X301-design.md:745`). Every occurrence keeps its own `/Im` name and paint and maps to the one A XObject and its one SMask.
+- `fx301_recent_pixels_keep_each_paint_context` is a raster control and keeps its values. F-X306 changes no raster route.
+
+**Superseded F-X301 plan text, each item until F-X306 composes.** The matching F-X301 note carries this identical list.
+
+| F-X301 plan line | Approved text | After F-X306 composes |
+|---|---|---|
+| 366 to 391 | The selected PDF `ImageDecodeMemo`, its key, owned source edge, enrollment and decline | Removed as subsumed by the F-X306 identity index. `ImageDecodeRoute` and `image_decode_route` stay as the route of the F-X306 key |
+| 472 to 475 | PDF key Arc and MIME costs and post-collection drop as D1 controls, and the PDF half of "actual decoder preparations are 1" | Removed with the memo. A306-3 and A306-5 carry the PDF decode and identity controls. The raster half stays |
+| 745 | "every occurrence keeps its own XObject, references and paint" | Every occurrence keeps its own `/Im` name and paint and maps to its identity's one XObject and optional SMask |
+| 749 to 754 | The F-X301 D1 decode route table | The F-X306 per-site table governs |
+| 760 | `writer.rs:4298` becomes `fx305_expect_parallel()` | False in every mode |
+| 764 | `fx301_decoded_images_share_records_keep_occurrence_objects` totals "Window off: one ... Window on: 8 ... `fail_spawn` with the window on: 8" | Window off 1, window on 6, `fail_spawn` 1, one XObject and one SMask, with the digest rule above |
+
+**HLD.** F-X306's HLD 08 update rewrites F-X301's "Output-neutral decoded image reuse" paragraph to describe the F-X306 identity index in place of the PDF decode memo, keeping its raster memo text. F-X306's AS_BUILT entry records the memo removal as subsumed F-X301 work.
+
+The matching note in the F-X301 plan records the same subsumption, values and supersession list. Both are adopted in one commit. At composition the F-X306 writer applies these fixed values to the integrated F-X301 test text after the re-pin, and changes no value beyond them.
+
+### Composition with F-X300 L8
+
+`document::tests::fx300_native_projection_preserves_actual_plain_owners`, row L8 of the approved F-X300 LOCAL roster (`F-X300-design.md:475`), pins Weak counts on the four body owners (plain paragraph, plain table, nonplain paragraph, edited plain paragraph). F-X300 wrote the pin while the Native deterministic miss built a fresh Engine on every call, so the only engine holding restart owner rows across calls was the retained normal-font engine.
+
+- `bound_first` is read after one normal layout and stays `[1, 1, 0, 1]`.
+- `bound_after_edit` is read after the warm normal layout and one deterministic layout (Base `document.rs:83787`). F-X306 retains the deterministic engine in the `Document`, and its restart record binds the same production `Weak` to each plain owner (`restart_owner_rows_for_replacement`, F-X300 owner rows). Each plain owner therefore holds one `Weak` from each retained engine and the nonplain paragraph none. The composed value is `[2, 2, 0, 2]`. The edited slot's new owner is bound by both engines after its writer ran.
+- The assertion at Base `document.rs:83837` to 83840, `assert_eq!((bound_first, bound_after_edit), (vec![1, 1, 0, 1], vec![1, 1, 0, 1]))`, becomes `(vec![1, 1, 0, 1], vec![2, 2, 0, 2])`. Its comment at 83834 to 83836 names both retained engines. Every other assertion of the test is unchanged and passes on the F-X306 source, since this pin is its final assertion and every earlier one is reached.
+- F-X306 carries the change in its own diff. No other F-X300 or F-X298 test moves on the F-X306 source.
+- Discrimination. The F-X306 mutant that does not put the deterministic engine back after a successful miss restores `[1, 1, 0, 1]`: it passes the old pin (custody `logs/mut-M9-on-L8.log`) and so fails the new value. The unmutated F-X306 source gives `[2, 2, 0, 2]` (custody `logs/041-scoped-layout-rdocx.log`, the only failure among 1,210 rdocx lib tests, with all 439 rdocx-layout lib tests passing).
+
+The matching F-X300 plan note records the same values, adopted in the same commit as this revision.
+
+### C2, PNG predictor proof
+
+`try_pdf_png_stream` runs on the caller when a new image entry is published after an identity miss, once per identity on every site, and the F-X305 decode jobs stay the complete `decode_image` call. A qualifying image has no alpha and no raw compression, so it forms no colour and alpha deflate pair, runs no `deflate_job` and records no `fx305_consumed("deflate", ...)` call (`writer.rs:905` and 923 stay on the raw branch only).
+
+On a window pair `record` is the earlier occurrence's serial consumer, so a qualifying earlier image's concatenated IDAT, expected plus one filtered buffer and row buffers are live beside the held later decoded result. That peak and the retained IDAT, which lives with its entry until the writer returns, belong to the F-X306 writer work count (A306-5 predictor bytes and rows) and to the F-X286 composed census as F-X306 writer ownership. The F-X305 decode ledger (`F-X305-design.md:254`) does not cover them.
+
+### C6, private overlay pieces
+
+The DeterministicEngine omission endpoint, its Native policy and census bindings and the section M controls (`F-X306-design.md:236` to 240) stay out of ordinary source and are owned by the F-X286 private overlay, which carries the composition amendment "S96.1 F306 DeterministicEngine", as for F-X308 (f95fa0d8). The overlay places its retention guard at the three shipping lifecycle points of section E: the put-back of the engine after the successful result Arc (`F-X306-design.md:166`), the staged-origin carry in `take_staged_commit_origin` and the swap in `finish_staged_candidate` (`:173` and 174). Under omission the slot therefore stays empty and every miss runs a cold Engine. For the DeterministicEngine endpoint, shipping source adds only the engine slot and its lifecycle. The dense name map, the image identity index, the predictor proof and the `result_font_ids` charge remain ordinary F-X306 source. A `#[cfg(test)]` work counter in the existing test carrier, such as the A306-5 constructor count, is ordinary F-X306 test code and not an overlay hook. F-X306's completion records the overlay pieces and the section M controls as pending in the F-X286 overlay, not as delivered.
+
+Adopted by the claude INT on 2026-11-13 after design review passes 1 to 4 (`~/rdocx-temp-custody-20261112/s961-f306-impl-1/reviews/F-X306-composition-clarification-pass-1.md` to `-pass-4.md`, the last sha256 178ae04e, 0 defects, 0 smells, 3 nitpicks). This text replaces the first version of this section committed at 853a168c. Pass 4 nitpicks applied here. The second engine's owner row charge is counted under the DeterministicEngine endpoint in the F-X286 census. Mutant M9 is rerun against the new L8 pin once it lands and its kill is recorded. Under F-X286 DeterministicEngine omission, and in NativeAll and PythonAll, the L8 second reading is the old `[1,1,0,1]`, which is the expected absence value and not a regression.

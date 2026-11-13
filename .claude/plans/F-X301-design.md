@@ -794,3 +794,38 @@ The converse is explicit. The registry admission at `publish_media_registry` and
 Old work, the registry yield, every existing limit and every original F-X286 obligation are unchanged.
 
 Adopted by the claude INT on 2026-11-13 after design review passes 1 (`~/rdocx-temp-custody-20261112/s961-f301-impl-1/reviews/F-X301-composition-clarification-pass-1.md`, sha256 b5d9c3e9, 1 defect, 4 smells, 2 nitpicks) and 2 (`-pass-2.md`, sha256 85f64d9c, 0 defects, 0 smells, 3 nitpicks). This text replaces the first version of this section committed at 4df09e1a. Pass 2 nitpicks applied here. The existing aggregate `debug_assert!` sums in the publish and stage methods also carry the registry terms, as plan lines 678 and 680 require. The reads flag is set true only inside `layout_inner`. Registry retirement runs after `enforce_restart_owner_rows_charge`, and each yield leg names the mutant it kills, a registry that does not retire or one that retires an F-X300 owner first. The per-mode fixtures are added legs inside the selected derived-work controls, and their RED against the claim Base is recorded with the window off, because with the window on Base and the fix both decode eight times.
+
+## INT note, F-X306 composition subsumes the PDF decode memo, 2026-11-13
+
+Recorded by the claude INT with the F-X306 composition clarification revision 4 (`~/rdocx-temp-custody-20261112/s961-f306-impl-1/CLARIFICATION-r4.md`), adopted in the same commit. This revision replaces the first note (`F-X301-NOTE.md`, sha256 4073b8aa), kept beside it as history. No user decision changes and no A301 row, no Q-S961-08 answer and no raster control changes. Line references to this story's test source are to the F-X301 worktree at claim Base 983d8b4e (uncommitted `crates/oxml-pdf/src/writer.rs` sha256 5d81304b, `image.rs` sha256 5806d628).
+
+**Order.** F-X301 integrates first and keeps its approved D1 decode memo, its controls and its values as they are. F-X306 composes after it and waits while this story has not integrated. If this story's remediation changes `fx301_repeated_image_layout`, adds or changes an assertion of `fx301_decoded_images_share_records_keep_occurrence_objects`, or changes the memo or its route, the composition reopens for review before F-X306 composes.
+
+**Subsumption.** The D1 memo key is exact MIME, route and Arc identity or full bytes (lines 377 to 378). The F-X306 image identity uses the same equality, publishes every successful decode as a mandatory entry and is looked up first on the serial walk. Once F-X306 is present, every row the memo could enroll already has a matching F-X306 entry, so the memo can never hit and saves no decode. F-X306's composition removes it and its charge as subsumed work: `ImageDecodeMemo`, its rows, the `decode_memo` call and drop in `write_pdf_impl`, the `FX301_DECODE_MEMO_ROWS`, `FX301_DECODE_BYTE_COMPARISONS` and `FX301_DECODE_DECLINE_RESERVE` test cells and the memo legs of `fx301_decoder_key_is_current_and_policy_specific`. Its `image_decode_route` legs stay, and `ImageDecodeRoute` and `image_decode_route` stay as the route of the F-X306 identity key. The F-X286 composed census counts no PDF decode memo row and credits it no saving. The D2 raster memo is unaffected and stays.
+
+**Evidence carrier.** After composition, F-X306's `writer::tests::fx306_image_dedup_is_exact` (A306-3) carries the PDF-backend evidence of rows A2 and A3 (lines 62 to 63) that the removed memo legs held. It adds a forced same-`MediaId`, different-bytes leg, the analogue of this story's mutant M7, an Arc identity hit with no full comparison beside an equal new allocation that costs exactly one, and a repeated first-invalid occurrence that decodes at every repeat and installs no identity.
+
+**Values F-X306 carries at composition.**
+
+- `fx301_decoded_images_share_records_keep_occurrence_objects` (`writer.rs:3818` to 3882):
+  - Completed `image-decode` jobs are 1 with the window off, 6 with the default probe and the window on, and 1 under `fail_spawn`, replacing `if window_on { 8 } else { 1 }` at `:3871`.
+  - The `/SMask ` count is 1 in every mode, replacing 8 at `:3862`.
+  - The `FX301_DECODE_MEMO_ROWS` assertion at `:3872` to 3876 is removed with the memo.
+  - The eight `/Im` names, cross-mode byte equality and `Arc::strong_count(&png) == 9` keep their values.
+  - The digest constant at `:3815` is derived independently. This story is output-neutral (lines 30 and 110), so the composed PDF must be byte-equal to the same fixture rendered by F-X306's own head before its rebase. The new constant is that F-X306-alone digest, and the composed output in every mode must byte-equal it. The structural predicates of the F-X306 clarification stay as additional checks. The F-X306 receipt records the old and new constants, both source identities and both commands.
+- The F-X305 assertion at `writer.rs:4298` to 4301 becomes false in every mode.
+
+**Superseded plan text, each item until F-X306 composes.** The F-X306 clarification carries this identical list.
+
+| F-X301 plan line | Approved text | After F-X306 composes |
+|---|---|---|
+| 366 to 391 | The selected PDF `ImageDecodeMemo`, its key, owned source edge, enrollment and decline | Removed as subsumed by the F-X306 identity index. `ImageDecodeRoute` and `image_decode_route` stay as the route of the F-X306 key |
+| 472 to 475 | PDF key Arc and MIME costs and post-collection drop as D1 controls, and the PDF half of "actual decoder preparations are 1" | Removed with the memo. A306-3 and A306-5 carry the PDF decode and identity controls. The raster half stays |
+| 745 | "every occurrence keeps its own XObject, references and paint" | Every occurrence keeps its own `/Im` name and paint and maps to its identity's one XObject and optional SMask |
+| 749 to 754 | The F-X301 D1 decode route table | The F-X306 per-site table governs |
+| 760 | `writer.rs:4298` becomes `fx305_expect_parallel()` | False in every mode |
+| 764 | `fx301_decoded_images_share_records_keep_occurrence_objects` totals "Window off: one ... Window on: 8 ... `fail_spawn` with the window on: 8" | Window off 1, window on 6, `fail_spawn` 1, one XObject and one SMask, with the digest rule above |
+
+**HLD.** F-X306's HLD 08 update rewrites this story's "Output-neutral decoded image reuse" paragraph to describe the F-X306 identity index in place of the PDF decode memo, keeping the raster memo text. F-X306's AS_BUILT entry records the removal.
+
+Nothing else in F-X301 changes.

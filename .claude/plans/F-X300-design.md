@@ -891,3 +891,18 @@ Two subcases of the approved L6 roster cannot be reached through any real input,
 ## Local provider checkpoint, 2026-11-13
 
 The claude INT approves the scoped local gate as the genuine LOCAL provider gate for the formal consumer F-X306, under the run-sprint dependency-prefix route. It actually passed LOCAL12 12 of 12 with the amendment 2 legs and L6 to L8, RED before GREEN on every slice, every listed mutant RED, strict lint, format, prose and skills sync, and independent microscope passes 1 to 3 and composition pass 1 ending at 0 defects and 0 smells. The composed tree matched the tracked hash baseline with 49 entries and 7 golden pixel buffers. The provider source is integrated at `ec008c7b`, the squash of the reviewed worker head `71499d3c`, and the integrated tree compiles cleanly for oxml-layout, rdocx-layout, rdocx and rdocx-cli with all targets. The bundled font base, shaping and paragraph indexes and restart owner rows that F-X306 composes with are in that source. Every final sprint obligation stays pending, including the consolidated timing and RSS campaign and the final output and font union. No AS_BUILT or SPRINT_TRACKER entry is written here.
+
+## INT note, F-X306 deterministic engine retention and L8, 2026-11-13
+
+Recorded by the claude INT with the F-X306 composition clarification revision 4 (`~/rdocx-temp-custody-20261112/s961-f306-impl-1/CLARIFICATION-r4.md`), adopted in the same commit. No user decision changes, and no approved F-X300 rule, limit, charge or LOCAL provider checkpoint changes.
+
+Row L8 of the approved LOCAL roster (line 475), `document::tests::fx300_native_projection_preserves_actual_plain_owners`, ends with a Weak-count pin on the four body owners. It was written while the Native deterministic miss built a fresh Engine on every call, so only the retained normal-font engine held restart owner rows across calls. F-X306 retains one deterministic Engine per `Document`. Its restart record binds the same production `Weak` to each plain owner through the unchanged owner-row path, so after the test's deterministic layout each plain owner holds one `Weak` from each retained engine.
+
+- `bound_first`, read after one normal layout, stays `[1, 1, 0, 1]`.
+- `bound_after_edit`, read after the warm normal layout and one deterministic layout, becomes `[2, 2, 0, 2]`. The nonplain paragraph still holds none, and the edited slot's new owner is bound by both engines after its writer ran.
+- The pin at `crates/rdocx/src/document.rs:83837` to 83840 (claim Base 2107127b of F-X306) becomes `(vec![1, 1, 0, 1], vec![2, 2, 0, 2])`, and its comment names both retained engines. Every other assertion of L8 is unchanged.
+- F-X306 carries the change in its own diff. A mutant that does not retain the deterministic engine restores `[1, 1, 0, 1]` and fails the new pin.
+
+The F-X300 checkpoint evidence at 77e10d34 stays valid for its source. The new value is F-X306 evidence. The owner-row charge of the second retained engine is counted with the F-X306 DeterministicEngine endpoint in the F-X286 composed census.
+
+Under F-X286 DeterministicEngine omission, and in NativeAll and PythonAll, the L8 second reading stays `[1,1,0,1]`, the expected absence value for section M.
