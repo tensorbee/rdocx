@@ -45,7 +45,7 @@
 | F-X305 | Render and export pages in parallel behind a feature | M | in-progress | claude |
 | F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L | done | - |
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | in-progress | claude |
-| F-X308 | Reduce binary size and tune build profiles | L | in-progress | claude |
+| F-X308 | Reduce binary size and tune build profiles | L | done | - |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M | in-progress | codex |
 | F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S | in-progress | claude |
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | M | done | - |

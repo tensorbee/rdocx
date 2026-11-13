@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 356 | 314 | 23 | 15 |
-| **Total** | **687** | **596** | **23** | **64** |
+| X, Cross-cutting | 356 | 315 | 22 | 15 |
+| **Total** | **687** | **597** | **22** | **64** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -887,7 +887,7 @@ HLD14 contract before adopting contributor changes.
 | F-X305 | Render and export pages in parallel behind a feature | S96.1 | M | in-progress |
 | F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | S96.1 | L | done |
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | S96.1 | M | in-progress |
-| F-X308 | Reduce binary size and tune build profiles | S96.1 | L | in-progress |
+| F-X308 | Reduce binary size and tune build profiles | S96.1 | L | done |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | S96.1 | M | in-progress |
 | F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S96.1 | S | in-progress |
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | S96.1 | M | done |
