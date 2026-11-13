@@ -9430,12 +9430,12 @@ Make every record's images, fragment parts and relationships survive in the comb
 ### F-X318, Rename bookmark references in rich mail merge header and footer copies
 
 **Sprint**: S96.1
-**Size**: M
+**Size**: L
 **Depends on**: F-X316
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md rich mail merge, 04-opc-and-packaging.md fragment part import.
 
-When a rich mail merge imports a fragment that carries a section break, its header and footer parts are copied, but the importer builds its bookmark identity map from the body, notes and comments only, so a REF field or anchor in a copied header or footer keeps the fragment's original bookmark name. It dangles in `mail_merge_rich` and `mail_merge_sections_rich` alike, and in sections mode a later record's header can resolve to the first record's bookmark. Found by the F-X316 microscope on 2026-11-13 (probes P7 and P8). Rename header and footer references with the same identity map as the body, and make the F-X316 section remap follow header and footer copies of later records. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.
+When a rich mail merge imports a fragment that carries a section break, its header and footer parts are copied, but the importer builds its bookmark identity map from the body, notes and comments only, so a REF field or anchor in a copied header or footer keeps the fragment's original bookmark name. It dangles in `mail_merge_rich` and `mail_merge_sections_rich` alike, and in sections mode a later record's header can resolve to the first record's bookmark. Found by the F-X316 microscope on 2026-11-13 (probes P7 and P8). Rename header and footer references with the same identity map as the body, and make the F-X316 section remap follow header and footer copies of later records. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration. Under the INT decision of 2026-11-13 it also assigns fresh identities to copied header and footer content, so a fragment whose header defines a bookmark no longer makes `mail_merge_sections_rich` refuse with a duplicate bookmark id, and copied headers no longer repeat drawing ids.
 
 ### F-X319, Rename region row fragment bookmarks once in rich mail merge
 
@@ -9476,4 +9476,14 @@ F-X298 changes the public body content vector and F-X301 changes the public imag
 **Spec reference**: 08-rendering-spec.md Word body metrics.
 
 Withdrawing the F-X290 body baseline rule under Q-S961-INT-31 reopened the 11 pt first line residual and the 0.511 pt saved line gap that F-X290 A4 was meant to close. Under Q-S961-INT-35 they are fixed in S96.1 with new Word 16.115 measurements at several sizes, under the Q-S961-INT-34 pin. Any rule must stay within tolerance of the Word 16 Calibri 48 pt measurement in `word_line_height_regressions::a_first_line_puts_its_baseline_where_word_draws_it`, use no fitted constant, and declare any hash delta exactly.
+
+### F-X323, Return the current layout after an owned text replacement
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md layout caches and staged publication.
+
+`Document::try_replace_all_expected_owned` runs the replacement on the consumed document and returns it through `finish_staged_candidate` without clearing its completed `layout_cache` and `deterministic_layout_cache`, so `layout_deterministic` returns the pre-replacement layout after a successful replacement. Public `replace_all` stages through `clone_for_staging`, which drops the caches, and is correct. Confirmed on 2026-11-13 and routed to S96.1 under Q-S961-INT-37. Invalidate exactly the caches the replacement makes stale, with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged.
 

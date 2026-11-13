@@ -55,10 +55,11 @@
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | done | - |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M | in-progress | claude |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | in-progress | claude |
-| F-X318 | Rename bookmark references in rich mail merge header and footer copies | M | pending | - |
+| F-X318 | Rename bookmark references in rich mail merge header and footer copies | L | pending | - |
 | F-X319 | Rename region row fragment bookmarks once in rich mail merge | S | pending | - |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
+| F-X323 | Return the current layout after an owned text replacement | S | pending | - |
 
 ## Sequencing note
 
@@ -314,6 +315,12 @@ On 2026-11-13 the F-X316 microscope found two pre-existing rich mail merge defec
 ## Final gate decisions and F-X321 and F-X322 intake
 
 On 2026-11-13 the INT compiled the final gate union (temp custody `s961-final-gate-plan-1`, 177 obligations) and the user decided four points. Under Q-S961-INT-33 the deliberate Rust source breaks of F-X298 and F-X301 are carried by a version bump in S96.1, registered as F-X321: the stable family moves to 0.18.0 and the incubating family to 0.16.0, with the release preflights and pinned assertions updated, so the final SemVer union passes. Under Q-S961-INT-34 native Word riders are pinned to the installed Word 16.115 and rerun in one session with the user present, with the 16.114.4 receipts kept as history. Under Q-S961-INT-35 the 11 pt first line residual and the 0.511 pt saved line gap that the F-X290 withdrawal reopened are fixed in S96.1 as F-X322, which needs new Word measurements at several sizes and must stay consistent with the Word 16 Calibri 48 pt measurement. Under Q-S961-INT-36 the final gate may use the network for tools and registries and push `sprint/s96.1` once for hosted CI, with no merge to main and no release tag.
+
+## F-X323 intake and F-X318 scope
+
+On 2026-11-13 the F-X306 writer confirmed on its claim Base that `try_replace_all_expected_owned` returns a document whose completed layout caches still hold the pre-replacement layout, so `layout_deterministic` hands back the old layout after a successful owned replacement, while public `replace_all` builds its candidate without caches and is correct. Under Q-S961-INT-37 the user chose to fix it in S96.1 as F-X323.
+
+The F-X318 design probes also showed that a fragment whose header defines a bookmark makes `mail_merge_sections_rich` refuse with a duplicate bookmark id, likely an F-X316 regression, and that copied headers repeat drawing id 1. Both are header identity faults in the code F-X318 already changes, so the INT folds them into F-X318, which assigns fresh identities to copied header and footer content as well as renaming its references.
 
 ## Finding, story editor redundant namespace declarations
 
