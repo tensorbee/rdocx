@@ -43,7 +43,7 @@
 | F-X303 | Reduce package open copies and XML capture allocations | M | in-progress | codex |
 | F-X304 | Release the GIL for open, save and structural edits | S | in-progress | claude |
 | F-X305 | Render and export pages in parallel behind a feature | M | in-progress | claude |
-| F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L | in-progress | claude |
+| F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L | done | - |
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | in-progress | claude |
 | F-X308 | Reduce binary size and tune build profiles | L | in-progress | claude |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M | in-progress | codex |
