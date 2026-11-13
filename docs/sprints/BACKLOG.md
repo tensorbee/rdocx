@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 348 | 311 | 23 | 10 |
-| **Total** | **679** | **593** | **23** | **59** |
+| X, Cross-cutting | 348 | 312 | 22 | 10 |
+| **Total** | **679** | **594** | **22** | **59** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -897,7 +897,7 @@ HLD14 contract before adopting contributor changes.
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S96.1 | S | done |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | S96.1 | M | done |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S96.1 | S | in-progress |
-| F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | S96.1 | L | in-progress |
+| F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | S96.1 | L | done |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S96.1 | S | done |
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S97 | S | pending |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S96.1 | S | pending |
