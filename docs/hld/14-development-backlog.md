@@ -9517,7 +9517,7 @@ Withdrawing the F-X290 body baseline rule under Q-S961-INT-31 reopened the 11 pt
 
 The `issue435` tests in `crates/rpptx/tests/integration.rs` create `rpptx-issue435-*` temporary directories through `issue435_temp_directory` and leave about 60 behind on every passing run of the integration binary. Found by the ten-slide investigation on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-38. Remove each directory when its test ends, pass or fail, with a control showing a full run leaves none, independent review and its own labelled commit. No product source changes. The hash harness is expected unchanged.
 
-### F-X327, Evaluate fields in a first-page header part retyped as an even header
+### F-X327, Evaluate fields in even headers and footers while even and odd headers are off
 
 **Sprint**: S96.1
 **Size**: S

@@ -63,7 +63,7 @@
 | F-X324 | Escape story text and part names in CLI Markdown conversion | S | pending | - |
 | F-X325 | Keep rpptx-cli lint-clean without the default template feature | S | pending | - |
 | F-X326 | Remove the temporary directories the issue435 tests create | S | pending | - |
-| F-X327 | Evaluate fields in a first-page header part retyped as an even header | S | pending | - |
+| F-X327 | Evaluate fields in even headers and footers while even and odd headers are off | S | pending | - |
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S | pending | - |
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S | pending | - |
 | F-X329 | Give template range copies their own header pictures and references | M | pending | - |
@@ -339,6 +339,10 @@ The F-X321 design revision 4 run found that the full README gate fails at canoni
 ## F-X318 approval and Q-F318-6
 
 The INT approved the F-X318 design on 2026-11-13 after three independent design contract passes, the last at 0 defects and 0 smells. Q-F318-6 is answered B: bookmarks defined in imported note and comment copies that collide with later body bookmarks are folded into F-X318 with their own acceptance criterion and mutant, rather than registered as a new F-ID. The title becomes "Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct" in every carrier. Design contract pass 3 also saw `evaluate_fields` refuse a synthetic document whose first-page header part is retyped as an even header, on the unmerged source as well, so it predates F-X318 and F-X319. It is logged for later triage if an authored even header reproduces it.
+
+## Word 16.115 user session checklist
+
+The single Word 16.115 session with the user, pinned under Q-S961-INT-34, carries these exports beyond the final native riders. F-X322 supplies the session package with preflight and postflight checks and its six fixtures. F-X327 A7 adds one fixture opened, toggled once for different odd and even pages, saved and inspected for its header references and setting. F-X329 A11 adds two template range exports from its `word-fixtures/`. Each story's plan names the exact files, and none of the added checks gates its story.
 
 ## F-X330 intake
 

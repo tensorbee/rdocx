@@ -906,7 +906,7 @@ HLD14 contract before adopting contributor changes.
 | F-X324 | Escape story text and part names in CLI Markdown conversion | S96.1 | S | pending |
 | F-X325 | Keep rpptx-cli lint-clean without the default template feature | S96.1 | S | pending |
 | F-X326 | Remove the temporary directories the issue435 tests create | S96.1 | S | pending |
-| F-X327 | Evaluate fields in a first-page header part retyped as an even header | S96.1 | S | pending |
+| F-X327 | Evaluate fields in even headers and footers while even and odd headers are off | S96.1 | S | pending |
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S96.1 | S | pending |
 | F-X329 | Give template range copies their own header pictures and references | S96.1 | M | pending |
 | F-X330 | Escape carriage returns and table delimiter rows in Markdown conversion | S96.1 | S | pending |
