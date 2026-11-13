@@ -373,7 +373,7 @@ impl PyTableCollection {
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyTable>> {
         let path = self
             .document
-            .borrow(py)
+            .try_borrow(py)?
             .revisions
             .capture(smallvec![PathSeg::Body(index)]);
         Py::new(
@@ -385,12 +385,12 @@ impl PyTableCollection {
 
 #[pymethods]
 impl PyTableCollection {
-    fn __len__(&self, py: Python<'_>) -> usize {
-        self.document.borrow(py).cached_body_table_count()
+    fn __len__(&self, py: Python<'_>) -> PyResult<usize> {
+        Ok(self.document.try_borrow(py)?.cached_body_table_count())
     }
 
     fn __getitem__(&self, py: Python<'_>, key: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        let len = self.__len__(py);
+        let len = self.__len__(py)?;
         if let Ok(index) = key.extract::<isize>() {
             return Ok(self
                 .item(py, normalize_index(index, len, "table")?)?
@@ -437,7 +437,7 @@ impl PyTableIterator {
 
     fn __next__(&mut self, py: Python<'_>) -> PyResult<Option<Py<PyTable>>> {
         let collection = PyTableCollection::new(self.document.clone_ref(py));
-        if self.index >= collection.__len__(py) {
+        if self.index >= collection.__len__(py)? {
             return Ok(None);
         }
         let index = self.index;
@@ -487,7 +487,7 @@ impl PyTable {
         self.furniture_scope = furniture_scope;
         let index = table_index(&self.path)?;
         {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             match document
                 .indexed_table_location(index, &self.related, None)
                 .map(Ok)
@@ -555,12 +555,12 @@ impl PyTable {
         if let (Some(owner), Some(_)) = (&self.owner, &self.related) {
             self.path
                 .validate_scopes(
-                    &self.document.borrow(py).revisions,
+                    &self.document.try_borrow(py)?.revisions,
                     "table",
                     "Re-fetch it from its current physical owner.",
                 )
                 .map_err(|error| stale_to_pyerr(py, error))?;
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             return document
                 .indexed_table_owner_location(owner)
                 .map(Ok)
@@ -573,12 +573,12 @@ impl PyTable {
     fn read<T>(&self, py: Python<'_>, read: impl FnOnce(rdocx::TableRef<'_>) -> T) -> PyResult<T> {
         let index = self.validate(py)?;
         TableLocation::new(index, &self.current_related(py)?)
-            .read(&self.document.borrow(py).inner, read)
+            .read(&self.document.try_borrow(py)?.inner, read)
             .map_err(|error| rdocx_to_pyerr(py, error))
     }
     pub(crate) fn direct_body_index(&self, py: Python<'_>) -> PyResult<usize> {
         let index = self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         if let Some(location) = &self.current_related(py)? {
             let location = TableLocation::refreshed(&document.inner, location)
                 .map_err(|error| rdocx_to_pyerr(py, error))?;
@@ -601,7 +601,7 @@ impl PyTable {
             .ok_or_else(|| PyValueError::new_err("content handle is not a direct body child"))
     }
     pub(crate) fn validate(&self, py: Python<'_>) -> PyResult<usize> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.path
             .validate_scopes(
                 &document.revisions,
@@ -624,7 +624,7 @@ impl PyTable {
     ) -> PyResult<T> {
         let index = self.validate(py)?;
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let result = TableLocation::new(index, &current_related.clone())
             .edit(&mut candidate, edit)
@@ -657,7 +657,7 @@ impl PyTable {
     #[getter]
     fn xml(&self, py: Python<'_>) -> PyResult<String> {
         self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let owner = self
             .owner
             .as_ref()
@@ -688,7 +688,7 @@ impl PyTable {
 
     fn replace_xml(&self, py: Python<'_>, xml: &str) -> PyResult<()> {
         self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let owner = self
             .owner
             .as_ref()
@@ -713,7 +713,7 @@ impl PyTable {
         self.validate(py)?;
         let path = match &self.owner {
             Some(owner) => {
-                let document = self.document.borrow(py);
+                let document = self.document.try_borrow(py)?;
                 document.capture_current_view(
                     owner,
                     self.path.segs.clone(),
@@ -738,7 +738,7 @@ impl PyTable {
     fn cell(&self, py: Python<'_>, row: isize, col: isize) -> PyResult<Py<PyCell>> {
         let (row, col) = self.cell_coordinates(py, row, col)?;
         let table_index = table_index(&self.path)?;
-        let path = self.document.borrow(py).revisions.capture(smallvec![
+        let path = self.document.try_borrow(py)?.revisions.capture(smallvec![
             PathSeg::Body(table_index),
             PathSeg::Row(row),
             PathSeg::Cell(col)
@@ -776,7 +776,7 @@ impl PyTable {
     fn set_style(&self, py: Python<'_>, value: &str) -> PyResult<()> {
         let index = self.validate(py)?;
         let related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let style_id = checked_table_style(py, &mut candidate, value)?;
         TableLocation::new(index, &related)
@@ -1144,7 +1144,7 @@ impl PyTable {
         let (row, col) = self.cell_coordinates(py, row, col)?;
         let table_index = self.validate(py)?;
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let changed = {
             TableLocation::new(table_index, &current_related.clone())
@@ -1186,7 +1186,7 @@ impl PyTable {
     fn add_row(&self, py: Python<'_>) -> PyResult<Py<PyRow>> {
         let index = self.validate(py)?;
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let inserted = match &current_related.clone() {
             None => candidate.add_empty_table_row(index),
@@ -1238,7 +1238,7 @@ impl PyTable {
             ));
         }
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         match &current_related.clone() {
             None => candidate.insert_table_column(table_index, index, before),
@@ -1264,7 +1264,7 @@ impl PyTable {
     fn delete_column(&self, py: Python<'_>, index: usize) -> PyResult<()> {
         let table_index = self.validate(py)?;
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         match &current_related.clone() {
             None => candidate.delete_table_column(table_index, index),
@@ -1291,7 +1291,7 @@ impl PyTable {
         let table_index = self.validate(py)?;
         let result = {
             let current_related = self.current_related(py)?;
-            let mut document = self.document.borrow_mut(py);
+            let mut document = self.document.try_borrow_mut(py)?;
             let mut candidate = document.inner.clone_for_staging();
             let row_count = TableLocation::new(table_index, &current_related.clone())
                 .read(&candidate, |table| table.row_count())
@@ -1343,7 +1343,7 @@ impl PyTable {
     fn remove_row(&self, py: Python<'_>, index: isize) -> PyResult<()> {
         let table_index = self.validate(py)?;
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let row_count = TableLocation::new(table_index, &current_related.clone())
             .read(&candidate, |table| table.row_count())
@@ -1399,13 +1399,13 @@ impl PyRowCollection {
     fn current_related(&self, py: Python<'_>) -> PyResult<Option<rdocx::ContentLocation>> {
         self.table_path
             .validate_scopes(
-                &self.document.borrow(py).revisions,
+                &self.document.try_borrow(py)?.revisions,
                 "table grid view",
                 "Re-fetch it from its current physical table.",
             )
             .map_err(|error| stale_to_pyerr(py, error))?;
         if let (Some(owner), Some(_)) = (&self.table_owner, &self.related) {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             return document
                 .indexed_table_owner_location(owner)
                 .map(Ok)
@@ -1416,7 +1416,7 @@ impl PyRowCollection {
     }
 
     fn validate(&self, py: Python<'_>) -> PyResult<usize> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.table_path
             .validate_scopes(
                 &document.revisions,
@@ -1429,12 +1429,14 @@ impl PyRowCollection {
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         let index = self.validate(py)?;
         if let Some(owner) = &self.table_owner
-            && let Some(rows) = self.document.borrow(py).cached_table_rows(owner)
+            && let Some(rows) = self.document.try_borrow(py)?.cached_table_rows(owner)
         {
             return Ok(rows.len());
         }
         TableLocation::new(index, &self.current_related(py)?)
-            .read(&self.document.borrow(py).inner, |table| table.row_count())
+            .read(&self.document.try_borrow(py)?.inner, |table| {
+                table.row_count()
+            })
             .map_err(|error| rdocx_to_pyerr(py, error))
     }
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyRow>> {
@@ -1558,7 +1560,7 @@ impl PyRow {
         self.furniture_scope = furniture_scope;
         let index = table_index(&self.path)?;
         {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             match document
                 .indexed_table_location(index, &self.related, None)
                 .map(Ok)
@@ -1615,13 +1617,13 @@ impl PyRow {
     fn current_related(&self, py: Python<'_>) -> PyResult<Option<rdocx::ContentLocation>> {
         self.path
             .validate_scopes(
-                &self.document.borrow(py).revisions,
+                &self.document.try_borrow(py)?.revisions,
                 "table grid view",
                 "Re-fetch it from its current physical table.",
             )
             .map_err(|error| stale_to_pyerr(py, error))?;
         if let (Some(owner), Some(_)) = (&self.table_owner, &self.related) {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             return document
                 .indexed_table_owner_location(owner)
                 .map(Ok)
@@ -1632,7 +1634,7 @@ impl PyRow {
     }
 
     fn validate(&self, py: Python<'_>) -> PyResult<(usize, usize)> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.path
             .validate_scopes(
                 &document.revisions,
@@ -1646,7 +1648,7 @@ impl PyRow {
     fn read<T>(&self, py: Python<'_>, read: impl FnOnce(rdocx::RowRef<'_>) -> T) -> PyResult<T> {
         let (table, row) = self.validate(py)?;
         TableLocation::new(table, &self.current_related(py)?)
-            .read(&self.document.borrow(py).inner, |table| {
+            .read(&self.document.try_borrow(py)?.inner, |table| {
                 let row = table
                     .row(row)
                     .ok_or_else(|| PyIndexError::new_err("row index out of range"))?;
@@ -1664,7 +1666,7 @@ impl PyRow {
     ) -> PyResult<()> {
         let (table, row) = self.validate(py)?;
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         TableLocation::new(table, &current_related.clone())
             .edit(&mut candidate, |table| {
@@ -1794,13 +1796,13 @@ impl PyCellCollection {
     fn current_related(&self, py: Python<'_>) -> PyResult<Option<rdocx::ContentLocation>> {
         self.row_path
             .validate_scopes(
-                &self.document.borrow(py).revisions,
+                &self.document.try_borrow(py)?.revisions,
                 "table grid view",
                 "Re-fetch it from its current physical table.",
             )
             .map_err(|error| stale_to_pyerr(py, error))?;
         if let (Some(owner), Some(_)) = (&self.table_owner, &self.related) {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             return document
                 .indexed_table_owner_location(owner)
                 .map(Ok)
@@ -1811,7 +1813,7 @@ impl PyCellCollection {
     }
 
     fn validate(&self, py: Python<'_>) -> PyResult<(usize, usize)> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.row_path
             .validate_scopes(
                 &document.revisions,
@@ -1824,7 +1826,7 @@ impl PyCellCollection {
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         let (table, row) = self.validate(py)?;
         if let Some(owner) = &self.table_owner
-            && let Some(rows) = self.document.borrow(py).cached_table_rows(owner)
+            && let Some(rows) = self.document.try_borrow(py)?.cached_table_rows(owner)
         {
             return rows
                 .get(row)
@@ -1832,7 +1834,7 @@ impl PyCellCollection {
                 .ok_or_else(|| PyIndexError::new_err("row index out of range"));
         }
         TableLocation::new(table, &self.current_related(py)?)
-            .read(&self.document.borrow(py).inner, |table| {
+            .read(&self.document.try_borrow(py)?.inner, |table| {
                 table.row(row).map(|row| row.cell_count())
             })
             .map_err(|error| rdocx_to_pyerr(py, error))?
@@ -1978,7 +1980,7 @@ impl PyCell {
         let row = row_index(&self.path)?;
         let cell = cell_index(&self.path)?;
         {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             match document
                 .indexed_table_location(table, &self.related, None)
                 .map(Ok)
@@ -2024,13 +2026,13 @@ impl PyCell {
     fn current_related(&self, py: Python<'_>) -> PyResult<Option<rdocx::ContentLocation>> {
         self.path
             .validate_scopes(
-                &self.document.borrow(py).revisions,
+                &self.document.try_borrow(py)?.revisions,
                 "cell",
                 "Re-fetch it from its current physical owner.",
             )
             .map_err(|error| stale_to_pyerr(py, error))?;
         if let (Some(owner), Some(_)) = (&self.owner, &self.related) {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             if let Some(table) = document.indexed_cell_parent_location(owner) {
                 return Ok(Some(table));
             }
@@ -2042,7 +2044,7 @@ impl PyCell {
     }
 
     fn validate(&self, py: Python<'_>) -> PyResult<(usize, usize, usize)> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.path
             .validate_scopes(
                 &document.revisions,
@@ -2060,7 +2062,7 @@ impl PyCell {
     fn read<T>(&self, py: Python<'_>, read: impl FnOnce(rdocx::CellRef<'_>) -> T) -> PyResult<T> {
         let (table, row, cell) = self.validate(py)?;
         TableLocation::new(table, &self.current_related(py)?)
-            .read(&self.document.borrow(py).inner, |table| {
+            .read(&self.document.try_borrow(py)?.inner, |table| {
                 let cell = table
                     .cell(row, cell)
                     .ok_or_else(|| PyIndexError::new_err("cell index out of range"))?;
@@ -2078,7 +2080,7 @@ impl PyCell {
     ) -> PyResult<()> {
         let (table, row, cell) = self.validate(py)?;
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut retained = None;
         if let Some(owner) = &self.owner
             && let Some((slot, ordinal, local_row, local_cell)) = document.local_cell_route(owner)
@@ -2163,7 +2165,7 @@ impl PyCell {
     #[getter]
     fn xml(&self, py: Python<'_>) -> PyResult<String> {
         self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let owner = self
             .owner
             .as_ref()
@@ -2198,7 +2200,7 @@ impl PyCell {
 
     fn replace_xml(&self, py: Python<'_>, xml: &str) -> PyResult<()> {
         self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let owner = self
             .owner
             .as_ref()
@@ -2244,7 +2246,7 @@ impl PyCell {
         let height = crate::document::checked_section_length(height, "picture height")?
             .map(rdocx::Length::emu);
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let story = if current_related.is_none() {
             // Preserve the direct-table lookup's current error and work ordering.
             crate::document::note_fx260_word(document.inner.content_count().max(1));
@@ -2319,7 +2321,7 @@ impl PyCell {
         let (table, row, cell) = self.validate(py)?;
         let related = match &self.current_related(py)? {
             Some(location) => {
-                let document = self.document.borrow(py);
+                let document = self.document.try_borrow(py)?;
                 let location = TableLocation::refreshed(&document.inner, location)
                     .map_err(|error| rdocx_to_pyerr(py, error))?;
                 Some(
@@ -2332,7 +2334,7 @@ impl PyCell {
             None => None,
         };
         self.document
-            .borrow_mut(py)
+            .try_borrow_mut(py)?
             .scoped_replacement(py, "Cell.replace_text", |document| match related.as_ref() {
                 Some(story) => {
                     document.try_replace_text_in_story_cell_owned(story, old, new, expect)
@@ -2363,7 +2365,7 @@ impl PyCell {
         let (other_table, other_row, other_cell) = other.validate(py)?;
         let related = this.current_related(py)?;
         let other_related = other.current_related(py)?;
-        let mut document = this.document.borrow_mut(py);
+        let mut document = this.document.try_borrow_mut(py)?;
         let location = TableLocation::new(table, &related)
             .native(&document.inner)
             .map_err(|e| rdocx_to_pyerr(py, e))?;
@@ -2433,7 +2435,7 @@ impl PyCell {
             return Ok(());
         }
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         match &current_related.clone() {
             Some(location) => {
@@ -2484,15 +2486,15 @@ impl PyCell {
     #[getter]
     fn tables<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         let (table, row, cell) = self.validate(py)?;
-        let cached = self
-            .owner
-            .as_ref()
-            .and_then(|owner| self.document.borrow(py).cached_cell_tables(owner));
+        let cached = match self.owner.as_ref() {
+            Some(owner) => self.document.try_borrow(py)?.cached_cell_tables(owner),
+            None => None,
+        };
         let locations = match cached {
             Some(locations) => locations,
             None => {
                 let current_related = self.current_related(py)?;
-                let document = self.document.borrow(py);
+                let document = self.document.try_borrow(py)?;
                 let story =
                     self.physical_story(py, &document.inner, &current_related, table, row, cell)?;
                 document
@@ -2509,7 +2511,7 @@ impl PyCell {
         for location in locations {
             let path = self
                 .document
-                .borrow(py)
+                .try_borrow(py)?
                 .revisions
                 .capture(smallvec![PathSeg::Body(location.index_path()[0])]);
             tables.push(Py::new(
@@ -2524,7 +2526,7 @@ impl PyCell {
     fn add_table(&self, py: Python<'_>, rows: usize, cols: usize) -> PyResult<Py<PyTable>> {
         let (table, row, cell) = self.validate(py)?;
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let story = self.physical_story(py, &candidate, &current_related, table, row, cell)?;
         let before = candidate
@@ -2590,7 +2592,7 @@ impl PyCell {
     fn set_text(&self, py: Python<'_>, value: &str) -> PyResult<()> {
         let (table, row, cell) = self.validate(py)?;
         let current_related = self.current_related(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         if let Some(owner) = &self.owner
             && let Some(location) = document.indexed_cell_parent_location(owner)
             && let Some((slot, ordinal, row, cell)) = document.local_cell_route(owner)
@@ -2640,7 +2642,7 @@ impl PyCell {
         self.validate(py)?;
         let path = match &self.owner {
             Some(owner) => {
-                let document = self.document.borrow(py);
+                let document = self.document.try_borrow(py)?;
                 document.capture_current_view(
                     owner,
                     self.path.segs.clone(),
@@ -2665,7 +2667,7 @@ impl PyCell {
         let (table, row, cell) = self.validate(py)?;
         let result = {
             let current_related = self.current_related(py)?;
-            let mut document = self.document.borrow_mut(py);
+            let mut document = self.document.try_borrow_mut(py)?;
             let mut candidate = document.inner.clone_for_staging();
             let paragraph = TableLocation::new(table, &current_related.clone())
                 .edit(&mut candidate, |table| {
@@ -2870,13 +2872,13 @@ impl PyCellParagraphCollection {
     fn current_related(&self, py: Python<'_>) -> PyResult<Option<rdocx::ContentLocation>> {
         self.cell_path
             .validate_scopes(
-                &self.document.borrow(py).revisions,
+                &self.document.try_borrow(py)?.revisions,
                 "cell paragraph collection",
                 "Re-fetch it from its current physical cell.",
             )
             .map_err(|error| stale_to_pyerr(py, error))?;
         if let (Some(owner), Some(_)) = (&self.cell_owner, &self.related) {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             if let Some(table) = document.indexed_cell_parent_location(owner) {
                 return Ok(Some(table));
             }
@@ -2888,7 +2890,7 @@ impl PyCellParagraphCollection {
     }
 
     fn validate(&self, py: Python<'_>) -> PyResult<(usize, usize, usize)> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.cell_path
             .validate_scopes(
                 &document.revisions,
@@ -2905,12 +2907,15 @@ impl PyCellParagraphCollection {
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         let (table, row, cell) = self.validate(py)?;
         if let Some(owner) = &self.cell_owner
-            && let Some(count) = self.document.borrow(py).cached_cell_paragraph_count(owner)
+            && let Some(count) = self
+                .document
+                .try_borrow(py)?
+                .cached_cell_paragraph_count(owner)
         {
             return Ok(count);
         }
         TableLocation::new(table, &self.current_related(py)?)
-            .read(&self.document.borrow(py).inner, |table| {
+            .read(&self.document.try_borrow(py)?.inner, |table| {
                 table.cell(row, cell).map(|cell| cell.paragraph_count())
             })
             .map_err(|error| rdocx_to_pyerr(py, error))?
@@ -2920,11 +2925,14 @@ impl PyCellParagraphCollection {
         self.validate(py)?;
         let mut segments = self.cell_path.segs.clone();
         segments.push(PathSeg::Para(index));
-        let path = self.document.borrow(py).revisions.capture(segments);
-        let cached = self
-            .cell_owner
-            .as_ref()
-            .and_then(|owner| self.document.borrow(py).cached_cell_paragraph(owner, index));
+        let path = self.document.try_borrow(py)?.revisions.capture(segments);
+        let cached = match self.cell_owner.as_ref() {
+            Some(owner) => self
+                .document
+                .try_borrow(py)?
+                .cached_cell_paragraph(owner, index),
+            None => None,
+        };
         if let Some(location) = cached {
             let paragraph = if self.related.is_some() {
                 PyParagraph::for_story(self.document.clone_ref(py), path, location)
@@ -2939,7 +2947,7 @@ impl PyCellParagraphCollection {
         let related = match &self.current_related(py)? {
             Some(location) => {
                 let (_, row, cell) = self.validate(py)?;
-                let document = self.document.borrow(py);
+                let document = self.document.try_borrow(py)?;
                 let location = TableLocation::refreshed(&document.inner, location)
                     .map_err(|error| rdocx_to_pyerr(py, error))?;
                 Some(

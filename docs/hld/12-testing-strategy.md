@@ -3861,6 +3861,30 @@ edits exactly, while changed attributes and section removal refuse atomically.
 A retained paragraph alias with an opaque section dependency must either stage
 a savable edit or refuse atomically. Allocation and hashing are not universally metered.
 
+F-X304 adds `fx304_*` cases to the existing `rdocx-py` and `rpptx-py` library
+tests and Python carriers. Root guard controls hold a real root `PyRefMut` or
+`PyRef` and call held public children through Python. They check the exact
+`RuntimeError`, compatible shared reads, every changed scalar getter,
+`slides.index` mapping, iterator index retention, generated receiver guards
+and unchanged held, fresh and saved state after release. Native interval
+controls run one selected operation per process. A cfg(test) marker inside the
+native closure records entry and exit for one armed invocation. A Rust worker
+requests attachment only once that invocation is inside, then runs real Python
+work and, where a root is live, one held child call. Credit needs the request
+and the completed work wholly inside the interval. The attached predecessor
+shows the request inside and the work only after exit. The join runs detached
+and is never the witness. Each process first admits the loaded interpreter as
+GIL-enabled CPython 3.12 and refuses a run whose version, prefix, loaded
+library, library hash or effective PyO3 link library differs from the frozen
+identity file named by `FX304_FROZEN_IDENTITY`. The installed carriers run one
+parametrized case per new branch through the existing Word and PPT GIL
+helpers. Each case checks its public result before the progress assertion, and
+the PPT default gets one call. Callback order, first error, short write, a late
+part parse failure with its exact class and message, and held and fresh slide
+controls sit beside them. These are functional
+scheduling checks, not timing evidence. The installed wheel, typing and
+consolidated qualification remain final-sprint evidence.
+
 Issue 392 local tests cover placeholder idx gaps, ties-to-even percentage
 boundaries, generated `upArrow` geometry, painted table-row growth with
 unchanged stored height, `TextFrame.clear`, empty text followed by one new

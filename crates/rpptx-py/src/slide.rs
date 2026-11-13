@@ -39,7 +39,7 @@ pub struct PySlideLayout {
 
 impl PySlideLayout {
     fn validate(&self, py: Python<'_>) -> PyResult<usize> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(
             py,
             &presentation,
@@ -60,7 +60,7 @@ impl PySlideLayout {
         let index = self.validate(py)?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_path(smallvec![PathSeg::Layout(index)], None)?;
         crate::presentation::PyPptElement::new_checked(
             py,
@@ -74,7 +74,7 @@ impl PySlideLayout {
     fn set_name(&self, py: Python<'_>, name: Option<&str>) -> PyResult<()> {
         let index = self.validate(py)?;
         self.presentation
-            .borrow_mut(py)
+            .try_borrow_mut(py)?
             .inner
             .set_layout_name(index, name)
             .map_err(|error| crate::rpptx_to_pyerr(py, error))
@@ -85,14 +85,14 @@ impl PySlideLayout {
         let index = self.validate(py)?;
         let master = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .layout_master_index(index)
             .map_err(|error| crate::rpptx_to_pyerr(py, error))?;
         PySlideMasterCollection::new(
             self.presentation.clone_ref(py),
             self.presentation
-                .borrow(py)
+                .try_borrow(py)?
                 .capture_path(smallvec![], None)?,
         )
         .item(py, master)
@@ -103,7 +103,7 @@ impl PySlideLayout {
         let index = self.validate(py)?;
         let indices = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .layout_used_by_slides(index)
             .map_err(|error| crate::rpptx_to_pyerr(py, error))?;
@@ -112,7 +112,7 @@ impl PySlideLayout {
             .map(|index| {
                 let path = self
                     .presentation
-                    .borrow(py)
+                    .try_borrow(py)?
                     .capture_path(smallvec![PathSeg::Slide(index)], None)?;
                 Py::new(py, PySlide::new(self.presentation.clone_ref(py), path))
             })
@@ -125,7 +125,7 @@ impl PySlideLayout {
         let index = self.validate(py)?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(smallvec![PathSeg::Layout(index)])?;
         Py::new(
             py,
@@ -140,7 +140,7 @@ impl PySlideLayout {
     fn follow_master_background(&self, py: Python<'_>) -> PyResult<bool> {
         let index = self.validate(py)?;
         self.presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .has_explicit_background_at(rpptx::ShapeOwner::Layout(index))
             .map(|explicit| !explicit)
@@ -150,7 +150,7 @@ impl PySlideLayout {
     #[setter]
     fn set_follow_master_background(&self, py: Python<'_>, value: bool) -> PyResult<()> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .set_follow_master_background_at(rpptx::ShapeOwner::Layout(index), value)
@@ -171,7 +171,7 @@ impl PySlideLayout {
     fn show_master_shapes(&self, py: Python<'_>) -> PyResult<Option<bool>> {
         let index = self.validate(py)?;
         self.presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .show_master_shapes_at(rpptx::ShapeOwner::Layout(index))
             .map_err(|error| crate::rpptx_to_pyerr(py, error))
@@ -180,7 +180,7 @@ impl PySlideLayout {
     #[setter]
     fn set_show_master_shapes(&self, py: Python<'_>, value: Option<bool>) -> PyResult<()> {
         let index = self.validate(py)?;
-        let mut p = self.presentation.borrow_mut(py);
+        let mut p = self.presentation.try_borrow_mut(py)?;
         let mut candidate = p.inner.clone();
         candidate
             .set_show_master_shapes_at(rpptx::ShapeOwner::Layout(index), value)
@@ -202,7 +202,7 @@ impl PySlideLayout {
         let index = self.validate(py)?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(smallvec![PathSeg::Layout(index)])?;
         Py::new(
             py,
@@ -215,7 +215,7 @@ impl PySlideLayout {
         let index = self.validate(py)?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(smallvec![PathSeg::Layout(index)])?;
         Ok(PyShapeCollection::new(
             self.presentation.clone_ref(py),
@@ -228,7 +228,7 @@ impl PySlideLayout {
         let index = self.validate(py)?;
         Ok(self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .layout_name(index)
             .map(str::to_owned))
@@ -259,12 +259,12 @@ impl PySlideLayoutCollection {
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "slide layout collection",
             ".slide_layouts",
         )?;
-        Ok(self.presentation.borrow(py).inner.layout_count())
+        Ok(self.presentation.try_borrow(py)?.inner.layout_count())
     }
 
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PySlideLayout>> {
@@ -273,7 +273,7 @@ impl PySlideLayoutCollection {
             PySlideLayout {
                 presentation: self.presentation.clone_ref(py),
                 index,
-                path: self.presentation.borrow(py).capture_layout(index)?,
+                path: self.presentation.try_borrow(py)?.capture_layout(index)?,
             },
         )
     }
@@ -311,7 +311,7 @@ impl PySlideLayoutCollection {
             return Err(PyValueError::new_err("layout is not in this presentation"));
         }
         let index = layout.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         let inserted = candidate
             .duplicate_layout(index)
@@ -350,7 +350,7 @@ impl PySlideLayoutCollection {
             return Err(PyValueError::new_err("layout is not in this presentation"));
         }
         let index = layout.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .remove_layout(index)
@@ -436,7 +436,7 @@ impl PySlide {
     }
 
     pub(crate) fn validate(&self, py: Python<'_>) -> PyResult<usize> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(py, &presentation, &self.path, "slide", "")?;
         presentation
             .current_path(&self.path)
@@ -457,7 +457,7 @@ impl PySlide {
     fn slide_id(&self, py: Python<'_>) -> PyResult<u32> {
         let index = self.validate(py)?;
         self.presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .slide(index)
             .map(|slide| slide.id())
@@ -469,7 +469,7 @@ impl PySlide {
         let index = self.validate(py)?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_path(smallvec![PathSeg::Slide(index)], None)?;
         crate::presentation::PyPptElement::new_checked(
             py,
@@ -484,7 +484,7 @@ impl PySlide {
         let index = self.validate(py)?;
         let inventory = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .media(index)
             .map_err(|e| crate::rpptx_to_pyerr(py, e))?;
@@ -548,7 +548,7 @@ impl PySlide {
         let index = self.validate(py)?;
         Ok(self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .extract_media(index, shape_id)
             .map_err(|e| crate::rpptx_to_pyerr(py, e))?
@@ -565,7 +565,7 @@ impl PySlide {
     ) -> PyResult<()> {
         let index = self.validate(py)?;
         let media = crate::shape::MediaFile::read(media_file, mime_type)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .replace_media(index, shape_id, media.input())
@@ -584,7 +584,7 @@ impl PySlide {
 
     fn remove_media(&self, py: Python<'_>, shape_id: u32) -> PyResult<()> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let shape_index = presentation
             .inner
             .slide(index)
@@ -617,7 +617,7 @@ impl PySlide {
             presentation: self.presentation.clone_ref(py),
             path: self
                 .presentation
-                .borrow(py)
+                .try_borrow(py)?
                 .capture_xml_children_path(smallvec![PathSeg::Slide(self.validate(py)?)])?,
         })
     }
@@ -630,7 +630,7 @@ impl PySlide {
                 presentation: self.presentation.clone_ref(py),
                 path: self
                     .presentation
-                    .borrow(py)
+                    .try_borrow(py)?
                     .capture_xml_children_path(smallvec![PathSeg::Slide(self.validate(py)?)])?,
             },
         )
@@ -653,7 +653,7 @@ impl PySlide {
             PyShapeCollection::new(
                 self.presentation.clone_ref(py),
                 self.presentation
-                    .borrow(py)
+                    .try_borrow(py)?
                     .capture_xml_children_path(smallvec![PathSeg::Slide(self.validate(py)?)])?,
             ),
         )
@@ -667,7 +667,7 @@ impl PySlide {
             PyPlaceholderCollection::new(
                 self.presentation.clone_ref(py),
                 self.presentation
-                    .borrow(py)
+                    .try_borrow(py)?
                     .capture_xml_children_path(smallvec![PathSeg::Slide(self.validate(py)?)])?,
             ),
         )
@@ -681,7 +681,7 @@ impl PySlide {
     #[getter]
     fn notes_slide(&self, py: Python<'_>) -> PyResult<Py<PyNotesSlide>> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         if presentation
             .inner
             .slide(index)
@@ -729,7 +729,7 @@ impl PySlide {
         let index = self.validate(py)?;
         Ok(self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .slide(index)
             .and_then(|slide| slide.notes_text()))
@@ -739,7 +739,7 @@ impl PySlide {
     #[setter]
     fn set_notes_text(&self, py: Python<'_>, text: &str) -> PyResult<()> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .set_notes_text(index, text)
@@ -775,7 +775,7 @@ impl PySlide {
         notes: bool,
     ) -> PyResult<usize> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         let inner = &mut candidate;
         let count = py
@@ -802,7 +802,7 @@ impl PySlide {
     #[getter]
     fn slide_layout(&self, py: Python<'_>) -> PyResult<Py<PySlideLayout>> {
         let index = self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let layout = presentation
             .inner
             .slide_layout_index(index)
@@ -838,10 +838,16 @@ impl PySlide {
             ));
         }
         let layout_index = layout.validate(py)?;
-        if self.presentation.borrow(py).inner.slide_layout_index(index) == Some(layout_index) {
+        if self
+            .presentation
+            .try_borrow(py)?
+            .inner
+            .slide_layout_index(index)
+            == Some(layout_index)
+        {
             return Ok(());
         }
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .set_slide_layout(index, layout_index)
@@ -864,7 +870,7 @@ impl PySlide {
         let index = self.validate(py)?;
         Ok(self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .slide(index)
             .is_some_and(|slide| slide.hidden()))
@@ -874,7 +880,7 @@ impl PySlide {
     fn set_hidden(&self, py: Python<'_>, value: bool) -> PyResult<()> {
         let index = self.validate(py)?;
         self.presentation
-            .borrow_mut(py)
+            .try_borrow_mut(py)?
             .inner
             .slide_mut(index)
             .ok_or_else(|| PyIndexError::new_err(format!("slide index {index} is out of range")))?
@@ -891,7 +897,7 @@ impl PySlide {
                 presentation: self.presentation.clone_ref(py),
                 path: self
                     .presentation
-                    .borrow(py)
+                    .try_borrow(py)?
                     .capture_xml_children_path(smallvec![PathSeg::Slide(self.validate(py)?)])?,
             },
         )
@@ -901,7 +907,7 @@ impl PySlide {
     fn show_master_shapes(&self, py: Python<'_>) -> PyResult<Option<bool>> {
         let index = self.validate(py)?;
         self.presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .show_master_shapes_at(rpptx::ShapeOwner::Slide(index))
             .map_err(|error| crate::rpptx_to_pyerr(py, error))
@@ -910,7 +916,7 @@ impl PySlide {
     #[setter]
     fn set_show_master_shapes(&self, py: Python<'_>, value: Option<bool>) -> PyResult<()> {
         let index = self.validate(py)?;
-        let mut p = self.presentation.borrow_mut(py);
+        let mut p = self.presentation.try_borrow_mut(py)?;
         let mut candidate = p.inner.clone();
         candidate
             .set_show_master_shapes_at(rpptx::ShapeOwner::Slide(index), value)
@@ -933,7 +939,7 @@ impl PySlide {
         let index = self.validate(py)?;
         Ok(!self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .slide(index)
             .is_some_and(|slide| slide.has_explicit_background()))
@@ -942,7 +948,7 @@ impl PySlide {
     #[setter]
     fn set_follow_master_background(&self, py: Python<'_>, value: bool) -> PyResult<()> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .set_follow_master_background_at(rpptx::ShapeOwner::Slide(index), value)
@@ -962,7 +968,7 @@ impl PySlide {
     #[getter]
     fn comments<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         let index = self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         PyTuple::new(
             py,
             presentation
@@ -999,7 +1005,7 @@ impl PySlide {
                 "text_start and text_length require each other and shape_id",
             ));
         }
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         match shape_id {
             Some(shape_id) => candidate.add_comment_at_shape(
@@ -1037,7 +1043,7 @@ impl PySlide {
         let index = self.validate(py)?;
         let reply = rpptx::CommentReply::new(id, author_id, created, text)
             .map_err(|error| crate::rpptx_value_to_pyerr(py, error.to_string()))?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .reply_to_comment(index, comment_id, reply)
@@ -1058,7 +1064,7 @@ impl PySlide {
     /// Marks one comment thread resolved. A reply id is an unknown id.
     fn resolve_comment(&self, comment_id: &str, py: Python<'_>) -> PyResult<()> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .resolve_comment(index, comment_id)
@@ -1079,7 +1085,7 @@ impl PySlide {
     /// Removes one comment thread with its replies, or one reply.
     fn remove_comment(&self, comment_id: &str, py: Python<'_>) -> PyResult<()> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .remove_comment(index, comment_id)
@@ -1102,7 +1108,7 @@ impl PySlide {
         if from_ == to {
             return Ok(());
         }
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .move_comment(index, from_, to)
@@ -1131,7 +1137,7 @@ impl PySlide {
         if from_ == to {
             return Ok(());
         }
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .move_reply(index, comment_id, from_, to)
@@ -1178,18 +1184,18 @@ impl PySlideCollection {
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "slide collection",
             ".slides",
         )?;
-        Ok(self.presentation.borrow(py).inner.len())
+        Ok(self.presentation.try_borrow(py)?.inner.len())
     }
 
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PySlide>> {
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_path(smallvec![PathSeg::Slide(index)], None)?;
         Py::new(py, PySlide::new(self.presentation.clone_ref(py), path))
     }
@@ -1248,7 +1254,7 @@ impl PySlideCollection {
         let mut options = self.import_options(py, layout, index, keep_source_formatting, false)?;
         let slide = slide.extract::<PyRef<'_, PySlide>>()?;
         let source_index = slide.validate(py)?;
-        let source = slide.presentation.borrow(py).inner.clone();
+        let source = slide.presentation.try_borrow(py)?.inner.clone();
         if slide.presentation.is(&self.presentation)
             && options.layout_index.is_none()
             && !keep_source_formatting
@@ -1270,7 +1276,7 @@ impl PySlideCollection {
         py: Python<'_>,
         request: SlideImportRequest,
     ) -> PyResult<ImportedSlides> {
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         let (indexes, diagnostics) = candidate
             .import_slides(
@@ -1361,11 +1367,20 @@ impl PySlideCollection {
         }
         self.len(py)?;
         let layout_index = layout.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let index = presentation.inner.len();
-        let mut candidate = presentation.inner.clone();
-        candidate
-            .add_slide(layout_index)
+        // The guard stays live. Only the native candidate edit detaches.
+        let native = &presentation.inner;
+        let candidate = py
+            .detach(|| {
+                #[cfg(test)]
+                crate::presentation::fx304_native_mark("ppt-add-slide", true);
+                let mut candidate = native.clone();
+                let added = candidate.add_slide(layout_index).map(drop);
+                #[cfg(test)]
+                crate::presentation::fx304_native_mark("ppt-add-slide", false);
+                added.map(|()| candidate)
+            })
             .map_err(|error| crate::rpptx_to_pyerr(py, error))?;
         let survivors = presentation.unchanged_owners()?;
         let prepared = presentation.prepare_owners(
@@ -1401,10 +1416,19 @@ impl PySlideCollection {
         }
         self.len(py)?;
         let layout_index = layout.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
-        let mut candidate = presentation.inner.clone();
-        let index = candidate
-            .add_slide_at(layout_index, position)
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
+        // The guard stays live. Only the native candidate edit detaches.
+        let native = &presentation.inner;
+        let (candidate, index) = py
+            .detach(|| {
+                #[cfg(test)]
+                crate::presentation::fx304_native_mark("ppt-add-slide-at", true);
+                let mut candidate = native.clone();
+                let index = candidate.add_slide_at(layout_index, position);
+                #[cfg(test)]
+                crate::presentation::fx304_native_mark("ppt-add-slide-at", false);
+                index.map(|index| (candidate, index))
+            })
             .map_err(|error| crate::rpptx_to_pyerr(py, error))?;
         let survivors =
             presentation.slide_owner_edit(crate::presentation::SlideOwnerEdit::Insert(index))?;
@@ -1536,6 +1560,8 @@ impl PySlideCollection {
         if !slide.presentation.is(&self.presentation) {
             return Err(PyValueError::new_err("slide is not in this collection"));
         }
+        // A root conflict is a RuntimeError, not a membership refusal.
+        let _root = self.presentation.try_borrow(py)?;
         slide
             .validate(py)
             .map_err(|_| PyValueError::new_err("slide is not in this collection"))
@@ -1549,10 +1575,19 @@ impl PySlideCollection {
             return Err(PyValueError::new_err("slide is not in this collection"));
         }
         let index = slide.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
-        let mut candidate = presentation.inner.clone();
-        candidate
-            .remove_slide(index)
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
+        // The guard stays live. Only the native candidate edit detaches.
+        let native = &presentation.inner;
+        let candidate = py
+            .detach(|| {
+                #[cfg(test)]
+                crate::presentation::fx304_native_mark("ppt-remove", true);
+                let mut candidate = native.clone();
+                let removed = candidate.remove_slide(index);
+                #[cfg(test)]
+                crate::presentation::fx304_native_mark("ppt-remove", false);
+                removed.map(|_| candidate)
+            })
             .map_err(|error| crate::rpptx_to_pyerr(py, error))?;
         let survivors =
             presentation.slide_owner_edit(crate::presentation::SlideOwnerEdit::Remove(index))?;
@@ -1577,7 +1612,7 @@ impl PySlideCollection {
             return Err(PyValueError::new_err("slide is not in this collection"));
         }
         let index = slide.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .duplicate_slide(index)
@@ -1611,7 +1646,7 @@ impl PySlideCollection {
         if from_ == to {
             return Ok(());
         }
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .move_slide(from_, to)
@@ -1645,7 +1680,7 @@ impl PyBackground {
     fn fill(&self, py: Python<'_>) -> PyResult<Py<PyFillFormat>> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "background",
             ".background",
@@ -1724,7 +1759,7 @@ pub struct PySlideMaster {
 
 impl PySlideMaster {
     fn validate(&self, py: Python<'_>) -> PyResult<usize> {
-        let p = self.presentation.borrow(py);
+        let p = self.presentation.try_borrow(py)?;
         validate_path(py, &p, &self.path, "slide master", ".slide_masters")?;
         for index in 0..p.inner.slide_master_count() {
             if p.inner
@@ -1747,7 +1782,7 @@ impl PySlideMaster {
         let index = self.validate(py)?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_path(smallvec![PathSeg::Master(index)], None)?;
         crate::presentation::PyPptElement::new_checked(
             py,
@@ -1766,7 +1801,7 @@ impl PySlideMaster {
                 presentation: self.presentation.clone_ref(py),
                 path: self
                     .presentation
-                    .borrow(py)
+                    .try_borrow(py)?
                     .capture_xml_children_path(smallvec![PathSeg::Master(self.validate(py)?)])?,
             },
         )
@@ -1781,7 +1816,7 @@ impl PySlideMaster {
                 presentation: self.presentation.clone_ref(py),
                 path: self
                     .presentation
-                    .borrow(py)
+                    .try_borrow(py)?
                     .capture_xml_children_path(smallvec![PathSeg::Master(self.validate(py)?)])?,
             },
         )
@@ -1792,7 +1827,7 @@ impl PySlideMaster {
         let index = self.validate(py)?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(smallvec![PathSeg::Master(index)])?;
         Py::new(
             py,
@@ -1805,7 +1840,7 @@ impl PySlideMaster {
         let index = self.validate(py)?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(smallvec![PathSeg::Master(index)])?;
         Ok(PyShapeCollection::new(
             self.presentation.clone_ref(py),
@@ -1822,7 +1857,7 @@ impl PySlideMaster {
             part_name: self.part_name.clone(),
             path: self
                 .presentation
-                .borrow(py)
+                .try_borrow(py)?
                 .capture_xml_children_path(smallvec![PathSeg::Master(self.validate(py)?)])?,
         })
     }
@@ -1833,7 +1868,7 @@ impl PySlideMaster {
         let index = self.validate(py)?;
         let layouts = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .master_layout_indices(index)
             .map_err(|error| crate::rpptx_to_pyerr(py, error))?;
@@ -1870,12 +1905,12 @@ impl PySlideMasterCollection {
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "slide master collection",
             ".slide_masters",
         )?;
-        Ok(self.presentation.borrow(py).inner.slide_master_count())
+        Ok(self.presentation.try_borrow(py)?.inner.slide_master_count())
     }
 
     pub(crate) fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PySlideMaster>> {
@@ -1885,14 +1920,14 @@ impl PySlideMasterCollection {
                 presentation: self.presentation.clone_ref(py),
                 part_name: self
                     .presentation
-                    .borrow(py)
+                    .try_borrow(py)?
                     .inner
                     .slide_master_part_name(index)
                     .map_err(|e| crate::rpptx_to_pyerr(py, e))?
                     .ok_or_else(|| PyIndexError::new_err("slide master index out of range"))?,
                 path: self
                     .presentation
-                    .borrow(py)
+                    .try_borrow(py)?
                     .capture_path(smallvec![PathSeg::Master(index)], None)?,
             },
         )
@@ -1939,7 +1974,7 @@ impl PyTheme {
         };
         let index = master.validate(py)?;
         self.presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .theme(index)
             .map_err(|e| crate::rpptx_to_pyerr(py, e))?
@@ -1962,7 +1997,7 @@ impl PyTheme {
             path: self.path.clone(),
         };
         let index = master.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .set_theme_name(index, value)
@@ -2042,7 +2077,7 @@ impl PyThemeColors {
         };
         let index = master.validate(py)?;
         let (r, g, b) = oxml_py_support::rgb_channels(value, "Theme.colors")?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .set_theme_color(index, key, rpptx::RgbColor::new(r, g, b))
@@ -2147,7 +2182,7 @@ impl PyThemeFontSet {
             path: self.path.clone(),
         };
         let index = master.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .set_theme_font(index, self.major, script, typeface)
@@ -2224,7 +2259,7 @@ impl PyHeaderFooter {
         let index = self.slide_index(py)?;
         let settings = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .slide_header_footer(index)
             .ok_or_else(|| PyIndexError::new_err("slide index out of range"))?;
@@ -2239,7 +2274,7 @@ impl PyHeaderFooter {
     ) -> PyResult<()> {
         let (index, mut settings) = self.current(py)?;
         change(&mut settings);
-        let mut p = self.presentation.borrow_mut(py);
+        let mut p = self.presentation.try_borrow_mut(py)?;
         let mut candidate = p.inner.clone();
         if candidate
             .set_slide_header_footer(index, &settings)
@@ -2297,7 +2332,7 @@ impl PyHeaderFooter {
         let index = self.slide_index(py)?;
         Ok(self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .slide_header_footer_policy(index)
             .map_err(|e| crate::rpptx_to_pyerr(py, e))?
@@ -2309,7 +2344,7 @@ impl PyHeaderFooter {
         let index = self.slide_index(py)?;
         Ok(self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .slide_header_footer_policy(index)
             .map_err(|e| crate::rpptx_to_pyerr(py, e))?
@@ -2321,7 +2356,7 @@ impl PyHeaderFooter {
         let index = self.slide_index(py)?;
         Ok(self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .slide_header_footer_policy(index)
             .map_err(|e| crate::rpptx_to_pyerr(py, e))?
@@ -2333,7 +2368,7 @@ impl PyHeaderFooter {
         let index = self.slide_index(py)?;
         Ok(self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .slide_header_footer_policy(index)
             .map_err(|e| crate::rpptx_to_pyerr(py, e))?
@@ -2439,7 +2474,7 @@ impl PySlideTransition {
             PySlide::new(self.presentation.clone_ref(py), self.path.clone()).validate(py)?;
         let transition = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .slide(index)
             .ok_or_else(|| PyIndexError::new_err("slide index out of range"))?
@@ -2455,7 +2490,7 @@ impl PySlideTransition {
     ) -> PyResult<()> {
         let (index, mut transition) = self.current(py)?;
         change(&mut transition)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         if candidate
             .set_slide_transition(index, Some(&transition))
@@ -2606,7 +2641,7 @@ impl PySlideTransition {
     /// Gives every slide this slide's transition, as PowerPoint's Apply To All.
     fn apply_to_all(&self, py: Python<'_>) -> PyResult<()> {
         let (_, transition) = self.current(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         if candidate
             .set_all_transitions(Some(&transition))
@@ -2640,7 +2675,7 @@ impl PyNotesSlide {
     fn notes_text_frame(&self, py: Python<'_>) -> PyResult<Option<Py<PyNotesTextFrame>>> {
         let index =
             PySlide::new(self.presentation.clone_ref(py), self.path.clone()).validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let text = presentation
             .inner
             .slide(index)
@@ -2671,7 +2706,7 @@ impl PyNotesTextFrame {
     fn validated_text(&self, py: Python<'_>) -> PyResult<(usize, String)> {
         let index =
             PySlide::new(self.presentation.clone_ref(py), self.path.clone()).validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let text = presentation.inner.slide(index).ok_or_else(|| PyIndexError::new_err("slide owner is absent"))?
             .notes_text_frame_text().map_err(|error| crate::rpptx_to_pyerr(py, error))?
             .ok_or_else(|| PyValueError::new_err("notes body is absent; inspect slide.notes_slide.notes_text_frame again or use Slide.notes_text"))?;
@@ -2689,7 +2724,7 @@ impl PyNotesTextFrame {
     #[setter]
     fn set_text(&self, py: Python<'_>, text: &str) -> PyResult<()> {
         let (index, _) = self.validated_text(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .set_notes_text(index, text)

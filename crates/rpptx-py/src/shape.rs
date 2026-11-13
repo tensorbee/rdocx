@@ -236,7 +236,7 @@ pub struct PyShape {
 impl PyShape {
     fn set_flip_axis(&self, py: Python<'_>, value: bool, horizontal: bool) -> PyResult<()> {
         self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("shape owner absent"))?;
@@ -313,7 +313,7 @@ impl PyShape {
         }
         self.validate(py)?;
         target.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let connector_path = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("connector owner absent"))?;
@@ -354,7 +354,7 @@ impl PyShape {
     }
 
     fn validate(&self, py: Python<'_>) -> PyResult<()> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(py, &presentation, &self.path, "shape", "")
     }
 
@@ -437,7 +437,7 @@ impl PyShape {
         change: impl FnOnce(&mut rpptx::ShapeMut<'_>) -> rpptx::Result<()>,
     ) -> PyResult<()> {
         self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("shape owner absent"))?;
@@ -486,7 +486,7 @@ impl PyShape {
 
     fn read<T>(&self, py: Python<'_>, read: impl FnOnce(rpptx::ShapeRef<'_>) -> T) -> PyResult<T> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         shape_ref_at(&presentation, &self.path)
             .map(read)
             .ok_or_else(|| PyIndexError::new_err("shape index out of range"))
@@ -550,7 +550,7 @@ impl PyShape {
         py: Python<'_>,
     ) -> PyResult<Option<(rpptx::Emu, rpptx::Emu, rpptx::Emu, rpptx::Emu)>> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("shape owner absent"))?;
@@ -577,13 +577,15 @@ impl PyShape {
         let (kind, id) = self.read(py, |shape| (shape.kind(), shape.non_visual_id()))?;
         let resolved = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("shape owner is absent"))?;
         match (kind, id) {
             (rpptx::ShapeKind::Picture, Some(_)) => Ok((
                 shape_owner(&resolved)?,
-                self.presentation.borrow(py).checked_shape_id(&self.path)?,
+                self.presentation
+                    .try_borrow(py)?
+                    .checked_shape_id(&self.path)?,
             )),
             _ => Err(PyValueError::new_err("shape is not a picture")),
         }
@@ -606,7 +608,7 @@ impl PyShape {
         py: Python<'_>,
     ) -> PyResult<Py<crate::presentation::PyPptElement>> {
         self.read(py, |_| ())?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyValueError::new_err("Element owner is absent"))?;
@@ -641,12 +643,12 @@ impl PyShape {
         }
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Ok(PyPlaceholderFormat {
             presentation: self.presentation.clone_ref(py),
@@ -656,7 +658,7 @@ impl PyShape {
 
     fn ungroup<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, pyo3::types::PyList>> {
         self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("group owner absent"))?;
@@ -839,12 +841,12 @@ impl PyShape {
         self.validate(py)?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Py::new(
             py,
@@ -858,7 +860,7 @@ impl PyShape {
     #[getter]
     fn left(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let value = shape_ref_at(&presentation, &self.path)
             .and_then(|shape| shape.position())
             .map(|(left, _)| left);
@@ -908,7 +910,7 @@ impl PyShape {
     #[getter]
     fn top(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let value = shape_ref_at(&presentation, &self.path)
             .and_then(|shape| shape.position())
             .map(|(_, top)| top);
@@ -919,7 +921,7 @@ impl PyShape {
     #[getter]
     fn width(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let value = shape_ref_at(&presentation, &self.path)
             .and_then(|shape| shape.size())
             .map(|(width, _)| width);
@@ -930,7 +932,7 @@ impl PyShape {
     #[getter]
     fn height(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let value = shape_ref_at(&presentation, &self.path)
             .and_then(|shape| shape.size())
             .map(|(_, height)| height);
@@ -947,13 +949,13 @@ impl PyShape {
         self.validate(py)?;
         let resolved = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("shape owner is absent"))?;
         let shape_path = shape_indices(&resolved).collect::<Vec<_>>();
         let geometry = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .effective_geometry_at(shape_owner(&resolved)?, &shape_path)
             .map_err(|error| rpptx_to_pyerr(py, error))?;
@@ -971,8 +973,10 @@ impl PyShape {
     #[getter]
     fn shape_id(&self, py: Python<'_>) -> PyResult<Option<u32>> {
         self.validate(py)?;
-        Ok(shape_ref_at(&self.presentation.borrow(py), &self.path)
-            .and_then(|shape| shape.non_visual_id()))
+        Ok(
+            shape_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
+                .and_then(|shape| shape.non_visual_id()),
+        )
     }
 
     #[setter]
@@ -1034,8 +1038,10 @@ impl PyShape {
     #[getter]
     fn name(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.validate(py)?;
-        Ok(shape_ref_at(&self.presentation.borrow(py), &self.path)
-            .and_then(|shape| shape.non_visual_name()))
+        Ok(
+            shape_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
+                .and_then(|shape| shape.non_visual_name()),
+        )
     }
 
     #[setter]
@@ -1138,12 +1144,12 @@ impl PyShape {
         }
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Py::new(
             py,
@@ -1159,12 +1165,12 @@ impl PyShape {
         self.require_shape_properties(py, "fill")?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Py::new(
             py,
@@ -1177,12 +1183,12 @@ impl PyShape {
         self.require_shape_properties(py, "line")?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Py::new(
             py,
@@ -1211,12 +1217,12 @@ impl PyShape {
         }
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Py::new(
             py,
@@ -1253,7 +1259,7 @@ impl PyShape {
     #[getter]
     fn image(&self, py: Python<'_>) -> PyResult<PyImage> {
         let (slide, shape_id) = self.picture_id(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let image = presentation
             .inner
             .picture_image_at(slide, shape_id)
@@ -1317,7 +1323,7 @@ impl PyShape {
     ) -> PyResult<Py<PyShape>> {
         self.validate(py)?;
         let (bytes, filename) = image_bytes(image_file)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("placeholder owner is absent"))?;
@@ -1359,7 +1365,7 @@ impl PyShape {
         let (slide, shape_id) = self.picture_id(py)?;
         let (bytes, _) = image_bytes(image_file)?;
         self.presentation
-            .borrow_mut(py)
+            .try_borrow_mut(py)?
             .inner
             .replace_picture_image_at(slide, shape_id, &bytes)
             .map_err(|error| rpptx_to_pyerr(py, error))
@@ -1368,7 +1374,7 @@ impl PyShape {
     #[getter]
     fn shapes(&self, py: Python<'_>) -> PyResult<Py<PyShapeCollection>> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("group owner is absent"))?;
@@ -1383,7 +1389,7 @@ impl PyShape {
     #[getter]
     fn text(&self, py: Python<'_>) -> PyResult<String> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         shape_ref_at(&presentation, &self.path)
             .and_then(|shape| shape.text())
             .ok_or_else(|| PyValueError::new_err("shape has no text"))
@@ -1392,7 +1398,7 @@ impl PyShape {
     #[setter]
     fn set_text(&self, py: Python<'_>, text: &str) -> PyResult<()> {
         self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
@@ -1416,7 +1422,7 @@ impl PyShape {
     #[getter]
     fn has_text_frame(&self, py: Python<'_>) -> PyResult<bool> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         Ok(shape_ref_at(&presentation, &self.path)
             .and_then(|shape| shape.text_frame())
             .is_some())
@@ -1425,7 +1431,7 @@ impl PyShape {
     #[getter]
     fn text_frame(&self, py: Python<'_>) -> PyResult<Py<PyTextFrame>> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         if shape_ref_at(&presentation, &self.path)
             .and_then(|shape| shape.text_frame())
             .is_none()
@@ -1435,12 +1441,12 @@ impl PyShape {
         drop(presentation);
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_text_body_path(current.segs, None)?;
         Py::new(py, PyTextFrame::new(self.presentation.clone_ref(py), path))
     }
@@ -1456,7 +1462,7 @@ impl PyShape {
         if !self.has_chart(py)? {
             return Err(PyValueError::new_err("shape has no chart"));
         }
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("chart owner is absent"))?;
@@ -1474,7 +1480,7 @@ impl PyShape {
     #[getter]
     fn has_table(&self, py: Python<'_>) -> PyResult<bool> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         Ok(shape_ref_at(&presentation, &self.path)
             .and_then(|shape| shape.table())
             .is_some())
@@ -1483,7 +1489,7 @@ impl PyShape {
     #[getter]
     fn table(&self, py: Python<'_>) -> PyResult<Py<PyTable>> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         if shape_ref_at(&presentation, &self.path)
             .and_then(|shape| shape.table())
             .is_none()
@@ -1493,12 +1499,12 @@ impl PyShape {
         drop(presentation);
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Py::new(py, PyTable::new(self.presentation.clone_ref(py), path))
     }
@@ -1554,7 +1560,7 @@ pub struct PyShapeClickAction {
 impl PyShapeClickAction {
     #[getter]
     fn hyperlink(&self, py: Python<'_>) -> PyResult<Py<PyShapeHyperlink>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(
             py,
             &presentation,
@@ -1574,7 +1580,7 @@ impl PyShapeClickAction {
     /// The slide the click action jumps to, or `None` for any other action.
     #[getter]
     fn target_slide(&self, py: Python<'_>) -> PyResult<Option<Py<PySlide>>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(
             py,
             &presentation,
@@ -1609,7 +1615,7 @@ impl PyShapeClickAction {
             Some(slide) => Some(slide.validate(py)?),
             None => None,
         };
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         validate_path(
             py,
             &presentation,
@@ -1638,7 +1644,7 @@ pub struct PyShapeHyperlink {
 impl PyShapeHyperlink {
     #[getter]
     fn address(&self, py: Python<'_>) -> PyResult<Option<String>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(
             py,
             &presentation,
@@ -1659,7 +1665,7 @@ impl PyShapeHyperlink {
 
     #[setter]
     fn set_address(&self, py: Python<'_>, value: Option<&str>) -> PyResult<()> {
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         validate_path(
             py,
             &presentation,
@@ -1715,7 +1721,7 @@ impl PyShapeCollection {
             handles.push(shape);
         }
         let (slide, group) = self.target(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let parent = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("collection owner absent"))?
@@ -1757,7 +1763,7 @@ impl PyShapeCollection {
     }
 
     fn validate(&self, py: Python<'_>) -> PyResult<rpptx::ShapeOwner> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(py, &presentation, &self.path, "shape collection", ".shapes")?;
         shape_owner(
             &presentation
@@ -1768,7 +1774,7 @@ impl PyShapeCollection {
 
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         let owner = self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         if self
             .path
             .segs
@@ -1817,11 +1823,11 @@ impl PyShapeCollection {
         let slide_index = self.validate(py)?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let group = shape_indices(&current).collect::<Vec<_>>();
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         if presentation
             .inner
             .shapes_mut_at(slide_index, &group)
@@ -1852,7 +1858,7 @@ impl PyShapeCollection {
             && group.is_empty()
             && let rpptx::ShapeOwner::Slide(slide) = slide_index
         {
-            let mut presentation = self.presentation.borrow_mut(py);
+            let mut presentation = self.presentation.try_borrow_mut(py)?;
             // The append shortcut must preserve the structural proof's refusal
             // of imported ambiguous identities, without visiting other slides.
             let mut pending = presentation
@@ -1894,7 +1900,7 @@ impl PyShapeCollection {
             presentation.commit_prepared(prepared)?;
             return Ok(result);
         }
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         {
             let mut shapes = candidate
@@ -1919,12 +1925,15 @@ impl PyShapeCollection {
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyShape>> {
         let mut segments = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?
             .segs;
         segments.push(PathSeg::Shape(index));
-        let path = self.presentation.borrow(py).capture_path(segments, None)?;
+        let path = self
+            .presentation
+            .try_borrow(py)?
+            .capture_path(segments, None)?;
         Py::new(py, PyShape::new(self.presentation.clone_ref(py), path))
     }
 }
@@ -1963,7 +1972,7 @@ impl PyShapeCollection {
             None => (BLACK_POSTER.to_vec(), "poster.png".to_owned()),
         };
         let index = self.len(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .add_media(
@@ -2011,7 +2020,7 @@ impl PyShapeCollection {
         let start = *indices
             .first()
             .ok_or_else(|| PyValueError::new_err("empty group selection"))?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .shapes_mut_at(slide, &group)
@@ -2067,7 +2076,7 @@ impl PyShapeCollection {
             indices,
             ..
         } = self.selected_current_indices(py, shapes)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .shapes_mut_at(slide, &group)
@@ -2119,7 +2128,7 @@ impl PyShapeCollection {
             indices,
             ..
         } = self.selected_current_indices(py, shapes)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .shapes_mut_at(slide, &group)
@@ -2221,7 +2230,7 @@ impl PyShapeCollection {
         let (kind, data) = checked_chart_inputs(chart_type, chart_data)?;
         self.validate(py)?;
         let index = self.len(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("chart owner is absent"))?;
@@ -2339,7 +2348,7 @@ impl PyShapeCollection {
         let owner = self.validate(py)?;
         let parent = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("shape collection owner is absent"))?;
         let shape = shape.extract::<PyRef<'_, PyShape>>()?;
@@ -2351,7 +2360,7 @@ impl PyShapeCollection {
         shape.validate(py)?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&shape.path)
             .ok_or_else(|| PyIndexError::new_err("shape owner is absent"))?;
         let shape_index = match current.segs.as_slice() {
@@ -2362,7 +2371,7 @@ impl PyShapeCollection {
                 ));
             }
         };
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .remove_shape_at(owner, shape_index)
@@ -2388,7 +2397,7 @@ impl PyShapeCollection {
         let owner = self.validate(py)?;
         let parent = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("shape collection owner is absent"))?;
         let len = self.len(py)?;
@@ -2397,7 +2406,7 @@ impl PyShapeCollection {
         if from_ == to {
             return Ok(());
         }
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .move_shape_at(owner, from_, to)
@@ -2594,7 +2603,7 @@ impl PyPlaceholderCollection {
     /// document order. A layout or master owner keeps document order. Lookup
     /// by idx stays on `__getitem__`.
     fn ordered_placeholder_indices(&self, py: Python<'_>) -> PyResult<Vec<usize>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(
             py,
             &presentation,
@@ -2619,7 +2628,7 @@ impl PyPlaceholderCollection {
         let collection = PyShapeCollection::new(self.presentation.clone_ref(py), self.path.clone());
         let mut found = Vec::new();
         for index in 0..collection.len(py)? {
-            let presentation = self.presentation.borrow(py);
+            let presentation = self.presentation.try_borrow(py)?;
             let mut path = parent.clone();
             path.push(index);
             if let Some(idx) = presentation
@@ -2641,7 +2650,7 @@ impl PyPlaceholderCollection {
 #[pymethods]
 impl PyPlaceholderCollection {
     fn __getitem__(&self, py: Python<'_>, placeholder_idx: u32) -> PyResult<Py<PyShape>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(
             py,
             &presentation,
@@ -2692,7 +2701,7 @@ pub struct PyAdjustmentCollection {
 
 impl PyAdjustmentCollection {
     fn values(&self, py: Python<'_>) -> PyResult<Vec<(String, f64)>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(py, &presentation, &self.path, "adjustments", ".adjustments")?;
         shape_ref_at(&presentation, &self.path)
             .ok_or_else(|| PyIndexError::new_err("shape index out of range"))?
@@ -2725,7 +2734,7 @@ impl PyAdjustmentCollection {
             ))
         })?;
         let raw = (value * 100_000.0).trunc();
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         shape_mut_at(&mut presentation, &self.path)
             .ok_or_else(|| PyIndexError::new_err("shape index out of range"))?
             .set_adjust_value(&values[index].0, raw)
@@ -2798,12 +2807,12 @@ impl PyChart {
     fn owner(&self, py: Python<'_>) -> PyResult<(usize, u32)> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "chart",
             "Re-fetch it with shape.chart.",
         )?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("chart owner is absent"))?;
@@ -2815,7 +2824,7 @@ impl PyChart {
     fn legend(&self, py: Python<'_>) -> PyResult<rpptx::LegendSettings> {
         let (slide, id) = self.owner(py)?;
         self.presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .chart_legend(slide, id)
             .map_err(|e| rpptx_to_pyerr(py, e))
@@ -2828,7 +2837,7 @@ impl PyChart {
         overlay: Option<bool>,
     ) -> PyResult<()> {
         let (slide, id) = self.owner(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .set_chart_legend(slide, id, visible, position, overlay)
@@ -2853,7 +2862,7 @@ impl PyChart {
     fn data(&self, py: Python<'_>) -> PyResult<(rpptx::ChartKind, rpptx::ChartData)> {
         let (slide, id) = self.owner(py)?;
         self.presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .chart_data(slide, id)
             .map_err(|error| rpptx_to_pyerr(py, error))
@@ -2898,7 +2907,7 @@ impl PyChart {
     fn chart_type(&self, py: Python<'_>) -> PyResult<Option<i64>> {
         let (slide, id) = self.owner(py)?;
         self.presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .chart_type(slide, id)
             .map_err(|error| rpptx_to_pyerr(py, error))
@@ -2927,7 +2936,7 @@ impl PyChart {
             .expect("supported kind");
         let chart_type = chart_type.into_pyobject(py)?;
         let (_, data) = checked_chart_inputs(chart_type.as_any(), chart_data)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut candidate = presentation.inner.clone();
         candidate
             .replace_chart_data(slide, id, &data)

@@ -1077,7 +1077,7 @@ def test_python_round_three_authoring_and_inspection_is_typed_and_lossless(tmp_p
     assert b"updated" in preserved
 
 
-def _assert_rpptx_releases_gil(operation):
+def _rpptx_gil_progress(operation, attempts=64):
     gate = threading.Lock()
     gate.acquire()
     ready = threading.Event()
@@ -1096,8 +1096,10 @@ def _assert_rpptx_releases_gil(operation):
         assert ready.wait(timeout=5.0)
         gate.release()
         result = None
-        for _ in range(64):
+        calls = 0
+        for _ in range(attempts):
             result = operation()
+            calls += 1
             if progressed.is_set():
                 break
         progressed_during_call = progressed.is_set()
@@ -1110,6 +1112,11 @@ def _assert_rpptx_releases_gil(operation):
         sys.setswitchinterval(old_switch_interval)
 
     assert not worker.is_alive()
+    return result, progressed_during_call, calls
+
+
+def _assert_rpptx_releases_gil(operation):
+    result, progressed_during_call, _ = _rpptx_gil_progress(operation)
     assert progressed_during_call, "Python worker made no progress during native call"
     assert result is not None
     return result
@@ -14218,3 +14225,183 @@ _F295_PPT_CATALOGUE_SOURCE = {'original_driver_sha256': 'd69906ae9fa0d7fd5f9c5f2
                           'AppProperties.links_up_to_date': 'large_ms < 2 * small_ms + 5',
                           'AppProperties.shared_document': 'large_ms < 2 * small_ms + 5',
                           'AppProperties.hyperlinks_changed': 'large_ms < 2 * small_ms + 5'}}
+
+
+def _fx304_large_presentation(slides=150):
+    import rpptx
+
+    presentation = rpptx.Presentation()
+    layout = presentation.slide_layouts[6]
+    for index in range(slides):
+        slide = presentation.slides.add_slide(layout)
+        slide.shapes.add_textbox(0, 0, 100, 100).text = f"alpha {index}"
+    return presentation
+
+
+_FX304_PPT_BRANCHES = (
+    "path", "bytes", "default", "save", "to_bytes", "add_slide", "add_slide_at", "remove"
+)
+
+
+@pytest.mark.parametrize("branch", _FX304_PPT_BRANCHES)
+def test_fx304_ppt_branch_releases_gil(tmp_path, branch):
+    """Each newly detached PPT branch checks its public result first, then
+    whether the gated Python worker progressed. The default constructor
+    gets exactly one call."""
+    import rpptx
+
+    source = None if branch == "default" else _fx304_large_presentation()
+    package = None if source is None else source.to_bytes()
+    path = tmp_path / "large.pptx"
+    if package is not None:
+        path.write_bytes(package)
+    layout = None if source is None else source.slide_layouts[6]
+    held = None if source is None else source.slides[0]
+    neighbor = None if source is None else source.slides[1]
+    saved = tmp_path / "saved.pptx"
+    operations = {
+        "path": lambda: rpptx.Presentation(path),
+        "bytes": lambda: rpptx.Presentation.from_bytes(package),
+        "default": rpptx.Presentation,
+        "save": lambda: source.save(saved) or True,
+        "to_bytes": source.to_bytes if source is not None else None,
+        "add_slide": lambda: source.slides.add_slide(layout),
+        "add_slide_at": lambda: source.slides.add_slide_at(layout, 0),
+        "remove": lambda: source.slides.remove(source.slides[2]) or True,
+    }
+
+    result, progressed, calls = _rpptx_gil_progress(
+        operations[branch], attempts=1 if branch == "default" else 64
+    )
+
+    if branch in ("path", "bytes"):
+        assert len(result.slides) == 150
+        assert result.to_bytes() == package
+    elif branch == "default":
+        assert len(result.slides) == 0
+        assert result.to_bytes() == rpptx.Presentation(None).to_bytes()
+    elif branch == "save":
+        assert saved.read_bytes() == source.to_bytes() == package
+    elif branch == "to_bytes":
+        assert result == package
+    else:
+        slides = source.slides
+        count = {"add_slide": 150 + calls, "add_slide_at": 150 + calls, "remove": 150 - calls}
+        assert len(slides) == count[branch]
+        if branch == "add_slide":
+            assert slides.index(result) == len(slides) - 1
+        elif branch == "add_slide_at":
+            assert slides.index(result) == 0 and slides.index(held) == calls
+        else:
+            assert slides[2].shapes[0].text == f"alpha {2 + calls}"
+        assert held.shapes[0].text == "alpha 0"
+        assert neighbor.shapes[0].text == "alpha 1"
+    if branch in ("save", "to_bytes"):
+        assert held.shapes[0].text == "alpha 0"
+    print(f"FX304_BRANCH ppt-{branch} progressed={progressed} calls={calls}")
+    assert progressed, f"Python worker made no progress during ppt-{branch}"
+
+
+def test_fx304_structural_edits_keep_held_and_fresh_slides():
+    import rpptx
+
+    presentation = _fx304_large_presentation(4)
+    slides = presentation.slides
+    layout = presentation.slide_layouts[6]
+    held, sibling, neighbor = slides[1], slides[2], slides[3]
+    foreign = rpptx.Presentation()
+    foreign_slide = foreign.slides.add_slide(foreign.slide_layouts[6])
+    before = presentation.to_bytes()
+
+    with pytest.raises(ValueError, match="different presentation"):
+        slides.add_slide(foreign.slide_layouts[6])
+    with pytest.raises(ValueError, match="not in this collection"):
+        slides.remove(foreign_slide)
+    with pytest.raises(rpptx.RpptxError) as out_of_range:
+        slides.add_slide_at(layout, 99)
+    assert type(out_of_range.value) is rpptx.RpptxError
+    assert str(out_of_range.value) == "slide index 99 is out of range for 5 slides"
+    assert presentation.to_bytes() == before
+
+    inserted = slides.add_slide_at(layout, 1)
+    slides = presentation.slides
+    assert slides.index(inserted) == 1 and slides.index(held) == 2
+    slides.remove(sibling)
+    slides = presentation.slides
+    with pytest.raises(rpptx.StaleElementError) as stale:
+        sibling.shapes[0].text
+    assert type(stale.value) is rpptx.StaleElementError
+    assert str(stale.value).startswith("stale slide handle was created at document revision ")
+    assert [slide.shapes[0].text for slide in (held, neighbor)] == ["alpha 1", "alpha 3"]
+    assert slides.index(neighbor) == 3
+    assert slides[2].shapes[0].text == "alpha 1"
+    reopened = rpptx.Presentation.from_bytes(presentation.to_bytes())
+    texts = [list(slide.shapes) and slide.shapes[0].text for slide in reopened.slides]
+    assert texts == ["alpha 0", [], "alpha 1", "alpha 3"]
+
+
+def test_fx304_ppt_late_graph_and_routes_same_result(tmp_path):
+    """A valid archive whose presentation part fails after the package opened
+    refuses with the same class and message on both routes. Signatures and a
+    deterministic output hash are recorded for the cross-arm comparison."""
+    import hashlib
+
+    import rpptx
+
+    seed = rpptx.Presentation().to_bytes()
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(seed)) as source, zipfile.ZipFile(output, "w") as target:
+        for name in source.namelist():
+            target.writestr(
+                name,
+                b"<p:presentation xmlns:p='http://schemas.openxmlformats.org/presentationml/2006/main'><p:sldMasterIdLst>"
+                if name == "ppt/presentation.xml"
+                else source.read(name),
+            )
+    package = output.getvalue()
+    with zipfile.ZipFile(io.BytesIO(package)) as archive:
+        assert archive.testzip() is None
+    path = tmp_path / "late.pptx"
+    path.write_bytes(package)
+    expected = (
+        "malformed PresentationML part /ppt/presentation.xml: "
+        "missing required element: closing p:sldMasterIdLst"
+    )
+    for name, route in {
+        "path": lambda: rpptx.Presentation(path),
+        "bytes": lambda: rpptx.Presentation.from_bytes(package),
+    }.items():
+        with pytest.raises(rpptx.XmlError) as refused:
+            route()
+        assert type(refused.value) is rpptx.XmlError, name
+        assert str(refused.value) == expected, name
+        print("FX304_LATE_REFUSAL", name, type(refused.value).__name__, str(refused.value))
+    with pytest.raises(rpptx.PackageError) as refused:
+        rpptx.Presentation.from_bytes(b"not a package")
+    assert type(refused.value) is rpptx.PackageError
+    assert str(refused.value) == "ZIP error: invalid Zip archive: end of central directory not found"
+
+    deck = _fx304_large_presentation(5)
+    fixed = deck.to_bytes()
+    deck_path = tmp_path / "deck.pptx"
+    deck_path.write_bytes(fixed)
+    routes = {
+        "path": rpptx.Presentation(deck_path),
+        "str": rpptx.Presentation(str(deck_path)),
+        "bytes": rpptx.Presentation.from_bytes(fixed),
+    }
+    outputs = {name: opened.to_bytes() for name, opened in routes.items()}
+    assert set(outputs.values()) == {fixed}
+    saved = tmp_path / "saved.pptx"
+    assert routes["path"].save(saved) is None
+    assert saved.read_bytes() == fixed
+    signatures = [
+        getattr(member, "__text_signature__", None)
+        for member in (rpptx.Presentation, rpptx.Presentation.from_bytes,
+                       rpptx.Presentation.save, rpptx.Presentation.to_bytes,
+                       type(deck.slides).add_slide, type(deck.slides).add_slide_at,
+                       type(deck.slides).remove)
+    ]
+    print("FX304_PPT_SIGNATURES", signatures)
+    print("FX304_PPT_OUTPUT_SHA256", hashlib.sha256(fixed).hexdigest(),
+          hashlib.sha256(rpptx.Presentation().to_bytes()).hexdigest())

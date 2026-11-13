@@ -424,7 +424,7 @@ impl PyParagraph {
             |location| Ok(ParagraphLocation::Related(location.clone())),
         )?;
         {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             match document.paragraph_route(&location, None) {
                 Ok(location) => {
                     let (path, owner) = document.capture_owner(
@@ -509,7 +509,7 @@ impl PyParagraph {
                 "Re-fetch it with doc.tables[{table}].rows[{row}].cells[{cell}].paragraphs[{paragraph}]."
             ),
         };
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.path
             .validate_scopes(&document.revisions, "paragraph", &recovery_hint)
             .map_err(|error| stale_to_pyerr(py, error))?;
@@ -533,7 +533,7 @@ impl PyParagraph {
         tooltip: Option<&str>,
     ) -> PyResult<Py<PyRun>> {
         let location = self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let native = location
             .native(&document.inner)
             .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
@@ -594,7 +594,7 @@ impl PyParagraph {
     ) -> PyResult<Py<PyRun>> {
         let location = self.validate(py)?;
         let result = {
-            let mut document = self.document.borrow_mut(py);
+            let mut document = self.document.try_borrow_mut(py)?;
             let mut candidate = document.inner.clone_for_staging();
             let relationship_id = match url {
                 Some(url) => {
@@ -712,7 +712,7 @@ impl PyParagraph {
     #[getter]
     pub(crate) fn xml(&self, py: Python<'_>) -> PyResult<String> {
         self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let owner = self
             .owner
             .as_ref()
@@ -775,7 +775,7 @@ impl PyParagraph {
         };
         let content = self
             .document
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .content_index_of_paragraph(index)
             .ok_or_else(|| {
@@ -788,7 +788,7 @@ impl PyParagraph {
 
     pub(crate) fn replace_xml(&self, py: Python<'_>, xml: &str) -> PyResult<()> {
         {
-            let mut document = self.document.borrow_mut(py);
+            let mut document = self.document.try_borrow_mut(py)?;
             self.path
                 .validate_scopes(
                     &document.revisions,
@@ -821,7 +821,7 @@ impl PyParagraph {
             }
         }
         self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let owner = self
             .owner
             .as_ref()
@@ -843,7 +843,7 @@ impl PyParagraph {
 
     fn equations<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         let location = self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let equations = location
             .read(&document.inner, |p| {
                 p.equations()
@@ -895,7 +895,7 @@ impl PyParagraph {
             },
         )?;
         let location = self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         location
             .edit(&mut candidate, |p| p.add_equation(equation))
@@ -926,7 +926,7 @@ impl PyParagraph {
         expect: Option<usize>,
     ) -> PyResult<usize> {
         let location = self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         match location {
             ParagraphLocation::Related(location) => {
                 let location = ParagraphLocation::refreshed(&document.inner, &location)
@@ -965,7 +965,7 @@ impl PyParagraph {
     #[getter]
     fn text(&self, py: Python<'_>) -> PyResult<String> {
         {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             self.path
                 .validate_scopes(
                     &document.revisions,
@@ -980,7 +980,7 @@ impl PyParagraph {
             }
         }
         let location = self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         location
             .read(&document.inner, |paragraph| paragraph.text())
             .map_err(|error| crate::rdocx_to_pyerr(py, error))
@@ -998,7 +998,7 @@ impl PyParagraph {
     fn set_text(&self, py: Python<'_>, text: Option<&str>) -> PyResult<()> {
         let location = self.validate(py)?;
         let text = text.unwrap_or_default();
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let native = document
             .paragraph_route(&location, None)
             .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
@@ -1028,7 +1028,7 @@ impl PyParagraph {
         self.validate(py)?;
         let path = match &self.owner {
             Some(owner) => {
-                let document = self.document.borrow(py);
+                let document = self.document.try_borrow(py)?;
                 document.capture_current_view(
                     owner,
                     self.path.segs.clone(),
@@ -1053,7 +1053,7 @@ impl PyParagraph {
     #[getter]
     fn alignment(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         let location = self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let alignment = location
             .read(&document.inner, |paragraph| paragraph.alignment())
             .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
@@ -1074,7 +1074,7 @@ impl PyParagraph {
         let value = value
             .map(crate::formatting::alignment_from_int)
             .transpose()?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         location
             .edit(&mut document.inner, |paragraph| {
                 paragraph.set_alignment_value(value);
@@ -1134,7 +1134,7 @@ impl PyParagraph {
         self.validate(py)?;
         let path = match &self.owner {
             Some(owner) => {
-                let document = self.document.borrow(py);
+                let document = self.document.try_borrow(py)?;
                 document
                     .capture_owner(
                         &crate::document::WordOwnerLocation::Paragraph(
@@ -1171,7 +1171,7 @@ impl PyParagraph {
         let value = value
             .map(|value| {
                 style_id_of_type(
-                    &self.document.borrow(py).inner,
+                    &self.document.try_borrow(py)?.inner,
                     &value,
                     rdocx::StyleType::Paragraph,
                 )
@@ -1220,7 +1220,7 @@ impl PyParagraphCollection {
 
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyParagraph>> {
         let path = {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             document
                 .revisions
                 .capture(smallvec![PathSeg::Body(0), PathSeg::Para(index)])
@@ -1234,15 +1234,17 @@ impl PyParagraphCollection {
 
 #[pymethods]
 impl PyParagraphCollection {
-    fn __len__(&self, py: Python<'_>) -> usize {
-        self.document
-            .borrow(py)
-            .cached_body_paragraph_count()
-            .unwrap_or_else(|| self.document.borrow(py).inner.paragraph_count())
+    fn __len__(&self, py: Python<'_>) -> PyResult<usize> {
+        // The cached count keeps its guard through the uncached fallback.
+        let first = self.document.try_borrow(py)?;
+        match first.cached_body_paragraph_count() {
+            Some(count) => Ok(count),
+            None => Ok(self.document.try_borrow(py)?.inner.paragraph_count()),
+        }
     }
 
     fn __getitem__(&self, py: Python<'_>, key: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        let len = self.__len__(py);
+        let len = self.__len__(py)?;
         if let Ok(index) = key.extract::<isize>() {
             return Ok(self
                 .item(py, normalize_index(index, len, "paragraph")?)?
@@ -1288,11 +1290,13 @@ impl PyParagraphIterator {
     }
 
     fn __next__(&mut self, py: Python<'_>) -> PyResult<Option<Py<PyParagraph>>> {
-        let len = self
-            .document
-            .borrow(py)
-            .cached_body_paragraph_count()
-            .unwrap_or_else(|| self.document.borrow(py).inner.paragraph_count());
+        let len = {
+            let first = self.document.try_borrow(py)?;
+            match first.cached_body_paragraph_count() {
+                Some(count) => count,
+                None => self.document.try_borrow(py)?.inner.paragraph_count(),
+            }
+        };
         if self.index >= len {
             return Ok(None);
         }
@@ -1300,7 +1304,7 @@ impl PyParagraphIterator {
         self.index += 1;
         let path = self
             .document
-            .borrow(py)
+            .try_borrow(py)?
             .revisions
             .capture(smallvec![PathSeg::Body(0), PathSeg::Para(index)]);
         Py::new(

@@ -13,6 +13,29 @@ thread_local! {
     static FX260_PPT_VISITS: Cell<usize> = const { Cell::new(0) };
 }
 
+/// The one native stage a test process selected, its single-use invocation
+/// and its phase: 0 idle, 1 armed, 2 inside, 3 exited, 4 aborted, 5 misuse.
+#[cfg(test)]
+static FX304_NATIVE: std::sync::Mutex<(&str, u64, u8)> = std::sync::Mutex::new(("", 0, 0));
+
+#[cfg(test)]
+pub(crate) fn fx304_native_mark(tag: &'static str, entering: bool) {
+    let mut state = FX304_NATIVE.lock().unwrap();
+    if state.0 == tag {
+        state.2 = match (state.2, entering) {
+            (1, true) => 2,
+            (2, false) => 3,
+            _ => 5,
+        };
+    }
+}
+
+#[cfg(test)]
+fn fx304_native_state() -> (u64, u8) {
+    let state = FX304_NATIVE.lock().unwrap();
+    (state.1, state.2)
+}
+
 pub(crate) fn note_fx260_ppt(count: usize) {
     #[cfg(debug_assertions)]
     FX260_PPT_VISITS.with(|cell| cell.set(cell.get().saturating_add(count)));
@@ -336,14 +359,17 @@ impl PyAppProperties {
         &self,
         py: Python<'_>,
         field: fn(&mut rpptx::AppProperties) -> &mut Option<T>,
-    ) -> Option<T> {
-        let mut properties = self
+    ) -> PyResult<Option<T>> {
+        let Some(mut properties) = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
-            .application_properties()?
-            .clone();
-        field(&mut properties).clone()
+            .application_properties()
+            .cloned()
+        else {
+            return Ok(None);
+        };
+        Ok(field(&mut properties).clone())
     }
     fn write<T: Clone + PartialEq>(
         &self,
@@ -351,7 +377,7 @@ impl PyAppProperties {
         field: fn(&mut rpptx::AppProperties) -> &mut Option<T>,
         value: Option<T>,
     ) -> PyResult<()> {
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut properties = presentation
             .inner
             .application_properties()
@@ -370,7 +396,7 @@ impl PyAppProperties {
 #[pymethods]
 impl PyAppProperties {
     #[getter]
-    fn template(&self, py: Python<'_>) -> Option<String> {
+    fn template(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.read(py, |p| &mut p.template)
     }
     #[setter]
@@ -378,7 +404,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.template, value)
     }
     #[getter]
-    fn manager(&self, py: Python<'_>) -> Option<String> {
+    fn manager(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.read(py, |p| &mut p.manager)
     }
     #[setter]
@@ -386,7 +412,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.manager, value)
     }
     #[getter]
-    fn company(&self, py: Python<'_>) -> Option<String> {
+    fn company(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.read(py, |p| &mut p.company)
     }
     #[setter]
@@ -394,7 +420,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.company, value)
     }
     #[getter]
-    fn pages(&self, py: Python<'_>) -> Option<i32> {
+    fn pages(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.pages)
     }
     #[setter]
@@ -402,7 +428,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.pages, value)
     }
     #[getter]
-    fn words(&self, py: Python<'_>) -> Option<i32> {
+    fn words(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.words)
     }
     #[setter]
@@ -410,7 +436,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.words, value)
     }
     #[getter]
-    fn characters(&self, py: Python<'_>) -> Option<i32> {
+    fn characters(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.characters)
     }
     #[setter]
@@ -418,7 +444,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.characters, value)
     }
     #[getter]
-    fn presentation_format(&self, py: Python<'_>) -> Option<String> {
+    fn presentation_format(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.read(py, |p| &mut p.presentation_format)
     }
     #[setter]
@@ -426,7 +452,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.presentation_format, value)
     }
     #[getter]
-    fn lines(&self, py: Python<'_>) -> Option<i32> {
+    fn lines(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.lines)
     }
     #[setter]
@@ -434,7 +460,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.lines, value)
     }
     #[getter]
-    fn paragraphs(&self, py: Python<'_>) -> Option<i32> {
+    fn paragraphs(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.paragraphs)
     }
     #[setter]
@@ -442,7 +468,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.paragraphs, value)
     }
     #[getter]
-    fn slides(&self, py: Python<'_>) -> Option<i32> {
+    fn slides(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.slides)
     }
     #[setter]
@@ -450,7 +476,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.slides, value)
     }
     #[getter]
-    fn notes(&self, py: Python<'_>) -> Option<i32> {
+    fn notes(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.notes)
     }
     #[setter]
@@ -458,7 +484,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.notes, value)
     }
     #[getter]
-    fn total_time(&self, py: Python<'_>) -> Option<i32> {
+    fn total_time(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.total_time)
     }
     #[setter]
@@ -466,7 +492,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.total_time, value)
     }
     #[getter]
-    fn hidden_slides(&self, py: Python<'_>) -> Option<i32> {
+    fn hidden_slides(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.hidden_slides)
     }
     #[setter]
@@ -474,7 +500,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.hidden_slides, value)
     }
     #[getter]
-    fn multimedia_clips(&self, py: Python<'_>) -> Option<i32> {
+    fn multimedia_clips(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.multimedia_clips)
     }
     #[setter]
@@ -482,7 +508,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.multimedia_clips, value)
     }
     #[getter]
-    fn scale_crop(&self, py: Python<'_>) -> Option<bool> {
+    fn scale_crop(&self, py: Python<'_>) -> PyResult<Option<bool>> {
         self.read(py, |p| &mut p.scale_crop)
     }
     #[setter]
@@ -490,7 +516,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.scale_crop, value)
     }
     #[getter]
-    fn links_up_to_date(&self, py: Python<'_>) -> Option<bool> {
+    fn links_up_to_date(&self, py: Python<'_>) -> PyResult<Option<bool>> {
         self.read(py, |p| &mut p.links_up_to_date)
     }
     #[setter]
@@ -498,7 +524,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.links_up_to_date, value)
     }
     #[getter]
-    fn characters_with_spaces(&self, py: Python<'_>) -> Option<i32> {
+    fn characters_with_spaces(&self, py: Python<'_>) -> PyResult<Option<i32>> {
         self.read(py, |p| &mut p.characters_with_spaces)
     }
     #[setter]
@@ -506,7 +532,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.characters_with_spaces, value)
     }
     #[getter]
-    fn shared_document(&self, py: Python<'_>) -> Option<bool> {
+    fn shared_document(&self, py: Python<'_>) -> PyResult<Option<bool>> {
         self.read(py, |p| &mut p.shared_document)
     }
     #[setter]
@@ -514,7 +540,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.shared_document, value)
     }
     #[getter]
-    fn hyperlinks_changed(&self, py: Python<'_>) -> Option<bool> {
+    fn hyperlinks_changed(&self, py: Python<'_>) -> PyResult<Option<bool>> {
         self.read(py, |p| &mut p.hyperlinks_changed)
     }
     #[setter]
@@ -522,7 +548,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.hyperlinks_changed, value)
     }
     #[getter]
-    fn application(&self, py: Python<'_>) -> Option<String> {
+    fn application(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.read(py, |p| &mut p.application)
     }
     #[setter]
@@ -530,7 +556,7 @@ impl PyAppProperties {
         self.write(py, |p| &mut p.application, value)
     }
     #[getter]
-    fn application_version(&self, py: Python<'_>) -> Option<String> {
+    fn application_version(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.read(py, |p| &mut p.application_version)
     }
     #[setter]
@@ -593,19 +619,24 @@ pub struct PyCustomProperties {
 }
 #[pymethods]
 impl PyCustomProperties {
-    fn __len__(&self, py: Python<'_>) -> usize {
-        self.presentation.borrow(py).inner.custom_properties().len()
+    fn __len__(&self, py: Python<'_>) -> PyResult<usize> {
+        Ok(self
+            .presentation
+            .try_borrow(py)?
+            .inner
+            .custom_properties()
+            .len())
     }
     fn get(&self, py: Python<'_>, name: &str) -> PyResult<Option<Py<PyCustomProperty>>> {
         self.presentation
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .custom_property(name)
             .map(|p| custom_property_result(py, p))
             .transpose()
     }
     fn __iter__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let p = self.presentation.borrow(py);
+        let p = self.presentation.try_borrow(py)?;
         let values = p
             .inner
             .custom_properties()
@@ -618,7 +649,7 @@ impl PyCustomProperties {
     }
     fn set(&self, py: Python<'_>, name: String, value: &Bound<'_, PyAny>) -> PyResult<()> {
         use rpptx::CustomPropertyValue as Value;
-        let mut p = self.presentation.borrow_mut(py);
+        let mut p = self.presentation.try_borrow_mut(py)?;
         let existing = p.inner.custom_property(&name);
         let converted = if value.is_none() {
             Value::Empty
@@ -673,7 +704,7 @@ impl PyCustomProperties {
     }
     fn delete(&self, py: Python<'_>, name: &str) -> PyResult<()> {
         self.presentation
-            .borrow_mut(py)
+            .try_borrow_mut(py)?
             .inner
             .remove_custom_property(name)
             .map(|_| ())
@@ -692,14 +723,17 @@ pub struct PyCoreProperties {
 }
 
 impl PyCoreProperties {
-    fn read(&self, py: Python<'_>, field: CoreField) -> Option<String> {
-        let presentation = self.presentation.borrow(py);
-        let mut properties = presentation.inner.core_properties()?.clone();
-        field(&mut properties).take()
+    fn read(&self, py: Python<'_>, field: CoreField) -> PyResult<Option<String>> {
+        let presentation = self.presentation.try_borrow(py)?;
+        let Some(properties) = presentation.inner.core_properties() else {
+            return Ok(None);
+        };
+        let mut properties = properties.clone();
+        Ok(field(&mut properties).take())
     }
 
     fn write(&self, py: Python<'_>, field: CoreField, value: Option<String>) -> PyResult<()> {
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut properties = presentation
             .inner
             .core_properties()
@@ -716,8 +750,8 @@ impl PyCoreProperties {
             .map_err(|error| rpptx_to_pyerr(py, error))
     }
 
-    fn text(&self, py: Python<'_>, field: CoreField) -> String {
-        self.read(py, field).unwrap_or_default()
+    fn text(&self, py: Python<'_>, field: CoreField) -> PyResult<String> {
+        Ok(self.read(py, field)?.unwrap_or_default())
     }
 
     fn set_text(&self, py: Python<'_>, field: CoreField, value: Option<String>) -> PyResult<()> {
@@ -736,7 +770,7 @@ impl PyCoreProperties {
 #[pymethods]
 impl PyCoreProperties {
     #[getter]
-    fn author(&self, py: Python<'_>) -> Option<String> {
+    fn author(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.read(py, |properties| &mut properties.creator)
     }
     #[setter]
@@ -744,7 +778,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.creator, value)
     }
     #[getter]
-    fn category(&self, py: Python<'_>) -> String {
+    fn category(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.category)
     }
     #[setter]
@@ -752,7 +786,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.category, value)
     }
     #[getter]
-    fn comments(&self, py: Python<'_>) -> String {
+    fn comments(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.description)
     }
     #[setter]
@@ -760,7 +794,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.description, value)
     }
     #[getter]
-    fn content_status(&self, py: Python<'_>) -> String {
+    fn content_status(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.content_status)
     }
     #[setter]
@@ -768,7 +802,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.content_status, value)
     }
     #[getter]
-    fn created(&self, py: Python<'_>) -> Option<String> {
+    fn created(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.read(py, |properties| &mut properties.created)
     }
     #[setter]
@@ -776,7 +810,7 @@ impl PyCoreProperties {
         self.write(py, |properties| &mut properties.created, value)
     }
     #[getter]
-    fn identifier(&self, py: Python<'_>) -> String {
+    fn identifier(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.identifier)
     }
     #[setter]
@@ -784,7 +818,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.identifier, value)
     }
     #[getter]
-    fn keywords(&self, py: Python<'_>) -> String {
+    fn keywords(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.keywords)
     }
     #[setter]
@@ -792,7 +826,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.keywords, value)
     }
     #[getter]
-    fn language(&self, py: Python<'_>) -> String {
+    fn language(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.language)
     }
     #[setter]
@@ -800,7 +834,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.language, value)
     }
     #[getter]
-    fn last_modified_by(&self, py: Python<'_>) -> String {
+    fn last_modified_by(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.last_modified_by)
     }
     #[setter]
@@ -808,7 +842,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.last_modified_by, value)
     }
     #[getter]
-    fn last_printed(&self, py: Python<'_>) -> Option<String> {
+    fn last_printed(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.read(py, |properties| &mut properties.last_printed)
     }
     #[setter]
@@ -816,7 +850,7 @@ impl PyCoreProperties {
         self.write(py, |properties| &mut properties.last_printed, value)
     }
     #[getter]
-    fn modified(&self, py: Python<'_>) -> Option<String> {
+    fn modified(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.read(py, |properties| &mut properties.modified)
     }
     #[setter]
@@ -824,10 +858,11 @@ impl PyCoreProperties {
         self.write(py, |properties| &mut properties.modified, value)
     }
     #[getter]
-    fn revision(&self, py: Python<'_>) -> i64 {
-        self.read(py, |properties| &mut properties.revision)
+    fn revision(&self, py: Python<'_>) -> PyResult<i64> {
+        Ok(self
+            .read(py, |properties| &mut properties.revision)?
             .and_then(|value| value.trim().parse::<i64>().ok())
-            .map_or(0, |value| value.max(0))
+            .map_or(0, |value| value.max(0)))
     }
     #[setter]
     fn set_revision(&self, py: Python<'_>, value: Option<i64>) -> PyResult<()> {
@@ -841,7 +876,7 @@ impl PyCoreProperties {
         )
     }
     #[getter]
-    fn subject(&self, py: Python<'_>) -> String {
+    fn subject(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.subject)
     }
     #[setter]
@@ -849,7 +884,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.subject, value)
     }
     #[getter]
-    fn title(&self, py: Python<'_>) -> String {
+    fn title(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.title)
     }
     #[setter]
@@ -857,7 +892,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.title, value)
     }
     #[getter]
-    fn version(&self, py: Python<'_>) -> String {
+    fn version(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.version)
     }
     #[setter]
@@ -946,10 +981,26 @@ impl PyPresentation {
     #[pyo3(signature = (path = None))]
     fn new(path: Option<PathBuf>, py: Python<'_>) -> PyResult<Self> {
         match path {
-            Some(path) => rpptx::Presentation::open(path)
+            Some(path) => py
+                .detach(|| {
+                    #[cfg(test)]
+                    fx304_native_mark("ppt-path-open", true);
+                    let opened = rpptx::Presentation::open(path);
+                    #[cfg(test)]
+                    fx304_native_mark("ppt-path-open", false);
+                    opened
+                })
                 .map_err(|error| rpptx_to_pyerr(py, error))
                 .and_then(Self::from_presentation_owned),
-            None => rpptx::Presentation::new()
+            None => py
+                .detach(|| {
+                    #[cfg(test)]
+                    fx304_native_mark("ppt-default", true);
+                    let created = rpptx::Presentation::new();
+                    #[cfg(test)]
+                    fx304_native_mark("ppt-default", false);
+                    created
+                })
                 .map_err(|error| rpptx_to_pyerr(py, error))
                 .and_then(Self::from_presentation_owned),
         }
@@ -957,9 +1008,17 @@ impl PyPresentation {
 
     #[staticmethod]
     fn from_bytes(bytes: &[u8], py: Python<'_>) -> PyResult<Self> {
-        rpptx::Presentation::from_bytes(bytes)
-            .map_err(|error| rpptx_to_pyerr(py, error))
-            .and_then(Self::from_presentation_owned)
+        // The immutable bytes object outlives this synchronous call.
+        py.detach(|| {
+            #[cfg(test)]
+            fx304_native_mark("ppt-bytes-open", true);
+            let opened = rpptx::Presentation::from_bytes(bytes);
+            #[cfg(test)]
+            fx304_native_mark("ppt-bytes-open", false);
+            opened
+        })
+        .map_err(|error| rpptx_to_pyerr(py, error))
+        .and_then(Self::from_presentation_owned)
     }
 
     /// Sign current content with DER or one unencrypted PKCS#8/X.509 PEM block.
@@ -1009,17 +1068,29 @@ impl PyPresentation {
                 "save writes PPTX, use to_pdf for PDF output",
             ));
         }
-        self.inner
-            .save(path)
-            .map_err(|error| rpptx_to_pyerr(py, error))
+        py.detach(|| {
+            #[cfg(test)]
+            fx304_native_mark("ppt-save", true);
+            let saved = self.inner.save(path);
+            #[cfg(test)]
+            fx304_native_mark("ppt-save", false);
+            saved
+        })
+        .map_err(|error| rpptx_to_pyerr(py, error))
     }
 
     #[pyo3(name = "to_bytes")]
     fn serialize<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
-        self.inner
-            .to_bytes()
-            .map(|bytes| PyBytes::new(py, &bytes))
-            .map_err(|error| rpptx_to_pyerr(py, error))
+        py.detach(|| {
+            #[cfg(test)]
+            fx304_native_mark("ppt-to-bytes", true);
+            let bytes = self.inner.to_bytes();
+            #[cfg(test)]
+            fx304_native_mark("ppt-to-bytes", false);
+            bytes
+        })
+        .map(|bytes| PyBytes::new(py, &bytes))
+        .map_err(|error| rpptx_to_pyerr(py, error))
     }
 
     #[getter]
@@ -2017,9 +2088,9 @@ impl PyPresentation {
     #[getter]
     fn slide_masters(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<PySlideMasterCollection>> {
         let path = slf
-            .borrow(py)
+            .try_borrow(py)?
             .revisions
-            .capture_scopes(smallvec![], &[slf.borrow(py).masters.clone()])
+            .capture_scopes(smallvec![], &[slf.try_borrow(py)?.masters.clone()])
             .map_err(oxml_py_support::revision_to_pyerr)?;
         Py::new(py, PySlideMasterCollection::new(slf, path))
     }
@@ -2027,9 +2098,9 @@ impl PyPresentation {
     #[getter]
     fn slide_master(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<PySlideMaster>> {
         let path = slf
-            .borrow(py)
+            .try_borrow(py)?
             .revisions
-            .capture_scopes(smallvec![], &[slf.borrow(py).masters.clone()])
+            .capture_scopes(smallvec![], &[slf.try_borrow(py)?.masters.clone()])
             .map_err(oxml_py_support::revision_to_pyerr)?;
         PySlideMasterCollection::new(slf, path).item(py, 0)
     }
@@ -2037,16 +2108,16 @@ impl PyPresentation {
     #[getter]
     fn slide_layouts(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<PySlideLayoutCollection>> {
         let path = slf
-            .borrow(py)
+            .try_borrow(py)?
             .revisions
-            .capture_scopes(smallvec![], &[slf.borrow(py).layouts.clone()])
+            .capture_scopes(smallvec![], &[slf.try_borrow(py)?.layouts.clone()])
             .map_err(oxml_py_support::revision_to_pyerr)?;
         Py::new(py, PySlideLayoutCollection::new(slf, path))
     }
 
     #[getter]
     fn slides(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<PySlideCollection>> {
-        let path = slf.borrow(py).capture_path(smallvec![], None)?;
+        let path = slf.try_borrow(py)?.capture_path(smallvec![], None)?;
         Py::new(py, PySlideCollection::new(slf, path))
     }
 
@@ -2197,7 +2268,7 @@ impl PyPptElement {
             path,
             kind,
         };
-        let owner = element.presentation.borrow(py);
+        let owner = element.presentation.try_borrow(py)?;
         let path = element.checked_path(py, &owner)?;
         element.read_xml(py, &owner.inner, &path)?;
         drop(owner);
@@ -2426,14 +2497,14 @@ impl PyPptElement {
 impl PyPptElement {
     #[getter]
     fn xml(&self, py: Python<'_>) -> PyResult<String> {
-        let owner = self.presentation.borrow(py);
+        let owner = self.presentation.try_borrow(py)?;
         let path = self.checked_path(py, &owner)?;
         String::from_utf8(self.read_xml(py, &owner.inner, &path)?)
             .map_err(|_| PyValueError::new_err("physical XML snapshot is not UTF-8"))
     }
 
     fn replace_xml(&self, py: Python<'_>, xml: &str) -> PyResult<()> {
-        let mut owner = self.presentation.borrow_mut(py);
+        let mut owner = self.presentation.try_borrow_mut(py)?;
         let path = self.checked_path(py, &owner)?;
         let before_xml = self.read_xml(py, &owner.inner, &path)?;
         // Native checked replacement has the same exact-snapshot no-op rule.
@@ -6023,5 +6094,546 @@ mod fx260_visit_tests {
             Ok(())
         })
         .unwrap();
+    }
+
+    /// Runs each probe statement against the shared scope and returns
+    /// `ok:<repr of value>` or `<exception class>:<message>` for each.
+    fn fx304_probe(
+        py: Python<'_>,
+        scope: &Bound<'_, pyo3::types::PyDict>,
+        probes: &[String],
+    ) -> PyResult<Vec<String>> {
+        scope.set_item("fx304_probes", probes.to_vec())?;
+        py.run(
+            c"fx304_results = []\nfor fx304_probe in fx304_probes:\n    fx304_scope = dict(globals())\n    fx304_scope.pop('value', None)\n    try:\n        exec(fx304_probe, fx304_scope)\n        fx304_results.append('ok:' + repr(fx304_scope.get('value'))[:120])\n    except BaseException as error:\n        fx304_results.append(type(error).__name__ + ':' + str(error))",
+            Some(scope),
+            Some(scope),
+        )?;
+        scope.get_item("fx304_results")?.unwrap().extract()
+    }
+
+    /// The interpreter loaded in this process, refused unless it is a
+    /// GIL-enabled CPython 3.12 matching the frozen build identity named by
+    /// `FX304_FROZEN_IDENTITY`: version, prefix, the dladdr-resolved loaded
+    /// library and its hash, and the effective PyO3 link library and version.
+    fn fx304_admit_interpreter(py: Python<'_>) -> PyResult<String> {
+        let scope = pyo3::types::PyDict::new(py);
+        scope.set_item("frozen_path", std::env::var("FX304_FROZEN_IDENTITY").ok())?;
+        py.run(
+            cr#"import ctypes, hashlib, json, os, sys, sysconfig
+gil = sysconfig.get_config_var('Py_GIL_DISABLED')
+query = getattr(sys, '_is_gil_enabled', None)
+class Info(ctypes.Structure):
+    _fields_ = [('fname', ctypes.c_char_p), ('fbase', ctypes.c_void_p), ('sname', ctypes.c_char_p), ('saddr', ctypes.c_void_p)]
+info = Info()
+found = ctypes.CDLL(None).dladdr(ctypes.cast(ctypes.pythonapi.Py_IsInitialized, ctypes.c_void_p), ctypes.byref(info))
+library = os.path.realpath(info.fname.decode()) if found else None
+with open(library, 'rb') as handle:
+    digest = hashlib.sha256(handle.read()).hexdigest()
+actual = {'implementation': sys.implementation.name, 'version': sys.version, 'base_prefix': sys.base_prefix, 'gil_disabled': gil, 'gil_query': query() if query else None, 'library': library, 'library_sha256': digest}
+mismatch = []
+if frozen_path is None:
+    mismatch.append('FX304_FROZEN_IDENTITY unset')
+else:
+    with open(frozen_path) as handle:
+        frozen = json.load(handle)
+    mismatch += [key for key, value in sorted(frozen['runtime'].items()) if actual.get(key) != value]
+    pyo3 = frozen['pyo3']
+    if os.path.realpath(os.path.join(pyo3['lib_dir'], 'lib' + pyo3['lib_name'] + '.dylib')) != library:
+        mismatch.append('pyo3 link library')
+    if pyo3['version'] != '%d.%d' % sys.version_info[:2]:
+        mismatch.append('pyo3 version')
+admitted = not mismatch and actual['implementation'] == 'cpython' and sys.version_info[:2] == (3, 12) and gil in (None, 0) and (query is None or query())
+identity = json.dumps({'actual': actual, 'mismatch': mismatch}, sort_keys=True)"#,
+            Some(&scope),
+            Some(&scope),
+        )?;
+        let identity: String = scope.get_item("identity")?.unwrap().extract()?;
+        assert!(
+            scope.get_item("admitted")?.unwrap().extract::<bool>()?,
+            "interpreter admission refused: {identity}"
+        );
+        Ok(identity)
+    }
+
+    /// One worker observation: the phase at the attachment request, before
+    /// and after its Python work, and the outcome of that work.
+    type Fx304Record = ((u64, u8), (u64, u8), (u64, u8), String);
+
+    /// Arms `tag` once, runs `operation` with a worker thread that requests
+    /// attachment once the stage is inside, and returns the operation
+    /// result, the final phase and the worker record. Asserts nothing.
+    fn fx304_observe<T>(
+        py: Python<'_>,
+        tag: &'static str,
+        held: Option<Py<PyAny>>,
+        held_probe: &str,
+        operation: impl FnOnce(Python<'_>) -> PyResult<T>,
+    ) -> PyResult<(PyResult<T>, (u64, u8), Fx304Record)> {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let identity = fx304_admit_interpreter(py)?;
+        let probe = std::ffi::CString::new(format!(
+            "fx304_total = sum(range(5000))\ntry:\n    {held_probe}\n    fx304_outcome = 'ok:' + repr(value)[:80]\nexcept BaseException as error:\n    fx304_outcome = type(error).__name__ + ':' + str(error)"
+        ))
+        .unwrap();
+        let invocation = fx304_native_state().0 + 1;
+        let ready = Arc::new(AtomicBool::new(false));
+        let worker_ready = Arc::clone(&ready);
+        let worker = std::thread::spawn(move || -> Fx304Record {
+            worker_ready.store(true, Ordering::SeqCst);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+            let requested = loop {
+                let state = fx304_native_state();
+                if state.0 == invocation && state.1 >= 2 {
+                    break state;
+                }
+                if std::time::Instant::now() > deadline {
+                    return (
+                        state,
+                        state,
+                        state,
+                        "missed: no armed native entry".to_owned(),
+                    );
+                }
+                std::hint::spin_loop();
+            };
+            Python::attach(|py| {
+                let before = fx304_native_state();
+                let scope = pyo3::types::PyDict::new(py);
+                if let Some(held) = &held {
+                    scope.set_item("held", held.bind(py)).unwrap();
+                }
+                let outcome = match py.run(&probe, Some(&scope), Some(&scope)) {
+                    Ok(()) => scope
+                        .get_item("fx304_outcome")
+                        .unwrap()
+                        .unwrap()
+                        .extract::<String>()
+                        .unwrap(),
+                    Err(error) => format!("probe failed: {error}"),
+                };
+                let after = fx304_native_state();
+                (requested, before, after, outcome)
+            })
+        });
+        while !ready.load(Ordering::SeqCst) {
+            std::hint::spin_loop();
+        }
+        *FX304_NATIVE.lock().unwrap() = (tag, invocation, 1);
+        let result = operation(py);
+        let final_state = {
+            let mut state = FX304_NATIVE.lock().unwrap();
+            if state.2 == 2 {
+                state.2 = 4;
+            }
+            (state.1, state.2)
+        };
+        let record = py.detach(|| worker.join()).expect("fx304 worker panicked");
+        FX304_NATIVE.lock().unwrap().0 = "";
+        eprintln!(
+            "FX304_RECORD tag={tag} invocation={invocation} interpreter=[{identity}] result_ok={} final={final_state:?} requested={:?} before={:?} after={:?} outcome={:?}",
+            result.is_ok(),
+            record.0,
+            record.1,
+            record.2,
+            record.3
+        );
+        Ok((result, final_state, record))
+    }
+
+    /// The progress verdict: exactly one entry and exit of the armed stage,
+    /// a worker request inside it and completed Python work wholly inside it.
+    fn fx304_assert_progress(final_state: (u64, u8), record: &Fx304Record) {
+        let invocation = final_state.0;
+        assert_eq!(final_state.1, 3, "one native entry and exit");
+        assert_eq!(
+            record.0,
+            (invocation, 2),
+            "worker request inside the native interval"
+        );
+        assert_eq!(
+            (record.1, record.2),
+            ((invocation, 2), (invocation, 2)),
+            "completed Python work inside the native interval, outcome {:?}",
+            record.3
+        );
+    }
+
+    const FX304_PPT_SLIDES: usize = 300;
+
+    fn fx304_large_ppt_package(slides: usize) -> Vec<u8> {
+        let mut native = rpptx::Presentation::new().unwrap();
+        for slide in 0..slides {
+            native.add_slide(6).unwrap();
+            let mut shapes = native.shapes_mut(slide, &[]).unwrap();
+            for shape in 0..6 {
+                shapes
+                    .add_textbox(
+                        rpptx::Emu(0),
+                        rpptx::Emu(0),
+                        rpptx::Emu(100),
+                        rpptx::Emu(100),
+                    )
+                    .unwrap()
+                    .set_text(&format!("alpha {slide} {shape}"))
+                    .unwrap();
+            }
+        }
+        native.to_bytes().unwrap()
+    }
+
+    fn fx304_large_presentation<'py>(py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        py.get_type::<PyPresentation>().call_method1(
+            "from_bytes",
+            (PyBytes::new(py, &fx304_large_ppt_package(FX304_PPT_SLIDES)),),
+        )
+    }
+
+    /// Held PPT children reach the presentation root through checked
+    /// borrows: a live root guard refuses them with RuntimeError, compatible
+    /// shared reads succeed, slides.index keeps its ValueError for foreign
+    /// and wrong-type arguments, and releasing the guard leaves every held
+    /// and saved value unchanged.
+    #[test]
+    fn fx304_ppt_root_guard_controls() {
+        Python::initialize();
+        Python::attach(|py| -> PyResult<()> {
+            let presentation = Py::new(
+                py,
+                PyPresentation::from_presentation_owned(rpptx::Presentation::new().unwrap())?,
+            )?;
+            let scope = pyo3::types::PyDict::new(py);
+            scope.set_item("prs", presentation.bind(py))?;
+            py.run(
+                c"layout = prs.slide_layouts[6]\ns0 = prs.slides.add_slide(layout)\ns1 = prs.slides.add_slide(layout)\ns2 = prs.slides.add_slide(layout)\nshape = s0.shapes.add_textbox(0, 0, 100, 100)\nshape.text = 'alpha'\nprs.core_properties.author = 'Author'\nprs.custom_properties.set('k', 'v')\nslides = prs.slides\ncore = prs.core_properties\napp = prs.app_properties\ncustom = prs.custom_properties\nother = type(prs)()\nforeign = other.slides.add_slide(other.slide_layouts[6])\nbefore = prs.to_bytes()",
+                Some(&scope),
+                Some(&scope),
+            )?;
+            let app = [
+                "template", "manager", "company", "pages", "words", "characters",
+                "presentation_format", "lines", "paragraphs", "slides", "notes", "total_time",
+                "hidden_slides", "multimedia_clips", "scale_crop", "links_up_to_date",
+                "characters_with_spaces", "shared_document", "hyperlinks_changed",
+                "application", "application_version",
+            ];
+            let core = [
+                "author", "category", "comments", "content_status", "created", "identifier",
+                "keywords", "language", "last_modified_by", "last_printed", "modified",
+                "revision", "subject", "title", "version",
+            ];
+            let mut reads: Vec<String> = [
+                "value = shape.text",
+                "value = len(slides)",
+                "value = slides.index(s1)",
+                "value = s0.shapes[0].text",
+                "value = len(custom)",
+                "value = custom.get('k') is not None",
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+            reads.extend(app.iter().map(|name| format!("value = app.{name}")));
+            reads.extend(core.iter().map(|name| format!("value = core.{name}")));
+            let premise = fx304_probe(py, &scope, &reads)?;
+            assert!(premise.iter().all(|value| value.starts_with("ok:")), "{premise:?}");
+            assert_eq!(premise[0], "ok:'alpha'");
+            assert_eq!(premise[2], "ok:1");
+            let controls: Vec<String> = [
+                "value = slides.index(foreign)",
+                "value = slides.index(42)",
+                "value = prs.to_bytes()",
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+            let mut exclusive_probes = reads.clone();
+            exclusive_probes.extend(controls.iter().cloned());
+            let exclusive = {
+                let _root = presentation.try_borrow_mut(py)?;
+                fx304_probe(py, &scope, &exclusive_probes)?
+            };
+            eprintln!("fx304_ppt_exclusive={exclusive:?}");
+            let writes: Vec<String> = [
+                "shape.text = 'changed'",
+                "core.author = 'Changed'",
+                "custom.set('k', 'w')",
+                "slides.add_slide(layout)",
+                "slides.remove(s2)",
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+            let (shared_reads, shared_writes) = {
+                let _root = presentation.try_borrow(py)?;
+                (fx304_probe(py, &scope, &reads)?, fx304_probe(py, &scope, &writes)?)
+            };
+            eprintln!("fx304_ppt_shared_writes={shared_writes:?}");
+            let post = fx304_probe(py, &scope, &reads)?;
+            let unchanged = fx304_probe(
+                py,
+                &scope,
+                &["value = prs.to_bytes() == before and len(type(prs).from_bytes(before).slides) == 3".to_owned()],
+            )?;
+            assert_eq!(shared_reads, premise, "compatible shared reads");
+            assert_eq!(post, premise, "held state after the guards");
+            assert_eq!(unchanged, ["ok:True"], "saved and reopened state");
+            let count = reads.len();
+            assert_eq!(exclusive[count], "ValueError:slide is not in this collection");
+            assert_eq!(exclusive[count + 1], "ValueError:slide is not in this collection");
+            assert_eq!(exclusive[count + 2], "RuntimeError:Already mutably borrowed", "generated receiver");
+            for (probe, outcome) in reads.iter().zip(&exclusive) {
+                assert_eq!(outcome, "RuntimeError:Already mutably borrowed", "{probe}");
+            }
+            for (probe, outcome) in writes.iter().zip(&shared_writes) {
+                assert_eq!(outcome, "RuntimeError:Already borrowed", "{probe}");
+            }
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn fx304_ppt_native_default() {
+        Python::initialize();
+        Python::attach(|py| -> PyResult<()> {
+            let class = py.get_type::<PyPresentation>();
+            let (result, final_state, record) =
+                fx304_observe(py, "ppt-default", None, "value = fx304_total", |_| {
+                    class.call0()
+                })?;
+            let created = result?;
+            let explicit = class.call1((py.None(),))?;
+            assert_eq!(created.getattr("slides")?.len()?, 0);
+            assert_eq!(
+                created.call_method0("to_bytes")?.extract::<Vec<u8>>()?,
+                explicit.call_method0("to_bytes")?.extract::<Vec<u8>>()?
+            );
+            fx304_assert_progress(final_state, &record);
+            assert_eq!(record.3, "ok:12497500");
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn fx304_ppt_native_path_open() {
+        Python::initialize();
+        Python::attach(|py| -> PyResult<()> {
+            let package = fx304_large_ppt_package(FX304_PPT_SLIDES);
+            let directory = std::env::temp_dir().join(format!("fx304-ppt-{}", std::process::id()));
+            std::fs::create_dir_all(&directory).unwrap();
+            let path = directory.join("large.pptx");
+            std::fs::write(&path, &package).unwrap();
+            let class = py.get_type::<PyPresentation>();
+            let (result, final_state, record) =
+                fx304_observe(py, "ppt-path-open", None, "value = fx304_total", |_| {
+                    class.call1((path.clone(),))
+                })?;
+            let opened = result?;
+            std::fs::remove_dir_all(&directory).unwrap();
+            assert_eq!(opened.getattr("slides")?.len()?, FX304_PPT_SLIDES);
+            let reference = class.call_method1("from_bytes", (PyBytes::new(py, &package),))?;
+            assert_eq!(
+                opened.call_method0("to_bytes")?.extract::<Vec<u8>>()?,
+                reference.call_method0("to_bytes")?.extract::<Vec<u8>>()?
+            );
+            fx304_assert_progress(final_state, &record);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn fx304_ppt_native_bytes_open() {
+        Python::initialize();
+        Python::attach(|py| -> PyResult<()> {
+            let package = fx304_large_ppt_package(FX304_PPT_SLIDES);
+            let class = py.get_type::<PyPresentation>();
+            let bytes = PyBytes::new(py, &package);
+            let (result, final_state, record) =
+                fx304_observe(py, "ppt-bytes-open", None, "value = fx304_total", |_| {
+                    class.call_method1("from_bytes", (bytes.clone(),))
+                })?;
+            let opened = result?;
+            assert_eq!(opened.getattr("slides")?.len()?, FX304_PPT_SLIDES);
+            let refused = class
+                .call_method1("from_bytes", (PyBytes::new(py, b"not a package"),))
+                .unwrap_err();
+            // The public rpptx module is absent from the libtest, so the
+            // binding's documented fallback class is RuntimeError in both arms.
+            assert_eq!(refused.get_type(py).name()?.to_string(), "RuntimeError");
+            assert_eq!(
+                refused.value(py).to_string(),
+                "ZIP error: invalid Zip archive: end of central directory not found"
+            );
+            fx304_assert_progress(final_state, &record);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    const FX304_SHARED_PROBE: &str = "value = held.text\n    try:\n        held.text = 'changed'\n        value = ('wrote', value)\n    except RuntimeError as error:\n        value = (value, str(error))";
+
+    /// Path save keeps its shared generated root guard through the detached
+    /// native save: a held shape reads but cannot write while it runs.
+    #[test]
+    fn fx304_ppt_native_save() {
+        Python::initialize();
+        Python::attach(|py| -> PyResult<()> {
+            let presentation = fx304_large_presentation(py)?;
+            let held = presentation
+                .getattr("slides")?
+                .get_item(0)?
+                .getattr("shapes")?
+                .get_item(0)?;
+            let expected = presentation
+                .call_method0("to_bytes")?
+                .extract::<Vec<u8>>()?;
+            let directory =
+                std::env::temp_dir().join(format!("fx304-ppt-save-{}", std::process::id()));
+            std::fs::create_dir_all(&directory).unwrap();
+            let path = directory.join("saved.pptx");
+            let (result, final_state, record) = fx304_observe(
+                py,
+                "ppt-save",
+                Some(held.clone().unbind()),
+                FX304_SHARED_PROBE,
+                |_| presentation.call_method1("save", (path.clone(),)),
+            )?;
+            result?;
+            let saved = std::fs::read(&path).unwrap();
+            std::fs::remove_dir_all(&directory).unwrap();
+            assert_eq!(saved, expected);
+            assert!(presentation.call_method1("save", ("refused.pdf",)).is_err());
+            fx304_assert_progress(final_state, &record);
+            assert_eq!(record.3, "ok:('alpha 0 0', 'Already borrowed')");
+            assert_eq!(held.getattr("text")?.extract::<String>()?, "alpha 0 0");
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn fx304_ppt_native_to_bytes() {
+        Python::initialize();
+        Python::attach(|py| -> PyResult<()> {
+            let presentation = fx304_large_presentation(py)?;
+            let held = presentation
+                .getattr("slides")?
+                .get_item(0)?
+                .getattr("shapes")?
+                .get_item(0)?;
+            let expected = presentation
+                .call_method0("to_bytes")?
+                .extract::<Vec<u8>>()?;
+            let (result, final_state, record) = fx304_observe(
+                py,
+                "ppt-to-bytes",
+                Some(held.clone().unbind()),
+                FX304_SHARED_PROBE,
+                |_| presentation.call_method0("to_bytes"),
+            )?;
+            let bytes = result?.extract::<Vec<u8>>()?;
+            assert_eq!(bytes, expected);
+            fx304_assert_progress(final_state, &record);
+            assert_eq!(record.3, "ok:('alpha 0 0', 'Already borrowed')");
+            assert_eq!(held.getattr("text")?.extract::<String>()?, "alpha 0 0");
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    /// Each structural edit keeps its mutable root guard through the detached
+    /// native candidate, so a held slide refuses while it runs, and the
+    /// published result keeps held and fresh slides on their own content.
+    fn fx304_ppt_structural(
+        tag: &'static str,
+        edit: &str,
+        expected_count: usize,
+        held_position: usize,
+    ) {
+        Python::initialize();
+        Python::attach(|py| -> PyResult<()> {
+            let presentation = fx304_large_presentation(py)?;
+            let slides = presentation.getattr("slides")?;
+            let held = slides.get_item(0)?;
+            let neighbor = slides.get_item(2)?;
+            let layout = presentation.getattr("slide_layouts")?.get_item(6)?;
+            let sibling = slides.get_item(1)?;
+            let scope = pyo3::types::PyDict::new(py);
+            scope.set_item("slides", &slides)?;
+            scope.set_item("layout", &layout)?;
+            scope.set_item("sibling", &sibling)?;
+            let code = std::ffi::CString::new(format!("result = {edit}")).unwrap();
+            let (result, final_state, record) = fx304_observe(
+                py,
+                tag,
+                Some(held.clone().unbind()),
+                "value = held.shapes[0].text",
+                |py| py.run(&code, Some(&scope), Some(&scope)),
+            )?;
+            result?;
+            let slides = presentation.getattr("slides")?;
+            assert_eq!(slides.len()?, expected_count);
+            assert_eq!(
+                slides.call_method1("index", (&held,))?.extract::<usize>()?,
+                held_position
+            );
+            let text = |slide: &Bound<'_, PyAny>| -> PyResult<String> {
+                slide
+                    .getattr("shapes")?
+                    .get_item(0)?
+                    .getattr("text")?
+                    .extract()
+            };
+            assert_eq!(text(&held)?, "alpha 0 0");
+            assert_eq!(text(&neighbor)?, "alpha 2 0");
+            let fresh = slides.get_item(held_position)?;
+            assert_eq!(text(&fresh)?, "alpha 0 0");
+            let saved = presentation.call_method0("to_bytes")?;
+            let reopened = py
+                .get_type::<PyPresentation>()
+                .call_method1("from_bytes", (saved,))?;
+            let reopened_slides = reopened.getattr("slides")?;
+            assert_eq!(reopened_slides.len()?, expected_count);
+            assert_eq!(
+                text(&reopened_slides.get_item(held_position)?)?,
+                "alpha 0 0"
+            );
+            fx304_assert_progress(final_state, &record);
+            assert_eq!(record.3, "RuntimeError:Already mutably borrowed");
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn fx304_ppt_native_add_slide() {
+        fx304_ppt_structural(
+            "ppt-add-slide",
+            "slides.add_slide(layout)",
+            FX304_PPT_SLIDES + 1,
+            0,
+        );
+    }
+
+    #[test]
+    fn fx304_ppt_native_add_slide_at() {
+        fx304_ppt_structural(
+            "ppt-add-slide-at",
+            "slides.add_slide_at(layout, 0)",
+            FX304_PPT_SLIDES + 1,
+            1,
+        );
+    }
+
+    #[test]
+    fn fx304_ppt_native_remove() {
+        fx304_ppt_structural(
+            "ppt-remove",
+            "slides.remove(sibling)",
+            FX304_PPT_SLIDES - 1,
+            0,
+        );
     }
 }

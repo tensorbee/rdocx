@@ -307,7 +307,7 @@ impl PyTextFrame {
     fn validate(&self, py: Python<'_>) -> PyResult<()> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "text frame",
             ".text_frame",
@@ -320,7 +320,7 @@ impl PyTextFrame {
         read: impl FnOnce(rpptx::TextFrameRef<'_>) -> T,
     ) -> PyResult<T> {
         self.validate(py)?;
-        text_frame_ref_at(&self.presentation.borrow(py), &self.path)
+        text_frame_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .map(read)
             .ok_or_else(|| PyValueError::new_err("shape has no text frame"))
     }
@@ -331,7 +331,7 @@ impl PyTextFrame {
         update: impl FnOnce(&mut rpptx::TextFrame<'_>) -> T,
     ) -> PyResult<T> {
         self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         text_frame_mut_at(&mut presentation, &self.path)
             .map(|mut frame| update(&mut frame))
             .ok_or_else(|| PyValueError::new_err("shape has no text frame"))
@@ -383,7 +383,7 @@ impl PyTextFrame {
     #[getter]
     fn element(&self, py: Python<'_>) -> PyResult<Py<crate::presentation::PyPptElement>> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyValueError::new_err("Element owner is absent"))?;
@@ -400,7 +400,7 @@ impl PyTextFrame {
     #[getter]
     fn text(&self, py: Python<'_>) -> PyResult<String> {
         self.validate(py)?;
-        text_frame_ref_at(&self.presentation.borrow(py), &self.path)
+        text_frame_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .map(|frame| frame.text())
             .ok_or_else(|| PyValueError::new_err("shape has no text frame"))
     }
@@ -408,7 +408,7 @@ impl PyTextFrame {
     #[setter]
     fn set_text(&self, py: Python<'_>, value: &str) -> PyResult<()> {
         self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
@@ -433,7 +433,7 @@ impl PyTextFrame {
     /// Held runs of this frame become stale. Other shapes stay live.
     fn clear(&self, py: Python<'_>) -> PyResult<()> {
         self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
@@ -473,7 +473,7 @@ impl PyTextFrame {
             .iter()
             .map(|f| (f.family.as_str(), f.data.as_slice()))
             .collect::<Vec<_>>();
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let slide = slide_index(&self.path)?;
         let children = self
             .path
@@ -518,7 +518,7 @@ impl PyTextFrame {
         Py::new(
             py,
             PyParagraphCollection::new(self.presentation.clone_ref(py), {
-                let presentation = self.presentation.borrow(py);
+                let presentation = self.presentation.try_borrow(py)?;
                 let current = presentation
                     .current_path(&self.path)
                     .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
@@ -556,7 +556,7 @@ impl PyTextFrame {
         expect: Option<usize>,
     ) -> PyResult<usize> {
         self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         if names_cell(&self.path) && text_frame_ref_at(&presentation, &self.path).is_none() {
             cell_ref_at(&presentation, &self.path)
                 .ok_or_else(|| PyIndexError::new_err("cell index out of range"))?;
@@ -602,7 +602,7 @@ impl PyTextFrame {
 
     fn add_paragraph(&self, py: Python<'_>) -> PyResult<Py<PyParagraph>> {
         self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
@@ -634,13 +634,15 @@ impl PyTextFrame {
     #[getter]
     fn autofit(&self, py: Python<'_>) -> PyResult<Option<&'static str>> {
         self.validate(py)?;
-        Ok(text_frame_ref_at(&self.presentation.borrow(py), &self.path)
-            .and_then(|frame| frame.autofit_mode())
-            .map(|mode| match mode {
-                rpptx::AutofitMode::None => "none",
-                rpptx::AutofitMode::Normal => "normal",
-                rpptx::AutofitMode::Shape => "shape",
-            }))
+        Ok(
+            text_frame_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
+                .and_then(|frame| frame.autofit_mode())
+                .map(|mode| match mode {
+                    rpptx::AutofitMode::None => "none",
+                    rpptx::AutofitMode::Normal => "normal",
+                    rpptx::AutofitMode::Shape => "shape",
+                }),
+        )
     }
 
     #[getter]
@@ -750,7 +752,7 @@ impl PyParagraph {
     fn validate(&self, py: Python<'_>) -> PyResult<usize> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "paragraph",
             "",
@@ -765,7 +767,7 @@ impl PyParagraph {
         read: impl FnOnce(Option<&CT_TextParagraphProperties>) -> T,
     ) -> PyResult<T> {
         let index = self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         if let Some((master, style, level)) = style_address(&presentation, &self.path) {
             let properties = presentation
                 .inner
@@ -787,7 +789,7 @@ impl PyParagraph {
         update: impl FnOnce(&mut CT_TextParagraphProperties),
     ) -> PyResult<()> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         if style_address(&presentation, &self.path).is_some() {
             return update_style_level(py, &mut presentation, &self.path, |properties| {
                 update(properties);
@@ -874,7 +876,7 @@ impl PyParagraph {
     #[getter]
     fn element(&self, py: Python<'_>) -> PyResult<Py<crate::presentation::PyPptElement>> {
         self.validate(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyValueError::new_err("Element owner is absent"))?;
@@ -891,7 +893,7 @@ impl PyParagraph {
     #[getter]
     fn text(&self, py: Python<'_>) -> PyResult<String> {
         let index = self.validate(py)?;
-        text_frame_ref_at(&self.presentation.borrow(py), &self.path)
+        text_frame_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|frame| frame.paragraph(index))
             .map(|paragraph| paragraph.text())
             .ok_or_else(|| PyIndexError::new_err("paragraph index out of range"))
@@ -900,7 +902,7 @@ impl PyParagraph {
     #[setter]
     fn set_text(&self, py: Python<'_>, value: &str) -> PyResult<()> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
@@ -925,7 +927,7 @@ impl PyParagraph {
     #[getter]
     fn level(&self, py: Python<'_>) -> PyResult<u8> {
         let index = self.validate(py)?;
-        text_frame_ref_at(&self.presentation.borrow(py), &self.path)
+        text_frame_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|frame| frame.paragraph(index))
             .map(|paragraph| paragraph.level())
             .ok_or_else(|| PyIndexError::new_err("paragraph index out of range"))
@@ -934,7 +936,7 @@ impl PyParagraph {
     #[setter]
     fn set_level(&self, py: Python<'_>, value: u8) -> PyResult<()> {
         let index = self.validate(py)?;
-        let changed = text_frame_mut_at(&mut self.presentation.borrow_mut(py), &self.path)
+        let changed = text_frame_mut_at(&mut *self.presentation.try_borrow_mut(py)?, &self.path)
             .and_then(|frame| frame.into_paragraph_mut(index))
             .is_some_and(|mut paragraph| paragraph.set_level(value));
         if changed {
@@ -951,12 +953,12 @@ impl PyParagraph {
         self.validate(py)?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Py::new(
             py,
@@ -972,12 +974,12 @@ impl PyParagraph {
         self.validate(py)?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("paragraph owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_path(current.segs, Some(oxml_py_support::RevisionScope::Text))?;
         Py::new(
             py,
@@ -988,7 +990,7 @@ impl PyParagraph {
     #[pyo3(signature = (field_type, text=None))]
     fn add_field(&self, py: Python<'_>, field_type: &str, text: Option<String>) -> PyResult<()> {
         let paragraph = self.validate(py)?;
-        let mut p = self.presentation.borrow_mut(py);
+        let mut p = self.presentation.try_borrow_mut(py)?;
         let path = p
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("text owner is absent"))?;
@@ -1048,7 +1050,7 @@ impl PyParagraph {
     #[pyo3(signature = (text = ""))]
     fn add_run(&self, py: Python<'_>, text: &str) -> PyResult<Py<PyRun>> {
         let index = self.validate(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
@@ -1472,7 +1474,7 @@ impl PyParagraphCollection {
     }
 
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(
             py,
             &presentation,
@@ -1481,7 +1483,7 @@ impl PyParagraphCollection {
             ".text_frame.paragraphs",
         )?;
         drop(presentation);
-        text_frame_ref_at(&self.presentation.borrow(py), &self.path)
+        text_frame_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .map(|frame| frame.paragraph_count())
             .ok_or_else(|| PyValueError::new_err("shape has no text frame"))
     }
@@ -1489,12 +1491,15 @@ impl PyParagraphCollection {
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyParagraph>> {
         let mut segments = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?
             .segs;
         segments.push(PathSeg::Para(index));
-        let path = self.presentation.borrow(py).capture_path(segments, None)?;
+        let path = self
+            .presentation
+            .try_borrow(py)?
+            .capture_path(segments, None)?;
         Py::new(py, PyParagraph::new(self.presentation.clone_ref(py), path))
     }
 }
@@ -1565,8 +1570,14 @@ impl PyRun {
 impl PyRun {
     #[getter]
     fn element(&self, py: Python<'_>) -> PyResult<Py<crate::presentation::PyPptElement>> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "run", "")?;
-        let presentation = self.presentation.borrow(py);
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "run",
+            "",
+        )?;
+        let presentation = self.presentation.try_borrow(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyValueError::new_err("Element owner is absent"))?;
@@ -1582,12 +1593,18 @@ impl PyRun {
 
     #[getter]
     fn text(&self, py: Python<'_>) -> PyResult<String> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "run", "")?;
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "run",
+            "",
+        )?;
         let paragraph = paragraph_index(&self.path)
             .ok_or_else(|| PyIndexError::new_err("paragraph index is missing"))?;
         let run =
             run_index(&self.path).ok_or_else(|| PyIndexError::new_err("run index is missing"))?;
-        text_frame_ref_at(&self.presentation.borrow(py), &self.path)
+        text_frame_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|frame| frame.paragraph(paragraph))
             .and_then(|paragraph| paragraph.run(run))
             .map(|run| run.text().to_owned())
@@ -1598,12 +1615,18 @@ impl PyRun {
     /// added or removed for any value, so the revision does not advance.
     #[setter]
     fn set_text(&self, py: Python<'_>, value: &str) -> PyResult<()> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "run", "")?;
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "run",
+            "",
+        )?;
         let paragraph = paragraph_index(&self.path)
             .ok_or_else(|| PyIndexError::new_err("paragraph index is missing"))?;
         let run =
             run_index(&self.path).ok_or_else(|| PyIndexError::new_err("run index is missing"))?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let frame = text_frame_mut_at(&mut presentation, &self.path)
             .ok_or_else(|| PyValueError::new_err("shape has no text frame"))?;
         let mut paragraph = frame
@@ -1618,15 +1641,21 @@ impl PyRun {
 
     #[getter]
     fn font(&self, py: Python<'_>) -> PyResult<Py<PyFont>> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "run", "")?;
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "run",
+            "",
+        )?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Py::new(
             py,
@@ -1639,15 +1668,21 @@ impl PyRun {
 
     #[getter]
     fn hyperlink(&self, py: Python<'_>) -> PyResult<Py<PyHyperlink>> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "run", "")?;
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "run",
+            "",
+        )?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Py::new(
             py,
@@ -1723,7 +1758,7 @@ impl PyHyperlink {
     /// The address the run's click hyperlink opens, or `None` without one.
     #[getter]
     fn address(&self, py: Python<'_>) -> PyResult<Option<String>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let (current, properties) = self.run_properties(py, &presentation)?;
         let Some(relationship_id) = properties
             .as_ref()
@@ -1742,7 +1777,7 @@ impl PyHyperlink {
     /// The checked named slide-jump target, or None for another click action.
     #[getter]
     fn target_slide(&self, py: Python<'_>) -> PyResult<Option<Py<PySlide>>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let (current, _) = self.run_properties(py, &presentation)?;
         if names_cell(&current) {
             return Err(PyValueError::new_err(
@@ -1777,7 +1812,7 @@ impl PyHyperlink {
             Some(slide) => Some(slide.validate(py)?),
             None => None,
         };
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let (current, _) = self.run_properties(py, &presentation)?;
         if names_cell(&current) {
             return Err(PyValueError::new_err(
@@ -1802,7 +1837,7 @@ impl PyHyperlink {
     /// hyperlink used goes when nothing else on the slide uses it.
     #[setter]
     fn set_address(&self, py: Python<'_>, value: Option<&str>) -> PyResult<()> {
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let (current, _) = self.run_properties(py, &presentation)?;
         let paragraph = paragraph_index(&current)
             .ok_or_else(|| PyIndexError::new_err("paragraph index is missing"))?;
@@ -1848,14 +1883,14 @@ impl PyRunCollection {
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "run collection",
             ".runs",
         )?;
         let paragraph = paragraph_index(&self.path)
             .ok_or_else(|| PyIndexError::new_err("paragraph index is missing"))?;
-        text_frame_ref_at(&self.presentation.borrow(py), &self.path)
+        text_frame_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|frame| frame.paragraph(paragraph))
             .map(|paragraph| paragraph.run_count())
             .ok_or_else(|| PyIndexError::new_err("paragraph index out of range"))
@@ -1864,12 +1899,15 @@ impl PyRunCollection {
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyRun>> {
         let mut segments = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?
             .segs;
         segments.push(PathSeg::Run(index));
-        let path = self.presentation.borrow(py).capture_path(segments, None)?;
+        let path = self
+            .presentation
+            .try_borrow(py)?
+            .capture_path(segments, None)?;
         Py::new(py, PyRun::new(self.presentation.clone_ref(py), path))
     }
 }
@@ -1952,7 +1990,7 @@ impl PyFont {
     fn validate(&self, py: Python<'_>) -> PyResult<()> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "font",
             ".font",
@@ -1965,7 +2003,7 @@ impl PyFont {
         read: impl FnOnce(Option<&CT_TextCharacterProperties>) -> T,
     ) -> PyResult<T> {
         self.validate(py)?;
-        let properties = font_properties(&self.presentation.borrow(py), &self.path);
+        let properties = font_properties(&*self.presentation.try_borrow(py)?, &self.path);
         Ok(read(properties.as_ref()))
     }
 
@@ -1991,7 +2029,7 @@ impl PyFont {
         self.validate(py)?;
         let paragraph = paragraph_index(&self.path)
             .ok_or_else(|| PyIndexError::new_err("paragraph index is missing"))?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         if style_address(&presentation, &self.path).is_some() {
             return update_style_level(py, &mut presentation, &self.path, |level| {
                 let before = level.default_run_properties.clone().unwrap_or_default();
@@ -2605,7 +2643,7 @@ impl PyMasterTextStyles {
     fn list(&self, py: Python<'_>, style: usize) -> PyResult<Py<PyTextStyleList>> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "master text styles",
             ".text_styles",
@@ -2646,7 +2684,7 @@ impl PyTextStyleList {
     fn item(&self, py: Python<'_>, level: usize) -> PyResult<Py<PyParagraph>> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "master text style",
             ".text_styles",
@@ -2664,7 +2702,7 @@ impl PyTextStyleList {
     fn __len__(&self, py: Python<'_>) -> PyResult<usize> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "master text style",
             ".text_styles",
@@ -2686,7 +2724,7 @@ impl PyTextStyleList {
     fn font(&self, py: Python<'_>) -> PyResult<Py<PyFont>> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "master text style",
             ".text_styles",

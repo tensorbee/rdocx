@@ -261,6 +261,45 @@ explicit opt-in wheel recipe in `docs/hld/15-build-and-toolchain.md` selects
 it, the ordinary wheel keeps its existing feature list, and both produce the
 same bytes and exceptions.
 
+### Checked root borrowing and native detachment
+
+A held child reaches its document or presentation root through a manual borrow
+of a `Py<PyDocument>` or `Py<PyPresentation>`. Every production root borrow in
+both families is fallible: `try_borrow(py)` or `try_borrow_mut(py)` on a `Py`
+root and `try_borrow()` or `try_borrow_mut()` on the six Word `Bound` roots.
+Each keeps its original guard kind, acquisition point and lifetime. A conflict
+raises PyO3's `RuntimeError`, `Already mutably borrowed` for a shared request
+and `Already borrowed` for a mutable one. It never panics, waits, or becomes
+absence, an empty value, `KeyError`, `ValueError` or an iterator end.
+
+Successful Python values and signatures are unchanged. The property getters,
+custom property length, lookup and membership, Word settings and the Word
+paragraph and table collection lengths now return `PyResult` internally and
+apply their old absence, default, date and revision mapping only after a
+successful borrow. An empty custom property name still answers `False` without
+touching the root. A paragraph count keeps its cached guard live through the
+uncached fallback, and a refused count leaves the iterator index unchanged. A
+cell with no owner performs no cache borrow. `slides.index` keeps `ValueError`
+for wrong types, foreign slides and stale slides, and takes a shared root guard
+first so a root conflict surfaces as `RuntimeError`.
+
+Native open and save work runs without the GIL. Word `Document(path=None)`,
+`Document(path)`, `Document.open`, `Document(stream)` and `Document.from_bytes`
+detach native construction, open or parse. Path extraction and the stream's
+`seek`, `read`, bytes check and copy stay attached and in order. Word stream
+`save` detaches only serialization. Its `write` lookup, the `bytes` object, the
+single `write` call and the short-count check stay attached, under the
+generated mutable root guard. Word path `save` and `to_bytes` already detached.
+PPT `Presentation(path=None)`, `Presentation(path)` and `from_bytes` detach the
+native call. Path `save`, after its PDF refusal, and `to_bytes` detach under
+the generated shared guard, so a held child can read and cannot write during
+them. `slides.add_slide`, `add_slide_at` and `remove` validate arguments,
+membership and layout attached, keep the mutable root guard live, clone and
+edit the native candidate detached, then prepare owners, allocate the result
+and publish attached. A failure drops the unpublished candidate. Python
+callbacks and Python objects never enter a detached closure. There is no core
+mutex and no unsafe `Send`.
+
 ## Python API shape
 
 **Drop-in compatibility is an explicit non-goal. Source compatibility for the

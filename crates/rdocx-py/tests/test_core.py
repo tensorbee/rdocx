@@ -25537,3 +25537,182 @@ def test_fx286_related_namespace_and_type_refusal_preserve_current_handles():
     paragraph.text = "after refused operations"
     assert paragraph.text == "after refused operations"
     assert _fx286_related_item(document, "after refused operations").paragraph.text == "after refused operations"
+
+
+_FX304_NOT_A_PACKAGE = (
+    "OPC package error: ZIP error: invalid Zip archive: end of central directory not found"
+)
+
+
+class _Fx304Stream:
+    def __init__(self, data=b"", read=None, write=None, seekable=True):
+        self.data, self.calls = data, []
+        self._read, self._write = read, write
+        if seekable:
+            self.seek = self._seek
+
+    def _seek(self, offset):
+        self.calls.append(("seek", offset))
+
+    def read(self):
+        self.calls.append(("read",))
+        return self._read() if self._read else self.data
+
+    def write(self, data):
+        self.calls.append(("write", len(data)))
+        return self._write(data) if self._write else len(data)
+
+
+def test_fx304_stream_callbacks_keep_first_error_and_order(tmp_path):
+    import rdocx
+
+    package = rdocx.Document().to_bytes()
+
+    def raise_lookup():
+        raise LookupError("read failed")
+
+    for route in (rdocx.Document, rdocx.Document.open):
+        stream = _Fx304Stream(read=raise_lookup)
+        with pytest.raises(LookupError, match="read failed"):
+            route(stream)
+        assert stream.calls == [("seek", 0), ("read",)]
+        stream = _Fx304Stream(read=lambda: "text")
+        with pytest.raises(TypeError, match=r"stream\.read\(\) must return binary bytes"):
+            route(stream)
+        stream = _Fx304Stream(data=package, seekable=False)
+        with pytest.raises(TypeError, match="seekable binary stream"):
+            route(stream)
+        assert stream.calls == []
+        stream = _Fx304Stream(data=b"not a package")
+        with pytest.raises(rdocx.PackageError) as refused:
+            route(stream)
+        assert type(refused.value) is rdocx.PackageError
+        assert str(refused.value) == _FX304_NOT_A_PACKAGE
+        assert stream.calls == [("seek", 0), ("read",)]
+
+    def reenter():
+        other = rdocx.Document()
+        other.add_paragraph("unrelated")
+        assert rdocx.Document.from_bytes(other.to_bytes()).paragraphs[-1].text == "unrelated"
+        return package
+
+    reentered = rdocx.Document(_Fx304Stream(read=reenter))
+    assert reentered.to_bytes() == rdocx.Document.from_bytes(package).to_bytes()
+
+    document = rdocx.Document()
+    document.add_paragraph("saved once")
+    expected = document.to_bytes()
+
+    def raise_write(data):
+        raise BlockingIOError("write failed")
+
+    stream = _Fx304Stream(write=raise_write)
+    with pytest.raises(BlockingIOError, match="write failed"):
+        document.save(stream)
+    assert stream.calls == [("write", len(expected))]
+    for returned in (lambda data: len(data) - 1, lambda data: "all", lambda data: None):
+        stream = _Fx304Stream(write=returned)
+        with pytest.raises(OSError, match="short or invalid byte count"):
+            document.save(stream)
+        assert stream.calls == [("write", len(expected))]
+
+    written = []
+
+    def reenter_write(data):
+        other = rdocx.Document()
+        other.add_paragraph("unrelated")
+        written.append((bytes(data), other.to_bytes()[:2]))
+        return len(data)
+
+    document.save(_Fx304Stream(write=reenter_write))
+    assert written == [(expected, b"PK")]
+    with pytest.raises(TypeError, match="binary writable stream"):
+        document.save(object())
+    with pytest.raises(ValueError, match="use to_pdf"):
+        document.save(tmp_path / "refused.pdf")
+    assert not (tmp_path / "refused.pdf").exists()
+    with pytest.raises(rdocx.PackageError) as missing:
+        rdocx.Document(tmp_path / "missing.docx")
+    assert type(missing.value) is rdocx.PackageError
+    assert str(missing.value) == "OPC package error: I/O error: No such file or directory (os error 2)"
+    with pytest.raises(rdocx.PackageError) as refused:
+        rdocx.Document.from_bytes(b"not a package")
+    assert type(refused.value) is rdocx.PackageError
+    assert str(refused.value) == _FX304_NOT_A_PACKAGE
+    print("FX304_REFUSALS", type(missing.value).__name__, type(refused.value).__name__)
+    assert document.to_bytes() == expected
+
+
+def test_fx304_io_routes_same_result(tmp_path):
+    import hashlib
+
+    import rdocx
+
+    document = rdocx.Document()
+    for index in range(40):
+        document.add_paragraph(f"route paragraph {index}")
+    package = document.to_bytes()
+    path = tmp_path / "source.docx"
+    path.write_bytes(package)
+    routes = {
+        "path": rdocx.Document(path),
+        "str": rdocx.Document(str(path)),
+        "open": rdocx.Document.open(path),
+        "stream": rdocx.Document(io.BytesIO(package)),
+        "open_stream": rdocx.Document.open(io.BytesIO(package)),
+        "bytes": rdocx.Document.from_bytes(package),
+    }
+    outputs = {name: opened.to_bytes() for name, opened in routes.items()}
+    assert len(set(outputs.values())) == 1
+    saved = tmp_path / "saved.docx"
+    assert routes["path"].save(saved) is None
+    stream = io.BytesIO()
+    assert routes["path"].save(stream) is None
+    assert saved.read_bytes() == stream.getvalue() == outputs["path"]
+    assert len(rdocx.Document().paragraphs) == len(rdocx.Document(None).paragraphs)
+    signatures = [
+        getattr(member, "__text_signature__", None)
+        for member in (rdocx.Document, rdocx.Document.open, rdocx.Document.from_bytes,
+                       rdocx.Document.save, rdocx.Document.to_bytes)
+    ]
+    print("FX304_SIGNATURES", signatures)
+    print("FX304_OUTPUT_SHA256", hashlib.sha256(outputs["path"]).hexdigest())
+
+
+def test_fx304_late_graph_refusal_is_unchanged(tmp_path):
+    """A valid archive whose main part fails to parse after the package
+    opened refuses with the same class and message on every open route."""
+    import rdocx
+
+    seed = rdocx.Document().to_bytes()
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(seed)) as source, zipfile.ZipFile(output, "w") as target:
+        for name in source.namelist():
+            target.writestr(
+                name,
+                b"<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:body><w:p>"
+                if name == "word/document.xml"
+                else source.read(name),
+            )
+    package = output.getvalue()
+    with zipfile.ZipFile(io.BytesIO(package)) as archive:
+        assert archive.testzip() is None
+    path = tmp_path / "late.docx"
+    path.write_bytes(package)
+    expected = (
+        "OXML parsing error: XML error: ill-formed document: expected `</w:p>`, "
+        "but `</rdocxAdmission>` was found"
+    )
+    routes = {
+        "path": lambda: rdocx.Document(path),
+        "open": lambda: rdocx.Document.open(str(path)),
+        "stream": lambda: rdocx.Document(io.BytesIO(package)),
+        "bytes": lambda: rdocx.Document.from_bytes(package),
+    }
+    for name, route in routes.items():
+        with pytest.raises(rdocx.XmlError) as refused:
+            route()
+        assert type(refused.value) is rdocx.XmlError, name
+        assert str(refused.value) == expected, name
+        print("FX304_LATE_REFUSAL", name, type(refused.value).__name__, str(refused.value))
+    assert path.read_bytes() == package

@@ -396,7 +396,7 @@ impl PyFont {
     }
 
     fn validate(&self, py: Python<'_>) -> PyResult<(ParagraphLocation, usize)> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.path
             .validate_scopes(
                 &document.revisions,
@@ -439,7 +439,7 @@ pub(crate) fn run_snapshot(
     location: ParagraphLocation,
     run_index: usize,
 ) -> PyResult<FontSnapshot> {
-    let document = document.borrow(py);
+    let document = document.try_borrow(py)?;
     location
         .read(&document.inner, |paragraph| {
             paragraph.run(run_index).map(FontSnapshot::from_run)
@@ -456,7 +456,7 @@ pub(crate) fn apply_run_update(
     run_path: &rdocx::AcceptedRunPath,
     update: FontUpdate<'_>,
 ) -> PyResult<()> {
-    let mut document = document.borrow_mut(py);
+    let mut document = document.try_borrow_mut(py)?;
     location
         .edit(&mut document.inner, |paragraph| {
             let mut result = Ok(());
@@ -1090,7 +1090,7 @@ impl PyTabStops {
     fn snapshots(&self, py: Python<'_>) -> PyResult<Vec<PyTabStop>> {
         let format = self.format(py);
         let location = format.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let read = |paragraph: rdocx::ParagraphRef<'_>| -> PyResult<Vec<PyTabStop>> {
             (0..paragraph.tab_stop_count())
                 .map(|index| {
@@ -1157,7 +1157,7 @@ impl PyTabStops {
         let format = self.format(py);
         let location = format.validate(py)?;
         let duplicate = location
-            .read(&self.document.borrow(py).inner, |paragraph| {
+            .read(&self.document.try_borrow(py)?.inner, |paragraph| {
                 (0..paragraph.tab_stop_count()).any(|index| {
                     paragraph
                         .tab_stop(index)
@@ -1206,7 +1206,7 @@ impl PyParagraphFormat {
     }
 
     fn validate(&self, py: Python<'_>) -> PyResult<ParagraphLocation> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.path
             .validate_scopes(
                 &document.revisions,
@@ -1242,7 +1242,7 @@ pub(crate) fn paragraph_snapshot(
     document: &Py<PyDocument>,
     location: ParagraphLocation,
 ) -> PyResult<ParagraphSnapshot> {
-    let document = document.borrow(py);
+    let document = document.try_borrow(py)?;
     location
         .read(&document.inner, ParagraphSnapshot::from_paragraph)
         .map_err(|error| crate::rdocx_to_pyerr(py, error))
@@ -1255,7 +1255,7 @@ pub(crate) fn apply_paragraph_update(
     location: ParagraphLocation,
     update: ParagraphUpdate,
 ) -> PyResult<()> {
-    let mut document = document.borrow_mut(py);
+    let mut document = document.try_borrow_mut(py)?;
     // A text-box paragraph is rewritten through its physical part. That
     // publication retires the handle, including the one that made the edit.
     // Other related stories keep the direct property edit.

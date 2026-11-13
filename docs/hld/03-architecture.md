@@ -468,6 +468,14 @@ An isolated legacy field can retain Word's own-name bookmark with its start afte
 
 Modern form fill, reset, protect, protection set, and protection remove clone one package candidate, validate it, allocate returned results, and publish once. Read, no-op, and refusal leave the source scope unchanged. A changed owner follows the ordinary staleness policy and is not revived. Private `WordPublication::ModernFormValues` is only that new path. Content-control binding, the legacy form setter, and signing keep their existing publication. `localScopeCommit` keeps the document epoch, so only unproved states retire. Exact `stories` and `story_item_snapshots` stay. The proof serializes and validates the whole package. It does not claim part-local or constant-time publication, and it keeps no second model or retained history.
 
+Binding root ownership stays with the Python root object. Held children borrow
+it through fallible checked guards, so a conflicting access raises the existing
+`RuntimeError` channel rather than panicking. Native open, save, serialization
+and PPT structural candidate edits run detached from the interpreter while the
+root guard of the calling method stays live. Python conversion, callbacks,
+owner preparation, result allocation and publication remain attached and keep
+their order. The native facades gain no lock, and their API is unchanged.
+
 ## Three families, one workspace
 
 ```

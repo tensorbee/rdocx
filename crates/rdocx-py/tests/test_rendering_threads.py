@@ -108,7 +108,7 @@ def _pdf_semantics(pdf, poppler):
         return page_count, text_path.read_text()
 
 
-def _assert_releases_gil(operation):
+def _gil_progress(operation):
     gate = threading.Lock()
     gate.acquire()
     ready = threading.Event()
@@ -137,6 +137,11 @@ def _assert_releases_gil(operation):
         sys.setswitchinterval(old_switch_interval)
 
     assert not worker.is_alive()
+    return result, progressed_during_call
+
+
+def _assert_releases_gil(operation):
+    result, progressed_during_call = _gil_progress(operation)
     assert progressed_during_call, "Python worker made no progress during native call"
     return result
 
@@ -2402,3 +2407,69 @@ if __name__ == '__main__':
         parser.error('--family is required for binding input preparation')
     _fx195_prepare_inputs(args.prepare_fx195_inputs, args.family, args.harfbuzz_archive,
                           args.native_tools_only)
+
+
+def _fx304_large_word_package(paragraphs=20000):
+    from rdocx import Document
+
+    seed = Document().to_bytes()
+    body = "".join(
+        f"<w:p><w:r><w:t>Paragraph {index} carries enough ordinary text to make parsing real work.</w:t></w:r></w:p>"
+        for index in range(paragraphs)
+    )
+    xml = (
+        "<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'>"
+        f"<w:body>{body}<w:sectPr/></w:body></w:document>"
+    )
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(seed)) as source, zipfile.ZipFile(
+        output, "w", zipfile.ZIP_DEFLATED
+    ) as target:
+        for name in source.namelist():
+            target.writestr(
+                name, xml.encode() if name == "word/document.xml" else source.read(name)
+            )
+    return output.getvalue()
+
+
+_FX304_WORD_BRANCHES = ("path", "open_str", "stream", "bytes", "default", "stream_save")
+
+
+@pytest.mark.parametrize("branch", _FX304_WORD_BRANCHES)
+def test_fx304_word_branch_releases_gil(tmp_path, branch):
+    """Each newly detached Word branch checks its public result first, then
+    whether the gated Python worker progressed during the native call."""
+    from rdocx import Document
+
+    package = None if branch == "default" else _fx304_large_word_package()
+    if package is not None:
+        path = tmp_path / "large.docx"
+        path.write_bytes(package)
+    if branch == "stream_save":
+        document = Document.from_bytes(package)
+        held = document.paragraphs[0]
+        stream = io.BytesIO()
+    operations = {
+        "path": lambda: Document(path),
+        "open_str": lambda: Document.open(str(path)),
+        "stream": lambda: Document(io.BytesIO(package)),
+        "bytes": lambda: Document.from_bytes(package),
+        "default": Document,
+        "stream_save": lambda: document.save(stream),
+    }
+
+    result, progressed = _gil_progress(operations[branch])
+
+    if branch == "default":
+        assert len(result.paragraphs) == len(Document(None).paragraphs)
+        assert result.to_bytes().startswith(b"PK")
+    elif branch == "stream_save":
+        assert result is None
+        assert stream.getvalue() == document.to_bytes()
+        assert held.text.startswith("Paragraph 0 ")
+    else:
+        assert len(result.paragraphs) == 20000
+        assert result.paragraphs[19999].text.startswith("Paragraph 19999 ")
+        assert result.to_bytes() == Document.from_bytes(package).to_bytes()
+    print(f"FX304_BRANCH word-{branch} progressed={progressed}")
+    assert progressed, f"Python worker made no progress during word-{branch}"

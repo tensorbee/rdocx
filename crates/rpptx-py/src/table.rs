@@ -64,7 +64,7 @@ fn restructure(
     crate::presentation::PreparedOwners,
     ContentPath,
 )> {
-    let presentation = presentation.borrow(py);
+    let presentation = presentation.try_borrow(py)?;
     let current = presentation
         .current_path(path)
         .ok_or_else(|| PyIndexError::new_err("table owner is absent"))?;
@@ -154,12 +154,12 @@ impl PyTable {
     fn dimensions(&self, py: Python<'_>) -> PyResult<(usize, usize)> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "table",
             ".table",
         )?;
-        shape_ref_at(&self.presentation.borrow(py), &self.path)
+        shape_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|shape| shape.table())
             .map(|table| (table.row_count(), table.column_count()))
             .ok_or_else(|| PyValueError::new_err("shape has no table"))
@@ -169,7 +169,7 @@ impl PyTable {
 impl PyTable {
     fn flag(&self, py: Python<'_>, read: fn(&rpptx::TableRef<'_>) -> bool) -> PyResult<bool> {
         self.dimensions(py)?;
-        shape_ref_at(&self.presentation.borrow(py), &self.path)
+        shape_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|shape| shape.table())
             .map(|table| read(&table))
             .ok_or_else(|| PyValueError::new_err("shape has no table"))
@@ -181,7 +181,7 @@ impl PyTable {
         edit: impl FnOnce(&mut rpptx::TableMut<'_>) -> rpptx::Result<()>,
     ) -> PyResult<()> {
         self.dimensions(py)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("table owner is absent"))?;
@@ -209,7 +209,7 @@ impl PyTable {
     #[getter]
     fn element(&self, py: Python<'_>) -> PyResult<Py<crate::presentation::PyPptElement>> {
         self.dimensions(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyValueError::new_err("Element owner is absent"))?;
@@ -316,9 +316,11 @@ impl PyTable {
     #[getter]
     fn style_id(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.dimensions(py)?;
-        Ok(shape_ref_at(&self.presentation.borrow(py), &self.path)
-            .and_then(|shape| shape.table())
-            .and_then(|table| table.style_id().map(str::to_owned)))
+        Ok(
+            shape_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
+                .and_then(|shape| shape.table())
+                .and_then(|table| table.style_id().map(str::to_owned)),
+        )
     }
     #[setter]
     fn set_style_id(&self, py: Python<'_>, value: Option<String>) -> PyResult<()> {
@@ -335,9 +337,9 @@ impl PyTable {
             py,
             PyColumnCollection {
                 presentation: self.presentation.clone_ref(py),
-                path: self.presentation.borrow(py).capture_path(
+                path: self.presentation.try_borrow(py)?.capture_path(
                     self.presentation
-                        .borrow(py)
+                        .try_borrow(py)?
                         .current_path(&self.path)
                         .ok_or_else(|| PyIndexError::new_err("table owner is absent"))?
                         .segs,
@@ -354,9 +356,9 @@ impl PyTable {
             py,
             PyRowCollection {
                 presentation: self.presentation.clone_ref(py),
-                path: self.presentation.borrow(py).capture_path(
+                path: self.presentation.try_borrow(py)?.capture_path(
                     self.presentation
-                        .borrow(py)
+                        .try_borrow(py)?
                         .current_path(&self.path)
                         .ok_or_else(|| PyIndexError::new_err("table owner is absent"))?
                         .segs,
@@ -372,13 +374,16 @@ impl PyTable {
         let column = normalize_index(col, columns, "cell")?;
         let mut segments = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?
             .segs;
         segments.push(PathSeg::Row(row));
         segments.push(PathSeg::Cell(column));
-        let path = self.presentation.borrow(py).capture_path(segments, None)?;
+        let path = self
+            .presentation
+            .try_borrow(py)?
+            .capture_path(segments, None)?;
         Py::new(
             py,
             PyCell {
@@ -399,12 +404,12 @@ impl PyColumnCollection {
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "column collection",
             ".table.columns",
         )?;
-        shape_ref_at(&self.presentation.borrow(py), &self.path)
+        shape_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|shape| shape.table())
             .map(|table| table.column_count())
             .ok_or_else(|| PyValueError::new_err("shape has no table"))
@@ -413,14 +418,14 @@ impl PyColumnCollection {
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyColumn>> {
         let mut segments = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?
             .segs;
         segments.push(PathSeg::Cell(index));
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_path(segments, Some(oxml_py_support::RevisionScope::Grid))?;
         Py::new(
             py,
@@ -490,7 +495,7 @@ impl PyColumnCollection {
             |table| table.insert_column(index),
         )?;
         current.segs.push(PathSeg::Cell(index));
-        let path = self.presentation.borrow(py).capture_prepared_path(
+        let path = self.presentation.try_borrow(py)?.capture_prepared_path(
             &prepared,
             current.segs,
             Some(oxml_py_support::RevisionScope::Grid),
@@ -503,7 +508,7 @@ impl PyColumnCollection {
             },
         )?;
         self.presentation
-            .borrow_mut(py)
+            .try_borrow_mut(py)?
             .publish_owners(candidate, prepared)?;
         Ok(result)
     }
@@ -518,13 +523,13 @@ impl PyColumnCollection {
         }
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &column.path,
             "column",
             "",
         )?;
         let index = member_index(
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             &column.path,
             |segment| match segment {
@@ -541,7 +546,7 @@ impl PyColumnCollection {
             |table| table.remove_column(index),
         )?;
         self.presentation
-            .borrow_mut(py)
+            .try_borrow_mut(py)?
             .publish_owners(candidate, prepared)
     }
 }
@@ -583,10 +588,16 @@ pub struct PyColumn {
 impl PyColumn {
     #[getter]
     fn width(&self, py: Python<'_>) -> PyResult<i64> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "column", "")?;
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "column",
+            "",
+        )?;
         let column = cell_index(&self.path)
             .ok_or_else(|| PyIndexError::new_err("column index is missing"))?;
-        shape_ref_at(&self.presentation.borrow(py), &self.path)
+        shape_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|shape| shape.table())
             .and_then(|table| table.column_width(column))
             .map(|width| width.0)
@@ -595,10 +606,16 @@ impl PyColumn {
 
     #[setter]
     fn set_width(&self, py: Python<'_>, width: i64) -> PyResult<()> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "column", "")?;
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "column",
+            "",
+        )?;
         let column = cell_index(&self.path)
             .ok_or_else(|| PyIndexError::new_err("column index is missing"))?;
-        shape_mut_at(&mut self.presentation.borrow_mut(py), &self.path)
+        shape_mut_at(&mut *self.presentation.try_borrow_mut(py)?, &self.path)
             .and_then(rpptx::ShapeMut::into_table_mut)
             .ok_or_else(|| PyValueError::new_err("shape has no table"))?
             .set_column_width(column, rpptx::Emu(width))
@@ -616,12 +633,12 @@ impl PyRowCollection {
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "row collection",
             ".table.rows",
         )?;
-        shape_ref_at(&self.presentation.borrow(py), &self.path)
+        shape_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|shape| shape.table())
             .map(|table| table.row_count())
             .ok_or_else(|| PyValueError::new_err("shape has no table"))
@@ -630,12 +647,15 @@ impl PyRowCollection {
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyRow>> {
         let mut segments = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?
             .segs;
         segments.push(PathSeg::Row(index));
-        let path = self.presentation.borrow(py).capture_path(segments, None)?;
+        let path = self
+            .presentation
+            .try_borrow(py)?
+            .capture_path(segments, None)?;
         Py::new(
             py,
             PyRow {
@@ -703,7 +723,7 @@ impl PyRowCollection {
             |table| table.insert_row(index),
         )?;
         current.segs.push(PathSeg::Row(index));
-        let path = self.presentation.borrow(py).capture_prepared_path(
+        let path = self.presentation.try_borrow(py)?.capture_prepared_path(
             &prepared,
             current.segs,
             Some(oxml_py_support::RevisionScope::Grid),
@@ -716,7 +736,7 @@ impl PyRowCollection {
             },
         )?;
         self.presentation
-            .borrow_mut(py)
+            .try_borrow_mut(py)?
             .publish_owners(candidate, prepared)?;
         Ok(result)
     }
@@ -729,9 +749,15 @@ impl PyRowCollection {
         if !row.presentation.is(&self.presentation) {
             return Err(PyValueError::new_err("row is not in this collection"));
         }
-        validate_path(py, &self.presentation.borrow(py), &row.path, "row", "")?;
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &row.path,
+            "row",
+            "",
+        )?;
         let index = member_index(
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             &row.path,
             |segment| match segment {
@@ -748,7 +774,7 @@ impl PyRowCollection {
             |table| table.remove_row(index),
         )?;
         self.presentation
-            .borrow_mut(py)
+            .try_borrow_mut(py)?
             .publish_owners(candidate, prepared)
     }
 }
@@ -790,7 +816,7 @@ pub struct PyRow {
 impl PyRow {
     #[getter]
     fn cells<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(py, &presentation, &self.path, "row", "")?;
         let row =
             row_index(&self.path).ok_or_else(|| PyIndexError::new_err("row index is missing"))?;
@@ -821,10 +847,16 @@ impl PyRow {
     /// The stored row height, a minimum that PowerPoint grows to fit text.
     #[getter]
     fn height(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "row", "")?;
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "row",
+            "",
+        )?;
         let row =
             row_index(&self.path).ok_or_else(|| PyIndexError::new_err("row index is missing"))?;
-        let height = shape_ref_at(&self.presentation.borrow(py), &self.path)
+        let height = shape_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|shape| shape.table())
             .and_then(|table| table.row_height(row))
             .ok_or_else(|| PyIndexError::new_err("row index out of range"))?;
@@ -835,10 +867,16 @@ impl PyRow {
     /// of its rows.
     #[setter]
     fn set_height(&self, py: Python<'_>, height: i64) -> PyResult<()> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "row", "")?;
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "row",
+            "",
+        )?;
         let row =
             row_index(&self.path).ok_or_else(|| PyIndexError::new_err("row index is missing"))?;
-        shape_mut_at(&mut self.presentation.borrow_mut(py), &self.path)
+        shape_mut_at(&mut *self.presentation.try_borrow_mut(py)?, &self.path)
             .and_then(rpptx::ShapeMut::into_table_mut)
             .ok_or_else(|| PyValueError::new_err("shape has no table"))?
             .set_row_height(row, rpptx::Emu(height))
@@ -858,7 +896,7 @@ impl PyCell {
         py: Python<'_>,
         read: impl FnOnce(rpptx::TableCellRef<'_>) -> T,
     ) -> PyResult<T> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(py, &presentation, &self.path, "cell", "")?;
         cell_ref_at(&presentation, &self.path)
             .map(read)
@@ -870,7 +908,7 @@ impl PyCell {
         py: Python<'_>,
         edit: impl FnOnce(&mut rpptx::TableCellMut<'_>) -> T,
     ) -> PyResult<T> {
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         validate_path(py, &presentation, &self.path, "cell", "")?;
         cell_mut_at(&mut presentation, &self.path)
             .map(|mut cell| edit(&mut cell))
@@ -927,7 +965,7 @@ impl PyCell {
     #[getter]
     fn element(&self, py: Python<'_>) -> PyResult<Py<crate::presentation::PyPptElement>> {
         self.read(py, |_| ())?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyValueError::new_err("Element owner is absent"))?;
@@ -957,12 +995,18 @@ impl PyCell {
 
     #[getter]
     fn text(&self, py: Python<'_>) -> PyResult<String> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "cell", "")?;
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "cell",
+            "",
+        )?;
         let row =
             row_index(&self.path).ok_or_else(|| PyIndexError::new_err("row index is missing"))?;
         let cell =
             cell_index(&self.path).ok_or_else(|| PyIndexError::new_err("cell index is missing"))?;
-        shape_ref_at(&self.presentation.borrow(py), &self.path)
+        shape_ref_at(&*self.presentation.try_borrow(py)?, &self.path)
             .and_then(|shape| shape.table())
             .and_then(|table| table.cell(row, cell))
             .map(|cell| cell.text())
@@ -975,18 +1019,18 @@ impl PyCell {
         let has_body = self.read(py, |cell| cell.text_frame().is_some())?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("cell owner is absent"))?;
         let path = if has_body {
             self.presentation
-                .borrow(py)
+                .try_borrow(py)?
                 .capture_text_body_path(current.segs, None)?
         } else {
             // The established absent-cell-body facade stays virtual. A real
             // checked cell replacement retires it through this child token.
             self.presentation
-                .borrow(py)
+                .try_borrow(py)?
                 .capture_xml_children_path(current.segs)?
         };
         Py::new(py, PyTextFrame::new(self.presentation.clone_ref(py), path))
@@ -994,8 +1038,14 @@ impl PyCell {
 
     #[setter]
     fn set_text(&self, py: Python<'_>, value: &str) -> PyResult<()> {
-        validate_path(py, &self.presentation.borrow(py), &self.path, "cell", "")?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        validate_path(
+            py,
+            &*self.presentation.try_borrow(py)?,
+            &self.path,
+            "cell",
+            "",
+        )?;
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("cell owner is absent"))?;
@@ -1025,7 +1075,7 @@ impl PyCell {
         }
         self.read(py, |_| ())?;
         other.read(py, |_| ())?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("cell owner is absent"))?;
@@ -1082,7 +1132,7 @@ impl PyCell {
     /// Splits this merge origin back into its grid cells.
     fn split(&self, py: Python<'_>) -> PyResult<()> {
         self.read(py, |_| ())?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let current = presentation
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("cell owner is absent"))?;
@@ -1153,12 +1203,12 @@ impl PyCell {
         self.read(py, |_| ())?;
         let current = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let path = self
             .presentation
-            .borrow(py)
+            .try_borrow(py)?
             .capture_xml_children_path(current.segs)?;
         Py::new(
             py,

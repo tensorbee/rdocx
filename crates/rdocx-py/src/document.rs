@@ -35,6 +35,29 @@ pub(crate) fn note_fx297_cell_local_result(success: bool) {
     });
 }
 
+/// The one native stage a test process selected, its single-use invocation
+/// and its phase: 0 idle, 1 armed, 2 inside, 3 exited, 4 aborted, 5 misuse.
+#[cfg(test)]
+static FX304_NATIVE: std::sync::Mutex<(&str, u64, u8)> = std::sync::Mutex::new(("", 0, 0));
+
+#[cfg(test)]
+fn fx304_native_mark(tag: &'static str, entering: bool) {
+    let mut state = FX304_NATIVE.lock().unwrap();
+    if state.0 == tag {
+        state.2 = match (state.2, entering) {
+            (1, true) => 2,
+            (2, false) => 3,
+            _ => 5,
+        };
+    }
+}
+
+#[cfg(test)]
+fn fx304_native_state() -> (u64, u8) {
+    let state = FX304_NATIVE.lock().unwrap();
+    (state.1, state.2)
+}
+
 pub(crate) fn note_fx260_word(count: usize) {
     #[cfg(test)]
     FX260_WORD_VISITS.with(|cell| cell.set(cell.get().saturating_add(count)));
@@ -533,10 +556,28 @@ fn binary_stream_bytes(value: &Bound<'_, PyAny>, seek: bool) -> PyResult<Vec<u8>
 
 fn open_document_input(py: Python<'_>, value: &Bound<'_, PyAny>) -> PyResult<rdocx::Document> {
     if let Ok(path) = value.extract::<PathBuf>() {
-        return rdocx::Document::open(path).map_err(|error| rdocx_to_pyerr(py, error));
+        return py
+            .detach(|| {
+                #[cfg(test)]
+                fx304_native_mark("word-path-open", true);
+                let opened = rdocx::Document::open(path);
+                #[cfg(test)]
+                fx304_native_mark("word-path-open", false);
+                opened
+            })
+            .map_err(|error| rdocx_to_pyerr(py, error));
     }
-    rdocx::Document::from_bytes(&binary_stream_bytes(value, true)?)
-        .map_err(|error| rdocx_to_pyerr(py, error))
+    // Seek, read and the bytes check call Python, so they stay attached.
+    let bytes = binary_stream_bytes(value, true)?;
+    py.detach(|| {
+        #[cfg(test)]
+        fx304_native_mark("word-stream-open", true);
+        let opened = rdocx::Document::from_bytes(&bytes);
+        #[cfg(test)]
+        fx304_native_mark("word-stream-open", false);
+        opened
+    })
+    .map_err(|error| rdocx_to_pyerr(py, error))
 }
 
 fn checked_heading_level(value: &Bound<'_, PyAny>) -> PyResult<i64> {
@@ -1243,7 +1284,7 @@ impl PyStoryItem {
         };
         let document = document.clone_ref(py);
         let (location, path) = {
-            let owner = document.borrow(py);
+            let owner = document.try_borrow(py)?;
             let location = owner.native_location(py, self)?;
             let path = owner.revisions.capture(smallvec![PathSeg::Para(*index)]);
             (location, path)
@@ -1511,7 +1552,7 @@ pub struct PySectionHandle {
 
 impl PySectionHandle {
     fn validate(&self, py: Python<'_>) -> PyResult<()> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.path
             .validate_scopes(
                 &document.revisions,
@@ -1537,7 +1578,7 @@ impl PySectionHandle {
         self.validate(py)?;
         Ok(section_snapshot(
             self.document
-                .borrow(py)
+                .try_borrow(py)?
                 .inner
                 .section(self.index)
                 .expect("validated section"),
@@ -1549,7 +1590,7 @@ impl PySectionHandle {
         let value = checked_section_length(Some(&value), name)?
             .map(|emu| crate::length_object(py, rdocx::Length::emu(emu)))
             .transpose()?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         document.update_section(
             py,
             self.index,
@@ -1622,7 +1663,7 @@ impl PySectionHandle {
             variant,
             path: self
                 .document
-                .borrow(py)
+                .try_borrow(py)?
                 .capture_owner(
                     &WordOwnerLocation::Section(self.index),
                     self.path.segs.clone(),
@@ -1646,7 +1687,7 @@ impl PySectionHandle {
         self.validate(py)?;
         let bytes = self
             .document
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .section_properties_xml(self.index)
             .map_err(|error| rdocx_to_pyerr(py, error))?;
@@ -1655,7 +1696,7 @@ impl PySectionHandle {
 
     fn replace_xml(&self, py: Python<'_>, xml: &str) -> PyResult<()> {
         self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .replace_section_properties_xml(self.index, xml)
@@ -1779,7 +1820,7 @@ impl PySectionHandle {
     #[setter]
     fn set_orientation(&mut self, py: Python<'_>, value: &str) -> PyResult<()> {
         self.validate(py)?;
-        self.document.borrow_mut(py).update_section(
+        self.document.try_borrow_mut(py)?.update_section(
             py,
             self.index,
             Some(value),
@@ -1811,7 +1852,7 @@ impl PySectionHandle {
         value: bool,
     ) -> PyResult<()> {
         self.validate(py)?;
-        self.document.borrow_mut(py).update_section(
+        self.document.try_borrow_mut(py)?.update_section(
             py,
             self.index,
             None,
@@ -1844,7 +1885,7 @@ impl PySectionHandle {
     ) -> PyResult<()> {
         self.validate(py)?;
         let (family, policy) = checked_note_policy(family, format, start, restart, placement)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .section_mut(self.index)
@@ -1885,7 +1926,7 @@ impl PySectionHandle {
         color: &str,
     ) -> PyResult<()> {
         self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .section_mut(self.index)
@@ -1945,7 +1986,7 @@ impl PySectionHandle {
         let width = checked_section_length(Some(width), "watermark width")?.unwrap();
         let height = checked_section_length(Some(height), "watermark height")?.unwrap();
         let font_size = checked_section_length(Some(font_size), "watermark font size")?.unwrap();
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .set_drawingml_text_watermark_for(
@@ -2009,7 +2050,7 @@ impl PySectionHandle {
         };
         let width = checked_section_length(Some(width), "watermark width")?.unwrap();
         let height = checked_section_length(Some(height), "watermark height")?.unwrap();
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .set_drawingml_image_watermark_for(
@@ -2058,7 +2099,7 @@ impl PySectionHandle {
                 ));
             }
         };
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .remove_drawingml_watermark_for(self.index, variant)
@@ -2233,7 +2274,7 @@ impl PyHeaderFooter {
     fn validate(&self, py: Python<'_>) -> PyResult<()> {
         self.path
             .validate_scopes(
-                &self.document.borrow(py).revisions,
+                &self.document.try_borrow(py)?.revisions,
                 "header/footer",
                 "Re-fetch it from document.section(index).",
             )
@@ -2249,7 +2290,7 @@ impl PyHeaderFooter {
         self.validate(py)?;
         Ok(self
             .document
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .section_story(self.index, self.kind, self.variant)
             .map_err(|error| rdocx_to_pyerr(py, error))?
@@ -2261,7 +2302,7 @@ impl PyHeaderFooter {
         if self.is_linked_to_previous(py)? == value {
             return Ok(());
         }
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         if value {
             candidate.inherit_section_story(self.index, self.kind, self.variant)
@@ -2302,7 +2343,7 @@ impl PyHeaderFooter {
     #[getter]
     fn paragraphs<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let mut result = Vec::new();
         if let Some(story) = document
             .inner
@@ -2337,7 +2378,7 @@ impl PyHeaderFooter {
         style: Option<&str>,
     ) -> PyResult<Py<PyParagraph>> {
         self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let style = match style {
             Some(value) => Some(style_id_of_type(
@@ -2440,7 +2481,7 @@ impl PyHeaderFooter {
     #[getter]
     fn tables<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let mut tables = Vec::new();
         if let Some(story) = document
             .inner
@@ -2470,7 +2511,7 @@ impl PyHeaderFooter {
     fn add_table(&mut self, py: Python<'_>, rows: usize, cols: usize) -> PyResult<Py<PyTable>> {
         self.validate(py)?;
         let fragment = related_table_fragment(rows, cols)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let story = match candidate
             .section_story(self.index, self.kind, self.variant)
@@ -2542,7 +2583,7 @@ pub struct PyNote {
 }
 impl PyNote {
     fn story(&self, py: Python<'_>) -> PyResult<rdocx::StoryId> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.path
             .validate_scopes(
                 &document.revisions,
@@ -2569,7 +2610,7 @@ impl PyNote {
     #[getter]
     fn paragraphs<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         let story = self.story(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let mut paragraphs = Vec::new();
         for item in document
             .inner
@@ -2592,7 +2633,7 @@ impl PyNote {
     }
     fn delete(&self, py: Python<'_>) -> PyResult<()> {
         self.story(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         if self.endnote {
             candidate.remove_endnote(self.id)
@@ -2613,7 +2654,7 @@ impl PyNote {
     #[getter]
     fn tables<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         let story = self.story(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let mut tables = Vec::new();
         for item in document
             .inner
@@ -2641,7 +2682,7 @@ impl PyNote {
         if !text.is_empty() {
             paragraph.add_run(text);
         }
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let index = candidate
             .story_items(&story)
@@ -2690,7 +2731,7 @@ impl PyNote {
     fn add_table(&mut self, py: Python<'_>, rows: usize, cols: usize) -> PyResult<Py<PyTable>> {
         let story = self.story(py)?;
         let fragment = related_table_fragment(rows, cols)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let index = candidate
             .story_items(&story)
@@ -2740,12 +2781,12 @@ pub struct PySettings {
 #[pymethods]
 impl PySettings {
     #[getter]
-    fn track_revisions(&self, py: Python<'_>) -> Option<bool> {
-        self.document.borrow(py).inner.track_revisions()
+    fn track_revisions(&self, py: Python<'_>) -> PyResult<Option<bool>> {
+        Ok(self.document.try_borrow(py)?.inner.track_revisions())
     }
     #[setter]
     fn set_track_revisions(&self, py: Python<'_>, value: Option<bool>) -> PyResult<()> {
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         if document.inner.track_revisions() == value {
             return Ok(());
         }
@@ -2756,12 +2797,12 @@ impl PySettings {
         .map_err(|error| rdocx_to_pyerr(py, error))
     }
     #[getter]
-    fn odd_and_even_pages_header_footer(&self, py: Python<'_>) -> bool {
-        self.document.borrow(py).inner.even_and_odd_headers()
+    fn odd_and_even_pages_header_footer(&self, py: Python<'_>) -> PyResult<bool> {
+        Ok(self.document.try_borrow(py)?.inner.even_and_odd_headers())
     }
     #[setter]
     fn set_odd_and_even_pages_header_footer(&self, py: Python<'_>, value: bool) -> PyResult<()> {
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         if document.inner.even_and_odd_headers() == value {
             return Ok(());
         }
@@ -3762,14 +3803,19 @@ pub struct PyCustomProperties {
 
 #[pymethods]
 impl PyCustomProperties {
-    fn __len__(&self, py: Python<'_>) -> usize {
-        self.document.borrow(py).inner.custom_properties().len()
+    fn __len__(&self, py: Python<'_>) -> PyResult<usize> {
+        Ok(self
+            .document
+            .try_borrow(py)?
+            .inner
+            .custom_properties()
+            .len())
     }
 
     fn __iter__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let properties = self
             .document
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .custom_properties()
             .iter()
@@ -3782,14 +3828,14 @@ impl PyCustomProperties {
     }
 
     fn __getitem__(&self, py: Python<'_>, name: &str) -> PyResult<PyCustomProperty> {
-        self.get(py, name)
+        self.get(py, name)?
             .ok_or_else(|| PyKeyError::new_err(name.to_owned()))
     }
 
     fn items<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
         let pairs = self
             .document
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .custom_properties()
             .iter()
@@ -3815,16 +3861,17 @@ impl PyCustomProperties {
             Ok(())
         }
     }
-    fn __contains__(&self, py: Python<'_>, name: &str) -> bool {
-        !name.is_empty() && self.get(py, name).is_some()
+    fn __contains__(&self, py: Python<'_>, name: &str) -> PyResult<bool> {
+        Ok(!name.is_empty() && self.get(py, name)?.is_some())
     }
-    fn get(&self, py: Python<'_>, name: &str) -> Option<PyCustomProperty> {
-        self.document
-            .borrow(py)
+    fn get(&self, py: Python<'_>, name: &str) -> PyResult<Option<PyCustomProperty>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .custom_property(name)
             .cloned()
-            .map(|property| PyCustomProperty { property })
+            .map(|property| PyCustomProperty { property }))
     }
     fn set(&self, py: Python<'_>, name: &str, value: &Bound<'_, PyAny>) -> PyResult<()> {
         use rdocx::CustomPropertyValue as V;
@@ -3856,7 +3903,7 @@ impl PyCustomProperties {
                 "custom property requires str, bool, signed32 int, finite float or CustomFileTime",
             ));
         };
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut property = if let Some(existing) = document.inner.custom_property(name) {
             existing.clone()
         } else {
@@ -3891,7 +3938,7 @@ impl PyCustomProperties {
     }
     fn delete(&self, py: Python<'_>, name: &str) -> PyResult<bool> {
         self.document
-            .borrow_mut(py)
+            .try_borrow_mut(py)?
             .inner
             .remove_custom_property(name)
             .map(|p| p.is_some())
@@ -3907,17 +3954,20 @@ pub struct PyAppProperties {
     document: Py<PyDocument>,
 }
 impl PyAppProperties {
-    fn text(&self, py: Python<'_>, field: AppTextField) -> Option<String> {
-        let mut p = self
+    fn text(&self, py: Python<'_>, field: AppTextField) -> PyResult<Option<String>> {
+        let Some(mut p) = self
             .document
-            .borrow(py)
+            .try_borrow(py)?
             .inner
-            .application_properties()?
-            .clone();
-        field(&mut p).clone()
+            .application_properties()
+            .cloned()
+        else {
+            return Ok(None);
+        };
+        Ok(field(&mut p).clone())
     }
     fn set_text(&self, py: Python<'_>, field: AppTextField, value: Option<String>) -> PyResult<()> {
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut p = document
             .inner
             .application_properties()
@@ -3936,7 +3986,7 @@ impl PyAppProperties {
 #[pymethods]
 impl PyAppProperties {
     #[getter]
-    fn company(&self, py: Python<'_>) -> Option<String> {
+    fn company(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.text(py, |p| &mut p.company)
     }
     #[setter]
@@ -3944,7 +3994,7 @@ impl PyAppProperties {
         self.set_text(py, |p| &mut p.company, value)
     }
     #[getter]
-    fn manager(&self, py: Python<'_>) -> Option<String> {
+    fn manager(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.text(py, |p| &mut p.manager)
     }
     #[setter]
@@ -3952,7 +4002,7 @@ impl PyAppProperties {
         self.set_text(py, |p| &mut p.manager, value)
     }
     #[getter]
-    fn template(&self, py: Python<'_>) -> Option<String> {
+    fn template(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.text(py, |p| &mut p.template)
     }
     #[setter]
@@ -3960,7 +4010,7 @@ impl PyAppProperties {
         self.set_text(py, |p| &mut p.template, value)
     }
     #[getter]
-    fn application(&self, py: Python<'_>) -> Option<String> {
+    fn application(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.text(py, |p| &mut p.application)
     }
     #[setter]
@@ -3968,7 +4018,7 @@ impl PyAppProperties {
         self.set_text(py, |p| &mut p.application, value)
     }
     #[getter]
-    fn application_version(&self, py: Python<'_>) -> Option<String> {
+    fn application_version(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.text(py, |p| &mut p.application_version)
     }
     #[setter]
@@ -3976,7 +4026,7 @@ impl PyAppProperties {
         self.set_text(py, |p| &mut p.application_version, value)
     }
     #[getter]
-    fn presentation_format(&self, py: Python<'_>) -> Option<String> {
+    fn presentation_format(&self, py: Python<'_>) -> PyResult<Option<String>> {
         self.text(py, |p| &mut p.presentation_format)
     }
     #[setter]
@@ -3984,124 +4034,139 @@ impl PyAppProperties {
         self.set_text(py, |p| &mut p.presentation_format, value)
     }
     #[getter]
-    fn pages(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn pages(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.pages)
+            .and_then(|p| p.pages))
     }
     #[getter]
-    fn words(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn words(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.words)
+            .and_then(|p| p.words))
     }
     #[getter]
-    fn characters(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn characters(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.characters)
+            .and_then(|p| p.characters))
     }
     #[getter]
-    fn characters_with_spaces(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn characters_with_spaces(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.characters_with_spaces)
+            .and_then(|p| p.characters_with_spaces))
     }
     #[getter]
-    fn lines(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn lines(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.lines)
+            .and_then(|p| p.lines))
     }
     #[getter]
-    fn paragraphs(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn paragraphs(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.paragraphs)
+            .and_then(|p| p.paragraphs))
     }
     #[getter]
-    fn slides(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn slides(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.slides)
+            .and_then(|p| p.slides))
     }
     #[getter]
-    fn notes(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn notes(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.notes)
+            .and_then(|p| p.notes))
     }
     #[getter]
-    fn total_time(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn total_time(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.total_time)
+            .and_then(|p| p.total_time))
     }
     #[getter]
-    fn hidden_slides(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn hidden_slides(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.hidden_slides)
+            .and_then(|p| p.hidden_slides))
     }
     #[getter]
-    fn multimedia_clips(&self, py: Python<'_>) -> Option<i32> {
-        self.document
-            .borrow(py)
+    fn multimedia_clips(&self, py: Python<'_>) -> PyResult<Option<i32>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.multimedia_clips)
+            .and_then(|p| p.multimedia_clips))
     }
     #[getter]
-    fn scale_crop(&self, py: Python<'_>) -> Option<bool> {
-        self.document
-            .borrow(py)
+    fn scale_crop(&self, py: Python<'_>) -> PyResult<Option<bool>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.scale_crop)
+            .and_then(|p| p.scale_crop))
     }
     #[getter]
-    fn links_up_to_date(&self, py: Python<'_>) -> Option<bool> {
-        self.document
-            .borrow(py)
+    fn links_up_to_date(&self, py: Python<'_>) -> PyResult<Option<bool>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.links_up_to_date)
+            .and_then(|p| p.links_up_to_date))
     }
     #[getter]
-    fn shared_document(&self, py: Python<'_>) -> Option<bool> {
-        self.document
-            .borrow(py)
+    fn shared_document(&self, py: Python<'_>) -> PyResult<Option<bool>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.shared_document)
+            .and_then(|p| p.shared_document))
     }
     #[getter]
-    fn hyperlinks_changed(&self, py: Python<'_>) -> Option<bool> {
-        self.document
-            .borrow(py)
+    fn hyperlinks_changed(&self, py: Python<'_>) -> PyResult<Option<bool>> {
+        Ok(self
+            .document
+            .try_borrow(py)?
             .inner
             .application_properties()
-            .and_then(|p| p.hyperlinks_changed)
+            .and_then(|p| p.hyperlinks_changed))
     }
 }
 
@@ -4245,14 +4310,17 @@ pub struct PyCoreProperties {
 }
 
 impl PyCoreProperties {
-    fn read(&self, py: Python<'_>, field: CoreField) -> Option<String> {
-        let document = self.document.borrow(py);
-        let mut properties = document.inner.core_properties()?.clone();
-        field(&mut properties).take()
+    fn read(&self, py: Python<'_>, field: CoreField) -> PyResult<Option<String>> {
+        let document = self.document.try_borrow(py)?;
+        let Some(properties) = document.inner.core_properties() else {
+            return Ok(None);
+        };
+        let mut properties = properties.clone();
+        Ok(field(&mut properties).take())
     }
 
     fn write(&self, py: Python<'_>, field: CoreField, value: Option<String>) -> PyResult<()> {
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut properties = document
             .inner
             .core_properties()
@@ -4269,8 +4337,8 @@ impl PyCoreProperties {
             .map_err(|error| rdocx_to_pyerr(py, error))
     }
 
-    fn text(&self, py: Python<'_>, field: CoreField) -> String {
-        self.read(py, field).unwrap_or_default()
+    fn text(&self, py: Python<'_>, field: CoreField) -> PyResult<String> {
+        Ok(self.read(py, field)?.unwrap_or_default())
     }
 
     fn set_text(&self, py: Python<'_>, field: CoreField, value: Option<String>) -> PyResult<()> {
@@ -4286,7 +4354,7 @@ impl PyCoreProperties {
     }
 
     fn date(&self, py: Python<'_>, field: CoreField) -> PyResult<Option<Py<PyAny>>> {
-        match self.read(py, field) {
+        match self.read(py, field)? {
             Some(value) => w3cdtf_to_datetime(py, &value),
             None => Ok(None),
         }
@@ -4309,7 +4377,7 @@ impl PyCoreProperties {
 #[pymethods]
 impl PyCoreProperties {
     #[getter]
-    fn author(&self, py: Python<'_>) -> String {
+    fn author(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.creator)
     }
     #[setter]
@@ -4317,7 +4385,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.creator, value)
     }
     #[getter]
-    fn category(&self, py: Python<'_>) -> String {
+    fn category(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.category)
     }
     #[setter]
@@ -4325,7 +4393,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.category, value)
     }
     #[getter]
-    fn comments(&self, py: Python<'_>) -> String {
+    fn comments(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.description)
     }
     #[setter]
@@ -4333,7 +4401,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.description, value)
     }
     #[getter]
-    fn content_status(&self, py: Python<'_>) -> String {
+    fn content_status(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.content_status)
     }
     #[setter]
@@ -4349,7 +4417,7 @@ impl PyCoreProperties {
         self.set_date(py, |properties| &mut properties.created, value)
     }
     #[getter]
-    fn identifier(&self, py: Python<'_>) -> String {
+    fn identifier(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.identifier)
     }
     #[setter]
@@ -4357,7 +4425,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.identifier, value)
     }
     #[getter]
-    fn keywords(&self, py: Python<'_>) -> String {
+    fn keywords(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.keywords)
     }
     #[setter]
@@ -4365,7 +4433,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.keywords, value)
     }
     #[getter]
-    fn language(&self, py: Python<'_>) -> String {
+    fn language(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.language)
     }
     #[setter]
@@ -4373,7 +4441,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.language, value)
     }
     #[getter]
-    fn last_modified_by(&self, py: Python<'_>) -> String {
+    fn last_modified_by(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.last_modified_by)
     }
     #[setter]
@@ -4397,10 +4465,11 @@ impl PyCoreProperties {
         self.set_date(py, |properties| &mut properties.modified, value)
     }
     #[getter]
-    fn revision(&self, py: Python<'_>) -> i64 {
-        self.read(py, |properties| &mut properties.revision)
+    fn revision(&self, py: Python<'_>) -> PyResult<i64> {
+        Ok(self
+            .read(py, |properties| &mut properties.revision)?
             .and_then(|value| value.trim().parse::<i64>().ok())
-            .map_or(0, |value| value.max(0))
+            .map_or(0, |value| value.max(0)))
     }
     #[setter]
     fn set_revision(&self, py: Python<'_>, value: Option<i64>) -> PyResult<()> {
@@ -4414,7 +4483,7 @@ impl PyCoreProperties {
         )
     }
     #[getter]
-    fn subject(&self, py: Python<'_>) -> String {
+    fn subject(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.subject)
     }
     #[setter]
@@ -4422,7 +4491,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.subject, value)
     }
     #[getter]
-    fn title(&self, py: Python<'_>) -> String {
+    fn title(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.title)
     }
     #[setter]
@@ -4430,7 +4499,7 @@ impl PyCoreProperties {
         self.set_text(py, |properties| &mut properties.title, value)
     }
     #[getter]
-    fn version(&self, py: Python<'_>) -> String {
+    fn version(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, |properties| &mut properties.version)
     }
     #[setter]
@@ -12538,7 +12607,7 @@ impl PyDocument {
                 ));
             }
             let location = paragraph.validate(py)?;
-            let document = slf.borrow();
+            let document = slf.try_borrow()?;
             let run_index = location
                 .read(&document.inner, |paragraph| paragraph.run_count())
                 .map_err(|error| rdocx_to_pyerr(py, error))?;
@@ -12556,7 +12625,7 @@ impl PyDocument {
                 ));
             }
             let (location, index) = run.validate(py)?;
-            let document = slf.borrow();
+            let document = slf.try_borrow()?;
             (
                 location
                     .native(&document.inner)
@@ -12568,7 +12637,7 @@ impl PyDocument {
                 "note reference must be a Paragraph or Run",
             ));
         };
-        let mut document = slf.borrow_mut();
+        let mut document = slf.try_borrow_mut()?;
         let mut candidate = document.inner.clone_for_staging();
         let position = rdocx::StoryRunPosition {
             location,
@@ -12942,7 +13011,7 @@ impl PyDocument {
                 "StoryRunPosition does not accept a table cell paragraph handle",
             ));
         };
-        let document = paragraph.document.borrow(py);
+        let document = paragraph.document.try_borrow(py)?;
         let location = document
             .inner
             .paragraph_story_location(paragraph_index)
@@ -12992,7 +13061,7 @@ impl PyDocument {
                 }
             };
             return slf
-                .borrow(py)
+                .try_borrow(py)?
                 .inner
                 .content_index_of_paragraph(paragraph_index)
                 .ok_or_else(|| PyValueError::new_err("content handle is not a direct body child"));
@@ -13415,7 +13484,14 @@ impl PyDocument {
     fn new(path: Option<&Bound<'_, PyAny>>, py: Python<'_>) -> PyResult<Self> {
         let inner = match path {
             Some(path) => open_document_input(py, path)?,
-            None => rdocx::Document::new(),
+            None => py.detach(|| {
+                #[cfg(test)]
+                fx304_native_mark("word-default", true);
+                let created = rdocx::Document::new();
+                #[cfg(test)]
+                fx304_native_mark("word-default", false);
+                created
+            }),
         };
         Self::from_document(inner, py)
     }
@@ -13427,9 +13503,17 @@ impl PyDocument {
 
     #[staticmethod]
     fn from_bytes(bytes: &[u8], py: Python<'_>) -> PyResult<Self> {
-        rdocx::Document::from_bytes(bytes)
-            .map_err(|error| rdocx_to_pyerr(py, error))
-            .and_then(|inner| Self::from_document(inner, py))
+        // The immutable bytes object outlives this synchronous call.
+        py.detach(|| {
+            #[cfg(test)]
+            fx304_native_mark("word-bytes-open", true);
+            let opened = rdocx::Document::from_bytes(bytes);
+            #[cfg(test)]
+            fx304_native_mark("word-bytes-open", false);
+            opened
+        })
+        .map_err(|error| rdocx_to_pyerr(py, error))
+        .and_then(|inner| Self::from_document(inner, py))
     }
 
     #[staticmethod]
@@ -13488,7 +13572,7 @@ impl PyDocument {
             ));
         }
         let paragraph = after.validate(py)?;
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let location = paragraph
             .native(&document.inner)
             .map_err(|error| rdocx_to_pyerr(py, error))?;
@@ -13587,9 +13671,17 @@ impl PyDocument {
         let write = path.getattr("write").map_err(|_| PyTypeError::new_err(
             "save requires a filesystem path or binary writable stream; use stream.write(document.to_bytes())",
         ))?;
-        let bytes = self
-            .inner
-            .to_bytes()
+        // Only serialization detaches. The write callback and its count
+        // check run attached, under the same mutable root guard.
+        let bytes = py
+            .detach(|| {
+                #[cfg(test)]
+                fx304_native_mark("word-stream-save", true);
+                let bytes = self.inner.to_bytes();
+                #[cfg(test)]
+                fx304_native_mark("word-stream-save", false);
+                bytes
+            })
             .map_err(|error| rdocx_to_pyerr(py, error))?;
         let written = write.call1((PyBytes::new(py, &bytes),))?;
         if written.extract::<usize>().ok() != Some(bytes.len()) {
@@ -14504,7 +14596,7 @@ impl PyDocument {
         }
         let source = paragraph.validate(py)?;
         let destination = heading.validate(py)?;
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let source = source
             .native(&document.inner)
             .map_err(|error| rdocx_to_pyerr(py, error))?;
@@ -14650,9 +14742,12 @@ impl PyDocument {
                     error
                 }
             })?;
-            return slf
-                .borrow_mut(py)
-                .split_body_run(py, body_index, run_index, character_offset);
+            return slf.try_borrow_mut(py)?.split_body_run(
+                py,
+                body_index,
+                run_index,
+                character_offset,
+            );
         };
         let paragraph = paragraph.borrow();
         if !paragraph.belongs_to(py, &slf) {
@@ -14667,7 +14762,7 @@ impl PyDocument {
                 "split_run does not accept a table cell paragraph handle",
             ));
         };
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         if let Some(body_index) = document.inner.content_index_of_paragraph(paragraph_index) {
             return document.split_body_run(py, body_index, run_index, character_offset);
         }
@@ -15217,7 +15312,7 @@ impl PyDocument {
     fn comments<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
         let py = slf.py();
         let owner = std::sync::Arc::new(slf.clone().unbind());
-        let mut this = slf.borrow_mut();
+        let mut this = slf.try_borrow_mut()?;
         this.ensure_word_authority(py)?;
         let mut anchors = this
             .inner
@@ -15611,7 +15706,7 @@ impl PyDocument {
     }
 
     fn section(slf: &Bound<'_, Self>, index: usize) -> PyResult<PySectionHandle> {
-        let mut document = slf.borrow_mut();
+        let mut document = slf.try_borrow_mut()?;
         if index >= document.inner.section_count() {
             return Err(PyIndexError::new_err("section index out of range"));
         }
@@ -16163,7 +16258,7 @@ impl PyDocument {
                 "numbering restart requires a direct body paragraph",
             ));
         };
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let id = candidate
             .restart_numbering(index, start)
@@ -16197,7 +16292,7 @@ impl PyDocument {
             ));
         };
         let settings = slf
-            .borrow(py)
+            .try_borrow(py)?
             .inner
             .chart_legend(index)
             .map_err(|e| rdocx_to_pyerr(py, e))?;
@@ -16247,9 +16342,9 @@ impl PyDocument {
             ));
         };
         let location = ParagraphLocation::Body(index)
-            .native(&slf.borrow(py).inner)
+            .native(&slf.try_borrow(py)?.inner)
             .map_err(|e| rdocx_to_pyerr(py, e))?;
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .set_chart_legend(index, visible, position, overlay)
@@ -16292,7 +16387,7 @@ impl PyDocument {
                 Ok(index)
             })
             .transpose()?;
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let index = after.map_or(document.inner.paragraph_count(), |index| index + 1);
         let mut candidate = document.inner.clone_for_staging();
         match after {
@@ -16338,7 +16433,7 @@ impl PyDocument {
         if !(0..=8).contains(&level) {
             return Err(PyValueError::new_err("level must be between 0 and 8"));
         }
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let index = document.inner.paragraph_count();
         let mut candidate = document.inner.clone_for_staging();
         candidate
@@ -16379,7 +16474,7 @@ impl PyDocument {
         if !(0..=8).contains(&level) {
             return Err(PyValueError::new_err("level must be between 0 and 8"));
         }
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let index = document.inner.paragraph_count();
         let mut candidate = document.inner.clone_for_staging();
         candidate
@@ -16442,7 +16537,7 @@ impl PyDocument {
     fn story_items<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
         let py = slf.py();
         let owner = std::sync::Arc::new(slf.clone().unbind());
-        let mut this = slf.borrow_mut();
+        let mut this = slf.try_borrow_mut()?;
         this.ensure_word_authority(py)?;
         let items = this
             .inner
@@ -17731,13 +17826,13 @@ impl PyDocument {
 
     #[getter]
     fn paragraphs(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<PyParagraphCollection>> {
-        slf.borrow_mut(py).ensure_word_authority(py)?;
+        slf.try_borrow_mut(py)?.ensure_word_authority(py)?;
         Py::new(py, PyParagraphCollection::new(slf))
     }
 
     #[getter]
     fn tables(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<PyTableCollection>> {
-        slf.borrow_mut(py).ensure_word_authority(py)?;
+        slf.try_borrow_mut(py)?.ensure_word_authority(py)?;
         Py::new(py, PyTableCollection::new(slf))
     }
 
@@ -17791,7 +17886,7 @@ impl PyDocument {
         cols: usize,
         style: Option<&str>,
     ) -> PyResult<Py<PyTable>> {
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let index = document.inner.table_count();
         document.refuse_unsavable_body_edit(py)?;
         // A style may add its definition, so only a plain table splices.
@@ -17958,7 +18053,7 @@ impl PyDocument {
     ) -> PyResult<usize> {
         if let Ok(text) = content.extract::<String>() {
             return slf
-                .borrow(py)
+                .try_borrow(py)?
                 .inner
                 .find_content_index(&text)
                 .ok_or_else(|| PyValueError::new_err("text was not found in body content"));
@@ -17983,7 +18078,7 @@ impl PyDocument {
         style: Option<&str>,
     ) -> PyResult<Py<PyParagraph>> {
         let result = {
-            let mut document = slf.borrow_mut(py);
+            let mut document = slf.try_borrow_mut(py)?;
             if index > document.inner.content_count() {
                 return Err(PyIndexError::new_err("content index out of range"));
             }
@@ -18078,7 +18173,7 @@ impl PyDocument {
         cols: usize,
     ) -> PyResult<Py<PyTable>> {
         let result = {
-            let mut document = slf.borrow_mut(py);
+            let mut document = slf.try_borrow_mut(py)?;
             if index > document.inner.content_count() {
                 return Err(PyIndexError::new_err("content index out of range"));
             }
@@ -18152,16 +18247,16 @@ impl PyDocument {
         index: &Bound<'_, PyAny>,
     ) -> PyResult<Py<PyContentFragment>> {
         let location = if let Ok(item) = index.cast::<PyStoryItem>() {
-            slf.borrow(py).native_location(py, &item.borrow())?
+            slf.try_borrow(py)?.native_location(py, &item.borrow())?
         } else {
             let index = body_index_argument(index, "index must be an int or a StoryItem")?;
-            let location = slf.borrow(py).body_location(py, index)?;
-            if index == slf.borrow(py).inner.content_count() {
+            let location = slf.try_borrow(py)?.body_location(py, index)?;
+            if index == slf.try_borrow(py)?.inner.content_count() {
                 return Err(PyIndexError::new_err("content index out of range"));
             }
             location
         };
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         let fragment = candidate
             .remove_content_at(&location)
@@ -18186,18 +18281,18 @@ impl PyDocument {
     ) -> PyResult<()> {
         // A story item names the boundary before it, and a story its end.
         let location = if let Ok(item) = destination.cast::<PyStoryItem>() {
-            slf.borrow(py).native_location(py, &item.borrow())?
+            slf.try_borrow(py)?.native_location(py, &item.borrow())?
         } else if let Ok(story) = destination.cast::<PyStory>() {
-            rdocx::ContentLocation::end(slf.borrow(py).native_story(py, &story.borrow())?)
+            rdocx::ContentLocation::end(slf.try_borrow(py)?.native_story(py, &story.borrow())?)
         } else {
             let destination = body_index_argument(
                 destination,
                 "destination must be an int, a StoryItem or a Story",
             )?;
-            slf.borrow(py).body_location(py, destination)?
+            slf.try_borrow(py)?.body_location(py, destination)?
         };
         let fragment = fragment.inner.clone();
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .insert_content(&location, fragment)
@@ -18224,13 +18319,13 @@ impl PyDocument {
             .extract::<usize>()
             .map_err(|_| PyTypeError::new_err("destination must be a direct body index integer"))?;
         let (source, destination) = {
-            let document = slf.borrow(py);
+            let document = slf.try_borrow(py)?;
             let mut locations = document.body_locations(py, &[source_index, destination])?;
             let destination = locations.pop().expect("two requested body locations");
             let source = locations.pop().expect("two requested body locations");
             (source, destination)
         };
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .clone_content(&source, &destination)
@@ -18257,13 +18352,13 @@ impl PyDocument {
             .extract::<usize>()
             .map_err(|_| PyTypeError::new_err("destination must be a direct body index integer"))?;
         let (source, destination) = {
-            let document = slf.borrow(py);
+            let document = slf.try_borrow(py)?;
             let mut locations = document.body_locations(py, &[source_index, destination])?;
             let destination = locations.pop().expect("two requested body locations");
             let source = locations.pop().expect("two requested body locations");
             (source, destination)
         };
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .move_content(&source, &destination)
@@ -20189,7 +20284,7 @@ impl PyDocument {
         style: Option<&str>,
         page_break: bool,
     ) -> PyResult<Py<PyParagraph>> {
-        let mut document = slf.borrow_mut(py);
+        let mut document = slf.try_borrow_mut(py)?;
         let index = document.inner.paragraph_count();
         let style = style
             .map(|value| style_id_of_type(&document.inner, value, rdocx::StyleType::Paragraph))
@@ -23013,6 +23108,463 @@ fn fx268_selector_binding_matches_legacy_current_and_fallback_contracts() {
                 "actual legacy versus selector binding, {case}"
             );
         }
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Runs each probe statement against the shared scope and returns
+/// `ok:<repr of value>` or `<exception class>:<message>` for each.
+#[cfg(test)]
+fn fx304_probe(
+    py: Python<'_>,
+    scope: &Bound<'_, PyDict>,
+    probes: &[String],
+) -> PyResult<Vec<String>> {
+    scope.set_item("fx304_probes", probes.to_vec())?;
+    py.run(
+        c"fx304_results = []\nfor fx304_probe in fx304_probes:\n    fx304_scope = dict(globals())\n    fx304_scope.pop('value', None)\n    try:\n        exec(fx304_probe, fx304_scope)\n        fx304_results.append('ok:' + repr(fx304_scope.get('value'))[:120])\n    except BaseException as error:\n        fx304_results.append(type(error).__name__ + ':' + str(error))",
+        Some(scope),
+        Some(scope),
+    )?;
+    scope.get_item("fx304_results")?.unwrap().extract()
+}
+
+/// The interpreter loaded in this process, refused unless it is a
+/// GIL-enabled CPython 3.12 matching the frozen build identity named by
+/// `FX304_FROZEN_IDENTITY`: version, prefix, the dladdr-resolved loaded
+/// library and its hash, and the effective PyO3 link library and version.
+#[cfg(test)]
+fn fx304_admit_interpreter(py: Python<'_>) -> PyResult<String> {
+    let scope = PyDict::new(py);
+    scope.set_item("frozen_path", std::env::var("FX304_FROZEN_IDENTITY").ok())?;
+    py.run(
+        cr#"import ctypes, hashlib, json, os, sys, sysconfig
+gil = sysconfig.get_config_var('Py_GIL_DISABLED')
+query = getattr(sys, '_is_gil_enabled', None)
+class Info(ctypes.Structure):
+    _fields_ = [('fname', ctypes.c_char_p), ('fbase', ctypes.c_void_p), ('sname', ctypes.c_char_p), ('saddr', ctypes.c_void_p)]
+info = Info()
+found = ctypes.CDLL(None).dladdr(ctypes.cast(ctypes.pythonapi.Py_IsInitialized, ctypes.c_void_p), ctypes.byref(info))
+library = os.path.realpath(info.fname.decode()) if found else None
+with open(library, 'rb') as handle:
+    digest = hashlib.sha256(handle.read()).hexdigest()
+actual = {'implementation': sys.implementation.name, 'version': sys.version, 'base_prefix': sys.base_prefix, 'gil_disabled': gil, 'gil_query': query() if query else None, 'library': library, 'library_sha256': digest}
+mismatch = []
+if frozen_path is None:
+    mismatch.append('FX304_FROZEN_IDENTITY unset')
+else:
+    with open(frozen_path) as handle:
+        frozen = json.load(handle)
+    mismatch += [key for key, value in sorted(frozen['runtime'].items()) if actual.get(key) != value]
+    pyo3 = frozen['pyo3']
+    if os.path.realpath(os.path.join(pyo3['lib_dir'], 'lib' + pyo3['lib_name'] + '.dylib')) != library:
+        mismatch.append('pyo3 link library')
+    if pyo3['version'] != '%d.%d' % sys.version_info[:2]:
+        mismatch.append('pyo3 version')
+admitted = not mismatch and actual['implementation'] == 'cpython' and sys.version_info[:2] == (3, 12) and gil in (None, 0) and (query is None or query())
+identity = json.dumps({'actual': actual, 'mismatch': mismatch}, sort_keys=True)"#,
+        Some(&scope),
+        Some(&scope),
+    )?;
+    let identity: String = scope.get_item("identity")?.unwrap().extract()?;
+    assert!(
+        scope.get_item("admitted")?.unwrap().extract::<bool>()?,
+        "interpreter admission refused: {identity}"
+    );
+    Ok(identity)
+}
+
+/// One worker observation of one armed native stage: the phase when the
+/// worker requested attachment, before and after its Python work, and the
+/// outcome of that work.
+#[cfg(test)]
+type Fx304Record = ((u64, u8), (u64, u8), (u64, u8), String);
+
+/// Arms `tag` once, runs `operation` with a worker thread that requests
+/// attachment once the stage is inside, and returns the operation result,
+/// the final phase and the worker record. Asserts nothing.
+#[cfg(test)]
+fn fx304_observe<T>(
+    py: Python<'_>,
+    tag: &'static str,
+    held: Option<Py<PyAny>>,
+    held_probe: &str,
+    operation: impl FnOnce(Python<'_>) -> PyResult<T>,
+) -> PyResult<(PyResult<T>, (u64, u8), Fx304Record)> {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let identity = fx304_admit_interpreter(py)?;
+    let probe = std::ffi::CString::new(format!(
+        "fx304_total = sum(range(5000))\ntry:\n    {held_probe}\n    fx304_outcome = 'ok:' + repr(value)[:80]\nexcept BaseException as error:\n    fx304_outcome = type(error).__name__ + ':' + str(error)"
+    ))
+    .unwrap();
+    let invocation = fx304_native_state().0 + 1;
+    let ready = Arc::new(AtomicBool::new(false));
+    let worker_ready = Arc::clone(&ready);
+    let worker = std::thread::spawn(move || -> Fx304Record {
+        worker_ready.store(true, Ordering::SeqCst);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        let requested = loop {
+            let state = fx304_native_state();
+            if state.0 == invocation && state.1 >= 2 {
+                break state;
+            }
+            if std::time::Instant::now() > deadline {
+                return (
+                    state,
+                    state,
+                    state,
+                    "missed: no armed native entry".to_owned(),
+                );
+            }
+            std::hint::spin_loop();
+        };
+        Python::attach(|py| {
+            let before = fx304_native_state();
+            let scope = PyDict::new(py);
+            if let Some(held) = &held {
+                scope.set_item("held", held.bind(py)).unwrap();
+            }
+            let outcome = match py.run(&probe, Some(&scope), Some(&scope)) {
+                Ok(()) => scope
+                    .get_item("fx304_outcome")
+                    .unwrap()
+                    .unwrap()
+                    .extract::<String>()
+                    .unwrap(),
+                Err(error) => format!("probe failed: {error}"),
+            };
+            let after = fx304_native_state();
+            (requested, before, after, outcome)
+        })
+    });
+    while !ready.load(Ordering::SeqCst) {
+        std::hint::spin_loop();
+    }
+    *FX304_NATIVE.lock().unwrap() = (tag, invocation, 1);
+    let result = operation(py);
+    let final_state = {
+        let mut state = FX304_NATIVE.lock().unwrap();
+        if state.2 == 2 {
+            state.2 = 4;
+        }
+        (state.1, state.2)
+    };
+    let record = py.detach(|| worker.join()).expect("fx304 worker panicked");
+    FX304_NATIVE.lock().unwrap().0 = "";
+    eprintln!(
+        "FX304_RECORD tag={tag} invocation={invocation} interpreter=[{identity}] result_ok={} final={final_state:?} requested={:?} before={:?} after={:?} outcome={:?}",
+        result.is_ok(),
+        record.0,
+        record.1,
+        record.2,
+        record.3
+    );
+    Ok((result, final_state, record))
+}
+
+/// The progress verdict: exactly one entry and exit of the armed stage, a
+/// worker request inside it and completed Python work wholly inside it.
+#[cfg(test)]
+fn fx304_assert_progress(final_state: (u64, u8), record: &Fx304Record) {
+    let invocation = final_state.0;
+    assert_eq!(final_state.1, 3, "one native entry and exit");
+    assert_eq!(
+        record.0,
+        (invocation, 2),
+        "worker request inside the native interval"
+    );
+    assert_eq!(
+        (record.1, record.2),
+        ((invocation, 2), (invocation, 2)),
+        "completed Python work inside the native interval, outcome {:?}",
+        record.3
+    );
+}
+
+#[cfg(test)]
+fn fx304_large_word_package(paragraphs: usize) -> Vec<u8> {
+    let mut native = rdocx::Document::new();
+    for index in 0..paragraphs {
+        native.add_paragraph(&format!(
+            "Paragraph {index} carries enough ordinary text to make parsing real work."
+        ));
+    }
+    native.to_bytes().unwrap()
+}
+
+#[cfg(test)]
+const FX304_WORD_PARAGRAPHS: usize = 20_000;
+
+/// Held Word children reach the document root through checked borrows: a
+/// live root guard refuses them with RuntimeError, compatible shared reads
+/// succeed, conditional and no-access branches keep their behaviour, and
+/// releasing the guard leaves every held, fresh and saved value unchanged.
+#[test]
+fn fx304_word_root_guard_controls() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let document = Py::new(py, PyDocument::from_document(rdocx::Document::new(), py)?)?;
+        let scope = PyDict::new(py);
+        scope.set_item("doc", document.bind(py))?;
+        py.run(
+            c"p = doc.add_paragraph('alpha')\ndoc.add_paragraph('beta')\ndoc.add_paragraph('gamma')\ntable = doc.add_table(2, 2)\ntable.cell(0, 0).text = 'cell'\ndoc.add_table(1, 1).cell(0, 0).text = 'second'\ndoc.core_properties.author = 'Author'\ndoc.core_properties.title = 'Title'\ndoc.custom_properties['k'] = 'v'\ndoc.settings.track_revisions = True\nparas = doc.paragraphs\ntexts = [paragraph.text for paragraph in paras]\nit = iter(paras)\nfirst = next(it).text\ntables = doc.tables\ntit = iter(tables)\nfirst_table = next(tit).cell(0, 0).text\nt = tables[0]\ncell = t.cell(0, 0)\ncore = doc.core_properties\napp = doc.app_properties\ncustom = doc.custom_properties\nsettings = doc.settings\nbefore = doc.to_bytes()",
+            Some(&scope),
+            Some(&scope),
+        )?;
+        let app = [
+            "company", "manager", "template", "application", "application_version",
+            "presentation_format", "pages", "words", "characters", "characters_with_spaces",
+            "lines", "paragraphs", "slides", "notes", "total_time", "hidden_slides",
+            "multimedia_clips", "scale_crop", "links_up_to_date", "shared_document",
+            "hyperlinks_changed",
+        ];
+        let core = [
+            "author", "category", "comments", "content_status", "identifier", "keywords",
+            "language", "last_modified_by", "revision", "subject", "title", "version",
+        ];
+        let mut reads: Vec<String> = [
+            "value = p.text",
+            "value = len(paras)",
+            "value = paras[1].text",
+            "value = len(tables)",
+            "value = cell.text",
+            "value = len(cell.tables)",
+            "value = cell.paragraphs[0].text",
+            "value = settings.track_revisions",
+            "value = settings.odd_and_even_pages_header_footer",
+            "value = len(custom)",
+            "value = custom.get('k').value",
+            "value = custom.get('missing')",
+            "value = 'k' in custom",
+            "value = custom['k'].value",
+            "value = core.created",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+        reads.extend(app.iter().map(|name| format!("value = app.{name}")));
+        reads.extend(core.iter().map(|name| format!("value = core.{name}")));
+        let premise = fx304_probe(py, &scope, &reads)?;
+        assert!(premise.iter().all(|value| value.starts_with("ok:")), "{premise:?}");
+        assert_eq!(premise[0], "ok:'alpha'");
+        assert_eq!(premise[13], "ok:'v'");
+        let controls = ["value = '' in custom".to_owned(), "value = doc.word_count()".to_owned()];
+        let mut exclusive_probes = reads.clone();
+        exclusive_probes.push("value = next(it).text".to_owned());
+        exclusive_probes.push("value = next(tit).cell(0, 0).text".to_owned());
+        exclusive_probes.extend(controls.iter().cloned());
+        let exclusive = {
+            let _root = document.try_borrow_mut(py)?;
+            fx304_probe(py, &scope, &exclusive_probes)?
+        };
+        eprintln!("fx304_word_exclusive={exclusive:?}");
+        let after_next = fx304_probe(
+            py,
+            &scope,
+            &[
+                "value = next(it).text".to_owned(),
+                "value = (first_table, next(tit).cell(0, 0).text)".to_owned(),
+            ],
+        )?;
+        let writes: Vec<String> = [
+            "p.text = 'changed'",
+            "core.author = 'Changed'",
+            "custom['k'] = 'w'",
+            "settings.track_revisions = False",
+            "doc.default_font_size = None",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+        let (shared_reads, shared_writes) = {
+            let _root = document.try_borrow(py)?;
+            (fx304_probe(py, &scope, &reads)?, fx304_probe(py, &scope, &writes)?)
+        };
+        eprintln!("fx304_word_shared_writes={shared_writes:?}");
+        let post = fx304_probe(py, &scope, &reads)?;
+        let unchanged = fx304_probe(
+            py,
+            &scope,
+            &["value = doc.to_bytes() == before and [x.text for x in type(doc).from_bytes(before).paragraphs] == texts".to_owned()],
+        )?;
+        assert_eq!(shared_reads, premise, "compatible shared reads");
+        assert_eq!(post, premise, "held state after the guards");
+        assert_eq!(unchanged, ["ok:True"], "saved and reopened state");
+        assert_eq!(
+            after_next,
+            [premise[2].clone(), "ok:('cell', 'second')".to_owned()],
+            "count refusal keeps both iterator indexes"
+        );
+        assert_eq!(exclusive[exclusive_probes.len() - 2], "ok:False", "empty name needs no root");
+        assert_eq!(
+            exclusive[exclusive_probes.len() - 1],
+            "RuntimeError:Already mutably borrowed",
+            "generated receiver"
+        );
+        for (probe, outcome) in exclusive_probes.iter().zip(&exclusive).take(exclusive_probes.len() - 2) {
+            assert_eq!(outcome, "RuntimeError:Already mutably borrowed", "{probe}");
+        }
+        for (probe, outcome) in writes.iter().zip(&shared_writes) {
+            assert_eq!(outcome, "RuntimeError:Already borrowed", "{probe}");
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn fx304_word_native_default() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let class = py.get_type::<PyDocument>();
+        let (result, final_state, record) =
+            fx304_observe(py, "word-default", None, "value = fx304_total", |_| {
+                class.call0()
+            })?;
+        let created = result?;
+        let explicit = class.call1((py.None(),))?;
+        assert_eq!(
+            created.getattr("paragraphs")?.len()?,
+            explicit.getattr("paragraphs")?.len()?
+        );
+        assert!(
+            created
+                .call_method0("to_bytes")?
+                .extract::<Vec<u8>>()?
+                .starts_with(b"PK")
+        );
+        fx304_assert_progress(final_state, &record);
+        assert_eq!(record.3, "ok:12497500");
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn fx304_word_native_path_open() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let package = fx304_large_word_package(FX304_WORD_PARAGRAPHS);
+        let directory = std::env::temp_dir().join(format!("fx304-word-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("large.docx");
+        std::fs::write(&path, &package).unwrap();
+        let class = py.get_type::<PyDocument>();
+        let (result, final_state, record) =
+            fx304_observe(py, "word-path-open", None, "value = fx304_total", |_| {
+                class.call1((path.clone(),))
+            })?;
+        let opened = result?;
+        let reopened = class.call_method1("open", (path.clone(),))?;
+        std::fs::remove_dir_all(&directory).unwrap();
+        let count = opened.getattr("paragraphs")?.len()?;
+        assert!(count >= FX304_WORD_PARAGRAPHS);
+        assert_eq!(reopened.getattr("paragraphs")?.len()?, count);
+        assert_eq!(
+            opened
+                .getattr("paragraphs")?
+                .get_item(count - 1)?
+                .getattr("text")?
+                .extract::<String>()?,
+            format!(
+                "Paragraph {} carries enough ordinary text to make parsing real work.",
+                FX304_WORD_PARAGRAPHS - 1
+            )
+        );
+        fx304_assert_progress(final_state, &record);
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn fx304_word_native_stream_open() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let package = fx304_large_word_package(FX304_WORD_PARAGRAPHS);
+        let class = py.get_type::<PyDocument>();
+        let stream = py
+            .import("io")?
+            .getattr("BytesIO")?
+            .call1((PyBytes::new(py, &package),))?;
+        stream.call_method1("seek", (17,))?;
+        let (result, final_state, record) =
+            fx304_observe(py, "word-stream-open", None, "value = fx304_total", |_| {
+                class.call_method1("open", (stream.clone(),))
+            })?;
+        let opened = result?;
+        let from_bytes = class.call_method1("from_bytes", (PyBytes::new(py, &package),))?;
+        assert_eq!(
+            opened.call_method0("to_bytes")?.extract::<Vec<u8>>()?,
+            from_bytes.call_method0("to_bytes")?.extract::<Vec<u8>>()?
+        );
+        assert!(opened.getattr("paragraphs")?.len()? >= FX304_WORD_PARAGRAPHS);
+        fx304_assert_progress(final_state, &record);
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn fx304_word_native_bytes_open() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let package = fx304_large_word_package(FX304_WORD_PARAGRAPHS);
+        let class = py.get_type::<PyDocument>();
+        let bytes = PyBytes::new(py, &package);
+        let (result, final_state, record) =
+            fx304_observe(py, "word-bytes-open", None, "value = fx304_total", |_| {
+                class.call_method1("from_bytes", (bytes.clone(),))
+            })?;
+        let opened = result?;
+        assert!(opened.getattr("paragraphs")?.len()? >= FX304_WORD_PARAGRAPHS);
+        let refused = class
+            .call_method1("from_bytes", (PyBytes::new(py, b"not a package"),))
+            .unwrap_err();
+        // The public rdocx module is absent from the libtest, so the
+        // binding's documented fallback class is RuntimeError in both arms.
+        assert_eq!(refused.get_type(py).name()?.to_string(), "RuntimeError");
+        assert_eq!(
+            refused.value(py).to_string(),
+            "OPC package error: ZIP error: invalid Zip archive: end of central directory not found"
+        );
+        fx304_assert_progress(final_state, &record);
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// The stream save keeps its generated mutable root guard through the
+/// detached serialization, so a held paragraph refuses with RuntimeError
+/// while the worker runs, and the single write still receives the package.
+#[test]
+fn fx304_word_native_stream_save() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let package = fx304_large_word_package(FX304_WORD_PARAGRAPHS);
+        let class = py.get_type::<PyDocument>();
+        let document = class.call_method1("from_bytes", (PyBytes::new(py, &package),))?;
+        let held = document.getattr("paragraphs")?.get_item(0)?;
+        let held_text = held.getattr("text")?.extract::<String>()?;
+        let expected = document.call_method0("to_bytes")?.extract::<Vec<u8>>()?;
+        let stream = py.import("io")?.getattr("BytesIO")?.call0()?;
+        let (result, final_state, record) = fx304_observe(
+            py,
+            "word-stream-save",
+            Some(held.clone().unbind()),
+            "value = held.text",
+            |_| document.call_method1("save", (stream.clone(),)),
+        )?;
+        result?;
+        assert_eq!(
+            stream.call_method0("getvalue")?.extract::<Vec<u8>>()?,
+            expected
+        );
+        assert_eq!(held.getattr("text")?.extract::<String>()?, held_text);
+        fx304_assert_progress(final_state, &record);
+        assert_eq!(record.3, "RuntimeError:Already mutably borrowed");
         Ok(())
     })
     .unwrap();

@@ -107,12 +107,14 @@ All49 keys and7 pixels unchanged, plus full saved member equivalence for named m
 ## Implementation checklist
 
 - [x] Root reconciled the selected source contract and answered design decisions. Actual implementation and final qualification are still pending.
-- [ ] Revalidate source pins, actual dependencies and shared file leases before claim.
-- [ ] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
-- [ ] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
-- [ ] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
-- [ ] Update exactly the HLD worklist, then obtain an actual independent microscope.
-- [ ] Integrate applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
+- [x] Revalidate source pins, actual dependencies and shared file leases before claim.
+- [x] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
+- [x] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
+- [x] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
+- [x] Update exactly the HLD worklist, then obtain an actual independent microscope.
+- [x] Integrate applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f304-impl-1`, with installed stubtest, strict mypy, release-profile wheels and WASM pending at the sprint gate.
 
 ## Contract closure
 
