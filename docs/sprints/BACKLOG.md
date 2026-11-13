@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 345 | 308 | 23 | 10 |
-| **Total** | **676** | **590** | **23** | **59** |
+| X, Cross-cutting | 345 | 308 | 24 | 9 |
+| **Total** | **676** | **590** | **24** | **58** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -885,7 +885,7 @@ HLD14 contract before adopting contributor changes.
 | F-X303 | Reduce package open copies and XML capture allocations | S96.1 | M | in-progress |
 | F-X304 | Release the GIL for open, save and structural edits | S96.1 | S | in-progress |
 | F-X305 | Render and export pages in parallel behind a feature | S96.1 | M | in-progress |
-| F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | S96.1 | L | pending |
+| F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | S96.1 | L | in-progress |
 | F-X307 | Store compressed media and raw-copy unchanged ZIP entries | S96.1 | M | in-progress |
 | F-X308 | Reduce binary size and tune build profiles | S96.1 | L | in-progress |
 | F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | S96.1 | M | in-progress |
