@@ -259,3 +259,7 @@ Every promise has an entry point and an A-ID: the profile compiles (A1), runs an
 ## INT approval, 2026-11-13
 
 The claude INT approves the current revision (sha256 bbc94dc7) after 2 independent design contract passes, the last with 0 defects, 0 smells and 3 nitpicks (`.claude/reviews/F-X328-design-contract-pass-2.md`). The pass 2 nitpicks are for the implementer: the `f328_list_check.py` docstring must not claim it catches over-gating like M4, which the attribution check owns, the attribution check runs on the first error-free build JSON before the warning rounds, and the mutation log records the `ci-default-stack` row. F-X328 is claimed after F-X325 and F-X326 integrate, citing the same F-X308 checkpoint.
+
+## INT clarification, structural CI policy assertion, 2026-11-13
+
+Under the F-X325 clarification of the same date, the CI policy assertion pins the `clippy` job's exact operative step tuple and job keys instead of searching for lines. F-X328 extends that expected tuple with its third lint, and pins the `no-default-features` job's step tuple and job keys the same way, so its uv setup, corpus fetch, stack setting and suite step cannot be neutralised by continuation lines, step keys or job-level `env` and `defaults`.
