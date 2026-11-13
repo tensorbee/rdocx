@@ -3568,6 +3568,8 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S |
+| F-X318 | Rename bookmark references in rich mail merge header and footer copies | M |
+| F-X319 | Rename region row fragment bookmarks once in rich mail merge | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -3605,6 +3607,10 @@ The same intake includes Issue446 comment6739409618, whose four dense/sparse run
 
 All five selected issues have full remaining acceptance owners. New intake alone supplies no public reply, status change, code, passing reproduction or feature completion. Issue446 requires the union of its four repair owners. Original body and new comment bytes, public record identities, request receipts and local source pins are retained under `.claude/scratch/S96.1-github-intake-20261109-2`.
 
+
+### S96.1 F-X318 and F-X319 intake
+
+The F-X316 microscope on 2026-11-13 found two pre-existing rich mail merge defects. Header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. They become F-X318 and F-X319, raising the registered list from 34 to 36. The story editor declaration finding is registered as F-X320 for S97. No other design, dependency, protocol or completion credit changes.
 
 ### S96.1 F-X316 and F-X317 intake
 

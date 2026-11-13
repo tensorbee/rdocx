@@ -55,6 +55,8 @@
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | done | - |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M | in-progress | claude |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | in-progress | claude |
+| F-X318 | Rename bookmark references in rich mail merge header and footer copies | M | pending | - |
+| F-X319 | Rename region row fragment bookmarks once in rich mail merge | S | pending | - |
 
 ## Sequencing note
 
@@ -303,9 +305,13 @@ On 2026-11-12 the user routed the F-X287 remediation to claude under Q-S961-INT-
 
 Under Q-S961-INT-30 the user routed the F-X291 remediation to claude. F-X291 is completed at its local provider checkpoint and its state does not reopen. Its only canonical failure, `compare_producer_noise::the_space_flag_is_content_only_at_a_text_edge`, pins the pre-F-X291 Word granularity output, a lone preserved space leaf. F-X291 plan line 32 compacts adjacent Equal groups into maximal compatible text stretches, so the space now sits inside a preserved `two ` leaf. The repair updates only that Word granularity expectation, on a claude branch `work/f-x291-claude` cut from the current sprint head, with predecessor and fixed evidence and an independent review. No product source, F-X291 obligation or acceptance row changes.
 
+## F-X318 and F-X319 intake
+
+On 2026-11-13 the F-X316 microscope found two pre-existing rich mail merge defects outside F-X316's scope. Header and footer parts copied from a fragment keep bookmark references that the importer never renames, because its identity map covers only the body, notes and comments, so they dangle even in single-record rich merges, and in sections mode the headers of later records still name the first record's bookmark. The region row path renames fragment bookmarks twice, which can leave note and comment references stale. Neither is a regression from this sprint. Under Q-S961-INT-32 the user chose to fix both in S96.1 as F-X318 and F-X319, and to register the story editor declaration finding as F-X320 for S97. Each needs a closed approved design before claim and changes no other story contract. F-X316 closes its review on the header finding, which F-X318 now owns.
+
 ## Finding, story editor redundant namespace declarations
 
-On 2026-11-13 the F-X286 rebuild confirmed that the Native story editor route, `edit_story_paragraph`, saves an edited cell paragraph that keeps redundant `xmlns:mc`, `xmlns:r`, `xmlns:w` and `xmlns:wp` declarations, 1180 bytes against the writer's 878 for an equal model. This is the retained P1 302-byte difference that the F-X286 plan keeps as failed historical evidence. The output is valid and the model is equal. It is logged as a finding for later planning, not repaired in S96.1, and changing it would alter shipping output.
+On 2026-11-13 the F-X286 rebuild confirmed that the Native story editor route, `edit_story_paragraph`, saves an edited cell paragraph that keeps redundant `xmlns:mc`, `xmlns:r`, `xmlns:w` and `xmlns:wp` declarations, 1180 bytes against the writer's 878 for an equal model. This is the retained P1 302-byte difference that the F-X286 plan keeps as failed historical evidence. The output is valid and the model is equal. It is logged as a finding, registered as F-X320 for S97 under Q-S961-INT-32, and not repaired in S96.1, because changing it would alter shipping output.
 
 ## F-X300 claim transfer
 

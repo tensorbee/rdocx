@@ -9425,3 +9425,34 @@ Make every record's images, fragment parts and relationships survive in the comb
 **Spec reference**: 06-presentationml-model.md theme part, 04-opc-and-packaging.md attribute value preservation.
 
 `Presentation::set_theme_name` and the Python `Theme.name` setter write tab, line feed and carriage return literally into the theme root `name` attribute, so every reread returns a single space. Reproduced on 2026-11-12 on both the replace and insert paths. Non-XML characters are already refused. Round-trip these characters as decimal character references, as F-X312 does for relationship targets, keeping every other byte unchanged. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration. Under Q-S961-INT-13 the approved contract writes tab, line feed and carriage return in the theme root `name` as decimal character references on the replace and insert paths and through the Python `Theme.name` setter. It reuses the single private `escape_attribute_value` that F-X314 adds to `crates/rpptx/src/lib.rs`, so F-X317 depends on F-X314 and is claimed after it integrates. The non-XML character refusal stays, and its reported line and column follow the written references.
+
+
+### F-X318, Rename bookmark references in rich mail merge header and footer copies
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X316
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md rich mail merge, 04-opc-and-packaging.md fragment part import.
+
+When a rich mail merge imports a fragment that carries a section break, its header and footer parts are copied, but the importer builds its bookmark identity map from the body, notes and comments only, so a REF field or anchor in a copied header or footer keeps the fragment's original bookmark name. It dangles in `mail_merge_rich` and `mail_merge_sections_rich` alike, and in sections mode a later record's header can resolve to the first record's bookmark. Found by the F-X316 microscope on 2026-11-13 (probes P7 and P8). Rename header and footer references with the same identity map as the body, and make the F-X316 section remap follow header and footer copies of later records. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.
+
+### F-X319, Rename region row fragment bookmarks once in rich mail merge
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X316
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md rich mail merge.
+
+The region row path of rich mail merge renames a fragment's bookmarks a second time after import (`field.rs` near the region row fragment remap), while the fragment's note and comment copies keep the names the import gave them, so their REF fields and anchors can point at bookmarks that no longer exist. Found by source reading during the F-X316 microscope on 2026-11-13. Apply the remap to the record's companions, as F-X316 does for sections, or rename once. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.
+
+### F-X320, Write story editor cell paragraphs without redundant namespace declarations
+
+**Sprint**: S97
+**Size**: S
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md story source publication.
+
+The Native story editor route, `edit_story_paragraph`, saves an edited cell paragraph that keeps redundant `xmlns:mc`, `xmlns:r`, `xmlns:w` and `xmlns:wp` declarations, 1180 bytes against the writer's 878 for an equal model. The output is valid. This is the F-X286 retained P1 302-byte difference, registered under Q-S961-INT-32 for S97. Any repair changes shipping output and needs a declared hash delta.

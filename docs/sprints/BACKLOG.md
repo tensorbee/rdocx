@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 342 | 308 | 23 | 7 |
-| **Total** | **673** | **590** | **23** | **56** |
+| X, Cross-cutting | 345 | 308 | 23 | 10 |
+| **Total** | **676** | **590** | **23** | **59** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -897,8 +897,13 @@ HLD14 contract before adopting contributor changes.
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S96.1 | S | done |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | S96.1 | M | in-progress |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S96.1 | S | in-progress |
+| F-X318 | Rename bookmark references in rich mail merge header and footer copies | S96.1 | M | pending |
+| F-X319 | Rename region row fragment bookmarks once in rich mail merge | S96.1 | S | pending |
+| F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S97 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
+
+F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
 
 F-X316 and F-X317 register two defects reproduced on 2026-11-12 (evidence in ~/rdocx-temp-custody-20261112/s961-candidate-bugs-1). Native `mail_merge_sections_rich` keeps only the first record's package, so images and fragment parts of later records point at record 1's media or at a missing relationship (Q-S961-INT-21). `Presentation::set_theme_name` writes tab, line feed and carriage return literally, so they read back as a space (Q-S961-INT-26). The user directed the INT to handle both, and each gets its own story following the earlier routing. Both are pending, undesigned and unclaimed.
 
