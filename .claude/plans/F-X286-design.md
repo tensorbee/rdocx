@@ -1423,3 +1423,13 @@ The A286-13 Native leg draft revision 3 (sha256 28424a9a) is adopted, with the t
 - The Related story edit supplies a closure, recorded as one `Caller("native test")` record on each side, so the classifier compares one record against one.
 
 The leg lands in the same overlay revision as the P1 record-and-continue receipt and full panic payloads (b2317bbc). The run 79 and run 87 failures stay as the row's interim history.
+
+## INT clarification, rebuild microscope pass 1, 2026-11-13
+
+Recorded by the claude INT from the whole-overlay microscope of the Stage 2 rebuild (`~/rdocx-temp-custody-20261112/s961-f286-rebuild-1/reviews/F-X286-microscope-rebuild-pass-1.md`, sha256 e57e2ea4, 0 defects, 1 smell, 5 nitpicks) on overlay patch m11 (sha256 160bed13). No user decision changes.
+
+**P1 scope.** The record-and-continue path for the retained P1 checkpoint applies to the Normal policy only. Every other policy that commits directly, including the per-endpoint metadata tests, asserts those checkpoints exactly as before, so an omission difference fails instead of being recorded.
+
+**Hash harness.** Stage 2 ran no hash harness output, because every overlay constructor requires an installed policy and the sample generator installs none. The completion record states this. `hash_harness.py --check` runs on the composed ordinary tree inside `/verify --full`, and any delta blocks. No record claims that private Normal output equals ordinary output, which is A286-4 calibration and was not part of Stage 2.
+
+**Wording.** The helper calls in the binding owner files do nothing outside test builds, and a release test build still compiles the debug-only selector and its read, without the setter.
