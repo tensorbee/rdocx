@@ -582,3 +582,9 @@ calibration/RSS and consolidated numerical gates remain the final worklist.
 No new formal edge or F308 LOCAL provider gate is added. Actual implementation,
 meaningful source/work controls and an independent implementation microscope
 still precede integration. No publication, release tag or final approval follows.
+
+## INT clarification, private overlay pieces, 2026-11-13
+
+Recorded by the claude INT from independent microscope pass 1 (`~/rdocx-temp-custody-20261112/s961-f308-impl-1/reviews/F-X308-microscope-pass-1.md`, sha256 90b07824, 1 defect, 2 smells, 9 nitpicks). No user decision changes.
+
+The private overlay pieces this plan selects, the bound fact and setter, the state API and records, the counters, the Native JSON aggregate and the PyO3 diagnostic, stay out of ordinary source as the plan requires. Their implementation is owned by the F-X286 private overlay, which already carries the composition amendment "S96.1 F300/F308 BundledFontSources", and lands when F-X286 composes with the integrated F-X308 source. That overlay work also places the retention guard ahead of `REGISTRY.get_or_init` and the bundled base initializer, and provides whatever eager provider the private census needs, inside the overlay only. F-X308's completion records these pieces as pending in the F-X286 overlay, not as delivered.
