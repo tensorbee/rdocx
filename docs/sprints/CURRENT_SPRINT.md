@@ -330,6 +330,8 @@ On 2026-11-13 the INT bisected `ten_slide_write_api_deck_validates_and_reopens`,
 
 Two test hygiene findings are logged for later planning: the `issue435` integration tests leave their `rpptx-issue435-*` temporary directories behind on every run, and the rpptx `default-template`-only integration test binary carries render-only calls that predate F-X308.
 
+A third finding came from the F-X301 remediation. `cargo clippy -p rpptx-cli -- -D warnings` with normal features fails on two dead-code lints in `crates/rpptx/src/lib.rs`, `add_unstyled_shape` and `unstyled_preset_member`, which are unused without `default-template`. The same command fails at Base, and the all-features workspace clippy in the final gate does not reach it.
+
 ## Finding, story editor redundant namespace declarations
 
 On 2026-11-13 the F-X286 rebuild confirmed that the Native story editor route, `edit_story_paragraph`, saves an edited cell paragraph that keeps redundant `xmlns:mc`, `xmlns:r`, `xmlns:w` and `xmlns:wp` declarations, 1180 bytes against the writer's 878 for an equal model. This is the retained P1 302-byte difference that the F-X286 plan keeps as failed historical evidence. The output is valid and the model is equal. It is logged as a finding, registered as F-X320 for S97 under Q-S961-INT-32, and not repaired in S96.1, because changing it would alter shipping output.
