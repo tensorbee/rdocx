@@ -324,6 +324,10 @@ The F-X318 design probes also showed that a fragment whose header defines a book
 
 The INT also answered the F-X318 and F-X319 design questions on 2026-11-13. F-X318 repairs the shared fragment importer for every consumer, with no separate Python leg. F-X319 is claimed and integrated before F-X318, and F-X318 depends on F-X319. The template range behaviours seen in the F-X318 probes and a template-held note on a region row that names a bookmark inside the region are logged as findings outside both stories.
 
+## F-X298 README example repair
+
+The F-X321 design revision 4 run found that the full README gate fails at canonical f32b593f independently of F-X321. The `crates/rdocx-oxml/README.md` example pushes a bare `BodyContent` into `document.body.content`, which F-X298 made `Vec<Arc<BodyContent>>` under Q-S961-07, so the example no longer compiles. The other 20 README example cases compile. The INT routes the repair as an F-X298 documentation fix on a claude branch with independent review, landing before the F-X321 claim so it is part of that claim Base. No product source changes.
+
 ## F-X318 approval and Q-F318-6
 
 The INT approved the F-X318 design on 2026-11-13 after three independent design contract passes, the last at 0 defects and 0 smells. Q-F318-6 is answered B: bookmarks defined in imported note and comment copies that collide with later body bookmarks are folded into F-X318 with their own acceptance criterion and mutant, rather than registered as a new F-ID. The title becomes "Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct" in every carrier. Design contract pass 3 also saw `evaluate_fields` refuse a synthetic document whose first-page header part is retyped as an even header, on the unmerged source as well, so it predates F-X318 and F-X319. It is logged for later triage if an authored even header reproduces it.
