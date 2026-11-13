@@ -266,3 +266,13 @@ gate is added. All actual source/type/borrow checks, work controls, reachable
 restart qualification, implementation microscope and original final union
 numerical/native/hash/pixel/package/typing/WASM/calibration/history/RSS remain
 due. A defensive guard without a reachable old mismatch receives no fake RED.
+
+## INT clarification, composition with F-X305, F-X300 and F-X301, 2026-11-13
+
+Recorded by the claude INT from the implementation start checks at claim Base 2107127b (`~/rdocx-temp-custody-20261112/s961-f306-impl-1/F-X306-progress.md`, sha256 b2ff1a7b). No user decision changes. F-X300 is done at its provider checkpoint 77e10d34, so the plan's Dependency readiness note that it is pending is superseded.
+
+**C1, image dedup and the F-X305 pair windows.** The F-X305 schedule stays unchanged, as for F-X301 (bfb11dfe). On the serial walk the identity lookup runs before any new decoder, reference, SMask or entry publication, as section I requires. On the F-X305 window route both members of a pair are decoded in `decode_pair` before `record` sees them, so the identity lookup runs in `record` after the decode and a repeated image still decodes there. Output is identical in every mode. Section I's lookup-before-decode wording and the A306-5 decode savings apply to the serial walk only, and A306-5 asserts its counts per mode: feature off, `force_sequential` and the window route. The F-X305 assertion at `crates/oxml-pdf/src/writer.rs:4298` to 4301 changes under both F-X301 and F-X306, because page 2 repeats an image from page 0. Whichever of the two integrates second reconciles the composed value against both clarifications and records it in its composition review. No decode saving is credited twice.
+
+**C2, PNG predictor proof.** `try_pdf_png_stream` runs on the caller when a new image entry is published, once per identity, and the F-X305 decode jobs stay unchanged. A qualifying image has no alpha and no raw compression, so it forms no colour and alpha deflate pair.
+
+**C6, private overlay pieces.** The DeterministicEngine omission endpoint, its constructor hooks and its census stay out of ordinary source and are owned by the F-X286 private overlay, which carries the composition amendment "S96.1 F306 DeterministicEngine", as for F-X308 (f95fa0d8). Shipping source adds only the engine slot and its lifecycle.
