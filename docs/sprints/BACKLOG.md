@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 356 | 317 | 22 | 13 |
-| **Total** | **687** | **599** | **22** | **62** |
+| X, Cross-cutting | 357 | 317 | 22 | 14 |
+| **Total** | **688** | **599** | **22** | **63** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -911,6 +911,7 @@ HLD14 contract before adopting contributor changes.
 | F-X329 | Give template range copies their own header pictures and references | S96.1 | M | pending |
 | F-X330 | Escape carriage returns and table delimiter rows in Markdown conversion | S96.1 | S | pending |
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S96.1 | S | pending |
+| F-X332 | Make the CI gate fail when any required CI job fails | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

@@ -9566,3 +9566,13 @@ The shared `rdocx-html` Markdown body writer, also used by Python and WASM `to_m
 **Spec reference**: 10-bindings-spec.md template ranges.
 
 When a template `{% for %}` range repeats content that defines a bookmark, every copy receives a renamed bookmark, so a REF field, hyperlink anchor or other reference outside the range that names the original bookmark no longer resolves. This predates F-X329. Found by the F-X329 design contract pass 1 on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-41. Design a product rule, for example resolving the outside reference to the first copy or keeping the original name on one copy, checked against Word in the Word 16.115 session if needed. Sequenced after F-X329, which changes the range copies. Actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X332, Make the CI gate fail when any required CI job fails
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X325
+**Test gate**: regression
+**Spec reference**: 12-testing-strategy.md what CI runs, 15-build-and-toolchain.md CI.
+
+The repository ruleset requires only the `CI gate` status, and the `ci-gate` job in `.github/workflows/ci.yml` reads the results of the clippy, fmt, doc, no-default-features, release-regressions and package-oxml-layout jobs only in owner mode, so a pull request whose clippy or fmt job fails can still show a passing gate. `/verify` enforces those checks locally. Found by the F-X325 microscope pass 2 on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-42. Make `ci-gate` require every job the gate is meant to cover in every mode, with a structural policy assertion in `scripts/test_sprint_workflow.py` and named mutations, and land it before the final hosted CI push of Q-S961-INT-36. CI and policy only, with no product source change. Independent review and its own labelled commit. The hash harness is expected unchanged.

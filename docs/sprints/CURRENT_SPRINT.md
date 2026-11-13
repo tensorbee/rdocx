@@ -69,6 +69,7 @@
 | F-X329 | Give template range copies their own header pictures and references | M | pending | - |
 | F-X330 | Escape carriage returns and table delimiter rows in Markdown conversion | S | pending | - |
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S | pending | - |
+| F-X332 | Make the CI gate fail when any required CI job fails | S | pending | - |
 
 ## Sequencing note
 
@@ -344,6 +345,10 @@ The INT approved the F-X318 design on 2026-11-13 after three independent design 
 ## Word 16.115 user session checklist
 
 The single Word 16.115 session with the user, pinned under Q-S961-INT-34, carries these exports beyond the final native riders. F-X322 supplies the session package with preflight and postflight checks and its six fixtures. F-X327 A7 adds one fixture opened, toggled once for different odd and even pages, saved and inspected for its header references and setting. F-X329 A11 adds two template range exports from its `word-fixtures/`. Each story's plan names the exact files, and none of the added checks gates its story.
+
+## F-X332 intake
+
+On 2026-11-13 the F-X325 microscope pass 2 found that the required `CI gate` status ignores the clippy, fmt, doc, no-default-features, release-regressions and package-oxml-layout results outside owner mode, so those CI checks are advisory and `/verify` alone enforces them. The user moved the repair into S96.1 under Q-S961-INT-42 as F-X332, after F-X325, which edits the same clippy job, and before the final hosted CI push.
 
 ## F-X331 intake
 
