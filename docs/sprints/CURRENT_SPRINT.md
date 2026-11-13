@@ -67,7 +67,7 @@
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S | pending | - |
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S | in-progress | claude |
 | F-X329 | Give template range copies their own header pictures and references | M | pending | - |
-| F-X330 | Escape carriage returns and table delimiter rows in Markdown conversion | S | pending | - |
+| F-X330 | Keep document text literal in Markdown conversion | S | pending | - |
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S | pending | - |
 | F-X332 | Make the CI gate fail when any required CI job fails | S | pending | - |
 

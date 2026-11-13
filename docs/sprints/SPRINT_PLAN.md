@@ -3580,7 +3580,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S |
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S |
 | F-X329 | Give template range copies their own header pictures and references | M |
-| F-X330 | Escape carriage returns and table delimiter rows in Markdown conversion | S |
+| F-X330 | Keep document text literal in Markdown conversion | S |
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S |
 | F-X332 | Make the CI gate fail when any required CI job fails | S |
 
