@@ -1413,3 +1413,13 @@ Recorded by the claude INT from review pass 8 of the rebuild (`~/rdocx-temp-cust
 The replacement leg is therefore Cell.text end to end: the direct closure `try_set_text` against its own checked continuation `try_set_cell_text`, for the reference, the LocalCell fallback and the second edit fallback alike. The Related Cell.text path stays out. This is one operation, not the mixed pairing that line 390 forbids. It reaches the section 4 checked side and mirrors the reviewed binding leg `cache-only-negative-cell-text`. Bytes are compared literally. The revised draft needs independent review before any code or evidence. The run 79 failure stays as the row's interim status until then. The Normal against LocalCell comparisons for Paragraph.text and cell property owed by lines 621 to 626 belong to the binding LocalCell legs, not to A286-13.
 
 **Carrying P1.** The retained 878, 1180 and 302-byte checkpoint is carried as test-only record-and-continue at `metadata-direct-cell-prepared-versus-story` and its dependent saved byte comparisons, so later observations in the same companion still run. Its receipt records the literal mismatch set and each side's main part size and SHA256. The controller requires exit 0 and an exact match of that receipt to the retained values. A message match alone does not identify P1.
+
+## INT adoption of the A286-13 Native Cell.text leg, 2026-11-13
+
+Recorded by the claude INT after reviews pass 9 (`reviews/REPIN-review-pass-9.md`, sha256 51fbad33) and pass 10 (`reviews/REPIN-review-pass-10.md`, sha256 3b1ef42b) in `~/rdocx-temp-custody-20261112/s961-f286-rebuild-1`. No user decision changes.
+
+The A286-13 Native leg draft revision 3 (sha256 28424a9a) is adopted, with the two pass 10 corrections applied as revision 4 before any code:
+- The story source build counter has zero delta across the first and second edit on every side as a route fact. During the 11 operations each operation's delta is recorded on both sides and must be equal across sides. The Related story edit and deterministic render build story sources by design. A nonzero delta on any other operation is reported.
+- The Related story edit supplies a closure, recorded as one `Caller("native test")` record on each side, so the classifier compares one record against one.
+
+The leg lands in the same overlay revision as the P1 record-and-continue receipt and full panic payloads (b2317bbc). The run 79 and run 87 failures stay as the row's interim history.
