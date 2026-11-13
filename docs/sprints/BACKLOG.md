@@ -898,7 +898,7 @@ HLD14 contract before adopting contributor changes.
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | S96.1 | M | in-progress |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S96.1 | S | in-progress |
 | F-X318 | Rename bookmark references in rich mail merge header and footer copies | S96.1 | L | pending |
-| F-X319 | Rename region row fragment bookmarks once in rich mail merge | S96.1 | S | pending |
+| F-X319 | Keep region row fragment note and comment references in rich mail merge | S96.1 | S | pending |
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S97 | S | pending |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S96.1 | S | pending |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | S96.1 | M | pending |

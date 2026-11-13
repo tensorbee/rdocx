@@ -3569,7 +3569,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S |
 | F-X318 | Rename bookmark references in rich mail merge header and footer copies | L |
-| F-X319 | Rename region row fragment bookmarks once in rich mail merge | S |
+| F-X319 | Keep region row fragment note and comment references in rich mail merge | S |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M |
 | F-X323 | Return the current layout after an owned text replacement | S |

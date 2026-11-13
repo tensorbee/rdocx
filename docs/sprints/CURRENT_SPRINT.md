@@ -56,7 +56,7 @@
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M | in-progress | claude |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | in-progress | claude |
 | F-X318 | Rename bookmark references in rich mail merge header and footer copies | L | pending | - |
-| F-X319 | Rename region row fragment bookmarks once in rich mail merge | S | pending | - |
+| F-X319 | Keep region row fragment note and comment references in rich mail merge | S | pending | - |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
 | F-X323 | Return the current layout after an owned text replacement | S | pending | - |

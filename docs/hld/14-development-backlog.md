@@ -9437,7 +9437,7 @@ Make every record's images, fragment parts and relationships survive in the comb
 
 When a rich mail merge imports a fragment that carries a section break, its header and footer parts are copied, but the importer builds its bookmark identity map from the body, notes and comments only, so a REF field or anchor in a copied header or footer keeps the fragment's original bookmark name. It dangles in `mail_merge_rich` and `mail_merge_sections_rich` alike, and in sections mode a later record's header can resolve to the first record's bookmark. Found by the F-X316 microscope on 2026-11-13 (probes P7 and P8). Rename header and footer references with the same identity map as the body, and make the F-X316 section remap follow header and footer copies of later records. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration. Under the INT decision of 2026-11-13 it also assigns fresh identities to copied header and footer content, so a fragment whose header defines a bookmark no longer makes `mail_merge_sections_rich` refuse with a duplicate bookmark id, and copied headers no longer repeat drawing ids.
 
-### F-X319, Rename region row fragment bookmarks once in rich mail merge
+### F-X319, Keep region row fragment note and comment references in rich mail merge
 
 **Sprint**: S96.1
 **Size**: S
