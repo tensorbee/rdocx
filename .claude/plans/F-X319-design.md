@@ -270,14 +270,14 @@ Unchanged. `scripts/hash_harness.py` runs only `crates/rdocx/examples/generate_a
 
 ## Implementation checklist
 
-- [ ] Confirm F-X316 is `done` or covered by an approved dependency-prefix checkpoint, and complete every re-pin in Dependency readiness
-- [ ] Predecessor RED: the new test alone on an export of the claim Base, own target, failure diff recorded. Stop and revise if a control differs
-- [ ] Product: the region call, `rich_shared_companions` and the doc comment in `crates/rdocx/src/field.rs`, as Approach shows
-- [ ] GREEN on the fixed source, then N1 to N4 with mutated sha256 and verified restore
-- [ ] Existing controls, exits, counts and the F-X316 digest comparison from the runs
-- [ ] HLD 04 sentence
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X319, keep region row fragment note and comment references in rich mail merge`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Confirm F-X316 is `done` or covered by an approved dependency-prefix checkpoint, and complete every re-pin in Dependency readiness
+- [x] Predecessor RED: the new test alone on an export of the claim Base, own target, failure diff recorded. Stop and revise if a control differs
+- [x] Product: the region call, `rich_shared_companions` and the doc comment in `crates/rdocx/src/field.rs`, as Approach shows
+- [x] GREEN on the fixed source, then N1 to N4 with mutated sha256 and verified restore
+- [x] Existing controls, exits, counts and the F-X316 digest comparison from the runs
+- [x] HLD 04 sentence
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X319, keep region row fragment note and comment references in rich mail merge`, with `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 
@@ -297,3 +297,5 @@ Provisional IDs. The INT answered both on 2026-11-13 and recorded them at e430ac
 |---|---|---|---|
 | Q-F319-1 | F-X319 A5, F-X316 | A template-held note or comment on a region row that names a region bookmark dangles on the predecessor and stays dangling. (A) Keep it out of scope and log it as a finding. (B) Register a new F-ID. (C) Point the shared entry at the first row's copy. Recommendation A | Answered, A. "a template-held note on a region row that names a bookmark inside the region are logged as findings outside both stories", e430ac35, `docs/sprints/CURRENT_SPRINT.md:325`. Logged under Findings outside scope |
 | Q-F318-4 | F-X318, F-X319 | Both stories edit `remap_rich_record_companions` and the region call. (A) F-X319 first, F-X318 second, with F-X319 recorded as a dependency of F-X318. (B) Independent. Recommendation A | Answered, A. "F-X319 is claimed and integrated before F-X318, and F-X318 depends on F-X319", e430ac35, `docs/sprints/CURRENT_SPRINT.md:325`, and `docs/hld/14-development-backlog.md:9434` |
+
+Checklist note, 2026-11-13, claude INT at batch integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f319-impl-1`. Predecessor RED and fixed GREEN held on every A-ID leg, mutants N1 to N4 ran in place against a saved fixed file with a verified restore, and the independent microscope pass 1 ended at 0 defects and 0 smells with its own probes P1 to P3 and mutants M5 to M8. The behaviour commit landed with the subject `F-X319, keep region row fragment note and comment references in rich mail merge`. Nitpick 1 reflowed the HLD 04 paragraph without changing a word. Nitpicks 2 and 3 are AS_BUILT notes, and the helper doc names section mode, which F-X318 adds.

@@ -32862,6 +32862,555 @@ fn rich_section_merge_keeps_each_record_part_and_identity() {
     assert_eq!(legs, expected);
 }
 
+/// F-X319. The notes and comments a region row's fragment imported follow
+/// that row's renamed bookmarks, in rich and section mail merge and at every
+/// nesting level. Template-held notes and comments keep their references.
+#[test]
+fn rich_region_row_companions_follow_renamed_bookmarks() {
+    use rdocx::{MailMergeData, MailMergeRecord, MailMergeValue};
+    use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+    fn field(name: &str) -> String {
+        format!(
+            r#"<w:p><w:fldSimple w:instr=" MERGEFIELD {name} "><w:r><w:t>{name}</w:t></w:r></w:fldSimple></w:p>"#
+        )
+    }
+    fn package_of(bytes: Vec<u8>) -> OpcPackage {
+        OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap()
+    }
+    fn written(package: &OpcPackage) -> Vec<u8> {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        bytes.into_inner()
+    }
+    fn part(package: &OpcPackage, name: &str) -> String {
+        package
+            .get_part(name)
+            .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+            .unwrap_or_default()
+    }
+    fn edit_part(bytes: Vec<u8>, name: &str, edit: impl FnOnce(String) -> String) -> Vec<u8> {
+        let mut package = package_of(bytes);
+        let edited = edit(part(&package, name));
+        package.set_part(name, edited.into_bytes());
+        written(&package)
+    }
+    fn insert_after(xml: String, needle: &str, add: &str) -> String {
+        assert!(xml.contains(needle), "{needle}: {xml}");
+        xml.replacen(needle, &format!("{needle}{add}"), 1)
+    }
+    fn record(values: Vec<(&str, MailMergeValue)>) -> MailMergeRecord {
+        let mut record = MailMergeRecord::default();
+        for (name, value) in values {
+            record.values.insert(name.to_owned(), value);
+        }
+        record
+    }
+    fn data(records: Vec<MailMergeRecord>) -> MailMergeData {
+        MailMergeData {
+            records,
+            sources: Default::default(),
+        }
+    }
+    // Runs one merge, folding a changed template into the outcome.
+    fn merged<T>(
+        template: &Document,
+        merge: impl FnOnce(&Document) -> rdocx::Result<T>,
+    ) -> Result<T, String> {
+        let before = template.clone_for_staging().to_bytes().unwrap();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| merge(template)));
+        if template.clone_for_staging().to_bytes().unwrap() != before {
+            return Err("template changed".to_owned());
+        }
+        match result {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(error)) => Err(format!("error {error:?}")),
+            Err(_) => Err("panic".to_owned()),
+        }
+    }
+    // The saved main part cut after each `</w:sectPr>` or `<w:sectPr/>`.
+    fn sections(xml: &str) -> Vec<&str> {
+        let mut out = Vec::new();
+        let mut rest = xml;
+        while let Some(end) = ["</w:sectPr>", "<w:sectPr/>"]
+            .iter()
+            .filter_map(|close| rest.find(close).map(|at| at + close.len()))
+            .min()
+        {
+            out.push(&rest[..end]);
+            rest = &rest[end..];
+        }
+        out
+    }
+    fn attr_values<'a>(xml: &'a str, needle: &str) -> Vec<&'a str> {
+        xml.split(needle)
+            .skip(1)
+            .filter_map(|tail| tail.split('"').next())
+            .collect()
+    }
+    // Each simple REF name and each anchor in a story.
+    fn references(xml: &str) -> Vec<(&'static str, String)> {
+        attr_values(xml, r#"w:instr=""#)
+            .into_iter()
+            .filter(|instr| instr.trim_start().starts_with("REF"))
+            .map(|instr| {
+                (
+                    "ref",
+                    instr.split_whitespace().nth(1).unwrap_or("").to_owned(),
+                )
+            })
+            .chain(
+                attr_values(xml, r#"w:anchor=""#)
+                    .into_iter()
+                    .map(|name| ("anchor", name.to_owned())),
+            )
+            .collect()
+    }
+    // The text that follows `prefix` in `xml`, up to the next `<`.
+    fn tag_after(xml: &str, prefix: &str) -> Option<String> {
+        let at = xml.find(prefix)? + prefix.len();
+        Some(xml[at..at + xml[at..].find('<')?].to_owned())
+    }
+    // The F-X316 A6 (c) fragment for tag `T`: footnote `note-T` and comment
+    // `comment-T` each hold `REF Target \h` and an anchor to the body
+    // bookmark `Target`, whose text is `target-T`.
+    fn companion_fragment(tag: &str) -> Vec<u8> {
+        let mut source = Document::new();
+        let id = source.add_footnote(&format!("note-{tag}"));
+        source
+            .add_paragraph(&format!("body-{tag}"))
+            .add_footnote_ref(id);
+        source.add_paragraph(&format!("commented-{tag}"));
+        source
+            .add_comment(
+                RunRange {
+                    start: RunPosition {
+                        body_index: 1,
+                        run_index: 0,
+                    },
+                    end: RunPosition {
+                        body_index: 1,
+                        run_index: 1,
+                    },
+                },
+                "F319",
+                None,
+                &format!("comment-{tag}"),
+            )
+            .unwrap();
+        let mut bytes = edit_part(source.to_bytes().unwrap(), "/word/document.xml", |xml| {
+            insert_after(
+                xml,
+                "<w:body>",
+                &format!(
+                    r#"<w:p><w:bookmarkStart w:id="0" w:name="Target"/><w:r><w:t>target-{tag}</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>"#
+                ),
+            )
+        });
+        for (name, text) in [
+            ("/word/footnotes.xml", format!("note-{tag}")),
+            ("/word/comments.xml", format!("comment-{tag}")),
+        ] {
+            bytes = edit_part(bytes, name, |xml| {
+                insert_after(
+                    xml,
+                    &format!("{text}</w:t></w:r>"),
+                    r#"<w:fldSimple w:instr=" REF Target \h "><w:r><w:t>ref</w:t></w:r></w:fldSimple><w:hyperlink w:anchor="Target"><w:r><w:t>jump</w:t></w:r></w:hyperlink>"#,
+                )
+            });
+        }
+        bytes
+    }
+    // `records` records of `per` `Items` rows each, tagged t1, t2 and on.
+    fn tagged_rows(records: usize, per: usize) -> MailMergeData {
+        let mut tag = 0;
+        data(
+            (0..records)
+                .map(|_| {
+                    let mut parent = record(vec![]);
+                    parent.regions.insert(
+                        "Items".to_owned(),
+                        (0..per)
+                            .map(|_| {
+                                tag += 1;
+                                record(vec![(
+                                    "Body",
+                                    MailMergeValue::Fragment(companion_fragment(&format!(
+                                        "t{tag}"
+                                    ))),
+                                )])
+                            })
+                            .collect(),
+                    );
+                    parent
+                })
+                .collect(),
+        )
+    }
+    // The saved main part's bookmark names, then per section each REF and
+    // anchor in the notes and comments its body reaches. An entry whose text
+    // carries `note-T` or `comment-T` reports `own` when the named bookmark's
+    // paragraph text is `target-T`, `other-row U` when it is another row's,
+    // `dangling NAME` when no bookmark has that name. Untagged entries are
+    // walked but not reported.
+    fn owned_companion_references(document: &mut Document) -> String {
+        let package = package_of(document.to_bytes().unwrap());
+        let main = part(&package, "/word/document.xml");
+        let (notes, comments) = (
+            part(&package, "/word/footnotes.xml"),
+            part(&package, "/word/comments.xml"),
+        );
+        let entry = |kind: &str, id: &str| {
+            let (xml, open, close) = if kind == "note" {
+                (&notes, "<w:footnote ", "</w:footnote>")
+            } else {
+                (&comments, "<w:comment ", "</w:comment>")
+            };
+            xml.split(open)
+                .skip(1)
+                .find(|tail| attr_values(tail, r#"w:id=""#).first() == Some(&id))
+                .map(|tail| tail[..tail.find(close).unwrap_or(tail.len())].to_owned())
+        };
+        let reached = |xml: &str| {
+            attr_values(xml, r#"<w:footnoteReference w:id=""#)
+                .into_iter()
+                .map(|id| ("note", id.to_owned()))
+                .chain(
+                    attr_values(xml, r#"<w:commentReference w:id=""#)
+                        .into_iter()
+                        .map(|id| ("comment", id.to_owned())),
+                )
+                .collect::<Vec<_>>()
+        };
+        let mut owners = BTreeMap::new();
+        for tail in main.split("<w:bookmarkStart").skip(1) {
+            let tag = &tail[..tail.find("/>").unwrap_or(tail.len())];
+            if let (Some(name), Some(text)) = (
+                attr_values(tag, r#"w:name=""#).first(),
+                tag_after(
+                    &tail[..tail.find("</w:p>").unwrap_or(tail.len())],
+                    "target-",
+                ),
+            ) {
+                owners.insert(name.to_string(), text);
+            }
+        }
+        let mut out = Vec::new();
+        for slice in sections(&main) {
+            let mut pending = VecDeque::from(reached(slice));
+            let mut seen = BTreeSet::new();
+            let mut shown = Vec::new();
+            while let Some((kind, id)) = pending.pop_front() {
+                if !seen.insert((kind, id.clone())) {
+                    continue;
+                }
+                let Some(entry) = entry(kind, &id) else {
+                    shown.push(format!("{kind} {id} missing"));
+                    continue;
+                };
+                if let Some(own) = tag_after(&entry, &format!("{kind}-")) {
+                    for (reference, name) in references(&entry) {
+                        let state = match owners.get(&name) {
+                            Some(tag) if *tag == own => "own".to_owned(),
+                            Some(tag) => format!("other-row {tag}"),
+                            None => format!("dangling {name}"),
+                        };
+                        shown.push(format!("{kind}-{own} {reference} {state}"));
+                    }
+                }
+                pending.extend(reached(&entry));
+            }
+            out.push(shown);
+        }
+        format!("marks {:?} {out:?}", attr_values(&main, r#"w:name=""#))
+    }
+    // Template-held note `held` and comment `heldcomment` references, then
+    // the ownership report.
+    fn held_references(document: &mut Document) -> String {
+        let package = package_of(document.to_bytes().unwrap());
+        let entry = |name: &str, open: &str, close: &str, marker: &str| {
+            let xml = part(&package, name);
+            xml.split(open)
+                .skip(1)
+                .find(|tail| tail.contains(marker))
+                .map(|tail| references(&tail[..tail.find(close).unwrap()]))
+                .unwrap_or_default()
+        };
+        format!(
+            "held note {:?} held comment {:?} {}",
+            entry(
+                "/word/footnotes.xml",
+                "<w:footnote ",
+                "</w:footnote>",
+                ">held<"
+            ),
+            entry(
+                "/word/comments.xml",
+                "<w:comment ",
+                "</w:comment>",
+                ">heldcomment<"
+            ),
+            owned_companion_references(document)
+        )
+    }
+    // One leg per rich output, or one leg for the sections merge.
+    fn outcomes(
+        leg: &str,
+        template: &Document,
+        records: &MailMergeData,
+        sectioned: bool,
+        report: fn(&mut Document) -> String,
+    ) -> Vec<(String, String)> {
+        if sectioned {
+            let outcome = match merged(template, |template| {
+                template.mail_merge_sections_rich(records, None)
+            }) {
+                Ok(mut document) => report(&mut document),
+                Err(error) => error,
+            };
+            return vec![(format!("{leg} sections"), outcome)];
+        }
+        match merged(template, |template| template.mail_merge_rich(records, None)) {
+            Ok(outputs) => outputs
+                .into_iter()
+                .enumerate()
+                .map(|(index, mut output)| (format!("{leg} rich{index}"), report(&mut output)))
+                .collect(),
+            Err(error) => vec![(format!("{leg} rich"), error)],
+        }
+    }
+    // The expected report: `marks`, then per section every note's then every
+    // comment's ref and anchor `own`, in row order.
+    fn owned(marks: &[&str], sections: &[&[&str]]) -> String {
+        let sections = sections
+            .iter()
+            .map(|tags| {
+                ["note", "comment"]
+                    .iter()
+                    .flat_map(|kind| {
+                        tags.iter().flat_map(move |tag| {
+                            ["ref", "anchor"]
+                                .iter()
+                                .map(move |reference| format!("{kind}-{tag} {reference} own"))
+                        })
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>();
+        format!("marks {marks:?} {sections:?}")
+    }
+
+    let region = document_with_body_inner(&format!(
+        "{}{}{}",
+        field("TableStart:Items"),
+        field("Body"),
+        field("TableEnd:Items")
+    ));
+    let mut legs = Vec::new();
+    // A1, A2. Two records of two rows.
+    for sectioned in [false, true] {
+        legs.extend(outcomes(
+            "A1A2",
+            &region,
+            &tagged_rows(2, 2),
+            sectioned,
+            owned_companion_references,
+        ));
+    }
+    // A3. One record of one row.
+    for sectioned in [false, true] {
+        legs.extend(outcomes(
+            "A3",
+            &region,
+            &tagged_rows(1, 1),
+            sectioned,
+            owned_companion_references,
+        ));
+    }
+    // A4. `Groups` around `Items`, two records of two groups of two rows.
+    let nested = document_with_body_inner(&format!(
+        "{}{}{}{}{}",
+        field("TableStart:Groups"),
+        field("TableStart:Items"),
+        field("Body"),
+        field("TableEnd:Items"),
+        field("TableEnd:Groups")
+    ));
+    let mut tag = 0;
+    let mut group = || {
+        let mut group = record(vec![]);
+        group.regions.insert(
+            "Items".to_owned(),
+            (0..2)
+                .map(|_| {
+                    tag += 1;
+                    record(vec![(
+                        "Body",
+                        MailMergeValue::Fragment(companion_fragment(&format!("n{tag}"))),
+                    )])
+                })
+                .collect(),
+        );
+        group
+    };
+    let mut groups = Vec::new();
+    for _ in 0..2 {
+        let mut parent = record(vec![]);
+        parent
+            .regions
+            .insert("Groups".to_owned(), vec![group(), group()]);
+        groups.push(parent);
+    }
+    let groups = data(groups);
+    for sectioned in [false, true] {
+        legs.extend(outcomes(
+            "A4",
+            &nested,
+            &groups,
+            sectioned,
+            owned_companion_references,
+        ));
+    }
+    // A5. A template-held note and comment on the region paragraph, each
+    // naming the region bookmark `Item`.
+    let mut seed = Document::new();
+    let held = seed.add_footnote("held");
+    seed.add_paragraph("seed").add_footnote_ref(held);
+    seed.add_comment(
+        RunRange {
+            start: RunPosition {
+                body_index: 0,
+                run_index: 0,
+            },
+            end: RunPosition {
+                body_index: 0,
+                run_index: 1,
+            },
+        },
+        "F319",
+        None,
+        "heldcomment",
+    )
+    .unwrap();
+    let item = r#"<w:fldSimple w:instr=" REF Item \h "><w:r><w:t>ref</w:t></w:r></w:fldSimple><w:hyperlink w:anchor="Item"><w:r><w:t>jump</w:t></w:r></w:hyperlink>"#;
+    let bytes = edit_part(seed.to_bytes().unwrap(), "/word/footnotes.xml", |xml| {
+        insert_after(xml, "held</w:t></w:r>", item)
+    });
+    let bytes = edit_part(bytes, "/word/comments.xml", |xml| {
+        insert_after(xml, "heldcomment</w:t></w:r>", item)
+    });
+    let comments = part(&package_of(bytes.clone()), "/word/comments.xml");
+    let comment = attr_values(comments.split("<w:comment ").nth(1).unwrap(), r#"w:id=""#)[0];
+    let inner = format!(
+        r#"{}<w:p><w:bookmarkStart w:id="1" w:name="Item"/><w:commentRangeStart w:id="{comment}"/><w:r><w:t>item</w:t></w:r><w:commentRangeEnd w:id="{comment}"/><w:r><w:commentReference w:id="{comment}"/></w:r><w:bookmarkEnd w:id="1"/><w:r><w:footnoteReference w:id="{held}"/></w:r></w:p>{}{}"#,
+        field("TableStart:Items"),
+        field("Body"),
+        field("TableEnd:Items")
+    );
+    let bytes = edit_part(bytes, "/word/document.xml", |xml| {
+        let start = xml.find("<w:body>").unwrap() + "<w:body>".len();
+        let end = xml.rfind("<w:sectPr").unwrap();
+        format!("{}{inner}{}", &xml[..start], &xml[end..])
+    });
+    let held_template = Document::from_bytes(&bytes).unwrap();
+    legs.extend(outcomes(
+        "A5a",
+        &held_template,
+        &tagged_rows(1, 2),
+        false,
+        held_references,
+    ));
+    legs.extend(outcomes(
+        "A5b",
+        &held_template,
+        &tagged_rows(2, 1),
+        true,
+        held_references,
+    ));
+    // A7. A region with zero rows.
+    for sectioned in [false, true] {
+        legs.extend(outcomes(
+            "A7",
+            &region,
+            &tagged_rows(1, 0),
+            sectioned,
+            owned_companion_references,
+        ));
+    }
+
+    let held = r#"held note [("ref", "Item"), ("anchor", "Item")] held comment [("ref", "Item"), ("anchor", "Item")]"#;
+    let nested_marks = ["MailMerge5", "MailMerge6", "MailMerge11", "MailMerge12"];
+    let expected = vec![
+        (
+            "A1A2 rich0",
+            owned(&["MailMerge2", "MailMerge4"], &[&["t1", "t2"]]),
+        ),
+        (
+            "A1A2 rich1",
+            owned(&["MailMerge2", "MailMerge4"], &[&["t3", "t4"]]),
+        ),
+        (
+            "A1A2 sections",
+            owned(
+                &["MailMerge2", "MailMerge4", "MailMerge9", "MailMerge10"],
+                &[&["t1", "t2"], &["t3", "t4"]],
+            ),
+        ),
+        ("A3 rich0", owned(&["MailMerge2"], &[&["t1"]])),
+        ("A3 sections", owned(&["MailMerge2"], &[&["t1"]])),
+        (
+            "A4 rich0",
+            owned(&nested_marks, &[&["n1", "n2", "n3", "n4"]]),
+        ),
+        (
+            "A4 rich1",
+            owned(&nested_marks, &[&["n5", "n6", "n7", "n8"]]),
+        ),
+        (
+            "A4 sections",
+            owned(
+                &[
+                    "MailMerge5",
+                    "MailMerge6",
+                    "MailMerge11",
+                    "MailMerge12",
+                    "MailMerge25",
+                    "MailMerge26",
+                    "MailMerge27",
+                    "MailMerge28",
+                ],
+                &[&["n1", "n2", "n3", "n4"], &["n5", "n6", "n7", "n8"]],
+            ),
+        ),
+        (
+            "A5a rich0",
+            format!(
+                "{held} {}",
+                owned(
+                    &["MailMerge2", "MailMerge3", "MailMerge5", "MailMerge6"],
+                    &[&["t1", "t2"]]
+                )
+            ),
+        ),
+        (
+            "A5b sections",
+            format!(
+                "{held} {}",
+                owned(
+                    &["MailMerge2", "MailMerge3", "MailMerge7", "MailMerge8"],
+                    &[&["t1"], &["t2"]]
+                )
+            ),
+        ),
+        ("A7 rich0", owned(&[], &[&[]])),
+        ("A7 sections", owned(&[], &[&[]])),
+    ]
+    .into_iter()
+    .map(|(leg, outcome)| (leg.to_owned(), outcome))
+    .collect::<Vec<_>>();
+    assert_eq!(legs, expected);
+}
+
 fn form_tag(tag: &str) -> rdocx::FormFieldTarget {
     rdocx::FormFieldTarget::ContentControlTag(tag.to_owned())
 }

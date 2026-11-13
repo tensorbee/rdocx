@@ -5457,6 +5457,8 @@ fn expand_rich_body(
                     }
                     let end = find_body_region_end(items, index + 1, &name)?;
                     let records = resolve_region_records(scopes, data, &name)?;
+                    let (shared_notes, shared_comments) =
+                        rich_shared_companions(document, &items[index + 1..end])?;
                     region_path.push(name.clone());
                     for (child_index, child) in records.iter().enumerate() {
                         let mut child_scopes = scopes.to_vec();
@@ -5473,7 +5475,16 @@ fn expand_rich_body(
                             identity_state,
                             formatter,
                         )?;
-                        remap_rich_body_content(document, &mut child_content, identity_state)?;
+                        let remap =
+                            remap_rich_body_content(document, &mut child_content, identity_state)?;
+                        // The row's imported notes and comments follow its renamed bookmarks.
+                        remap_rich_record_companions(
+                            document,
+                            &child_content,
+                            &remap,
+                            &shared_notes,
+                            &shared_comments,
+                        )?;
                         output.extend(child_content);
                     }
                     region_path.pop();
@@ -7454,14 +7465,30 @@ fn remap_rich_body_content(
     Ok(remap)
 }
 
-/// Apply a later section record's bookmark renames to the notes and comments
-/// that record imported, so their REF fields and anchors name the record's
-/// final bookmarks. The record's notes and comments are the closure the
-/// importer copies: those its body references, the notes and comments a
+/// The notes and comments that template content references. Every record and
+/// region row that copies the content shares them.
+#[allow(clippy::type_complexity)]
+fn rich_shared_companions(
+    document: &Document,
+    content: &[Arc<BodyContent>],
+) -> Result<(Vec<(StoryKind, i32)>, Vec<String>)> {
+    let mut occurrence = document.clone_for_staging();
+    occurrence.document.body.content = content.to_vec();
+    occurrence.document.body.sect_pr = None;
+    let xml = occurrence.document.to_xml()?;
+    Ok((
+        fragment_note_references(&xml)?,
+        body_identity_values(&xml)?.comment_ids,
+    ))
+}
+
+/// Apply a later section record's or a region row's bookmark renames to the
+/// notes and comments that record or row imported, so their REF fields and
+/// anchors name its final bookmarks. The notes and comments are the closure
+/// the importer copies: those its body references, the notes and comments a
 /// selected note or comment references, and the replies linked to a selected
-/// comment through commentsExtended. Notes and
-/// comments the template body references are shared by every record and keep
-/// their references.
+/// comment through commentsExtended. Notes and comments the template content
+/// references are shared by every record and row and keep their references.
 fn remap_rich_record_companions(
     document: &mut Document,
     content: &[BodyContent],
