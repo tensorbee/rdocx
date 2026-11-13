@@ -299,6 +299,10 @@ On 2026-11-12 the user routed the F-X292 remediation to claude under Q-S961-INT-
 
 On 2026-11-12 the user routed the F-X287 remediation to claude under Q-S961-INT-30. The root cause investigation (temp custody `s961-f287-rc-1`) and the F-X287 plan clarification at 8d2ae2b5 name two regressions, two fallback fixtures that re-serialize the main part and two stale pins. F-X287 ownership moves from codex to claude on a new worker branch `work/f-x287-claude` cut from the current sprint head. The codex branch `work/f-x287-codex`, its integration at 64846d79 and its held worktree stay untouched as retained history. No other F-X287 obligation or acceptance row changes.
 
+## F-X291 stale pin repair
+
+Under Q-S961-INT-30 the user routed the F-X291 remediation to claude. F-X291 is completed at its local provider checkpoint and its state does not reopen. Its only canonical failure, `compare_producer_noise::the_space_flag_is_content_only_at_a_text_edge`, pins the pre-F-X291 Word granularity output, a lone preserved space leaf. F-X291 plan line 32 compacts adjacent Equal groups into maximal compatible text stretches, so the space now sits inside a preserved `two ` leaf. The repair updates only that Word granularity expectation, on a claude branch `work/f-x291-claude` cut from the current sprint head, with predecessor and fixed evidence and an independent review. No product source, F-X291 obligation or acceptance row changes.
+
 ## F-X300 claim transfer
 
 On 2026-11-12 the user chose to transfer F-X300 under Q-S961-INT-27, as F-X286 was transferred under Q-S961-INT-02. F-X300 ownership moves from codex to claude on a new worker branch `work/f-x300-claude` cut from the current sprint head, which includes the integrated F-X298 source the plan requires. The original codex claim, its immutable Base `3cb2230f`, branch `work/f-x300-codex` and its held worktree with two uncommitted files stay untouched as retained history. Any held work is ported to the new worker only after hash verification. No F-X300 obligation, acceptance row or user scope decision changes with this transfer.
