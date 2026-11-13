@@ -3655,7 +3655,7 @@ and hidden
 `take_if_compatible_with_word_pair_permission(&mut Option<Engine>, &LayoutInput, &[(String, String)], Option<bool>) -> Option<Engine>`.
 Old transfer methods request None and refuse a configured donor without taking
 it. Existing substantive `new_with_caller_fonts() -> Engine` and
-`measure_content(&mut self, &LayoutInput, &BodyContent, f64, Option<&str>) -> Result<(f64, Vec<Diagnostic>)>`
+`measure_content(&mut self, &LayoutInput, &Arc<BodyContent>, f64, Option<&str>) -> Result<(f64, Vec<Diagnostic>)>`
 are public hidden methods. There is no new LayoutInput member or public context
 object. Neutral and Presentation default shaping stays unchanged.
 

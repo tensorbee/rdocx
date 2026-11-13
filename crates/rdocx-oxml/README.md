@@ -34,12 +34,14 @@ parts. The shared `oxml-*` crates remain format-neutral.
 ## Example
 
 ```rust,no_run
+use std::sync::Arc;
+
 use rdocx_oxml::{BodyContent, CT_Document, CT_P};
 
 let mut document = CT_Document::new();
 let mut paragraph = CT_P::new();
 paragraph.add_run("Low-level WordprocessingML");
-document.body.content.push(BodyContent::Paragraph(Box::new(paragraph)));
+document.body.content.push(Arc::new(BodyContent::Paragraph(Box::new(paragraph))));
 
 assert_eq!(document.body.paragraphs().count(), 1);
 ```
