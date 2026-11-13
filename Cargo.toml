@@ -147,3 +147,15 @@ opt-level = 3
 lto = "fat"
 codegen-units = 1
 strip = "symbols"
+
+# The two standalone CLI binaries only, built with
+# `cargo build --locked --profile release-cli --package rdocx-cli` or
+# `--package rpptx-cli`. Wheels, cdylibs and WASM keep the unwinding release.
+[profile.release-cli]
+inherits = "release"
+panic = "abort"
+
+# Opt-in WASM size candidate. Ordinary WASM packages keep the release profile.
+[profile.wasm-size]
+inherits = "release"
+opt-level = "s"

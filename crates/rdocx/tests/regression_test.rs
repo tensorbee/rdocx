@@ -2,6 +2,12 @@
 //!
 //! Each test names the failure it locks down, so a reintroduction is obvious
 //! from the test name alone rather than from a diff.
+// Helpers shared with backend and import tests are unused when a reduced
+// feature set compiles those tests out.
+#![cfg_attr(
+    not(all(feature = "render", feature = "html-import")),
+    allow(dead_code, unused_imports)
+)]
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -792,6 +798,7 @@ fn update_fields_on_open_is_typed_optional_and_schema_ordered() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn header_and_footer_pictures_render_from_story_relationships() {
     let marker_png = |marker: &str| {
         let mut image = Document::new();
@@ -9902,6 +9909,7 @@ fn issue_53_related_stories_keep_the_700_paragraph_facade_workload_bounded() {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn unsupported_html_css_is_diagnosed_without_dropping_supported_siblings() {
     let parsed = Document::from_html(
         "<!doctype html><html><head><link rel='STYLESHEET' href='external.css'><script>head()</script><style>@media print { p { color: red } } p:hover { color: blue } p { color: rgb(1, 2, 3); made-up: yes }</style></head><body><p>before<blink style='unknown-value: yes'>kept</blink>after<a href='https://example.invalid'>link</a><img alt='picture'><script>ignored()</script><input value='field'><iframe>frame</iframe></p><form>form text</form><p><b><i>repaired</b></p></body></html>",
@@ -9951,6 +9959,7 @@ fn unsupported_html_css_is_diagnosed_without_dropping_supported_siblings() {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn html_import_projects_nested_lists_and_spanned_tables() {
     let parsed = Document::from_html(
         "<ol start='3'><li>one<ul><li>nested</li></ul></li></ol><ol><li>restart</li></ol><table><caption>Caption</caption><tr><td rowspan='2'>a</td><td colspan='2'>b</td></tr><tr><td>c<p>d</p><ul><li>f</li></ul></td><td>e</td></tr></table>",
@@ -15692,6 +15701,7 @@ fn date_time_filename_mergefield_and_includetext_use_only_explicit_context() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn both_revision_views_render_and_accepted_matches_resolved_document() {
     let xml = wrap_word_body(
         r#"<w:p><w:r><w:t>ordinary </w:t></w:r><w:ins w:id="1" w:author="Ada"><w:r><w:t>inserted </w:t></w:r></w:ins><w:del w:id="2" w:author="Ben"><w:r><w:delText>deleted </w:delText></w:r></w:del><w:moveFrom w:id="3" w:author="Cy"><w:r><w:t>old </w:t></w:r></w:moveFrom><w:moveTo w:id="4" w:author="Dee"><w:r><w:t>moved</w:t></w:r></w:moveTo></w:p>"#,
@@ -15733,6 +15743,7 @@ fn both_revision_views_render_and_accepted_matches_resolved_document() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn default_render_methods_keep_the_accepted_view() {
     let xml = wrap_word_body(
         r#"<w:p><w:r><w:t>ordinary </w:t></w:r><w:ins w:id="1" w:author="Ada"><w:r><w:t>accepted</w:t></w:r></w:ins><w:del w:id="2" w:author="Ben"><w:r><w:delText>omitted</w:delText></w:r></w:del></w:p>"#,
@@ -15776,6 +15787,7 @@ fn default_render_methods_keep_the_accepted_view() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn native_image_export_ranges_are_zero_based_and_keep_selected_order() {
     let mut document = Document::new();
     document.add_paragraph("first");
@@ -16416,6 +16428,7 @@ mod content_control_read_walker_regressions {
     }
 
     #[test]
+    #[cfg(feature = "html-import")]
     fn every_exporter_writes_what_the_text_readers_read() {
         let wrapped = exporter_fixture(true);
         let plain = exporter_fixture(false);
@@ -18573,6 +18586,7 @@ fn paragraph_markers_report_whether_their_source_elements_contain_children() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn mixed_run_content_reopens_and_renders_in_source_order() {
     const PNG: &[u8] = &[
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
@@ -18753,6 +18767,7 @@ fn adjacent_run_and_paragraph_page_breaks_share_one_transition() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn run_page_break_pagination_reaches_fragments_fields_pdf_and_png() {
     let source = wrap_word_body(
         r#"<w:p><w:pPr><w:pStyle w:val="TOC1"/></w:pPr><w:r><w:t>TOC</w:t></w:r><w:fldSimple w:instr="PAGEREF destination"><w:r><w:t>stored TOC target</w:t></w:r></w:fldSimple></w:p><w:p><w:r><w:t>Alpha</w:t><w:br w:type="page"/></w:r><w:bookmarkStart w:id="7" w:name="destination"/><w:r><w:t>Bravo</w:t></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>stored page</w:t></w:r></w:fldSimple><w:r><w:t>/</w:t></w:r><w:fldSimple w:instr="NUMPAGES"><w:r><w:t>stored count</w:t></w:r></w:fldSimple><w:r><w:t>/</w:t></w:r><w:fldSimple w:instr="PAGEREF destination"><w:r><w:t>stored reference</w:t></w:r></w:fldSimple><w:bookmarkEnd w:id="7"/></w:p>"#,
@@ -19595,6 +19610,7 @@ mod table_row_identity_attribute_regressions {
     }
 
     #[test]
+    #[cfg(feature = "html-import")]
     fn row_identity_attributes_are_not_row_content() {
         // A row without a cell has no grid position for the exporters.
         let document = super::document_with_content_controls(
@@ -20304,6 +20320,7 @@ fn contextual_paragraph_markers_merge_the_adjacent_paragraphs() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn malformed_selected_property_changes_fail_atomically() {
     let xml = wrap_word_body(
         r#"<w:p><w:pPr><w:jc w:val="center"/><w:pPrChange w:id="1" w:author="Ada"/></w:pPr><w:r><w:t>text</w:t></w:r></w:p>"#,
@@ -23571,6 +23588,7 @@ fn saving_is_reproducible() {
 /// Two separately built documents are the point. One document written twice
 /// reuses the same map instances and cannot see this.
 #[test]
+#[cfg(feature = "render")]
 fn two_identical_documents_produce_identical_deterministic_pdfs() {
     let build = || {
         let mut doc = Document::new();
@@ -29303,6 +29321,7 @@ fn three_level_style_linked_numbering_matches_pinned_word() {
 
 #[test]
 #[ignore = "requires installed Microsoft Word 16.112.3 GUI automation"]
+#[cfg(feature = "render")]
 fn capture_f248_word_16_112_numbering_records() {
     use std::process::Command;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -30733,6 +30752,7 @@ fn repeated_story_content_and_moves_use_deterministic_matches_and_ids() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fixed_break_runs_match_pdf_and_raster_backends() {
     let mut document = Document::new();
     document.add_paragraph(&"financial planning ttf-parser double  spaces allocated ".repeat(12));
@@ -30782,6 +30802,7 @@ fn fixed_break_runs_match_pdf_and_raster_backends() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn complex_shaping_preserves_clusters_offsets_and_logical_source_spans_across_word_backends() {
     let samples = [
         ("Noto Sans Arabic", "ar-SA", "العربية مرحبا بالعالم"),
@@ -31333,6 +31354,7 @@ fn decode_rgba_png(png: &[u8]) -> (u32, u32, Vec<u8>) {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn dense_form_matches_reviewed_one_page_geometry() {
     let document = dense_form_document();
     let layout = document
@@ -42575,6 +42597,7 @@ mod f265_run_property_regressions {
     /// `.claude/skills/differential-testing.md`, and asserting it here stops a
     /// later change dropping the decision silently.
     #[test]
+    #[cfg(feature = "render")]
     fn explicit_font_priority_divergence_from_word_is_deliberate() {
         const WORD_WOULD_RESOLVE: &str = "the theme attribute";
         assert!(WORD_WOULD_RESOLVE.contains("theme"));
@@ -59768,6 +59791,7 @@ fn generated_tables_materialize_empty_simple_owners_and_retain_refusals() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn issue_272_cell_borders_match_all_seven_word_topologies() {
     // Word for Mac 16.113.2 (26092012), seven source-built native controls.
     // Compare edge topology and our own band geometry, not font metrics.
@@ -402978,6 +403002,7 @@ fn fx201_page_border_edges_keep_opaque_owners_and_refuse_before_mutation() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fx201_drawingml_watermark_styles_both_text_owners_and_paints_alpha() {
     use rdocx::{HdrFtrType, HeaderFooterKind, Length, TextWatermarkOptions};
     for opacity in [0.0, 0.25, 1.0] {
@@ -403345,6 +403370,7 @@ fn fx201_drawingml_watermark_styles_both_text_owners_and_paints_alpha() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fx201_drawingml_image_watermark_effects_removal_and_opaque_refusal() {
     use rdocx::{HdrFtrType, HeaderFooterKind, ImageWatermarkOptions, Length};
     const PNG: &[u8] = &[
@@ -403701,6 +403727,7 @@ fn fx203_fresh_word_compatible_profiles_name_mode15_without_promoting_minimal() 
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn fx203_markdown_reuses_emphasis_across_equal_runs() {
     let document = Document::from_html("<p><b>Quar</b><b>terly</b> report</p>")
         .unwrap()
@@ -403709,6 +403736,7 @@ fn fx203_markdown_reuses_emphasis_across_equal_runs() {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn fx203_markdown_keeps_edge_whitespace_outside_owned_emphasis() {
     let document = Document::from_html("<p>Sales <b>rose</b> by <i>ten</i> percent.</p>")
         .unwrap()
@@ -403748,6 +403776,7 @@ fn fx203_markdown_simple_field_keeps_accepted_revisions_and_owner_boundaries() {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn fx203_markdown_nonempty_table_ends_the_previous_list() {
     let document =
         Document::from_html("<ul><li>North</li></ul><table><tr><td>a</td><td>b</td></tr></table>")
@@ -403760,6 +403789,7 @@ fn fx203_markdown_nonempty_table_ends_the_previous_list() {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn fx203_fresh_compatibility_keeps_explicit_removal_and_imported_modes() {
     let office = "http://schemas.microsoft.com/office/word";
     let mut html = Document::from_html("<p>Fresh</p>").unwrap().document;
@@ -405031,6 +405061,7 @@ fn fx202_split_retains_each_continuation_owner_without_cloning_payloads() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fx232_legal_revision_paint_preserves_stored_formatting() {
     use oxml_layout::{Color, PositionedElement};
     use rdocx::RevisionStyle;
@@ -405252,6 +405283,7 @@ fn fx232_render_style_participates_in_every_cache_identity() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fx232_double_underline_scales_across_font_sizes() {
     use oxml_layout::PositionedElement;
     let body = [12, 24, 36].into_iter().map(|points| format!(r#"<w:p><w:r><w:rPr><w:color w:val="0000FF"/><w:sz w:val="{}"/><w:u w:val="double"/></w:rPr><w:t>Double underline {points} point</w:t></w:r></w:p>"#, points * 2)).collect::<String>();
@@ -406631,6 +406663,7 @@ fn toc_selectors_remain_distinct_from_outline_and_number_suppression() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn malformed_generated_owner_keeps_ordinary_paint_and_refuses_navigation() {
     let body = r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>SOURCE</w:t></w:r></w:p><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>OWNED CACHE</w:t></w:r></w:p><w:p><w:fldSimple w:instr="STYLEREF &quot;Heading 1&quot;"><w:r><w:t>RETAIN STYLE</w:t></w:r></w:fldSimple></w:p>"#;
     let mut document = document_with_field_parts(&wrap_word_body(body), None, None);

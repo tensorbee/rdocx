@@ -80,6 +80,7 @@ impl WasmDocument {
     }
 
     /// Render the document as PDF bytes.
+    #[cfg(feature = "render")]
     #[wasm_bindgen(js_name = "toPdf")]
     pub fn to_pdf(&self) -> Result<Vec<u8>, JsValue> {
         self.inner.to_pdf().map_err(to_js_error)
@@ -247,7 +248,7 @@ mod tests {
         assert_complete_package_round_trip(&source, &output);
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", feature = "render"))]
     #[wasm_bindgen_test::wasm_bindgen_test]
     fn to_pdf_in_node_returns_a_complete_pdf_with_an_embedded_bundled_font() {
         use js_sys::{Function, Reflect, Uint8Array};

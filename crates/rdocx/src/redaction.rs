@@ -1732,7 +1732,7 @@ fn package_bytes(package: &OpcPackage) -> Result<Vec<u8>> {
     Ok(output.into_inner())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "render"))]
 fn fail_next_package_serialization() {
     FAIL_NEXT_PACKAGE_SERIALIZATION.set(true);
 }
@@ -2192,6 +2192,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn redaction_failure_is_atomic() {
         let mut document = Document::new();
         document.add_paragraph("secret");

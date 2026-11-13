@@ -1,19 +1,27 @@
 //! Integration tests for rdocx — end-to-end document creation and round-trip.
+// Helpers shared with backend and import tests are unused when a reduced
+// feature set compiles those tests out.
+#![cfg_attr(
+    not(all(feature = "render", feature = "html-import")),
+    allow(dead_code, unused_imports)
+)]
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
 use oxml_opc::OpcPackage;
 use oxml_opc::relationship::rel_types;
+#[cfg(feature = "html-import")]
+use rdocx::MhtmlDiagnostic;
 use rdocx::paragraph::Alignment;
 use rdocx::table::{
     CellBorderEdge, CellTextDirection, RowHeight, TableBorderEdge, TableCellMargins,
     TableConditionalFormatting, TableLayout, TableLook, TableWidth, VerticalAlignment,
 };
 use rdocx::{
-    BodyItemRef, BorderStyle, Length, ListLevel, ListNumberFormat, MhtmlDiagnostic, ParagraphRef,
-    RunPosition, RunRange, SectionBreak, StoryItemKind, StoryKind, StyleBuilder, TabAlignment,
-    TabLeader, TableStyleRegion, UnderlineStyle,
+    BodyItemRef, BorderStyle, Length, ListLevel, ListNumberFormat, ParagraphRef, RunPosition,
+    RunRange, SectionBreak, StoryItemKind, StoryKind, StyleBuilder, TabAlignment, TabLeader,
+    TableStyleRegion, UnderlineStyle,
 };
 use rdocx::{
     Document, MailMerge, MailMergeDocumentType, MailMergeFieldMapping,
@@ -744,6 +752,7 @@ fn legacy_section_geometry_setters_preserve_infallible_compatibility() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn section_page_margin_setters_write_every_required_attribute() {
     let build = |fill: bool| {
         let mut document = Document::new();
@@ -1988,6 +1997,7 @@ mod theme_and_embedded_font_tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn issue433_caller_face_beats_same_family_embedded_and_bundled_faces() {
         let family = "Liberation Sans";
         let sans = include_bytes!("../../oxml-layout/fonts/LiberationSans-Regular.ttf");
@@ -2282,6 +2292,7 @@ mod theme_and_embedded_font_tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn public_authored_theme_and_fonts_match_pinned_word_resolution() {
         const WORD_ORACLE: &str = "Microsoft Word 16.104 build 16.104.25121423";
         const LIBREOFFICE_ORACLE: &str =
@@ -3086,6 +3097,7 @@ fn identifier_scopes_do_not_alias_or_overreach() {
     assert!(numbering_xml.contains(r#"w:num w:numId="1""#));
 }
 
+#[cfg(feature = "html-import")]
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct MhtmlOracleRecord {
     text: String,
@@ -4157,6 +4169,7 @@ end timeout"#,
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn encoded_drawing_relationship_ids_reopen_extract_and_render() {
     let image = mhtml_pixel_png();
     let mut source = Document::new();
@@ -4224,6 +4237,7 @@ fn encoded_drawing_relationship_ids_reopen_extract_and_render() {
         .layout_page(0)
         .unwrap()
         .expect("encoded drawings produce a page");
+    #[cfg(feature = "render")]
     fn has_group(elements: &[oxml_layout::PositionedElement]) -> bool {
         elements.iter().any(|element| match element {
             oxml_layout::PositionedElement::Group(_) => true,
@@ -4256,6 +4270,7 @@ fn encoded_drawing_relationship_ids_reopen_extract_and_render() {
     assert_eq!(reopened.image_data(&image_id), Some(image));
 }
 
+#[cfg(feature = "html-import")]
 fn normalized_mhtml_record(
     document: &Document,
     diagnostics: &[MhtmlDiagnostic],
@@ -4305,6 +4320,7 @@ fn normalized_mhtml_record(
     }
 }
 
+#[cfg(feature = "html-import")]
 fn pinned_rdocx_mhtml_record() -> MhtmlOracleRecord {
     MhtmlOracleRecord {
         text: "Oracle title\nbold link\none\ntwo\ncell".to_owned(),
@@ -4321,6 +4337,7 @@ fn pinned_rdocx_mhtml_record() -> MhtmlOracleRecord {
     }
 }
 
+#[cfg(feature = "html-import")]
 fn pinned_word_mhtml_record() -> MhtmlOracleRecord {
     MhtmlOracleRecord {
         image_sizes: Vec::new(),
@@ -4328,6 +4345,7 @@ fn pinned_word_mhtml_record() -> MhtmlOracleRecord {
     }
 }
 
+#[cfg(feature = "html-import")]
 fn mhtml_oracle_accepts(rdocx: &MhtmlOracleRecord, word: &MhtmlOracleRecord) -> bool {
     // Word 16.104 drops this contained PNG while rdocx retains it by contract.
     // Compare every shared field, then assert each side of that pinned difference.
@@ -4360,6 +4378,7 @@ fn mhtml_word_oracle_source() -> Vec<u8> {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn mhtml_import_and_export_preserve_supported_word_structure() {
     use base64::Engine as _;
     let png = mhtml_pixel_png();
@@ -4441,6 +4460,7 @@ fn mhtml_import_and_export_preserve_supported_word_structure() {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn mhtml_conversions_match_the_pinned_word_structure() {
     assert_eq!(
         MHTML_ORACLE_VERSION,
@@ -4500,6 +4520,7 @@ fn mhtml_conversions_match_the_pinned_word_structure() {
 
 #[test]
 #[ignore = "requires pinned Microsoft Word 16.104 for oracle regeneration"]
+#[cfg(feature = "html-import")]
 fn regenerate_mhtml_word_oracle_authenticates_exact_build() {
     let plist = "/Applications/Microsoft Word.app/Contents/Info.plist";
     let version = std::process::Command::new("plutil")
@@ -5371,6 +5392,7 @@ fn odt_writer_round_trip_preserves_supported_document_content() {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn html_import_projects_a_reopenable_word_document() {
     let parsed = Document::from_html(
         "<h1>Title</h1><p>A <b>browser</b> fragment.</p><table><tr><th>Head</th></tr><tr><td>Cell<p>Second</p></td></tr></table>",
@@ -5429,6 +5451,7 @@ fn html_import_projects_a_reopenable_word_document() {
 }
 
 #[test]
+#[cfg(all(feature = "html-import", feature = "render"))]
 fn rich_html_fragments_match_word_in_every_supported_container() {
     use base64::Engine as _;
 
@@ -5600,6 +5623,7 @@ fn rich_html_fragments_match_word_in_every_supported_container() {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn html_fragment_insertion_respects_a_cell_boundary_and_preserved_raw_siblings() {
     let mut document = container_neutral_story_fixture();
     let cell = document
@@ -5622,6 +5646,7 @@ fn html_fragment_insertion_respects_a_cell_boundary_and_preserved_raw_siblings()
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn html_fragment_cell_routing_uses_the_direct_body_container() {
     let mut seed = container_neutral_story_fixture();
     let bytes = seed.to_bytes().unwrap();
@@ -5675,6 +5700,7 @@ fn html_fragment_cell_routing_uses_the_direct_body_container() {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn html_fragment_rejects_unreviewed_story_kinds_atomically() {
     let mut document = container_neutral_story_fixture();
     let stable = document.to_bytes().unwrap();
@@ -5700,6 +5726,7 @@ fn html_fragment_rejects_unreviewed_story_kinds_atomically() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn m23_drawings_text_boxes_and_watermarks_match_word() {
     let mut document = Document::new();
     document.add_paragraph("drawing matrix");
@@ -6068,6 +6095,7 @@ fn staged_drawing_invariants_reject_invalid_inputs_atomically() {
 
 #[test]
 #[ignore = "requires pinned Word, LibreOffice, and Poppler render artifacts"]
+#[cfg(all(feature = "html-import", feature = "render"))]
 fn regenerate_f261_html_fragment_render_oracle() {
     use base64::Engine as _;
 
@@ -8063,6 +8091,7 @@ fn compact_body_xml(document: &mut Document) -> String {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn m23_layout_and_data_tables_match_word() {
     let mut document = Document::new();
     {
@@ -8571,6 +8600,7 @@ fn m23_row_cell_oracle_records(document: &Document) -> Vec<String> {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn m23_nested_rows_and_cells_match_word() {
     assert_eq!(
         WORD_ROW_CELL_ORACLE,
@@ -9368,6 +9398,7 @@ fn checked_row_cell_mutation_preserves_raw_slots_and_aliases() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn row_cell_pagination_matrix_is_deterministic() {
     let mut document = Document::new();
     {
@@ -9537,6 +9568,7 @@ fn public_body_items_preserve_opened_document_order() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn word_fractional_line_spacing_opens_with_nearest_twip_values() {
     let mut seed = Document::new();
     let bytes = seed.to_bytes().unwrap();
@@ -10265,6 +10297,7 @@ fn custom_style_round_trip() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn common_styles_are_added_once_and_leave_unstyled_layout_unchanged() {
     let ids = |document: &Document| {
         document
@@ -10429,6 +10462,7 @@ fn a_style_linked_to_numbering_numbers_its_paragraphs_in_layout() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn source_built_style_graph_matches_pinned_word_effective_formatting() {
     const WORD_ORACLE: &str = "Microsoft Word 16.104 build 16.104.25121423";
     const LIBREOFFICE_ORACLE: &str =
@@ -11310,6 +11344,7 @@ fn table_header_row_round_trip() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn table_rows_clone_remove_and_clear_through_native_and_python() {
     let mut doc = Document::new();
     let mut table = doc.add_table(2, 2);
@@ -13076,6 +13111,7 @@ fn direct_content_indices_map_across_block_content_control_paragraphs() {
 // ---- PDF rendering tests ----
 
 #[test]
+#[cfg(feature = "render")]
 fn to_pdf_simple_document() {
     let mut doc = Document::new();
     doc.add_paragraph("Hello, World!");
@@ -13095,6 +13131,7 @@ fn to_pdf_simple_document() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn to_pdf_with_formatting() {
     let mut doc = Document::new();
     doc.add_paragraph("Title")
@@ -13113,6 +13150,7 @@ fn to_pdf_with_formatting() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn to_pdf_with_table() {
     let mut doc = Document::new();
     doc.add_paragraph("Table test");
@@ -13134,6 +13172,7 @@ fn to_pdf_with_table() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn to_pdf_with_metadata() {
     let mut doc = Document::new();
     doc.set_title("Test Document");
@@ -13150,6 +13189,7 @@ fn to_pdf_with_metadata() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn save_pdf_to_file() {
     let mut doc = Document::new();
     doc.add_paragraph("PDF file test");
@@ -13783,6 +13823,7 @@ mod header_footer_pdf {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn hybrid_rtl_hyphenation_keeps_pdf_and_svg_logical_text_with_visual_origins() {
         let mut seed = Document::new();
         seed.add_paragraph("seed");
@@ -13861,6 +13902,7 @@ mod header_footer_pdf {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn source_less_stored_field_keeps_logical_pdf_and_svg_order() {
         let mut seed = Document::new();
         seed.add_paragraph("seed");
@@ -13904,6 +13946,7 @@ mod header_footer_pdf {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn mixed_bidi_footnote_and_endnote_keep_logical_pdf_and_svg_order() {
         let mut seed = Document::new();
         seed.add_paragraph("seed");
@@ -13977,6 +14020,7 @@ mod header_footer_pdf {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn source_less_numbering_marker_keeps_logical_pdf_and_svg_order() {
         let mut seed = Document::new();
         seed.add_numbered_list_item("seed", 0);
@@ -14023,6 +14067,7 @@ mod header_footer_pdf {
     /// and more into one glyph. The PDF text layer paired glyphs with
     /// characters by index, which garbled every Calibri paragraph.
     #[test]
+    #[cfg(feature = "render")]
     fn ligatures_keep_their_characters_in_pdf_text_of_every_bundled_family() {
         const TEXT: &str = "Location Rating Action fifteen office Observation";
         let mut document = Document::new();
@@ -14086,7 +14131,9 @@ mod header_footer_pdf {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn word_semantics_reach_owned_multi_page_pdf_structure() {
+        #[cfg(feature = "render")]
         fn count_bytes(haystack: &[u8], needle: &[u8]) -> usize {
             haystack
                 .windows(needle.len())
@@ -14441,6 +14488,7 @@ mod header_footer_pdf {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn authored_reopened_headers_and_footers_reach_pdf() {
         let fixture = full_fixture();
         let layout = fixture.document.layout().unwrap();
@@ -14477,6 +14525,7 @@ mod header_footer_pdf {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn blank_first_and_even_variants_do_not_borrow_defaults() {
         let fixture = blank_fixture();
         let layout = fixture.document.layout().unwrap();
@@ -16263,6 +16312,7 @@ mod legacy_forms_and_building_blocks {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn cross_consumer_render_fallback_before_empty_assignment() {
         let mut package = base_package();
         let xml = format!(
@@ -19090,6 +19140,7 @@ mod f265_run_property_and_inline_tests {
     /// formatting and the same inline order after a save and a reopen, and the
     /// deterministic render of the reopened document is stable.
     #[test]
+    #[cfg(feature = "render")]
     fn complete_run_formatting_and_inline_order_match_the_pinned_word_reference() {
         assert!(WORD_RUN_REFERENCE.contains("EG_RPrBase"));
         let inline = concat!(
@@ -19418,7 +19469,9 @@ mod f265_run_property_and_inline_tests {
     /// proves the call is live on the Word render path, with its own Word
     /// 0-255 arithmetic rather than the spec-correct DrawingML functions.
     #[test]
+    #[cfg(feature = "render")]
     fn a_theme_colour_tint_and_shade_reach_the_rendered_colour() {
+        #[cfg(feature = "render")]
         fn rendered(colour: &str) -> Vec<u8> {
             let source = producer_document(colour, "<w:t>tinted</w:t>");
             let document = Document::from_bytes(&source).unwrap();
@@ -19443,7 +19496,9 @@ mod f265_run_property_and_inline_tests {
     /// is what Word prints. The classification cannot rot into an oversight
     /// while this holds.
     #[test]
+    #[cfg(feature = "render")]
     fn non_rendering_run_properties_change_no_pixels() {
+        #[cfg(feature = "render")]
         fn rendered(apply: bool) -> Vec<u8> {
             let mut document = Document::new();
             {
@@ -20181,6 +20236,7 @@ mod f269_section_page_semantics {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn section_page_semantics_match_pinned_libreoffice_render() {
         let version = std::process::Command::new("soffice")
             .arg("--version")
@@ -20695,6 +20751,7 @@ mod f267_table_style_conditional_tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn every_conditional_table_region_matches_word() {
         // 1. The pinned Word-authored tree projects to all five layers.
         let reference = f267_reference_document();
@@ -20800,6 +20857,7 @@ mod f267_table_style_conditional_tests {
     }
 
     /// Rasterize the styled table through the pinned oracle and compare.
+    #[cfg(feature = "render")]
     fn f267_assert_render_matches_oracle(mut document: Document) {
         let version = std::process::Command::new("soffice")
             .arg("--version")
@@ -24508,6 +24566,7 @@ fn a_refused_measurement_names_its_element_attribute_and_value() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn rich_footnotes_match_word_after_create_edit_reorder_and_remove() {
     const WORD_ORACLE_VERSION: &str = "Microsoft Word 16.113.2 build 16.113.26092012";
     // Word's PDF has three pages. Both body references on page one are
@@ -24592,6 +24651,7 @@ fn rich_footnotes_match_word_after_create_edit_reorder_and_remove() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn mixed_rich_notes_match_word_at_section_and_document_end_boundaries() {
     const WORD_ORACLE_VERSION: &str = "Microsoft Word 16.113.2 build 16.113.26092012";
     // Word's AX view of this generated DOCX has two pages. Body markers are
@@ -24667,6 +24727,7 @@ fn mixed_rich_notes_match_word_at_section_and_document_end_boundaries() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn note_policies_match_pinned_word_markers_and_page_placement() {
     use rdocx::{NoteFamily, NoteNumberFormat, NotePlacement, NotePolicy, NoteRestart};
     const WORD_ORACLE: &str = "Microsoft Word 16.113.2 build 16.113.26092012";
@@ -24794,6 +24855,7 @@ fn note_policies_match_pinned_word_markers_and_page_placement() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn endnotes_at_section_end_follow_each_sections_body() {
     use rdocx::{NoteFamily, NoteNumberFormat, NotePlacement, NotePolicy, NoteRestart};
     let mut document = Document::new();
@@ -24865,6 +24927,7 @@ fn endnotes_at_section_end_follow_each_sections_body() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn footnote_markers_restart_on_each_physical_page() {
     use rdocx::{NoteFamily, NoteNumberFormat, NotePlacement, NotePolicy, NoteRestart};
     let mut document = Document::new();
@@ -24940,6 +25003,7 @@ fn footnote_markers_restart_on_each_physical_page() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn body_and_note_markers_share_formatted_labels() {
     let mut document = Document::new();
     document.add_paragraph("First normal");
@@ -24985,6 +25049,7 @@ fn body_and_note_markers_share_formatted_labels() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn authored_separator_replaces_only_its_special_record() {
     let mut document = Document::new();
     document.add_paragraph("Referenced body");
@@ -25140,6 +25205,7 @@ fn beneath_text_footnotes_follow_the_body_in_page_flow() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn authored_endnote_separator_flows_with_final_body_page() {
     let mut document = Document::new();
     document.add_paragraph("Endnote body");
@@ -25196,6 +25262,7 @@ fn authored_endnote_separator_flows_with_final_body_page() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn carried_footnote_uses_authored_separator_and_notice() {
     let mut document = Document::new();
     document.add_paragraph("Carry body");
@@ -25242,6 +25309,7 @@ fn carried_footnote_uses_authored_separator_and_notice() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn custom_endnote_mark_keeps_numeric_endnote_stream() {
     let mut document = Document::new();
     document.add_paragraph("Custom endnote");
@@ -27545,6 +27613,7 @@ fn fx246_word_legend_roundtrip_noops_and_shared_owners() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fx246_both_formats_render_three_distinct_legend_positions() {
     use rdocx::{ChartData, ChartKind, LegendPosition as P};
     let data = ChartData {
@@ -32933,6 +33002,7 @@ fn assert_positioned(document: &Document, text: &str) {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn dense_authored_form_fill_reset_and_protect_share_one_model() {
     let mut document = Document::new();
     document.add_paragraph("Anchor");
@@ -39018,6 +39088,7 @@ fn fx314_xml_parts(bytes: &[u8]) -> BTreeMap<String, Vec<u8>> {
 }
 
 /// The `/BaseFont` names of the deterministic, bundled-font-only PDF.
+#[cfg(feature = "render")]
 fn fx314_pdf_fonts(document: &Document) -> Vec<String> {
     let pdf = document.to_pdf_deterministic().unwrap();
     let text = String::from_utf8_lossy(&pdf).into_owned();
@@ -39791,6 +39862,7 @@ fn fx314_writer_routes() {
 }
 
 /// A7: fonts reach resolution decoded, and an embedded alias is matched.
+#[cfg(feature = "render")]
 fn fx314_font_matching() {
     let twin = |spelling: &str| {
         let mut seed = fx314_held("");
@@ -40694,6 +40766,7 @@ fn fx314_leg(name: &str, leg: impl FnOnce()) {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn word_attribute_values_round_trip_markup_and_whitespace_on_every_writer() {
     fx314_writer_routes();
     if std::env::var_os("FX314_CAPTURE").is_none() {
@@ -44267,6 +44340,7 @@ fn issue435_forbidden_xml_is_a_validation_finding_and_an_open_error() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn issue435_bookmarks_sharing_an_id_open_and_render() {
     let body = "<w:p><w:bookmarkStart w:id='2' w:name='first'/><w:r><w:t>first</w:t></w:r><w:bookmarkEnd w:id='2'/><w:bookmarkStart w:id='2' w:name='second'/><w:r><w:t>second</w:t></w:r><w:bookmarkEnd w:id='2'/></w:p>";
     let bytes = issue435_body_bytes(body);
@@ -44523,6 +44597,7 @@ fn issue435_normal_note_references_use_related_parts_and_signed_ids() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn issue435_body_and_header_bookmark_repeats_open_render_and_keep_allocation() {
     let mut seed = Document::new();
     seed.add_paragraph("body");
@@ -46334,5 +46409,38 @@ fn fx303_word_open_and_reopen_preserve_opaque_source_and_payload() {
             .unwrap()
             .get_part("/word/document.xml"),
         Some(main.as_slice())
+    );
+}
+
+#[test]
+#[cfg(all(feature = "html-import", feature = "render"))]
+fn fx308_feature_consumers_have_exact_surface() {
+    // Default Native consumers keep every backend and import operation.
+    let mut doc = Document::new();
+    doc.add_paragraph("FX308 surface");
+    let pdf = doc.to_pdf_deterministic().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+    let png = doc
+        .render_page_to_png_deterministic(0, 36.0)
+        .unwrap()
+        .expect("first page");
+    assert!(png.starts_with(b"\x89PNG"));
+    assert!(doc.render_page_to_svg(0).unwrap().is_some());
+    assert_eq!(doc.layout().unwrap().layout.pages.len(), 1);
+    assert!(doc.to_html().contains("FX308 surface"));
+    assert!(doc.to_markdown().contains("FX308 surface"));
+    assert!(!doc.to_epub_bytes().unwrap().bytes.is_empty());
+    let html = Document::from_html("<p>FX308 import</p>").unwrap();
+    assert!(html.document.to_markdown().contains("FX308 import"));
+    let markdown = Document::from_markdown("FX308 *markdown*").unwrap();
+    assert!(markdown.document.to_markdown().contains("FX308"));
+    let mhtml = doc.to_mhtml_bytes().unwrap();
+    let reread = Document::from_mhtml_bytes(&mhtml.bytes).unwrap();
+    assert!(reread.document.to_markdown().contains("FX308 surface"));
+    // The default build carries both additive feature boundaries.
+    assert_eq!(
+        (cfg!(feature = "render"), cfg!(feature = "html-import")),
+        (true, true),
+        "default Native features include render and html-import"
     );
 }

@@ -160,7 +160,7 @@ pub use animation::{
     AnimationExportOptions, AnimationFormat, AnimationSegment, AnimationTransition,
     DeterministicAnimation, GifLoopBehavior,
 };
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 pub use html::{HtmlDiagnostic, HtmlImageResource, HtmlReadResult};
 pub use html::{PresentationTextExport, PresentationTextExportOptions};
 #[cfg(feature = "default-template")]

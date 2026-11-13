@@ -260,16 +260,23 @@ resource admission is replaced by this ownership proof.
 ## Immutable font base and retained cache ownership
 
 `oxml-layout` owns one immutable process bundled font base. Its first use
-registers the 32 original static slices, in their existing order, through the
-dependency's existing `Source::Binary` owner, and keeps the same source `Arc`
-beside each row. Every deterministic or normal `FontManager` receives a clone
+registers the 32 built-in faces, in their existing order, through
+`fontdb::Database::push_face_info` with checked-in metadata, so it parses and
+inflates nothing. Every deterministic or normal `FontManager` receives a clone
 of the database metadata only. Caller, embedded, alias, system and permission
-state, the shaping memo and selected face bytes stay manager-local. A selected
-bundled face materializes its full byte owner once per process source and is
-then shared. A caller-only lookup reads the base with `get`, so it never
-initializes the built-ins. The base and at most 32 selected owners are process
-roots that intentionally survive the last document, and memory accounting must
-count them.
+state and the shaping memo stay manager-local.
+
+The built-in bytes ship as zlib streams beside their original TTF files. The
+crate-private source registry in `bundled_fonts.rs` holds one lazy source
+allocation per face, typed to reach its decoded slot and erased as the exact
+`Source::Binary` `Arc` that every registered face carries. A face inflates once
+per process, on its first actual byte request, whether that comes from face
+selection, a fontdb `AsRef` request, `Debug` or the public all-face
+`bundled_font_data`, and every later request shares that owner. Face selection
+recognizes a registered source by `Arc` identity only. Recognition reads the
+registry with `get`, so a caller-only lookup never creates it. The base, the
+registry and up to 32 decoded owners are process roots that intentionally
+survive the last document, and memory accounting must count them.
 
 The shaping memo and the Word engine's retained paragraph cache each keep their
 payload queue and gain only a disposable sorted `(fingerprint, ordinal)` index

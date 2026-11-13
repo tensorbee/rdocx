@@ -25292,6 +25292,7 @@ fn cell_count_in_cell(cell: &CT_Tc) -> usize {
     result
 }
 
+#[cfg(feature = "html-import")]
 fn insert_html_content_into_cell(
     cell: &mut CT_Tc,
     direct_index: usize,
@@ -32975,6 +32976,7 @@ impl Document {
         Ok(id)
     }
 
+    #[cfg(feature = "html-import")]
     pub(crate) fn add_html_image_relationship_to_story(
         &mut self,
         story: &StoryId,
@@ -32991,6 +32993,7 @@ impl Document {
         Ok(relationship_id)
     }
 
+    #[cfg(feature = "html-import")]
     pub(crate) fn add_html_hyperlink_relationship_to_story(
         &mut self,
         story: &StoryId,
@@ -33007,6 +33010,7 @@ impl Document {
         Ok(relationship_id)
     }
 
+    #[cfg(feature = "html-import")]
     pub(crate) fn reserve_html_drawing_id(&mut self, story: &StoryId) -> Result<u32> {
         self.story_source_and_owner(story)?;
         let drawing_id = Arc::make_mut(&mut self.identifiers).reserve_drawing_id()?;
@@ -40100,6 +40104,7 @@ impl Document {
     /// Images are resolved only from data URIs or the explicit resource slice.
     /// The document remains unchanged if parsing, projection, package
     /// reconciliation, insertion, or reopen validation fails.
+    #[cfg(feature = "html-import")]
     pub fn insert_html_fragment(
         &mut self,
         destination: &ContentLocation,
@@ -54464,11 +54469,13 @@ impl Document {
     /// 1. Fonts embedded in the DOCX file (word/fonts/)
     /// 2. System fonts when the default `system-fonts` feature is enabled
     /// 3. Always-available bundled metric-compatible fonts
+    #[cfg(feature = "render")]
     pub fn to_pdf(&self) -> Result<Vec<u8>> {
         self.to_pdf_with_options(RenderOptions::default())
     }
 
     /// Render the document to PDF bytes with the selected revision view.
+    #[cfg(feature = "render")]
     pub fn to_pdf_with_options(&self, options: RenderOptions) -> Result<Vec<u8>> {
         let layout = self.layout_with_options(options)?;
         Ok(oxml_pdf::render_to_pdf_checked(&layout.layout)?)
@@ -54479,11 +54486,13 @@ impl Document {
     ///
     /// The deterministic layout is cached independently from the normal-font
     /// layout and is suitable for reproducible render baselines.
+    #[cfg(feature = "render")]
     pub fn to_pdf_deterministic(&self) -> Result<Vec<u8>> {
         self.to_pdf_deterministic_with_options(RenderOptions::default())
     }
 
     /// Render the document to the selected archival PDF profile using bundled fonts.
+    #[cfg(feature = "render")]
     pub fn to_pdfa_deterministic(&self, profile: oxml_pdf::PdfConformance) -> Result<Vec<u8>> {
         let layout = self.layout_for_options(RenderOptions::default(), true)?;
         Ok(oxml_pdf::render_to_pdf_with_options(
@@ -54493,6 +54502,7 @@ impl Document {
     }
 
     /// Encode one bundled-fallback caller-font archival bundle with its owned diagnostics.
+    #[cfg(feature = "render")]
     pub fn to_pdfa_with_diagnostics(
         &self,
         profile: oxml_pdf::PdfConformance,
@@ -54509,6 +54519,7 @@ impl Document {
     }
 
     /// Render the selected revision view to deterministic PDF bytes.
+    #[cfg(feature = "render")]
     pub fn to_pdf_deterministic_with_options(&self, options: RenderOptions) -> Result<Vec<u8>> {
         let layout = self.layout_for_options(options, true)?;
         Ok(oxml_pdf::render_to_pdf_checked(&layout.layout)?)
@@ -54532,6 +54543,7 @@ impl Document {
     }
 
     /// Render caller fonts using the bundled fallback policy and selected revision view.
+    #[cfg(feature = "render")]
     pub fn to_pdf_with_fonts_deterministic_and_options(
         &self,
         font_files: &[(&str, &[u8])],
@@ -54543,6 +54555,7 @@ impl Document {
     }
 
     /// Render caller fonts to the selected archival profile using bundled fallback.
+    #[cfg(feature = "render")]
     pub fn to_pdfa_with_fonts_deterministic(
         &self,
         font_files: &[(&str, &[u8])],
@@ -54567,6 +54580,7 @@ impl Document {
     /// 2. Fonts embedded in the DOCX file (word/fonts/)
     /// 3. System fonts when the default `system-fonts` feature is enabled
     /// 4. Always-available bundled metric-compatible fonts
+    #[cfg(feature = "render")]
     pub fn to_pdf_with_fonts(&self, font_files: &[(&str, &[u8])]) -> Result<Vec<u8>> {
         self.to_pdf_with_fonts_and_options(font_files, RenderOptions::default())
     }
@@ -54576,6 +54590,7 @@ impl Document {
     /// The caller fonts are added to the fonts `to_pdf` resolves from, in the
     /// order [`Self::to_pdf_with_fonts`] lists. [`Self::layout_with_fonts`] is
     /// the layout limited to the caller and embedded fonts.
+    #[cfg(feature = "render")]
     pub fn to_pdf_with_fonts_and_options(
         &self,
         font_files: &[(&str, &[u8])],
@@ -54586,11 +54601,13 @@ impl Document {
     }
 
     /// Save the document as a PDF file.
+    #[cfg(feature = "render")]
     pub fn save_pdf<P: AsRef<Path>>(&self, path: P) -> Result<()> {
         self.save_pdf_with_options(path, RenderOptions::default())
     }
 
     /// Save the selected revision view as a PDF file.
+    #[cfg(feature = "render")]
     pub fn save_pdf_with_options<P: AsRef<Path>>(
         &self,
         path: P,
@@ -54754,11 +54771,13 @@ impl Document {
     /// # Arguments
     /// * `page_index` - 0-based page index
     /// * `dpi` - Resolution (72 = 1:1, 150 = standard, 300 = high quality)
+    #[cfg(feature = "render")]
     pub fn render_page_to_png(&self, page_index: usize, dpi: f64) -> Result<Option<Vec<u8>>> {
         self.render_page_to_png_with_options(page_index, dpi, RenderOptions::default())
     }
 
     /// Render one page to PNG with the selected revision view.
+    #[cfg(feature = "render")]
     pub fn render_page_to_png_with_options(
         &self,
         page_index: usize,
@@ -54779,6 +54798,7 @@ impl Document {
     /// # Arguments
     /// * `page_index` - 0-based page index
     /// * `dpi` - Resolution (72 = 1:1, 150 = standard, 300 = high quality)
+    #[cfg(feature = "render")]
     pub fn render_page_to_png_deterministic(
         &self,
         page_index: usize,
@@ -54792,6 +54812,7 @@ impl Document {
     }
 
     /// Render one page to deterministic PNG with the selected revision view.
+    #[cfg(feature = "render")]
     pub fn render_page_to_png_deterministic_with_options(
         &self,
         page_index: usize,
@@ -54843,6 +54864,7 @@ impl Document {
     }
 
     /// Render selected zero-based pages to the requested image format.
+    #[cfg(feature = "render")]
     pub fn render_pages(
         &self,
         page_indices: &[usize],
@@ -54852,6 +54874,7 @@ impl Document {
     }
 
     /// Render selected zero-based pages with the selected revision view.
+    #[cfg(feature = "render")]
     pub fn render_pages_with_options(
         &self,
         page_indices: &[usize],
@@ -54867,6 +54890,7 @@ impl Document {
     }
 
     /// Render selected zero-based pages using bundled fonts without system font discovery.
+    #[cfg(feature = "render")]
     pub fn render_pages_deterministic(
         &self,
         page_indices: &[usize],
@@ -54880,6 +54904,7 @@ impl Document {
     }
 
     /// Render selected zero-based pages to deterministic images with the selected revision view.
+    #[cfg(feature = "render")]
     pub fn render_pages_deterministic_with_options(
         &self,
         page_indices: &[usize],
@@ -54895,11 +54920,13 @@ impl Document {
     }
 
     /// Render all pages of the document to PNG bytes.
+    #[cfg(feature = "render")]
     pub fn render_all_pages(&self, dpi: f64) -> Result<Vec<Vec<u8>>> {
         self.render_all_pages_with_options(dpi, RenderOptions::default())
     }
 
     /// Render every page to PNG with the selected revision view.
+    #[cfg(feature = "render")]
     pub fn render_all_pages_with_options(
         &self,
         dpi: f64,
@@ -54911,6 +54938,7 @@ impl Document {
 
     /// Encode one bundle with bundled fonts by default, or explicit system fonts,
     /// and return its owned diagnostics. Caller fonts keep highest priority.
+    #[cfg(feature = "render")]
     pub fn to_pdf_with_diagnostics(
         &self,
         font_files: &[(&str, &[u8])],
@@ -54922,6 +54950,7 @@ impl Document {
     }
 
     /// Paint one PNG page from one bundle without rerendering for diagnostics.
+    #[cfg(feature = "render")]
     pub fn render_page_to_png_with_diagnostics(
         &self,
         page_index: usize,
@@ -54935,6 +54964,7 @@ impl Document {
     }
 
     /// Paint every PNG page once and return the same bundle's ordered facts.
+    #[cfg(feature = "render")]
     pub fn render_all_pages_with_diagnostics(
         &self,
         dpi: f64,
@@ -54947,6 +54977,7 @@ impl Document {
     }
 
     /// Paint explicit or all pages from one configured bundle, preserving TIFF.
+    #[cfg(feature = "render")]
     pub fn render_pages_with_diagnostics(
         &self,
         page_indices: Option<&[usize]>,
@@ -54968,6 +54999,7 @@ impl Document {
     }
 
     /// Render caller-selected normal fonts to one zero-based PNG page.
+    #[cfg(feature = "render")]
     pub fn render_page_to_png_with_fonts_and_options(
         &self,
         page_index: usize,
@@ -54995,6 +55027,7 @@ impl Document {
     }
 
     /// Render selected pages from one caller-selected normal-font bundle.
+    #[cfg(feature = "render")]
     pub fn render_pages_with_fonts_and_options(
         &self,
         page_indices: &[usize],
@@ -55011,6 +55044,7 @@ impl Document {
     }
 
     /// Render every PNG page from one caller-selected normal-font bundle.
+    #[cfg(feature = "render")]
     pub fn render_all_pages_with_fonts_and_options(
         &self,
         dpi: f64,
@@ -59533,6 +59567,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn fx281_picture_diagnostics_cover_every_fresh_publisher_and_orphans() {
         let mut document = Document::new();
         document.add_picture(
@@ -79037,6 +79072,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "html-import")]
     fn importers_return_id_exhaustion_instead_of_panicking() {
         let link = "relationship id range is exhausted";
         let numbering_part =
@@ -80186,6 +80222,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn fx195_native_selected_pages_and_revision_options_keep_caller_bundle() {
         let (family, bytes) = caller_only_font();
         let mut document = Document::new();
@@ -80362,6 +80399,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn fx195_additional_caller_fonts_share_native_output_bundle() {
         let (family, bytes) = caller_only_font();
         let mut document = Document::new();
@@ -80492,6 +80530,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn rendering_all_pages_performs_one_layout() {
         let mut doc = Document::new();
         doc.add_paragraph("Page 1");
@@ -80514,6 +80553,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn tracked_option_layouts_are_not_cached() {
         let mut doc = Document::new();
         doc.add_paragraph("tracked view");
@@ -80532,6 +80572,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn document_mutation_invalidates_cached_layout() {
         let mut doc = Document::new();
         doc.add_paragraph("Before mutation");
@@ -80548,6 +80589,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn field_update_batch_invalidates_cached_layout_once() {
         let mut doc = Document::new();
         let mut paragraph = CT_P::new();
@@ -80581,6 +80623,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn mutable_accessor_invalidates_cached_layout() {
         let mut doc = Document::new();
         doc.add_paragraph("Before wrapper mutation");
@@ -80608,6 +80651,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn immutable_run_accessors_preserve_cached_layout() {
         let mut doc = Document::new();
         doc.add_paragraph("Before immutable access")
@@ -80630,6 +80674,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn font_modes_share_bundled_omission_and_isolate_caller_fonts() {
         let mut doc = Document::new();
         doc.add_paragraph("Font mode isolation");
@@ -80665,6 +80710,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn issue433_render_options_default_selects_the_bundled_tier() {
         assert!(!RenderOptions::default().use_system_fonts);
 
@@ -80717,6 +80763,7 @@ mod tests {
 
     #[cfg(not(feature = "system-fonts"))]
     #[test]
+    #[cfg(feature = "render")]
     fn issue433_explicit_system_request_refuses_without_the_feature() {
         let mut doc = Document::new();
         doc.add_paragraph("Explicit system refusal");
@@ -80785,6 +80832,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn officemath_document_settings_reach_pdf_and_raster_backends() {
         fn has_direct_rule(element: &oxml_layout::PositionedElement) -> bool {
             matches!(element, oxml_layout::PositionedElement::Line { .. })
@@ -80864,6 +80912,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn native_word_pdfa_method_selects_the_requested_profile() {
         let mut doc = Document::new();
         doc.add_paragraph("Archival Word document");
@@ -80881,6 +80930,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn full_layout_exposes_resolvable_font_data_and_reuses_the_cache() {
         let mut doc = Document::new();
         doc.add_paragraph("complete layout result");
@@ -80981,6 +81031,7 @@ mod tests {
     /// uses. It rendered through the caller-only layout instead, so a family
     /// that neither the caller nor the document supplies failed the render.
     #[test]
+    #[cfg(feature = "render")]
     fn pdf_with_caller_fonts_falls_back_to_the_fonts_to_pdf_uses() {
         let (caller_family, caller_bytes) = caller_only_font();
         let mut document = Document::new();
@@ -82851,6 +82902,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn word_and_powerpoint_chart_pixels_are_identical() {
         const DPI: &str = "150";
         const RASTERIZER: &str = "pdftoppm version 26.01.0";
@@ -83394,6 +83446,7 @@ mod tests {
             .to_owned()
     }
 
+    #[cfg(feature = "render")]
     fn extracted_logical_lines(label: &str, pdf: &[u8]) -> Vec<String> {
         let path =
             std::env::temp_dir().join(format!("rdocx-fx092-{label}-{}.pdf", std::process::id()));
@@ -83418,6 +83471,7 @@ mod tests {
             .collect()
     }
 
+    #[cfg(feature = "render")]
     fn rendered_pdf_page_sha(label: &str, pdf: &[u8]) -> String {
         let prefix =
             std::env::temp_dir().join(format!("rdocx-fx092-{label}-render-{}", std::process::id()));
@@ -83442,6 +83496,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn large_word_and_presentation_pdfs_preserve_logical_reading_order() {
         let version = Command::new("pdftotext")
             .arg("-v")
@@ -83588,6 +83643,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn deterministic_render_is_independent_of_system_fonts() {
         let mut doc = Document::new();
         doc.add_paragraph("Deterministic rendering");
@@ -83841,6 +83897,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn deterministic_pdf_facade_reuses_bundled_font_layout() {
         let mut doc = Document::new();
         doc.add_paragraph("Deterministic PDF rendering");
@@ -85941,6 +85998,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn invalid_template_input_leaves_the_document_unchanged() {
         for (template, data) in [
             (
@@ -101506,6 +101564,7 @@ mod odttf_tests {
         }
     }
     #[test]
+    #[cfg(feature = "render")]
     fn fx210_word_diagnostic_companions_keep_payload_and_one_layout() {
         let mut document = Document::new();
         document

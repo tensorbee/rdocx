@@ -17,8 +17,13 @@ shared-version = "workspace"
 tag-name = "v{{version}}"
 
 [features]
-default = ["system-fonts"]
+default = ["system-fonts", "render", "html-import"]
 system-fonts = ["oxml-layout/system-fonts", "rdocx-layout/system-fonts"]
+# PDF, PNG and raster output methods. Layout, SVG and the PDF image
+# classification used by ordinary layout stay unconditional.
+render = []
+# HTML, Markdown and MHTML import, MHTML export, and HTML fragment insertion.
+html-import = ["dep:pulldown-cmark", "dep:scraper"]
 agile-encryption = ["oxml-opc/agile-encryption"]
 digital-signatures = ["oxml-opc/digital-signatures"]
 parallel = ["oxml-pdf/parallel"]
@@ -35,7 +40,7 @@ oxml-opc = { workspace = true }
 oxml-pdf = { workspace = true, default-features = false }
 oxml-sml = { workspace = true }
 quick-xml = { workspace = true }
-pulldown-cmark = { version = "=0.13.6", default-features = false, features = ["html"] }
+pulldown-cmark = { version = "=0.13.6", default-features = false, features = ["html"], optional = true }
 rdocx-oxml = { workspace = true }
 rdocx-layout = { workspace = true, default-features = false }
 rdocx-html = { workspace = true }
@@ -43,7 +48,7 @@ thiserror = { workspace = true }
 ttf-parser = { workspace = true }
 regex = { workspace = true }
 serde_json = { workspace = true }
-scraper = { workspace = true }
+scraper = { workspace = true, optional = true }
 sha2 = { workspace = true }
 zip = { workspace = true }
 
@@ -51,3 +56,11 @@ zip = { workspace = true }
 miniz_oxide = { workspace = true }
 resvg = { version = "=0.48.1", default-features = false, features = ["raster-images", "text"] }
 rpptx = { workspace = true, features = ["default-template", "render"] }
+
+[[example]]
+name = "generate_pdf"
+required-features = ["render"]
+
+[[example]]
+name = "generate_all_samples"
+required-features = ["render"]

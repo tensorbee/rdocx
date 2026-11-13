@@ -4356,6 +4356,35 @@ The `system-fonts` feature is default-on in `rdocx-layout` and `rdocx`, which
 preserves native behavior. `rdocx-wasm` disables `rdocx` defaults, while the
 bundled font data remains unconditional. The wasm32 graph therefore excludes
 host font discovery without inventing a second bundled-font feature.
+
+### Feature surface of the bindings and the reduced Word WASM recipe
+
+`rdocx` defaults to `system-fonts`, `render` and `html-import`. `render` gates
+only the 29 PDF, PNG and raster output methods. `html-import` gates the `html`
+module, its 12 HTML, Markdown and MHTML methods, its result and diagnostic
+types and `Document::insert_html_fragment`. Layout, SVG, HTML and Markdown
+export and EPUB stay unconditional. `rpptx` adds a default-on `html-import`
+that enables `default-template` and owns `scraper`. Its importer types and
+`Presentation::from_html` move behind it, while the template, `new` and ODP stay
+under `default-template`.
+
+Because the workspace entries disable defaults, every binding names its
+features. The Word wheel and CLI select `render` and `html-import`. The
+Presentation wheel adds `html-import` to its existing full recipe. The
+Presentation CLI and WASM recipes are unchanged. No Python method, stub or
+command disappears.
+
+`rdocx-wasm` gains a default-on `render` feature forwarding to `rdocx/render`.
+Ordinary Word WASM therefore exports exactly its 14 methods, `toPdf` included,
+and it no longer compiles the unused HTML importer. A local reduced artifact
+built with `--no-default-features` omits only `toPdf` and its generated
+TypeScript declaration, with no stub that returns an error. It lives in a
+distinct `rdocx-wasm-core` output directory and is not published under the
+ordinary package identity. Ordinary Presentation WASM keeps its 5 methods, and
+its optional `render` still adds `toPdf`.
+The CI WASM package step compares the class methods in each ordinary package's
+generated declarations with these exact 14 and 5 method lists, so a default
+feature edit that drops an export fails before any package is installed.
 The crate-local sRGB2014 profile is compiled into `oxml-pdf` and introduces no
 host API or runtime dependency. The native PDF/A methods are not exported by
 either WASM wrapper.

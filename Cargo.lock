@@ -1148,6 +1148,7 @@ dependencies = [
  "harfrust",
  "hypher",
  "icu_segmenter",
+ "miniz_oxide 0.9.1",
  "thiserror",
  "ttf-parser",
  "unicode-bidi",

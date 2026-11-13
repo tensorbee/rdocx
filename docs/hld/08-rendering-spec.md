@@ -1691,6 +1691,20 @@ The multilingual break pass skips only the ICU segmenter when no character has
 the ComplexContext line-break class. UAX14 opportunities and the final
 multilingual filter always run.
 
+The ICU word segmenter runs in its LSTM-only mode. The pass keeps an ICU
+boundary only when the characters on both sides have the ComplexContext class,
+so the Chinese and Japanese dictionary of the automatic mode never decides an
+opportunity. Raw LSTM and automatic vectors differ for Chinese and Japanese
+text, while the effective opportunities are pinned equal on same-byte Thai,
+Lao, Khmer, Myanmar, Chinese, Japanese, Korean, Latin, mixed, adjacent-script,
+punctuation, combining, surrogate and protected-split samples. A later
+mismatch returns the pass to the automatic mode.
+
+Built-in faces are inflated from their compressed assets on first byte request.
+Their decoded bytes, face order, family, style, weight, stretch, monospace flag
+and face index equal the original TTF files and their actual fontdb parse, so
+font identity, selection and shaping are unchanged.
+
 A restart body entry matches only after its fingerprint. A not yet computed
 memo slot may then accept a sealed row whose temporary upgrade is the same
 allocation as the current input owner. Every equal-new, dead, different,

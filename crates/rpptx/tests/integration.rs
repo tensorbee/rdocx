@@ -190,7 +190,7 @@ fn fx218_inline_escaping_and_qualified_image_links() {
     }
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn fx218_assert_valid_html(html: &str) {
     let parsed = scraper::Html::parse_document(html);
     assert!(parsed.errors.is_empty(), "{:?}", parsed.errors);
@@ -219,7 +219,7 @@ fn fx218_assert_valid_html(html: &str) {
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn fx218_source_html_is_valid_and_semantic() {
     let deck = fx218_semantic_source();
     let result = deck.to_html().unwrap();
@@ -275,7 +275,7 @@ fn fx218_detached_save_preflights_every_collision() {
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn fx218_corpus_html_is_valid_and_semantic() {
     use sha2::{Digest, Sha256};
     let path = corpus_dir().join("layouts.pptx");
@@ -960,6 +960,7 @@ fn fx218_hyperlink_destination_entities_and_backslashes_are_literal() {
 }
 
 #[test]
+#[cfg(feature = "html-import")]
 fn fx218_table_cell_blocks_and_nonpicture_metadata_are_preserved() {
     use rpptx::{Emu, Presentation, TextBullet, TextBulletCharacter, TextBulletChoice};
     let mut deck = Presentation::new().unwrap();
@@ -1202,7 +1203,7 @@ fn f225_pdf_gate_accepts(
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn html_public_import_saves_reopens_and_remains_editable() {
     let html = "<section data-slide><div style='position:absolute;left:10px;top:20px;width:240px;height:80px;background:#336699'><a href='https://example.com'><strong>editable HTML</strong></a></div><table style='position:absolute;left:10px;top:120px;width:240px;height:100px'><tr><td>one</td><td>two</td></tr></table></section>";
     let imported = rpptx::Presentation::from_html(html, &[]).expect("HTML imports");
@@ -1834,7 +1835,7 @@ fn plain_run_ligatures_keep_their_characters_in_pdf_text() {
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 #[ignore = "requires Google Chrome 152.0.7977.65"]
 fn source_built_html_matches_pinned_chrome_after_save_and_reopen() {
     const CHROME: &str = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -21955,8 +21956,11 @@ fn rpptx_is_an_explicit_publication_candidate() {
     assert!(manifest.contains("name = \"rpptx\""));
     assert!(manifest.contains("version = \"0.15.0\""));
     assert!(manifest.contains("publish = true"));
-    assert!(manifest.contains("default = [\"default-template\", \"render\", \"system-fonts\"]"));
-    assert!(manifest.contains("default-template = [\"dep:scraper\"]"));
+    assert!(manifest.contains(
+        "default = [\"default-template\", \"html-import\", \"render\", \"system-fonts\"]"
+    ));
+    assert!(manifest.contains("default-template = []"));
+    assert!(manifest.contains("html-import = [\"default-template\", \"dep:scraper\"]"));
     assert!(manifest.contains("scraper = { workspace = true, optional = true }"));
     for dependency in [
         "dep:jpeg-encoder",
@@ -36929,7 +36933,7 @@ fn fx216_full_effective_source_formatting_properties_match_current_corpus_and_ne
 
 /// The text and the underline, strike, bold and italic of each run of the
 /// first paragraph of each shape on the first slide of an HTML import.
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn html_marked_runs(html: &str) -> Vec<Vec<(String, [bool; 4])>> {
     use oxml_drawing::text::{TextRun, TextStrike, TextUnderline};
     use rpptx_oxml::shape_tree::ShapeTreeChild;
@@ -36978,7 +36982,7 @@ fn html_marked_runs(html: &str) -> Vec<Vec<(String, [bool; 4])>> {
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn html_import_keeps_the_space_around_an_emphasised_span_outside_it() {
     const PLAIN: [bool; 4] = [false; 4];
     const U: [bool; 4] = [true, false, false, false];
@@ -37028,7 +37032,7 @@ fn html_import_keeps_the_space_around_an_emphasised_span_outside_it() {
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn html_import_collapses_spaces_on_both_sides_of_a_span_edge_into_one() {
     const PLAIN: [bool; 4] = [false; 4];
     const U: [bool; 4] = [true, false, false, false];
@@ -37101,7 +37105,7 @@ fn fx231_box(body: &str) -> String {
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn fx231_nbsp_only_content_is_not_discarded() {
     let positioned =
         rpptx::Presentation::from_html(&fx231_box("<p>&nbsp;&nbsp;</p>"), &[]).unwrap();
@@ -37134,7 +37138,7 @@ fn fx231_nbsp_only_content_is_not_discarded() {
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn fx231_pending_space_preserves_full_properties_and_link_owner() {
     let html = fx231_box(
         "<p><span style='font-family:Carlito;font-size:18pt;color:#123456'><a href='https://example.test/one'><u>a </u></a></span><i> </i><a href='https://example.test/two'><b>b</b></a> c</p>",
@@ -37196,7 +37200,7 @@ fn fx231_pending_space_preserves_full_properties_and_link_owner() {
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn fx231_whitespace_boundaries_reset_between_paragraphs_and_breaks() {
     let result = rpptx::Presentation::from_html(
         &fx231_box("<p>  <b>a </b> </p><p> </p><p> <i>b </i><br> <u>c </u> </p><p>d&#8195;e</p>"),
@@ -37222,7 +37226,7 @@ fn fx231_whitespace_boundaries_reset_between_paragraphs_and_breaks() {
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn fx231_native_html_entrypoints_save_reopen_exact_runs() {
     let html = fx231_box(
         "<p>a <b>b </b> c&nbsp;&nbsp;d</p><p><a href='https://example.test/'>x </a><i> </i> y</p>",
@@ -37312,7 +37316,7 @@ fn fx231_native_html_entrypoints_save_reopen_exact_runs() {
 }
 
 #[test]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn fx231_unsupported_html_keeps_ordered_diagnostics() {
     let result = rpptx::Presentation::from_html(
         &fx231_box("<p style='made-up:yes'>a <blink>b </blink><a href='javascript:x'>c</a> d</p>"),

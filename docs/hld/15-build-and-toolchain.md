@@ -44,9 +44,10 @@ impl FontManager {
 ```
 
 The constructor clones the metadata of one immutable process bundled database.
-That base registers only the checked-in bundled font bytes, through their
-original static slices, and is built once per process. The constructor never
-calls system-font discovery or clones the normal process snapshot.
+That base registers only the checked-in bundled faces, from checked-in metadata
+over lazily inflated compressed assets, and is built once per process. The
+constructor never calls system-font discovery or clones the normal process
+snapshot.
 Document-embedded fonts remain explicit layout inputs, so they are
 deterministic too. Caller-font construction starts from an empty database and
 likewise cannot observe bundled or system fonts.
@@ -340,7 +341,11 @@ weight400-versus700 discrimination. It establishes no general browser result.
 | `rdocx` | `system-fonts` | on | Forwards through the complete native layout graph |
 | `rpptx-render` | `system-fonts` | on | Preserves host discovery for normal presentation rendering |
 | `rpptx` | `system-fonts` | on | Preserves native presentation font resolution |
-| `rpptx` | `default-template` | on | The bundled `default.pptx` and private bounded HTML importer |
+| `rpptx` | `default-template` | on | The bundled `default.pptx`, `Presentation::new` and ODP |
+| `rpptx` | `html-import` | on | The bounded HTML importer and `scraper`. Enables `default-template` |
+| `rdocx` | `render` | on | The 29 PDF, PNG and raster output methods. Layout, SVG and the layout image classifier stay unconditional |
+| `rdocx` | `html-import` | on | The `html` module, `scraper` and `pulldown-cmark`: HTML, Markdown and MHTML import, MHTML export and `insert_html_fragment` |
+| `rdocx-wasm` | `render` | on | `toPdf`. A local reduced artifact built without it omits only `toPdf` |
 | `rpptx` | `render` | on | Pulls in `rpptx-render`, `oxml-pdf`, and the private bounded PDF importer |
 | `rpptx-wasm` | `render` | off | Adds `toPdf` through the deterministic facade renderer |
 | `rdocx-py`, `rpptx-py` | `extension-module` | off | Must stay off for `cargo test` |
@@ -433,6 +438,7 @@ manifest inventory:
 include = [
     "src/**/*",
     "fonts/*.ttf",
+    "fonts/*.ttf.zlib",
     "fonts/LICENSE-*",
     "fonts/NOTICE-*",
     "fonts/SUBSET-*.md",
@@ -440,9 +446,10 @@ include = [
 ```
 
 The dedicated package CI job compares `cargo package -p oxml-layout --list`
-against all 27 TTFs, the four family licence files, the Caladea and Noto
-notices. The manifest also includes the Simplified Chinese, Hebrew, Korean and
-Japanese subset records. The job then runs verified packaging without
+against all 32 TTFs, the six family licence files and the Caladea, Gelasio,
+Noto and Selawik notices. It also requires one `fonts/<original>.ttf.zlib`
+built-in asset beside each packaged TTF. The manifest also includes the
+Simplified Chinese, Hebrew, Korean and Japanese subset records. The job then runs verified packaging without
 `--no-verify` and rejects a missing archive or one larger than the crates.io
 10 MiB limit. `oxml-layout` is a published 0.1.2 package, while the release
 workflow remains the authority for every later publication.
@@ -1407,6 +1414,17 @@ and `unicode-bidi` 0.3.18 for paragraph levels and line-local visual order.
 These edges remain format-neutral and compile in the no-default-features and
 wasm32 graphs.
 
+`oxml-layout` also takes the existing workspace `miniz_oxide` 0.9.1 edge as the
+fixed decoder of its compressed built-in fonts. Each decode uses a fresh
+decompressor, an initialized output of the exact original length, a
+non-wrapping buffer and zlib header and Adler-32 validation, and succeeds only
+on `Done` with every input byte consumed and the exact length produced. Its
+tests decode all 32 assets to the original bytes and refuse checksum,
+truncation, trailing-byte and wrong-length controls. The `flate2` constraint
+still selects `miniz_oxide` 0.8.9, so both locked versions remain. Unifying
+them on 0.8.9 is a separate candidate that needs identical output, error and
+fixed-font proofs before adoption.
+
 The private native Word SVG renderer is the direct runtime consumer of
 `base64`, which embeds exact layout font bytes and page image bytes into
 self-contained data URLs. No `oxml-*`, Presentation, Python, WASM, or CLI crate
@@ -1478,6 +1496,43 @@ Template geometry and metadata are separately labelled behaviour changes with
 measured hash attribution before any exclusive baseline update. The asset
 remains packaged under rpptx/assets and every archive measurement uses actual
 current source members.
+
+## Compressed built-in fonts and build profiles
+
+The 32 built-in faces ship as zlib streams, `fonts/<original>.ttf.zlib`, beside
+their original TTF files, licences, notices and subset records, which stay in
+the package for custody. The encoded assets total 4,784,354 bytes for
+9,344,052 decoded bytes. The release binaries embed only the encoded assets.
+`bundled_fonts.rs` registers checked-in face metadata, so a manager inflates a
+face only when its bytes are requested, and the public `bundled_font_data` keeps
+its `&'static [u8]` signature by borrowing the permanent decoded owners. The
+assets are fixed inputs. The decode test admits all 32 on every host that runs
+it, and a reviewed wasm32 probe decoded the same assets with the same flags and
+`miniz_oxide` 0.9.1, so a failed decode of a shipped asset is not expected. A
+decode of the shipping wasm32 build remains a final gate. A new or changed face
+needs a new admitted asset, its parsed metadata and the exhaustive decode test,
+never an extended table alone.
+
+Keeping the original TTF files beside the encoded assets raises the verified
+`oxml-layout` 0.15.0 crate archive from 4,936,099 to 9,718,737 bytes, which
+leaves 767,023 bytes under the 10,485,760-byte crates.io limit. A new bundled
+face must be designed against that headroom.
+
+The workspace keeps the ordinary `release` profile for every library, wheel,
+cdylib and WASM package, so wheels keep unwinding at the FFI boundary. Two
+opt-in profiles inherit it and change one setting each:
+
+| Profile | Change | Only consumer |
+|---|---|---|
+| `release-cli` | `panic = "abort"` | `cargo build --locked --profile release-cli --package rdocx-cli` or `--package rpptx-cli`, with the existing target and feature arguments |
+| `wasm-size` | `opt-level = "s"` | A raw `cargo build --profile wasm-size --target wasm32-unknown-unknown` candidate, followed by the same pinned wasm-bindgen and `wasm-opt` flags |
+
+Neither profile replaces an existing release recipe. `release-cli` output lives
+under `target/<target>/release-cli/`. Ordinary CLI user errors keep their
+`Result` path and exit status. Adopting either profile in a release recipe
+requires its paired size, startup and render receipts. The musl-only CLI
+allocator, the `miniz_oxide` unification and PGO remain
+evidence-conditioned studies with no hidden flag.
 
 ## Embedded font inputs and consumer recipes
 

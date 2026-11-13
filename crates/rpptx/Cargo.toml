@@ -18,9 +18,11 @@ shared-version = "incubating"
 tag-name = "rpptx-v{{version}}"
 
 [features]
-default = ["default-template", "render", "system-fonts"]
+default = ["default-template", "html-import", "render", "system-fonts"]
 agile-encryption = ["oxml-opc/agile-encryption"]
-default-template = ["dep:scraper"]
+default-template = []
+# The HTML importer builds on the embedded template through Presentation::new.
+html-import = ["default-template", "dep:scraper"]
 digital-signatures = ["oxml-opc/digital-signatures"]
 parallel = ["oxml-pdf?/parallel"]
 render = [

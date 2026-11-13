@@ -1920,6 +1920,36 @@ and the production `Weak` count in the Document's retained engine. Both
 reached retry fixtures disable restart reuse under the old rules, so positive
 retry activation remains unproved.
 
+F-X308 adds four local controls to existing carriers. The built-in font control
+runs in a fresh child process. It requires a caller-only lookup and an invalid
+ordinal to leave the source registry uncreated. It then compares every face of
+a deterministic manager with the actual fontdb parse of the original TTF files
+in all metadata fields, and only then requires that construction made no
+payload request and no decode. The old eager provider fails there with 32
+requests. Later legs require one decode for a first selected face, the same
+owner for a repeat, a second manager, the selected-byte helper and a public
+`font_data` output edge, a decode for `Debug`, all 32 decodes for the public
+all-face API with slices borrowing those owners, and an independent owner for a
+caller overlay of identical bytes. The decoder control decodes every asset to
+its original bytes and refuses checksum, truncation, trailing-byte and
+wrong-length variants. The inventory control requires 9,344,052 decoded and
+4,784,354 embedded bytes and the packaged `.ttf.zlib` include.
+
+The segmenter control compares raw and effective automatic and LSTM vectors on
+fixed same-byte samples, and requires production to equal the old automatic
+effective vector. The Native feature control exercises default PDF, PNG, SVG,
+layout, HTML, Markdown, EPUB, HTML and Markdown import and MHTML round trip,
+then requires both default features. The CLI profile control keeps the ordinary
+user-error exit, the unchanged `release` profile and wheel recipes, and exactly
+one abort profile. Release size, startup and render receipts for the opt-in
+profiles stay final evidence.
+
+Test carriers gate each test on the feature that owns the API it calls, so
+`cargo test -p rdocx --no-default-features` compiles and runs. The two Word
+examples that render require `render`. The rdocx test files allow dead helpers
+only when a reduced feature set is selected. The CI WASM export comparison is
+pinned by the workflow tests, as is the encoded asset inventory step.
+
 The restart-pagination regression gate compares warm edits at the start,
 middle, tail, and a retained page boundary with a fresh deterministic engine.
 It requires complete equality of pages, fonts, diagnostics, provenance,

@@ -667,8 +667,37 @@ jobs:
             )
           }
 
+          # The ordinary default packages keep every export. A reduced recipe is
+          # a separate opt-in artifact, never this package.
+          assert_exports() {
+            local package_dir="$1"
+            local stem="$2"
+            local expected="$3"
+            node --input-type=module - "$package_dir" "$stem" "$expected" <<'NODE'
+          import { readFileSync } from "node:fs";
+
+          const [packageDir, stem, expected] = process.argv.slice(2);
+          const declarations = readFileSync(`${packageDir}/${stem}.d.ts`, "utf8");
+          const methods = new Set();
+          for (const [, body] of declarations.matchAll(/export class \w+ \{([\s\S]*?)\n\}/g)) {
+            for (const [, name] of body.matchAll(/^\s+(?:static\s+)?([A-Za-z_]\w*)\(/gm)) {
+              if (name !== "free") {
+                methods.add(name);
+              }
+            }
+          }
+          const actual = [...methods].sort().join(",");
+          const wanted = expected.split(",").sort().join(",");
+          if (actual !== wanted) {
+            throw new Error(`${stem} exports ${actual}, expected ${wanted}`);
+          }
+          NODE
+          }
+
           verify_package "$package_root/rdocx-wasm" "@tensorbee/rdocx-wasm" "0.17.0" "rdocx_wasm"
           verify_package "$package_root/rpptx-wasm" "@tensorbee/rpptx-wasm" "0.12.1" "rpptx_wasm"
+          assert_exports "$package_root/rdocx-wasm" "rdocx_wasm" "constructor,fromBytes,addParagraph,addHeading,addBoldParagraph,addTable,getText,paragraphCount,toDocxBytes,toPdf,toHtml,toHtmlFragment,toMarkdown,replacePlaceholder"
+          assert_exports "$package_root/rpptx-wasm" "rpptx_wasm" "constructor,fromBytes,toBytes,slideCount,addSlide"
 
   release-regressions:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true) }}
@@ -890,6 +919,16 @@ jobs:
           diff -u \
             <(printf '%s\n' "$expected_fonts") \
             <(printf '%s\n' "$packaged_fonts")
+
+          # Every original TTF ships beside its compressed built-in asset.
+          packaged_assets=$(
+            cargo package -p oxml-layout --list |
+              grep -E '^fonts/.*\.ttf\.zlib$' |
+              sort
+          )
+          diff -u \
+            <(printf '%s\n' "$expected_fonts" | sed 's/$/.zlib/') \
+            <(printf '%s\n' "$packaged_assets")
 
           packaged_legal=$(
             cargo package -p oxml-layout --list |

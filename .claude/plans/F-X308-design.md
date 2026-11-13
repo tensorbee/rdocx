@@ -129,12 +129,14 @@ All49keys/7pixels unchanged. Font decoded bytes, selected face/IDs, glyph layout
 ## Implementation checklist
 
 - [x] Root selected the exact whole source/feature/profile/observation contract and F286 amendment below.
-- [ ] Revalidate source pins, actual dependencies and shared file leases before claim.
-- [ ] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
-- [ ] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
-- [ ] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
-- [ ] Update exactly the HLD worklist, then obtain an actual independent microscope.
-- [ ] Integrate applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
+- [x] Revalidate source pins, actual dependencies and shared file leases before claim.
+- [x] Freeze bounded source/config/input and genuine predecessor work/functional controls before the repair.
+- [x] Implement only the closed mechanism in existing files. Preserve mandatory readers, error order, atomicity and ownership.
+- [x] Run unique affected local RED/GREEN controls and scoped checks, with actual build/artifact/semantic outcomes recorded separately.
+- [x] Update exactly the HLD worklist, then obtain an actual independent microscope.
+- [x] Integrate applicable local evidence with final numerical, memory, public/typing, schema, WASM, archive, hash and pixel debt explicit.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the local items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f308-impl-1`. The private overlay pieces are pending in the F-X286 overlay (f95fa0d8), and the declared final debt, wasm-opt 125 sizes, shipping wasm32 decode, the runtime export comparison, the rdocx-wasm-core recipe, paired opt-in profile measurements and the fx220 corpus tests in the canonical tree, stays pending at the sprint gate.
 
 ## Contract closure
 

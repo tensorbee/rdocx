@@ -4318,7 +4318,11 @@ fn multilingual_break_opportunities(text: &str) -> HashSet<usize> {
     {
         #[cfg(test)]
         tests::FX300_ICU_CALLS.set(tests::FX300_ICU_CALLS.get().checked_add(1).unwrap());
-        icu_segmenter::WordSegmenter::new_auto(Default::default())
+        // Only boundaries between two Thai, Lao, Khmer or Myanmar characters
+        // survive the filter below, so the Chinese and Japanese dictionary of
+        // `new_auto` never decides an opportunity. `fx308_segmenter_boundary_equivalence`
+        // pins the exact old vectors.
+        icu_segmenter::WordSegmenter::new_lstm(Default::default())
             .segment_str(text)
             .filter(|offset| {
                 *offset > 0
@@ -4408,28 +4412,19 @@ fn best_caller_face(
         .find_map(|(candidate, original)| (candidate == selected).then_some(original))
 }
 
-// Preserve the actual fontdb Binary owner and materialize only selected bytes.
-#[allow(clippy::type_complexity)]
-static BUNDLED_FONT_DATABASE: OnceLock<(
-    fontdb::Database,
-    Vec<(Arc<dyn AsRef<[u8]> + Send + Sync>, OnceLock<Arc<[u8]>>)>,
-)> = OnceLock::new();
+// The immutable process base registers built-in metadata only. Selected
+// bytes come from the built-in source registry in `bundled_fonts`.
+static BUNDLED_FONT_DATABASE: OnceLock<fontdb::Database> = OnceLock::new();
 
 fn bundled_font_database() -> fontdb::Database {
     BUNDLED_FONT_DATABASE
         .get_or_init(|| {
             let mut db = fontdb::Database::new();
-            let mut selected = Vec::new();
-            for (_family, data) in crate::bundled_fonts::bundled_font_data() {
-                #[cfg(test)]
-                tests::FX300_BUNDLED_REGISTRATIONS.fetch_add(1, Ordering::Relaxed);
-                let source: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(data);
-                db.load_font_source(fontdb::Source::Binary(Arc::clone(&source)));
-                selected.push((source, OnceLock::new()));
-            }
-            (db, selected)
+            crate::bundled_fonts::register_bundled_faces(&mut db);
+            #[cfg(test)]
+            tests::FX300_BUNDLED_REGISTRATIONS.fetch_add(db.len(), Ordering::Relaxed);
+            db
         })
-        .0
         .clone()
 }
 
@@ -4452,20 +4447,12 @@ fn font_data_for_face(
                     }
                     _ => None,
                 });
-                let bundled = BUNDLED_FONT_DATABASE.get().and_then(|(_, sources)| {
-                    sources
-                        .iter()
-                        .find(|(source, _)| Arc::ptr_eq(source, data))
-                        .map(|(source, selected)| {
-                            Arc::clone(selected.get_or_init(|| {
-                                #[cfg(test)]
-                                tests::FX300_SELECTED_COPY_BYTES
-                                    .fetch_add(source.as_ref().as_ref().len(), Ordering::Relaxed);
-                                Arc::from(source.as_ref().as_ref())
-                            }))
-                        })
-                });
-                let data: Arc<[u8]> = shared.or(bundled).unwrap_or_else(|| {
+                // A registered built-in source shares its one process owner.
+                let bundled = || {
+                    crate::bundled_fonts::registered_bundled_ordinal(data)
+                        .and_then(crate::bundled_fonts::bundled_font_source)
+                };
+                let data: Arc<[u8]> = shared.or_else(bundled).unwrap_or_else(|| {
                     #[cfg(test)]
                     tests::FX300_SELECTED_COPY_BYTES
                         .fetch_add(data.as_ref().as_ref().len(), Ordering::Relaxed);
@@ -4850,9 +4837,325 @@ mod tests {
         eprintln!(
             "FX300_FONT_WORK registrations={registrations} selected_copy_bytes={selected} expected_selected={bytes_total} ownership_misses={ownership_misses:?}"
         );
+        // F-X308 composition: selected built-in bytes are the decoded registry
+        // owners shared with the public all-face API, so no selected copy runs.
         assert!(
-            ownership_misses.is_empty() && registrations == 32 && selected == bytes_total,
+            ownership_misses.is_empty() && registrations == 32 && selected == 0,
             "authentic process base/selected owners must be shared after semantic success"
+        );
+    }
+
+    fn fx308_registry_initialized() -> bool {
+        crate::bundled_fonts::tests::fx308_registry_initialized()
+    }
+
+    fn fx308_source(ordinal: usize) -> Option<Arc<[u8]>> {
+        crate::bundled_fonts::bundled_font_source(ordinal)
+    }
+
+    /// Run `name` again in a fresh child process, so process roots start cold.
+    /// Returns true inside the child.
+    fn fx308_in_cold_child(name: &str, guard: &str) -> bool {
+        if std::env::var_os(guard).as_deref() == Some(std::ffi::OsStr::new("1")) {
+            return true;
+        }
+        let executable = std::env::current_exe().unwrap();
+        let directory = std::env::temp_dir().join(format!(
+            "fx308-cold-{}-{}",
+            name.rsplit("::").next().unwrap(),
+            std::process::id()
+        ));
+        std::fs::create_dir(&directory).expect("fresh cold-child output directory, no retry");
+        let stdout_path = directory.join("child.stdout");
+        let stderr_path = directory.join("child.stderr");
+        let open = |path: &std::path::Path| {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(path)
+                .unwrap()
+        };
+        let argv = ["--exact", name, "--nocapture", "--test-threads=1"];
+        let mut child = std::process::Command::new(&executable)
+            .args(argv)
+            .env(guard, "1")
+            .stdout(std::process::Stdio::from(open(&stdout_path)))
+            .stderr(std::process::Stdio::from(open(&stderr_path)))
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let status = child.wait().unwrap();
+        let stderr = std::fs::read_to_string(&stderr_path).unwrap_or_default();
+        eprintln!(
+            "FX308_COLD_CHILD pid={pid} argv={argv:?} status={status} stderr={stderr_path:?}\n{stderr}"
+        );
+        assert!(
+            status.success(),
+            "cold child {status}, retained at {directory:?}"
+        );
+        false
+    }
+
+    #[test]
+    fn fx308_builtins_are_exact_and_lazily_owned() {
+        use crate::bundled_fonts::tests::{FX308_DECODES, FX308_PAYLOAD_REQUESTS, fx308_originals};
+        const NAME: &str = "font::tests::fx308_builtins_are_exact_and_lazily_owned";
+        if !fx308_in_cold_child(NAME, "OXML_FX308_COLD_FONT_CHILD") {
+            return;
+        }
+        let decodes = || {
+            FX308_DECODES
+                .iter()
+                .map(|count| count.load(Ordering::Relaxed))
+                .collect::<Vec<_>>()
+        };
+        let only = |ordinals: &[usize]| {
+            (0..32)
+                .map(|ordinal| usize::from(ordinals.contains(&ordinal)))
+                .collect::<Vec<_>>()
+        };
+        let originals = fx308_originals();
+        assert!(!fx308_registry_initialized());
+
+        // Caller-only work and an invalid ordinal leave every built-in root cold.
+        let mut caller =
+            FontManager::new_with_fonts(vec![("FX308 caller".into(), originals[0].clone())]);
+        let caller_face = caller.db.faces().next().unwrap().id;
+        let (caller_bytes, caller_index) =
+            font_data_for_face(&caller.db, caller_face, &mut caller.memory_face_data).unwrap();
+        assert_eq!(
+            (caller_bytes.as_ref(), caller_index),
+            (originals[0].as_slice(), 0)
+        );
+        assert!(fx308_source(32).is_none());
+        assert!(
+            !fx308_registry_initialized(),
+            "caller-only lookup and an invalid ordinal must not create built-in roots"
+        );
+
+        // The actual original parser is the metadata reference.
+        let mut reference = fontdb::Database::new();
+        for original in &originals {
+            reference.load_font_data(original.clone());
+        }
+        let reference_faces = reference.faces().cloned().collect::<Vec<_>>();
+        let mut first = FontManager::new_deterministic().unwrap();
+        let first_faces = first.db.faces().cloned().collect::<Vec<_>>();
+        assert_eq!(reference_faces.len(), 32);
+        assert_eq!(first_faces.len(), 32);
+        for (ordinal, (actual, expected)) in first_faces.iter().zip(&reference_faces).enumerate() {
+            assert_eq!(
+                (
+                    actual.id,
+                    actual.index,
+                    &actual.families,
+                    &actual.post_script_name,
+                    actual.style,
+                    actual.weight,
+                    actual.stretch,
+                    actual.monospaced
+                ),
+                (
+                    expected.id,
+                    expected.index,
+                    &expected.families,
+                    &expected.post_script_name,
+                    expected.style,
+                    expected.weight,
+                    expected.stretch,
+                    expected.monospaced
+                ),
+                "face metadata {ordinal}"
+            );
+        }
+        for family in [
+            fontdb::Family::Serif,
+            fontdb::Family::SansSerif,
+            fontdb::Family::Cursive,
+            fontdb::Family::Fantasy,
+            fontdb::Family::Monospace,
+        ] {
+            assert_eq!(
+                first.db.family_name(&family),
+                reference.family_name(&family)
+            );
+        }
+
+        // Work, after semantic success. Construction requests no payload bytes.
+        let requests = FX308_PAYLOAD_REQUESTS.load(Ordering::Relaxed);
+        eprintln!(
+            "FX308_CONSTRUCTION payload_requests={requests} decodes={:?}",
+            decodes()
+        );
+        assert_eq!(
+            (requests, decodes()),
+            (0, only(&[])),
+            "manager construction must not request or decode built-in payloads"
+        );
+
+        // First face demand decodes exactly that face, once, for the process.
+        let (selected, selected_index) =
+            font_data_for_face(&first.db, first_faces[4].id, &mut first.memory_face_data).unwrap();
+        assert_eq!(
+            (selected.as_ref(), selected_index),
+            (originals[4].as_slice(), 0)
+        );
+        assert_eq!(decodes(), only(&[4]));
+        let again = font_data_for_face(&first.db, first_faces[4].id, &mut first.memory_face_data)
+            .unwrap()
+            .0;
+        assert!(Arc::ptr_eq(&selected, &again));
+        let mut second = FontManager::new_deterministic().unwrap();
+        let second_face = second.db.faces().nth(4).unwrap().id;
+        let shared = font_data_for_face(&second.db, second_face, &mut second.memory_face_data)
+            .unwrap()
+            .0;
+        assert!(
+            Arc::ptr_eq(&selected, &shared),
+            "one process owner per face"
+        );
+        assert!(Arc::ptr_eq(&selected, &fx308_source(4).unwrap()));
+        assert_eq!(decodes(), only(&[4]));
+        assert_eq!(FX308_PAYLOAD_REQUESTS.load(Ordering::Relaxed), 0);
+        assert!(!Arc::ptr_eq(&selected, &caller_bytes));
+
+        // Public resolution and its output edge use the same owner.
+        let carlito = first.resolve_font(Some("Carlito"), false, false).unwrap();
+        let output = first.font_data(carlito).unwrap();
+        assert_eq!(output.data.as_ref(), originals[0].as_slice());
+        assert!(Arc::ptr_eq(&output.data, &fx308_source(0).unwrap()));
+        assert_eq!(decodes(), only(&[0, 4]));
+
+        // Debug is a genuine payload request.
+        struct Counted(usize);
+        impl std::fmt::Write for Counted {
+            fn write_str(&mut self, text: &str) -> std::fmt::Result {
+                self.0 += text.len();
+                Ok(())
+            }
+        }
+        let mut debug = Counted(0);
+        std::fmt::Write::write_fmt(&mut debug, format_args!("{:?}", first_faces[8].source))
+            .unwrap();
+        assert!(debug.0 > originals[8].len());
+        assert_eq!(decodes(), only(&[0, 4, 8]));
+        assert!(FX308_PAYLOAD_REQUESTS.load(Ordering::Relaxed) >= 1);
+
+        // The explicit public all-face API materializes every face once.
+        let public = bundled_font_data();
+        assert_eq!(public.len(), 32);
+        for (ordinal, ((_, bytes), original)) in public.iter().zip(&originals).enumerate() {
+            assert!(*bytes == original.as_slice(), "public bytes {ordinal}");
+            assert_eq!(
+                bytes.as_ptr(),
+                fx308_source(ordinal).unwrap().as_ptr(),
+                "public slice {ordinal} borrows its process owner"
+            );
+        }
+        let _ = bundled_font_data();
+        assert_eq!(decodes(), vec![1; 32]);
+
+        // A caller overlay with built-in bytes stays an independent owner.
+        let overlay = FontFile {
+            family: "FX308 overlay".into(),
+            data: originals[1].clone(),
+        };
+        assert!(first.load_additional_fonts(std::slice::from_ref(&overlay)));
+        let overlay_id = first
+            .resolve_font(Some("FX308 overlay"), false, false)
+            .unwrap();
+        let overlay_data = first.font_data(overlay_id).unwrap();
+        assert_eq!(overlay_data.data.as_ref(), originals[1].as_slice());
+        assert!(!Arc::ptr_eq(&overlay_data.data, &fx308_source(1).unwrap()));
+        assert_eq!(decodes(), vec![1; 32]);
+    }
+
+    #[test]
+    fn fx308_segmenter_boundary_equivalence() {
+        fn effective(text: &str, raw: &[usize]) -> Vec<usize> {
+            let sa = |c: Option<char>| {
+                c.is_some_and(|c| {
+                    unicode_linebreak::break_property(c as u32)
+                        == unicode_linebreak::BreakClass::ComplexContext
+                })
+            };
+            let mut result = if text.chars().any(|c| sa(Some(c))) {
+                raw.iter()
+                    .copied()
+                    .filter(|offset| {
+                        *offset > 0
+                            && *offset < text.len()
+                            && sa(text[..*offset].chars().next_back())
+                            && sa(text[*offset..].chars().next())
+                    })
+                    .collect::<HashSet<_>>()
+            } else {
+                HashSet::new()
+            };
+            for (offset, _) in unicode_linebreak::linebreaks(text) {
+                if offset > 0 {
+                    result.insert(offset);
+                }
+            }
+            result.retain(|offset| {
+                let before = text[..*offset].chars().next_back();
+                let after = text[*offset..].chars().next();
+                before
+                    .zip(after)
+                    .is_none_or(|(b, a)| crate::line::multilingual_break_allowed(b, a))
+            });
+            let mut result = result.into_iter().collect::<Vec<_>>();
+            result.sort_unstable();
+            result
+        }
+        let samples = [
+            "ภาษาไทยเป็นภาษาที่ไม่มีการเว้นวรรคระหว่างคำ",
+            "ພາສາລາວເປັນພາສາທີ່ສວຍງາມຫຼາຍ",
+            "ភាសាខ្មែរគឺជាភាសាផ្លូវការរបស់ប្រទេសកម្ពុជា",
+            "မြန်မာဘာသာစကားသည်မြန်မာနိုင်ငံ၏ရုံးသုံးဘာသာစကားဖြစ်သည်",
+            "日本語の文章は単語の間に空白がありません。",
+            "中文分词测试没有空格的句子",
+            "한국어 문장은 띄어쓰기를 합니다",
+            "The quick brown fox, jumped-over the lazy dog.",
+            "Hello ไทย 日本語ภาษาไทย, test",
+            "ไทย日本ไทย中文ລາວ",
+            "ไทยABCไทย123ไทย",
+            "ก็ไม่ได้ทำอะไรผิดนี่นา",
+            "ไทย,ไทย.ไทย!ไทย?ไทย",
+            "ไทย-ไทย ไทย\u{00a0}ไทย\u{200b}ไทย\u{2060}ไทย",
+            "𝓐ไทย😀ไทย👍🏽ไทย",
+            "ไทย\u{0e47}\u{0e48}ไทย\u{0301}ไทย",
+            "(ไทย)「日本」[ລາວ]",
+            "",
+            "ไ",
+        ];
+        let mut mismatches = Vec::new();
+        for text in samples {
+            let auto = icu_segmenter::WordSegmenter::new_auto(Default::default())
+                .segment_str(text)
+                .collect::<Vec<_>>();
+            let lstm = icu_segmenter::WordSegmenter::new_lstm(Default::default())
+                .segment_str(text)
+                .collect::<Vec<_>>();
+            let old = effective(text, &auto);
+            let candidate = effective(text, &lstm);
+            let mut production = multilingual_break_opportunities(text)
+                .into_iter()
+                .collect::<Vec<_>>();
+            production.sort_unstable();
+            eprintln!(
+                "FX308_SEGMENT text={text:?} raw_equal={} auto={auto:?} lstm={lstm:?} effective_old={old:?} effective_lstm={candidate:?} production={production:?}",
+                auto == lstm
+            );
+            assert_eq!(production, old, "production keeps the exact old vector");
+            if candidate != old {
+                mismatches.push(text);
+            }
+        }
+        eprintln!("FX308_SEGMENT_MISMATCHES {mismatches:?}");
+        assert!(
+            mismatches.is_empty(),
+            "LSTM-only effective opportunities differ: {mismatches:?}"
         );
     }
 

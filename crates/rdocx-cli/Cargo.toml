@@ -40,7 +40,7 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
-rdocx = { workspace = true, features = ["digital-signatures"] }
+rdocx = { workspace = true, features = ["digital-signatures", "render", "html-import"] }
 rdocx-oxml = { workspace = true }
 oxml-layout = { workspace = true }
 oxml-pdf = { workspace = true }

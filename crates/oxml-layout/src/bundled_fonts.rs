@@ -26,6 +26,563 @@
 //! The Noto Sans SC, Hebrew, KR and JP faces are deterministic subsets, not
 //! the full families. Each ships only its approved fixture repertoire, which
 //! its `fonts/SUBSET-*.md` record names and reproduces.
+//!
+//! The faces ship as losslessly deflated zlib streams beside their original
+//! TTF files. Each face is inflated once per process, on its first actual
+//! byte request, into a permanent owner that every manager and the public
+//! [`bundled_font_data`] share.
+
+use std::sync::{Arc, OnceLock};
+
+use miniz_oxide::inflate::TINFLStatus;
+use miniz_oxide::inflate::core::{DecompressorOxide, decompress, inflate_flags};
+
+/// One built-in face: its deflated original file and the exact face metadata
+/// that the locked fontdb parser reports for that original.
+struct BundledAsset {
+    /// The public `bundled_font_data` label.
+    family: &'static str,
+    encoded: &'static [u8],
+    decoded_len: usize,
+    index: u32,
+    family_name: &'static str,
+    language: fontdb::Language,
+    post_script_name: &'static str,
+    style: fontdb::Style,
+    weight: u16,
+    stretch: fontdb::Stretch,
+    monospaced: bool,
+}
+
+/// Public order, labels, decoded lengths and parsed metadata of every face.
+/// The `fx308` tests compare each row with the original TTF and its parse.
+static BUNDLED_ASSETS: [BundledAsset; 32] = [
+    BundledAsset {
+        family: "Carlito",
+        encoded: include_bytes!("../fonts/Carlito-Regular.ttf.zlib"),
+        decoded_len: 635_996,
+        index: 0,
+        family_name: "Carlito",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Carlito",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Carlito",
+        encoded: include_bytes!("../fonts/Carlito-Bold.ttf.zlib"),
+        decoded_len: 690_516,
+        index: 0,
+        family_name: "Carlito",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Carlito-Bold",
+        style: fontdb::Style::Normal,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Carlito",
+        encoded: include_bytes!("../fonts/Carlito-Italic.ttf.zlib"),
+        decoded_len: 623_416,
+        index: 0,
+        family_name: "Carlito",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Carlito-Italic",
+        style: fontdb::Style::Italic,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Carlito",
+        encoded: include_bytes!("../fonts/Carlito-BoldItalic.ttf.zlib"),
+        decoded_len: 816_716,
+        index: 0,
+        family_name: "Carlito",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Carlito-BoldItalic",
+        style: fontdb::Style::Italic,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Caladea",
+        encoded: include_bytes!("../fonts/Caladea-Regular.ttf.zlib"),
+        decoded_len: 58_964,
+        index: 0,
+        family_name: "Caladea",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Caladea-Regular",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Caladea",
+        encoded: include_bytes!("../fonts/Caladea-Bold.ttf.zlib"),
+        decoded_len: 58_892,
+        index: 0,
+        family_name: "Caladea",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Caladea-Bold",
+        style: fontdb::Style::Normal,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Caladea",
+        encoded: include_bytes!("../fonts/Caladea-Italic.ttf.zlib"),
+        decoded_len: 61_860,
+        index: 0,
+        family_name: "Caladea",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Caladea-Italic",
+        style: fontdb::Style::Italic,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Caladea",
+        encoded: include_bytes!("../fonts/Caladea-BoldItalic.ttf.zlib"),
+        decoded_len: 61_828,
+        index: 0,
+        family_name: "Caladea",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Caladea-BoldItalic",
+        style: fontdb::Style::Italic,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Gelasio",
+        encoded: include_bytes!("../fonts/Gelasio-Regular.ttf.zlib"),
+        decoded_len: 168_556,
+        index: 0,
+        family_name: "Gelasio",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Gelasio-Regular",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Gelasio",
+        encoded: include_bytes!("../fonts/Gelasio-Italic.ttf.zlib"),
+        decoded_len: 174_212,
+        index: 0,
+        family_name: "Gelasio",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Gelasio-Italic",
+        style: fontdb::Style::Italic,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Selawik",
+        encoded: include_bytes!("../fonts/Selawik-Regular.ttf.zlib"),
+        decoded_len: 44_224,
+        index: 0,
+        family_name: "Selawik",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Selawik-Regular",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Selawik",
+        encoded: include_bytes!("../fonts/Selawik-Bold.ttf.zlib"),
+        decoded_len: 44_068,
+        index: 0,
+        family_name: "Selawik",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "Selawik-Bold",
+        style: fontdb::Style::Normal,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Noto Sans Symbols 2",
+        encoded: include_bytes!("../fonts/NotoSansSymbols2-bullets-subset.ttf.zlib"),
+        decoded_len: 3_968,
+        index: 0,
+        family_name: "Noto Sans Symbols 2",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "NotoSansSymbols2-Regular",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Liberation Sans",
+        encoded: include_bytes!("../fonts/LiberationSans-Regular.ttf.zlib"),
+        decoded_len: 350_200,
+        index: 0,
+        family_name: "Liberation Sans",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationSans",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Liberation Sans",
+        encoded: include_bytes!("../fonts/LiberationSans-Bold.ttf.zlib"),
+        decoded_len: 353_936,
+        index: 0,
+        family_name: "Liberation Sans",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationSans-Bold",
+        style: fontdb::Style::Normal,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Liberation Sans",
+        encoded: include_bytes!("../fonts/LiberationSans-Italic.ttf.zlib"),
+        decoded_len: 355_608,
+        index: 0,
+        family_name: "Liberation Sans",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationSans-Italic",
+        style: fontdb::Style::Italic,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Liberation Sans",
+        encoded: include_bytes!("../fonts/LiberationSans-BoldItalic.ttf.zlib"),
+        decoded_len: 349_724,
+        index: 0,
+        family_name: "Liberation Sans",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationSans-BoldItalic",
+        style: fontdb::Style::Italic,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Liberation Serif",
+        encoded: include_bytes!("../fonts/LiberationSerif-Regular.ttf.zlib"),
+        decoded_len: 388_352,
+        index: 0,
+        family_name: "Liberation Serif",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationSerif",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Liberation Serif",
+        encoded: include_bytes!("../fonts/LiberationSerif-Bold.ttf.zlib"),
+        decoded_len: 365_112,
+        index: 0,
+        family_name: "Liberation Serif",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationSerif-Bold",
+        style: fontdb::Style::Normal,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Liberation Serif",
+        encoded: include_bytes!("../fonts/LiberationSerif-Italic.ttf.zlib"),
+        decoded_len: 370_968,
+        index: 0,
+        family_name: "Liberation Serif",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationSerif-Italic",
+        style: fontdb::Style::Italic,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Liberation Serif",
+        encoded: include_bytes!("../fonts/LiberationSerif-BoldItalic.ttf.zlib"),
+        decoded_len: 371_060,
+        index: 0,
+        family_name: "Liberation Serif",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationSerif-BoldItalic",
+        style: fontdb::Style::Italic,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Liberation Mono",
+        encoded: include_bytes!("../fonts/LiberationMono-Regular.ttf.zlib"),
+        decoded_len: 313_408,
+        index: 0,
+        family_name: "Liberation Mono",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationMono",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: true,
+    },
+    BundledAsset {
+        family: "Liberation Mono",
+        encoded: include_bytes!("../fonts/LiberationMono-Bold.ttf.zlib"),
+        decoded_len: 301_684,
+        index: 0,
+        family_name: "Liberation Mono",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationMono-Bold",
+        style: fontdb::Style::Normal,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: true,
+    },
+    BundledAsset {
+        family: "Liberation Mono",
+        encoded: include_bytes!("../fonts/LiberationMono-Italic.ttf.zlib"),
+        decoded_len: 274_984,
+        index: 0,
+        family_name: "Liberation Mono",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationMono-Italic",
+        style: fontdb::Style::Italic,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: true,
+    },
+    BundledAsset {
+        family: "Liberation Mono",
+        encoded: include_bytes!("../fonts/LiberationMono-BoldItalic.ttf.zlib"),
+        decoded_len: 277_912,
+        index: 0,
+        family_name: "Liberation Mono",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "LiberationMono-BoldItalic",
+        style: fontdb::Style::Italic,
+        weight: 700,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: true,
+    },
+    BundledAsset {
+        family: "Noto Sans Arabic",
+        encoded: include_bytes!("../fonts/NotoSansArabic.ttf.zlib"),
+        decoded_len: 844_676,
+        index: 0,
+        family_name: "Noto Sans Arabic",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "NotoSansArabic-Regular",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Noto Sans Devanagari",
+        encoded: include_bytes!("../fonts/NotoSansDevanagari.ttf.zlib"),
+        decoded_len: 647_144,
+        index: 0,
+        family_name: "Noto Sans Devanagari",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "NotoSansDevanagari-Regular",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Noto Sans Thai",
+        encoded: include_bytes!("../fonts/NotoSansThai.ttf.zlib"),
+        decoded_len: 218_652,
+        index: 0,
+        family_name: "Noto Sans Thai",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "NotoSansThai-Regular",
+        style: fontdb::Style::Normal,
+        weight: 400,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Noto Sans SC",
+        encoded: include_bytes!("../fonts/NotoSansSC-FX058-subset.ttf.zlib"),
+        decoded_len: 87_480,
+        index: 0,
+        family_name: "Noto Sans SC",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "NotoSansSC-Thin",
+        style: fontdb::Style::Normal,
+        weight: 100,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Noto Sans Hebrew",
+        encoded: include_bytes!("../fonts/NotoSansHebrew-F266a-subset.ttf.zlib"),
+        decoded_len: 6_176,
+        index: 0,
+        family_name: "Noto Sans Hebrew",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "NotoSansHebrew-Thin",
+        style: fontdb::Style::Normal,
+        weight: 100,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Noto Sans KR",
+        encoded: include_bytes!("../fonts/NotoSansKR-F266a-subset.ttf.zlib"),
+        decoded_len: 9_608,
+        index: 0,
+        family_name: "Noto Sans KR",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "NotoSansKR-Thin",
+        style: fontdb::Style::Normal,
+        weight: 100,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+    BundledAsset {
+        family: "Noto Sans JP",
+        encoded: include_bytes!("../fonts/NotoSansJP-F266a-subset.ttf.zlib"),
+        decoded_len: 14_152,
+        index: 0,
+        family_name: "Noto Sans JP",
+        language: fontdb::Language::English_UnitedStates,
+        post_script_name: "NotoSansJP-Thin",
+        style: fontdb::Style::Normal,
+        weight: 100,
+        stretch: fontdb::Stretch::Normal,
+        monospaced: false,
+    },
+];
+
+/// Inflate one fixed asset. Succeeds only when the complete zlib stream,
+/// checksum included, yields exactly `decoded_len` bytes and consumes every
+/// input byte.
+fn decode_fixed(encoded: &[u8], decoded_len: usize) -> Option<Arc<[u8]>> {
+    let mut decoded = std::iter::repeat_n(0, decoded_len).collect::<Arc<[u8]>>();
+    let output = Arc::get_mut(&mut decoded)?;
+    let mut state = DecompressorOxide::new();
+    let flags = inflate_flags::TINFL_FLAG_PARSE_ZLIB_HEADER
+        | inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
+    let (status, consumed, produced) = decompress(&mut state, encoded, output, 0, flags);
+    (status == TINFLStatus::Done && consumed == encoded.len() && produced == decoded_len)
+        .then_some(decoded)
+}
+
+/// A built-in fontdb source that inflates its face on the first byte request.
+struct LazyBuiltinSource {
+    #[cfg(test)]
+    ordinal: usize,
+    encoded: &'static [u8],
+    decoded_len: usize,
+    decoded: OnceLock<Arc<[u8]>>,
+}
+
+impl LazyBuiltinSource {
+    fn decoded(&self) -> &Arc<[u8]> {
+        self.decoded.get_or_init(|| {
+            // The assets are fixed inputs. `fx308_fixed_decoder_admits_exact_assets_only`
+            // decodes all 32 through this function on each host that runs the
+            // tests, and a reviewed wasm32 probe decoded the same assets with
+            // the same flags and decoder version. A shipping wasm32 decode
+            // remains a final gate.
+            let decoded = decode_fixed(self.encoded, self.decoded_len)
+                .expect("fixed built-in font asset failed its admitted decode");
+            #[cfg(test)]
+            tests::FX308_DECODES[self.ordinal].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            decoded
+        })
+    }
+}
+
+impl AsRef<[u8]> for LazyBuiltinSource {
+    fn as_ref(&self) -> &[u8] {
+        #[cfg(test)]
+        tests::FX308_PAYLOAD_REQUESTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.decoded()
+    }
+}
+
+/// Each row holds one source allocation twice: typed, to reach its decoded
+/// slot, and erased, as the exact Arc every registered fontdb face carries.
+type RegisteredSource = (Arc<LazyBuiltinSource>, Arc<dyn AsRef<[u8]> + Send + Sync>);
+
+static REGISTRY: OnceLock<[RegisteredSource; 32]> = OnceLock::new();
+
+fn registry() -> &'static [RegisteredSource; 32] {
+    REGISTRY.get_or_init(|| {
+        std::array::from_fn(|ordinal| {
+            let asset = &BUNDLED_ASSETS[ordinal];
+            let typed = Arc::new(LazyBuiltinSource {
+                #[cfg(test)]
+                ordinal,
+                encoded: asset.encoded,
+                decoded_len: asset.decoded_len,
+                decoded: OnceLock::new(),
+            });
+            let erased: Arc<dyn AsRef<[u8]> + Send + Sync> = typed.clone();
+            (typed, erased)
+        })
+    })
+}
+
+/// Register every built-in face in public order from its admitted metadata,
+/// without parsing or inflating any face.
+pub(crate) fn register_bundled_faces(db: &mut fontdb::Database) {
+    for (asset, (_, source)) in BUNDLED_ASSETS.iter().zip(registry()) {
+        db.push_face_info(fontdb::FaceInfo {
+            id: fontdb::ID::dummy(),
+            source: fontdb::Source::Binary(Arc::clone(source)),
+            index: asset.index,
+            families: vec![(asset.family_name.to_string(), asset.language)],
+            post_script_name: asset.post_script_name.to_string(),
+            style: asset.style,
+            weight: fontdb::Weight(asset.weight),
+            stretch: asset.stretch,
+            monospaced: asset.monospaced,
+        });
+    }
+}
+
+/// The ordinal of a registered built-in source, by Arc identity. Never
+/// creates the registry, so caller-only managers leave it cold.
+pub(crate) fn registered_bundled_ordinal(
+    source: &Arc<dyn AsRef<[u8]> + Send + Sync>,
+) -> Option<usize> {
+    REGISTRY
+        .get()?
+        .iter()
+        .position(|(_, registered)| Arc::ptr_eq(registered, source))
+}
+
+/// The process owner of one built-in face's original bytes, inflated on the
+/// first request. `None` only for an ordinal outside the built-in set.
+pub(crate) fn bundled_font_source(ordinal: usize) -> Option<Arc<[u8]>> {
+    if ordinal >= BUNDLED_ASSETS.len() {
+        return None;
+    }
+    Some(Arc::clone(registry()[ordinal].0.decoded()))
+}
 
 /// Returns bundled font data: `(family_name, font_bytes)` pairs.
 ///
@@ -33,151 +590,22 @@
 /// Mono, each with Regular, Bold, Italic, and BoldItalic variants. Gelasio keeps
 /// its original upright and italic variable faces. Selawik supplies Regular and
 /// Bold. Noto Sans Symbols 2 supplies only the approved subset repertoire.
+///
+/// Each call requests every face, so the first call inflates all 32.
 pub fn bundled_font_data() -> Vec<(&'static str, &'static [u8])> {
-    vec![
-        // Carlito — metric-compatible replacement for Calibri
-        (
-            "Carlito",
-            include_bytes!("../fonts/Carlito-Regular.ttf").as_slice(),
-        ),
-        (
-            "Carlito",
-            include_bytes!("../fonts/Carlito-Bold.ttf").as_slice(),
-        ),
-        (
-            "Carlito",
-            include_bytes!("../fonts/Carlito-Italic.ttf").as_slice(),
-        ),
-        (
-            "Carlito",
-            include_bytes!("../fonts/Carlito-BoldItalic.ttf").as_slice(),
-        ),
-        // Caladea — metric-compatible replacement for Cambria
-        (
-            "Caladea",
-            include_bytes!("../fonts/Caladea-Regular.ttf").as_slice(),
-        ),
-        (
-            "Caladea",
-            include_bytes!("../fonts/Caladea-Bold.ttf").as_slice(),
-        ),
-        (
-            "Caladea",
-            include_bytes!("../fonts/Caladea-Italic.ttf").as_slice(),
-        ),
-        (
-            "Caladea",
-            include_bytes!("../fonts/Caladea-BoldItalic.ttf").as_slice(),
-        ),
-        // Original variable faces preserve the full approved wght range.
-        (
-            "Gelasio",
-            include_bytes!("../fonts/Gelasio-Regular.ttf").as_slice(),
-        ),
-        (
-            "Gelasio",
-            include_bytes!("../fonts/Gelasio-Italic.ttf").as_slice(),
-        ),
-        // Selawik has no genuine italic. Style synthesis remains provider-owned.
-        (
-            "Selawik",
-            include_bytes!("../fonts/Selawik-Regular.ttf").as_slice(),
-        ),
-        (
-            "Selawik",
-            include_bytes!("../fonts/Selawik-Bold.ttf").as_slice(),
-        ),
-        (
-            "Noto Sans Symbols 2",
-            include_bytes!("../fonts/NotoSansSymbols2-bullets-subset.ttf").as_slice(),
-        ),
-        // Liberation Sans — metric-compatible replacement for Arial
-        (
-            "Liberation Sans",
-            include_bytes!("../fonts/LiberationSans-Regular.ttf").as_slice(),
-        ),
-        (
-            "Liberation Sans",
-            include_bytes!("../fonts/LiberationSans-Bold.ttf").as_slice(),
-        ),
-        (
-            "Liberation Sans",
-            include_bytes!("../fonts/LiberationSans-Italic.ttf").as_slice(),
-        ),
-        (
-            "Liberation Sans",
-            include_bytes!("../fonts/LiberationSans-BoldItalic.ttf").as_slice(),
-        ),
-        // Liberation Serif — metric-compatible replacement for Times New Roman
-        (
-            "Liberation Serif",
-            include_bytes!("../fonts/LiberationSerif-Regular.ttf").as_slice(),
-        ),
-        (
-            "Liberation Serif",
-            include_bytes!("../fonts/LiberationSerif-Bold.ttf").as_slice(),
-        ),
-        (
-            "Liberation Serif",
-            include_bytes!("../fonts/LiberationSerif-Italic.ttf").as_slice(),
-        ),
-        (
-            "Liberation Serif",
-            include_bytes!("../fonts/LiberationSerif-BoldItalic.ttf").as_slice(),
-        ),
-        // Liberation Mono — metric-compatible replacement for Courier New
-        (
-            "Liberation Mono",
-            include_bytes!("../fonts/LiberationMono-Regular.ttf").as_slice(),
-        ),
-        (
-            "Liberation Mono",
-            include_bytes!("../fonts/LiberationMono-Bold.ttf").as_slice(),
-        ),
-        (
-            "Liberation Mono",
-            include_bytes!("../fonts/LiberationMono-Italic.ttf").as_slice(),
-        ),
-        (
-            "Liberation Mono",
-            include_bytes!("../fonts/LiberationMono-BoldItalic.ttf").as_slice(),
-        ),
-        (
-            "Noto Sans Arabic",
-            include_bytes!("../fonts/NotoSansArabic.ttf").as_slice(),
-        ),
-        (
-            "Noto Sans Devanagari",
-            include_bytes!("../fonts/NotoSansDevanagari.ttf").as_slice(),
-        ),
-        (
-            "Noto Sans Thai",
-            include_bytes!("../fonts/NotoSansThai.ttf").as_slice(),
-        ),
-        (
-            "Noto Sans SC",
-            include_bytes!("../fonts/NotoSansSC-FX058-subset.ttf").as_slice(),
-        ),
-        (
-            "Noto Sans Hebrew",
-            include_bytes!("../fonts/NotoSansHebrew-F266a-subset.ttf").as_slice(),
-        ),
-        (
-            "Noto Sans KR",
-            include_bytes!("../fonts/NotoSansKR-F266a-subset.ttf").as_slice(),
-        ),
-        (
-            "Noto Sans JP",
-            include_bytes!("../fonts/NotoSansJP-F266a-subset.ttf").as_slice(),
-        ),
-    ]
+    BUNDLED_ASSETS
+        .iter()
+        .zip(registry())
+        .map(|(asset, (source, _))| (asset.family, source.decoded().as_ref()))
+        .collect()
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::bundled_font_data;
     use std::collections::BTreeSet;
     use std::path::Path;
+    use std::sync::atomic::AtomicUsize;
 
     #[test]
     fn every_bundled_font_family_has_a_licence_file() {
@@ -556,6 +984,140 @@ mod tests {
                 shaped.advances,
                 vec![f64::from(face.glyph_hor_advance(glyph).unwrap())]
             );
+        }
+    }
+
+    pub(crate) static FX308_PAYLOAD_REQUESTS: AtomicUsize = AtomicUsize::new(0);
+    pub(crate) static FX308_DECODES: [AtomicUsize; 32] = [const { AtomicUsize::new(0) }; 32];
+
+    pub(crate) fn fx308_registry_initialized() -> bool {
+        super::REGISTRY.get().is_some()
+    }
+
+    fn fx308_embedded_inventory() -> Vec<(usize, usize)> {
+        super::BUNDLED_ASSETS
+            .iter()
+            .map(|asset| (asset.encoded.len(), asset.decoded_len))
+            .collect()
+    }
+
+    /// Original font files in public `bundled_font_data` order, read from the
+    /// package so the comparison never borrows the production table.
+    pub(crate) const FX308_ORIGINAL_FILES: [&str; 32] = [
+        "Carlito-Regular.ttf",
+        "Carlito-Bold.ttf",
+        "Carlito-Italic.ttf",
+        "Carlito-BoldItalic.ttf",
+        "Caladea-Regular.ttf",
+        "Caladea-Bold.ttf",
+        "Caladea-Italic.ttf",
+        "Caladea-BoldItalic.ttf",
+        "Gelasio-Regular.ttf",
+        "Gelasio-Italic.ttf",
+        "Selawik-Regular.ttf",
+        "Selawik-Bold.ttf",
+        "NotoSansSymbols2-bullets-subset.ttf",
+        "LiberationSans-Regular.ttf",
+        "LiberationSans-Bold.ttf",
+        "LiberationSans-Italic.ttf",
+        "LiberationSans-BoldItalic.ttf",
+        "LiberationSerif-Regular.ttf",
+        "LiberationSerif-Bold.ttf",
+        "LiberationSerif-Italic.ttf",
+        "LiberationSerif-BoldItalic.ttf",
+        "LiberationMono-Regular.ttf",
+        "LiberationMono-Bold.ttf",
+        "LiberationMono-Italic.ttf",
+        "LiberationMono-BoldItalic.ttf",
+        "NotoSansArabic.ttf",
+        "NotoSansDevanagari.ttf",
+        "NotoSansThai.ttf",
+        "NotoSansSC-FX058-subset.ttf",
+        "NotoSansHebrew-F266a-subset.ttf",
+        "NotoSansKR-F266a-subset.ttf",
+        "NotoSansJP-F266a-subset.ttf",
+    ];
+
+    pub(crate) fn fx308_originals() -> Vec<Vec<u8>> {
+        let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts");
+        FX308_ORIGINAL_FILES
+            .iter()
+            .map(|name| std::fs::read(fonts.join(name)).expect("original TTF custody"))
+            .collect()
+    }
+
+    #[test]
+    fn fx308_artifact_size_inventory() {
+        let originals = fx308_originals();
+        let public = bundled_font_data();
+        assert_eq!(public.len(), 32);
+        for (ordinal, ((_, bytes), original)) in public.iter().zip(&originals).enumerate() {
+            assert!(*bytes == original.as_slice(), "public bytes {ordinal}");
+        }
+        let decoded = originals.iter().map(Vec::len).sum::<usize>();
+        assert_eq!(decoded, 9_344_052);
+        let inventory = fx308_embedded_inventory();
+        assert_eq!(inventory.len(), 32);
+        for (ordinal, ((_, declared), original)) in inventory.iter().zip(&originals).enumerate() {
+            assert_eq!(*declared, original.len(), "declared length {ordinal}");
+        }
+        let embedded = inventory
+            .iter()
+            .map(|(embedded, _)| embedded)
+            .sum::<usize>();
+        eprintln!("FX308_SIZE_INVENTORY embedded={embedded} decoded={decoded}");
+        assert_eq!(
+            embedded, 4_784_354,
+            "built-in payloads are stored compressed"
+        );
+        let manifest =
+            std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"))
+                .unwrap();
+        for pattern in [
+            "\"fonts/*.ttf\"",
+            "\"fonts/*.ttf.zlib\"",
+            "\"fonts/LICENSE-*\"",
+            "\"fonts/NOTICE-*\"",
+            "\"fonts/SUBSET-*.md\"",
+        ] {
+            assert!(manifest.contains(pattern), "package include {pattern}");
+        }
+        let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts");
+        for (name, (embedded, _)) in FX308_ORIGINAL_FILES.iter().zip(&inventory) {
+            let encoded = std::fs::metadata(fonts.join(format!("{name}.zlib")))
+                .expect("encoded asset beside its original");
+            assert_eq!(encoded.len() as usize, *embedded, "{name}");
+        }
+    }
+
+    #[test]
+    fn fx308_fixed_decoder_admits_exact_assets_only() {
+        let originals = fx308_originals();
+        for (ordinal, (asset, original)) in super::BUNDLED_ASSETS.iter().zip(&originals).enumerate()
+        {
+            let decoded = super::decode_fixed(asset.encoded, asset.decoded_len)
+                .unwrap_or_else(|| panic!("asset {ordinal} is admitted"));
+            assert!(
+                decoded.as_ref() == original.as_slice(),
+                "exact bytes {ordinal}"
+            );
+            let mut checksum = asset.encoded.to_vec();
+            *checksum.last_mut().unwrap() ^= 1;
+            let truncated = &asset.encoded[..asset.encoded.len() - 1];
+            let mut trailing = asset.encoded.to_vec();
+            trailing.push(0);
+            for (control, encoded, length) in [
+                ("checksum", checksum.as_slice(), asset.decoded_len),
+                ("truncated", truncated, asset.decoded_len),
+                ("trailing", trailing.as_slice(), asset.decoded_len),
+                ("short output", asset.encoded, asset.decoded_len - 1),
+                ("long output", asset.encoded, asset.decoded_len + 1),
+            ] {
+                assert!(
+                    super::decode_fixed(encoded, length).is_none(),
+                    "{control} control {ordinal} must be refused"
+                );
+            }
         }
     }
 }

@@ -2516,6 +2516,19 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertEqual(listed_fonts, expected_fonts)
         self.assertEqual(listed_legal, expected_legal)
         self.assertIn("diff -u", script)
+        # F-X308: one compressed built-in asset ships beside each original TTF.
+        self.assertEqual(
+            tuple(f"{path}.zlib" for path in expected_fonts),
+            tuple(
+                f"fonts/{path.name}" for path in sorted(fonts.glob("*.ttf.zlib"))
+            ),
+        )
+        self.assertIn("grep -E '^fonts/.*\\.ttf\\.zlib$' |", script)
+        self.assertIn(
+            """<(printf '%s\\n' "$expected_fonts" | sed 's/$/.zlib/') \\""",
+            script,
+        )
+        self.assertIn("""<(printf '%s\\n' "$packaged_assets")""", script)
 
     def assert_pinned_libreoffice_installer_contract(self, installer: str) -> None:
         self.assertIn('LIBREOFFICE_VERSION = "26.2.5.2"', installer)
@@ -3295,6 +3308,10 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertNotEqual(mutated, ci, entry)
             with self.subTest(missing=entry), self.assertRaises(AssertionError):
                 self.assert_ci_oxml_layout_package_inventory(mutated)
+        mutated = ci.replace("""| sed 's/$/.zlib/')""", ")", 1)
+        self.assertNotEqual(mutated, ci)
+        with self.assertRaises(AssertionError):
+            self.assert_ci_oxml_layout_package_inventory(mutated)
 
     def test_pinned_pandoc_installer_accepts_authenticated_archive_with_bounded_headroom(
         self,
@@ -4842,6 +4859,12 @@ class SprintWorkflowTests(unittest.TestCase):
             '"0.17.0" "rdocx_wasm"',
             'verify_package "$package_root/rpptx-wasm" "@tensorbee/rpptx-wasm" '
             '"0.12.1" "rpptx_wasm"',
+            'assert_exports "$package_root/rdocx-wasm" "rdocx_wasm" '
+            '"constructor,fromBytes,addParagraph,addHeading,addBoldParagraph,'
+            "addTable,getText,paragraphCount,toDocxBytes,toPdf,toHtml,"
+            'toHtmlFragment,toMarkdown,replacePlaceholder"',
+            'assert_exports "$package_root/rpptx-wasm" "rpptx_wasm" '
+            '"constructor,fromBytes,toBytes,slideCount,addSlide"',
             "npm install --prefix \"$consumer_root\" --cache \"$npm_cache\" "
             "--ignore-scripts --no-audit --no-fund --package-lock=false "
             '"$tarball_root/$tarball"',

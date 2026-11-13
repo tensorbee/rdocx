@@ -32,6 +32,7 @@ mod epub;
 mod error;
 mod field;
 mod flat_opc;
+#[cfg(feature = "html-import")]
 mod html;
 mod math;
 mod odt;
@@ -108,6 +109,7 @@ pub use field::{
     TableOfFiguresOptions, TcField, TocEntrySelection, TocField, TocRebuildReport,
     validate_mail_merge_external_uri,
 };
+#[cfg(feature = "html-import")]
 pub use html::{
     HtmlDiagnostic, HtmlFragmentInsertResult, HtmlImageResource, HtmlReadResult, MhtmlDiagnostic,
     MhtmlReadResult, MhtmlWriteResult,
@@ -193,6 +195,7 @@ mod tests {
     use super::Length;
 
     #[test]
+    #[cfg(feature = "html-import")]
     fn html_import_collapses_whitespace_without_losing_inline_order() {
         let parsed = crate::Document::from_html(
             "direct <p> one  <strong>two</strong><br>three </p><pre> a  b\n c </pre>",
@@ -205,6 +208,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "html-import")]
     fn html_import_restores_nested_inline_and_css_formatting() {
         let parsed = crate::Document::from_html(
             r#"<style>

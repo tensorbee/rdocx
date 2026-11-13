@@ -33,7 +33,7 @@ oxml-pdf = { workspace = true }
 oxml-layout = { workspace = true }
 oxml-py-support = { workspace = true }
 pyo3 = { workspace = true }
-rdocx = { workspace = true, features = ["system-fonts", "digital-signatures"] }
+rdocx = { workspace = true, features = ["system-fonts", "digital-signatures", "render", "html-import"] }
 rdocx-oxml = { workspace = true }
 smallvec = { workspace = true }
 serde_json = { workspace = true }

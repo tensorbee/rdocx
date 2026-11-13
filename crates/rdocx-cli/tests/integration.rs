@@ -10221,3 +10221,56 @@ fn f302_direct_literal_forward_matches_current_native_on_same_input() {
         cli_output.write_all(&fs::read(&output).unwrap()).unwrap();
     }
 }
+
+#[test]
+fn fx308_profiles_do_not_cross_ffi() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let workspace = fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    let section = |name: &str| -> Vec<String> {
+        let header = format!("[{name}]");
+        workspace
+            .lines()
+            .skip_while(|line| line.trim() != header)
+            .skip(1)
+            .take_while(|line| !line.trim_start().starts_with('['))
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .map(String::from)
+            .collect()
+    };
+    // Ordinary CLI user errors keep their exit status and message under the
+    // unwind-capable test profile, the same Result path release-cli keeps.
+    let output = Command::new(env!("CARGO_BIN_EXE_rdocx"))
+        .args(["text", "/nonexistent/fx308-missing.docx"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(!output.stderr.is_empty());
+    // Wheels, cdylibs and WASM keep the release profile, which never aborts.
+    assert_eq!(
+        section("profile.release"),
+        [
+            "opt-level = 3",
+            "lto = \"fat\"",
+            "codegen-units = 1",
+            "strip = \"symbols\""
+        ]
+    );
+    for pyproject in [
+        "crates/rdocx-py/pyproject.toml",
+        "crates/rpptx-py/pyproject.toml",
+    ] {
+        let text = fs::read_to_string(root.join(pyproject)).unwrap();
+        assert!(!text.contains("profile"), "{pyproject} keeps release");
+    }
+    // Only the two standalone CLI binaries select the abort profile.
+    assert_eq!(
+        section("profile.release-cli"),
+        ["inherits = \"release\"", "panic = \"abort\""]
+    );
+    assert_eq!(
+        section("profile.wasm-size"),
+        ["inherits = \"release\"", "opt-level = \"s\""]
+    );
+    assert_eq!(workspace.matches("panic = \"abort\"").count(), 1);
+}
