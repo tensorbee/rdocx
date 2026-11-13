@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 348 | 310 | 24 | 10 |
-| **Total** | **679** | **592** | **24** | **59** |
+| X, Cross-cutting | 348 | 311 | 23 | 10 |
+| **Total** | **679** | **593** | **23** | **59** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -880,7 +880,7 @@ HLD14 contract before adopting contributor changes.
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | S96.1 | XL | in-progress |
 | F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | S96.1 | L | in-progress |
 | F-X300 | Reuse bundled fonts and index shaping and layout caches | S96.1 | M | done |
-| F-X301 | Share media and caller-font bytes through layout, export and output | S96.1 | L | in-progress |
+| F-X301 | Share media and caller-font bytes through layout, export and output | S96.1 | L | done |
 | F-X302 | Prefilter and single-pass text replacement | S96.1 | M | in-progress |
 | F-X303 | Reduce package open copies and XML capture allocations | S96.1 | M | in-progress |
 | F-X304 | Release the GIL for open, save and structural edits | S96.1 | S | in-progress |

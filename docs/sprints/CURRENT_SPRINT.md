@@ -38,7 +38,7 @@
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | in-progress | claude |
 | F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | in-progress | codex |
 | F-X300 | Reuse bundled fonts and index shaping and layout caches | M | done | - |
-| F-X301 | Share media and caller-font bytes through layout, export and output | L | in-progress | claude |
+| F-X301 | Share media and caller-font bytes through layout, export and output | L | done | - |
 | F-X302 | Prefilter and single-pass text replacement | M | in-progress | codex |
 | F-X303 | Reduce package open copies and XML capture allocations | M | in-progress | codex |
 | F-X304 | Release the GIL for open, save and structural edits | S | in-progress | claude |
