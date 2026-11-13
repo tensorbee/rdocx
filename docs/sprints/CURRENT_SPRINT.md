@@ -65,7 +65,7 @@
 | F-X326 | Remove the temporary directories the issue435 tests create | S | done | - |
 | F-X327 | Evaluate fields in even headers and footers while even and odd headers are off | S | done | - |
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S | pending | - |
-| F-X328 | Compile the rpptx integration tests with only the default template feature | S | pending | - |
+| F-X328 | Compile the rpptx integration tests with only the default template feature | S | in-progress | claude |
 | F-X329 | Give template range copies their own header pictures and references | M | pending | - |
 | F-X330 | Escape carriage returns and table delimiter rows in Markdown conversion | S | pending | - |
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S | pending | - |
