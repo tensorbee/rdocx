@@ -947,13 +947,15 @@ inputs of `test`, `msrv`, `wasm`, `python-bindings`,
 `prose`. Every filter also covers the CI workflow itself. The detector alone receives
 `pull-requests: read` in addition to repository content read.
 
-The `ci-gate` job always runs and depends on change detection plus every
-filtered job. It fails unless selected jobs succeeded and unselected jobs were
-skipped. This includes failure, cancellation, unexpected-skip, and
-change-detector failure paths. A documentation-only change runs prose while
-the filtered product jobs skip, yet the same stable aggregate gate reports.
-The scheduled path skips change detection and requires supply-chain success.
-Unfiltered jobs retain their ordinary triggers.
+The `ci-gate` job always runs and needs every other job of the workflow. It
+fails unless every job its mode selects succeeded and every other job was
+skipped. This includes failure, cancellation, unexpected-skip, empty-result
+and change-detector failure paths. A documentation-only change runs prose
+while the filtered product jobs skip, yet the same stable aggregate gate
+reports. The scheduled path skips change detection and requires supply-chain
+success. The six unfiltered jobs keep their ordinary triggers, and the gate
+requires their success in every mode except owner-only, where they are
+skipped.
 
 **Original Linux font entry points.** The Ubuntu Test job runs the original
 Issue433 DejaVu Sans fixture through a freshly built release CLI and installed

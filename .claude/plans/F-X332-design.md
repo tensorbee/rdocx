@@ -377,14 +377,14 @@ Unchanged. No product source, sample or harness input changes. The workflow edit
 
 ## Implementation checklist
 
-- [ ] Re-pin the claim Base by content (Dependency readiness)
-- [ ] Predecessor RED: `f332_red_gate.py`, the explicit-key probe against the revision 1 scan, the alias probe against the revision 2 scan, then the new tests and helpers alone on the claim Base (A1, A3, A4, A5)
-- [ ] ci.yml: the `Validate filtered jobs` script as in Approach 1
-- [ ] Test file: fixed `yaml_block`, `ci_gate_environment` defaults, `F332_*` constants with the env tuple moved, the two gate helpers, the scan with the explicit-key, anchor, alias and tag refusals, the three new tests, and the F-X325 and F-X328 edits of Approach 5
-- [ ] GREEN: the five named tests, then the whole policy suite, the differential and the call comparison
-- [ ] HLD 12 and HLD 15 text, prose check
-- [ ] Independent `/microscope` review
-- [ ] One labelled commit `F-X332, make the CI gate fail when any required CI job fails`, with a body paragraph naming the gate restructure, the helper fix and the scan, and `Tests,` and `Harness, unchanged` trailer lines
+- [x] Re-pin the claim Base by content (Dependency readiness)
+- [x] Predecessor RED: `f332_red_gate.py`, the explicit-key probe against the revision 1 scan, the alias probe against the revision 2 scan, then the new tests and helpers alone on the claim Base (A1, A3, A4, A5)
+- [x] ci.yml: the `Validate filtered jobs` script as in Approach 1
+- [x] Test file: fixed `yaml_block`, `ci_gate_environment` defaults, `F332_*` constants with the env tuple moved, the two gate helpers, the scan with the explicit-key, anchor, alias and tag refusals, the three new tests, and the F-X325 and F-X328 edits of Approach 5
+- [x] GREEN: the five named tests, then the whole policy suite, the differential and the call comparison
+- [x] HLD 12 and HLD 15 text, prose check
+- [x] Independent `/microscope` review
+- [x] One labelled commit `F-X332, make the CI gate fail when any required CI job fails`, with a body paragraph naming the gate restructure, the helper fix and the scan, and `Tests,` and `Harness, unchanged` trailer lines
 - [ ] Integrated before the single hosted push, then H1 to H4 at the final gate
 
 ## Contract closure
@@ -409,3 +409,5 @@ The claude INT approves revision 5 (sha256 fa9ad609) after 5 independent design 
 ## INT clarification, microscope pass 1 scope, 2026-11-13
 
 Recorded by the claude INT from microscope pass 1 (`~/rdocx-temp-custody-20261112/s961-f332-impl-1/reviews/F-X332-microscope-pass-1.md`). Two policy gaps are closed inside this story, so the HLD 12 and HLD 15 sentences stay true as written. First, the policy refuses any operative `continue-on-error` key anywhere in ci.yml, at workflow, job or step level, because on GitHub it turns a failing selected job into `success` before the gate reads it. ci.yml has none today. Second, every job's direct `name:` line is pinned exactly as a single-line scalar, so a second job cannot carry the `CI gate` name through an escape, a folded or plain multi-line scalar or an expression, and a new job or a renamed one needs a deliberate test edit. The ruleset's acceptance of a same-named check run from another workflow or app stays the Known limit already recorded. Every single-line scan change the review found surviving becomes a named scan mutation, the mode matrix gains cases that tell each job selector apart, the shallow-comment mutations check their label, and the HLD 12 sentence on which jobs follow the detector outputs is made exact for owner-only mode and the scheduled route.
+
+Checklist note, 2026-11-13, claude INT at integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f332-impl-1`, and the worker ticked them in its behaviour commit `0bd22152`. Microscope pass 1 widened the story by INT ruling at `0af573ac` to refuse any operative `continue-on-error` and to pin every job's name line. The writer also refuses a backslash in a double-quoted key or a single-line flow collection, because an escaped key can spell `continue-on-error`, and requires every direct job key to be a plain unrepeated key, because a spaced or quoted duplicate `name` can carry `CI gate`. The HLD 12 policy sentence also names those rules, beyond the HLD impact text, and pass 3 judged it accurate. The predecessor gate accepts 96 of 96 wrong results, the new tests fail on the Base and pass with every named mutation, the differential and the `yaml_block` call comparison show only the intended differences, and the policy suite passes. Independent microscope passes 1 to 3 ended at 0 defects, 0 smells and 0 nitpicks. The single hosted push and one normal manual dispatch, A8 and H1 to H4, stay pending at the final gate and are confirmed with the user under Q-F332-6 first.

@@ -4531,7 +4531,7 @@ in CI.
 | msrv | Install exact uv 0.10.2, fetch both pinned corpora, then run `cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py` under Rust 1.93 with an isolated uv cache and 8 MiB Rust test-thread stack. The job uses development optimization1 with debug assertions and overflow checks explicitly enabled. |
 | python-bindings | On pull requests, build each Python package with `maturin develop --locked` in its own Python 3.12.9 environment. The presentation cell mounts the SHA-256-pinned LibreOffice 26.2.5 macOS image, verifies build 26.2.5.2, and exposes `soffice` to the original Issue 158 deck workflow. Both cells then run their complete pytest directory with pinned Poppler 26.01.0. |
 | supply-chain | `cargo-deny check` |
-| ci-gate | Always validate that every selected filtered job succeeded and every unselected filtered job was skipped |
+| ci-gate | Always run, need every other job, and require each to succeed when its mode selects it and to be skipped otherwise. Outside owner-only mode that includes `no-default-features`, `release-regressions`, `clippy`, `fmt`, `doc` and `package-oxml-layout` |
 | python-wheels | On manual dispatch, build six cp39-abi3 wheels and one source distribution for each Python package. On a `py-rdocx-v*` or `py-rpptx-v*` tag, build, validate, and publish only the selected package's seven artifacts. Install and test every compatible built artifact in a fresh environment. |
 
 MHTML uses the existing test, clippy, fmt, doc, wasm, hash-harness, and package
@@ -4557,18 +4557,33 @@ closure from current manifests so a new dependency requires its route. A documen
 change selects `prose` and skips the filtered product jobs. The supply-chain
 job also runs on the weekly schedule without change detection.
 
-`ci-gate` has `if: always()` and depends on the detector plus every filtered
-job. It accepts only `success` for a selected job and only `skipped` for an
-unselected job. Failure, cancellation, an unexpected skip, or a failed change
-detector makes the aggregate gate fail. On the scheduled route, it requires
-the detector to be skipped and the supply-chain job to succeed. The stable
-aggregate check exists in the tracked workflow. Active repository ruleset
-`21823007` protects the default branch with exact required status `CI gate`.
-The check does not require a current-base SHA and applies when the ref is
-created. The effective `main` rules contain only that required check. The
-ruleset has exactly one bypass actor, repository role `admin` with numeric
-actor ID 5 in `always` mode. This permits the reviewed direct sprint-close
-push while ordinary pull requests remain subject to the aggregate gate.
+`ci-gate` has `if: always()` and needs every other job of the workflow. It
+reads each needed result once, after the mode is decided, and accepts only
+`success` for a job the mode selects and only `skipped` for one it does not.
+Outside the scheduled and owner-only routes the detector must succeed and the
+nine filtered jobs follow its outputs. The owner-only route skips all of them.
+The six unfiltered jobs are selected in every mode except owner-only, owner
+compatibility only in owner-only mode, the F283 benchmark only when requested,
+and the native SemVer jobs only on a push to `main` or a normal manual run of
+this repository. Failure, cancellation, an unexpected skip, an empty result or
+a failed change detector makes the aggregate gate fail. On the scheduled
+route, it requires the detector and the eight other filtered jobs to be
+skipped and the supply-chain and six unfiltered jobs to succeed. A structural
+policy test pins the gate's needs, keys, steps and script, pins every job's
+name line, refuses `continue-on-error` anywhere in the workflow, because it
+would report a failed job as `success`, and runs the script in every mode. The
+workflow stays printable ASCII, uses no explicit keys, anchors, aliases, tags
+or escaped keys, and closes every quoted scalar and flow collection on its own
+line, because a lenient loader such as libyaml would otherwise read structure
+that no line shows, such as later jobs or steps swallowed as string content or
+a key spelled by an alias. The stable aggregate check exists in the tracked
+workflow. Active repository ruleset `21823007` protects the default branch
+with exact required status `CI gate`. The check does not require a
+current-base SHA and applies when the ref is created. The effective `main`
+rules contain only that required check. The ruleset has exactly one bypass
+actor, repository role `admin` with numeric actor ID 5 in `always` mode. This
+permits the reviewed direct sprint-close push while ordinary pull requests
+remain subject to the aggregate gate.
 
 The protection proof is bound to reviewed and verified S58 SHA
 `31c51f04f1a9e7c6a198ef16eebba0d782a5827a`. Docs-only PR

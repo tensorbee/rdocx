@@ -1647,31 +1647,22 @@ jobs:
             echo "Owner-only mode cannot request F283 benchmarks" >&2
             exit 1
           fi
-          check_result "$F283_REQUESTED" "$F283_RESULT" f283-linux-release-benchmarks
 
-          for result in "$SEMVER_LINUX" "$SEMVER_MACOS" "$SEMVER_WINDOWS" "$SEMVER_SIGN"; do
-            if [ "$SEMVER_REQUIRED" = "true" ]; then test "$result" = "success"; else test "$result" = "skipped"; fi
-          done
           if [ "$OWNER_MODE" = "true" ]; then
-            test "$OWNER_RESULT" = "success"
-            test "$CHANGES_RESULT" = "skipped"
-            test "$NO_DEFAULT_FEATURES_RESULT" = "skipped"
-            test "$RELEASE_REGRESSIONS_RESULT" = "skipped"
-            test "$CLIPPY_RESULT" = "skipped"
-            test "$FMT_RESULT" = "skipped"
-            test "$DOC_RESULT" = "skipped"
-            test "$PACKAGE_OXML_LAYOUT_RESULT" = "skipped"
-            for result in "$TEST_RESULT" "$MSRV_RESULT" "$WASM_RESULT" "$PYTHON_BINDINGS_RESULT" \
-              "$PRESENTATION_FIDELITY_RESULT" "$WORD_FIDELITY_RESULT" "$HASH_HARNESS_RESULT" \
-              "$SUPPLY_CHAIN_RESULT" "$PROSE_RESULT"; do
-              test "$result" = "skipped"
-            done
-            exit 0
-          fi
-          test "$OWNER_RESULT" = "skipped"
-
-          if [ "$EVENT_NAME" = "schedule" ]; then
-            test "$CHANGES_RESULT" = "skipped"
+            changes_selected=false
+            unfiltered_selected=false
+            test_selected=false
+            msrv_selected=false
+            wasm_selected=false
+            python_bindings_selected=false
+            presentation_fidelity_selected=false
+            word_fidelity_selected=false
+            hash_harness_selected=false
+            supply_chain_selected=false
+            prose_selected=false
+          elif [ "$EVENT_NAME" = "schedule" ]; then
+            changes_selected=false
+            unfiltered_selected=true
             test_selected=false
             msrv_selected=false
             wasm_selected=false
@@ -1682,7 +1673,8 @@ jobs:
             supply_chain_selected=true
             prose_selected=false
           else
-            test "$CHANGES_RESULT" = "success"
+            changes_selected=true
+            unfiltered_selected=true
             test_selected="$TEST_SELECTED"
             msrv_selected="$MSRV_SELECTED"
             wasm_selected="$WASM_SELECTED"
@@ -1694,6 +1686,19 @@ jobs:
             prose_selected="$PROSE_SELECTED"
           fi
 
+          check_result "$OWNER_MODE" "$OWNER_RESULT" owner-compatibility
+          check_result "$F283_REQUESTED" "$F283_RESULT" f283-linux-release-benchmarks
+          check_result "$SEMVER_REQUIRED" "$SEMVER_LINUX" semver-linux
+          check_result "$SEMVER_REQUIRED" "$SEMVER_MACOS" semver-macos
+          check_result "$SEMVER_REQUIRED" "$SEMVER_WINDOWS" semver-windows
+          check_result "$SEMVER_REQUIRED" "$SEMVER_SIGN" semver-sign
+          check_result "$changes_selected" "$CHANGES_RESULT" changes
+          check_result "$unfiltered_selected" "$NO_DEFAULT_FEATURES_RESULT" no-default-features
+          check_result "$unfiltered_selected" "$RELEASE_REGRESSIONS_RESULT" release-regressions
+          check_result "$unfiltered_selected" "$CLIPPY_RESULT" clippy
+          check_result "$unfiltered_selected" "$FMT_RESULT" fmt
+          check_result "$unfiltered_selected" "$DOC_RESULT" doc
+          check_result "$unfiltered_selected" "$PACKAGE_OXML_LAYOUT_RESULT" package-oxml-layout
           check_result "$test_selected" "$TEST_RESULT" test
           check_result "$msrv_selected" "$MSRV_RESULT" msrv
           check_result "$wasm_selected" "$WASM_RESULT" wasm

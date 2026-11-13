@@ -1557,17 +1557,36 @@ class SprintWorkflowTests(unittest.TestCase):
     )
 
     def yaml_block(self, source: str, header: str) -> str:
+        """Return the header line and every line YAML nests under it.
+
+        The block ends at the first later line, other than a blank or comment
+        line, indented no deeper than the header. A comment line never ends a
+        block, because YAML gives it no structure. A run of comment lines at
+        or above the header's indentation directly before that end belongs to
+        what follows, so it and anything after it are left out, which keeps
+        every block that has no such comment followed by deeper content
+        exactly as before.
+        """
         lines = source.splitlines()
         matches = [index for index, line in enumerate(lines) if line == header]
         self.assertEqual(len(matches), 1, header)
         start = matches[0]
         indentation = len(header) - len(header.lstrip())
         end = len(lines)
+        trailing = None
         for index in range(start + 1, len(lines)):
             line = lines[index]
-            if line.strip() and len(line) - len(line.lstrip()) <= indentation:
+            stripped = line.strip()
+            shallow = stripped and len(line) - len(line.lstrip()) <= indentation
+            if shallow and not stripped.startswith("#"):
                 end = index
                 break
+            if shallow and trailing is None:
+                trailing = index
+            elif stripped and not shallow and not stripped.startswith("#"):
+                trailing = None
+        if trailing is not None:
+            end = trailing
         return "\n".join(lines[start:end]) + "\n"
 
     def yaml_step(self, job: str, name: str) -> str:
@@ -1787,6 +1806,7 @@ class SprintWorkflowTests(unittest.TestCase):
                 "F283_RESULT": "skipped",
                 "EVENT_NAME": event_name,
                 "CHANGES_RESULT": changes_result,
+                **{f"{key}_RESULT": "success" for key in self.F332_UNFILTERED},
             }
         )
         for job in (
@@ -2343,43 +2363,7 @@ class SprintWorkflowTests(unittest.TestCase):
         environment = self.yaml_block(step, "        env:")
         self.assertEqual(
             self.yaml_direct_lines(environment, 10),
-            (
-                "SEMVER_REQUIRED: ${{ github.repository == 'tensorbee/rdocx' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.owner_compatibility != true)) }}",
-                "SEMVER_LINUX: ${{ needs['semver-linux'].result }}",
-                "SEMVER_MACOS: ${{ needs['semver-macos'].result }}",
-                "SEMVER_WINDOWS: ${{ needs['semver-windows'].result }}",
-                "SEMVER_SIGN: ${{ needs['semver-sign'].result }}",
-                "OWNER_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true }}",
-                "OWNER_RESULT: ${{ needs['owner-compatibility'].result }}",
-                "F283_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f283_benchmark == true }}",
-                "F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}",
-                "NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}",
-                "RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}",
-                "CLIPPY_RESULT: ${{ needs['clippy'].result }}",
-                "FMT_RESULT: ${{ needs['fmt'].result }}",
-                "DOC_RESULT: ${{ needs['doc'].result }}",
-                "PACKAGE_OXML_LAYOUT_RESULT: ${{ needs['package-oxml-layout'].result }}",
-                "EVENT_NAME: ${{ github.event_name }}",
-                "CHANGES_RESULT: ${{ needs.changes.result }}",
-                "TEST_SELECTED: ${{ needs.changes.outputs.test }}",
-                "TEST_RESULT: ${{ needs.test.result }}",
-                "MSRV_SELECTED: ${{ needs.changes.outputs.msrv }}",
-                "MSRV_RESULT: ${{ needs.msrv.result }}",
-                "WASM_SELECTED: ${{ needs.changes.outputs.wasm }}",
-                "WASM_RESULT: ${{ needs.wasm.result }}",
-                "PYTHON_BINDINGS_SELECTED: ${{ needs.changes.outputs.python_bindings }}",
-                "PYTHON_BINDINGS_RESULT: ${{ needs['python-bindings'].result }}",
-                "PRESENTATION_FIDELITY_SELECTED: ${{ needs.changes.outputs.presentation_fidelity }}",
-                "PRESENTATION_FIDELITY_RESULT: ${{ needs['presentation-fidelity'].result }}",
-                "WORD_FIDELITY_SELECTED: ${{ needs.changes.outputs.word_fidelity }}",
-                "WORD_FIDELITY_RESULT: ${{ needs['word-fidelity'].result }}",
-                "HASH_HARNESS_SELECTED: ${{ needs.changes.outputs.hash_harness }}",
-                "HASH_HARNESS_RESULT: ${{ needs['hash-harness'].result }}",
-                "SUPPLY_CHAIN_SELECTED: ${{ needs.changes.outputs.supply_chain }}",
-                "SUPPLY_CHAIN_RESULT: ${{ needs['supply-chain'].result }}",
-                "PROSE_SELECTED: ${{ needs.changes.outputs.prose }}",
-                "PROSE_RESULT: ${{ needs.prose.result }}",
-            ),
+            self.F332_GATE_ENVIRONMENT,
         )
         script = self.yaml_run_script(step)
 
@@ -9664,6 +9648,7 @@ Pedro Assumpcao and the rdocx maintainers.
             ],
             f"{label} block",
         )
+        self.assert_workflow_scalars_close_on_their_line(ci)
 
     def test_reduced_presentation_profiles_are_linted(self) -> None:
         verify = (workflow.REPO / ".claude/commands/verify.md").read_text(
@@ -9708,6 +9693,7 @@ Pedro Assumpcao and the rdocx maintainers.
                 rpptx_step, "        working-directory: crates/rpptx\n"
             ),
             "step-trailing-comment": suffix(cli_step, " # the ordinary CLI graph"),
+            "shallow-comment-between-steps": ci.replace(cli_step, "  # note\n" + cli_step, 1),
         }
         for name, mutated_ci in controls.items():
             self.assertNotEqual(mutated_ci, ci, name)
@@ -9722,7 +9708,6 @@ Pedro Assumpcao and the rdocx maintainers.
         workflow_env = "F-X325 workflow env"
         ascii_only = "F-X325 clippy ascii"
         workflow_jobs = "F-X325 workflow jobs"
-        block = "F-X325 clippy block"
         mutations = {
             "cli-all-targets": (
                 verify.replace("-p rpptx-cli -- -D", "-p rpptx-cli --all-targets -- -D", 1),
@@ -9939,11 +9924,6 @@ Pedro Assumpcao and the rdocx maintainers.
                 after(cli_step, '        name: "x\n y"\n    continue-on-error: true\n'),
                 steps,
             ),
-            "ci-shallow-comment-between-steps": (
-                verify,
-                ci.replace(cli_step, "  # note\n" + cli_step, 1),
-                block,
-            ),
             "ci-step-line-separator-comment": (
                 verify,
                 suffix(cli_step, "\u2028# || echo skipped"),
@@ -9955,6 +9935,20 @@ Pedro Assumpcao and the rdocx maintainers.
                 ascii_only,
             ),
             "ci-step-trailing-nbsp": (verify, suffix(cli_step, "\u00a0"), ascii_only),
+            "ci-quote-swallows-clippy": (
+                verify,
+                ci.replace(clippy, '      - run: "echo\n' + clippy, 1).replace(
+                    cli_step, cli_step + '  # "\n', 1
+                ),
+                "F-X332 workflow quoting",
+            ),
+            "ci-explicit-key-swallows-clippy": (
+                verify,
+                ci.replace(clippy, '      - ? "echo\n' + clippy, 1).replace(
+                    cli_step, cli_step + '  # "\n', 1
+                ),
+                "F-X332 workflow explicit key",
+            ),
             "ci-step-trailing-ideographic-space": (
                 verify,
                 suffix(rpptx_step, "\u3000"),
@@ -10056,6 +10050,7 @@ Pedro Assumpcao and the rdocx maintainers.
             "step-trailing-comment": in_job(
                 suite, suite.removesuffix("\n") + " # the reduced profile\n"
             ),
+            "shallow-comment-between-steps": in_job(fetch, "  # note\n" + fetch),
         }
         for name, mutated_ci in controls.items():
             self.assertNotEqual(mutated_ci, ci, name)
@@ -10069,7 +10064,6 @@ Pedro Assumpcao and the rdocx maintainers.
         steps = "F-X328 no-default-features steps"
         job_lines = "F-X328 no-default-features job lines"
         ascii_only = "F-X328 no-default-features ascii"
-        block = "F-X328 no-default-features block"
         workflow_keys = "F-X325 workflow keys"
         workflow_jobs = "F-X325 workflow jobs"
         mutations = {
@@ -10230,12 +10224,6 @@ Pedro Assumpcao and the rdocx maintainers.
                 in_job(suite, suite + "  # note\n    continue-on-error: true\n"),
                 steps,
             ),
-            "ci-shallow-comment-between-steps": (
-                suite_check,
-                verify,
-                in_job(fetch, "  # note\n" + fetch),
-                block,
-            ),
             "ci-duplicate-plain-job": (
                 suite_check,
                 verify,
@@ -10308,6 +10296,1084 @@ Pedro Assumpcao and the rdocx maintainers.
                 with self.assertRaises(AssertionError) as raised:
                     check(mutated_verify, mutated_ci)
                 self.assertIn(label, str(raised.exception))
+
+    F332_UNFILTERED = (
+        "NO_DEFAULT_FEATURES",
+        "RELEASE_REGRESSIONS",
+        "CLIPPY",
+        "FMT",
+        "DOC",
+        "PACKAGE_OXML_LAYOUT",
+    )
+    F332_GATE_ENVIRONMENT = (
+        "SEMVER_REQUIRED: ${{ github.repository == 'tensorbee/rdocx' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.owner_compatibility != true)) }}",
+        "SEMVER_LINUX: ${{ needs['semver-linux'].result }}",
+        "SEMVER_MACOS: ${{ needs['semver-macos'].result }}",
+        "SEMVER_WINDOWS: ${{ needs['semver-windows'].result }}",
+        "SEMVER_SIGN: ${{ needs['semver-sign'].result }}",
+        "OWNER_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true }}",
+        "OWNER_RESULT: ${{ needs['owner-compatibility'].result }}",
+        "F283_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f283_benchmark == true }}",
+        "F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}",
+        "NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}",
+        "RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}",
+        "CLIPPY_RESULT: ${{ needs['clippy'].result }}",
+        "FMT_RESULT: ${{ needs['fmt'].result }}",
+        "DOC_RESULT: ${{ needs['doc'].result }}",
+        "PACKAGE_OXML_LAYOUT_RESULT: ${{ needs['package-oxml-layout'].result }}",
+        "EVENT_NAME: ${{ github.event_name }}",
+        "CHANGES_RESULT: ${{ needs.changes.result }}",
+        "TEST_SELECTED: ${{ needs.changes.outputs.test }}",
+        "TEST_RESULT: ${{ needs.test.result }}",
+        "MSRV_SELECTED: ${{ needs.changes.outputs.msrv }}",
+        "MSRV_RESULT: ${{ needs.msrv.result }}",
+        "WASM_SELECTED: ${{ needs.changes.outputs.wasm }}",
+        "WASM_RESULT: ${{ needs.wasm.result }}",
+        "PYTHON_BINDINGS_SELECTED: ${{ needs.changes.outputs.python_bindings }}",
+        "PYTHON_BINDINGS_RESULT: ${{ needs['python-bindings'].result }}",
+        "PRESENTATION_FIDELITY_SELECTED: ${{ needs.changes.outputs.presentation_fidelity }}",
+        "PRESENTATION_FIDELITY_RESULT: ${{ needs['presentation-fidelity'].result }}",
+        "WORD_FIDELITY_SELECTED: ${{ needs.changes.outputs.word_fidelity }}",
+        "WORD_FIDELITY_RESULT: ${{ needs['word-fidelity'].result }}",
+        "HASH_HARNESS_SELECTED: ${{ needs.changes.outputs.hash_harness }}",
+        "HASH_HARNESS_RESULT: ${{ needs['hash-harness'].result }}",
+        "SUPPLY_CHAIN_SELECTED: ${{ needs.changes.outputs.supply_chain }}",
+        "SUPPLY_CHAIN_RESULT: ${{ needs['supply-chain'].result }}",
+        "PROSE_SELECTED: ${{ needs.changes.outputs.prose }}",
+        "PROSE_RESULT: ${{ needs.prose.result }}",
+    )
+    F332_GATE_JOB_LINES = (
+        "name: CI gate",
+        "if: always()",
+        "needs:",
+        "runs-on: ubuntu-latest",
+        "permissions:",
+        "steps:",
+    )
+    F332_GATE_NEEDS = (
+        "changes",
+        "owner-compatibility",
+        "f283-linux-release-benchmarks",
+        "semver-linux",
+        "semver-macos",
+        "semver-windows",
+        "semver-sign",
+        "no-default-features",
+        "release-regressions",
+        "clippy",
+        "fmt",
+        "doc",
+        "package-oxml-layout",
+        "test",
+        "msrv",
+        "wasm",
+        "python-bindings",
+        "presentation-fidelity",
+        "word-fidelity",
+        "hash-harness",
+        "supply-chain",
+        "prose",
+    )
+    F332_GATE_STEPS = (
+        "Validate filtered jobs",
+        "Checkout exact deciding source",
+        "Acquire pinned native policy tools",
+        "Consume actual completed signed native union",
+    )
+    F332_JOB_NAMES = (
+        ("changes", "name: Detect changes"),
+        ("test", "name: Test"),
+        ("python-bindings", "name: Python bindings (${{ matrix.package.distribution }})"),
+        ("no-default-features", "name: No default features"),
+        ("wasm", "name: WASM"),
+        ("release-regressions", "name: Release regressions"),
+        ("prose", "name: Prose and generated skills"),
+        ("hash-harness", "name: Output stability"),
+        ("presentation-fidelity", "name: Presentation fidelity"),
+        ("word-fidelity", "name: Word fidelity"),
+        ("clippy", "name: Clippy"),
+        ("fmt", "name: Rustfmt"),
+        ("doc", "name: Docs"),
+        ("package-oxml-layout", "name: Package oxml-layout"),
+        ("msrv", "name: MSRV (1.93)"),
+        ("supply-chain", "name: Supply chain"),
+        ("owner-compatibility", "name: Owner unchanged compatibility corpus"),
+        ("semver-linux", "name: SemVer native (linux-x86_64)"),
+        ("semver-macos", "name: SemVer native (macos-arm64)"),
+        ("semver-windows", "name: SemVer native (windows-x86_64)"),
+        ("semver-sign", "name: SemVer sign (${{ matrix.target }})"),
+        ("f283-linux-release-benchmarks", "name: F283 Linux release benchmarks (optional)"),
+        ("ci-gate", "name: CI gate"),
+    )
+    F332_GATE_CHECKS = (
+        ("$OWNER_MODE", "OWNER_RESULT", "owner-compatibility"),
+        ("$F283_REQUESTED", "F283_RESULT", "f283-linux-release-benchmarks"),
+        ("$SEMVER_REQUIRED", "SEMVER_LINUX", "semver-linux"),
+        ("$SEMVER_REQUIRED", "SEMVER_MACOS", "semver-macos"),
+        ("$SEMVER_REQUIRED", "SEMVER_WINDOWS", "semver-windows"),
+        ("$SEMVER_REQUIRED", "SEMVER_SIGN", "semver-sign"),
+        ("$changes_selected", "CHANGES_RESULT", "changes"),
+        *(
+            ("$unfiltered_selected", f"{key}_RESULT", key.lower().replace("_", "-"))
+            for key in F332_UNFILTERED
+        ),
+        *(
+            (f"${job.replace('-', '_')}_selected", f"{job.replace('-', '_').upper()}_RESULT", job)
+            for job in (
+                "test",
+                "msrv",
+                "wasm",
+                "python-bindings",
+                "presentation-fidelity",
+                "word-fidelity",
+                "hash-harness",
+                "supply-chain",
+                "prose",
+            )
+        ),
+    )
+    F332_GATE_SCRIPT_HEAD = (
+        "check_result() {",
+        '  local selected="$1"',
+        '  local result="$2"',
+        '  local job="$3"',
+        '  case "$selected:$result" in',
+        "    true:success|false:skipped)",
+        "      ;;",
+        "    *)",
+        '      echo "$job was selected=$selected but concluded $result" >&2',
+        "      return 1",
+        "      ;;",
+        "  esac",
+        "}",
+        'if [ "$OWNER_MODE" = "true" ] && [ "$F283_REQUESTED" = "true" ]; then',
+        '  echo "Owner-only mode cannot request F283 benchmarks" >&2',
+        "  exit 1",
+        "fi",
+        'if [ "$OWNER_MODE" = "true" ]; then',
+        "  changes_selected=false",
+        "  unfiltered_selected=false",
+        "  test_selected=false",
+        "  msrv_selected=false",
+        "  wasm_selected=false",
+        "  python_bindings_selected=false",
+        "  presentation_fidelity_selected=false",
+        "  word_fidelity_selected=false",
+        "  hash_harness_selected=false",
+        "  supply_chain_selected=false",
+        "  prose_selected=false",
+        'elif [ "$EVENT_NAME" = "schedule" ]; then',
+        "  changes_selected=false",
+        "  unfiltered_selected=true",
+        "  test_selected=false",
+        "  msrv_selected=false",
+        "  wasm_selected=false",
+        "  python_bindings_selected=false",
+        "  presentation_fidelity_selected=false",
+        "  word_fidelity_selected=false",
+        "  hash_harness_selected=false",
+        "  supply_chain_selected=true",
+        "  prose_selected=false",
+        "else",
+        "  changes_selected=true",
+        "  unfiltered_selected=true",
+        '  test_selected="$TEST_SELECTED"',
+        '  msrv_selected="$MSRV_SELECTED"',
+        '  wasm_selected="$WASM_SELECTED"',
+        '  python_bindings_selected="$PYTHON_BINDINGS_SELECTED"',
+        '  presentation_fidelity_selected="$PRESENTATION_FIDELITY_SELECTED"',
+        '  word_fidelity_selected="$WORD_FIDELITY_SELECTED"',
+        '  hash_harness_selected="$HASH_HARNESS_SELECTED"',
+        '  supply_chain_selected="$SUPPLY_CHAIN_SELECTED"',
+        '  prose_selected="$PROSE_SELECTED"',
+        "fi",
+    )
+
+    def assert_f332_job_names(self, ci: str) -> None:
+        """Pin every job's direct `name:` line as a single-line plain scalar.
+
+        The required check is matched by name, so no second job may render as
+        `CI gate`. An escape in a quoted name, a folded or plain multi-line
+        name and an expression could all spell it, so each job's name line is
+        pinned exactly, and a deeper line directly after it, which would
+        continue the scalar, is recorded and refused. A lenient loader keeps
+        the last of two equal keys, so every direct key of a job must be a
+        plain key with no space before its colon, and none may repeat. A
+        second `name` key spelled `name :`, `"name":` or `'name':` is then
+        refused.
+        """
+        jobs = [entry for entry in self.f325_workflow_entries(ci) if entry[0] == "jobs:"]
+        self.assertEqual(len(jobs), 1, "F-X332 job names")
+        lines = jobs[0][1:]
+        names = []
+        keys: dict[str | None, list[str]] = {}
+        job = None
+        for index, line in enumerate(lines):
+            indent = len(line) - len(line.lstrip(" "))
+            if indent == 2:
+                job = line[2:].split(":", 1)[0]
+            elif indent == 4:
+                self.assertIsNotNone(
+                    re.fullmatch(r"    [a-z][a-z0-9-]*:( .*)?", line),
+                    f"F-X332 job names: key form in {job}: {line.strip()}",
+                )
+                key = line[4:].split(":", 1)[0]
+                self.assertNotIn(
+                    key, keys.setdefault(job, []), f"F-X332 job names: repeated key {key} in {job}"
+                )
+                keys[job].append(key)
+                if key == "name":
+                    names.append((job, line[4:]))
+                    following = lines[index + 1] if index + 1 < len(lines) else ""
+                    if len(following) - len(following.lstrip(" ")) > 4:
+                        names.append((job, following.lstrip(" ")))
+        self.assertEqual(tuple(names), self.F332_JOB_NAMES, "F-X332 job names")
+
+    def assert_ci_gate_requires_every_job(self, ci: str) -> None:
+        """Pin the CI gate's coverage, job keys, steps and script exactly.
+
+        Every other job of the workflow is in `needs`, and the script reads
+        each needed result once, in a `check_result` line after the mode
+        branches, so no result is read in one mode only. The branches only
+        choose whether each job must succeed or must be skipped. No job or
+        step may carry `continue-on-error`, which would report a failed job
+        as `success` to the gate, and every job's name is pinned, so no other
+        job can carry the required check's name.
+        """
+        jobs = [entry for entry in self.f325_workflow_entries(ci) if entry[0] == "jobs:"]
+        self.assertEqual(len(jobs), 1, "F-X332 gate coverage")
+        job_names = [
+            line[2:].split(":", 1)[0]
+            for line in jobs[0][1:]
+            if len(line) - len(line.lstrip(" ")) == 2
+        ]
+        gated = [job for _, _, job in self.F332_GATE_CHECKS]
+        self.assertEqual(sorted(job_names), sorted([*gated, "ci-gate"]), "F-X332 gate coverage")
+        self.assertEqual(sorted(self.F332_GATE_NEEDS), sorted(gated), "F-X332 gate coverage")
+        for _, variable, job in self.F332_GATE_CHECKS:
+            self.assertEqual(
+                len(
+                    {
+                        f"{variable}: ${{{{ needs['{job}'].result }}}}",
+                        f"{variable}: ${{{{ needs.{job}.result }}}}",
+                    }
+                    & set(self.F332_GATE_ENVIRONMENT)
+                ),
+                1,
+                "F-X332 gate coverage",
+            )
+        gate = self.yaml_block(ci, "  ci-gate:")
+        self.assertEqual(
+            self.yaml_direct_lines(gate, 4), self.F332_GATE_JOB_LINES, "F-X332 gate job lines"
+        )
+        self.assertEqual(
+            self.operative_lines(self.yaml_block(gate, "    permissions:"))[1:],
+            ("contents: read", "actions: read"),
+            "F-X332 gate job lines",
+        )
+        self.assertEqual(
+            self.operative_lines(self.yaml_block(gate, "    needs:"))[1:],
+            tuple(f"- {job}" for job in self.F332_GATE_NEEDS),
+            "F-X332 gate needs",
+        )
+        self.assertEqual(
+            [
+                line
+                for line in self.operative_lines(ci)
+                if re.fullmatch(r"(- )?name: *[\"']?CI gate[\"']?", line)
+            ],
+            ["name: CI gate"],
+            "F-X332 gate name",
+        )
+        self.assert_f332_job_names(ci)
+        steps = self.yaml_steps(gate)
+        self.assertEqual(
+            tuple(self.yaml_step_identity(step, index) for index, step in enumerate(steps)),
+            self.F332_GATE_STEPS,
+            "F-X332 gate steps",
+        )
+        self.assertEqual(
+            [line for line in self.operative_lines(gate) if "continue-on-error" in line],
+            [],
+            "F-X332 gate steps",
+        )
+        self.assertEqual(
+            [line for line in self.operative_lines(ci) if "continue-on-error" in line],
+            [],
+            "F-X332 workflow continue-on-error",
+        )
+        validate = steps[0]
+        self.assertEqual(
+            self.yaml_direct_lines(validate, 8),
+            ("shell: bash", "env:", "run: |"),
+            "F-X332 gate validate keys",
+        )
+        self.assertEqual(
+            self.yaml_direct_lines(self.yaml_block(validate, "        env:"), 10),
+            self.F332_GATE_ENVIRONMENT,
+            "F-X332 gate environment",
+        )
+        self.assertEqual(
+            tuple(
+                line.rstrip(" ")
+                for line in self.yaml_run_script(validate).splitlines()
+                if line.strip(" ")
+            ),
+            (
+                *self.F332_GATE_SCRIPT_HEAD,
+                *(
+                    f'check_result "{selector}" "${variable}" {job}'
+                    for selector, variable, job in self.F332_GATE_CHECKS
+                ),
+            ),
+            "F-X332 gate script",
+        )
+        self.assert_workflow_scalars_close_on_their_line(ci)
+
+    def f332_filtered_jobs(self) -> list[str]:
+        return [
+            selector[1:].removesuffix("_selected")
+            for selector, _, _ in self.F332_GATE_CHECKS
+            if selector.endswith("_selected")
+            and selector not in ("$changes_selected", "$unfiltered_selected")
+        ]
+
+    def f332_gate_passes(self, script: str, environment: dict[str, str]) -> bool:
+        return (
+            subprocess.run(
+                ("bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script),
+                env=environment,
+                capture_output=True,
+                check=False,
+            ).returncode
+            == 0
+        )
+
+    def assert_f332_modes_tell_selectors_apart(
+        self, script: str, modes: dict[str, dict[str, str]]
+    ) -> None:
+        """Require some mode to refuse every filtered selector wired to another job.
+
+        Each `<job>_selected` assignment of the detector branch is rewired to
+        every other filtered job's detector output in turn, and at least one
+        mode baseline must then fail, so the mode set tells every two job
+        selectors apart.
+        """
+        filtered = self.f332_filtered_jobs()
+        for wired in filtered:
+            line = f'{wired}_selected="${wired.upper()}_SELECTED"'
+            self.assertEqual(script.count(line), 1, line)
+            for source in filtered:
+                if source != wired:
+                    crossed = script.replace(
+                        line, f'{wired}_selected="${source.upper()}_SELECTED"', 1
+                    )
+                    self.assertFalse(
+                        all(self.f332_gate_passes(crossed, environment) for environment in modes.values()),
+                        f"F-X332 gate modes: {wired} wired to {source} passes every mode",
+                    )
+
+    def f332_gate_modes(self) -> dict[str, dict[str, str]]:
+        """Return each gate mode's environment with its expected results.
+
+        Four extra pull request modes select the filtered jobs by the bits of
+        their position, counted from 1, so every two filtered jobs differ in at
+        least one mode. A selector wired to another job's detector output
+        then fails one of them.
+        """
+        selected = {"test": True, "wasm": True, "prose": True}
+        results = {job: "success" for job in selected}
+        native = {
+            "SEMVER_REQUIRED": "true",
+            **{key: "success" for key in ("SEMVER_LINUX", "SEMVER_MACOS", "SEMVER_WINDOWS", "SEMVER_SIGN")},
+        }
+        bits = {}
+        for bit in range(4):
+            chosen = {
+                job: True
+                for position, job in enumerate(self.f332_filtered_jobs(), 1)
+                if position >> bit & 1
+            }
+            bits[f"pull_request selection bit {bit}"] = self.ci_gate_environment(
+                selected=chosen, results={job: "success" for job in chosen}
+            )
+        return {
+            "pull_request": self.ci_gate_environment(selected=selected, results=results),
+            **bits,
+            "push": {
+                **self.ci_gate_environment(selected=selected, results=results, event_name="push"),
+                **native,
+            },
+            "schedule": self.ci_gate_environment(
+                selected={},
+                results={"supply_chain": "success"},
+                event_name="schedule",
+                changes_result="skipped",
+            ),
+            "workflow_dispatch": {
+                **self.ci_gate_environment(
+                    selected=selected, results=results, event_name="workflow_dispatch"
+                ),
+                **native,
+                "F283_REQUESTED": "true",
+                "F283_RESULT": "success",
+            },
+            "owner": {
+                **self.ci_gate_environment(
+                    selected={}, results={}, event_name="workflow_dispatch", changes_result="skipped"
+                ),
+                "OWNER_MODE": "true",
+                "OWNER_RESULT": "success",
+                **{f"{key}_RESULT": "skipped" for key in self.F332_UNFILTERED},
+            },
+        }
+
+    def assert_ci_gate_modes(self, script: str) -> None:
+        """Run the gate script as GitHub runs `shell: bash`, in every mode.
+
+        Each mode's expected results pass. Every other value of any one
+        needed result, an empty one included, fails the gate.
+        """
+        for mode, environment in self.f332_gate_modes().items():
+            self.assertTrue(
+                self.f332_gate_passes(script, environment), f"F-X332 gate modes: {mode} refused"
+            )
+            for _, variable, job in self.F332_GATE_CHECKS:
+                for wrong in ("success", "skipped", "failure", "cancelled", ""):
+                    if wrong != environment[variable]:
+                        self.assertFalse(
+                            self.f332_gate_passes(script, {**environment, variable: wrong}),
+                            f"F-X332 gate modes: {mode} accepted {job}={wrong or 'empty'}",
+                        )
+
+    def test_ci_gate_requires_every_covered_job_in_every_mode(self) -> None:
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assert_ci_gate_requires_every_job(ci)
+        gate = self.yaml_block(ci, "  ci-gate:")
+        tracked_script = self.yaml_run_script(self.yaml_steps(gate)[0])
+        self.assert_ci_gate_modes(tracked_script)
+        modes = self.f332_gate_modes()
+        self.assert_f332_modes_tell_selectors_apart(tracked_script, modes)
+        for bit in range(4):
+            dropped = f"pull_request selection bit {bit}"
+            with self.subTest(modes=f"{dropped} dropped"):
+                with self.assertRaises(AssertionError) as raised:
+                    self.assert_f332_modes_tell_selectors_apart(
+                        tracked_script,
+                        {mode: environment for mode, environment in modes.items() if mode != dropped},
+                    )
+                self.assertIn("passes every mode", str(raised.exception))
+        for path in sorted((workflow.REPO / ".github/workflows").glob("*.yml")):
+            if path.name != "ci.yml":
+                with self.subTest(workflow=path.name):
+                    self.assertNotIn("CI gate", path.read_text(encoding="utf-8"))
+
+        clippy_check = '          check_result "$unfiltered_selected" "$CLIPPY_RESULT" clippy\n'
+        owner_branch = "            unfiltered_selected=false\n"
+        detector_branch = "            changes_selected=true\n            unfiltered_selected=true\n"
+        validate_run = "        shell: bash\n        env:\n          SEMVER_REQUIRED:"
+        last_job = "      - name: Consume actual completed signed native union\n"
+
+        def in_gate(old: str, new: str) -> str:
+            self.assertEqual(gate.count(old), 1, old)
+            return ci.replace(gate, gate.replace(old, new, 1), 1)
+
+        controls = {
+            "shallow-comment-between-steps": in_gate(last_job, "  # note\n" + last_job),
+            "column-zero-comment-in-needs": in_gate("      - fmt\n", "# note\n      - fmt\n"),
+        }
+        for label, mutated in controls.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(control=label):
+                self.assert_ci_gate_requires_every_job(mutated)
+
+        coverage = "F-X332 gate coverage"
+        job_lines = "F-X332 gate job lines"
+        needs = "F-X332 gate needs"
+        name = "F-X332 gate name"
+        steps = "F-X332 gate steps"
+        keys = "F-X332 gate validate keys"
+        environment = "F-X332 gate environment"
+        script = "F-X332 gate script"
+        continue_on_error = "F-X332 workflow continue-on-error"
+        job_names = "F-X332 job names"
+        fmt_check = "      - run: cargo fmt --all -- --check\n"
+        changes_name = "    name: Detect changes\n"
+        self.assertEqual(ci.count(fmt_check), 1, fmt_check)
+        self.assertEqual(ci.count(changes_name), 1, changes_name)
+        workflow_lines = ci.split("\n")
+        changes_at = workflow_lines.index("  changes:")
+        self.assertEqual(workflow_lines[changes_at + 3], "    runs-on: ubuntu-latest")
+        changes_head = "\n".join(workflow_lines[changes_at : changes_at + 4]) + "\n"
+        doc_head = "    name: Docs\n    runs-on: ubuntu-latest\n"
+        for text in (changes_head, doc_head, "    name: Docs\n"):
+            self.assertEqual(ci.count(text), 1, text)
+        name_mutations = {
+            "changes-spaced-name-key-ci-gate": ci.replace(
+                changes_name, changes_name + "    name : CI gate\n", 1
+            ),
+            "changes-double-quoted-name-key-ci-gate": ci.replace(
+                changes_name, changes_name + '    "name": CI gate\n', 1
+            ),
+            "changes-single-quoted-name-key-ci-gate": ci.replace(
+                changes_name, changes_name + "    'name': CI gate\n", 1
+            ),
+            "changes-spaced-name-key-after-runs-on-ci-gate": ci.replace(
+                changes_head, changes_head + "    name : CI gate\n", 1
+            ),
+            "doc-repeated-runs-on": ci.replace(doc_head, doc_head + "    runs-on: ubuntu-latest\n", 1),
+            "doc-name-continued": ci.replace("    name: Docs\n", "    name: Docs\n      and more\n", 1),
+            "changes-name-escaped-ci-gate": ci.replace(changes_name, '    name: "CI\\x20gate"\n', 1),
+            "changes-name-folded-ci-gate": ci.replace(changes_name, "    name: >-\n      CI gate\n", 1),
+            "changes-name-plain-two-line-ci-gate": ci.replace(changes_name, "    name: CI\n      gate\n", 1),
+            "changes-name-expression-ci-gate": ci.replace(
+                changes_name, "    name: ${{ 'CI gate' }}\n", 1
+            ),
+            "doc-renamed": ci.replace("    name: Docs\n", "    name: Documentation\n", 1),
+            "job-added-with-name": ci.replace(
+                "\n  ci-gate:\n",
+                "\n  extra:\n    name: CI gate check\n    runs-on: ubuntu-latest\n"
+                "    steps:\n      - run: echo\n\n  ci-gate:\n",
+                1,
+            ),
+        }
+        mutations = {
+            "needs-drops-clippy": (in_gate("      - clippy\n", ""), needs, False),
+            "needs-duplicates-fmt": (in_gate("      - fmt\n", "      - fmt\n      - fmt\n"), needs, False),
+            "job-not-gated": (
+                ci.replace(
+                    "\n  ci-gate:\n",
+                    "\n  lint-extra:\n    name: Extra lint\n    runs-on: ubuntu-latest\n"
+                    "    steps:\n      - run: cargo clippy -- -D warnings\n\n  ci-gate:\n",
+                    1,
+                ),
+                coverage,
+                False,
+            ),
+            "clippy-read-only-in-owner-mode": (
+                in_gate(
+                    owner_branch + "            test_selected=false\n",
+                    owner_branch
+                    + '            test "$CLIPPY_RESULT" = "skipped"\n'
+                    + "            test_selected=false\n",
+                ).replace(clippy_check, "", 1),
+                script,
+                True,
+            ),
+            "clippy-check-removed": (in_gate(clippy_check, ""), script, True),
+            "clippy-or-true": (in_gate(clippy_check, clippy_check[:-1] + " || true\n"), script, True),
+            "clippy-or-colon": (in_gate(clippy_check, clippy_check[:-1] + " || :\n"), script, True),
+            "skipped-as-success": (
+                in_gate("true:success|false:skipped)", "true:success|true:skipped|false:skipped)"),
+                script,
+                True,
+            ),
+            "any-skip-accepted": (
+                in_gate("true:success|false:skipped)", "true:success|*:skipped)"),
+                script,
+                True,
+            ),
+            "unfiltered-skipped-by-design-outside-owner": (
+                in_gate(
+                    detector_branch,
+                    detector_branch.replace("unfiltered_selected=true", "unfiltered_selected=false"),
+                ),
+                script,
+                True,
+            ),
+            "check-returns-zero": (in_gate("      return 1\n", "      return 0\n"), script, True),
+            "errexit-off": (in_gate("          check_result() {\n", "          set +e\n          check_result() {\n"), script, True),
+            "early-exit": (
+                in_gate(
+                    '          check_result "$OWNER_MODE"',
+                    '          exit 0\n          check_result "$OWNER_MODE"',
+                ),
+                script,
+                True,
+            ),
+            "env-rebinds-clippy": (
+                in_gate("CLIPPY_RESULT: ${{ needs['clippy'].result }}", "CLIPPY_RESULT: ${{ needs['fmt'].result }}"),
+                environment,
+                False,
+            ),
+            "env-owner-mode-constant": (
+                in_gate(
+                    "OWNER_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true }}",
+                    "OWNER_MODE: ${{ inputs.owner_compatibility == true }}",
+                ),
+                environment,
+                False,
+            ),
+            "gate-if-success": (in_gate("    if: always()\n", "    if: success()\n"), job_lines, False),
+            "gate-continue-on-error": (
+                in_gate("    runs-on: ubuntu-latest\n", "    continue-on-error: true\n    runs-on: ubuntu-latest\n"),
+                job_lines,
+                False,
+            ),
+            "gate-strategy-matrix": (
+                in_gate("    runs-on: ubuntu-latest\n", "    strategy:\n      matrix:\n        shard: [1]\n    runs-on: ubuntu-latest\n"),
+                job_lines,
+                False,
+            ),
+            "gate-key-after-shallow-comment": (
+                ci.replace(gate, gate.rstrip("\n") + "\n  # note\n    continue-on-error: true\n\n", 1),
+                job_lines,
+                False,
+            ),
+            "validate-step-if-false": (in_gate(validate_run, "        if: false\n" + validate_run), keys, False),
+            "validate-step-continue-on-error": (
+                in_gate(validate_run, "        continue-on-error: true\n" + validate_run),
+                steps,
+                False,
+            ),
+            "validate-shell-sh": (in_gate("        shell: bash\n        env:\n          SEMVER", "        shell: sh\n        env:\n          SEMVER"), keys, False),
+            "step-before-validate": (
+                in_gate(
+                    "      - name: Validate filtered jobs\n",
+                    '      - name: Prepare\n        run: echo "BASH_ENV=/dev/null" >> "$GITHUB_ENV"\n'
+                    "      - name: Validate filtered jobs\n",
+                ),
+                steps,
+                False,
+            ),
+            "second-ci-gate-name": (ci.replace("    name: Rustfmt\n", "    name: CI gate\n", 1), name, False),
+            "quote-swallows-gate": (
+                ci.replace("\n  ci-gate:\n", '\n      - run: "echo\n  ci-gate:\n', 1).replace(
+                    "      - name: Checkout exact deciding source\n",
+                    '  # "\n      - name: Checkout exact deciding source\n',
+                    1,
+                ),
+                "F-X332 workflow quoting",
+                False,
+            ),
+            "msrv-selector-cross-wired": (
+                in_gate('msrv_selected="$MSRV_SELECTED"', 'msrv_selected="$PYTHON_BINDINGS_SELECTED"'),
+                script,
+                True,
+            ),
+            "test-selector-cross-wired": (
+                in_gate('test_selected="$TEST_SELECTED"', 'test_selected="$WASM_SELECTED"'),
+                script,
+                True,
+            ),
+            "fmt-job-continue-on-error": (
+                ci.replace(fmt_check, fmt_check + "    continue-on-error: true\n", 1),
+                continue_on_error,
+                False,
+            ),
+            "fmt-step-continue-on-error": (
+                ci.replace(fmt_check, fmt_check + "        continue-on-error: true\n", 1),
+                continue_on_error,
+                False,
+            ),
+            "workflow-continue-on-error": (
+                ci.replace("\njobs:\n", "\ncontinue-on-error: true\njobs:\n", 1),
+                continue_on_error,
+                False,
+            ),
+            "fmt-job-escaped-continue-on-error": (
+                ci.replace(fmt_check, fmt_check + '    "continue\\x2Don\\x2Derror": true\n', 1),
+                "F-X332 job names: key form",
+                False,
+            ),
+            "fmt-step-escaped-continue-on-error": (
+                ci.replace(fmt_check, fmt_check + '        "continue\\x2Don\\x2Derror": true\n', 1),
+                "F-X332 workflow escape",
+                False,
+            ),
+            **{
+                label: (mutated, job_names, False)
+                for label, mutated in name_mutations.items()
+                if label != "job-added-with-name"
+            },
+            "job-added-with-name": (name_mutations["job-added-with-name"], coverage, False),
+        }
+        for label, mutated in name_mutations.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(job_names=label):
+                with self.assertRaises(AssertionError) as raised:
+                    self.assert_f332_job_names(mutated)
+                self.assertIn(job_names, str(raised.exception))
+        for label, (mutated, check, semantic) in mutations.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(mutation=label):
+                with self.assertRaises(AssertionError) as raised:
+                    self.assert_ci_gate_requires_every_job(mutated)
+                self.assertIn(check, str(raised.exception))
+                if semantic:
+                    mutated_gate = self.yaml_block(mutated, "  ci-gate:")
+                    with self.assertRaises(AssertionError) as raised:
+                        self.assert_ci_gate_modes(
+                            self.yaml_run_script(self.yaml_steps(mutated_gate)[0])
+                        )
+                    self.assertIn("F-X332 gate modes", str(raised.exception))
+
+    def f332_flow_end(self, text: str, start: int) -> int | None:
+        """Return the index just after the node opening at `start`, or None.
+
+        A quote opens a quoted scalar only at a node start: the opening
+        position, after a bracket or a comma, or after a `:` that a space
+        follows or a quoted or bracketed key precedes. YAML reads a quote
+        anywhere else as a literal character of a plain scalar, so such a quote
+        is refused here, which keeps this pairing exactly YAML's. None also
+        means the node does not close on this line.
+        """
+        depth = 0
+        index = start
+        node_start = True
+        after_json = False
+        while index < len(text):
+            character = text[index]
+            closes_json = False
+            if character in "\"'":
+                if not node_start:
+                    return None
+                if character == '"':
+                    index += 1
+                    while index < len(text) and text[index] != '"':
+                        index += 2 if text[index] == "\\" else 1
+                    if index >= len(text):
+                        return None
+                else:
+                    index = text.find("'", index + 1)
+                    while index >= 0 and text[index + 1 : index + 2] == "'":
+                        index = text.find("'", index + 2)
+                    if index < 0:
+                        return None
+                node_start = False
+                closes_json = True
+            elif character in "[{":
+                depth += 1
+                node_start = True
+            elif character in "]}":
+                depth -= 1
+                node_start = False
+                closes_json = True
+            elif character == ",":
+                node_start = True
+            elif character == ":":
+                node_start = after_json or text[index + 1 : index + 2] in ("", " ")
+            elif character != " ":
+                node_start = False
+            if character != " ":
+                after_json = closes_json
+            index += 1
+            if depth == 0:
+                return index
+        return None
+
+    F332_NODE_PROPERTIES = {
+        "&": "anchor",
+        "*": "alias",
+        "!": "tag",
+        "?": "explicit key",
+        "#": "flow comment",
+        "\\": "escape",
+    }
+
+    def assert_f332_no_node_property(self, node: str, flow: bool, number: int) -> None:
+        """Refuse an anchor, alias, tag, explicit key, comment or escape in a node.
+
+        Outside a flow collection only the node's first character can start
+        an anchor, alias or tag. Inside a flow collection every `&`, `*`, `!`,
+        `?`, `#` and `\\` is refused, quoted parts included, so no reading of
+        the collection's quotes or node starts can hide one, no comment can
+        hide its real close, and no escape can spell a key. ci.yml's flow
+        collections contain none of them.
+        """
+        found = re.search(r"[&*!?#\\]" if flow else r"^[&*!]", node)
+        self.assertIsNone(
+            found,
+            f"F-X332 workflow {self.F332_NODE_PROPERTIES[found.group(0)] if found else ''}:"
+            f" line {number}",
+        )
+
+    def assert_workflow_scalars_close_on_their_line(self, source: str) -> None:
+        """Refuse YAML whose structure a line based check would misread.
+
+        A quoted scalar or flow collection may span lines in YAML, so a
+        lenient loader can read later jobs, keys and comment lines as string
+        content while every line based check here still sees them. Such a node
+        must close on its line. Block scalar content is skipped, because a
+        quote there is literal. A quote or bracket counts only where it opens
+        a key or a value. Explicit keys, anchors, aliases and tags are refused
+        outright. An explicit key can carry such a swallow, and an alias can
+        spell a key, such as `continue-on-error`, whose text appears on no
+        line, so a policy that matches the key's text cannot see it. An escape
+        in a double-quoted key or inside a flow collection can spell such a
+        key too, so it is refused. ci.yml uses none of them.
+        """
+        self.assertEqual(
+            [character for character in source if not (" " <= character <= "~" or character == "\n")],
+            [],
+            "F-X332 workflow ascii",
+        )
+        block_key_indent = None
+        for number, line in enumerate(source.split("\n"), 1):
+            indent = len(line) - len(line.lstrip(" "))
+            if block_key_indent is not None:
+                if not line.strip(" ") or indent > block_key_indent:
+                    continue
+                block_key_indent = None
+            text = line.strip(" ")
+            if not text or text.startswith("#"):
+                continue
+            while text.startswith("- "):
+                text = text[2:].lstrip(" ")
+            self.assertFalse(
+                text == "?" or text.startswith("? "),
+                f"F-X332 workflow explicit key: line {number}",
+            )
+            column = len(line) - len(text)
+            self.assert_f332_no_node_property(text, False, number)
+            value = ""
+            if text.startswith(("\"", "'", "[", "{")):
+                end = self.f332_flow_end(text, 0)
+                if text.startswith(("[", "{")):
+                    self.assert_f332_no_node_property(text[:end], True, number)
+                self.assertIsNotNone(end, f"F-X332 workflow quoting: line {number}")
+                rest = text[end:].lstrip(" ")
+                if rest.startswith(":"):
+                    self.assertNotIn("\\", text[:end], f"F-X332 workflow escape: line {number}")
+                    value = rest[1:]
+            elif ": " in text:
+                value = text.split(": ", 1)[1]
+            value = value.lstrip(" ")
+            self.assert_f332_no_node_property(value, False, number)
+            if value.startswith(("\"", "'", "[", "{")):
+                end = self.f332_flow_end(value, 0)
+                if value.startswith(("[", "{")):
+                    self.assert_f332_no_node_property(value[:end], True, number)
+                self.assertIsNotNone(end, f"F-X332 workflow quoting: line {number}")
+            elif re.fullmatch(r"[|>][-+0-9]*( +#.*)?", value):
+                block_key_indent = column
+
+    def test_ci_workflow_scalars_close_on_their_line(self) -> None:
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assert_workflow_scalars_close_on_their_line(ci)
+        word_end = self.yaml_block(ci, "  word-fidelity:").rstrip("\n") + "\n"
+        clippy_end = self.yaml_block(ci, "  clippy:").rstrip("\n") + "\n"
+        fmt_header = "    name: Rustfmt\n"
+        script_line = "            local selected=\"$1\"\n"
+
+        def swallow(opening: str, closing: str) -> str:
+            return ci.replace(word_end, word_end + opening, 1).replace(
+                clippy_end, clippy_end + closing, 1
+            )
+
+        controls = {
+            "block-scalar-unbalanced-quote": ci.replace(script_line, script_line + "            echo \"it's\n", 1),
+            "plain-value-quote": ci.replace(fmt_header, "    name: Rustfmt's check\n", 1),
+            "quoted-value-hash": ci.replace(fmt_header, '    name: "Rustfmt # check"\n', 1),
+            "quoted-value-comment-quote": ci.replace(fmt_header, "    name: \"Rustfmt\" # it's\n", 1),
+        }
+        for label, mutated in controls.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(control=label):
+                self.assert_workflow_scalars_close_on_their_line(mutated)
+
+        quoting = "F-X332 workflow quoting"
+        ascii_only = "F-X332 workflow ascii"
+        explicit_key = "F-X332 workflow explicit key"
+        flow_comment = "F-X332 workflow flow comment"
+        anchor = "F-X332 workflow anchor"
+        alias = "F-X332 workflow alias"
+        tag = "F-X332 workflow tag"
+        test_job = self.yaml_block(ci, "  test:")
+        epubcheck = self.yaml_step(test_job, "Run pinned EPUBCheck gate").rstrip("\n") + "\n"
+        pandoc = self.yaml_step(test_job, "Run pinned Pandoc texmath gate").rstrip("\n") + "\n"
+        conformance = "      - name: Run public DOCX authoring conformance\n"
+        test_body = test_job.rstrip("\n") + "\n"
+        checkout = "    steps:\n      - uses: actions/checkout@v5\n"
+        note_anchor = checkout + "        env:\n          NOTE: &k continue-on-error\n"
+        fmt_steps = "    name: Rustfmt\n    runs-on: ubuntu-latest\n    steps:\n"
+
+        def fmt_env(line: str) -> str:
+            return ci.replace(
+                fmt_steps, fmt_steps.replace("    steps:\n", "    env:\n" + line + "    steps:\n"), 1
+            )
+
+        escape = "F-X332 workflow escape"
+        fmt_check = "      - run: cargo fmt --all -- --check\n"
+        doc_run = (
+            "      - run: >-\n"
+            "          cargo doc --workspace --no-deps --all-features\n"
+            "          --exclude rdocx-py --exclude rpptx-py\n"
+        )
+        readme = "        run: python3 scripts/readme_doctests.py\n"
+        for anchor_text in (fmt_check, doc_run, readme):
+            self.assertEqual(ci.count(anchor_text), 1, anchor_text)
+
+        def doc_env(opening: str, closing: str) -> str:
+            return ci.replace(doc_run, doc_run + "        env:\n" + opening, 1).replace(
+                readme, readme + closing, 1
+            )
+
+        mutations = {
+            "double-quote-swallows-clippy": (swallow('      - run: "echo\n', '  # "\n'), quoting),
+            "single-quote-swallows-clippy": (swallow("      - run: 'echo\n", "  # '\n"), quoting),
+            "tagged-quote-swallows-clippy": (swallow('      - run: !!str "echo\n', '  # "\n'), tag),
+            "escaped-quote-does-not-close": (swallow('      - run: "echo \\"\n', '  # "\n'), quoting),
+            "doubled-single-quote-does-not-close": (swallow("      - run: 'it''s\n", "  # '\n"), quoting),
+            "quoted-key-swallows-clippy": (swallow('      "run: echo\n', '  # ": x\n'), quoting),
+            "flow-sequence-spans-lines": (
+                ci.replace("    branches: [main]\n", "    branches: [main,\n      next]\n", 1),
+                quoting,
+            ),
+            "explicit-key-swallows-clippy": (swallow('          ? "start\n', '  # "\n'), explicit_key),
+            "dash-explicit-key-swallows-clippy": (swallow('      - ? "start\n', '  # "\n'), explicit_key),
+            "explicit-key-swallows-pandoc-step": (
+                ci.replace(epubcheck, epubcheck + '        env:\n          ? "x\n', 1).replace(
+                    pandoc, pandoc + '      # "\n', 1
+                ),
+                explicit_key,
+            ),
+            "alias-key-job-continue-on-error": (
+                ci.replace(
+                    test_body, test_body.replace(checkout, note_anchor, 1) + "    *k : true\n", 1
+                ),
+                anchor,
+            ),
+            "anchor-only": (ci.replace(test_body, test_body.replace(checkout, note_anchor, 1), 1), anchor),
+            "alias-without-anchor": (ci.replace(test_body, test_body + "    *k : true\n", 1), alias),
+            "tag-key-step-if": (
+                ci.replace(
+                    test_body,
+                    test_body.replace(checkout, checkout + "        !!str if: false\n", 1),
+                    1,
+                ),
+                tag,
+            ),
+            "flow-sequence-anchor": (
+                ci.replace("    branches: [main]\n", "    branches: [&b main]\n", 1),
+                anchor,
+            ),
+            "flow-adjacent-alias-value": (fmt_env('      A: {"x":*b}\n'), alias),
+            "flow-apostrophe-anchor": (fmt_env("      A: [it's, &a x, 'y', z's]\n"), anchor),
+            "flow-apostrophe-alias-key": (fmt_env("      A: {it's: 1, *k : true, 'q': z's}\n"), alias),
+            "flow-explicit-key-alias-mapping": (fmt_env("      A: {? *k : true}\n"), explicit_key),
+            "flow-explicit-key-alias-sequence": (fmt_env("      A: [? *k : true]\n"), explicit_key),
+            "flow-apostrophe-hides-spanning-quote": (
+                ci.replace(epubcheck, epubcheck + "        env:\n          X: [it's, ']\n", 1).replace(
+                    pandoc, pandoc + "      # ']\n", 1
+                ),
+                quoting,
+            ),
+            "flow-comment-hides-close-mapping": (
+                ci.replace(
+                    fmt_steps,
+                    fmt_steps.replace(
+                        "    steps:\n",
+                        "    env: {A: b, # }\n      C: d,\n      E: f\n      }\n    steps:\n",
+                    ),
+                    1,
+                ),
+                flow_comment,
+            ),
+            "flow-comment-hides-close-sequence": (
+                ci.replace(
+                    fmt_steps,
+                    fmt_steps.replace("    steps:\n", "    needs: [a, b, # ]\n      c\n      ]\n    steps:\n"),
+                    1,
+                ),
+                flow_comment,
+            ),
+            "explicit-key-spells-step-if": (
+                ci.replace(conformance, conformance + "        ? if\n        : false\n", 1),
+                explicit_key,
+            ),
+            "line-separator": (ci.replace(fmt_header, "    name: Rustfmt\u2028\n", 1), ascii_only),
+            "carriage-return": (ci.replace(fmt_header, "    name: Rustfmt\r\n", 1), ascii_only),
+            "dash-block-scalar-hides-doc-step-quote": (
+                doc_env('          A: "x\n', '      # "\n'),
+                quoting,
+            ),
+            "dash-block-scalar-hides-doc-step-quoted-key": (
+                doc_env('          "A": "x\n', '      # "\n'),
+                quoting,
+            ),
+            "flow-colon-quote-swallows-doc-step": (doc_env("          X: [a:', ']\n", "      # ']\n"), quoting),
+            "flow-step-alias-spells-continue-on-error": (
+                ci.replace(
+                    fmt_check,
+                    "      - {name: &k continue-on-error, run: echo}\n"
+                    "      - {*k : true, run: cargo fmt --all -- --check}\n",
+                    1,
+                ),
+                anchor,
+            ),
+            "nested-dash-quote-swallows-clippy": (swallow('      - - "start\n', '  # "\n'), quoting),
+            "bare-explicit-key-spells-step-if": (
+                ci.replace(conformance, conformance + "        ?\n          if\n        : false\n", 1),
+                explicit_key,
+            ),
+            "flow-tag": (fmt_env("      A: [!t x]\n"), tag),
+            "escaped-key-spells-continue-on-error": (
+                ci.replace(fmt_check, fmt_check + '        "continue\\x2Don\\x2Derror": true\n', 1),
+                escape,
+            ),
+            "flow-escaped-key-spells-continue-on-error": (
+                ci.replace(
+                    fmt_check,
+                    '      - {run: cargo fmt --all -- --check, "continue\\x2Don\\x2Derror": true}\n',
+                    1,
+                ),
+                escape,
+            ),
+        }
+        for label, (mutated, check) in mutations.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(mutation=label):
+                with self.assertRaises(AssertionError) as raised:
+                    self.assert_workflow_scalars_close_on_their_line(mutated)
+                self.assertIn(check, str(raised.exception))
+
+    def test_policies_see_past_shallow_comment_lines(self) -> None:
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        test_job = self.yaml_block(ci, "  test:")
+        pandoc_gate = self.yaml_step(test_job, "Run pinned Pandoc texmath gate")
+        large_gate = self.yaml_step(test_job, "Run thousand-page performance gate")
+        environment = self.yaml_block(test_job, "    env:")
+        source = "a:\n  b: 1\n# column zero\n  # shallow\n  c: 2\n\n  # next\nd:\n"
+        self.assertEqual(
+            self.yaml_block(source, "a:"),
+            "a:\n  b: 1\n# column zero\n  # shallow\n  c: 2\n\n  # next\n",
+        )
+        self.assertEqual(self.yaml_block("a:\n  b: 1\n\n# next\nd:\n", "a:"), "a:\n  b: 1\n\n")
+        hidden_debug = "RUSTFLAGS: -C debug-assertions=off -C overflow-checks=off"
+        mutations = {
+            "pandoc-gate-continue-on-error": (
+                ci.replace(pandoc_gate, pandoc_gate + "      # note\n        continue-on-error: true\n", 1),
+                self.assert_pinned_pandoc_ci_gate,
+                "'continue-on-error: true'",
+            ),
+            "large-document-gate-continue-on-error": (
+                ci.replace(large_gate, large_gate + "      # note\n        continue-on-error: true\n", 1),
+                self.assert_large_document_ci_gate,
+                "'continue-on-error: true'",
+            ),
+            "test-environment-debug-assertions-off": (
+                ci.replace(environment, environment + f"    # note\n      {hidden_debug}\n", 1),
+                self.assert_native_ci_optimization,
+                f"'{hidden_debug}'",
+            ),
+            "ci-gate-continue-on-error": (
+                ci.replace(
+                    self.yaml_block(ci, "  ci-gate:"),
+                    self.yaml_block(ci, "  ci-gate:").rstrip("\n")
+                    + "\n  # note\n    continue-on-error: true\n\n",
+                    1,
+                ),
+                self.assert_ci_gate_requires_every_job,
+                "F-X332 gate job lines",
+            ),
+        }
+        for label, (mutated, check, refusal) in mutations.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(mutation=label):
+                with self.assertRaises(AssertionError) as raised:
+                    check(mutated)
+                self.assertIn(refusal, str(raised.exception))
 
     def test_every_test_publish_yml_names_resolves_to_a_real_test(self) -> None:
         wheels = (workflow.REPO / ".github/workflows/wheels.yml").read_text()
