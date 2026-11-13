@@ -322,6 +322,8 @@ On 2026-11-13 the F-X306 writer confirmed on its claim Base that `try_replace_al
 
 The F-X318 design probes also showed that a fragment whose header defines a bookmark makes `mail_merge_sections_rich` refuse with a duplicate bookmark id, likely an F-X316 regression, and that copied headers repeat drawing id 1. Both are header identity faults in the code F-X318 already changes, so the INT folds them into F-X318, which assigns fresh identities to copied header and footer content as well as renaming its references.
 
+The INT also answered the F-X318 and F-X319 design questions on 2026-11-13. F-X318 repairs the shared fragment importer for every consumer, with no separate Python leg. F-X319 is claimed and integrated before F-X318, and F-X318 depends on F-X319. The template range behaviours seen in the F-X318 probes and a template-held note on a region row that names a bookmark inside the region are logged as findings outside both stories.
+
 ## Finding, story editor redundant namespace declarations
 
 On 2026-11-13 the F-X286 rebuild confirmed that the Native story editor route, `edit_story_paragraph`, saves an edited cell paragraph that keeps redundant `xmlns:mc`, `xmlns:r`, `xmlns:w` and `xmlns:wp` declarations, 1180 bytes against the writer's 878 for an equal model. This is the retained P1 302-byte difference that the F-X286 plan keeps as failed historical evidence. The output is valid and the model is equal. It is logged as a finding, registered as F-X320 for S97 under Q-S961-INT-32, and not repaired in S96.1, because changing it would alter shipping output.

@@ -9431,7 +9431,7 @@ Make every record's images, fragment parts and relationships survive in the comb
 
 **Sprint**: S96.1
 **Size**: L
-**Depends on**: F-X316
+**Depends on**: F-X316, F-X319
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md rich mail merge, 04-opc-and-packaging.md fragment part import.
 
