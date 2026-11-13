@@ -41467,9 +41467,19 @@ mod compare_producer_noise {
         }
 
         // A space split out of a text keeps reading as a space in the redline.
-        for granularity in [
-            ComparisonGranularity::Word,
-            ComparisonGranularity::Character,
+        // Character keeps it as a lone leaf. Word compacts it with the equal
+        // text before it into one flagged leaf, then replaces the whole word.
+        for (granularity, redline) in [
+            (
+                ComparisonGranularity::Word,
+                format!(
+                    r#"<w:p><w:r><w:t xml:space="preserve">two </w:t></w:r><w:del w:id="0" w:author="R" w:date="{TIMESTAMP}"><w:r><w:delText>words</w:delText></w:r></w:del><w:ins w:id="1" w:author="R" w:date="{TIMESTAMP}"><w:r><w:t>wordy</w:t></w:r></w:ins></w:p>"#
+                ),
+            ),
+            (
+                ComparisonGranularity::Character,
+                r#"<w:t xml:space="preserve"> </w:t>"#.to_owned(),
+            ),
         ] {
             let (kinds, tracked) = compared_kinds_with(
                 &paragraph("<w:t>two words</w:t>"),
@@ -41482,10 +41492,7 @@ mod compare_producer_noise {
             let tracked = comparison_structure_xml(&tracked);
             assert_eq!(kinds, changed, "{granularity:?}");
             assert!(!tracked.contains("<w:t> </w:t>"), "{tracked}");
-            assert!(
-                tracked.contains(r#"<w:t xml:space="preserve"> </w:t>"#),
-                "{tracked}"
-            );
+            assert!(tracked.contains(&redline), "{granularity:?}: {tracked}");
         }
     }
 
