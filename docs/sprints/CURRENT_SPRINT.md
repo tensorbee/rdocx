@@ -37,7 +37,7 @@
 | F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | L | done | - |
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | in-progress | claude |
 | F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | in-progress | codex |
-| F-X300 | Reuse bundled fonts and index shaping and layout caches | M | in-progress | claude |
+| F-X300 | Reuse bundled fonts and index shaping and layout caches | M | done | - |
 | F-X301 | Share media and caller-font bytes through layout, export and output | L | pending | - |
 | F-X302 | Prefilter and single-pass text replacement | M | in-progress | codex |
 | F-X303 | Reduce package open copies and XML capture allocations | M | in-progress | codex |
