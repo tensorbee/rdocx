@@ -735,3 +735,11 @@ All actual code/type/borrow checks, semantic-before-work controls, implementatio
 microscope, original public/type/installed/typing/WASM/package/font/image/schema,
 49 hashes/seven pixels and complete F286 equivalence/omission/history/calibrated
 memory and final numerical gates remain due. Preserve every known failure.
+
+## INT clarification, composition with F-X305 and F-X300, 2026-11-13
+
+Recorded by the claude INT from the implementation start checks at claim Base 983d8b4e (`~/rdocx-temp-custody-20261112/s961-f301-impl-1`, progress and CONTINUATION). No user decision changes. The plan predates two integrated providers, and its composition with them is fixed here.
+
+**B1, F-X305 parallel pairs.** With the `parallel` feature on and more than one host thread, `write_pdf_impl` decodes image pairs with the later image on a worker, and `render_pages` and `render_all_pages` render whole page pairs on a worker. The F-X305 schedule stays exactly as it is. The D1 PDF decode memo is consulted and filled only on the serial walk, and a pair window job keeps its full decode as today. For D2, the caller side page uses the operation's raster memo and a worker page uses a fresh memo dropped with its job, so no mutable memo is shared across workers, as the plan requires. Output is identical in every mode. Decode and preparation counts differ between feature on and feature off, and the tests assert them per mode. Feature off, WASM and nested pages stay serial and use the operation memo throughout.
+
+**B2, the shared optional budget.** F-X300 added two optional owners to the 64MiB and 5,216 entry headroom, the restart owner rows enforced after every publish, stage and restart install, and the paragraph lookup index. The media registry is the lowest priority optional owner. Its cached terms enter every aggregate total, including the index fit and the owner row enforcement, so no headroom is claimed twice. Wherever an F-X300 owner fails to fit only because of registry terms, the registry retires first and the exact old predicate is checked again, mirroring the plan's own restart rule. Old work, the registry yield and every existing limit are unchanged.
