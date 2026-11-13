@@ -64,6 +64,9 @@
 | F-X325 | Keep rpptx-cli lint-clean without the default template feature | S | pending | - |
 | F-X326 | Remove the temporary directories the issue435 tests create | S | pending | - |
 | F-X327 | Evaluate fields in a first-page header part retyped as an even header | S | pending | - |
+| F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S | pending | - |
+| F-X328 | Compile the rpptx integration tests with only the default template feature | S | pending | - |
+| F-X329 | Give template range copies their own header pictures and references | M | pending | - |
 
 ## Sequencing note
 
@@ -335,6 +338,10 @@ The F-X321 design revision 4 run found that the full README gate fails at canoni
 ## F-X318 approval and Q-F318-6
 
 The INT approved the F-X318 design on 2026-11-13 after three independent design contract passes, the last at 0 defects and 0 smells. Q-F318-6 is answered B: bookmarks defined in imported note and comment copies that collide with later body bookmarks are folded into F-X318 with their own acceptance criterion and mutant, rather than registered as a new F-ID. The title becomes "Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct" in every carrier. Design contract pass 3 also saw `evaluate_fields` refuse a synthetic document whose first-page header part is retyped as an even header, on the unmerged source as well, so it predates F-X318 and F-X319. It is logged for later triage if an authored even header reproduces it.
+
+## F-X320, F-X328 and F-X329 intake
+
+On 2026-11-13 the INT reported that its earlier list of findings logged for later was incomplete, and the user moved the remaining three into S96.1, recorded as Q-S961-INT-39. F-X320, the story editor's redundant namespace declarations and the retained F-X286 P1 difference, moves from S97, reversing the S97 placement chosen under Q-S961-INT-32. F-X328 registers the rpptx integration test binary that fails to compile with only the `default-template` feature. F-X329 registers the template `{% for %}` range header behaviours from the F-X318 probes, a refused picture header and a shared text header whose reference dangles. Each needs a closed approved design, independent review and its own labelled commit, and lands before the F-X321 claim.
 
 ## F-X324 to F-X327 intake
 

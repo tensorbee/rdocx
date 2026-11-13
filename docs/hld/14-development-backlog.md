@@ -9449,13 +9449,13 @@ The region row path of rich mail merge renames a fragment's bookmarks a second t
 
 ### F-X320, Write story editor cell paragraphs without redundant namespace declarations
 
-**Sprint**: S97
+**Sprint**: S96.1
 **Size**: S
 **Depends on**: none
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md story source publication.
 
-The Native story editor route, `edit_story_paragraph`, saves an edited cell paragraph that keeps redundant `xmlns:mc`, `xmlns:r`, `xmlns:w` and `xmlns:wp` declarations, 1180 bytes against the writer's 878 for an equal model. The output is valid. This is the F-X286 retained P1 302-byte difference, registered under Q-S961-INT-32 for S97. Any repair changes shipping output and needs a declared hash delta.
+The Native story editor route, `edit_story_paragraph`, saves an edited cell paragraph that keeps redundant `xmlns:mc`, `xmlns:r`, `xmlns:w` and `xmlns:wp` declarations, 1180 bytes against the writer's 878 for an equal model. The output is valid. This is the F-X286 retained P1 302-byte difference, registered under Q-S961-INT-32 for S97. Any repair changes shipping output and needs a declared hash delta. Moved from S97 into S96.1 by the user under Q-S961-INT-39 on 2026-11-13, so F-X286 can retire its retained P1 exception.
 
 ### F-X321, Move the stable family to 0.18.0 and the incubating family to 0.16.0
 
@@ -9526,3 +9526,23 @@ The `issue435` tests in `crates/rpptx/tests/integration.rs` create `rpptx-issue4
 **Spec reference**: 04-opc-and-packaging.md header and footer references, 10-bindings-spec.md field evaluation.
 
 Design contract pass 3 of F-X318 saw `evaluate_fields` refuse a synthetic document whose first-page header part is retyped as `w:type="even"`, on the unmerged source as well, so it predates F-X318 and F-X319. Moved into S96.1 by the user under Q-S961-INT-38. First establish with an authored even header, and a document Word saves with odd and even headers, whether rdocx refuses input Word accepts. If it does, make `evaluate_fields` accept it with actual predecessor RED and fixed GREEN. If only the synthetic shape refuses and Word would not write it, record that finding with evidence and close the story without a product change. Independent review and its own labelled commit either way. The hash harness is expected unchanged.
+
+### F-X328, Compile the rpptx integration tests with only the default template feature
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X308
+**Test gate**: regression
+**Spec reference**: 12-testing-strategy.md feature profile tests, 15-build-and-toolchain.md feature profiles.
+
+The rpptx integration test binary built with only the `default-template` feature calls render-only code and fails to compile, with about 230 errors recorded at the F-X308 Base (`1d0cd644`), so that profile has no runnable integration suite. It predates F-X308. Found during the F-X308 integration on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-39. Gate the render-only test code to the features it needs, so `cargo test -p rpptx --no-default-features --features default-template --test integration` compiles and passes, and add that profile to the gate. Test-only, with no product source change. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X329, Give template range copies their own header pictures and references
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md template ranges, 04-opc-and-packaging.md header and footer references.
+
+The F-X318 probes (P14) showed two template `{% for %}` range behaviours. A range whose section break references a header that holds a picture refuses with `invalid template: expanded owner has no prepared source provenance`. With a text-only header, both copies share one header part, so its `REF Loop` dangles, and the saved main part holds two `w:name="MailMerge1"` values. Logged on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-39. First establish what Word does with the same template expansion, then give each range copy correct header identities and references, consistent with F-X318's header and footer copy rules. Actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged.
