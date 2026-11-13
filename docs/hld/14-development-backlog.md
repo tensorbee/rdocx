@@ -9487,3 +9487,42 @@ Withdrawing the F-X290 body baseline rule under Q-S961-INT-31 reopened the 11 pt
 
 `Document::try_replace_all_expected_owned` runs the replacement on the consumed document and returns it through `finish_staged_candidate` without clearing its completed `layout_cache` and `deterministic_layout_cache`, so `layout_deterministic` returns the pre-replacement layout after a successful replacement. Public `replace_all` stages through `clone_for_staging`, which drops the caches, and is correct. Confirmed on 2026-11-13 and routed to S96.1 under Q-S961-INT-37. Invalidate exactly the caches the replacement makes stale, with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged.
 
+### F-X324, Escape story text and part names in CLI Markdown conversion
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md CLI conversion, rdocx-html Markdown escaping.
+
+`push_markdown_stories` in `crates/rdocx-cli/src/commands.rs` (from F-X143 and F-X203) appends header, footer, note and text box text and the part name to converted Markdown without escaping, while the `rdocx-html` body writer escapes Markdown inline characters and block-start markers and the HTML sibling `push_html_stories` escapes its text. A document can therefore place raw Markdown or inline HTML into converted output, which a renderer that allows HTML could execute. Found by an automated security review on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-38. Reuse the body writer's escaping for story text and part names, without a second escaper, with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged unless a sample story carries an escapable character, in which case the delta is declared exactly.
+
+### F-X325, Keep rpptx-cli lint-clean without the default template feature
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X308
+**Test gate**: regression
+**Spec reference**: 15-build-and-toolchain.md feature profiles.
+
+`cargo clippy -p rpptx-cli -- -D warnings` with normal features fails on two dead-code lints in `crates/rpptx/src/lib.rs`, `add_unstyled_shape` and `unstyled_preset_member`, which are unused once `default-template` is off. It fails the same way before S96.1, and the all-features workspace clippy in the final gate does not reach it. Found by the F-X301 remediation on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-38. Gate the two helpers to the features whose code calls them, or otherwise make every supported rpptx-cli feature profile lint-clean, and add that profile to the gate so it cannot regress. Keep every feature profile's public surface unchanged. The hash harness is expected unchanged.
+
+### F-X326, Remove the temporary directories the issue435 tests create
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 12-testing-strategy.md test hygiene.
+
+The `issue435` tests in `crates/rpptx/tests/integration.rs` create `rpptx-issue435-*` temporary directories through `issue435_temp_directory` and leave about 60 behind on every passing run of the integration binary. Found by the ten-slide investigation on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-38. Remove each directory when its test ends, pass or fail, with a control showing a full run leaves none, independent review and its own labelled commit. No product source changes. The hash harness is expected unchanged.
+
+### F-X327, Evaluate fields in a first-page header part retyped as an even header
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md header and footer references, 10-bindings-spec.md field evaluation.
+
+Design contract pass 3 of F-X318 saw `evaluate_fields` refuse a synthetic document whose first-page header part is retyped as `w:type="even"`, on the unmerged source as well, so it predates F-X318 and F-X319. Moved into S96.1 by the user under Q-S961-INT-38. First establish with an authored even header, and a document Word saves with odd and even headers, whether rdocx refuses input Word accepts. If it does, make `evaluate_fields` accept it with actual predecessor RED and fixed GREEN. If only the synthetic shape refuses and Word would not write it, record that finding with evidence and close the story without a product change. Independent review and its own labelled commit either way. The hash harness is expected unchanged.

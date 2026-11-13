@@ -60,6 +60,10 @@
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
 | F-X323 | Return the current layout after an owned text replacement | S | done | - |
+| F-X324 | Escape story text and part names in CLI Markdown conversion | S | pending | - |
+| F-X325 | Keep rpptx-cli lint-clean without the default template feature | S | pending | - |
+| F-X326 | Remove the temporary directories the issue435 tests create | S | pending | - |
+| F-X327 | Evaluate fields in a first-page header part retyped as an even header | S | pending | - |
 
 ## Sequencing note
 
@@ -331,6 +335,10 @@ The F-X321 design revision 4 run found that the full README gate fails at canoni
 ## F-X318 approval and Q-F318-6
 
 The INT approved the F-X318 design on 2026-11-13 after three independent design contract passes, the last at 0 defects and 0 smells. Q-F318-6 is answered B: bookmarks defined in imported note and comment copies that collide with later body bookmarks are folded into F-X318 with their own acceptance criterion and mutant, rather than registered as a new F-ID. The title becomes "Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct" in every carrier. Design contract pass 3 also saw `evaluate_fields` refuse a synthetic document whose first-page header part is retyped as an even header, on the unmerged source as well, so it predates F-X318 and F-X319. It is logged for later triage if an authored even header reproduces it.
+
+## F-X324 to F-X327 intake
+
+On 2026-11-13 the user moved the four findings the INT had logged for later planning into S96.1, recorded as Q-S961-INT-38. They are registered as F-X324, escaping story text and part names in CLI Markdown conversion, F-X325, keeping rpptx-cli lint-clean without the default template feature, F-X326, removing the temporary directories the issue435 tests leave, and F-X327, the `evaluate_fields` refusal on a first-page header part retyped as an even header, which first establishes whether Word input reaches it. Each needs a closed approved design, independent review and its own labelled commit. They change no other story contract, and they land before the F-X321 claim so its README archive re-record covers them.
 
 ## F-X323 scope includes the unsavable-edit memo
 

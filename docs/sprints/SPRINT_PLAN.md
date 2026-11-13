@@ -3573,6 +3573,10 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M |
 | F-X323 | Return the current layout after an owned text replacement | S |
+| F-X324 | Escape story text and part names in CLI Markdown conversion | S |
+| F-X325 | Keep rpptx-cli lint-clean without the default template feature | S |
+| F-X326 | Remove the temporary directories the issue435 tests create | S |
+| F-X327 | Evaluate fields in a first-page header part retyped as an even header | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
