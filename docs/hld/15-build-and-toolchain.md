@@ -380,7 +380,9 @@ The all-features workspace lint turns `default-template` on, so it cannot see
 code that is dead without it. `/verify` and the CI clippy job therefore also
 lint the reduced `rpptx` library graph with `--no-default-features` and the
 ordinary `rpptx-cli` graph, which selects `render` and `digital-signatures`
-without the template.
+without the template. The clippy job also lints the `rpptx` integration test
+binary with only `default-template`, so a test helper that only `render` code
+uses cannot stay ungated.
 
 The `parallel` feature adds no dependency and no runtime switch. Its only
 consumers are the two facades, the two CLIs and the two binding crates, and no
@@ -1043,6 +1045,10 @@ unresolved-symbol link failure that is easy to misdiagnose as something else.
 
 **A dedicated no-default-features job.** It runs `cargo test -p oxml-layout
 --no-default-features`, which exercises the font-isolation path used by WASM.
+It then sets up the pinned uv 0.10.2, fetches the pinned presentation corpus
+and runs the `rpptx` integration suite with only `default-template`, with the
+8 MiB Rust test-thread stack and an isolated uv cache, so render-only test code
+stays gated to `render`.
 
 **The golden-PNG gate in the test job.** After the full workspace suite, the
 same Ubuntu 24.04 job runs `python3 scripts/golden_png_harness.py --check` with

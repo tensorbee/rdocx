@@ -571,6 +571,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p oxml-layout --no-default-features
+      - name: Set up uv 0.10.2
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.10.2"
+          enable-cache: false
+      - name: Fetch pinned presentation corpus
+        run: python3 scripts/fetch_pptx_corpus.py
+      - name: Test presentations with only the default template
+        env:
+          UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"
+          RUST_MIN_STACK: "8388608"
+        run: cargo test -p rpptx --no-default-features --features default-template --test integration
 
   wasm:
     needs: changes
@@ -836,6 +848,7 @@ jobs:
           --exclude rdocx-py --exclude rpptx-py -- -D warnings
       - run: cargo clippy -p rpptx --no-default-features -- -D warnings
       - run: cargo clippy -p rpptx-cli -- -D warnings
+      - run: cargo clippy -p rpptx --no-default-features --features default-template --test integration -- -D warnings
 
   fmt:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true) }}

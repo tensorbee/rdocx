@@ -107,9 +107,11 @@ suites, native UI or corpora for metadata alone.
    lint. Only cargo test excludes their un-linkable extension test binaries.
    Under `--full`, and under `--fast` or `--scoped` when `rpptx` or
    `rpptx-cli` changed, also run `cargo clippy -p rpptx --no-default-features
-   -- -D warnings` and `cargo clippy -p rpptx-cli -- -D warnings`. The
-   all-features lint turns `default-template` on, so it cannot see code that
-   is dead without it.
+   -- -D warnings`, `cargo clippy -p rpptx-cli -- -D warnings` and `cargo
+   clippy -p rpptx --no-default-features --features default-template --test
+   integration -- -D warnings`. The all-features lint turns
+   `default-template` and `render` on, so it cannot see code that is dead or
+   broken without them.
 
 3. **Run the affected local tests.** Under `--fast` and `--scoped`, use the
    approved plan's unique regression cases against the F-ID Base, not the sprint
@@ -174,8 +176,11 @@ suites, native UI or corpora for metadata alone.
 7. **The no-default-features path.**
    `cargo test -p oxml-layout --no-default-features`. This is the only thing
    that exercises system font discovery being off while bundled fonts remain
-   available. Run once under `--full`. The plan records its
-   applicability there. Skip it under `--fast` and `--scoped`.
+   available. Then run the presentation integration suite without `render`:
+   `RUST_MIN_STACK=8388608 cargo test -p rpptx --no-default-features --features default-template --test integration`.
+   It reads the presentation corpus and runs the pinned python-pptx oracle
+   through uv, as the workspace suite does. Run once under `--full`. The plan
+   records its applicability there. Skip it under `--fast` and `--scoped`.
 
 8. **The wasm targets.**
    `cargo check --target wasm32-unknown-unknown -p rdocx-wasm -p rpptx-wasm`.

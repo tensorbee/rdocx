@@ -7,6 +7,7 @@ use std::process::Command;
 use std::sync::atomic::AtomicU64;
 
 const F224_BROWSER_SSIM_FLOOR: f64 = 0.95;
+#[cfg(feature = "render")]
 const F225_PDF_SSIM_FLOOR: f64 = 0.995;
 
 #[test]
@@ -495,6 +496,7 @@ fn fx218_ordered_labels_and_explicit_no_bullet() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn issue431_smartart_frame_is_contextless_and_names_its_cause_once() {
     use rpptx::Presentation;
     let mut package = smartart_fixture_package();
@@ -528,6 +530,7 @@ fn issue431_smartart_frame_is_contextless_and_names_its_cause_once() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn issue431_table_cell_shape_autofit_names_its_cause_once() {
     use rpptx::{Emu, Presentation};
     let mut deck = Presentation::new().unwrap();
@@ -795,6 +798,7 @@ fn fx218_review_truncated_jpeg_body_never_publishes() {
     fx218_assert_invalid_body_refused(&[0xff, 0xd8, 0xff], "image/jpeg");
 }
 
+#[cfg(feature = "render")]
 fn fx218_encoded_media_bodies() -> Vec<(&'static str, Vec<u8>)> {
     let mut jpeg = Vec::new();
     jpeg_encoder::Encoder::new(&mut jpeg, 90)
@@ -840,6 +844,7 @@ fn fx218_encoded_media_bodies() -> Vec<(&'static str, Vec<u8>)> {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fx218_review_complete_real_media_bodies_export_unchanged() {
     for (content_type, bytes) in fx218_encoded_media_bodies() {
         let seed = fx218_semantic_source();
@@ -874,6 +879,7 @@ fn fx218_review_complete_real_media_bodies_export_unchanged() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fx218_review_complete_decode_rejects_corrupt_tail_and_pixel_extents() {
     for (content_type, mut bytes) in fx218_encoded_media_bodies() {
         match content_type {
@@ -899,6 +905,7 @@ fn fx218_review_complete_decode_rejects_corrupt_tail_and_pixel_extents() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fx218_review_image_dimensions_refuse_before_decode_allocation() {
     let (_, mut bmp) = fx218_encoded_media_bodies().pop().unwrap();
     bmp[18..22].copy_from_slice(&65_535u32.to_le_bytes());
@@ -1188,6 +1195,7 @@ fn f224_browser_gate_accepts(
         && ssim >= F224_BROWSER_SSIM_FLOOR
 }
 
+#[cfg(feature = "render")]
 fn f225_pdf_gate_accepts(
     geometry_matches: bool,
     text_matches: bool,
@@ -4235,6 +4243,7 @@ fn unsupported_smartart_algorithms_and_parts_remain_byte_preserved_after_unrelat
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn smartart_rendering_uses_producing_scope_and_updates_after_node_edit() {
     if !pinned_smartart_resources_available() {
         eprintln!(
@@ -4395,6 +4404,7 @@ fn smartart_rendering_uses_producing_scope_and_updates_after_node_edit() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn smartart_data_paragraph_properties_override_the_layout_defaults() {
     use rpptx_layout::ParagraphAlignment;
 
@@ -4443,6 +4453,7 @@ fn smartart_data_paragraph_properties_override_the_layout_defaults() {
     }
 }
 
+#[cfg(feature = "render")]
 fn assert_smartart_frame_clip(
     page: &PageFrame,
     slide: &ResolvedSlide,
@@ -4473,6 +4484,7 @@ fn assert_smartart_frame_clip(
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn supported_native_smartart_ignores_a_malformed_optional_cached_drawing() {
     if !pinned_smartart_resources_available() {
         eprintln!(
@@ -4506,6 +4518,7 @@ fn supported_native_smartart_ignores_a_malformed_optional_cached_drawing() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn supported_smartart_corpus_matches_pinned_powerpoint_geometry_and_ssim() {
     let oracle_dir = std::env::var_os("RDOCX_PPTX_SMARTART_ORACLE_DIR")
         .map(PathBuf::from)
@@ -4709,6 +4722,7 @@ fn supported_smartart_corpus_matches_pinned_powerpoint_geometry_and_ssim() {
 }
 
 #[derive(Clone, Debug)]
+#[cfg(feature = "render")]
 struct SmartartOracleRow {
     case: String,
     family: String,
@@ -4802,6 +4816,7 @@ fn q26_native_movie_binding(fields: &[&str], actual: &str, pinned: &str, source:
         && source == Q26_TIMELINE_SOURCE_SHA256
 }
 
+#[cfg(feature = "render")]
 fn assert_q26_smartart_geometry_artifacts(oracle_dir: &Path, manifest: &str) {
     for (header, file) in [
         (
@@ -4835,6 +4850,7 @@ fn assert_q26_smartart_geometry_artifacts(oracle_dir: &Path, manifest: &str) {
     assert_eq!(families.len(), 6);
 }
 
+#[cfg(feature = "render")]
 fn smartart_oracle_rows(manifest: &str) -> Vec<SmartartOracleRow> {
     let q26 = q26_native_manifest_profile(manifest, Q26_SMARTART_MANIFEST_SHA256);
     let lines = manifest.lines().collect::<Vec<_>>();
@@ -4939,6 +4955,7 @@ fn smartart_oracle_rows(manifest: &str) -> Vec<SmartartOracleRow> {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg(feature = "render")]
 struct SmartartCase {
     case: &'static str,
     family: &'static str,
@@ -4947,6 +4964,7 @@ struct SmartartCase {
     node_texts: &'static str,
 }
 
+#[cfg(feature = "render")]
 fn smartart_cases() -> &'static [SmartartCase; 6] {
     &[
         SmartartCase {
@@ -5004,6 +5022,7 @@ const SMARTART_COLOR_RESOURCE: (&str, &str) = (
     "dc0a610ca9a665158d3afaff8612e29320e009f151990f74a265197a4e96f9a4",
 );
 
+#[cfg(feature = "render")]
 const SMARTART_EMPTY_TEXT_COLOR_RESOURCE: (&str, &str) = (
     "cs/accent1_2.gcs",
     "976be28bebc3205a68a7ec604519fbe1a85b6b5fe13f4729ddabf147296848ff",
@@ -5146,6 +5165,7 @@ fn authentic_smartart_oracle_source_bytes(family: &str) -> Vec<u8> {
     package_bytes(package)
 }
 
+#[cfg(feature = "render")]
 fn assert_authentic_smartart_oracle_source(family: &str, bytes: &[u8]) {
     let mut baseline = Presentation::new().unwrap();
     baseline.add_slide(0).unwrap();
@@ -5247,11 +5267,13 @@ fn assert_authentic_smartart_oracle_source(family: &str, bytes: &[u8]) {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg(feature = "render")]
 struct SmartartComparison {
     geometry_error: f64,
     ssim: f64,
 }
 
+#[cfg(feature = "render")]
 fn compare_smartart_geometry_and_png(
     actual_bounds: &[Rect],
     expected_bounds: &[Rect],
@@ -5277,6 +5299,7 @@ fn compare_smartart_geometry_and_png(
     }
 }
 
+#[cfg(feature = "render")]
 fn smartart_shape_ownership(slide: &ResolvedSlide) -> String {
     let mut decorative = 0usize;
     slide
@@ -5349,6 +5372,7 @@ fn smartart_ssim_temp_paths_are_unique_under_concurrency() {
 }
 
 #[derive(Clone, Debug)]
+#[cfg(feature = "render")]
 struct SmartartRasterComparison {
     full_ssim: f64,
     non_text_ssim: f64,
@@ -5358,6 +5382,7 @@ struct SmartartRasterComparison {
     max_line_width_error_pt: f64,
 }
 
+#[cfg(feature = "render")]
 fn smartart_raster_comparison(
     actual_png: &[u8],
     expected_png: &[u8],
@@ -5523,6 +5548,7 @@ print(
     }
 }
 
+#[cfg(feature = "render")]
 fn normalize_smartart_oracle_png(path: &Path, width: u32, height: u32, index: usize) -> Vec<u8> {
     let output = std::env::temp_dir().join(format!(
         "rpptx-f220-normalized-{}-{index}.png",
@@ -5682,6 +5708,7 @@ fn smartart_rust_source_bytes(family: &str) -> Vec<u8> {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn smartart_text_without_a_colour_list_entry_uses_the_quick_style_font_colour() {
     if !pinned_smartart_resources_available()
         || !smartart_resources_match(
@@ -5763,6 +5790,7 @@ fn smartart_text_without_a_colour_list_entry_uses_the_quick_style_font_colour() 
 }
 
 #[test]
+#[cfg(feature = "render")]
 #[ignore = "writes deterministic SmartArt sources and Rust geometry outside the repository"]
 fn generate_smartart_oracle_sources_and_rust_geometry() {
     let oracle_dir = PathBuf::from(
@@ -5837,6 +5865,7 @@ fn generate_smartart_oracle_sources_and_rust_geometry() {
     }
 }
 
+#[cfg(feature = "render")]
 fn smartart_renderer_ceiling_source(with_text: bool) -> Vec<u8> {
     fn emu(points: f64) -> i64 {
         (points * 12_700.0).round() as i64
@@ -5906,6 +5935,7 @@ fn smartart_renderer_ceiling_source(with_text: bool) -> Vec<u8> {
 }
 
 #[test]
+#[cfg(feature = "render")]
 #[ignore = "writes ordinary-shape renderer ceiling controls outside the repository"]
 fn generate_smartart_renderer_ceiling_controls() {
     let oracle_dir = PathBuf::from(
@@ -5936,6 +5966,7 @@ fn generate_smartart_renderer_ceiling_controls() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn smartart_differential_rejects_geometry_and_pixel_perturbations() {
     if !pinned_smartart_resources_available() {
         eprintln!(
@@ -6003,6 +6034,7 @@ fn smartart_differential_rejects_geometry_and_pixel_perturbations() {
     );
 }
 
+#[cfg(feature = "render")]
 fn parse_smartart_bounds(value: &str) -> Vec<Rect> {
     value
         .split('|')
@@ -6774,6 +6806,7 @@ fn smartart_fixture_package() -> OpcPackage {
     package
 }
 
+#[cfg(feature = "render")]
 fn add_smartart_theme(package: &mut OpcPackage) {
     let master_part = "/custom/masters/scope.xml";
     let theme_part = "/custom/theme/theme1.xml";
@@ -6789,6 +6822,7 @@ fn add_smartart_theme(package: &mut OpcPackage) {
         .add(rel_types::THEME, "../theme/theme1.xml");
 }
 
+#[cfg(feature = "render")]
 fn make_smartart_renderable(package: &mut OpcPackage) {
     add_smartart_theme(package);
     for scope in ["one", "two", "layout-scope", "master-scope"] {
@@ -6807,6 +6841,7 @@ fn make_smartart_renderable(package: &mut OpcPackage) {
     );
 }
 
+#[cfg(feature = "render")]
 fn wrap_slide_smartart_in_scaled_group(package: &mut OpcPackage) {
     let xml = String::from_utf8(package.get_part(SLIDE_TWO_PART).unwrap().to_vec()).unwrap();
     let frame_start = xml.find("<p:graphicFrame>").unwrap();
@@ -6967,6 +7002,7 @@ fn smartart_data_xml(text: &str) -> Vec<u8> {
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[test]
+#[cfg(feature = "render")]
 fn animated_export_samples_transitions_clicks_and_media_fallbacks_in_order() {
     use rpptx::{AnimationExportOptions, AnimationFormat, GifLoopBehavior, MediaFallbackPolicy};
 
@@ -7060,6 +7096,7 @@ fn animated_export_samples_transitions_clicks_and_media_fallbacks_in_order() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn public_facade_keeps_mixed_font_ids_and_dynamic_media_labels_coherent() {
     use rpptx::{AnimationExportOptions, AnimationFormat, AnimationSegment, AnimationTransition};
 
@@ -7170,6 +7207,7 @@ fn public_facade_keeps_mixed_font_ids_and_dynamic_media_labels_coherent() {
     assert_ne!(avi_frames[0], avi_frames[1]);
 }
 
+#[cfg(feature = "render")]
 fn decoded_gif_frames(bytes: &[u8]) -> Vec<Vec<u8>> {
     let mut options = gif::DecodeOptions::new();
     options.set_color_output(gif::ColorOutput::RGBA);
@@ -7181,6 +7219,7 @@ fn decoded_gif_frames(bytes: &[u8]) -> Vec<Vec<u8>> {
     frames
 }
 
+#[cfg(feature = "render")]
 fn rgba_region(
     rgba: &[u8],
     image_width: usize,
@@ -7194,6 +7233,7 @@ fn rgba_region(
     region
 }
 
+#[cfg(feature = "render")]
 fn animation_test_presentation() -> (Presentation, u32, u32) {
     let mut presentation = Presentation::new().unwrap();
     presentation.add_slide(0).unwrap();
@@ -7318,6 +7358,7 @@ fn animation_test_presentation() -> (Presentation, u32, u32) {
     (presentation, click_shape_id, media_shape_id)
 }
 
+#[cfg(feature = "render")]
 fn animation_test_options(format: rpptx::AnimationFormat) -> rpptx::AnimationExportOptions {
     rpptx::AnimationExportOptions {
         frame_rate: 10,
@@ -7328,6 +7369,7 @@ fn animation_test_options(format: rpptx::AnimationFormat) -> rpptx::AnimationExp
     }
 }
 
+#[cfg(feature = "render")]
 fn animation_test_avi_options(quality: u8) -> rpptx::AnimationExportOptions {
     rpptx::AnimationExportOptions {
         media_fallback: rpptx::MediaFallbackPolicy::DeterministicPlaceholder,
@@ -7335,6 +7377,7 @@ fn animation_test_avi_options(quality: u8) -> rpptx::AnimationExportOptions {
     }
 }
 
+#[cfg(feature = "render")]
 fn animation_test_segments() -> [rpptx::AnimationSegment; 2] {
     [
         rpptx::AnimationSegment {
@@ -7352,6 +7395,7 @@ fn animation_test_segments() -> [rpptx::AnimationSegment; 2] {
     ]
 }
 
+#[cfg(feature = "render")]
 fn animation_hash(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
         (hash ^ u64::from(*byte)).wrapping_mul(0x100_0000_01b3)
@@ -7359,6 +7403,7 @@ fn animation_hash(bytes: &[u8]) -> u64 {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg(feature = "render")]
 struct AnimationGoldenManifest {
     timestamps: Vec<u64>,
     frame_hashes: Vec<u64>,
@@ -7368,6 +7413,7 @@ struct AnimationGoldenManifest {
     container_hash: u64,
 }
 
+#[cfg(feature = "render")]
 fn decoded_gif_manifest(bytes: &[u8], timestamps: Vec<u64>) -> AnimationGoldenManifest {
     let mut options = gif::DecodeOptions::new();
     options.set_color_output(gif::ColorOutput::RGBA);
@@ -7390,6 +7436,7 @@ fn decoded_gif_manifest(bytes: &[u8], timestamps: Vec<u64>) -> AnimationGoldenMa
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg(feature = "render")]
 struct AviChunk {
     id: [u8; 4],
     size: usize,
@@ -7399,6 +7446,7 @@ struct AviChunk {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg(feature = "render")]
 struct AviManifest {
     frame_rate: u32,
     frame_count: u32,
@@ -7411,6 +7459,7 @@ struct AviManifest {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg(feature = "render")]
 struct AviGoldenManifest {
     timestamps: Vec<u64>,
     avi: AviManifest,
@@ -7418,18 +7467,22 @@ struct AviGoldenManifest {
     diagnostics: Vec<String>,
 }
 
+#[cfg(feature = "render")]
 fn avi_u16(bytes: &[u8], offset: usize) -> u16 {
     u16::from_le_bytes(bytes[offset..offset + 2].try_into().unwrap())
 }
 
+#[cfg(feature = "render")]
 fn avi_u32(bytes: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
 }
 
+#[cfg(feature = "render")]
 fn avi_i32(bytes: &[u8], offset: usize) -> i32 {
     i32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
 }
 
+#[cfg(feature = "render")]
 fn avi_chunks(bytes: &[u8], start: usize, end: usize) -> Vec<AviChunk> {
     let mut cursor = start;
     let mut chunks = Vec::new();
@@ -7461,6 +7514,7 @@ fn avi_chunks(bytes: &[u8], start: usize, end: usize) -> Vec<AviChunk> {
     chunks
 }
 
+#[cfg(feature = "render")]
 fn decoded_jpeg_pixel_hash(payload: &[u8], width: u32, height: u32) -> u64 {
     let info = oxml_media::probe(payload).expect("AVI frame must contain a valid JPEG");
     assert_eq!((info.width_px, info.height_px), (width, height));
@@ -7492,6 +7546,7 @@ fn decoded_jpeg_pixel_hash(payload: &[u8], width: u32, height: u32) -> u64 {
     animation_hash(rgba.data())
 }
 
+#[cfg(feature = "render")]
 fn parse_avi_manifest(bytes: &[u8]) -> AviManifest {
     assert_eq!(&bytes[..4], b"RIFF");
     assert_eq!(avi_u32(bytes, 4) as usize, bytes.len() - 8);
@@ -7601,6 +7656,7 @@ fn parse_avi_manifest(bytes: &[u8]) -> AviManifest {
     }
 }
 
+#[cfg(feature = "render")]
 fn decoded_avi_golden_manifest(animation: &rpptx::DeterministicAnimation) -> AviGoldenManifest {
     AviGoldenManifest {
         timestamps: animation.frame_timestamps_ms.clone(),
@@ -7615,6 +7671,7 @@ fn decoded_avi_golden_manifest(animation: &rpptx::DeterministicAnimation) -> Avi
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn animated_export_does_not_change_static_rendering() {
     let (presentation, _, _) = animation_test_presentation();
     let before = presentation.render_deterministic().unwrap().1;
@@ -7637,6 +7694,7 @@ fn animated_export_does_not_change_static_rendering() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn animated_gif_and_motion_jpeg_avi_match_the_reviewed_two_machine_manifest() {
     let (presentation, _, _) = animation_test_presentation();
     let gif = presentation
@@ -7744,6 +7802,7 @@ fn animated_gif_and_motion_jpeg_avi_match_the_reviewed_two_machine_manifest() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn the_animated_export_manifest_rejects_one_frame_timestamp_loop_and_dimension_mutations() {
     let (presentation, _, _) = animation_test_presentation();
     let exported = presentation
@@ -9466,17 +9525,22 @@ fn duplicated_media_slides_rewrite_every_retained_relationship_id() {
 use oxml_chart::{AxisData, CT_ChartSpace};
 use oxml_drawing::color::ColorMap;
 use oxml_drawing::theme::CT_OfficeStyleSheet;
-use oxml_layout::{MediaId, PageFrame, Paint, PositionedElement, Rect, walk};
+#[cfg(feature = "render")]
+use oxml_layout::{MediaId, PageFrame, Paint, Rect};
+use oxml_layout::{PositionedElement, walk};
 use oxml_opc::relationship::rel_types;
 use oxml_opc::{OpcPackage, content_types};
 use rpptx::{
     Angle, CT_LineProperties, CT_TextCharacterProperties, CT_TextParagraphProperties, CellBorder,
     ChartData, ChartKind, ConnectorType, EmbeddedContentKind, EmbeddedMediaInput,
-    EmbeddedMutationPolicy, EmbeddedSignatureState, Emu, Error, Fill, HandoutLayout, LineDash,
-    LineEnd, LineEndSize, LineEndType, MediaDiagnostic, MediaFallbackPolicy, MediaKind,
-    MediaPlaybackPhase, MediaPlaybackSettings, MediaPoster, MediaSourceInput, Percent1000,
-    Presentation, PresentationPackageClass, PresetDash, ST_PresetLineDashVal, ShapeKind, ShapeRef,
-    TextBullet, TextBulletCharacter, TextBulletChoice, TextFont, TimelinePosition,
+    EmbeddedMutationPolicy, EmbeddedSignatureState, Emu, Error, Fill, LineDash, LineEnd,
+    LineEndSize, LineEndType, MediaKind, MediaPlaybackSettings, MediaPoster, MediaSourceInput,
+    Percent1000, Presentation, PresentationPackageClass, PresetDash, ST_PresetLineDashVal,
+    ShapeKind, ShapeRef, TextBullet, TextBulletCharacter, TextBulletChoice, TextFont,
+};
+#[cfg(feature = "render")]
+use rpptx::{
+    HandoutLayout, MediaDiagnostic, MediaFallbackPolicy, MediaPlaybackPhase, TimelinePosition,
 };
 use rpptx_layout::{
     FlattenedItem, ResolveCtx, ResolvedContent, ResolvedSlide, ResolvedTextBody, ResolvedTextRun,
@@ -9494,6 +9558,7 @@ use rpptx_oxml::slide_parts::{
 mod dump_deck;
 #[allow(dead_code)]
 #[path = "../examples/render_deck.rs"]
+#[cfg(feature = "render")]
 mod render_deck_example;
 
 const P_NS: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
@@ -9560,8 +9625,11 @@ const Q26_TIMELINE_FRAME_PINS: [(&str, &str); 9] = [
 
 const F214_POWERPOINT_ORACLE_WIDTH: u32 = 1920;
 const F214_POWERPOINT_ORACLE_HEIGHT: u32 = 1080;
+#[cfg(feature = "render")]
 const F214_POWERPOINT_COMPARISON_WIDTH: u32 = 2001;
+#[cfg(feature = "render")]
 const F214_POWERPOINT_COMPARISON_HEIGHT: u32 = 1125;
+#[cfg(feature = "render")]
 const F214_POWERPOINT_COMPARISON_DPI: f64 = 150.0;
 const F214_POWERPOINT_FOREGROUND_CHANNEL_CUTOFF: u8 = 240;
 const F214_POWERPOINT_ORACLE_PROVENANCE: [&str; 8] = [
@@ -9626,8 +9694,11 @@ const KEYNOTE_BUILD: &str = "7043.0.93";
 const LIBREOFFICE_VERSION: &str = "LibreOffice 26.2.5.2 cd7284b4cbbfeb507e630c1aac019f4157393acb";
 const F116_CANDIDATE_PATH: &str = "/private/tmp/rdocx-f116-m11-write-api.pptx";
 const F124_CANDIDATE_PATH: &str = "/private/tmp/rdocx-f124-add-chart.pptx";
+#[cfg(feature = "render")]
 const F221_CANDIDATE_PATH: &str = "/private/tmp/rdocx-f221-agile-powerpoint.pptx";
+#[cfg(feature = "render")]
 const F221_POWERPOINT_PASSWORD: &str = "F-221 PowerPoint oracle";
+#[cfg(feature = "render")]
 const F221_ARTIFACT_SHA256: &str =
     "a0d33171c63ec084231daeef3b35718f5a2d709a5c92c9c0e2017ccaf9fa52d6";
 const F124_ARTIFACT_SHA256: &str =
@@ -9929,6 +10000,7 @@ fn f226_fixture_bytes() -> Vec<u8> {
     package_bytes(package)
 }
 
+#[cfg(feature = "render")]
 fn m21_notes_handout_fixture_bytes() -> Vec<u8> {
     let mut source = Presentation::new().unwrap();
     for (index, text) in ["M21 slide one", "M21 slide two"].into_iter().enumerate() {
@@ -10026,6 +10098,7 @@ fn m21_notes_handout_fixture_bytes() -> Vec<u8> {
     package_bytes(package)
 }
 
+#[cfg(feature = "render")]
 fn f226_pdf_text(pdf: &[u8], label: &str) -> String {
     let path = std::env::temp_dir().join(format!("rpptx-f226-{label}-{}.pdf", std::process::id()));
     fs::write(&path, pdf).unwrap();
@@ -10039,6 +10112,7 @@ fn f226_pdf_text(pdf: &[u8], label: &str) -> String {
     String::from_utf8(output.stdout).unwrap()
 }
 
+#[cfg(feature = "render")]
 fn f226_pdf_page_count(pdf: &[u8], label: &str) -> usize {
     let path = std::env::temp_dir().join(format!(
         "rpptx-f226-{label}-pages-{}.pdf",
@@ -10057,6 +10131,7 @@ fn f226_pdf_page_count(pdf: &[u8], label: &str) -> usize {
         .unwrap()
 }
 
+#[cfg(feature = "render")]
 fn m21_pdf_page_size_path(pdf: &Path) -> (f64, f64) {
     let output = Command::new("pdfinfo").arg(pdf).output().unwrap();
     assert!(
@@ -10075,6 +10150,7 @@ fn m21_pdf_page_size_path(pdf: &Path) -> (f64, f64) {
     (fields[2].parse().unwrap(), fields[4].parse().unwrap())
 }
 
+#[cfg(feature = "render")]
 fn m21_pdf_page_size(pdf: &[u8], label: &str) -> (f64, f64) {
     let path =
         std::env::temp_dir().join(format!("rpptx-m21-{label}-size-{}.pdf", std::process::id()));
@@ -10084,6 +10160,7 @@ fn m21_pdf_page_size(pdf: &[u8], label: &str) -> (f64, f64) {
     size
 }
 
+#[cfg(feature = "render")]
 fn f226_png_dimensions(png: &[u8]) -> (u32, u32) {
     assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
     (
@@ -10092,6 +10169,7 @@ fn f226_png_dimensions(png: &[u8]) -> (u32, u32) {
     )
 }
 
+#[cfg(feature = "render")]
 fn m21_pdf_page_pngs(pdf: &Path, output_prefix: &Path, dpi: u32) -> Vec<Vec<u8>> {
     let output = Command::new("pdftoppm")
         .args(["-r", &dpi.to_string(), "-png"])
@@ -10120,10 +10198,12 @@ fn m21_pdf_page_pngs(pdf: &Path, output_prefix: &Path, dpi: u32) -> Vec<Vec<u8>>
     pages
 }
 
+#[cfg(feature = "render")]
 fn m21_normalized_tokens(text: &str) -> Vec<String> {
     text.split_whitespace().map(str::to_owned).collect()
 }
 
+#[cfg(feature = "render")]
 fn m21_pdf_text_pages(pdf: &[u8], label: &str) -> Vec<String> {
     let text = f226_pdf_text(pdf, label);
     let mut pages = text.split('\u{c}').map(str::to_owned).collect::<Vec<_>>();
@@ -10133,6 +10213,7 @@ fn m21_pdf_text_pages(pdf: &[u8], label: &str) -> Vec<String> {
     pages
 }
 
+#[cfg(feature = "render")]
 fn m21_pdf_token_pages(pdf: &[u8], label: &str) -> Vec<Vec<String>> {
     m21_pdf_text_pages(pdf, label)
         .iter()
@@ -10140,6 +10221,7 @@ fn m21_pdf_token_pages(pdf: &[u8], label: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
+#[cfg(feature = "render")]
 fn m21_assert_text_mutations_fail(actual: &str, expected: &[&str]) {
     assert!(m21_tokens_match(actual, expected));
     assert!(!m21_tokens_match(&format!("{actual} unexpected"), expected));
@@ -10157,6 +10239,7 @@ fn m21_assert_text_mutations_fail(actual: &str, expected: &[&str]) {
     }
 }
 
+#[cfg(feature = "render")]
 fn m21_normalize_movie_frame(png: &[u8]) -> Vec<u8> {
     let info = oxml_media::probe(png).unwrap();
     assert_eq!(u64::from(info.width_px) * 9, u64::from(info.height_px) * 16);
@@ -10181,6 +10264,7 @@ fn m21_normalize_movie_frame(png: &[u8]) -> Vec<u8> {
     oxml_pdf::render_page_to_png(&layout, 0, F214_POWERPOINT_COMPARISON_DPI).unwrap()
 }
 
+#[cfg(feature = "render")]
 fn m21_mask_audio_poster(png: &[u8]) -> Vec<u8> {
     let mut pixmap = tiny_skia::Pixmap::decode_png(png).unwrap();
     for y in 598..772 {
@@ -10192,6 +10276,7 @@ fn m21_mask_audio_poster(png: &[u8]) -> Vec<u8> {
     pixmap.encode_png().unwrap()
 }
 
+#[cfg(feature = "render")]
 fn m21_ink_mass(png: &[u8], bounds: (u32, u32, u32, u32)) -> u64 {
     let pixmap = tiny_skia::Pixmap::decode_png(png).unwrap();
     let (left, top, width, height) = bounds;
@@ -10210,6 +10295,7 @@ fn m21_ink_mass(png: &[u8], bounds: (u32, u32, u32, u32)) -> u64 {
         .sum()
 }
 
+#[cfg(feature = "render")]
 fn m21_timeline_layout(
     frame: &rpptx::DeterministicTimelineFrame,
     deterministic_fonts: &[oxml_layout::FontData],
@@ -10245,6 +10331,7 @@ fn m21_timeline_layout(
     )
 }
 
+#[cfg(feature = "render")]
 fn m21_visible_page_text(page: &PageFrame) -> String {
     fn visit(elements: &[PositionedElement], opacity: f64, output: &mut Vec<String>) {
         for element in elements {
@@ -10270,6 +10357,7 @@ fn m21_visible_page_text(page: &PageFrame) -> String {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg(feature = "render")]
 struct M21InkBounds {
     left: u32,
     top: u32,
@@ -10277,6 +10365,7 @@ struct M21InkBounds {
     bottom: u32,
 }
 
+#[cfg(feature = "render")]
 fn m21_page_ink_bounds(png: &[u8], monochrome_only: bool) -> Vec<M21InkBounds> {
     const INK_CUTOFF: u8 = 245;
     const MAX_ROW_GAP: u32 = 8;
@@ -10341,10 +10430,12 @@ fn m21_page_ink_bounds(png: &[u8], monochrome_only: bool) -> Vec<M21InkBounds> {
         .collect()
 }
 
+#[cfg(feature = "render")]
 fn m21_full_page_ink_bounds(png: &[u8]) -> Vec<M21InkBounds> {
     m21_page_ink_bounds(png, false)
 }
 
+#[cfg(feature = "render")]
 fn m21_crop_png(png: &[u8], bounds: M21InkBounds) -> Vec<u8> {
     let source = tiny_skia::Pixmap::decode_png(png).unwrap();
     let width = bounds.right - bounds.left;
@@ -10362,6 +10453,7 @@ fn m21_crop_png(png: &[u8], bounds: M21InkBounds) -> Vec<u8> {
 }
 
 #[derive(Clone, Debug)]
+#[cfg(feature = "render")]
 struct M21InkComparison {
     actual: Vec<M21InkBounds>,
     expected: Vec<M21InkBounds>,
@@ -10369,9 +10461,12 @@ struct M21InkComparison {
     region_ssim: Vec<f64>,
 }
 
+#[cfg(feature = "render")]
 const M21_MAX_FULL_PAGE_INK_ERROR_PX: u32 = 6;
+#[cfg(feature = "render")]
 const M21_MIN_INK_REGION_SSIM: f64 = 0.45;
 
+#[cfg(feature = "render")]
 fn m21_visual_gate(text_order_matches: bool, comparison: &M21InkComparison) -> bool {
     text_order_matches
         && !comparison.actual.is_empty()
@@ -10383,6 +10478,7 @@ fn m21_visual_gate(text_order_matches: bool, comparison: &M21InkComparison) -> b
             .all(|score| *score >= M21_MIN_INK_REGION_SSIM)
 }
 
+#[cfg(feature = "render")]
 fn m21_static_page_gate(
     text_matches: bool,
     actual_png: &[u8],
@@ -10399,11 +10495,13 @@ fn m21_static_page_gate(
     }
 }
 
+#[cfg(feature = "render")]
 fn m21_solidify_first_ink_region(png: &[u8]) -> Vec<u8> {
     let bounds = m21_full_page_ink_bounds(png)[0];
     m21_solidify_ink_region(png, bounds)
 }
 
+#[cfg(feature = "render")]
 fn m21_solidify_ink_region(png: &[u8], bounds: M21InkBounds) -> Vec<u8> {
     let mut pixmap = tiny_skia::Pixmap::decode_png(png).unwrap();
     for y in bounds.top..bounds.bottom {
@@ -10415,6 +10513,7 @@ fn m21_solidify_ink_region(png: &[u8], bounds: M21InkBounds) -> Vec<u8> {
     pixmap.encode_png().unwrap()
 }
 
+#[cfg(feature = "render")]
 fn m21_extend_ink_region(png: &[u8], bounds: M21InkBounds, pixels: u32) -> Vec<u8> {
     let mut pixmap = tiny_skia::Pixmap::decode_png(png).unwrap();
     let right = bounds.right.saturating_add(pixels).min(pixmap.width());
@@ -10431,6 +10530,7 @@ fn m21_extend_ink_region(png: &[u8], bounds: M21InkBounds, pixels: u32) -> Vec<u
     pixmap.encode_png().unwrap()
 }
 
+#[cfg(feature = "render")]
 fn m21_shift_ink_up(png: &[u8], pixels: u32) -> Vec<u8> {
     let source = tiny_skia::Pixmap::decode_png(png).unwrap();
     let mut shifted = source.clone();
@@ -10463,11 +10563,13 @@ fn m21_shift_ink_up(png: &[u8], pixels: u32) -> Vec<u8> {
     shifted.encode_png().unwrap()
 }
 
+#[cfg(feature = "render")]
 fn m21_tokens_match(text: &str, expected: &[&str]) -> bool {
     m21_normalized_tokens(text) == expected
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg(feature = "render")]
 struct M21NormalizedBounds {
     left: f64,
     top: f64,
@@ -10475,6 +10577,7 @@ struct M21NormalizedBounds {
     bottom: f64,
 }
 
+#[cfg(feature = "render")]
 fn m21_normalized_geometry_error(
     actual: &[M21NormalizedBounds],
     expected: &[M21NormalizedBounds],
@@ -10494,6 +10597,7 @@ fn m21_normalized_geometry_error(
         .fold(0.0_f64, f64::max)
 }
 
+#[cfg(feature = "render")]
 fn m21_handout_thumbnail_bounds(png: &[u8]) -> Vec<M21NormalizedBounds> {
     let pixmap = tiny_skia::Pixmap::decode_png(png).unwrap();
     let minimum_run = pixmap.width() * 3 / 10;
@@ -10547,6 +10651,7 @@ fn m21_handout_thumbnail_bounds(png: &[u8]) -> Vec<M21NormalizedBounds> {
 }
 
 #[derive(Clone, Debug)]
+#[cfg(feature = "render")]
 struct M21NotesInkComparison {
     rust_band_count: usize,
     powerpoint_band_count: usize,
@@ -10556,9 +10661,12 @@ struct M21NotesInkComparison {
     component_raster_error: f64,
 }
 
+#[cfg(feature = "render")]
 const M21_MAX_NOTES_COMPONENT_SIZE_ERROR: f64 = 0.06;
+#[cfg(feature = "render")]
 const M21_MAX_NOTES_COMPONENT_RASTER_ERROR: f64 = 0.35;
 
+#[cfg(feature = "render")]
 fn m21_component_ink_occupancy(png: &[u8], bounds: M21InkBounds) -> f64 {
     const INK_CUTOFF: u8 = 245;
     let width = bounds.right - bounds.left;
@@ -10576,6 +10684,7 @@ fn m21_component_ink_occupancy(png: &[u8], bounds: M21InkBounds) -> f64 {
     ink_pixels as f64 / (f64::from(width) * f64::from(height))
 }
 
+#[cfg(feature = "render")]
 fn m21_compare_notes_ink(
     rust_png: &[u8],
     powerpoint_png: &[u8],
@@ -10612,6 +10721,7 @@ fn m21_compare_notes_ink(
     }
 }
 
+#[cfg(feature = "render")]
 fn m21_notes_ink_gate(
     text_matches: bool,
     comparison: &M21NotesInkComparison,
@@ -10628,6 +10738,7 @@ fn m21_notes_ink_gate(
         && comparison.component_raster_error <= M21_MAX_NOTES_COMPONENT_RASTER_ERROR
 }
 
+#[cfg(feature = "render")]
 fn m21_assert_page_size(actual: (f64, f64), expected: (f64, f64)) {
     assert!(
         (actual.0 - expected.0).abs() <= 0.01 && (actual.1 - expected.1).abs() <= 0.01,
@@ -10635,6 +10746,7 @@ fn m21_assert_page_size(actual: (f64, f64), expected: (f64, f64)) {
     );
 }
 
+#[cfg(feature = "render")]
 fn m21_compare_full_page_ink(actual_png: &[u8], expected_png: &[u8]) -> M21InkComparison {
     let actual = m21_full_page_ink_bounds(actual_png);
     let expected = m21_full_page_ink_bounds(expected_png);
@@ -10674,6 +10786,7 @@ fn m21_compare_full_page_ink(actual_png: &[u8], expected_png: &[u8]) -> M21InkCo
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn notes_pages_follow_master_geometry_text_metadata_and_slide_order() {
     let presentation = Presentation::from_bytes(&f226_fixture_bytes()).unwrap();
     let pdf = presentation.to_notes_pdf_deterministic().unwrap();
@@ -10717,6 +10830,7 @@ fn notes_pages_follow_master_geometry_text_metadata_and_slide_order() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn notes_render_without_a_reverse_slide_relationship() {
     let control = Presentation::from_bytes(&f226_fixture_bytes()).unwrap();
     let control_pdf = control.to_notes_pdf_deterministic().unwrap();
@@ -10789,6 +10903,7 @@ fn notes_render_without_a_reverse_slide_relationship() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn notes_pdf_skips_only_unmatched_slide_placeholder_overlays() {
     assert_eq!(
         LIBREOFFICE_VERSION,
@@ -10914,6 +11029,7 @@ fn notes_text_mutation_is_staged_and_preserves_the_body_run() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn handouts_follow_master_metadata_and_all_six_audience_layouts() {
     let presentation = Presentation::from_bytes(&f226_fixture_bytes()).unwrap();
     for (layout, pages) in [
@@ -10953,6 +11069,7 @@ fn handouts_follow_master_metadata_and_all_six_audience_layouts() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn notes_and_handouts_export_pdf_and_png_with_deterministic_dimensions() {
     let presentation = Presentation::from_bytes(&f226_fixture_bytes()).unwrap();
     assert_eq!(
@@ -10976,6 +11093,7 @@ fn notes_and_handouts_export_pdf_and_png_with_deterministic_dimensions() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn slide_png_conveniences_match_the_resolved_layout_raster_path() {
     let presentation = Presentation::from_bytes(&f226_fixture_bytes()).unwrap();
     let (_, layout) = presentation.render_deterministic().unwrap();
@@ -11045,6 +11163,7 @@ fn text_layout_deck(slide_shapes: &str, layout_shapes: &str) -> Presentation {
 }
 
 /// One text box with its frame in EMU, its `a:bodyPr`, and its paragraphs.
+#[cfg(feature = "render")]
 fn text_layout_shape(
     id: u32,
     name: &str,
@@ -11058,6 +11177,7 @@ fn text_layout_shape(
 }
 
 /// One 18 point paragraph per text, each opened with `paragraph_properties`.
+#[cfg(feature = "render")]
 fn text_layout_paragraphs(texts: &[&str], paragraph_properties: &str) -> String {
     texts
         .iter()
@@ -11069,10 +11189,13 @@ fn text_layout_paragraphs(texts: &[&str], paragraph_properties: &str) -> String 
         .collect()
 }
 
+#[cfg(feature = "render")]
 const TEXT_LAYOUT_NO_INSETS: &str = r#"lIns="0" tIns="0" rIns="0" bIns="0""#;
+#[cfg(feature = "render")]
 const TEXT_LAYOUT_EXACT_20PT: &str = r#"<a:pPr><a:lnSpc><a:spcPts val="2000"/></a:lnSpc></a:pPr>"#;
 
 #[test]
+#[cfg(feature = "render")]
 fn text_layout_reports_usable_boxes_lines_and_a_frame_one_line_too_long() {
     let exact_lines = |texts: &[&str]| text_layout_paragraphs(texts, TEXT_LAYOUT_EXACT_20PT);
     let slide_shapes = [
@@ -11207,6 +11330,7 @@ fn text_layout_reports_usable_boxes_lines_and_a_frame_one_line_too_long() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn text_layout_width_factor_flips_a_frame_that_only_fits_at_full_width() {
     let deck = |width: i64| {
         text_layout_deck(
@@ -11249,6 +11373,7 @@ fn text_layout_width_factor_flips_a_frame_that_only_fits_at_full_width() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn text_layout_reports_the_scale_and_fit_each_autofit_mode_draws() {
     let paragraphs = text_layout_paragraphs(&["one", "two", "three", "four"], "");
     let shape = |id: u32, name: &str, height: i64, autofit: &str| {
@@ -11347,6 +11472,7 @@ fn text_layout_reports_the_scale_and_fit_each_autofit_mode_draws() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn text_layout_lines_match_the_glyph_runs_the_renderer_draws() {
     let wrapped = "Every line the checker reports must be one the renderer draws, \
                    at the same start and on the same baseline";
@@ -11461,29 +11587,38 @@ fn text_layout_lines_match_the_glyph_runs_the_renderer_draws() {
     assert_eq!(matched + rotated_runs, drawn.len());
 }
 
+#[cfg(feature = "render")]
 const MASTER_TITLE: (i64, i64, i64, i64) = (838_200, 365_125, 10_515_600, 1_325_563);
+#[cfg(feature = "render")]
 const MASTER_BODY: (i64, i64, i64, i64) = (838_200, 1_825_625, 10_515_600, 4_351_338);
+#[cfg(feature = "render")]
 const MASTER_SLIDE_NUMBER: (i64, i64, i64, i64) = (8_610_600, 6_356_350, 2_743_200, 365_125);
+#[cfg(feature = "render")]
 const TITLE_SLIDE_TITLE: (i64, i64, i64, i64) = (1_524_000, 1_122_363, 9_144_000, 2_387_600);
+#[cfg(feature = "render")]
 const TITLE_SLIDE_SUBTITLE: (i64, i64, i64, i64) = (1_524_000, 3_602_038, 9_144_000, 1_655_762);
 
 /// A geometry as `Presentation::effective_geometry` reports it.
+#[cfg(feature = "render")]
 fn emu_geometry((left, top, width, height): (i64, i64, i64, i64)) -> Option<(Emu, Emu, Emu, Emu)> {
     Some((Emu(left), Emu(top), Emu(width), Emu(height)))
 }
 
 /// One text-bearing slide shape with a `p:nvPr` payload and an `a:xfrm` payload.
+#[cfg(feature = "render")]
 fn geometry_shape(id: u32, placeholder: &str, transform: &str) -> String {
     format!(
         r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="Shape {id}"/><p:cNvSpPr/><p:nvPr>{placeholder}</p:nvPr></p:nvSpPr><p:spPr>{transform}</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>Shape {id}</a:t></a:r></a:p></p:txBody></p:sp>"#
     )
 }
 
+#[cfg(feature = "render")]
 fn geometry_transform((x, y, cx, cy): (i64, i64, i64, i64)) -> String {
     format!(r#"<a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>"#)
 }
 
 /// Asserts that every text frame is drawn at the shape's effective geometry.
+#[cfg(feature = "render")]
 fn assert_text_frames_use_effective_geometry(presentation: &Presentation, expected_frames: usize) {
     let frames = presentation.text_layout_deterministic(1.0).unwrap();
     assert_eq!(frames.len(), expected_frames);
@@ -11511,6 +11646,7 @@ fn assert_text_frames_use_effective_geometry(presentation: &Presentation, expect
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn effective_geometry_follows_the_placeholder_chain_as_rendering_does() {
     let mut presentation = Presentation::new().unwrap();
     presentation.add_slide(1).unwrap();
@@ -11591,6 +11727,7 @@ fn effective_geometry_follows_the_placeholder_chain_as_rendering_does() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn materialized_placeholder_geometry_keeps_the_shape_drawn_after_one_coordinate_changes() {
     let mut presentation = Presentation::new().unwrap();
     presentation.add_slide(1).unwrap();
@@ -11716,6 +11853,7 @@ fn materialized_placeholder_geometry_keeps_the_shape_drawn_after_one_coordinate_
 }
 
 /// Adds a second master, a copy of the first whose title sits higher, with one layout.
+#[cfg(feature = "render")]
 fn two_master_deck() -> Presentation {
     let mut source = Presentation::new().unwrap();
     source.add_slide(1).unwrap();
@@ -11787,6 +11925,7 @@ fn two_master_deck() -> Presentation {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn changing_a_slide_layout_retargets_it_and_keeps_unplaced_placeholders_in_place() {
     let mut presentation = Presentation::new().unwrap();
     presentation.add_slide(1).unwrap();
@@ -11882,6 +12021,7 @@ fn changing_a_slide_layout_retargets_it_and_keeps_unplaced_placeholders_in_place
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn notes_and_handout_export_resolve_noncanonical_master_theme_and_media_targets() {
     let presentation = Presentation::from_bytes(&f226_fixture_bytes()).unwrap();
     assert!(
@@ -11925,6 +12065,7 @@ fn notes_and_handout_export_resolve_noncanonical_master_theme_and_media_targets(
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn notes_and_handout_export_fail_closed_for_broken_hierarchy_and_invalid_dpi() {
     let bytes = f226_fixture_bytes();
     let presentation = Presentation::from_bytes(&bytes).unwrap();
@@ -12021,6 +12162,7 @@ fn notes_and_handout_export_fail_closed_for_broken_hierarchy_and_invalid_dpi() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn notes_and_handout_export_leave_the_opened_package_byte_identical() {
     let presentation = Presentation::from_bytes(&f226_fixture_bytes()).unwrap();
     let before = presentation.to_bytes().unwrap();
@@ -14114,12 +14256,14 @@ fn presentation_with_authored_chart() -> Presentation {
     presentation
 }
 
+#[cfg(feature = "render")]
 fn override_color_map(accent1: &str) -> String {
     format!(
         r#"<a:overrideClrMapping bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="{accent1}" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>"#
     )
 }
 
+#[cfg(feature = "render")]
 fn authored_chart_with_color_maps(slide_mapping: Option<&str>, layout_mapping: &str) -> Vec<u8> {
     let bytes = presentation_with_authored_chart().to_bytes().unwrap();
     let mut package = open_opc(&bytes, "authored chart color maps");
@@ -14227,6 +14371,7 @@ fn add_chart_writes_complete_relationship_graph() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn authored_chart_honors_slide_layout_and_master_color_maps() {
     let baseline = deterministic_render(&presentation_with_authored_chart().to_bytes().unwrap());
     let layout_mapping = override_color_map("accent6");
@@ -14529,6 +14674,7 @@ fn add_chart_authors_each_supported_family() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn authored_chart_relationship_enters_presentation_renderer() {
     let bytes = presentation_with_authored_chart()
         .to_bytes()
@@ -14573,6 +14719,7 @@ fn authored_chart_relationship_enters_presentation_renderer() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn supported_and_fallback_charts_render_deterministically() {
     let supported = presentation_with_authored_chart().to_bytes().unwrap();
     let preview = valid_one_pixel_png();
@@ -16778,6 +16925,7 @@ fn python_pptx_options_table_frame() -> String {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn builtin_table_style_renders_deterministically_without_a_package_definition() {
     let frame = python_pptx_options_table_frame();
     let themed = text_layout_deck(&frame, "");
@@ -17104,6 +17252,7 @@ fn table_mutation_preserves_unmodelled_xml_and_schema_order() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn builtin_table_style_named_by_guid_renders_without_a_package_definition() {
     // python-pptx names Medium Style 2 - Accent 1 in every table it adds, and
     // its template's table style part defines no style. PowerPoint fills the
@@ -17654,6 +17803,7 @@ fn valid_one_pixel_png() -> Vec<u8> {
     ]
 }
 
+#[cfg(feature = "render")]
 fn png_inflation_bomb() -> Vec<u8> {
     let inflated = vec![0; 1024 * 1024];
     let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&inflated, 6);
@@ -17694,6 +17844,7 @@ fn sparse_preview_png() -> Vec<u8> {
     png
 }
 
+#[cfg(feature = "render")]
 fn solid_rgba_png(width: u32, height: u32, pixel: [u8; 4]) -> Vec<u8> {
     let row_bytes = usize::try_from(width).unwrap().checked_mul(4).unwrap();
     let mut row = Vec::with_capacity(row_bytes + 1);
@@ -17744,18 +17895,21 @@ fn valid_template_jpeg() -> Vec<u8> {
         .to_vec()
 }
 
+#[cfg(feature = "render")]
 fn valid_grayscale_jpeg() -> Vec<u8> {
     decode_base64_fixture(
         "/9j/4AAQSkZJRgABAQAASABIAAD/4QNERXhpZgAATU0AKgAAAAgACQEPAAIAAAAIAAAAegEQAAIAAAAOAAAAggEaAAUAAAABAAAAkAEbAAUAAAABAAAAmAEoAAMAAAABAAIAAAExAAIAAAAMAAAAoAEyAAIAAAAUAAAArIdpAAQAAAABAAAAwIglAAQAAAABAAACegAAAABPbmVQbHVzAE9ORVBMVVMgQTUwMTAAAAAASAAAAAEAAABIAAAAAUdJTVAgMi44LjIyADIwMTk6MTE6MjYgMjI6Mzc6NDQAABuCmgAFAAAAAQAAAgqCnQAFAAAAAQAAAhKIIgADAAAAAQAAAACIJwADAAAAAQBkAACQAAAHAAAABDAyMjCQAwACAAAAFAAAAhqQBAACAAAAFAAAAi6RAQAHAAAABAECAwCSAQAKAAAAAQAAAkKSAgAFAAAAAQAAAkqSAwAKAAAAAQAAAlKSBwADAAAAAQAAAACSCQADAAAAAQAQAACSCgAFAAAAAQAAAlqSkAACAAAABwAAAmKSkQACAAAABwAAAmqSkgACAAAABwAAAnKgAAAHAAAABDAxMDCgAQADAAAAAf//AACgAgAEAAAAAQAAAAGgAwAEAAAAAQAAAAGiFwADAAAAAQACAACjAQAHAAAAAQEAAACkAgADAAAAAQAAAACkAwADAAAAAQAAAACkBQADAAAAAQAYAACkBgADAAAAAQAAAAAAAAAAAAAAAQAABgsAAAARAAAACjIwMTk6MTE6MDkgMTA6NTk6MzYAMjAxOToxMTowOSAxMDo1OTozNgAAAAhHAAAAyAAAAJkAAABkAAAAJQAAAAUAABAHAAAD6DYwMjY5NQAANjAyNjk1AAA2MDI2OTUAAAAIAAEAAgAAAAJOAAAAAAIABQAAAAMAAALgAAMAAgAAAAJFAAAAAAQABQAAAAMAAAL4AAUAAQAAAAEAAAAAAAYABQAAAAEAAAMQAAcABQAAAAMAAAMYAB0AAgAAAAsAAAMwAAAAAAAAADAAAAABAAAAMwAAAAEAAAZnAAAAZAAAAAIAAAABAAAAEgAAAAEAAABoAAAAZAABK6cAAAPoAAAACQAAAAEAAAA7AAAAAQAAACQAAAABMjAxOToxMTowOQAA/+0AeFBob3Rvc2hvcCAzLjAAOEJJTQQEAAAAAAA/HAFaAAMbJUccAgAAAgACHAI/AAYxMDU5MzYcAj4ACDIwMTkxMTA5HAI3AAgyMDE5MTEwORwCPAAGMTA1OTM2ADhCSU0EJQAAAAAAEG0diLVAz066cPvLhCa6YLX/wAALCAABAAEBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9sAQwACAgICAgIDAgIDBQMDAwUGBQUFBQYIBgYGBgYICggICAgICAoKCgoKCgoKDAwMDAwMDg4ODg4PDw8PDw8PDw8P/90ABAAB/9oACAEBAAA/APTK/9k=",
     )
 }
 
+#[cfg(feature = "render")]
 fn valid_cmyk_jpeg() -> Vec<u8> {
     decode_base64_fixture(
         "/9j/4AAQSkZJRgABAQAASABIAAD/4QEGRXhpZgAATU0AKgAAAAgACAEGAAMAAAABAAIAAAESAAMAAAABAAEAAAEaAAUAAAABAAAAbgEbAAUAAAABAAAAdgEoAAMAAAABAAIAAAExAAIAAAAhAAAAfgEyAAIAAAAUAAAAoIdpAAQAAAABAAAAtAAAAAAAAABIAAAAAQAAAEgAAAABQWRvYmUgUGhvdG9zaG9wIDI0LjYgKE1hY2ludG9zaCkAADIwMjQ6MDM6MjMgMDk6NTY6MDMAAASQAAAHAAAABDAyMzGQBAACAAAAFAAAAOqgAgAEAAAAAQAAAAGgAwAEAAAAAQAAAAEAAAAAMjAyMjowNDoxMiAxMjowNTo1MQD/7QBkUGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAACwcAVoAAxslRxwCAAACAAIcAj4ACDIwMjIwNDEyHAI/AAsxMjA1NTErMDIwMDhCSU0EJQAAAAAAEOtjiDMDJLv+fLJTuujhSZT/7gAOQWRvYmUAZAAAAAAA/8AAFAgAAQABBAERAAIRAQMRAQQRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgMDBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAA4EAQACEQMRBBEAPwDj6/qA/wA7z+/D/9k=",
     )
 }
 
+#[cfg(feature = "render")]
 fn decode_base64_fixture(encoded: &str) -> Vec<u8> {
     let mut output = Vec::with_capacity(encoded.len() * 3 / 4);
     let mut accumulator = 0_u32;
@@ -17781,6 +17935,7 @@ fn decode_base64_fixture(encoded: &str) -> Vec<u8> {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn setting_text_on_placeholder_round_trips_and_renders() {
     let mut presentation = Presentation::new().expect("open bundled template");
     presentation.add_slide(0).expect("add title slide");
@@ -19214,6 +19369,7 @@ fn text_mutation_preserves_unmodelled_xml_and_schema_order() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn a_second_paragraph_properties_element_keeps_every_run_readable_editable_and_rendered() {
     use rpptx::TextAlignment;
 
@@ -19423,6 +19579,7 @@ fn text_frame_handles_append_paragraphs_and_runs_in_order() {
 /// PowerPoint for Mac shows them, where a line feed used to fail the layout of
 /// every slide.
 #[test]
+#[cfg(feature = "render")]
 fn line_feeds_in_assigned_text_make_paragraphs_and_lay_out_as_breaks() {
     let mut presentation = Presentation::new().unwrap();
     presentation.add_slide(6).unwrap();
@@ -19591,6 +19748,7 @@ fn added_pictures_carry_a_rectangle_geometry_after_their_transform() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn large_pictures_render_or_report_the_decode_limit() {
     for (width, height) in [(4_000, 1_500), (2_100, 2_100)] {
         let png = solid_rgba_png(width, height, [0, 0, 0, 255]);
@@ -19743,6 +19901,7 @@ fn duplicate_picture_bytes_share_one_media_part_across_slides() {
     }
 }
 
+#[cfg(feature = "render")]
 fn picture_alpha_mod_fix_fixture() -> Vec<u8> {
     let mut presentation = Presentation::new().expect("open bundled template");
     presentation.add_slide(6).expect("add blank slide");
@@ -19823,6 +19982,7 @@ fn picture_alpha_mod_fix_fixture() -> Vec<u8> {
     package_bytes(package)
 }
 
+#[cfg(feature = "render")]
 fn slide_owned_latent_placeholder_fixture(master_header_footer: Option<&str>) -> Vec<u8> {
     let mut presentation = Presentation::new().expect("open bundled template");
     presentation.add_slide(6).expect("add blank slide");
@@ -19879,6 +20039,7 @@ fn slide_owned_latent_placeholder_fixture(master_header_footer: Option<&str>) ->
     package_bytes(package)
 }
 
+#[cfg(feature = "render")]
 fn slide_owned_latent_placeholder_text(bytes: &[u8]) -> Vec<String> {
     let presentation = Presentation::from_bytes(bytes).unwrap();
     let (input, _) = presentation.render_deterministic().unwrap();
@@ -19891,6 +20052,7 @@ fn slide_owned_latent_placeholder_text(bytes: &[u8]) -> Vec<String> {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn slide_owned_latent_placeholder_source_matrix_is_stable() {
     for master_header_footer in [
         None,
@@ -19907,6 +20069,7 @@ fn slide_owned_latent_placeholder_source_matrix_is_stable() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 #[ignore = "requires pinned LibreOffice 26.2.5.2 and Poppler 26.01.0"]
 fn slide_owned_latent_placeholders_ignore_master_header_flags() {
     slide_owned_latent_placeholder_source_matrix_is_stable();
@@ -19975,12 +20138,14 @@ fn slide_owned_latent_placeholders_ignore_master_header_flags() {
     fs::remove_dir_all(root).unwrap();
 }
 
+#[cfg(feature = "render")]
 fn picture_alpha_pixel(pixmap: &tiny_skia::Pixmap, x: u32) -> (u8, u8, u8) {
     let pixel = pixmap.pixel(x, 57).unwrap();
     (pixel.red(), pixel.green(), pixel.blue())
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn picture_alpha_mod_fix_reaches_layout_pdf_and_raster_backends() {
     let source = picture_alpha_mod_fix_fixture();
     let presentation = Presentation::from_bytes(&source).unwrap();
@@ -20022,6 +20187,7 @@ fn picture_alpha_mod_fix_reaches_layout_pdf_and_raster_backends() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 #[ignore = "requires pinned LibreOffice 26.2.5.2 and Poppler"]
 fn picture_alpha_mod_fix_matches_presentation_renderers() {
     picture_alpha_mod_fix_reaches_layout_pdf_and_raster_backends();
@@ -20050,6 +20216,7 @@ fn picture_alpha_mod_fix_matches_presentation_renderers() {
 
 /// A one-slide blank deck whose parts of `content_type` carry `background`,
 /// in place of their own `p:bg` or ahead of their shape tree.
+#[cfg(feature = "render")]
 fn blank_deck_with_background(content_type: &str, background: &str) -> Vec<u8> {
     let mut presentation = Presentation::new().expect("open bundled template");
     presentation.add_slide(6).expect("add blank slide");
@@ -20077,6 +20244,7 @@ fn blank_deck_with_background(content_type: &str, background: &str) -> Vec<u8> {
     package_bytes(package)
 }
 
+#[cfg(feature = "render")]
 fn saved_slide_xml(presentation: &Presentation) -> String {
     let package = open_opc(&presentation.to_bytes().unwrap(), "saved slide");
     let part = package
@@ -20089,6 +20257,7 @@ fn saved_slide_xml(presentation: &Presentation) -> String {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn gradient_backgrounds_without_angle_or_path_open_render_and_round_trip() {
     let stops = r#"<a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000FF"/></a:gs></a:gsLst>"#;
     let linear = format!(
@@ -20234,6 +20403,7 @@ fn gradient_backgrounds_without_angle_or_path_open_render_and_round_trip() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn solid_backgrounds_from_slide_layout_and_master_reach_pdf_and_png() {
     let background = r#"<p:bg><p:bgPr><a:solidFill><a:srgbClr val="7B1E3A"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>"#;
     let expected = [0x7B_u8, 0x1E, 0x3A];
@@ -20797,6 +20967,7 @@ fn effect_lists_that_cannot_be_written_are_refused_without_mutation() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn an_authored_outer_shadow_is_drawn_below_and_right_of_its_shape() {
     let mut presentation = Presentation::new().expect("open bundled template");
     presentation.add_slide(6).expect("add blank slide");
@@ -20846,6 +21017,7 @@ fn an_authored_outer_shadow_is_drawn_below_and_right_of_its_shape() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn added_shape_carries_the_theme_style_and_renders_it() {
     let mut presentation = Presentation::new().expect("open bundled template");
     presentation.add_slide(6).expect("add blank slide");
@@ -21074,6 +21246,7 @@ fn four_appended_shapes_have_unique_ids_and_reopen() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn added_connector_carries_the_theme_style_and_renders_its_line() {
     let mut presentation = Presentation::new().expect("open bundled template");
     presentation.add_slide(6).expect("add blank slide");
@@ -21119,6 +21292,7 @@ fn added_connector_carries_the_theme_style_and_renders_its_line() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn theme_effect_index_zero_removes_the_added_connector_shadow() {
     let mut presentation = Presentation::new().expect("open bundled template");
     presentation.add_slide(6).expect("add blank slide");
@@ -22955,11 +23129,13 @@ fn open_opc(bytes: &[u8], deck: &str) -> OpcPackage {
         .unwrap_or_else(|error| panic!("{deck}: open OPC package: {error}"))
 }
 
+#[cfg(feature = "render")]
 fn deterministic_render(bytes: &[u8]) -> Vec<u8> {
     let layout = render_presentation_package(bytes);
     oxml_pdf::render_page_to_png(&layout, 0, 72.0).unwrap()
 }
 
+#[cfg(feature = "render")]
 fn render_presentation_package(bytes: &[u8]) -> oxml_layout::LayoutResult {
     Presentation::from_bytes(bytes)
         .expect("F-112 deterministic render package")
@@ -22969,6 +23145,7 @@ fn render_presentation_package(bytes: &[u8]) -> oxml_layout::LayoutResult {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn corpus_example_and_facade_rendering_are_identical() {
     let mut presentation = Presentation::new().expect("create presentation");
     presentation.add_slide(0).expect("add slide");
@@ -22988,6 +23165,7 @@ fn corpus_example_and_facade_rendering_are_identical() {
     assert_eq!(example.input.slides.len(), facade.pages.len());
 }
 
+#[cfg(feature = "render")]
 fn timeline_fixture_bytes() -> Vec<u8> {
     let mut presentation = Presentation::new().expect("create timeline presentation");
     presentation.add_slide(0).expect("add timeline slide");
@@ -23591,6 +23769,7 @@ fn powerpoint_timeline_oracle_frame_matches_reextraction(
     stored_png == reextracted_png
 }
 
+#[cfg(feature = "render")]
 fn normalize_powerpoint_timeline_oracle_frame_for_comparison(
     raw_oracle_png: &[u8],
 ) -> Option<Vec<u8>> {
@@ -23759,6 +23938,7 @@ fn powerpoint_timeline_authored_targets_reject_ambiguous_or_invisible_owners() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn powerpoint_timeline_oracle_source_round_trips_through_f213_model() {
     let bytes = powerpoint_timeline_oracle_source_bytes();
     let presentation = Presentation::from_bytes(&bytes).unwrap();
@@ -23915,6 +24095,7 @@ fn powerpoint_timeline_oracle_source_round_trips_through_f213_model() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn powerpoint_timeline_oracle_fade_starts_from_the_bound_terminal_outgoing_state() {
     let presentation =
         Presentation::from_bytes(&powerpoint_timeline_oracle_source_bytes()).unwrap();
@@ -24150,6 +24331,7 @@ fn powerpoint_timeline_oracle_uses_unique_samples_and_excludes_collapsed_click_b
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn powerpoint_timeline_oracle_excludes_unobservable_zoom_from_identical_source_frames() {
     assert_eq!(
         approved_powerpoint_timeline_oracle_case("zoom-transition"),
@@ -24382,6 +24564,7 @@ fn powerpoint_timeline_oracle_extractor_requires_the_exact_encoded_sample_time()
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn powerpoint_timeline_oracle_normalization_is_bounded_deterministic_and_non_mutating() {
     let source_layout = Presentation::from_bytes(&powerpoint_timeline_oracle_source_bytes())
         .unwrap()
@@ -24649,6 +24832,7 @@ print(*foreground_bounds(appear, cutoff), *foreground_bounds(opacity, cutoff), *
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fade_composition_matches_the_fixed_powerpoint_observation() {
     let oracle_dir = std::env::var_os("RDOCX_PPTX_TIMELINE_ORACLE_DIR")
         .map(PathBuf::from)
@@ -24861,6 +25045,7 @@ fn generate_powerpoint_timeline_frame_oracle() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn timeline_frames_render_through_the_existing_resolved_slide_boundary() {
     let presentation = Presentation::from_bytes(&timeline_fixture_bytes()).unwrap();
     let frame = presentation
@@ -24883,6 +25068,7 @@ fn timeline_frames_render_through_the_existing_resolved_slide_boundary() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn timeline_render_rejects_a_supplied_outgoing_index_out_of_bounds() {
     let presentation = Presentation::from_bytes(&timeline_fixture_bytes()).unwrap();
     let error = presentation
@@ -24906,6 +25092,7 @@ fn timeline_render_rejects_a_supplied_outgoing_index_out_of_bounds() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn morph_uses_the_timestamped_outgoing_page_that_matches_its_evaluated_state() {
     let bytes = powerpoint_timeline_oracle_source_bytes();
     let mut package = open_opc(&bytes, "timestamped outgoing morph source");
@@ -25000,6 +25187,7 @@ fn morph_uses_the_timestamped_outgoing_page_that_matches_its_evaluated_state() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn timeline_facade_retains_resolver_diagnostics() {
     let bytes = timeline_fixture_bytes();
     let mut package = open_opc(&bytes, "timeline resolver diagnostic");
@@ -25036,6 +25224,7 @@ fn timeline_facade_retains_resolver_diagnostics() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn ordinary_static_rendering_does_not_execute_the_timeline() {
     let timeline = Presentation::from_bytes(&timeline_fixture_bytes()).unwrap();
     let timeline_layout = timeline.render_deterministic().unwrap().1;
@@ -25065,6 +25254,7 @@ fn ordinary_static_rendering_does_not_execute_the_timeline() {
     );
 }
 
+#[cfg(feature = "render")]
 fn media_render_fixture(kind: MediaKind, content_type: &str) -> Presentation {
     let mut presentation = Presentation::new().unwrap();
     presentation.add_slide(0).unwrap();
@@ -25099,6 +25289,7 @@ fn media_render_fixture(kind: MediaKind, content_type: &str) -> Presentation {
     presentation
 }
 
+#[cfg(feature = "render")]
 fn page_text(page: &PageFrame) -> Vec<String> {
     let mut labels = Vec::new();
     walk(&page.elements, &mut |element, _| match element {
@@ -25109,6 +25300,7 @@ fn page_text(page: &PageFrame) -> Vec<String> {
     labels
 }
 
+#[cfg(feature = "render")]
 fn page_image_count(page: &PageFrame) -> usize {
     let mut count = 0;
     walk(&page.elements, &mut |element, _| {
@@ -25119,6 +25311,7 @@ fn page_image_count(page: &PageFrame) -> usize {
     count
 }
 
+#[cfg(feature = "render")]
 fn decoded_png_rgba_sha256(png: &[u8]) -> String {
     let path = std::env::temp_dir().join(format!(
         "rpptx-f216-rgba-{}-{}.png",
@@ -25150,6 +25343,7 @@ print(hashlib.sha256(bytes(rgba)).hexdigest())
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn valid_media_posters_resolve_through_the_existing_image_content_path() {
     let presentation = media_render_fixture(MediaKind::Video, "video/mp4");
     let rendered = presentation
@@ -25190,6 +25384,7 @@ fn valid_media_posters_resolve_through_the_existing_image_content_path() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn unsupported_codecs_keep_the_poster_without_attempting_to_decode_the_payload() {
     let presentation = media_render_fixture(MediaKind::Video, "video/x-f216-opaque");
     let media = presentation.media(0).unwrap().remove(0);
@@ -25229,6 +25424,7 @@ fn unsupported_codecs_keep_the_poster_without_attempting_to_decode_the_payload()
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn orphan_incoming_media_commands_keep_their_retained_timing_diagnostic() {
     let presentation = media_render_fixture(MediaKind::Audio, "audio/mpeg");
     let mut package = open_opc(
@@ -25273,6 +25469,7 @@ fn orphan_incoming_media_commands_keep_their_retained_timing_diagnostic() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn outgoing_media_timing_diagnostics_remain_when_only_incoming_state_is_returned() {
     let mut presentation = media_render_fixture(MediaKind::Video, "video/mp4");
     presentation.add_slide(0).unwrap();
@@ -25301,6 +25498,7 @@ fn outgoing_media_timing_diagnostics_remain_when_only_incoming_state_is_returned
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn missing_media_posters_remain_visible_and_do_not_change_timeline_siblings() {
     let presentation = media_render_fixture(MediaKind::Audio, "audio/mpeg");
     let poster_relationship_id = presentation.media(0).unwrap()[0]
@@ -25351,6 +25549,7 @@ fn missing_media_posters_remain_visible_and_do_not_change_timeline_siblings() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn media_fallback_preserves_a_preceding_ordinary_missing_picture_diagnostic() {
     let mut presentation = Presentation::new().unwrap();
     presentation.add_slide(0).unwrap();
@@ -25470,6 +25669,7 @@ fn media_fallback_preserves_a_preceding_ordinary_missing_picture_diagnostic() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn legacy_render_entry_points_keep_exact_unresolved_poster_diagnostics() {
     let presentation = media_render_fixture(MediaKind::Audio, "audio/mpeg");
     let poster_relationship_id = presentation.media(0).unwrap()[0]
@@ -25541,6 +25741,7 @@ fn legacy_render_entry_points_keep_exact_unresolved_poster_diagnostics() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn media_fallback_identity_distinguishes_inherited_and_slide_shape_ids() {
     let presentation = media_render_fixture(MediaKind::Audio, "audio/mpeg");
     let media = presentation.media(0).unwrap().remove(0);
@@ -25661,6 +25862,7 @@ fn media_fallback_identity_distinguishes_inherited_and_slide_shape_ids() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn media_timeline_frames_return_the_page_and_synchronized_playback_state_once() {
     let presentation = media_render_fixture(MediaKind::Video, "video/mp4");
     let position = TimelinePosition {
@@ -25683,6 +25885,7 @@ fn media_timeline_frames_return_the_page_and_synchronized_playback_state_once() 
     assert_eq!(rendered.media[0].volume, 1.0);
 }
 
+#[cfg(feature = "render")]
 fn media_playback_golden_fixture() -> Presentation {
     let mut presentation = Presentation::new().unwrap();
     presentation.add_slide(0).unwrap();
@@ -25734,6 +25937,7 @@ fn media_playback_golden_fixture() -> Presentation {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn static_poster_output_and_timestamped_playback_state_match_source_built_oracle_fixtures() {
     let presentation = media_render_fixture(MediaKind::Video, "video/mp4");
     let rendered = presentation
@@ -26005,6 +26209,7 @@ fn static_poster_output_and_timestamped_playback_state_match_source_built_oracle
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn pinned_timestamps_match_powerpoint_frame_oracle_within_declared_tolerances() {
     const HEADER: &str = "frame\tcase\tslide\ttimestamp_ms\tclick_count\tmovie_time_value\tmovie_time_timescale\tpng\tsha256\twidth\theight\tclassification";
     let oracle_dir = std::env::var_os("RDOCX_PPTX_TIMELINE_ORACLE_DIR")
@@ -26345,6 +26550,7 @@ print(rust[0], rust[1], oracle[0], oracle[1], structural_similarity(rust, oracle
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn native_presentation_pdfa_method_selects_the_requested_profile() {
     let mut presentation = Presentation::new().expect("create presentation");
     presentation.add_slide(0).expect("add slide");
@@ -26360,6 +26566,7 @@ fn native_presentation_pdfa_method_selects_the_requested_profile() {
     }
 }
 
+#[cfg(feature = "render")]
 fn presentation_with_three_dimensional_chart_fallback(preview: Option<(&[u8], &str)>) -> Vec<u8> {
     let bytes = presentation_with_authored_chart().to_bytes().unwrap();
     let mut package = open_opc(&bytes, "three-dimensional chart fallback");
@@ -26538,6 +26745,7 @@ fn serialise_modelled_part(
     }
 }
 
+#[cfg(feature = "render")]
 fn write_package(package: &OpcPackage, deck: &str, action: &str) -> Vec<u8> {
     let mut output = Cursor::new(Vec::new());
     package
@@ -29312,6 +29520,7 @@ fn z_order_fixture() -> Presentation {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn moving_a_shape_changes_the_draw_order_and_keeps_every_shape_id() {
     let mut presentation = z_order_fixture();
     let ids = |presentation: &Presentation| {
@@ -29556,6 +29765,7 @@ fn a_new_group_holds_added_members_and_fits_their_union() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn adding_to_a_moved_and_scaled_group_keeps_its_members_in_place() {
     let red_at = |presentation: &Presentation, x: u32, y: u32| {
         let png = presentation
@@ -29623,6 +29833,7 @@ fn adding_to_a_moved_and_scaled_group_keeps_its_members_in_place() {
 /// Returns a slide with one group holding a red square at one inch, with
 /// `attributes` written onto the group's fitted `a:xfrm`, since the facade
 /// has no flip setter.
+#[cfg(feature = "render")]
 fn transformed_group_fixture(attributes: &str) -> Presentation {
     let mut presentation = Presentation::new().unwrap();
     presentation.add_slide(6).unwrap();
@@ -29661,6 +29872,7 @@ fn transformed_group_fixture(attributes: &str) -> Presentation {
 /// Returns where PowerPoint draws two corners of the red square: member
 /// space scales into `a:off` and `a:ext`, then flips, then rotates about
 /// their centre.
+#[cfg(feature = "render")]
 fn powerpoint_red_corners(presentation: &Presentation) -> [(f64, f64); 2] {
     let slide = saved_first_slide(presentation);
     let ShapeTreeChild::GroupShape(group) = &slide.common_slide_data.shape_tree.children[0] else {
@@ -29690,6 +29902,7 @@ fn powerpoint_red_corners(presentation: &Presentation) -> [(f64, f64); 2] {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn adding_to_a_rotated_or_flipped_group_keeps_its_members_in_place() {
     for attributes in [
         r#" rot="5400000""#,
@@ -29733,6 +29946,7 @@ fn adding_to_a_rotated_or_flipped_group_keeps_its_members_in_place() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn adding_to_a_rotated_inner_group_keeps_every_member_in_place() {
     let mut presentation = transformed_group_fixture(r#" rot="2700000""#);
     presentation
@@ -29922,6 +30136,7 @@ print(group.shapes[0].text_frame.text)
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn setting_notes_text_creates_the_notes_slide_and_a_missing_notes_master() {
     let mut presentation = Presentation::new().unwrap();
     presentation.add_slide(6).unwrap();
@@ -30146,6 +30361,7 @@ fn no_op_save_preserves_every_unchanged_part() {
 /// is read back and shown as stored, while a vertical tab set as paragraph or
 /// frame text becomes the `a:br` the paragraph text reads back as one.
 #[test]
+#[cfg(feature = "render")]
 fn control_characters_in_text_are_stored_escaped_as_python_pptx_stores_them() {
     use rpptx::{Comment, CommentAuthor};
 
@@ -30367,6 +30583,7 @@ fn names_and_chart_text_xml_cannot_carry_are_refused() {
     );
 }
 
+#[cfg(feature = "render")]
 fn fx206_member_scene(placed: bool, reason: usize) -> String {
     let member = |id: u32, x: i64, width: i64, properties: &str, style: &str, positioned: bool| {
         let transform = if positioned {
@@ -30440,6 +30657,7 @@ fn fx206_member_scene(placed: bool, reason: usize) -> String {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fx206_public_recovery_keeps_group_pixels_count_and_package_order() {
     let mut seed = rpptx::Presentation::new().unwrap();
     seed.add_slide(6).unwrap();
@@ -30534,6 +30752,7 @@ fn fx206_public_recovery_keeps_group_pixels_count_and_package_order() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn fx206_public_timeline_recovery_reports_each_slide_once_after_reopen() {
     for placed in [false, true] {
         let mut seed = rpptx::Presentation::new().unwrap();
@@ -36704,6 +36923,7 @@ fn fx216_custom_notes_master_resources_keep_targets_metadata_and_rollback() {
     );
 }
 
+#[cfg(feature = "render")]
 fn fx216_positioned_semantics(
     elements: &[oxml_layout::PositionedElement],
     fonts: &[oxml_layout::FontData],
@@ -36781,6 +37001,7 @@ fn fx216_positioned_semantics(
     facts
 }
 
+#[cfg(feature = "render")]
 fn fx216_effective_semantics(presentation: &Presentation) -> Vec<Vec<String>> {
     use sha2::{Digest, Sha256};
     let (input, output) = presentation.render_deterministic().unwrap();
@@ -36855,6 +37076,7 @@ fn fx216_effective_semantics(presentation: &Presentation) -> Vec<Vec<String>> {
 }
 
 #[test]
+#[cfg(feature = "render")]
 #[ignore = "requires admitted F-X216 source-built appearance artifacts"]
 fn fx216_full_effective_source_formatting_properties_match_current_corpus_and_negative() {
     let root = corpus_dir();
@@ -37107,6 +37329,7 @@ fn html_import_collapses_spaces_on_both_sides_of_a_span_edge_into_one() {
 }
 
 #[cfg(feature = "default-template")]
+#[cfg(feature = "render")]
 fn fx231_box(body: &str) -> String {
     format!(
         "<section data-slide><div style='position:absolute;left:10px;top:10px;width:400px;height:200px'>{body}</div></section>"
@@ -37482,6 +37705,7 @@ fn fx239_notes_frame_projection_admits_only_one_direct_body() {
 }
 
 #[test]
+#[cfg(feature = "render")]
 fn native_scaled_preset_paints_all_expected_corners_at_parallel_phase() {
     let p = Presentation::from_bytes(&powerpoint_timeline_oracle_source_bytes()).unwrap();
     let frame = p

@@ -2799,7 +2799,7 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assert_no_success_short_circuit(self.operative_lines(test_step))
             self.assertLess(job.index(setup), job.index(test_step))
             self.assertNotIn("continue-on-error", setup + test_step)
-        self.assertEqual(self.yaml_mapping_key_count(ci, "RUST_MIN_STACK"), 6)
+        self.assertEqual(self.yaml_mapping_key_count(ci, "RUST_MIN_STACK"), 7)
 
     def assert_python_pr_job_contract(self, ci: str) -> None:
         triggers = self.yaml_block(ci, "on:")
@@ -9430,6 +9430,8 @@ Pedro Assumpcao and the rdocx maintainers.
     F325_REDUCED_PRESENTATION_LINTS = (
         "cargo clippy -p rpptx --no-default-features -- -D warnings",
         "cargo clippy -p rpptx-cli -- -D warnings",
+        "cargo clippy -p rpptx --no-default-features --features default-template"
+        " --test integration -- -D warnings",
     )
     F325_WORKFLOW_KEYS = ("name", "on", "permissions", "env", "jobs")
     F325_WORKFLOW_ENV = ("env:", "  CARGO_TERM_COLOR: always")
@@ -9451,6 +9453,35 @@ Pedro Assumpcao and the rdocx maintainers.
         ),
         *((f"run: {command}",) for command in F325_REDUCED_PRESENTATION_LINTS),
     )
+    F328_DEFAULT_TEMPLATE_SUITE = (
+        "cargo test -p rpptx --no-default-features --features default-template"
+        " --test integration"
+    )
+    F328_NO_DEFAULT_FEATURES_JOB_LINES = (
+        F325_CLIPPY_JOB_LINES[0],
+        "    name: No default features",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+    )
+    F328_NO_DEFAULT_FEATURES_STEPS = (
+        ("uses: actions/checkout@v5",),
+        ("uses: dtolnay/rust-toolchain@stable",),
+        ("uses: Swatinem/rust-cache@v2",),
+        ("run: cargo test -p oxml-layout --no-default-features",),
+        (
+            "uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d",
+            "with:",
+            '  version: "0.10.2"',
+            "  enable-cache: false",
+        ),
+        ("run: python3 scripts/fetch_pptx_corpus.py",),
+        (
+            "env:",
+            '  UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"',
+            '  RUST_MIN_STACK: "8388608"',
+            f"run: {F328_DEFAULT_TEMPLATE_SUITE}",
+        ),
+    )
 
     def f325_workflow_entries(self, source: str) -> tuple[tuple[str, ...], ...]:
         entries: list[list[str]] = []
@@ -9464,8 +9495,8 @@ Pedro Assumpcao and the rdocx maintainers.
             entries[-1].append(line)
         return tuple(tuple(entry) for entry in entries)
 
-    def f325_clippy_steps(self, clippy: str) -> tuple[tuple[str, ...], ...]:
-        """Parse the clippy job's steps exactly, refusing any other shape.
+    def f325_job_steps(self, job: str, label: str) -> tuple[tuple[str, ...], ...]:
+        """Parse a pinned job's steps exactly, refusing any other shape.
 
         Each step becomes its key lines relative to the step's key column.
         Block scalar content is kept verbatim, comments and blank lines in it
@@ -9474,8 +9505,8 @@ Pedro Assumpcao and the rdocx maintainers.
         step `name:` is dropped only as a plain scalar on one line, so it
         cannot open a quoted scalar that continues past the job's end.
         """
-        lines = clippy.splitlines()
-        self.assertIn("    steps:", lines, "F-X325 clippy steps")
+        lines = job.splitlines()
+        self.assertIn("    steps:", lines, label)
         steps: list[list[str]] = []
         block_key_indent: int | None = None
         for raw in lines[lines.index("    steps:") + 1 :]:
@@ -9494,7 +9525,7 @@ Pedro Assumpcao and the rdocx maintainers.
                 steps.append([])
                 text = text[2:]
                 indent = 8
-            self.assertTrue(steps and indent >= 8, f"F-X325 clippy steps: {raw!r}")
+            self.assertTrue(steps and indent >= 8, f"{label}: {raw!r}")
             steps[-1].append(" " * (indent - 8) + text)
             if re.search(r":\s+[|>][-+0-9]*$", text):
                 block_key_indent = indent
@@ -9541,6 +9572,16 @@ Pedro Assumpcao and the rdocx maintainers.
             self.assertIn(
                 command, normalized_lint_step, "F-X325 verify step 2 command"
             )
+        self.assert_f325_workflow_shape(ci)
+        self.assert_f325_pinned_job(
+            ci,
+            "clippy",
+            self.F325_CLIPPY_JOB_LINES,
+            self.F325_CLIPPY_STEPS,
+            "F-X325 clippy",
+        )
+
+    def assert_f325_workflow_shape(self, ci: str) -> None:
         entries = self.f325_workflow_entries(ci)
         self.assertEqual(
             tuple(entry[0].split(":", 1)[0] for entry in entries),
@@ -9568,51 +9609,60 @@ Pedro Assumpcao and the rdocx maintainers.
             [],
             "F-X325 workflow jobs",
         )
-        header = re.search(r"\n  clippy:\r?\n", ci)
-        self.assertIsNotNone(header, "F-X325 clippy ascii")
+
+    def assert_f325_pinned_job(
+        self,
+        ci: str,
+        name: str,
+        job_lines: tuple[str, ...],
+        steps: tuple[tuple[str, ...], ...],
+        label: str,
+    ) -> None:
+        header = re.search(rf"\n  {re.escape(name)}:\r?\n", ci)
+        self.assertIsNotNone(header, f"{label} ascii")
         following = re.compile(r'\n {0,2}[!"$-~]').search(ci, header.end() - 1)
-        raw_clippy = ci[header.start() + 1 : following.start() if following else len(ci)]
+        raw_job = ci[header.start() + 1 : following.start() if following else len(ci)]
         self.assertEqual(
             [
                 character
-                for character in raw_clippy
+                for character in raw_job
                 if not (" " <= character <= "~" or character in "\r\n")
             ],
             [],
-            "F-X325 clippy ascii",
+            f"{label} ascii",
         )
-        clippy_lines = raw_clippy.splitlines()
+        raw_lines = raw_job.splitlines()
         header_end = (
-            clippy_lines.index("    steps:") + 1
-            if "    steps:" in clippy_lines
-            else len(clippy_lines)
+            raw_lines.index("    steps:") + 1
+            if "    steps:" in raw_lines
+            else len(raw_lines)
         )
         self.assertEqual(
             tuple(
                 line.split(" #", 1)[0].rstrip(" ")
-                for line in clippy_lines[1:header_end]
+                for line in raw_lines[1:header_end]
                 if line.strip(" ") and not line.lstrip(" ").startswith("#")
             ),
-            self.F325_CLIPPY_JOB_LINES,
-            "F-X325 clippy job lines",
+            job_lines,
+            f"{label} job lines",
         )
         self.assertEqual(
-            self.f325_clippy_steps(raw_clippy),
-            self.F325_CLIPPY_STEPS,
-            "F-X325 clippy steps",
+            self.f325_job_steps(raw_job, f"{label} steps"),
+            steps,
+            f"{label} steps",
         )
         self.assertEqual(
             [
                 line
-                for line in clippy_lines
+                for line in raw_lines
                 if line.strip(" ") and not line.lstrip(" ").startswith("#")
             ],
             [
                 line
-                for line in self.yaml_block(ci, "  clippy:").splitlines()
+                for line in self.yaml_block(ci, f"  {name}:").splitlines()
                 if line.strip(" ") and not line.lstrip(" ").startswith("#")
             ],
-            "F-X325 clippy block",
+            f"{label} block",
         )
 
     def test_reduced_presentation_profiles_are_linted(self) -> None:
@@ -9919,6 +9969,345 @@ Pedro Assumpcao and the rdocx maintainers.
                         mutated_verify, mutated_ci
                     )
                 self.assertIn(check, str(raised.exception))
+
+    def assert_default_template_presentation_suite_runs(
+        self, verify: str, ci: str
+    ) -> None:
+        self.assertIn("7. **The no-default-features path.**", verify, "F-X328 verify step 7")
+        self.assertIn("8. **The wasm targets.**", verify, "F-X328 verify step 7")
+        step = verify.split("7. **The no-default-features path.**", 1)[1].split(
+            "8. **The wasm targets.**", 1
+        )[0]
+        normalized_step = " ".join(step.split())
+        self.assertIn(
+            "RUST_MIN_STACK=8388608 " + self.F328_DEFAULT_TEMPLATE_SUITE,
+            normalized_step,
+            "F-X328 verify step 7 command",
+        )
+        self.assertIn(
+            "Run once under `--full`.", normalized_step, "F-X328 verify step 7 clause"
+        )
+        self.assert_f325_workflow_shape(ci)
+        self.assert_f325_pinned_job(
+            ci,
+            "no-default-features",
+            self.F328_NO_DEFAULT_FEATURES_JOB_LINES,
+            self.F328_NO_DEFAULT_FEATURES_STEPS,
+            "F-X328 no-default-features",
+        )
+
+    def test_default_template_presentation_suite_runs(self) -> None:
+        verify = (workflow.REPO / ".claude/commands/verify.md").read_text(
+            encoding="utf-8"
+        )
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assert_default_template_presentation_suite_runs(verify, ci)
+        job = self.yaml_block(ci, "  no-default-features:")
+        suite_command = "RUST_MIN_STACK=8388608 " + self.F328_DEFAULT_TEMPLATE_SUITE
+        suite = "        run: " + self.F328_DEFAULT_TEMPLATE_SUITE + "\n"
+        stack = '          RUST_MIN_STACK: "8388608"\n'
+        uv_cache = '          UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"\n'
+        fetch = (
+            "      - name: Fetch pinned presentation corpus\n"
+            "        run: python3 scripts/fetch_pptx_corpus.py\n"
+        )
+        setup = (
+            "      - name: Set up uv 0.10.2\n"
+            "        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d"
+            " # v10.0.1\n"
+            "        with:\n"
+            '          version: "0.10.2"\n'
+            "          enable-cache: false\n"
+        )
+        suite_step = (
+            "      - name: Test presentations with only the default template\n"
+            "        env:\n" + uv_cache + stack + suite
+        )
+        third_lint = "      - run: " + self.F325_REDUCED_PRESENTATION_LINTS[2] + "\n"
+        verify_third_lint = (
+            "`cargo\n   clippy -p rpptx --no-default-features --features default-template"
+            " --test\n   integration -- -D warnings`"
+        )
+        step_7 = verify.split("7. **The no-default-features path.**", 1)[1].split(
+            "8. **The wasm targets.**", 1
+        )[0]
+        for fragment in (suite, stack, uv_cache, fetch, setup, suite_step):
+            self.assertEqual(job.count(fragment), 1, fragment)
+        self.assertEqual(ci.count(third_lint), 1)
+        self.assertEqual(verify.count(verify_third_lint), 1)
+        self.assertEqual(verify.count(suite_command), 1)
+
+        def in_job(old: str, new: str) -> str:
+            return ci.replace(job, job.replace(old, new, 1), 1)
+
+        def job_key(inserted: str) -> str:
+            return in_job("    steps:\n", inserted + "    steps:\n")
+
+        def in_step_7(old: str, new: str) -> str:
+            return verify.replace(step_7, step_7.replace(old, new, 1), 1)
+
+        controls = {
+            "step-name-removed": in_job(
+                "      - name: Fetch pinned presentation corpus\n        run:",
+                "      - run:",
+            ),
+            "step-trailing-comment": in_job(
+                suite, suite.removesuffix("\n") + " # the reduced profile\n"
+            ),
+        }
+        for name, mutated_ci in controls.items():
+            self.assertNotEqual(mutated_ci, ci, name)
+            with self.subTest(control=name):
+                self.assert_default_template_presentation_suite_runs(verify, mutated_ci)
+
+        suite_check = self.assert_default_template_presentation_suite_runs
+        lint_check = self.assert_reduced_presentation_profiles_are_linted
+        command = "F-X328 verify step 7 command"
+        clause = "F-X328 verify step 7 clause"
+        steps = "F-X328 no-default-features steps"
+        job_lines = "F-X328 no-default-features job lines"
+        ascii_only = "F-X328 no-default-features ascii"
+        block = "F-X328 no-default-features block"
+        workflow_keys = "F-X325 workflow keys"
+        workflow_jobs = "F-X325 workflow jobs"
+        mutations = {
+            "verify-step-removed": (
+                suite_check, verify.replace(suite_command, "", 1), ci, command
+            ),
+            "verify-outside-step-7": (
+                suite_check,
+                in_step_7(suite_command, "the suite") + "\n" + suite_command + "\n",
+                ci,
+                command,
+            ),
+            "verify-default-stack": (
+                suite_check,
+                verify.replace(suite_command, self.F328_DEFAULT_TEMPLATE_SUITE, 1),
+                ci,
+                command,
+            ),
+            "verify-full-removed": (
+                suite_check,
+                in_step_7("Run once under `--full`. ", ""),
+                ci,
+                clause,
+            ),
+            "ci-suite-removed": (suite_check, verify, in_job(suite_step, ""), steps),
+            "ci-suite-commented": (
+                suite_check,
+                verify,
+                in_job(suite, suite.replace("run:", "# run:", 1)),
+                steps,
+            ),
+            "ci-suite-or-true": (
+                suite_check,
+                verify,
+                in_job(suite, suite.replace("integration\n", "integration || true\n")),
+                steps,
+            ),
+            "ci-continue-on-error": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "        continue-on-error: true\n"),
+                steps,
+            ),
+            "ci-no-corpus": (suite_check, verify, in_job(fetch, ""), steps),
+            "ci-default-stack": (suite_check, verify, in_job(stack, ""), steps),
+            "ci-no-uv": (suite_check, verify, in_job(setup, ""), steps),
+            "ci-unpinned-uv": (
+                suite_check,
+                verify,
+                in_job('version: "0.10.2"', 'version: "latest"'),
+                steps,
+            ),
+            "ci-no-uv-cache": (suite_check, verify, in_job(uv_cache, ""), steps),
+            "ci-suite-if-false": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "        if: false\n"),
+                steps,
+            ),
+            "ci-fetch-if-false": (
+                suite_check,
+                verify,
+                in_job(fetch, fetch + "        if: false\n"),
+                steps,
+            ),
+            "ci-setup-if-false": (
+                suite_check,
+                verify,
+                in_job(setup, setup + "        if: ${{ false }}\n"),
+                steps,
+            ),
+            "ci-suite-if-quoted": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "        'if': false\n"),
+                steps,
+            ),
+            "ci-setup-other-action": (
+                suite_check,
+                verify,
+                in_job(
+                    "astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d",
+                    "astral-sh/setup-uv@v7",
+                ),
+                steps,
+            ),
+            "ci-uv-step-after-suite": (
+                suite_check,
+                verify,
+                in_job(setup, "").replace(
+                    suite_step, suite_step + setup.removesuffix("\n") + "\n", 1
+                ),
+                steps,
+            ),
+            "ci-suite-continuation-skip": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "          -- --skip python_pptx\n"),
+                steps,
+            ),
+            "ci-fetch-continuation-or-true": (
+                suite_check,
+                verify,
+                in_job(fetch, fetch + "          || true\n"),
+                steps,
+            ),
+            "ci-suite-shell": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "        shell: echo {0}\n"),
+                steps,
+            ),
+            "ci-suite-env-rustflags": (
+                suite_check,
+                verify,
+                in_job(stack, stack + "          RUSTFLAGS: --cap-lints=allow\n"),
+                steps,
+            ),
+            "ci-suite-working-directory-elsewhere": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "        working-directory: crates/rdocx\n"),
+                steps,
+            ),
+            "ci-job-env-stack": (
+                suite_check,
+                verify,
+                job_key('    env:\n      RUST_MIN_STACK: "65536"\n'),
+                job_lines,
+            ),
+            "ci-job-defaults-shell": (
+                suite_check,
+                verify,
+                job_key("    defaults:\n      run:\n        shell: echo {0}\n"),
+                job_lines,
+            ),
+            "ci-job-continue-on-error": (
+                suite_check,
+                verify,
+                job_key("    continue-on-error: true\n"),
+                job_lines,
+            ),
+            "ci-job-if-false": (
+                suite_check,
+                verify,
+                in_job("    if: ${{ !(", "    if: ${{ false && !("),
+                job_lines,
+            ),
+            "ci-job-key-after-steps": (
+                suite_check,
+                verify,
+                ci.replace(job, job + "    continue-on-error: true\n", 1),
+                steps,
+            ),
+            "ci-shallow-comment-then-job-continue-on-error": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "  # note\n    continue-on-error: true\n"),
+                steps,
+            ),
+            "ci-shallow-comment-between-steps": (
+                suite_check,
+                verify,
+                in_job(fetch, "  # note\n" + fetch),
+                block,
+            ),
+            "ci-duplicate-plain-job": (
+                suite_check,
+                verify,
+                ci.replace(
+                    job,
+                    job + "\n  no-default-features:\n    name: No default features\n"
+                    "    runs-on: ubuntu-latest\n    steps:\n      - run: echo skipped\n",
+                    1,
+                ),
+                workflow_jobs,
+            ),
+            "ci-duplicate-quoted-job": (
+                suite_check,
+                verify,
+                ci.replace(
+                    job,
+                    job + '\n  "no-default-features":\n    name: No default features\n'
+                    "    runs-on: ubuntu-latest\n    steps:\n      - run: echo skipped\n",
+                    1,
+                ),
+                workflow_jobs,
+            ),
+            "ci-workflow-defaults-shell": (
+                suite_check,
+                verify,
+                ci.replace(
+                    "\njobs:\n", "\ndefaults:\n  run:\n    shell: echo {0}\n\njobs:\n", 1
+                ),
+                workflow_keys,
+            ),
+            "ci-suite-trailing-nbsp": (
+                suite_check,
+                verify,
+                in_job(suite, suite.removesuffix("\n") + "\u00a0\n"),
+                ascii_only,
+            ),
+            "ci-suite-line-separator-comment": (
+                suite_check,
+                verify,
+                in_job(suite, suite.removesuffix("\n") + "\u2028# || true\n"),
+                ascii_only,
+            ),
+            "verify-third-lint-removed": (
+                lint_check,
+                verify.replace(
+                    verify_third_lint,
+                    "`cargo clippy -p rpptx --no-default-features --features"
+                    " default-template --test integration`",
+                    1,
+                ),
+                ci,
+                "F-X325 verify step 2 command",
+            ),
+            "ci-third-lint-removed": (
+                lint_check,
+                verify,
+                ci.replace(third_lint, "", 1),
+                "F-X325 clippy steps",
+            ),
+            "ci-third-lint-if-false": (
+                lint_check,
+                verify,
+                ci.replace(third_lint, third_lint + "        if: false\n", 1),
+                "F-X325 clippy steps",
+            ),
+        }
+        for name, (check, mutated_verify, mutated_ci, label) in mutations.items():
+            self.assertNotEqual((mutated_verify, mutated_ci), (verify, ci), name)
+            with self.subTest(mutation=name):
+                with self.assertRaises(AssertionError) as raised:
+                    check(mutated_verify, mutated_ci)
+                self.assertIn(label, str(raised.exception))
 
     def test_every_test_publish_yml_names_resolves_to_a_real_test(self) -> None:
         wheels = (workflow.REPO / ".github/workflows/wheels.yml").read_text()
@@ -11016,7 +11405,7 @@ Pedro Assumpcao and the rdocx maintainers.
         no_default_packages = re.findall(
             r"cargo test -p ([a-z0-9-]+) --no-default-features", verify
         )
-        self.assertEqual(no_default_packages, ["oxml-layout"])
+        self.assertEqual(no_default_packages, ["oxml-layout", "rpptx"])
 
     def test_agent_facing_repository_claims_resolve_against_the_workspace(
         self,

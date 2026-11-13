@@ -234,14 +234,14 @@ Unchanged. The diff is confined to `crates/rpptx/tests/integration.rs` and the g
 
 ## Implementation checklist
 
-- [ ] F-X325 integrated. Cite the one F-X308 dependency-prefix checkpoint the INT writes for both claims. Re-pin the claim Base by content
-- [ ] Predecessor RED for A1 and A5, own target
-- [ ] Re-derive the gated set with the probes. Split the mixed `use` lists by hand
-- [ ] Gate: step 7, the third step 2 lint, the CI `no-default-features` uv, corpus and suite steps and the `clippy` step, the new policy test, the two moved expectations, the extended lint tuple, the regenerated adapter
-- [ ] GREEN for A1 to A6, including the list and attribution checks, then M1 to M4 with sha256 and restore
-- [ ] HLD 15 and HLD 12 edits
-- [ ] Independent `/microscope` review
-- [ ] One labelled commit `F-X328, compile the rpptx integration tests with only the default template feature`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] F-X325 integrated. Cite the one F-X308 dependency-prefix checkpoint the INT writes for both claims. Re-pin the claim Base by content
+- [x] Predecessor RED for A1 and A5, own target
+- [x] Re-derive the gated set with the probes. Split the mixed `use` lists by hand
+- [x] Gate: step 7, the third step 2 lint, the CI `no-default-features` uv, corpus and suite steps and the `clippy` step, the new policy test, the two moved expectations, the extended lint tuple, the regenerated adapter
+- [x] GREEN for A1 to A6, including the list and attribution checks, then M1 to M4 with sha256 and restore
+- [x] HLD 15 and HLD 12 edits
+- [x] Independent `/microscope` review
+- [x] One labelled commit `F-X328, compile the rpptx integration tests with only the default template feature`, with `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 
@@ -263,3 +263,5 @@ The claude INT approves the current revision (sha256 bbc94dc7) after 2 independe
 ## INT clarification, structural CI policy assertion, 2026-11-13
 
 Under the F-X325 clarification of the same date, the CI policy assertion pins the `clippy` job's exact operative step tuple and job keys instead of searching for lines. F-X328 extends that expected tuple with its third lint, and pins the `no-default-features` job's step tuple and job keys the same way, so its uv setup, corpus fetch, stack setting and suite step cannot be neutralised by continuation lines, step keys or job-level `env` and `defaults`.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f328-impl-1`, and the worker ticked them in its behaviour commit. The predecessor failed with 229 errors and the fix runs 327 tests with the default and all-features lists unchanged, the list and attribution checks pass, M1 to M4 behaved as planned, and the policy extends the F-X325 structural assertion with 39 named mutations. Independent microscope pass 1 ended at 0 defects and 0 smells and re-derived the 219 gated items independently. Its nitpicks are AS_BUILT notes, and the inherited quoted-scalar residual stays with F-X332.
