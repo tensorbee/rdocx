@@ -5252,6 +5252,27 @@ Rust `Document::to_html_with_diagnostics`,
 Python keeps its string results. The CLI HTML and Markdown convert arms publish
 the string and print diagnostics to stderr.
 
+Word Markdown, used by `to_markdown`, its Python and WASM bindings and CLI
+conversion, targets CommonMark with GFM tables and strikethrough, and writes
+document text so that a reader shows it as written. It treats a carriage
+return, a carriage return and line feed, and a line feed as line endings. A
+line that opens a block with four columns of leading whitespace has its first
+whitespace character written as a character reference, so it cannot become
+code. On every other line, a heading, list, quote, setext or thematic break
+marker after any leading spaces and tabs is escaped, so none forms in a
+paragraph, list item, quote or heading. It escapes the first non-whitespace
+character of a line made only of pipes, hyphens, colons and whitespace with at
+least one pipe and one hyphen, so no table forms. An `&` that would start an
+entity or numeric character reference is escaped, in text and in link
+destinations, but not in code spans. A code span writes each line ending in it
+as one space, which is how a reader renders it, so no escape lands inside the
+span. Outside code spans, headings, body table cells, chart table cells and
+chart titles write every line ending as `<br>`, and headings and body table
+cells write a page break as a space. A heading keeps a `#` run it ends
+with, and a list item drops a page break it starts with, so it stays a list
+item. Dollar math, bare autolinks, definition lists and superscript are
+outside the target dialect.
+
 The ordinary Rust-only `rdocx_html::ChartTable` owns optional title, category
 strings and named numeric series. `rows` returns an empty-corner header and rows
 to the longest category or series length. Missing and non-finite values are

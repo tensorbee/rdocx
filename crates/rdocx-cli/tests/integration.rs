@@ -945,6 +945,57 @@ fn markdown_conversion_escapes_story_text_and_part_names_as_the_body_does() {
     );
 }
 
+/// F-X330: story text and part names take the body writer's escaping through
+/// `escape_markdown_text`, so a header cannot start a block or a table after
+/// a carriage return, or code after a blank line, and a part name holding a
+/// reference is shown as written.
+#[test]
+fn markdown_story_line_endings_and_delimiter_rows_keep_document_text() {
+    let temp = TempWorkspace::new("markdown-story-line-endings");
+    let input = temp.path.join("stories.docx");
+    let mut document = fixture_document(&["Body"]);
+    document.set_header("HEADER-SEED");
+    document.save(&input).unwrap();
+    let header = header_part_name(&input);
+    let mut package = OpcPackage::open(&input).unwrap();
+    let xml = String::from_utf8(package.get_part(&header).unwrap().to_vec()).unwrap();
+    assert_eq!(xml.matches(">HEADER-SEED<").count(), 1);
+    let xml = xml.replace(
+        "<w:t>HEADER-SEED</w:t></w:r>",
+        r#"<w:t xml:space="preserve">safe&#13;# heading&#13;- item</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">c|d&#13;&#10;:-|-:</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">A | B</w:t></w:r></w:p><w:p><w:r><w:t>a</w:t></w:r><w:r><w:br/></w:r><w:r><w:br/></w:r><w:r><w:t xml:space="preserve">    code</w:t></w:r>"#,
+    );
+    package.remove_part(&header).unwrap();
+    let renamed = "/word/h&lt;b&gt;.xml";
+    package.set_part(renamed, xml.into_bytes());
+    package.content_types.add_override(
+        renamed,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let relationships = package.get_or_create_part_rels("/word/document.xml");
+    for relationship in &mut relationships.items {
+        if relationship.target == header.trim_start_matches("/word/") {
+            relationship.target = renamed.trim_start_matches("/word/").to_owned();
+        }
+    }
+    package.save(&input).unwrap();
+
+    let markdown_path = temp.path.join("stories.md");
+    let output = cli(&[
+        "convert",
+        path_text(&input),
+        "--to",
+        "md",
+        "-o",
+        path_text(&markdown_path),
+    ]);
+    assert_success(&output, "convert");
+    assert_eq!(
+        fs::read_to_string(&markdown_path).unwrap(),
+        "Body\n\n---\n\n**header** (/word/h\\&lt;b\\&gt;.xml)\n\n\
+         safe\r\\# heading\r\\- item\n\nc|d\r\n\\:-|-:\n\nA | B\n\na\n\n&#32;   code\n\n"
+    );
+}
+
 #[test]
 fn text_views_never_read_the_fallback_copy_of_a_word_text_box() {
     let temp = TempWorkspace::new("text-word-text-box");

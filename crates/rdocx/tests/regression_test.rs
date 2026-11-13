@@ -404136,6 +404136,457 @@ fn fx203_markdown_nonempty_table_ends_the_previous_list() {
     );
 }
 
+/// F-X330: CommonMark ends a line at a carriage return, a line feed or both,
+/// a pipe row above a delimiter row makes a table, a line that opens a block
+/// indented four columns is code, a block marker after a tab can still open a
+/// block under a list item's or quote's prefix or once an item or heading is
+/// trimmed, and `&` can start a reference a renderer decodes. Text that a
+/// document holds must be shown as written: no heading, list, quote, table,
+/// rule or code block on any such line, in a paragraph, a list item, a quote,
+/// a heading, a quoted heading or a table cell, no lost closing `#`, no
+/// decoded reference, and ordinary text unchanged.
+#[test]
+fn markdown_line_endings_and_delimiter_rows_keep_document_text() {
+    let text = |text: &str| format!(r#"<w:r><w:t xml:space="preserve">{text}</w:t></w:r>"#);
+    let br = "<w:r><w:br/></w:r>";
+    let tab = "<w:r><w:tab/></w:r>";
+    let broken = |above: &str, below: &str| format!("{}{br}{}", text(above), text(below));
+    let page = r#"<w:r><w:br w:type="page"/></w:r>"#;
+    let mut document = Document::new();
+    let site = document.add_hyperlink_relationship("https://example.com/");
+    let query = document.add_hyperlink_relationship("https://example.com/?q=&lt;");
+    let field = |result: &str| {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> AUTHOR </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+            if result.is_empty() {
+                String::new()
+            } else {
+                format!("<w:r><w:t>{result}</w:t></w:r>")
+            }
+        )
+    };
+    // A complex field whose result is split over several runs, each a
+    // display segment of its own.
+    let split_field = |results: &[&str]| {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> AUTHOR </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+            results
+                .iter()
+                .map(|result| text(result))
+                .collect::<String>()
+        )
+    };
+    // An `HTMLCode` run holding a tab, four spaces, `-`, `1.` and `#` after a
+    // carriage return, a line feed or both, written as one code span.
+    let code = r#"<w:r><w:rPr><w:rStyle w:val="HTMLCode"/></w:rPr><w:t xml:space="preserve">a&#13;&#9;x&#10;    y&#13;- z&#10;1. w&#13;&#10;# v</w:t></w:r>"#;
+    let code_span = "`a \tx     y - z 1. w # v`";
+    let symbol = r#"<w:r><w:sym w:font="Symbol" w:char="F0B7"/></w:r>"#;
+    let link = |id: &str, label: &str| {
+        format!(r#"<w:hyperlink r:id="{id}"><w:r><w:t>{label}</w:t></w:r></w:hyperlink>"#)
+    };
+    // Marker, replacement runs, expected Markdown paragraph and the number of
+    // paragraphs the importer's parser reads from it.
+    let cases = [
+        ("PIPE", broken("a|b", "|-|-|"), "a|b  \n\\|-|-|", 1),
+        ("COLON", broken("c|d", ":-|-:"), "c|d  \n\\:-|-:", 1),
+        ("FULL", broken("c|d", "|:-|-:|"), "c|d  \n\\|:-|-:|", 1),
+        ("SPACED", broken("c|d", " | - | - |"), "c|d  \n \\| - | - |", 1),
+        ("INDENT", broken("c|d", "    :-|-:"), "c|d  \n    \\:-|-:", 1),
+        ("TAB", broken("c|d", "\t:-|-:"), "c|d  \n\t\\:-|-:", 1),
+        ("CR", text("safe&#13;# heading&#13;- item"), "safe\r\\# heading\r\\- item", 1),
+        (
+            "CRLF",
+            text("safe&#13;&#10;# heading&#13;&#10;- item"),
+            "safe\r\n\\# heading\r\n\\- item",
+            1,
+        ),
+        ("LEAD", text("&#13;# heading"), "\r\\# heading", 1),
+        ("SETEXT", text("Title&#13;==="), "Title\r\\===", 1),
+        ("CRTABLE", text("c|d&#13;:-|-:"), "c|d\r\\:-|-:", 1),
+        ("CRLFTABLE", text("c|d&#13;&#10;:-|-:"), "c|d\r\n\\:-|-:", 1),
+        ("LFTABLE", text("c|d&#10;|-|-|"), "c|d\n\\|-|-|", 1),
+        ("TABPARA", format!("{tab}{}", text("Tabbed paragraph")), "&#9;Tabbed paragraph", 1),
+        ("SPACEPARA", text("    Spaced paragraph"), "&#32;   Spaced paragraph", 1),
+        (
+            "TWOBREAKS",
+            format!("{}{br}{br}{}", text("a"), text("    code")),
+            "a  \n  \n&#32;   code",
+            2,
+        ),
+        ("CRCR", text("a&#13;&#13;    code"), "a\r\r&#32;   code", 2),
+        ("LFLF", text("a&#10; &#10;    code"), "a\n \n&#32;   code", 2),
+        ("CRCRTAB", format!("{}{tab}{}", text("a&#13;&#13;"), text("code")), "a\r\r&#9;code", 2),
+        ("LEADCODE", text("&#13;    code"), "\r&#32;   code", 1),
+        (
+            "PAGEBREAK",
+            format!(r#"{}<w:r><w:br w:type="page"/></w:r>{tab}{}"#, text("a"), text("b")),
+            "a\n\n---\n\n&#9;b",
+            2,
+        ),
+        ("SPLIT", text("a&#13;&#13;b"), "a\r\rb", 2),
+        ("WSONLY", text("    "), "    ", 0),
+        (
+            "LINKTAB",
+            format!("{tab}{}", link(&site, "link")),
+            "&#9;[link](https://example.com/)",
+            1,
+        ),
+        (
+            "LINKSPACE",
+            format!("{}{}", text("    "), link(&site, "link")),
+            "&#32;   [link](https://example.com/)",
+            1,
+        ),
+        (
+            "LINKBREAKS",
+            format!("{}{br}{br}{}{}", text("a"), text("    "), link(&site, "link")),
+            "a  \n  \n&#32;   [link](https://example.com/)",
+            2,
+        ),
+        (
+            "LINKCRCR",
+            format!("{}{}", text("a&#13;&#13;    "), link(&site, "link")),
+            "a\r\r&#32;   [link](https://example.com/)",
+            2,
+        ),
+        (
+            "LINKPAGE",
+            format!("{}{page}{}{}", text("a"), text("    "), link(&site, "link")),
+            "a\n\n---\n\n&#32;   [link](https://example.com/)",
+            2,
+        ),
+        (
+            "REFS",
+            text("a &amp;#60;b&amp;#62; c &amp;lt;y&amp;gt; &amp;#x3C; &amp;copy;"),
+            "a \\&#60;b\\&#62; c \\&lt;y\\&gt; \\&#x3C; \\&copy;",
+            1,
+        ),
+        ("AMP", text("AT&amp;T and a &amp; b and &amp;foo"), "AT&T and a & b and &foo", 1),
+        ("TABREF", format!("{tab}{}", text("&amp;#9;x")), "&#9;\\&#9;x", 1),
+        ("SPLITREF", format!("{}{}", text("x &amp;"), text("lt; y")), "x \\&lt; y", 1),
+        (
+            "LINKREF",
+            link(&query, "query"),
+            "[query](https://example.com/?q=\\&lt;)",
+            1,
+        ),
+        (
+            "EMPTYFIELD",
+            format!("{}{}{}", text("x &amp;l"), field(""), text("t; y")),
+            "x \\&lt; y",
+            1,
+        ),
+        (
+            "COMMENTREF",
+            format!(
+                r#"{}<w:r><w:commentReference w:id="0"/></w:r>{}"#,
+                text("x &amp;l"),
+                text("t; y")
+            ),
+            "x \\&lt; y",
+            1,
+        ),
+        ("SYMRUNS", format!("{}{symbol}{}", text("x &amp;l"), text("t; y")), "x \\&lt; y", 1),
+        (
+            "SYMRUN",
+            r#"<w:r><w:t xml:space="preserve">x &amp;l</w:t><w:sym w:font="Symbol" w:char="F0B7"/><w:t xml:space="preserve">t; y</w:t></w:r>"#.to_owned(),
+            "x \\&lt; y",
+            1,
+        ),
+        ("FIELDAFTER", format!("{}{}", text("x &amp;"), field("lt;")), "x \\&lt;", 1),
+        ("FIELDBEFORE", format!("{}{}", field("x &amp;"), text("lt; y")), "x \\&lt; y", 1),
+        (
+            "MOREREFS",
+            text("&amp;#X41; &amp;frac12; &amp;#0000060; &amp;#x00003C;"),
+            "\\&#X41; \\&frac12; \\&#0000060; \\&#x00003C;",
+            1,
+        ),
+        (
+            "LONGREF",
+            format!("{}{}", text("x &amp;Counter"), text("ClockwiseContourIntegral; y")),
+            "x \\&CounterClockwiseContourIntegral; y",
+            1,
+        ),
+        ("LASTREF", format!("{}{}", text("a &amp; b &amp;"), text("lt; c")), "a & b \\&lt; c", 1),
+        ("FIELDLAST", format!("{}{}", field("x &amp; y &amp;"), text("lt;")), "x & y \\&lt;", 1),
+        // The field result's later runs continue a reference, up to the first
+        // one holding a character that cannot, `#` not among them.
+        ("FIELDSPLIT", split_field(&["x &amp;", "l", "t; y"]), "x \\&lt; y", 1),
+        ("FIELDHASH", split_field(&["x &amp;", "#", "60; y"]), "x \\&#60; y", 1),
+        ("FIELDGAP", split_field(&["x &amp;", "l", " ", "t;"]), "x &l t;", 1),
+        ("CODEPARA", code.to_owned(), code_span, 1),
+        // The padding is decided on the text as held, so `\na ` keeps the
+        // one-space strip a reader applies to it and renders `a`.
+        (
+            "CODEPAD",
+            r#"<w:r><w:rPr><w:rStyle w:val="HTMLCode"/></w:rPr><w:t xml:space="preserve">&#10;a </w:t></w:r>"#.to_owned(),
+            "` a `",
+            1,
+        ),
+        // Not references, but `;` makes them look like one, so the escape is
+        // accepted. They render as written.
+        ("SEMI", text("AT&amp;T; and Fish &amp;chips;"), "AT\\&T; and Fish \\&chips;", 1),
+        ("DEEP", broken("a", "    # x"), "a  \n    \\# x", 1),
+        ("ORDINARY", text("A | B and ratio 1:2 - ok"), "A | B and ratio 1:2 - ok", 1),
+        ("LEADPIPE", text("| not a table"), "| not a table", 1),
+        ("NOTE", broken("a|b", "|-- note --|"), "a|b  \n|-- note --|", 1),
+        ("NOPIPE", broken("abc", ":-:"), "abc  \n:-:", 1),
+    ];
+    for (marker, _, _, _) in &cases {
+        document.add_paragraph(marker);
+    }
+    document.add_paragraph("HEADING").style("Heading1");
+    document.add_paragraph("HEADTAB").style("Heading1");
+    document.add_paragraph("HEADPAGE").style("Heading1");
+    document.add_paragraph("QUOTECR");
+    document.add_paragraph("QUOTEBR");
+    document.add_bullet_list_item("LISTPAGE", 0);
+    document.add_bullet_list_item("LISTLINK", 0);
+    document.add_paragraph("HEADMARK").style("Heading1");
+    document.add_paragraph("HEADHASH").style("Heading1");
+    document.add_paragraph("HEADCRLF").style("Heading1");
+    document.add_paragraph("HEADLEADPAGE").style("Heading1");
+    document.add_paragraph("HEADTABHASH").style("Heading1");
+    document.add_paragraph("HEADCODE").style("Heading1");
+    document.add_paragraph("QUOTEHASH");
+    document.add_paragraph("QUOTELINES");
+    document.add_paragraph("QUOTESETEXT");
+    document.add_paragraph("QUOTETABCR");
+    document.add_bullet_list_item("ITEMCR", 0);
+    document.add_bullet_list_item("ITEMLF", 0);
+    document.add_bullet_list_item("ITEMLINES", 0);
+    document.add_bullet_list_item("ITEMSPACES", 0);
+    document.add_bullet_list_item("ITEMTAB", 0);
+    document.add_bullet_list_item("ITEMPAGE", 0);
+    {
+        let mut table = document.add_table(4, 2);
+        table.cell(0, 0).unwrap().set_text("CELLCR");
+        table.cell(0, 1).unwrap().set_text("CELLPIPE");
+        table.cell(1, 0).unwrap().set_text("CELLLF");
+        table.cell(1, 1).unwrap().set_text("v2");
+        table.cell(2, 0).unwrap().set_text("CELLCRLF");
+        table.cell(2, 1).unwrap().set_text("CELLPAGE");
+        table.cell(3, 0).unwrap().set_text("CELLCODE");
+        table.cell(3, 1).unwrap().set_text("v4");
+    }
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let mut xml =
+        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    for (marker, runs, _, _) in &cases {
+        let run = format!("<w:r><w:t>{marker}</w:t></w:r>");
+        assert_eq!(xml.matches(&run).count(), 1, "{marker}");
+        xml = xml.replace(&run, runs);
+    }
+    for (marker, replacement) in [
+        ("<w:r><w:t>HEADING</w:t></w:r>", text("Title&#13;- item")),
+        (
+            "<w:r><w:t>HEADTAB</w:t></w:r>",
+            format!("{tab}{}", text("Tabbed title")),
+        ),
+        (
+            "<w:r><w:t>HEADPAGE</w:t></w:r>",
+            format!("{}{page}{}", text("a"), text("b")),
+        ),
+        (
+            "<w:p><w:r><w:t>QUOTECR</w:t></w:r>",
+            format!(
+                r#"<w:p><w:pPr><w:pStyle w:val="Quote"/><w:outlineLvl w:val="0"/></w:pPr>{}"#,
+                text("Title&#13;- item")
+            ),
+        ),
+        (
+            "<w:r><w:t>LISTPAGE</w:t></w:r>",
+            format!("{}{page}{}", text("a"), text("    code")),
+        ),
+        (
+            "<w:r><w:t>LISTLINK</w:t></w:r>",
+            format!(
+                "{}{br}{br}{}{}",
+                text("a"),
+                text("    "),
+                link(&site, "link")
+            ),
+        ),
+        (
+            "<w:p><w:r><w:t>QUOTEBR</w:t></w:r>",
+            format!(
+                r#"<w:p><w:pPr><w:pStyle w:val="Quote"/><w:outlineLvl w:val="0"/></w:pPr>{}"#,
+                broken("Title", "more")
+            ),
+        ),
+        ("<w:t>CELLCR</w:t>", "<w:t>x&#13;# y</w:t>".to_owned()),
+        ("<w:t>CELLPIPE</w:t>", "<w:t>|-|-|</w:t>".to_owned()),
+        ("<w:t>CELLLF</w:t>", "<w:t>p&#10;q</w:t>".to_owned()),
+        ("<w:t>CELLCRLF</w:t>", "<w:t>p&#13;&#10;q</w:t>".to_owned()),
+        (
+            "<w:t>CELLPAGE</w:t>",
+            r#"<w:br w:type="page"/><w:t>b</w:t>"#.to_owned(),
+        ),
+        (
+            "<w:r><w:t>HEADMARK</w:t></w:r>",
+            format!("{tab}{}", text("#")),
+        ),
+        ("<w:r><w:t>HEADHASH</w:t></w:r>", text("Issue #")),
+        ("<w:r><w:t>HEADCRLF</w:t></w:r>", text("a&#13;&#10;b")),
+        (
+            "<w:r><w:t>HEADLEADPAGE</w:t></w:r>",
+            format!("{page}{}", text("b")),
+        ),
+        ("<w:r><w:t>HEADTABHASH</w:t></w:r>", text("Issue\t#")),
+        (
+            "<w:r><w:t>HEADCODE</w:t></w:r>",
+            format!("{}{code}", text("h ")),
+        ),
+        ("<w:r><w:t>CELLCODE</w:t></w:r>", code.to_owned()),
+        (
+            "<w:p><w:r><w:t>QUOTEHASH</w:t></w:r>",
+            format!(
+                r#"<w:p><w:pPr><w:pStyle w:val="Quote"/><w:outlineLvl w:val="0"/></w:pPr>{}"#,
+                text("Title ##")
+            ),
+        ),
+        (
+            "<w:p><w:r><w:t>QUOTELINES</w:t></w:r>",
+            format!(
+                r#"<w:p><w:pPr><w:pStyle w:val="Quote"/></w:pPr>{}{br}{tab}{}{br}{tab}{}{br}{tab}{}{br}{tab}{}{br}{tab}{}"#,
+                text("a"),
+                text("# x"),
+                text("- x"),
+                text("1. x"),
+                text("+ x"),
+                text("> x")
+            ),
+        ),
+        (
+            "<w:p><w:r><w:t>QUOTESETEXT</w:t></w:r>",
+            format!(
+                r#"<w:p><w:pPr><w:pStyle w:val="Quote"/></w:pPr>{}{br}{tab}{}"#,
+                text("a"),
+                text("===")
+            ),
+        ),
+        (
+            "<w:p><w:r><w:t>QUOTETABCR</w:t></w:r>",
+            format!(
+                r#"<w:p><w:pPr><w:pStyle w:val="Quote"/></w:pPr>{}"#,
+                text("a&#13;\t# x")
+            ),
+        ),
+        ("<w:r><w:t>ITEMCR</w:t></w:r>", text("a&#13;\t# x")),
+        ("<w:r><w:t>ITEMLF</w:t></w:r>", text("a&#10;\t- x")),
+        (
+            "<w:r><w:t>ITEMLINES</w:t></w:r>",
+            format!(
+                "{}{br}{tab}{}{br}{tab}{}{br}{tab}{}{br}{tab}{}{br}{tab}{}",
+                text("a"),
+                text("1. x"),
+                text("+ x"),
+                text("> x"),
+                text("* x"),
+                text("===")
+            ),
+        ),
+        ("<w:r><w:t>ITEMSPACES</w:t></w:r>", text("    + x")),
+        (
+            "<w:r><w:t>ITEMTAB</w:t></w:r>",
+            format!("{tab}{}", text("> x")),
+        ),
+        (
+            "<w:r><w:t>ITEMPAGE</w:t></w:r>",
+            format!("{page}{}", text("b")),
+        ),
+    ] {
+        assert_eq!(xml.matches(marker).count(), 1, "{marker}");
+        xml = xml.replace(marker, &replacement);
+    }
+    package.set_part("/word/document.xml", xml.into_bytes());
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    // The function Python and WASM `to_markdown` call.
+    let markdown = Document::from_bytes(bytes.get_ref()).unwrap().to_markdown();
+
+    let mut expected = cases
+        .iter()
+        .map(|(_, _, paragraph, _)| format!("{paragraph}\n\n"))
+        .collect::<String>();
+    expected.push_str("# Title<br>\\- item\n\n# Tabbed title\n\n# a b\n\n");
+    expected.push_str("> # Title<br>\\- item\n\n> # Title<br>more\n\n");
+    // A page break, or whitespace before a hyperlink after a blank line,
+    // inside a list item opens a block at the item's content column.
+    expected.push_str(
+        "- a\n  \n  ---\n  \n  &#32;   code\n- a  \n    \n  &#32;   [link](https://example.com/)\n\n",
+    );
+    // A marker after a tab or deep indent is escaped in list items, quotes
+    // and headings, a closing `#` run is kept, and an item that starts with
+    // a page break stays an item.
+    expected.push_str("# \\#\n\n# Issue \\#\n\n# a<br>b\n\n# b\n\n");
+    // A tab before a closing `#` run, and a code span with no `<br>` or
+    // escape inside it.
+    expected.push_str(&format!("# Issue\t\\#\n\n# h {code_span}\n\n"));
+    expected.push_str("> # Title \\##\n\n");
+    expected.push_str("> a  \n> \t\\# x  \n> \t\\- x  \n> \t1\\. x  \n> \t\\+ x  \n> \t\\> x\n\n");
+    expected.push_str("> a  \n> \t\\===\n\n> a\r\t\\# x\n\n");
+    expected.push_str("- a\r\t\\# x\n- a\n  \t\\- x\n");
+    expected.push_str("- a  \n  \t1\\. x  \n  \t\\+ x  \n  \t\\> x  \n  \t\\* x  \n  \t\\===\n");
+    expected.push_str("- \\+ x\n- \\> x\n- b\n\n");
+    expected.push_str("| x<br>\\# y | \\\\|-\\|-\\| |\n| --- | --- |\n| p<br>q | v2 |\n");
+    expected.push_str(&format!("| p<br>q | b |\n| {code_span} | v4 |\n\n"));
+    assert_eq!(markdown, expected);
+
+    // The importer's own parser reads the paragraphs each case expects, the
+    // headings, the quoted headings, the quotes, the list items with no code
+    // block, heading, quote or list inside them, and the document's one
+    // table, with no other list or code block, and the delimiter-shaped header
+    // cell reads exactly `|-|-|`.
+    let mut blocks = Vec::new();
+    let (mut in_head, mut cell, mut header_cell) = (false, 0, String::new());
+    for event in pulldown_cmark::Parser::new_ext(
+        &markdown,
+        pulldown_cmark::Options::ENABLE_TABLES | pulldown_cmark::Options::ENABLE_STRIKETHROUGH,
+    ) {
+        match event {
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::Paragraph) => blocks.push("p"),
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::Heading { .. }) => {
+                blocks.push("heading")
+            }
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::Table(_)) => blocks.push("table"),
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::TableRow) => blocks.push("row"),
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::TableHead) => in_head = true,
+            pulldown_cmark::Event::End(pulldown_cmark::TagEnd::TableHead) => in_head = false,
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::TableCell) if in_head => cell += 1,
+            pulldown_cmark::Event::Text(text) if in_head && cell == 2 => {
+                header_cell.push_str(&text)
+            }
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::BlockQuote(_)) => {
+                blocks.push("quote")
+            }
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::List(_)) => blocks.push("list"),
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::Item) => blocks.push("item"),
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::CodeBlock(_)) => blocks.push("code"),
+            _ => {}
+        }
+    }
+    let mut wanted = cases
+        .iter()
+        .flat_map(|(_, _, _, paragraphs)| std::iter::repeat_n("p", *paragraphs))
+        .collect::<Vec<_>>();
+    wanted.extend([
+        "heading", "heading", "heading", "quote", "heading", "quote", "heading",
+    ]);
+    wanted.extend(["list", "item", "p", "p", "item", "p", "p"]);
+    wanted.extend([
+        "heading", "heading", "heading", "heading", "heading", "heading", "quote", "heading",
+    ]);
+    wanted.extend(["quote", "p", "quote", "p", "quote", "p"]);
+    // A tight list, so its items hold no paragraph events.
+    wanted.extend(["list", "item", "item", "item", "item", "item", "item"]);
+    wanted.extend(["table", "row", "row", "row"]);
+    assert_eq!(blocks, wanted);
+    assert_eq!(header_cell, "|-|-|");
+}
+
 #[test]
 #[cfg(feature = "html-import")]
 fn fx203_fresh_compatibility_keeps_explicit_removal_and_imported_modes() {

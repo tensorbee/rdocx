@@ -289,15 +289,16 @@ Unchanged. The harness hashes DOCX parts, PNG and PDF (`scripts/hash_harness.py:
 
 ## Implementation checklist
 
-- [ ] Re-pin the claim Base by content as Dependency readiness states. F-X324 is done
-- [ ] Predecessor RED with only the two new tests added, own target
-- [ ] Product as `F330/r4/proto/f330r4-fix.diff`
-- [ ] Move the A9 expectation
-- [ ] GREEN, then K1 to K20 with sha256 and verified restore
-- [ ] Controls, fmt, clippy, prose check
-- [ ] Both HLD 10 sentences, and confirm the INT applied the HLD 14 retitle and sentence
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X330, keep document text literal in Markdown conversion`, with `Tests,` and `Harness, unchanged` trailer lines and a body line naming the changed Markdown cases and the one moved expectation
+- [x] Re-pin the claim Base by content as Dependency readiness states. F-X324 is done
+- [x] Predecessor RED with only the two new tests added, own target
+- [x] Product as `F330/r4/proto/f330r4-fix.diff`
+- [x] Move the A9 expectation
+- [x] GREEN, then K1 to K20 with sha256 and verified restore
+- [x] Controls, fmt, clippy, prose check
+- [x] Both HLD 10 sentences, and confirm the INT applied the HLD 14 retitle and sentence
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X330, keep document text literal in Markdown conversion`, with `Tests,` and `Harness, unchanged` trailer lines and a body line naming the changed Markdown cases and the one moved expectation
+- [ ] Final sprint: `/verify --full` with the hash harness and the Python suite
 
 ## Contract closure
 
@@ -323,3 +324,5 @@ Recorded by the claude INT from microscope pass 1 (`~/rdocx-temp-custody-2026111
 ## INT clarification 2, microscope pass 2 scope, 2026-11-13
 
 Recorded by the claude INT from microscope pass 2 (`~/rdocx-temp-custody-20261112/s961-f330-impl-1/reviews/F-X330-microscope-pass-2.md`). A line ending inside an inline code span is written as one space. CommonMark already renders such a line ending as a space, so the rendered text is unchanged, and the wider line-start escape can no longer put a visible backslash inside a code span. The same rule removes the column-zero case and the literal `<br>` inside a code span in a heading or a table cell. Field result gathering across two or more result runs gets its own regression legs. The HLD impact item for the "CLIs" sentence is struck: the sentence F-X324 already added there says the same thing, so pass 2 removed the duplicate and completion records the item as met by it. A `Quote` paragraph's leading tab written as `&#9;` is accepted.
+
+Checklist note, 2026-11-13, claude INT at integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f330-impl-1`, and the worker ticked them in its behaviour commit `c9297836`. The scope grew twice by INT ruling, at microscope pass 1 to the indented marker, trailing heading `#`, page break item and chart cell shapes with linear escaping, and at pass 2 to code span line endings written as one space and multi-run field legs. The HLD 10 "CLIs" item is met by the sentence F-X324 already added, so only the Word Markdown paragraph changes. Predecessor RED and fixed GREEN hold on the body, CLI and chart tests, mutants K1 to K40 are all RED, the 7 samples are byte-identical and the worker hash harness matched 49 entries. Independent microscope passes 1 to 3 ended at 0 defects and 0 smells, and the pass 3 nitpick is closed by the `CODEPAD` leg and K40. A `Quote` paragraph's leading tab written as `&#9;` is accepted, and emphasis next to punctuation moves to F-X335. Only the final sprint `/verify --full` stays pending.

@@ -675,7 +675,7 @@ mod tests {
     #[test]
     fn fx203_markdown_preserves_literal_whitespace_field_break_and_source_boundaries() {
         let cases = [
-            (r#"<w:p><w:r><w:t xml:space="preserve"> \t </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> bold </w:t><w:br/></w:r></w:p>"#.replace("\\t", "\t"), " \t  **bold**   \n\n\n"),
+            (r#"<w:p><w:r><w:t xml:space="preserve"> \t </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> bold </w:t><w:br/></w:r></w:p>"#.replace("\\t", "\t"), "&#32;\t  **bold**   \n\n\n"),
             (r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>left</w:t></w:r><w:fldSimple w:instr=" AUTHOR "><w:r><w:rPr><w:b/></w:rPr><w:t>field</w:t></w:r></w:fldSimple><w:r><w:rPr><w:b/></w:rPr><w:t>right</w:t></w:r></w:p>"#.into(), "**left****field****right**\n\n"),
             (r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>left</w:t></w:r><w:customXml><w:fldSimple w:instr=" AUTHOR "><w:r><w:rPr><w:b/></w:rPr><w:t>field</w:t></w:r></w:fldSimple></w:customXml><w:r><w:rPr><w:b/></w:rPr><w:t>right</w:t></w:r></w:p>"#.into(), "**left****field****right**\n\n"),
             (r#"<w:p><w:hyperlink r:id="rId1"><w:r><w:rPr><w:b/></w:rPr><w:t>before</w:t><w:br w:type="page"/><w:t>after</w:t></w:r></w:hyperlink></w:p>"#.into(), "[**before**](https://example.com/a)\n\n---\n\n[**after**](https://example.com/a)\n\n"),
