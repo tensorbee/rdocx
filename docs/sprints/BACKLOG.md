@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 345 | 308 | 24 | 9 |
-| **Total** | **676** | **590** | **24** | **58** |
+| X, Cross-cutting | 347 | 308 | 24 | 11 |
+| **Total** | **678** | **590** | **24** | **60** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -900,6 +900,8 @@ HLD14 contract before adopting contributor changes.
 | F-X318 | Rename bookmark references in rich mail merge header and footer copies | S96.1 | M | pending |
 | F-X319 | Rename region row fragment bookmarks once in rich mail merge | S96.1 | S | pending |
 | F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S97 | S | pending |
+| F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S96.1 | S | pending |
+| F-X322 | Close the Word body baseline residuals at 11 and 24 pt | S96.1 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

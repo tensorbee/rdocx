@@ -57,6 +57,8 @@
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | in-progress | claude |
 | F-X318 | Rename bookmark references in rich mail merge header and footer copies | M | pending | - |
 | F-X319 | Rename region row fragment bookmarks once in rich mail merge | S | pending | - |
+| F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |
+| F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
 
 ## Sequencing note
 
@@ -308,6 +310,10 @@ Under Q-S961-INT-30 the user routed the F-X291 remediation to claude. F-X291 is 
 ## F-X318 and F-X319 intake
 
 On 2026-11-13 the F-X316 microscope found two pre-existing rich mail merge defects outside F-X316's scope. Header and footer parts copied from a fragment keep bookmark references that the importer never renames, because its identity map covers only the body, notes and comments, so they dangle even in single-record rich merges, and in sections mode the headers of later records still name the first record's bookmark. The region row path renames fragment bookmarks twice, which can leave note and comment references stale. Neither is a regression from this sprint. Under Q-S961-INT-32 the user chose to fix both in S96.1 as F-X318 and F-X319, and to register the story editor declaration finding as F-X320 for S97. Each needs a closed approved design before claim and changes no other story contract. F-X316 closes its review on the header finding, which F-X318 now owns.
+
+## Final gate decisions and F-X321 and F-X322 intake
+
+On 2026-11-13 the INT compiled the final gate union (temp custody `s961-final-gate-plan-1`, 177 obligations) and the user decided four points. Under Q-S961-INT-33 the deliberate Rust source breaks of F-X298 and F-X301 are carried by a version bump in S96.1, registered as F-X321: the stable family moves to 0.18.0 and the incubating family to 0.16.0, with the release preflights and pinned assertions updated, so the final SemVer union passes. Under Q-S961-INT-34 native Word riders are pinned to the installed Word 16.115 and rerun in one session with the user present, with the 16.114.4 receipts kept as history. Under Q-S961-INT-35 the 11 pt first line residual and the 0.511 pt saved line gap that the F-X290 withdrawal reopened are fixed in S96.1 as F-X322, which needs new Word measurements at several sizes and must stay consistent with the Word 16 Calibri 48 pt measurement. Under Q-S961-INT-36 the final gate may use the network for tools and registries and push `sprint/s96.1` once for hosted CI, with no merge to main and no release tag.
 
 ## Finding, story editor redundant namespace declarations
 

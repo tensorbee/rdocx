@@ -9456,3 +9456,24 @@ The region row path of rich mail merge renames a fragment's bookmarks a second t
 **Spec reference**: 04-opc-and-packaging.md story source publication.
 
 The Native story editor route, `edit_story_paragraph`, saves an edited cell paragraph that keeps redundant `xmlns:mc`, `xmlns:r`, `xmlns:w` and `xmlns:wp` declarations, 1180 bytes against the writer's 878 for an equal model. The output is valid. This is the F-X286 retained P1 302-byte difference, registered under Q-S961-INT-32 for S97. Any repair changes shipping output and needs a declared hash delta.
+
+### F-X321, Move the stable family to 0.18.0 and the incubating family to 0.16.0
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X298, F-X301
+**Test gate**: regression
+**Spec reference**: 15-build-and-toolchain.md version carriers and release preflights.
+
+F-X298 changes the public body content vector and F-X301 changes the public image and caller font byte fields, both deliberate Rust source breaks. Under Q-S961-INT-33 the stable family moves from 0.17.0 to 0.18.0 and the incubating family from 0.15.0 to 0.16.0 in every version carrier, with the release family preflights and pinned CI assertions in `scripts/test_sprint_workflow.py` updated, so the final strict SemVer union passes. No product behaviour changes.
+
+### F-X322, Close the Word body baseline residuals at 11 and 24 pt
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X290
+**Test gate**: differential
+**Spec reference**: 08-rendering-spec.md Word body metrics.
+
+Withdrawing the F-X290 body baseline rule under Q-S961-INT-31 reopened the 11 pt first line residual and the 0.511 pt saved line gap that F-X290 A4 was meant to close. Under Q-S961-INT-35 they are fixed in S96.1 with new Word 16.115 measurements at several sizes, under the Q-S961-INT-34 pin. Any rule must stay within tolerance of the Word 16 Calibri 48 pt measurement in `word_line_height_regressions::a_first_line_puts_its_baseline_where_word_draws_it`, use no fitted constant, and declare any hash delta exactly.
+
