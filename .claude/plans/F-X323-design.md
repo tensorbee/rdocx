@@ -264,14 +264,14 @@ Unchanged. `scripts/hash_harness.py` runs `crates/rdocx/examples/generate_all_sa
 
 ## Implementation checklist
 
-- [ ] Re-pin the claim Base by content as Dependency readiness states, after F-X301 and F-X306 integrate
-- [ ] Predecessor RED with only the two new tests, own target, failure legs recorded
-- [ ] Product: the two layout clears and the two memo resets, as Approach shows
-- [ ] GREEN on the fixed source, then M1 to M7 with sha256 and restore
-- [ ] Existing controls on predecessor and fixed, the integrated-later rerun of `fx301` and `fx306`, exits and counts from the runs
-- [ ] HLD 03 sentences
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X323, return the current layout after an owned text replacement`, with `Tests,` and `Harness, unchanged` trailer lines, and a body line for the memo reset
+- [x] Re-pin the claim Base by content as Dependency readiness states, after F-X301 and F-X306 integrate
+- [x] Predecessor RED with only the two new tests, own target, failure legs recorded
+- [x] Product: the two layout clears and the two memo resets, as Approach shows
+- [x] GREEN on the fixed source, then M1 to M7 with sha256 and restore
+- [x] Existing controls on predecessor and fixed, the integrated-later rerun of `fx301` and `fx306`, exits and counts from the runs
+- [x] HLD 03 sentences
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X323, return the current layout after an owned text replacement`, with `Tests,` and `Harness, unchanged` trailer lines, and a body line for the memo reset
 
 ## Contract closure
 
@@ -286,3 +286,5 @@ Every promised operation has an entry point and an A-ID: the stale layout is fix
 ## INT approval, 2026-11-13
 
 The claude INT approves revision 3 (sha256 a76c4880) after design contract passes 1 to 3, the last with 0 defects, 0 smells and 5 nitpicks (`.claude/reviews/F-X323-design-contract-pass-3.md`, sha256 584a2f12). The D1 routing, which folds the memo reset at the two raw re-parse sites into F-X323, is recorded on canonical at d6fe39bc in `docs/sprints/CURRENT_SPRINT.md`, so this plan's "records it at approval" lines refer to that commit. The registered title stays, because the backlog sentence already covers every cache the replacement makes stale. The pass 3 nitpicks are left for the implementer: N1, rename either the memo fixture legs C1 to C6 or the Test matrix cases C1 to C6. N3, `try_replace_all_regex_expected` reopens and is never stale, so expect no RED there. N4, the HLD 03 clause also covers a header-only text box replacement. N5, the `:81126` hunk inserts 155 lines and 158 is the cumulative shift. Pass 3 also confirmed the reset fixes `replace_text`, `try_replace_text`, `try_replace_all_expected`, `replace_all_regex` and an owned batch whose second pair finds nothing. Claim follows the F-X301 and F-X306 integrations, re-pinned by content.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f323-impl-1`, and the worker ticked them in its behaviour commit. Predecessor RED and fixed GREEN held on every A-ID leg, including A8 on the owned, `replace_all` and `replace_regex` routes, and M1 to M7 ran in place against a saved fixed file with a verified restore. Microscope pass 1 ended at 0 defects and 0 smells, accepted the four deviations and added reviewer mutants M8 to M10. Its nitpicks are recorded as AS_BUILT notes: A6 is split into a RED to GREEN layout leg and a bytes control, not a same-on-both control as line 206 says, and `replace_regex_compiled_checked` is a third raw re-parse without a memo reset, unobservable today because its only caller reopens.

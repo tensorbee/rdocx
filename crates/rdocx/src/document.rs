@@ -52739,6 +52739,16 @@ impl Document {
             return Ok(Ok(None));
         }
         let mut origin = self.take_staged_commit_origin();
+        // The consumed document is the candidate. As `clone_for_staging` does,
+        // it drops the completed layouts. The reusable engines travel in `origin`.
+        self.layout_cache
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        self.deterministic_layout_cache
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
         let mut counts = Vec::with_capacity(pairs.len());
         for (index, &(placeholder, replacement, expected)) in pairs.iter().enumerate() {
             let found = self.replace_batch(&[(placeholder, replacement)])?;
@@ -53879,6 +53889,9 @@ impl Document {
         if changed && let Some(doc_xml) = self.package.get_part(&self.doc_part_name) {
             self.document =
                 crate::document::DocumentModel::unproved(CT_Document::from_xml(doc_xml)?);
+            // A text-bearing part changed, a header or footer alone included,
+            // and the main part was re-parsed, so the memo answer is stale.
+            self.unsavable_body_edit_cache = OnceLock::new();
         }
 
         Ok(count
@@ -54048,6 +54061,9 @@ impl Document {
         if changed && let Some(doc_xml) = self.package.get_part(&self.doc_part_name) {
             self.document =
                 crate::document::DocumentModel::unproved(CT_Document::from_xml(doc_xml)?);
+            // A text-bearing part changed, a header or footer alone included,
+            // and the main part was re-parsed, so the memo answer is stale.
+            self.unsavable_body_edit_cache = OnceLock::new();
         }
 
         Ok(count
@@ -104013,6 +104029,346 @@ fn fx283_owned_replacement_keeps_order_counts_and_refusal() {
     assert_eq!(counts, expected);
     assert_eq!(candidate.to_bytes().unwrap(), reference.to_bytes().unwrap());
     assert_eq!(document.to_bytes().unwrap(), original);
+}
+
+#[cfg(test)]
+#[test]
+fn fx323_owned_replacement_returns_the_current_layout() {
+    // Normal cache, deterministic cache, normal engine, bundled engine. Read
+    // before any layout or save, because `cached_layout` recreates a missing
+    // normal engine and `to_bytes` may install a reopened candidate. A4
+    // leaves the deterministic engine to the F-X306 test
+    // `fx306_deterministic_engine_history_is_local`.
+    fn slots(document: &Document) -> [bool; 4] {
+        [
+            document
+                .layout_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_some(),
+            document
+                .deterministic_layout_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_some(),
+            document
+                .normal_layout_engine
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_some(),
+            document
+                .bundled_fallback_layout_engine
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_some(),
+        ]
+    }
+    fn primed() -> Document {
+        let mut document = Document::new();
+        document.add_paragraph("Tail two.");
+        document.add_paragraph("Second paragraph stays.");
+        document.layout_deterministic().unwrap();
+        document.cached_layout().unwrap();
+        document
+            .layout_with_fonts_and_bundled_fallback(&[])
+            .unwrap();
+        document
+    }
+    let mut legs: Vec<(&str, String)> = Vec::new();
+    let document = primed();
+    legs.push(("primed slots", format!("{:?}", slots(&document))));
+    let held_deterministic = document.layout_deterministic().unwrap();
+    let held_deterministic_debug = format!("{held_deterministic:?}");
+    let held_normal = document.cached_layout().unwrap();
+    let held_normal_debug = format!("{held_normal:?}");
+    let held_pdf = document.to_pdf_deterministic().unwrap();
+    let (mut result, counts) = document
+        .try_replace_all_expected_owned(&[("Tail two.", "Tail three.", Some(1))])
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    legs.push(("counts", format!("{counts:?}")));
+    let after = slots(&result);
+    legs.push((
+        "A4 normal cache, deterministic cache",
+        format!("{} {}", after[0], after[1]),
+    ));
+    legs.push((
+        "A4 normal engine, bundled engine",
+        format!("{} {}", after[2], after[3]),
+    ));
+
+    let cold = result.clone_for_staging();
+    LAYOUT_INVOCATIONS.set(0);
+    let first = result.layout_deterministic().unwrap();
+    let second = result.layout_deterministic().unwrap();
+    legs.push((
+        "A1 deterministic invocations, same Arc on second read",
+        format!(
+            "{} {}",
+            LAYOUT_INVOCATIONS.get(),
+            Arc::ptr_eq(&first, &second)
+        ),
+    ));
+    legs.push((
+        "A1 deterministic differs from primed, equals cold",
+        format!(
+            "{} {}",
+            format!("{first:?}") != held_deterministic_debug,
+            format!("{first:?}") == format!("{:?}", cold.layout_deterministic().unwrap())
+        ),
+    ));
+
+    LAYOUT_INVOCATIONS.set(0);
+    let normal = result.cached_layout().unwrap();
+    let invocations = LAYOUT_INVOCATIONS.get();
+    legs.push((
+        "A2 normal invocations, differs from primed, equals cold",
+        format!(
+            "{invocations} {} {}",
+            format!("{normal:?}") != held_normal_debug,
+            format!("{normal:?}") == format!("{:?}", cold.cached_layout().unwrap())
+        ),
+    ));
+
+    let pdf = result.to_pdf_deterministic().unwrap();
+    let reopened = Document::from_bytes(&result.clone_for_staging().to_bytes().unwrap()).unwrap();
+    legs.push((
+        "A3 pdf equals cold, equals reopened, differs from primed",
+        format!(
+            "{} {} {}",
+            pdf == cold.to_pdf_deterministic().unwrap(),
+            pdf == reopened.to_pdf_deterministic().unwrap(),
+            pdf != held_pdf
+        ),
+    ));
+    legs.push((
+        "A3 held deterministic and normal layouts unchanged",
+        format!(
+            "{} {}",
+            format!("{held_deterministic:?}") == held_deterministic_debug,
+            format!("{held_normal:?}") == held_normal_debug
+        ),
+    ));
+
+    let mut borrowed = primed();
+    let count = borrowed.replace_all(&std::collections::HashMap::from([(
+        "Tail two.",
+        "Tail three.",
+    )]));
+    legs.push((
+        "A6 borrowed count, deterministic equals owned",
+        format!(
+            "{count} {}",
+            format!("{:?}", borrowed.layout_deterministic().unwrap()) == format!("{first:?}")
+        ),
+    ));
+    legs.push((
+        "A6 saved bytes equal",
+        format!(
+            "{}",
+            borrowed.to_bytes().unwrap() == result.to_bytes().unwrap()
+        ),
+    ));
+
+    let expected: Vec<(&str, String)> = vec![
+        ("primed slots", "[true, true, true, true]".into()),
+        ("counts", "[1]".into()),
+        ("A4 normal cache, deterministic cache", "false false".into()),
+        ("A4 normal engine, bundled engine", "true true".into()),
+        (
+            "A1 deterministic invocations, same Arc on second read",
+            "1 true".into(),
+        ),
+        (
+            "A1 deterministic differs from primed, equals cold",
+            "true true".into(),
+        ),
+        (
+            "A2 normal invocations, differs from primed, equals cold",
+            "1 true true".into(),
+        ),
+        (
+            "A3 pdf equals cold, equals reopened, differs from primed",
+            "true true true".into(),
+        ),
+        (
+            "A3 held deterministic and normal layouts unchanged",
+            "true true".into(),
+        ),
+        (
+            "A6 borrowed count, deterministic equals owned",
+            "1 true".into(),
+        ),
+        ("A6 saved bytes equal", "true".into()),
+    ];
+    assert_eq!(legs, expected);
+}
+
+#[cfg(test)]
+#[test]
+fn fx323_text_box_replacement_resets_the_unsavable_memo() {
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const CANNOT: &str = "cannot identify retained `p` nested namespace owner after mutation";
+    // Two body paragraphs that each declare a second prefix for the Word
+    // namespace and differ only in the text of a VML text box.
+    fn paragraph(text: &str) -> String {
+        format!(
+            r#"<w:p xmlns:q="{W}"><w:r><w:t>A</w:t></w:r><q:fldSimple q:instr=" PAGE "><q:r><q:t>7</q:t></q:r></q:fldSimple><w:r><w:pict><v:shape id="s1" style="width:100pt;height:40pt"><v:textbox><w:txbxContent><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#
+        )
+    }
+    fn opened(first: &str, second: &str) -> Document {
+        let mut seed = Document::new();
+        let xml = format!(
+            r#"<w:document xmlns:w="{W}" xmlns:v="urn:schemas-microsoft-com:vml"><w:body>{}{}<w:p><w:r><w:t>Tail.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#,
+            paragraph(first),
+            paragraph(second)
+        );
+        seed.package
+            .set_part("/word/document.xml", xml.into_bytes());
+        let mut document = Document::from_package(seed.package).unwrap();
+        Document::from_bytes(&document.to_bytes().unwrap()).unwrap()
+    }
+    fn primed(first: &str, second: &str) -> Document {
+        let document = opened(first, second);
+        let _ = document.unsavable_body_edit();
+        document
+    }
+    fn short(answer: Option<&str>) -> &str {
+        match answer {
+            None => "None",
+            Some(CANNOT) => "CANNOT",
+            Some(other) => other,
+        }
+    }
+    // Memo state, fresh compute, preflight, save after the edit, reopen.
+    fn observe(document: &Document) -> String {
+        let memo = match document.unsavable_body_edit_cache.get() {
+            None => "uncomputed".to_owned(),
+            Some(answer) => format!("computed {}", short(answer.as_deref())),
+        };
+        let fresh = document.compute_unsavable_body_edit();
+        let preflight = document
+            .preflight_checked_paragraph(None, "x")
+            .err()
+            .map(|error| error.to_string());
+        let mut edited = document.clone_for_staging();
+        edited.add_paragraph("x");
+        let saved = edited.to_bytes().err().map(|error| error.to_string());
+        let reopened = Document::from_bytes(&document.clone_for_staging().to_bytes().unwrap())
+            .unwrap()
+            .unsavable_body_edit()
+            .map(str::to_owned);
+        format!(
+            "memo {memo} | fresh {} | preflight {} | save {} | reopened {}",
+            short(fresh.as_deref()),
+            short(preflight.as_deref()),
+            short(saved.as_deref()),
+            short(reopened.as_deref())
+        )
+    }
+    let replace_all = |document: &mut Document, from: &str, to: &str| {
+        document.replace_all(&std::collections::HashMap::from([(from, to)]))
+    };
+    let owned = |document: Document, from: &str, to: &str| {
+        document
+            .try_replace_all_expected_owned(&[(from, to, None)])
+            .unwrap()
+            .unwrap()
+            .unwrap()
+    };
+
+    let mut legs: Vec<(&str, String)> = Vec::new();
+    let (result, counts) = owned(primed("One", "Two"), "Two", "One");
+    legs.push((
+        "A8 owned Two to One, primed",
+        format!("count {counts:?} | {}", observe(&result)),
+    ));
+    let mut literal = primed("One", "Two");
+    let count = replace_all(&mut literal, "Two", "One");
+    legs.push((
+        "A8 replace_all Two to One, primed",
+        format!("count {count} | {}", observe(&literal)),
+    ));
+    let mut regex = primed("One", "Two");
+    let count = regex.replace_regex("Two", "One").unwrap();
+    legs.push((
+        "A8 replace_regex Two to One, primed",
+        format!("count {count} | {}", observe(&regex)),
+    ));
+    legs.push((
+        "A9.1 One and Two, primed, no replacement",
+        observe(&primed("One", "Two")),
+    ));
+    legs.push((
+        "A9.2 One and One, primed, no replacement",
+        observe(&primed("One", "One")),
+    ));
+    let mut unprimed = opened("One", "Two");
+    let count = replace_all(&mut unprimed, "Two", "One");
+    legs.push((
+        "A9.3 replace_all Two to One, unprimed",
+        format!("count {count} | {}", observe(&unprimed)),
+    ));
+    let (result, counts) = owned(opened("One", "Two"), "Two", "One");
+    legs.push((
+        "A9.4 owned Two to One, unprimed",
+        format!("count {counts:?} | {}", observe(&result)),
+    ));
+    let mut distinct = primed("One", "Two");
+    let count = replace_all(&mut distinct, "Two", "Three");
+    legs.push((
+        "A9.5 replace_all Two to Three, primed",
+        format!("count {count} | {}", observe(&distinct)),
+    ));
+    let mut distinct = primed("One", "Two");
+    let count = distinct.replace_regex("Two", "Three").unwrap();
+    legs.push((
+        "A9.6 replace_regex Two to Three, primed",
+        format!("count {count} | {}", observe(&distinct)),
+    ));
+
+    let refused = "fresh CANNOT | preflight CANNOT | save CANNOT | reopened CANNOT";
+    let accepted = "fresh None | preflight None | save None | reopened None";
+    let expected: Vec<(&str, String)> = vec![
+        (
+            "A8 owned Two to One, primed",
+            format!("count [1] | memo uncomputed | {refused}"),
+        ),
+        (
+            "A8 replace_all Two to One, primed",
+            format!("count 1 | memo uncomputed | {refused}"),
+        ),
+        (
+            "A8 replace_regex Two to One, primed",
+            format!("count 1 | memo uncomputed | {refused}"),
+        ),
+        (
+            "A9.1 One and Two, primed, no replacement",
+            format!("memo computed None | {accepted}"),
+        ),
+        (
+            "A9.2 One and One, primed, no replacement",
+            format!("memo computed CANNOT | {refused}"),
+        ),
+        (
+            "A9.3 replace_all Two to One, unprimed",
+            format!("count 1 | memo uncomputed | {refused}"),
+        ),
+        (
+            "A9.4 owned Two to One, unprimed",
+            format!("count [1] | memo uncomputed | {refused}"),
+        ),
+        (
+            "A9.5 replace_all Two to Three, primed",
+            format!("count 1 | memo uncomputed | {accepted}"),
+        ),
+        (
+            "A9.6 replace_regex Two to Three, primed",
+            format!("count 1 | memo uncomputed | {accepted}"),
+        ),
+    ];
+    assert_eq!(legs, expected);
 }
 
 #[cfg(test)]
