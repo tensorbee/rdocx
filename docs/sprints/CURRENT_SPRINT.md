@@ -324,6 +324,12 @@ The F-X318 design probes also showed that a fragment whose header defines a book
 
 The INT also answered the F-X318 and F-X319 design questions on 2026-11-13. F-X318 repairs the shared fragment importer for every consumer, with no separate Python leg. F-X319 is claimed and integrated before F-X318, and F-X318 depends on F-X319. The template range behaviours seen in the F-X318 probes and a template-held note on a region row that names a bookmark inside the region are logged as findings outside both stories.
 
+## F-X307 stale container pin and test hygiene findings
+
+On 2026-11-13 the INT bisected `ten_slide_write_api_deck_validates_and_reopens`, the one remaining rpptx integration failure, to the F-X307 integration at 03701b9c (temp custody `s961-tenslide-1`). F-X307 stores already-compressed media and thumbnails as Stored, a declared output change, and its decision D-F307-2 requires every full container SHA pin to move in the labelled behaviour commit with a container-only receipt. The `F116_CURRENT_ARTIFACT_SHA256` pin was missed. The receipt shows the same 60 members in the same order, every member byte-identical after decompression, and only `docProps/thumbnail.jpeg` and `ppt/media/image1.png` moving from Deflated to Stored. The INT repairs the pin as an F-X307 test-only change on a claude branch with independent review, as for the F-X291 pin, leaving the separate manual `F116_ARTIFACT_SHA256` pin unchanged.
+
+Two test hygiene findings are logged for later planning: the `issue435` integration tests leave their `rpptx-issue435-*` temporary directories behind on every run, and the rpptx `default-template`-only integration test binary carries render-only calls that predate F-X308.
+
 ## Finding, story editor redundant namespace declarations
 
 On 2026-11-13 the F-X286 rebuild confirmed that the Native story editor route, `edit_story_paragraph`, saves an edited cell paragraph that keeps redundant `xmlns:mc`, `xmlns:r`, `xmlns:w` and `xmlns:wp` declarations, 1180 bytes against the writer's 878 for an equal model. This is the retained P1 302-byte difference that the F-X286 plan keeps as failed historical evidence. The output is valid and the model is equal. It is logged as a finding, registered as F-X320 for S97 under Q-S961-INT-32, and not repaired in S96.1, because changing it would alter shipping output.
