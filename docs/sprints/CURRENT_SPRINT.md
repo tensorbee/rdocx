@@ -55,7 +55,7 @@
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | done | - |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M | done | - |
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | in-progress | claude |
-| F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | L | pending | - |
+| F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | L | in-progress | claude |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S | done | - |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
