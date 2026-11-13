@@ -2782,7 +2782,11 @@ struct literal. The new `FieldOutcome` variants are also a pre-1.0 source break
 for exhaustive native matches. Python, WASM, and CLI surfaces gain no evaluator
 methods and continue to preserve the same package content. SEQ and REF include
 qualified physical related and selected text-box owners. Other fields preserve
-their established discovery boundary. Hidden ordinary fields keep their stored
+their established discovery boundary. A referenced even header or footer that
+layout leaves out while `w:evenAndOddHeaders` is off is still evaluated,
+without a physical owner. There SEQ and STYLEREF keep their stored display, as
+REF does with `\p`, while other fields, plain REF and REF with a numbering
+switch included, evaluate normally. Hidden ordinary fields keep their stored
 cache and raw attributes. Public evaluation indices do not identify physical
 layout source fields. Python exposes
 `Document.update_layout_backed_fields() -> LayoutBackedFieldUpdateReport` and

@@ -217,16 +217,17 @@ Unchanged. The samples call no field evaluation route, and the change is confine
 
 ## Implementation checklist
 
-- [ ] Re-pin the claim Base by content as Dependency readiness states
-- [ ] Predecessor RED with only the new test added, own target
-- [ ] Product: the `None` branch of the header and footer arm as Approach shows
-- [ ] GREEN, then M2 to M5 with sha256 and verified restore
-- [ ] Controls on predecessor and fixed with equal per-test outcomes
-- [ ] fmt, both clippy runs, prose check
-- [ ] HLD 10 sentence and the HLD 14 outcome sentence under the title the INT applied
-- [ ] Independent `/microscope` review
+- [x] Re-pin the claim Base by content as Dependency readiness states
+- [x] Predecessor RED with only the new test added, own target
+- [x] Product: the `None` branch of the header and footer arm as Approach shows
+- [x] GREEN, then M2 to M5 with sha256 and verified restore
+- [x] Controls on predecessor and fixed with equal per-test outcomes
+- [x] fmt, both clippy runs, prose check
+- [x] HLD 10 sentence and the HLD 14 outcome sentence under the title the INT applied
+- [x] Independent `/microscope` review
 - [ ] Record A7 when the F-X322 Word session returns, or carry it as pending at completion
-- [ ] Labelled behaviour commit `F-X327, evaluate fields in even headers and footers while even and odd headers are off`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Labelled behaviour commit `F-X327, evaluate fields in even headers and footers while even and odd headers are off`, with `Tests,` and `Harness, unchanged` trailer lines
+- [ ] Final sprint: `/verify --full` with the hash harness and the Python suite
 
 ## Contract closure
 
@@ -251,3 +252,5 @@ Recorded by the claude INT from microscope pass 1 (`~/rdocx-temp-custody-2026111
 ## INT clarification 2, REF numbering switches, 2026-11-13
 
 Recorded by the claude INT from microscope pass 2 (`~/rdocx-temp-custody-20261112/s961-f327-impl-1/reviews/F-X327-microscope-pass-2.md`, D1). The first clarification wrongly grouped REF numbering switches with `\p`. `evaluate_ref` passes the caller's numbering as an optional value that only `\r` uses, falling back to full context, so `REF \n`, `\r` and `\w` resolve in an unplaced even part exactly as in a laid-out header. The HLD 10 sentence therefore says that there SEQ and STYLEREF keep their stored display, as REF does with `\p`, while other fields, plain REF and REF with a numbering switch included, evaluate normally. The regression test adds a `REF \n` to a numbered target in the even part to pin it.
+
+Checklist note, 2026-11-13, claude INT at batch integration: the local items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f327-impl-1`, with one folder per review pass, and the worker ticked them in its behaviour commit. Predecessor RED held on the five refusing legs, M2 to M5 and M9 were RED on their targets, and microscope passes 1 to 3 ended at 0 defects and 0 smells after the two HLD 10 wording corrections recorded above. Pass 1 nitpicks are AS_BUILT notes: a part referenced both as an even header and a default footer still refuses as on Base, and the reviewer's surviving M6 is the recorded trade-off of deciding by layout inclusion. A7 stays pending for the Word 16.115 session.

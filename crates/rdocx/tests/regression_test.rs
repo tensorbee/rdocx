@@ -10629,6 +10629,353 @@ fn update_page_fields_writes_body_and_nested_caches_preserving_footer_sources() 
     );
 }
 
+/// F-X327: an even header or footer stays referenced while
+/// `w:evenAndOddHeaders` is off, as python-docx 1.2.0 writes it. Layout leaves
+/// it out, and field evaluation must evaluate it without a physical owner
+/// instead of refusing the whole document. SEQ and STYLEREF there keep their
+/// stored display, while a plain REF and a MERGEFIELD evaluate normally. A part
+/// that layout places through another reference, or a first-page part without
+/// `w:titlePg`, keeps its physical owner.
+#[test]
+fn field_updates_accept_even_stories_while_even_and_odd_headers_are_off() {
+    let fields = |label: &str| {
+        format!(
+            r#"<w:r><w:t xml:space="preserve">{label} </w:t></w:r><w:fldSimple w:instr=" = 2+3 "><w:r><w:t>stale</w:t></w:r></w:fldSimple><w:fldSimple w:instr=" SEQ Figure "><w:r><w:t>9</w:t></w:r></w:fldSimple>"#
+        )
+    };
+    // Save `seed`, add the fields after each labelled run, and let `edit`
+    // rewrite the package before it is reopened.
+    let build =
+        |seed: &mut Document, labels: &[(&str, &str)], edit: &dyn Fn(&mut oxml_opc::OpcPackage)| {
+            let mut package =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                    .unwrap();
+            for (part_name, label) in labels {
+                let xml = String::from_utf8(package.get_part(part_name).unwrap().to_vec()).unwrap();
+                let run = format!("<w:r><w:t>{label}</w:t></w:r>");
+                assert_eq!(xml.matches(&run).count(), 1, "{part_name}");
+                package.set_part(part_name, xml.replace(&run, &fields(label)).into_bytes());
+            }
+            edit(&mut package);
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            bytes.into_inner()
+        };
+    let rewrite_part = |package: &mut oxml_opc::OpcPackage,
+                        part_name: &str,
+                        rewrite: &dyn Fn(String) -> String| {
+        let xml = String::from_utf8(package.get_part(part_name).unwrap().to_vec()).unwrap();
+        let rewritten = rewrite(xml.clone());
+        assert_ne!(rewritten, xml, "{part_name}");
+        package.set_part(part_name, rewritten.into_bytes());
+    };
+
+    // The main fixture: a numbered and bookmarked heading, an odd header, and
+    // an even header and footer the section references while the setting is
+    // off. The even header also carries the fields that need no physical
+    // owner, and STYLEREF, which does. The odd header's STYLEREF resolves.
+    let mut seed = Document::new();
+    let definition = seed
+        .add_numbering_definition(&[ListLevel::decimal()])
+        .unwrap();
+    let instance = seed.add_numbering_instance(definition, &[]).unwrap();
+    {
+        let mut heading = seed.add_paragraph("Heading text");
+        heading.set_style("Heading1");
+        assert!(heading.set_numbering(instance, 0));
+    }
+    seed.add_paragraph("Body text.");
+    seed.set_header("Odd header");
+    let bytes = build(
+        &mut seed,
+        &[
+            ("/word/document.xml", "Body text."),
+            ("/word/header1.xml", "Odd header"),
+        ],
+        &|package: &mut oxml_opc::OpcPackage| {
+            let (even_header_id, even_footer_id) = {
+                let relationships = package.get_or_create_part_rels("/word/document.xml");
+                (
+                    relationships.add(oxml_opc::relationship::rel_types::HEADER, "header2.xml"),
+                    relationships.add(oxml_opc::relationship::rel_types::FOOTER, "footer2.xml"),
+                )
+            };
+            let header_only = r#"<w:fldSimple w:instr=" REF Target "><w:r><w:t>stale ref</w:t></w:r></w:fldSimple><w:fldSimple w:instr=" REF Target \n "><w:r><w:t>stale number</w:t></w:r></w:fldSimple><w:fldSimple w:instr=" STYLEREF &quot;Heading 1&quot; "><w:r><w:t>stale style</w:t></w:r></w:fldSimple><w:fldSimple w:instr=" MERGEFIELD Name "><w:r><w:t>NAME</w:t></w:r></w:fldSimple>"#;
+            for (part_name, root, content_type, label, extra) in [
+                (
+                    "/word/header2.xml",
+                    "hdr",
+                    "header",
+                    "Even header",
+                    header_only,
+                ),
+                ("/word/footer2.xml", "ftr", "footer", "Even footer", ""),
+            ] {
+                package.set_part(
+                    part_name,
+                    format!(
+                        r#"<w:{root} xmlns:w="{W_NS}"><w:p>{}{extra}</w:p></w:{root}>"#,
+                        fields(label)
+                    )
+                    .into_bytes(),
+                );
+                package.content_types.add_override(
+                    part_name,
+                    &format!(
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.{content_type}+xml"
+                    ),
+                );
+            }
+            rewrite_part(package, "/word/document.xml", &|xml| {
+                xml.replacen(
+                    "<w:sectPr>",
+                    &format!(
+                        r#"<w:sectPr><w:headerReference w:type="even" r:id="{even_header_id}"/><w:footerReference w:type="even" r:id="{even_footer_id}"/>"#
+                    ),
+                    1,
+                )
+                .replacen(
+                    "<w:r><w:t>Heading text</w:t></w:r>",
+                    r#"<w:bookmarkStart w:id="90" w:name="Target"/><w:r><w:t>Heading text</w:t></w:r><w:bookmarkEnd w:id="90"/>"#,
+                    1,
+                )
+            });
+            rewrite_part(package, "/word/header1.xml", &|xml| {
+                xml.replacen(
+                    "</w:fldSimple></w:p>",
+                    r#"</w:fldSimple><w:fldSimple w:instr=" STYLEREF &quot;Heading 1&quot; "><w:r><w:t>stale style</w:t></w:r></w:fldSimple></w:p>"#,
+                    1,
+                )
+            });
+        },
+    );
+    // One header part referenced as both default and even, so layout places it.
+    let mut aliased = Document::new();
+    aliased.add_paragraph("Body text.");
+    aliased.set_header("Shared header");
+    let aliased = build(
+        &mut aliased,
+        &[
+            ("/word/document.xml", "Body text."),
+            ("/word/header1.xml", "Shared header"),
+        ],
+        &|package: &mut oxml_opc::OpcPackage| {
+            rewrite_part(package, "/word/document.xml", &|xml| {
+                let start = xml
+                    .find(r#"<w:headerReference w:type="default" r:id=""#)
+                    .unwrap();
+                let end = start + xml[start..].find("/>").unwrap() + "/>".len();
+                let even = xml[start..end].replace(r#"w:type="default""#, r#"w:type="even""#);
+                let mut xml = xml.clone();
+                xml.insert_str(end, &even);
+                xml
+            });
+        },
+    );
+    // A first-page header the section does not select, because w:titlePg is gone.
+    let mut first = Document::new();
+    first.add_paragraph("Body text.");
+    first.set_first_page_header("First header");
+    let first = build(
+        &mut first,
+        &[
+            ("/word/document.xml", "Body text."),
+            ("/word/headerFirst1.xml", "First header"),
+        ],
+        &|package: &mut oxml_opc::OpcPackage| {
+            rewrite_part(package, "/word/document.xml", &|xml| {
+                xml.replace("<w:titlePg/>", "")
+            });
+        },
+    );
+    // The F-X318 contract pass 3 shape: a text-only first-page part retyped as even.
+    let mut retyped = Document::new();
+    retyped.add_paragraph("Body text.");
+    retyped.set_header("Odd header");
+    retyped.set_first_page_header("First header");
+    let retyped = build(
+        &mut retyped,
+        &[("/word/document.xml", "Body text.")],
+        &|package: &mut oxml_opc::OpcPackage| {
+            rewrite_part(package, "/word/document.xml", &|xml| {
+                xml.replace(
+                    r#"<w:headerReference w:type="first""#,
+                    r#"<w:headerReference w:type="even""#,
+                )
+            });
+        },
+    );
+    // A footnote no body reference reaches, with the same two fields.
+    let mut footnote = Document::new();
+    footnote.add_paragraph("Body text.");
+    footnote.add_footnote("Unreferenced note.");
+    let footnote = build(
+        &mut footnote,
+        &[
+            ("/word/document.xml", "Body text."),
+            ("/word/footnotes.xml", "Unreferenced note."),
+        ],
+        &|_: &mut oxml_opc::OpcPackage| {},
+    );
+
+    let context = rdocx::FieldEvaluationContext::default();
+    let evaluated = |document: &Document| match document.evaluate_fields(&context) {
+        Ok(evaluations) => evaluations
+            .iter()
+            .map(|evaluation| format!("{} {:?}", evaluation.instruction.trim(), evaluation.outcome))
+            .collect::<Vec<_>>()
+            .join(" | "),
+        Err(error) => format!("Err {error}"),
+    };
+    let caches = |bytes: &[u8], part_name: &str| {
+        let package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes.to_vec())).unwrap();
+        top_level_field_caches(
+            &rdocx_oxml::header_footer::CT_HdrFtr::from_xml(package.get_part(part_name).unwrap())
+                .unwrap()
+                .paragraphs,
+        )
+    };
+    let off = Document::from_bytes(&bytes).unwrap();
+    assert!(!off.even_and_odd_headers());
+    let mut on = Document::from_bytes(&bytes).unwrap();
+    on.set_even_and_odd_headers(true).unwrap();
+    let explicit_bytes = {
+        let mut explicit = Document::from_bytes(&bytes).unwrap();
+        explicit.set_even_and_odd_headers(false).unwrap();
+        explicit.to_bytes().unwrap()
+    };
+    let explicit_off = Document::from_bytes(&explicit_bytes).unwrap();
+    let settings = |bytes: &[u8]| {
+        let package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes.to_vec())).unwrap();
+        String::from_utf8(package.get_part("/word/settings.xml").unwrap().to_vec()).unwrap()
+    };
+    assert!(settings(&explicit_bytes).contains(r#"<w:evenAndOddHeaders w:val="false"/>"#));
+    assert!(!settings(&bytes).contains("evenAndOddHeaders"));
+    let mut legs = vec![
+        ("evaluate off", evaluated(&off)),
+        ("evaluate on", evaluated(&on)),
+        ("evaluate explicit off", evaluated(&explicit_off)),
+    ];
+    let mut updated = Document::from_bytes(&bytes).unwrap();
+    legs.push((
+        "update off",
+        match updated.update_fields(&context) {
+            Ok(count) => {
+                let saved = updated.to_bytes().unwrap();
+                format!(
+                    "{count} {:?} {:?} {:?}",
+                    caches(&saved, "/word/header1.xml"),
+                    caches(&saved, "/word/header2.xml"),
+                    caches(&saved, "/word/footer2.xml")
+                )
+            }
+            Err(error) => format!("Err {error}"),
+        },
+    ));
+    legs.push((
+        "mail merge off",
+        match off.mail_merge(&[BTreeMap::from([("Name".to_owned(), "Ann".to_owned())])]) {
+            Ok(mut merged) => format!(
+                "{} documents {:?}",
+                merged.len(),
+                caches(&merged[0].to_bytes().unwrap(), "/word/header2.xml")
+            ),
+            Err(error) => format!("Err {error}"),
+        },
+    ));
+    let mut pages = Document::from_bytes(&bytes).unwrap();
+    legs.push((
+        "update pages off",
+        match pages.update_page_fields() {
+            Ok(count) => count.to_string(),
+            Err(error) => format!("Err {error}"),
+        },
+    ));
+    for (name, bytes) in [
+        ("evaluate aliased default and even", &aliased),
+        ("evaluate first without titlePg", &first),
+        ("evaluate retyped first part", &retyped),
+        ("evaluate unreferenced footnote", &footnote),
+    ] {
+        legs.push((name, evaluated(&Document::from_bytes(bytes).unwrap())));
+    }
+
+    // Body, then the even header, the odd header and the even footer, in
+    // section reference order.
+    let body = "= 2+3 Resolved(\"5\") | SEQ Figure Resolved(\"1\")";
+    let unplaced = "= 2+3 Resolved(\"5\") | SEQ Figure KeepStored { diagnostic: \"SEQ lacks a unique physical accepted source, stored display retained\" }";
+    let placed = "= 2+3 Resolved(\"5\") | SEQ Figure Resolved(\"Error! Main Document Only.\")";
+    // The odd header's STYLEREF resolves on the page that prints it.
+    let odd = format!("{placed} | STYLEREF \"Heading 1\" Resolved(\"Heading text\")");
+    // The plain REF, the REF with a numbering switch and the MERGEFIELD need no
+    // physical owner, STYLEREF does. Laid out, the even header of this one-page
+    // document is still never printed, so its STYLEREF has no page to select
+    // either.
+    let header_only = |styleref: &str| {
+        format!(
+            "REF Target Resolved(\"Heading text\") | REF Target \\n Resolved(\"1\") | STYLEREF \"Heading 1\" KeepStored {{ diagnostic: \"{styleref}, stored display retained\" }} | MERGEFIELD Name KeepStored {{ diagnostic: \"MERGEFIELD input Name was not supplied, stored display retained\" }}"
+        )
+    };
+    let even_off = format!(
+        "{unplaced} | {}",
+        header_only("STYLEREF field lacks an accepted physical binding")
+    );
+    let even_on = format!(
+        "{placed} | {}",
+        header_only("STYLEREF page selection requires one actual placement")
+    );
+    let even_caches = |merged: &str, merged_dirty: bool| {
+        format!(
+            r#"[("=", "5", Some(false)), ("SEQ", "9", Some(true)), ("REF", "Heading text", Some(false)), ("REF", "1", Some(false)), ("STYLEREF", "stale style", Some(true)), ("MERGEFIELD", "{merged}", Some({merged_dirty}))]"#
+        )
+    };
+    assert_eq!(
+        legs,
+        vec![
+            (
+                "evaluate off",
+                format!("{body} | {even_off} | {odd} | {unplaced}")
+            ),
+            (
+                "evaluate on",
+                format!("{body} | {even_on} | {odd} | {placed}")
+            ),
+            // Saving writes the default reference before the even ones.
+            (
+                "evaluate explicit off",
+                format!("{body} | {odd} | {even_off} | {unplaced}")
+            ),
+            (
+                "update off",
+                format!(
+                    r#"13 [("=", "5", Some(false)), ("SEQ", "Error! Main Document Only.", Some(false)), ("STYLEREF", "Heading text", Some(false))] {} [("=", "5", Some(false)), ("SEQ", "9", Some(true))]"#,
+                    even_caches("NAME", true)
+                )
+            ),
+            (
+                "mail merge off",
+                format!("1 documents {}", even_caches("Ann", false))
+            ),
+            ("update pages off", "0".to_owned()),
+            (
+                "evaluate aliased default and even",
+                format!("{body} | {placed}")
+            ),
+            (
+                "evaluate first without titlePg",
+                format!("{body} | {placed}")
+            ),
+            ("evaluate retyped first part", body.to_owned()),
+            (
+                "evaluate unreferenced footnote",
+                format!("{body} | {placed}")
+            ),
+        ]
+    );
+}
+
 #[test]
 fn update_page_fields_formats_page_caches_in_the_owning_section() {
     let body = r#"<w:p><w:fldSimple w:instr="PAGE"><w:r><w:t>7</w:t></w:r></w:fldSimple><w:fldSimple w:instr="NUMPAGES"><w:r><w:t>9</w:t></w:r></w:fldSimple></w:p><w:sectPr><w:pgNumType w:fmt="lowerRoman"/></w:sectPr>"#;

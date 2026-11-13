@@ -3260,10 +3260,21 @@ impl Document {
             owners.sort_by_key(|(_, nodes)| nodes.first().map(|id| id.get()));
             evaluator.sequence_nodes =
                 if matches!(kind, PackageStoryKind::Header | PackageStoryKind::Footer) {
-                    owners
-                        .first()
-                        .map(|(_, nodes)| nodes.iter().copied().map(Some).collect())
-                        .unwrap_or_default()
+                    if input
+                        .story_part_names
+                        .values()
+                        .all(|laid_out| *laid_out != part_name)
+                    {
+                        // Layout leaves out an even header or footer while
+                        // w:evenAndOddHeaders is off, so its paragraphs have
+                        // no physical source node, as comments have none.
+                        vec![None; paragraphs.len()]
+                    } else {
+                        owners
+                            .first()
+                            .map(|(_, nodes)| nodes.iter().copied().map(Some).collect())
+                            .unwrap_or_default()
+                    }
                 } else {
                     // Each note owner is physically distinct, unlike relationship aliases to furniture.
                     owners
