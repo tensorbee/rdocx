@@ -53572,12 +53572,25 @@ impl Document {
         &mut self,
         source: &crate::template::TemplateProgram,
         selected: TemplateFragmentSelection,
+        first_copy: bool,
         note_copy_sources: &mut Vec<(StoryKind, String, i32, String, i32)>,
         pending_drawings: &mut HashSet<u32>,
         evaluation: &mut crate::template::TemplateEvaluation<'_, '_>,
     ) -> Result<crate::template::TemplateProgram> {
         let part = &source.part;
         let scoped = matches!(&selected, TemplateFragmentSelection::Source(_));
+        // Every repeated copy of one render draws from one identity state.
+        let mut identity_state = match evaluation.identity_state.take() {
+            Some(state) => state,
+            None => crate::field::BodyIdentityState::for_template(self)?,
+        };
+        if first_copy {
+            let selected = match &selected {
+                TemplateFragmentSelection::Source(selected) => selected.as_bytes(),
+                TemplateFragmentSelection::Bytes(selected) => selected.as_slice(),
+            };
+            identity_state.keep_first_copy_names(selected)?;
+        }
         let (fragment, input) = match selected {
             TemplateFragmentSelection::Source(selected) => {
                 let selected = *selected;
@@ -53633,12 +53646,7 @@ impl Document {
         // Preparation inspects only published owners. Earlier repeated copies
         // still awaiting publication keep their actual reserved drawing ids.
         self.retain_pending_drawing_ids(pending_drawings);
-        let first_copy = note_copy_sources.len();
-        // Every repeated copy of one render draws from one identity state.
-        let mut identity_state = match evaluation.identity_state.take() {
-            Some(state) => state,
-            None => crate::field::BodyIdentityState::from_documents(std::slice::from_ref(self))?,
-        };
+        let first_story = note_copy_sources.len();
         let (imported, imported_source) = if let Some(input) = input {
             let (xml, source) = crate::field::import_document_fragment_content(
                 self,
@@ -53691,6 +53699,7 @@ impl Document {
                 None,
             )
         };
+        identity_state.clear_kept_names();
         evaluation.identity_state = Some(identity_state);
         // Preserve newly allocated note/comment companions before any owner
         // replacement reacquires the actual physical source. Staging then
@@ -53708,7 +53717,7 @@ impl Document {
         self.claim_pending_drawing_ids(pending_drawings, &imported)?;
         // A copied header or footer has no section of its own until the copy
         // is published, so its drawing ids stay reserved the same way.
-        for (kind, _, _, story, _) in &note_copy_sources[first_copy..] {
+        for (kind, _, _, story, _) in &note_copy_sources[first_story..] {
             if matches!(kind, StoryKind::Header | StoryKind::Footer) {
                 let xml = self
                     .package

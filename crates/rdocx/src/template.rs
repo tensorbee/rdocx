@@ -2025,6 +2025,9 @@ fn replay_program_blocks<'data>(
                         )?);
                     }
                 }
+                // The first copy keeps the range's bookmark names, so
+                // references from outside the range resolve to it.
+                let mut first_copy = true;
                 for copy in copies {
                     if copy.is_empty() {
                         continue;
@@ -2039,6 +2042,7 @@ fn replay_program_blocks<'data>(
                     let imported = candidate.template_import_repeated_blocks(
                         current,
                         selection,
+                        std::mem::take(&mut first_copy),
                         note_copies.as_deref_mut().expect("structural import"),
                         pending_drawings,
                         evaluation,
@@ -5444,6 +5448,7 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
         .template_import_repeated_blocks(
             body,
             crate::document::TemplateFragmentSelection::Source(Box::new(selected)),
+            true,
             &mut allocations,
             &mut HashSet::new(),
             &mut evaluation,

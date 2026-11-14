@@ -2927,6 +2927,11 @@ and a field instruction or simple field. One row loop may own several adjacent
 template rows. Each iteration retains table banding, grid and merge properties,
 and preserved row and cell XML. Repeated list items retain one source numbering
 identity and level, so their sequence continues across iterations.
+A bookmark in a repeated range stays with the first iteration, so references
+from outside the range resolve to it, and later iterations receive fresh names.
+Reference instruction remapping preserves the keyword, quoting, whitespace and
+unrelated options, changing only the named operand. An external HYPERLINK target
+remains external when it follows options.
 `Document::render_template_versioned(&Value, u32)` admits only grammar 1.
 `Document::render_template` keeps the legacy grammar.
 `Document::render_template_with_formatter` selects grammar 1 and invokes the

@@ -6475,6 +6475,8 @@ fn import_fragment_content_with_state(
         )? {
             names.extend(body_identity_values(&wrap_fragment_companion(&comments))?.bookmark_names);
         }
+        // The first copy keeps its names, so they rename nothing in it.
+        names.retain(|name| !identity_state.kept_names.contains(name));
         Some(names)
     } else {
         None
@@ -14647,6 +14649,12 @@ pub(crate) struct BodyIdentityState {
     next_content_control_id: u32,
     next_non_visual_drawing_id: u32,
     next_name: u32,
+    /// Template render only: the bookmark names the template defines exactly
+    /// once. Empty for every other caller.
+    template_names: HashSet<String>,
+    /// The names the current import keeps instead of renaming. Set only for
+    /// the first copy of a template range and cleared after its import.
+    kept_names: HashSet<String>,
 }
 
 impl BodyIdentityState {
@@ -14658,6 +14666,8 @@ impl BodyIdentityState {
             next_content_control_id: 1,
             next_non_visual_drawing_id: 1,
             next_name: 1,
+            template_names: HashSet::new(),
+            kept_names: HashSet::new(),
         };
         for document in documents {
             let xml = document.document.to_xml()?;
@@ -14696,6 +14706,49 @@ impl BodyIdentityState {
             }
         }
         Ok(state)
+    }
+
+    /// The state for one template render. It also records the bookmark names
+    /// the template defines exactly once, counted over the main model and
+    /// every other part, so a name repeated anywhere is never kept.
+    pub(crate) fn for_template(document: &Document) -> Result<Self> {
+        let mut state = Self::from_documents(std::slice::from_ref(document))?;
+        let mut counts = HashMap::<String, usize>::new();
+        let mut count = |values: BodyIdentityValues| {
+            for name in values.bookmark_names {
+                *counts.entry(name).or_default() += 1;
+            }
+        };
+        count(body_identity_values(&document.document.to_xml()?)?);
+        for (part, bytes) in &document.package.parts {
+            if *part != document.doc_part_name
+                && let Ok(values) = body_identity_values(&wrap_fragment_companion(bytes))
+            {
+                count(values);
+            }
+        }
+        state.template_names = counts
+            .into_iter()
+            .filter_map(|(name, count)| (count == 1).then_some(name))
+            .collect();
+        Ok(state)
+    }
+
+    /// The first copy of a template range keeps each bookmark name `selected`
+    /// defines that the template defines exactly once. The range is replaced
+    /// by its copies, so the first copy stands where the bookmark stood and
+    /// references from outside the range resolve to it. Later copies rename.
+    pub(crate) fn keep_first_copy_names(&mut self, selected: &[u8]) -> Result<()> {
+        self.kept_names = body_identity_values(&wrap_fragment_companion(selected))?
+            .bookmark_names
+            .into_iter()
+            .filter(|name| self.template_names.contains(name))
+            .collect();
+        Ok(())
+    }
+
+    pub(crate) fn clear_kept_names(&mut self) {
+        self.kept_names.clear();
     }
 
     fn allocate_content_control_id(&mut self) -> Result<String> {
@@ -14811,7 +14864,12 @@ fn remap_fragment_xml_identities(
     for value in values.bookmark_names {
         if let std::collections::btree_map::Entry::Vacant(entry) = remap.bookmark_names.entry(value)
         {
-            entry.insert(state.allocate_name()?);
+            let name = if state.kept_names.remove(entry.key()) {
+                entry.key().clone()
+            } else {
+                state.allocate_name()?
+            };
+            entry.insert(name);
         }
     }
     let updated = patch_body_identity_attributes(&xml, &remap)?;
@@ -15052,18 +15110,139 @@ fn collect_reference_field_name(instruction: &str, references: &mut Vec<String>)
     }
 }
 
-fn reference_field_name(instruction: &str) -> Option<String> {
-    let field = Field::new(instruction, "");
-    if matches!(field.instruction.name.as_str(), "REF" | "PAGEREF") {
-        field
-            .instruction
-            .arguments
-            .first()
-            .and_then(argument_text)
-            .map(str::to_owned)
-    } else {
-        None
+/// The field kinds whose instruction names a bookmark, and where: `None` for
+/// the first argument, or the switch whose argument it is.
+fn reference_field_slot(name: &str) -> Option<Option<&'static str>> {
+    match name {
+        "REF" | "PAGEREF" | "NOTEREF" | "GOTOBUTTON" => Some(None),
+        "HYPERLINK" => Some(Some("l")),
+        "TOC" | "INDEX" => Some(Some("b")),
+        "XE" => Some(Some("r")),
+        _ => None,
     }
+}
+
+fn reference_field_name(instruction: &str) -> Option<String> {
+    reference_instruction_target(instruction).map(|(_, value)| value)
+}
+
+struct ReferenceWord {
+    span: std::ops::Range<usize>,
+    value: String,
+    quoted: bool,
+}
+
+/// Retain source coordinates while decoding the admitted field word grammar.
+/// Quoted words escape quotes and backslashes, and separators are Unicode.
+fn instruction_words(instruction: &str) -> Option<Vec<ReferenceWord>> {
+    let mut characters = instruction.char_indices().peekable();
+    let mut words = Vec::new();
+    while let Some((start, first)) = characters.next() {
+        if first.is_whitespace() {
+            continue;
+        }
+        let quoted = first == '"';
+        let mut value = String::new();
+        let mut end = start + first.len_utf8();
+        if quoted {
+            let mut closed = false;
+            while let Some((offset, character)) = characters.next() {
+                end = offset + character.len_utf8();
+                match character {
+                    '"' => {
+                        closed = true;
+                        break;
+                    }
+                    '\\' if characters
+                        .peek()
+                        .is_some_and(|(_, next)| matches!(next, '"' | '\\')) =>
+                    {
+                        let (offset, next) = characters.next()?;
+                        end = offset + next.len_utf8();
+                        value.push(next);
+                    }
+                    _ => value.push(character),
+                }
+            }
+            if !closed
+                || characters
+                    .peek()
+                    .is_some_and(|(_, next)| !next.is_whitespace())
+            {
+                return None;
+            }
+        } else {
+            value.push(first);
+            while let Some(&(offset, character)) = characters.peek() {
+                if character.is_whitespace() {
+                    break;
+                }
+                if character == '"' {
+                    return None;
+                }
+                characters.next();
+                value.push(character);
+                end = offset + character.len_utf8();
+            }
+        }
+        let span = if quoted {
+            start + 1..end - 1
+        } else {
+            start..end
+        };
+        words.push(ReferenceWord {
+            span,
+            value,
+            quoted,
+        });
+    }
+    Some(words)
+}
+
+/// Use parsed option arity, but keep the reference operand's physical span.
+/// An unquoted local switch operand is owned here even when the general field
+/// parser records an unknown switch's unquoted operand as a positional value.
+fn reference_instruction_target(instruction: &str) -> Option<(std::ops::Range<usize>, String)> {
+    let field = Field::new(instruction, "");
+    let slot = reference_field_slot(&field.instruction.name)?;
+    let words = instruction_words(instruction)?;
+    let mut switches = field.instruction.switches.iter();
+    let mut first_argument = None;
+    let mut selected = None;
+    let mut at = 1;
+    while let Some(word) = words.get(at) {
+        let switch = (!word.quoted)
+            .then(|| word.value.strip_prefix('\\'))
+            .flatten()
+            .filter(|name| !name.is_empty());
+        if let Some(switch) = switch {
+            let parsed = switches.next()?;
+            if !parsed.name.eq_ignore_ascii_case(switch) {
+                return None;
+            }
+            let owned = slot.is_some_and(|name| name.eq_ignore_ascii_case(switch));
+            let has_argument = (parsed.argument.is_some() || owned)
+                && words
+                    .get(at + 1)
+                    .is_some_and(|next| next.quoted || !next.value.starts_with('\\'));
+            if owned && has_argument && selected.is_none() {
+                selected = Some(at + 1);
+            }
+            at += 1 + usize::from(has_argument);
+        } else {
+            first_argument.get_or_insert(at);
+            at += 1;
+        }
+    }
+    if field.instruction.name == "HYPERLINK" && first_argument.is_some() {
+        return None;
+    }
+    let index = match slot {
+        None => first_argument,
+        Some(_) => selected,
+    }?;
+    let word = words.into_iter().nth(index)?;
+    Some((word.span, word.value))
 }
 
 #[derive(Clone, Copy)]
@@ -15702,15 +15881,13 @@ fn remap_reference_instruction(
     instruction: &str,
     names: &BTreeMap<String, String>,
 ) -> Option<String> {
-    let old = reference_field_name(instruction)?;
-    let replacement = names.get(&old)?;
-    let command_end = instruction
-        .find(char::is_whitespace)
-        .unwrap_or(instruction.len());
-    let relative = instruction[command_end..].find(&old)?;
-    let start = command_end + relative;
+    let (slot, value) = reference_instruction_target(instruction)?;
+    let replacement = names.get(&value)?;
+    if replacement == &value {
+        return None;
+    }
     let mut updated = instruction.to_owned();
-    updated.replace_range(start..start + old.len(), replacement);
+    updated.replace_range(slot, replacement);
     Some(updated)
 }
 
@@ -24655,6 +24832,78 @@ fn decode_merge_table(xml: &[u8]) -> Result<MailMergePackageSource> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn reference_switches_keep_operand_spans_and_lexical_bytes() {
+        let names = std::collections::BTreeMap::from([
+            ("Loop".to_owned(), "MailMerge1".to_owned()),
+            ("REF".to_owned(), "MailMerge1".to_owned()),
+            ("Lo\"op".to_owned(), "MailMerge1".to_owned()),
+            ("Lo\\op".to_owned(), "MailMerge1".to_owned()),
+        ]);
+        let cases = [
+            (
+                r#"HYPERLINK \o "say \" \l Loop \" end" \l "Loop""#,
+                Some(r#"HYPERLINK \o "say \" \l Loop \" end" \l "MailMerge1""#),
+            ),
+            (
+                r#"TOC \o "say \" \b Loop \" end" \b "Loop""#,
+                Some(r#"TOC \o "say \" \b Loop \" end" \b "MailMerge1""#),
+            ),
+            (
+                "HYPERLINK\u{2003}\\l\u{2003}\"Loop\"",
+                Some("HYPERLINK\u{2003}\\l\u{2003}\"MailMerge1\""),
+            ),
+            ("REF\u{00a0}REF", Some("REF\u{00a0}MailMerge1")),
+            (r#"HYPERLINK \o "tooltip" "appendix.docx" \l "Loop""#, None),
+            (r#"HYPERLINK \l "Loop" \o "tooltip" "appendix.docx""#, None),
+            (r#" NOTEREF REF \h "#, Some(r#" NOTEREF MailMerge1 \h "#)),
+            (r#" REF REF \h "#, Some(r#" REF MailMerge1 \h "#)),
+            (r#"REF \h REF"#, Some(r#"REF \h MailMerge1"#)),
+            (
+                r#"REF \* "REF" REF \h"#,
+                Some(r#"REF \* "REF" MailMerge1 \h"#),
+            ),
+            (r#"REF "Lo\"op" \h"#, Some(r#"REF "MailMerge1" \h"#)),
+            (r#"REF "Lo\\op" \h"#, Some(r#"REF "MailMerge1" \h"#)),
+            (
+                r#"HYPERLINK \o "a\\b \"quoted\"" \l Loop"#,
+                Some(r#"HYPERLINK \o "a\\b \"quoted\"" \l MailMerge1"#),
+            ),
+        ];
+        let actual = cases
+            .iter()
+            .map(|(input, _)| super::remap_reference_instruction(input, &names))
+            .collect::<Vec<_>>();
+        let expected = cases
+            .iter()
+            .map(|(_, expected)| expected.map(str::to_owned))
+            .collect::<Vec<_>>();
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn reference_switches_are_whole_words_and_a_hyperlink_target_is_not_followed() {
+        let names =
+            std::collections::BTreeMap::from([("Loop".to_owned(), "MailMerge1".to_owned())]);
+        let remap = |instruction: &str| super::remap_reference_instruction(instruction, &names);
+        // A link into another document names a bookmark there.
+        assert_eq!(remap(r#"HYPERLINK "appendix.docx" \l "Loop""#), None);
+        assert_eq!(remap(r#"HYPERLINK "C:\library\Loop.docx" \l "Loop""#), None);
+        // A backslash-l inside a quoted argument is not the switch.
+        assert_eq!(
+            remap(r#"HYPERLINK \o "C:\library\Loop" \l "Loop""#).as_deref(),
+            Some(r#"HYPERLINK \o "C:\library\Loop" \l "MailMerge1""#)
+        );
+        assert_eq!(
+            remap(r#"HYPERLINK \l Loop"#).as_deref(),
+            Some(r#"HYPERLINK \l MailMerge1"#)
+        );
+        assert_eq!(
+            remap(r#"TOC \o "1-3" \b Loop"#).as_deref(),
+            Some(r#"TOC \o "1-3" \b MailMerge1"#)
+        );
+    }
     // F-X298 stage 2d, review pass 2 S5. Each borrowed legacy count mirror
     // must equal the decrements its mutable twin performs, so an undercount
     // that would skip a target slot fails here.

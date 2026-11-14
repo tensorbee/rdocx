@@ -2217,9 +2217,11 @@ names and identities from allocators that have seen every earlier record, while
 template-held parts stay shared. A later record's style that differs from an
 earlier record's is renamed, and an equal one is reused. Records after the
 first receive the fresh bookmark, control and drawing identities that flat
-section mode assigns, REF fields and anchors in the header and footer parts,
-notes and comments they imported follow those renamed bookmarks, and the
-combined result is serialized and reopened once. A later record whose fragment
+section mode assigns, and the REF, PAGEREF, NOTEREF, GOTOBUTTON, HYPERLINK \l
+without a target, TOC \b, INDEX \b and XE \r fields and hyperlink anchors in
+their bodies and in the header and footer parts, notes and comments they
+imported follow those renamed bookmarks, and the combined result is serialized
+and reopened once. A later record whose fragment
 part, style or binding store collides with an earlier record's takes the
 importer's rename path, so that path's existing refusals apply to it. Any
 value-kind, marker, relationship, identity, callback, allocation,
@@ -2240,6 +2242,17 @@ reaches. So neither a replaced template part nor a copy keeps raw template tags
 in the saved package. Drawing ids reserved for those copies stay occupied across
 the prepare that refreshes note and comment companions, so the next copy cannot
 reuse them. The live package is published once after every owner succeeds.
+The first copy of a range keeps each bookmark name that the template defines
+exactly once, so references from outside the range resolve to it, as Word keeps
+a copied bookmark with the original. Later copies receive fresh names, and
+every REF, PAGEREF, NOTEREF, GOTOBUTTON, TOC \b, INDEX \b and XE \r reference,
+every HYPERLINK \l without a target, and every hyperlink anchor inside a copy
+follows that copy. Instruction words recognize Unicode whitespace and escaped
+quotes and backslashes inside quoted operands. Remapping changes only the
+selected operand's source span, retaining the keyword and every unrelated byte.
+A HYPERLINK positional target can follow options and names a bookmark in that
+target, so its anchor is left alone.
+A header or footer that only the first copy's kept names reference is not copied.
 
 Cross-document block fragments carry their source package so retained XML stays
 authoritative across every supported owner. Local namespace declarations and
