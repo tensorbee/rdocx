@@ -9686,3 +9686,23 @@ After any model edit, the writer saves a run holding retained content with a dec
 **Spec reference**: 10-bindings-spec.md fields and generated content, 04-opc-and-packaging.md scoped publication.
 
 `rebuild_toc` refuses a main part that starts with a UTF-8 byte order mark with `table of contents instruction XML has no start tag` or `simple heading TOC paragraph has no start tag`, `rebuild_generated_tables` refuses one with `invalid namespace owner marker`, and the bibliography style insertion refuses a `styles.xml` that starts with one with `bibliography: incomplete XML root`, although the same parts without the mark rebuild and save. Found by the F-X334 design contract pass 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-54 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make every field, generated-content and style publisher account for a leading byte order mark the way the story source readers already do, in main, header and footer parts and in `styles.xml`, on `w` and non-default prefix roots, with every saved part scanned. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X344, Import the inline HTML emphasis that Markdown conversion writes
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X335
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md Markdown conversion.
+
+Word Markdown conversion falls back to inline `<strong>`, `<em>` and `<del>` HTML where CommonMark cannot express a bold, italic or strikethrough run as delimiters, but `Document::from_markdown` and `open_markdown` drop that HTML with a "dropped raw Markdown HTML" diagnostic, so the formatting is lost on a round trip. For example, bold italic `a`, an empty hyperlink, bold `a` and plain `a` is written `***a***<strong>a</strong>a` and imports with bold only on the first `a`. Found by the F-X335 design contract pass 3 on 2026-11-14 and moved into S96.1 under Q-S961-INT-55 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make the importer read exactly the inline emphasis elements the writer emits, nested and alongside delimiter emphasis, keep refusing or diagnosing every other raw HTML, and prove a round trip through both converters on the F-X335 neighbour spaces. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X345, Write ruby text in Markdown conversion
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X337
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md Markdown conversion.
+
+Word Markdown conversion writes neither the base text nor the annotation of a `w:ruby` run, so that text is lost from the Markdown. Found by the F-X335 design contract pass 3 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-56 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Write the ruby base text in reading order, with the annotation in a form CommonMark renders as written, and pin the neighbour cases against pinned pulldown-cmark and cmark-gfm. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds a ruby run, which the plan must then declare.

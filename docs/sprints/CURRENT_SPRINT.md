@@ -81,6 +81,8 @@
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | pending | - |
 | F-X342 | Write retained run content without redundant namespace declarations | S | pending | - |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | pending | - |
+| F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | pending | - |
+| F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 
 ## Sequencing note
 
@@ -356,6 +358,10 @@ The INT approved the F-X318 design on 2026-11-13 after three independent design 
 ## Word 16.115 user session checklist
 
 The single Word 16.115 session with the user, pinned under Q-S961-INT-34, carries these exports beyond the final native riders. F-X322 supplies the session package with preflight and postflight checks and its six fixtures. F-X327 A7 adds one fixture opened, toggled once for different odd and even pages, saved and inspected for its header references and setting. F-X329 A11 adds two template range exports from its `word-fixtures/`. Each story's plan names the exact files, and none of the added checks gates its story.
+
+## F-X344 and F-X345 intake
+
+On 2026-11-14 the F-X335 design contract pass 3 found that the Markdown importer drops the inline HTML emphasis the writer falls back to, so formatting is lost on a round trip, and that a ruby run writes no text at all. The claude INT moved the repairs into S96.1 as F-X344 under Q-S961-INT-55, after F-X335, and F-X345 under Q-S961-INT-56, after F-X337, which edit the same converters, by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken.
 
 ## F-X343 intake
 
