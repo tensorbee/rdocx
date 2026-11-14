@@ -74,7 +74,7 @@
 | F-X334 | Write field results without a redundant run-level w namespace | M | pending | - |
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | done | - |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |
-| F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | pending | - |
+| F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | in-progress | codex |
 | F-X338 | Expand template ranges owned by a text box | S | pending | - |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | pending | - |
