@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 377 | 324 | 21 | 28 |
-| **Total** | **708** | **606** | **21** | **77** |
+| X, Cross-cutting | 378 | 324 | 21 | 29 |
+| **Total** | **709** | **606** | **21** | **78** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -932,6 +932,7 @@ HLD14 contract before adopting contributor changes.
 | F-X350 | Render templates whose body holds a complex PAGE field | S96.1 | S | pending |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | pending |
 | F-X352 | Render nested template ranges whose inner array is empty | S96.1 | S | pending |
+| F-X353 | Align template copy field credits with XML spans and quoted switches | S96.1 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

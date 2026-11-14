@@ -9581,11 +9581,14 @@ The repository ruleset requires only the `CI gate` status, and the `ci-gate` job
 
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X329
+**Depends on**: F-X329, F-X353
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges, 04-opc-and-packaging.md scoped publication.
 
 F-X329 gives each template range copy its own header and footer parts. A copied header or footer paragraph that holds a scalar such as `{{ title }}` beside a field, renamed or not, such as a REF the copy renames or an unrenamed PAGE field, still refuses atomically with "normalized result exceeds its preflight source work", because the scoped operation's Field work ledger (`WordOperationWork::reserve_source_publication_copy`, `rdocx-oxml` text.rs) credits only the template header's own Field interval and gives a copy none. Notes avoid this because their paragraphs are frozen at ingress. Found by the F-X329 design contract passes on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-43. Add a bounded credit for header and footer parts copied by template range expansion: each copied Field interval is credited from its origin's admitted interval once per published copy, plus any rename delta, through a crate-public `ScopedWordOperation` call the importer makes under `for_template_repeat`. A Field that does not derive from an admitted origin still refuses, and total credit stays bounded by the origin's Field bytes times the copies published. rdocx-oxml tests cover one and several copies, a lengthening and a shortening rename, an unadmitted Field and the sticky refusal. In rdocx the F-X329 A12 cases, X8 with a renamed REF and X8c with an unrenamed PAGE field, render on the versioned, legacy, formatter and loop-only routes, and the interim F-X329 refusal "a copied header or footer paragraph holds a scalar beside a field" is removed under Q-S961-INT-45. Depends on F-X329, sequenced with F-X331. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+
+The scoped credit provider and its XML-event and quoted-switch closure are owned by F-X353, which lands before this story. F-X333 consumes that reviewed provider in the Native template importer and retains every original copied-header/footer acceptance row and consumer. No allowance increase, supported-input reduction or final acceptance waiver follows from the split.
 
 ### F-X334, Write field results without a redundant run-level w namespace
 
@@ -9776,3 +9779,17 @@ Word Markdown conversion writes a line break inside a heading or a table cell as
 **Spec reference**: 10-bindings-spec.md template ranges.
 
 A nested `{% for %}` range whose outer body holds only the inner range refuses with the internal `document fragment main body is empty` when one inner array is empty, for example `groups: [{name: A, items: []}, {name: B, items: [b1]}]`, while the same template renders when the outer body also holds a paragraph. Found by the F-X339 design contract pass 1 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-64 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make an empty inner iteration contribute nothing on every route, keep a genuinely malformed template refusing with a named error, and pin nested body, row and cell legs. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X353, Align template copy field credits with XML spans and quoted switches
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X331
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md scoped publication and preserved XML, 10-bindings-spec.md template range copies and Field work.
+
+The independent F-X333 contract pass 4 found a new quoted-tooltip switch mismatch under Q-S961-INT-65, and retained D2 on entity-spelled complex instruction text. A copied header with a scalar beside HYPERLINK whose tooltip contains a standalone local-target switch refuses with the named Field ledger error, while otherwise identical switch-order and plain-tooltip controls render. The credit reader splits on whitespace, while the importer groups quoted words. For complex instruction text spelled with XML quote references, the credit reader derives a whole unescaped element while the importer edits physical Text and CData spans and leaves GeneralRef boundaries outside them. The two derivations disagree about the emitted interval. The review and paired controls are recorded in .claude/reviews/F-X333-design-contract-pass-4.md. No native Word result is inferred.
+
+Own the bounded scoped field-copy credit provider extracted from the F-X333 draft, including its admitted-origin, once-per-published-copy, rename-delta and sticky-refusal rules. Derive credit from the actual copied instruction event stream and the same quote-aware whole-word target-slot policy as the importer, preserving non-reference tooltip bytes, lexical entities and unrelated XML. Pin the proposed exact crate-public scoped operation signature in the design. Keep crate dependency direction intact, and do not hide a mismatch by increasing an allowance or borrowing another field's credit.
+
+Use literal and entity-spelled, split and unsplit complex instructions, simple fields, both switch orders and a no-kept-bookmark-name control. Every formerly declared F-X333 backend unit and mutant obligation moves to this provider, without dropping any acceptance. F-X333 retains Native importer adoption and the complete end-to-end consumer criteria after actual F-X331 and F-X353 completion. This provider split is the INT recommendation adopted under the user's standing instruction to register and fix every finding in S96.1 without another question. The new finding is registered, not fixed or approved. Independent review, actual predecessor RED/fixed GREEN and its own labelled behavior commit remain required. The hash harness is expected unchanged.

@@ -3603,6 +3603,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X350 | Render templates whose body holds a complex PAGE field | S |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S |
 | F-X352 | Render nested template ranges whose inner array is empty | S |
+| F-X353 | Align template copy field credits with XML spans and quoted switches | M |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -4596,3 +4597,7 @@ No existing issue outcome, self-hash obligation or fresh Word gate is removed.
 Root approves the F-X279d authoring split after final1. Its proposed-none
 provider edge is accepted from actual baseline caller proof. Normal claim is
 due. B retains P1/P2/C6 and actual F272 completion. All final riders remain.
+
+### S96.1 F-X353 intake
+
+Q-S961-INT-65 registers the new F-X333 pass 4 quoted-tooltip mismatch as F-X353. The scoped credit provider and its XML-event closure move from the F-X333 draft to F-X353, after F-X331. F-X333 retains Native importer adoption and every original end-to-end acceptance row, after F-X353. The surviving entity-spelled instruction D2 remains explicit. The INT adopts this provider split under the standing user ruling, with no quota increase, unsupported-input waiver or completion credit.

@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 34 registered stories comprise five S, fourteen M, fourteen L and one XL. Sizes remain provisional planning inputs. Estimates and any delivery split follow F-X284. No completion date or new RSS ceiling is committed.
+**Sizing**: the 70 registered stories comprise 36 S, 18 M, 15 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -90,6 +90,7 @@
 | F-X350 | Render templates whose body holds a complex PAGE field | S | pending | - |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | pending | - |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
+| F-X353 | Align template copy field credits with XML spans and quoted switches | M | pending | - |
 
 ## Sequencing note
 
@@ -486,3 +487,9 @@ untouched as retained history. The held seven-path diff (`ec040fe8`) is applied
 to the new worker only after hash verification. No F-X286 failure, final
 obligation or user scope decision changes with this transfer.
 
+
+## F-X353 intake, Q-S961-INT-65
+
+On 2026-11-14 the independent F-X333 contract pass 4 found that a quoted tooltip containing a local-target switch makes the credit reader select the wrong slot. Its prior D2 also survives on XML quote references in complex instruction text. The Codex INT adopts a provider split: F-X353 owns the bounded scoped copy-credit provider and event/slot agreement, after F-X331, and F-X333 consumes it while retaining all original end-to-end acceptance. This closes the shared invariant once, rather than introducing a second implementation or widening a budget. The user has already instructed the INT to register each finding in S96.1 and adopt the recommendation without another question. Q-S961-INT-65 is answered by that standing instruction. The continued D2 remains the same finding, not another new intake.
+
+F-X333 is not approved. The actual dependency order is F-X331, F-X353, F-X333. New and revised designs, discriminating RED/GREEN, independent review and actual provider checkpoints are required. No implementation or completion is inferred from this registration.
