@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 384 | 327 | 21 | 32 |
-| **Total** | **715** | **609** | **21** | **81** |
+| X, Cross-cutting | 385 | 327 | 21 | 33 |
+| **Total** | **716** | **609** | **21** | **82** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -939,6 +939,7 @@ HLD14 contract before adopting contributor changes.
 | F-X357 | Write full styles parts without redundant generated namespace declarations | S96.1 | M | pending |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | S96.1 | L | pending |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | S96.1 | M | pending |
+| F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

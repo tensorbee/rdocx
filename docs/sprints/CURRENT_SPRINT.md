@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 76 registered stories comprise 36 S, 23 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 77 registered stories comprise 37 S, 23 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -97,6 +97,7 @@
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M | pending | - |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | pending | - |
+| F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | pending | - |
 
 ## Sequencing note
 
@@ -498,7 +499,7 @@ obligation or user scope decision changes with this transfer.
 
 On 2026-11-14 the independent F-X333 contract pass 4 found that a quoted tooltip containing a local-target switch makes the credit reader select the wrong slot. Its prior D2 also survives on XML quote references in complex instruction text. The Codex INT adopts a provider split: F-X353 owns the bounded scoped copy-credit provider and event/slot agreement, after F-X331, and F-X333 consumes it while retaining all original end-to-end acceptance. This closes the shared invariant once, rather than introducing a second implementation or widening a budget. The user has already instructed the INT to register each finding in S96.1 and adopt the recommendation without another question. Q-S961-INT-65 is answered by that standing instruction. The continued D2 remains the same finding, not another new intake.
 
-F-X333 is not approved. The actual dependency order is F-X331, F-X353, F-X333. New and revised designs, discriminating RED/GREEN, independent review and actual provider checkpoints are required. No implementation or completion is inferred from this registration.
+F-X333 is not approved. The actual dependency order is F-X331, F-X360, F-X353, F-X333. New and revised designs, discriminating RED/GREEN, independent review and actual provider checkpoints are required. No implementation or completion is inferred from this registration.
 
 ## F-X335 local provider checkpoint
 
@@ -594,3 +595,9 @@ The INT registers F359sizeM after actual F343completion under Q81 and adopts the
 ## F-X348 relationship anchor design
 
 The draft adopts qualified relationship-id presence as the preservation predicate in both bookmark-reference collection and byte-range patching. Official Microsoft attribute semantics give id precedence over anchor, without a graph-resolution/type/external-mode condition. A private semantic helper inspects qualified attribute keys and does not decode the unused id value. No new relationship lookup or XML admission is added. Local no-id references retain currentF331first-copy/remap rules. Actual owner-specific relationship checks, aliases, empty/entity-spelled ids, malformed/refused controls, lexical retention and current126case regression remain prototype obligations. F331 is an actual done provider. No fixed runtime, mutants, scoped gate or independent approval is claimed.
+
+## F-X360 intake, Q-S961-INT-82
+
+Independent normal investigation confirms a new lexical shape of the existing external-target invariant on actual integrated F331source. Exact canonical helper reproduction has14cases with5wrong unquotedUNC selections. Separately, actual Native producer82c4fromF356claimde1 runs32publiccalls across versioned, legacy, formatter and rich-sections routes. Four unquotedUNC placements wrongly rewrite the external location in all four routes,16wrongoutputs. QuotedUNC/URL/local-only/REF controls give16correctoutputs. Both programs compile and execute0, which is observation success and not semanticGREEN. All388Nativepre/post identities match. No URI was fetched. Investigationd46f914a preserves source citations, raw instructions/bookmarks and distinct helper/Native provenance.
+
+The INT adopts a bounded successor F360sizeS after actual F331completion under Q82. Recognize the actual unquotedUNC filename as a positional external operand while preserving option arity, quoting, source spans and every unrelated byte. Do not classify all slash-prefixed words or option operands globally. This closes the same F331A17/A18 invariant without erasing its historical tested LOCAL checkpoint. F353 must follow actual F360 as well as F331 before approval/claim, and its shared copied-field policy must agree. Existing F353prototype work may continue against pending in-sprint provider intent without NativeGREEN or approval credit. Normal design, actual regression assertions/mutants/scoped checks and independent reviews remain required. No source repair, baseline change or final acceptance is inferred from registration.
