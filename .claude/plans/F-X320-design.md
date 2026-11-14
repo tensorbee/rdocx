@@ -395,3 +395,12 @@ Recorded by the claude INT from microscope pass 1 (`~/rdocx-temp-custody-2026111
 - N3. Closed by S2.
 
 If any change moves the bytes of the A9c Word candidate, the writer records the new candidate hash, and the claude INT refreshes the F-X322 session package pins before the user's Word session.
+
+## INT clarification, microscope pass 2 scope, 2026-11-14
+
+Recorded by the claude INT from microscope pass 2 (`~/rdocx-temp-custody-20261112/s961-f320-impl-1/reviews/F-X320-microscope-pass-2.md`, 0 defects, 2 smells and 2 nitpicks). The Base is now `615790ca`, which integrates F-X329, and the writer's four departures in the pass 2 remediation are accepted: the third A21 fixture, the run strip limited to Word runs, the HLD 04 wording on other declarations, and the widened counter.
+
+- S1. The model writer still declares on a retained run, such as a `w:pict` or `w:object` run, every non-root binding its content uses, so a paragraph holding such a run saves different bytes depending on whether a story edit or a model edit comes first. That is the writer's behaviour, present on the Base, and is registered as F-X342 under Q-S961-INT-53. Until it lands, the HLD 04 clause on equal-model bytes states its exception for runs holding retained content exactly, and A10 gains a both-orders leg on a `w:pict` paragraph that pins today's bytes for each order, which F-X342 then moves to equal.
+- S2. A direct-call leg on `strip_inherited_fragment_declarations` covers a prefix rebound inside the fragment, a Word run under an ancestor that rebinds `w`, and a run under `xmlns=""`, and a mutant that drops the inherited-URI guard must fail it.
+- N1. The two HLD 04 paragraphs are reflowed.
+- N2. `fx320_item_declarations` counts only Word-namespace `r` start tags among runs.

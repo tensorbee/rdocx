@@ -9666,3 +9666,13 @@ A footnote, endnote or comment whose reference sits inside a template `{% for %}
 **Spec reference**: 10-bindings-spec.md template ranges, 04-opc-and-packaging.md scoped publication.
 
 A grammar 1 or legacy template refuses with `invalid template: template physical owner disappeared during staging`, document unchanged, when a zero-item `{% for %}` range or a false `{% if %}` removes the only section break that names a header or footer, for example a header holding `{{ title }}` under a `loop-only` final section. The same template renders when the final section also names the header. A tagged header that the document relates but no section names is saved with its raw tags. Found by the F-X329 microscope pass 3 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-52 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make both shapes render on the versioned, legacy, formatter and loop-only routes, remove or render a header or footer that no section names after expansion so no saved part keeps raw template tags, state the rule in HLD 04 and HLD 10, and pin header, footer, first-page and even-page legs. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X342, Write retained run content without redundant namespace declarations
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X320
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md scoped publication.
+
+After any model edit, the writer saves a run holding retained content with a declaration for every non-root binding that content uses, even when the part root already binds it. For example, a `w:pict` run with `v:shape` saves as `<w:r xmlns:v=...>` under a root that binds `v` after `add_paragraph`, while a plain open and save writes none. `v:rect` with `o:` attributes, `v:group`, `w:object` with an OLE object or a legacy control, a foreign run child and a `w14:` run child behave the same. Because the story editor strips those declarations, a paragraph holding such a run saves different bytes depending on edit order. Found by the F-X320 microscope pass 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-53 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make the writer declare on a retained run only bindings missing from the scope it writes into, make story and model edits save equal bytes in both orders, remove the HLD 04 exception F-X320 records for these runs, and pin each retained shape. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds an affected run, which the plan must then declare.

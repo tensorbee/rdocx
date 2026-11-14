@@ -79,6 +79,7 @@
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | pending | - |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | pending | - |
+| F-X342 | Write retained run content without redundant namespace declarations | S | pending | - |
 
 ## Sequencing note
 
@@ -354,6 +355,10 @@ The INT approved the F-X318 design on 2026-11-13 after three independent design 
 ## Word 16.115 user session checklist
 
 The single Word 16.115 session with the user, pinned under Q-S961-INT-34, carries these exports beyond the final native riders. F-X322 supplies the session package with preflight and postflight checks and its six fixtures. F-X327 A7 adds one fixture opened, toggled once for different odd and even pages, saved and inspected for its header references and setting. F-X329 A11 adds two template range exports from its `word-fixtures/`. Each story's plan names the exact files, and none of the added checks gates its story.
+
+## F-X342 intake
+
+On 2026-11-14 the F-X320 microscope pass 2 found that the model writer redeclares, on a run holding retained content such as a VML picture or an OLE object, bindings the part root already supplies, so story and model edits save different bytes by order. The claude INT moved the repair into S96.1 under Q-S961-INT-53 as F-X342, after F-X320, which owns the story-side strip, by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken.
 
 ## F-X341 intake
 
