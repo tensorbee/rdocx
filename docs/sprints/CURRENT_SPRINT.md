@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 79 registered stories comprise 38 S, 24 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 80 registered stories comprise 39 S, 24 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -100,6 +100,7 @@
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | pending | - |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S | pending | - |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
+| F-X363 | Use physical template table-child offsets in BOM parts | S | pending | - |
 
 ## Sequencing note
 
@@ -633,3 +634,13 @@ Independent contract pass1 reports0defects0smells0nitpicks. The INT approves com
 ## F-X350 wrapper coverage, Q-S961-INT-86
 
 The INT adopts the existing F-X350 owner's simple PAGE counterpart under the standing instruction. Authenticated feasibility records3simple PAGE body routes with the same source-work refusal, alongside24complex body/range refusals and24corrected outside-related complex successes. The title and contract now cover argument-free complex and simple PAGE/NUMPAGES/DATE/SECTION, with unrun simple variants explicitly pending. No duplicate feature, new allowance or broad owner capability is introduced. The formatter's observed callback before late refusal remains a disclosure, not an independently proven callback-atomicity defect. F-X350 stays pending after F-X346, and actual provider/source/test/review gates remain required.
+
+## F-X363 template table coordinate intake, Q-S961-INT-87
+
+F362 authority tests expose an unchanged scanner before its new carrier is constructed. template_direct_table_children uses logical quick-xml positions while story owners and namespace scopes use physical positions. The marked fixture has actual table134,row141,cell147, but the helper records table131 and requests row138. Both scoped and unscoped paths refuse with the same missing namespace offset138, while their plain counterparts pass. The11complete scanner/callee bodies and configs equal canonical8c69cdfb. This is actual execution of canonical helper bodies in a composed Native test artifact, not a newly built canonical Native artifact. The overall source test group5pass1fixture-count-failure is not called GREEN. The BOM observation itself passes its assertions and preserves the error.
+
+INT registers F363sizeS after actual F331 and before F362, adopting the exact physical-coordinate repair under the standing user instruction. F309's ordinary source repair is already integrated and its historical scoped proof stays intact, with final acceptance pending. This template-table path is a bounded successor, distinct from F343's field/generated/styles scanners. Use the existing0or3 displacement on this whole input, preserve relative element slices and all owner/source/namespace policy, prove independently located row/cell boundaries and Native nested table rendering, and keep every real copy paid. No quota, public API, module or baseline change. Design/prototype, actual claim-Base RED/fixedGREEN, independent reviews and an approved genuine LOCAL provider checkpoint remain required before F362 claim. No source fix or completed status is claimed by registration.
+
+## F-X334 empty retained property scope, Q-S961-INT-88
+
+The INT adopts the worker's in-scope finding under the existing per-position namespace rule. Reopened self-closing pPr and nested rPr elements keep their own declarations, so generated children must be qualified against the inside scope. Actual current-source6case evidence has3/4redundancies only for the own-w self-closing cases, with opened/no-own controls0, no unresolved/foreign names and successful reopen. This is on F334's newly successful namespace path, not proof the old claim-Base saved those exact cases. The worker must preserve original50pins, add asserting coverage and M20, rerun earned checks and obtain independent microscope. The plan clarification is approved as implementation remediation, not a completed feature or clean review.
