@@ -381,3 +381,14 @@ Every promised behaviour has an entry point and an A-ID: emphasis beside every n
 ## INT approval, 2026-11-14
 
 The claude INT approves revision 4 (sha256 80237d84) after 4 independent design contract passes, the last with 0 defects, 0 smells and 1 nitpick (`.claude/reviews/F-X335-design-contract-pass-4.md`). Pass 2 was halted against revision 2 at the INT's request when the F-X337 harness found the empty-hyperlink defect, and records only what it had observed. The evidence paths `DESIGN/`, `logs/`, `probes/`, `r2/`, `r3/` and `r4/` in this plan are relative to `~/rdocx-temp-custody-20261112/s961-f335-design-1/`, where revisions 1 to 3 are also kept. The INT rulings recorded across the passes stand: the narrowed D1 form (Q-F335-5), adjacent code spans and the empty code-styled run in F-X337 (Q-F335-6), and the import trade accepted because F-X344 makes the importer read the inline emphasis the writer emits (Q-F335-7). At approval the INT applies the pass 4 nitpick by widening the F-X337 backlog entry to the empty code-styled run. The implementation pins to the canonical Base at claim and records any drift.
+
+## INT clarification, microscope pass 1 scope, 2026-11-14
+
+Recorded by the claude INT from microscope pass 1 (`~/rdocx-temp-custody-20261112/s961-f335-impl-1/reviews/F-X335-microscope-pass-1.md`, 2 defects, 1 smell and 4 nitpicks). Every finding is fixed inside this story, because the story's acceptance covers every neighbour class and the diff regresses some of these cases.
+
+- D1. `Flank::of` reads U+000B, U+0085, U+2028 and U+2029 both ways, as whitespace for pulldown-cmark and as an ordinary character for cmark-gfm, so a delimiter run beside one of them is emitted only in a form both validators read as emphasis, or falls back as the plan allows. A leg covers each character on both sides of bold, italic and strikethrough, including `**a**__b__` followed by U+2028 and the bold strikethrough `€` case the review cites, and a mutant that restores the single reading must fail.
+- D2. Letters that are alphabetic in Rust but symbols (So) in Unicode, the circled and squared letter ranges from U+24B6 and from U+1F130, are read both ways too, as an alphanumeric and as punctuation, with a leg such as `a**Ⓐ**a` and a mutant.
+- The harness spaces gain both character classes as neighbours, and the sweeps and mutant screens are rerun in both validators. Every exotic regression the review lists must read correctly.
+- S1. A committed leg holds a hyperlink whose only content is an empty complex field or an empty insertion, which writes `*a*_b_`, and K16 must fail it.
+- Nitpicks 1 to 4. The `render_inline` documentation names the `_` step, the empty-piece comment names every zero-width owner, the `delimiter_character` alias is removed, and the A12 pin checks which `a` keeps its bold.
+- The pinned cmark-gfm wheel copies are kept in custody, so later passes do not depend on another story's scratch.
