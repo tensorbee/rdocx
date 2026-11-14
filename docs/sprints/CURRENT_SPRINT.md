@@ -64,7 +64,7 @@
 | F-X325 | Keep rpptx-cli lint-clean without the default template feature | S | done | - |
 | F-X326 | Remove the temporary directories the issue435 tests create | S | done | - |
 | F-X327 | Evaluate fields in even headers and footers while even and odd headers are off | S | done | - |
-| F-X320 | Write story editor items without redundant namespace declarations | M | pending | - |
+| F-X320 | Write story editor items without redundant namespace declarations | M | in-progress | claude |
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S | done | - |
 | F-X329 | Give template range copies their own header pictures and references | M | in-progress | claude |
 | F-X330 | Keep document text literal in Markdown conversion | S | done | - |
