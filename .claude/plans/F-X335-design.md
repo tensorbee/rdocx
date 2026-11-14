@@ -353,20 +353,20 @@ Unchanged. The harness hashes DOCX parts, PNG and PDF (`scripts/hash_harness.py:
 
 ## Implementation checklist
 
-- [ ] Re-pin the claim Base by content as Dependency readiness states. F-X330 is done
-- [ ] Predecessor RED with only the new test added, own target
-- [ ] Product as `DESIGN/r3/probes/f335-fix.diff`, the narrowed form adopted under Q-F335-5 and the revision 3 hyperlink rule
-- [ ] Move the five A3 expectations
-- [ ] GREEN, then K1 to K16 with sha256 and verified restore
-- [ ] The cmark-gfm leg, the exhaustive harness and the zero-width sweep with the custody probe, harnesses, judges and scripts, logs in custody
-- [ ] Controls, fmt, clippy, prose check
-- [ ] The HLD 10 sentence, and confirm the INT applied the HLD 14 changes
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X335, keep bold and italic markers working next to punctuation and fields in Markdown conversion`, with `Tests,` and `Harness, unchanged` trailer lines and a body line naming the two rendering fixes and three consistency moves among the expectations
+- [x] Re-pin the claim Base by content as Dependency readiness states. F-X330 is done
+- [x] Predecessor RED with only the new test added, own target
+- [x] Product as `DESIGN/r3/probes/f335-fix.diff`, the narrowed form adopted under Q-F335-5 and the revision 3 hyperlink rule
+- [x] Move the five A3 expectations
+- [x] GREEN, then K1 to K16 with sha256 and verified restore
+- [x] The cmark-gfm leg, the exhaustive harness and the zero-width sweep with the custody probe, harnesses, judges and scripts, logs in custody
+- [x] Controls, fmt, clippy, prose check
+- [x] The HLD 10 sentence, and confirm the INT applied the HLD 14 changes
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X335, keep bold and italic markers working next to punctuation and fields in Markdown conversion`, with `Tests,` and `Harness, unchanged` trailer lines and a body line naming the two rendering fixes and three consistency moves among the expectations
 
 ## Contract closure
 
-Every promised behaviour has an entry point and an A-ID: emphasis beside every neighbour class in every holder (A1, A4, A10), the close and reopen shape (A2, A7), the carried opener (A7, A10), text around a hyperlink that writes nothing (A7, A11), owner boundaries kept (A3), unchanged ordinary output outside former HTML fallbacks (A5, A8), importability (A6) and existing controls (A9). The fallback order, the `_` rules, the hard boundary, the close and reopen rule, the carried opener and the hyperlink rule are each stated once, in Approach and Behavior contracts. No public signature, cached projection, numeric conversion or XML placement is involved. The timing control is recorded. The plan stays a draft until an independent contract pass finds it closed and the INT approves it.
+Every promised behaviour has an entry point and an A-ID: emphasis beside every neighbour class in every holder (A1, A4, A10), the close and reopen shape (A2, A7), the carried opener (A7, A10), text around a hyperlink that writes nothing (A7, A11), owner boundaries kept (A3), unchanged ordinary output outside former HTML fallbacks (A5, A8), importability (A6) and existing controls (A9). The fallback order, the `_` rules, the hard boundary, the close and reopen rule, the carried opener and the hyperlink rule are each stated once, in Approach and Behavior contracts. No public signature, cached projection, numeric conversion or XML placement is involved. The timing control is recorded. The plan is approved. Local implementation is reviewed, while final sprint acceptance remains pending.
 
 ## Open questions
 
@@ -409,10 +409,14 @@ The current extended body has22800cases. The first successor run compiled and fo
 
 The product is9bb2300a, unchanged by that test repair. Default-profile controls passed rdocx-html15/9/1, library26, regression43 and CLI129, fmt and strict clippy. Seven Markdown samples are byte equal to predecessor, prose has0violations,26adapters are in sync, and the actual hash check reports49entries matching. Exact source hashes and logs are in /private/tmp/s961-f335-codex-logs and the immutable intermediate custody snapshot s961-f335-impl-1/codex-takeover-1.
 
-The completed default-profile inline spaces have0failures in both readers. Their document campaign was stopped to use an identical optimized semantic profile across all fixed, prior and Base variants. Default partial logs/dumps are retained. The complete successor campaign is /private/tmp/s961-f335-codex-opt1-logs, with TEST_OPT_LEVEL1 and DEV_OPT_LEVEL1, no timing/RSS/native claim. Document sweeps, exact differences and K1toK18 remain pending until their actual results are recorded.
+The completed default-profile inline spaces have0failures in both readers. Their document campaign was stopped to use an identical optimized semantic profile across all fixed, prior and Base variants. Default partial logs/dumps are retained. The complete successor campaign is /private/tmp/s961-f335-codex-opt1-logs, with TEST_OPT_LEVEL1 and DEV_OPT_LEVEL1, no timing/RSS/native claim. The completed successor has all14 spaces passing both readers,28 zero-failure results, with exact original8-space differences and actual Base/p1 RED witnesses. SWEEPS-VERIFIED.json authenticates counts, hashes and source restoration. K1toK18 all compiled and ran the actual extended body block. K8 is equivalent as approved, and the other17 fail actual body or exact-form assertions. K16 fails6S1 cases, K17 fails864 modelled-reading cases and K18 fails667 pulldown cases. MUTANTS-VERIFIED.json authenticates those observations. Cleanup-only zsh NOMATCH errors left dumps intact and changed no source or semantic result. The independent pass2 reports0defects,0smells and0nitpicks, including4949 fresh focused cases passing both actual readers. All final riders remain pending.
 
 ## Approved local provider-prefix gate
 
 Under the user's explicit instruction to prepare, integrate and checkpoint F-X335, the Codex INT approves a genuine LOCAL provider gate: the extended markdown_emphasis_reads_as_emphasis_beside_every_neighbour regression and its five named controls, scoped fmt/clippy, and a clean independent microscope over the final feature source. The regression has an actual Base RED and fixed GREEN and does not depend on an unavailable native oracle.
 
 Only after that local gate, the required mutant/sweep evidence and zero-defect, zero-smell, zero-nitpick microscope are complete may the reviewed implementation be prepared and integrated. The source integration must be an ancestor of every consumer Base. The bounded provider checkpoint may then set existing run state completed and BACKLOG/CURRENT_SPRINT done with owner cleared, while this plan remains approved and all named final sprint oracle, pinned-executable, Python/binding, hash and full-union riders remain pending. AS_BUILT and SPRINT_TRACKER wait for actual final acceptance. No final oracle or delivery completion is inferred from the provider checkpoint.
+
+## Local preparation checkpoint
+
+The local checklist is complete, including the labelled behavior commit prepared from this frozen product/test/HLD. The independent pass2 reviewed tracked diff22709505 and the exact product9bb2300a. Preparation changes only these factual plan records, review files and the structured handoff. No product, test or HLD intent changed after review. Final cmark-gfm binding and pinned-executable, full integrated verification, Python/binding and risk-union checks remain pending. This approved plan is not final delivery completion.

@@ -5270,7 +5270,13 @@ destinations, but not in code spans. A code span writes each line ending in it
 as one space, which is how a reader renders it, so no escape lands inside the
 span. Outside code spans, headings, body table cells, chart table cells and
 chart titles write every line ending as `<br>`, and headings and body table
-cells write a page break as a space. A heading keeps a `#` run it ends
+cells write a page break as a space. Bold, italic and strikethrough are
+written with `**`, `*` and `~~` where CommonMark reads them as emphasis next
+to the characters and delimiters actually written beside them, also across a
+field, content control or tracked change boundary, or a hyperlink whose text
+writes nothing, where each side keeps its own span. Where `*` cannot open or
+close, bold and italic are written with `__` or `_`, and where neither can, as
+`<strong>`, `<em>` or `<del>`. A heading keeps a `#` run it ends
 with, and a list item drops a page break it starts with, so it stays a list
 item. Dollar math, bare autolinks, definition lists and superscript are
 outside the target dialect.

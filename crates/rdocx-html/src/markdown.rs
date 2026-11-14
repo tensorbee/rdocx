@@ -775,20 +775,31 @@ fn collect_paragraph_text(
     }
 
     // Consecutive runs in the same link are written as one link, and the
-    // formatting inside and outside each link is rendered as a whole.
-    let mut current_link: Option<&str> = None;
-    let mut pieces: Vec<(String, Marks)> = Vec::new();
+    // formatting inside and outside each link is rendered as a whole. A link
+    // whose text writes nothing writes no brackets either, so the text on
+    // either side of it would meet: it stays in that text as an owner
+    // boundary, an empty piece, rather than a segment of its own.
+    let mut segments = vec![(None::<&str>, Vec::<(String, Marks)>::new())];
 
     for (run_idx, run) in para.runs.iter().enumerate() {
         if boundaries.contains(&run_idx) || projected_boundaries.contains(&run_idx) {
+            let (_, pieces) = segments.last_mut().expect("segments is never empty");
             pieces.push((String::new(), Marks::default()));
         }
         let in_link = hyperlink_map.get(&run_idx).copied();
-        if in_link != current_link {
-            push_inline(&mut out, &pieces, current_link, opens);
-            pieces.clear();
-            current_link = in_link;
+        let (current_link, pieces) = segments.last().expect("segments is never empty");
+        if in_link != *current_link {
+            if current_link.is_some() && pieces.iter().all(|(text, _)| text.is_empty()) {
+                segments.pop();
+            }
+            match segments.last_mut() {
+                Some((link, pieces)) if *link == in_link => {
+                    pieces.push((String::new(), Marks::default()));
+                }
+                _ => segments.push((in_link, Vec::new())),
+            }
         }
+        let (_, pieces) = segments.last_mut().expect("segments is never empty");
         // A reference may continue into the runs after this one.
         let following = if run_has_ampersand(run) {
             reference_ahead(
@@ -798,9 +809,11 @@ fn collect_paragraph_text(
         } else {
             String::new()
         };
-        collect_run_pieces(run, styles, images, &mut pieces, &following);
+        collect_run_pieces(run, styles, images, pieces, &following);
     }
-    push_inline(&mut out, &pieces, current_link, opens);
+    for (link, pieces) in &segments {
+        push_inline(&mut out, pieces, *link, opens);
+    }
 
     out
 }
@@ -1191,9 +1204,47 @@ struct Span {
     /// The boundaries it opens and closes at.
     open: usize,
     close: usize,
-    /// Written as an HTML element because CommonMark would not read
+    /// How it is written. A span starts with `*` delimiters and moves to
+    /// `_` and then to an HTML element when CommonMark would not read its
     /// delimiters at one of its boundaries as intended.
-    html: bool,
+    form: Form,
+}
+
+/// The ways a span can be written, in the order they are tried.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Form {
+    Star,
+    Underscore,
+    Html,
+}
+
+impl Span {
+    fn delimiter(&self) -> &'static str {
+        match (self.form, self.mark) {
+            (Form::Underscore, Mark::Bold) => "__",
+            (Form::Underscore, Mark::Italic) => "_",
+            _ => self.mark.delimiter(),
+        }
+    }
+
+    /// The character its delimiters are written with, or `<` for an HTML
+    /// element.
+    fn delimiter_character(&self) -> char {
+        match (self.form, self.mark) {
+            (Form::Html, _) => '<',
+            (_, Mark::Strike) => '~',
+            (Form::Underscore, _) => '_',
+            _ => '*',
+        }
+    }
+
+    /// The next form to try. Strikethrough has only `~~`.
+    fn escalate(&mut self) {
+        self.form = match self.form {
+            Form::Star if self.mark != Mark::Strike => Form::Underscore,
+            _ => Form::Html,
+        };
+    }
 }
 
 /// Render formatted pieces as CommonMark inline text.
@@ -1202,24 +1253,29 @@ struct Span {
 /// because a delimiter next to whitespace on its inner side does not open or
 /// close. A piece of whitespace alone takes no delimiters. Marks are opened
 /// and closed only where they change, so neighbouring pieces with the same
-/// marks share one pair of delimiters, and spans nest. A span whose
+/// marks share one pair of delimiters, and spans nest. A span whose `*`
 /// delimiters CommonMark would read as literal text at a boundary, next to
-/// punctuation inside a word for example, is written as an HTML element.
+/// punctuation inside a word for example, is written with `_` delimiters,
+/// and where those would read as literal text too, as an HTML element.
+///
+/// An empty piece is a physical owner boundary, not empty source text: the
+/// edge of a field, a simple field, a content control, a tracked insertion,
+/// a smart tag, a custom XML element, a hyperlink whose text writes nothing,
+/// or a break. Every span closes there, so equal marks do not cross that owner,
+/// but its delimiters are judged with the characters and delimiters written
+/// on the other side, which a reader sees next to them.
 fn render_inline(pieces: &[(String, Marks)]) -> String {
-    // An empty piece is a physical field/break boundary, not empty source text.
-    // Render each side independently so equal marks cannot cross that owner.
-    pieces
-        .split(|(text, _)| text.is_empty())
-        .map(render_inline_segment)
-        .collect()
-}
-
-fn render_inline_segment(pieces: &[(String, Marks)]) -> String {
     // The text between whitespace, and the whitespace before, between and
-    // after it. `gaps` has one more entry than `cores`.
+    // after it. `gaps` has one more entry than `cores`, and so has `hard`,
+    // which marks the boundaries an empty piece lies at.
     let mut cores: Vec<(String, Marks)> = Vec::new();
     let mut gaps = vec![String::new()];
+    let mut hard = vec![false];
     for (text, marks) in pieces {
+        if text.is_empty() {
+            *hard.last_mut().expect("hard is never empty") = true;
+            continue;
+        }
         let core = text.trim();
         if core.is_empty() {
             gaps.last_mut().expect("gaps is never empty").push_str(text);
@@ -1228,13 +1284,15 @@ fn render_inline_segment(pieces: &[(String, Marks)]) -> String {
         let start = text.len() - text.trim_start().len();
         let gap = gaps.last_mut().expect("gaps is never empty");
         gap.push_str(&text[..start]);
+        let split = *hard.last().expect("hard is never empty");
         match cores.last_mut() {
-            Some((last, last_marks)) if gap.is_empty() && last_marks == marks => {
+            Some((last, last_marks)) if gap.is_empty() && !split && last_marks == marks => {
                 last.push_str(core);
             }
             _ => {
                 cores.push((core.to_owned(), *marks));
                 gaps.push(String::new());
+                hard.push(false);
             }
         }
         gaps.last_mut()
@@ -1256,8 +1314,14 @@ fn render_inline_segment(pieces: &[(String, Marks)]) -> String {
         let wanted = cores
             .get(boundary)
             .map_or(Marks::default(), |(_, marks)| *marks);
-        // Spans nest, so a mark that ends closes every span opened after it.
-        if let Some(depth) = stack.iter().position(|&span| !wanted.has(spans[span].mark)) {
+        // Spans nest, so a mark that ends closes every span opened after it,
+        // and a hard boundary closes them all.
+        let ending = if hard[boundary] {
+            Some(0)
+        } else {
+            stack.iter().position(|&span| !wanted.has(spans[span].mark))
+        };
+        if let Some(depth) = ending {
             for span in stack.drain(depth..).rev() {
                 spans[span].close = boundary;
                 closes[boundary].push(span);
@@ -1269,12 +1333,16 @@ fn render_inline_segment(pieces: &[(String, Marks)]) -> String {
             .filter(|&mark| wanted.has(mark) && !stack.iter().any(|&span| spans[span].mark == mark))
             .collect();
         // The longest lasting mark goes outermost, so it need not be closed
-        // and reopened when a shorter one ends.
+        // and reopened when a shorter one ends. Every mark ends at the next
+        // hard boundary.
         starting.sort_by_key(|&mark| {
             Reverse(
                 cores[boundary..]
                     .iter()
-                    .take_while(|(_, marks)| marks.has(mark))
+                    .enumerate()
+                    .take_while(|&(at, (_, marks))| {
+                        marks.has(mark) && (at == 0 || !hard[boundary + at])
+                    })
                     .count(),
             )
         });
@@ -1285,15 +1353,16 @@ fn render_inline_segment(pieces: &[(String, Marks)]) -> String {
                 mark,
                 open: boundary,
                 close: boundaries,
-                html: false,
+                form: Form::Star,
             });
         }
     }
 
-    // A span becomes HTML when one of its boundaries fails, which changes
-    // the neighbours of the delimiters at its other boundary, so that one is
-    // checked again. Fewer delimiters never make another boundary fail.
-    let mut pending: Vec<usize> = (0..boundaries).collect();
+    // A span moves to its next form when one of its boundaries fails, which
+    // changes the delimiters its other boundary and the boundaries inside it
+    // see, so those are checked again. Boundaries are checked from the left,
+    // so a run of spans across field boundaries alternates `**` and `__`.
+    let mut pending: Vec<usize> = (0..boundaries).rev().collect();
     while let Some(boundary) = pending.pop() {
         let before = boundary
             .checked_sub(1)
@@ -1309,45 +1378,56 @@ fn render_inline_segment(pieces: &[(String, Marks)]) -> String {
             .iter()
             .map(|&span| (&spans[span], true))
             .collect();
-        let enclosed = encloses[boundary]
+        let enclosed: Vec<char> = encloses[boundary]
             .iter()
-            .any(|&span| !spans[span].html && spans[span].mark != Mark::Strike);
+            .map(|&span| spans[span].delimiter_character())
+            .collect();
         let gap = &gaps[boundary];
         let holds = if gap.is_empty() {
-            delimiters_hold(before, &[closing, opening].concat(), after, enclosed)
+            delimiters_hold(before, &[closing, opening].concat(), after, &enclosed)
         } else {
-            delimiters_hold(before, &closing, gap.chars().next(), enclosed)
-                && delimiters_hold(gap.chars().last(), &opening, after, enclosed)
+            delimiters_hold(before, &closing, gap.chars().next(), &enclosed)
+                && delimiters_hold(gap.chars().last(), &opening, after, &enclosed)
         };
         if holds {
             continue;
         }
-        for &span in closes[boundary].iter().chain(&opens[boundary]) {
-            if !spans[span].html {
-                spans[span].html = true;
-                pending.push(spans[span].open);
-                pending.push(spans[span].close);
-            }
+        // The spans that open here move first, which leaves the closing
+        // delimiters in place, and the closing ones only when every opening
+        // one is already HTML.
+        let movable = |list: &Vec<usize>| -> Vec<usize> {
+            list.iter()
+                .copied()
+                .filter(|&span| spans[span].form != Form::Html)
+                .collect()
+        };
+        let mut moving = movable(&opens[boundary]);
+        if moving.is_empty() {
+            moving = movable(&closes[boundary]);
+        }
+        // A new delimiter character changes what the boundaries inside the
+        // span see enclosing them, so all of them are checked again.
+        for span in moving {
+            spans[span].escalate();
+            pending.extend(spans[span].open..=spans[span].close);
         }
     }
 
     let mut out = String::new();
     for boundary in 0..boundaries {
         for &span in &closes[boundary] {
-            let Span { mark, html, .. } = spans[span];
-            if html {
-                out.push_str(&format!("</{}>", mark.tag()));
+            if spans[span].form == Form::Html {
+                out.push_str(&format!("</{}>", spans[span].mark.tag()));
             } else {
-                out.push_str(mark.delimiter());
+                out.push_str(spans[span].delimiter());
             }
         }
         out.push_str(&gaps[boundary]);
         for &span in &opens[boundary] {
-            let Span { mark, html, .. } = spans[span];
-            if html {
-                out.push_str(&format!("<{}>", mark.tag()));
+            if spans[span].form == Form::Html {
+                out.push_str(&format!("<{}>", spans[span].mark.tag()));
             } else {
-                out.push_str(mark.delimiter());
+                out.push_str(spans[span].delimiter());
             }
         }
         if let Some((core, _)) = cores.get(boundary) {
@@ -1370,10 +1450,23 @@ impl Flank {
     /// which counts as whitespace. cmark-gfm does not count `~` as
     /// punctuation, unlike the CommonMark spec, and CommonMark versions
     /// differ on which other Unicode symbols are, so those are read both ways.
+    /// So are the line tabulation, next line, line separator and paragraph
+    /// separator, whitespace to pulldown-cmark but not to cmark-gfm, and the
+    /// circled and squared Latin letters, symbols to pulldown-cmark but
+    /// letters to cmark-gfm.
     fn of(character: Option<char>) -> &'static [Flank] {
         match character {
             None => &[Flank::Whitespace],
+            Some('\u{b}' | '\u{85}' | '\u{2028}' | '\u{2029}') => {
+                &[Flank::Whitespace, Flank::Other]
+            }
             Some(c) if c.is_whitespace() => &[Flank::Whitespace],
+            Some(
+                '\u{24b6}'..='\u{24e9}'
+                | '\u{1f130}'..='\u{1f149}'
+                | '\u{1f150}'..='\u{1f169}'
+                | '\u{1f170}'..='\u{1f189}',
+            ) => &[Flank::Punctuation, Flank::Other],
             Some(c) if c.is_alphanumeric() => &[Flank::Other],
             Some(c) if c.is_ascii_punctuation() && c != '~' => &[Flank::Punctuation],
             Some(_) => &[Flank::Punctuation, Flank::Other],
@@ -1383,34 +1476,45 @@ impl Flank {
 
 /// Whether CommonMark reads each delimiter in `tokens`, written between the
 /// characters `before` and `after`, as the opener or closer it is meant to
-/// be. `enclosed` says whether a `*` span stays open across the boundary.
+/// be. `enclosed` holds the delimiter character of each span that stays open
+/// across the boundary.
 ///
 /// Neighbouring delimiters of the same character form one delimiter run. A
 /// run that closes must be right-flanking and one that opens left-flanking.
-/// A run that is both could close an enclosing `*` span instead of opening,
-/// and past three characters the rule of three can pair it differently. A
-/// `~` run must be exactly `~~`. Every reading of a neighbouring character
-/// must hold.
+/// A run that is both could close an enclosing span of its character, or
+/// one opened by an earlier run that also closed at the same boundary,
+/// instead of opening, and past three characters the rule of three can pair
+/// it differently. A `~` run must be exactly `~~`. Every reading of a
+/// neighbouring character must hold.
 fn delimiters_hold(
     before: Option<char>,
     tokens: &[(&Span, bool)],
     after: Option<char>,
-    enclosed: bool,
+    enclosed: &[char],
 ) -> bool {
-    let character = |span: &Span| if span.mark == Mark::Strike { '~' } else { '*' };
     // A neighbouring token is an HTML tag or a delimiter of the other character.
-    let neighbour = |span: &Span| Flank::of(Some(if span.html { '<' } else { character(span) }));
+    let neighbour = |span: &Span| Flank::of(Some(span.delimiter_character()));
+    // The characters of runs that closed and opened earlier at this
+    // boundary. An HTML tag splits the delimiters here into several runs,
+    // and a later run of the same character can close what such a run
+    // opened, because the rule of three lets a run of length 3 pair with one
+    // of length 1 or 2. A run that only opens holds the other mark of its
+    // character, and the rule of three refuses that pair.
+    let mut opened: Vec<char> = Vec::new();
 
     let mut start = 0;
     while start < tokens.len() {
         let (span, _) = tokens[start];
-        if span.html {
+        if span.form == Form::Html {
             start += 1;
             continue;
         }
-        let delimiter = character(span);
+        let delimiter = span.delimiter_character();
         let mut end = start;
-        while end < tokens.len() && !tokens[end].0.html && character(tokens[end].0) == delimiter {
+        while end < tokens.len()
+            && tokens[end].0.form != Form::Html
+            && tokens[end].0.delimiter_character() == delimiter
+        {
             end += 1;
         }
         let run = &tokens[start..end];
@@ -1420,27 +1524,45 @@ fn delimiters_hold(
         let next = tokens
             .get(end)
             .map_or(Flank::of(after), |(span, _)| neighbour(span));
-        let length: usize = run
-            .iter()
-            .map(|(span, _)| span.mark.delimiter().len())
-            .sum();
+        let length: usize = run.iter().map(|(span, _)| span.delimiter().len()).sum();
         let closes = run.iter().any(|&(_, opens)| !opens);
         let opens = run.iter().any(|&(_, opens)| opens);
+        // A mark that closes and opens again within one run, at a field
+        // boundary, leaves a run that both closes and opens, which the rule
+        // of three can refuse to pair with its opener, as in `*x**y*`.
+        if run.iter().any(|&(closing, opening)| {
+            !opening
+                && run
+                    .iter()
+                    .any(|&(other, again)| again && other.mark == closing.mark)
+        }) {
+            return false;
+        }
         for &previous in previous {
             for &next in next {
                 let left = next != Flank::Whitespace
                     && (next != Flank::Punctuation || previous != Flank::Other);
                 let right = previous != Flank::Whitespace
                     && (previous != Flank::Punctuation || next != Flank::Other);
-                if (closes && !right)
-                    || (opens && !left)
-                    || (opens && right && enclosed && delimiter == '*')
+                // `_` also may not open or close inside a word.
+                let can_open =
+                    left && (delimiter != '_' || !right || previous == Flank::Punctuation);
+                let can_close = right && (delimiter != '_' || !left || next == Flank::Punctuation);
+                if (closes && !can_close)
+                    || (opens && !can_open)
+                    || (opens
+                        && can_close
+                        && delimiter != '~'
+                        && (enclosed.contains(&delimiter) || opened.contains(&delimiter)))
                     || (left && right && length > 3)
                     || (delimiter == '~' && length != 2)
                 {
                     return false;
                 }
             }
+        }
+        if opens && closes {
+            opened.push(delimiter);
         }
         start = end;
     }

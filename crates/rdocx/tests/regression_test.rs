@@ -404115,7 +404115,7 @@ fn fx203_markdown_simple_field_keeps_accepted_revisions_and_owner_boundaries() {
     let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
     let before = document.to_bytes().unwrap();
     assert_eq!(document.text(), "leftfieldright\n");
-    assert_eq!(document.to_markdown(), "**left****field****right**\n\n");
+    assert_eq!(document.to_markdown(), "**left**__field__**right**\n\n");
     assert_eq!(document.to_bytes().unwrap(), before);
     let mut reopened = Document::from_bytes(&before).unwrap();
     assert_eq!(reopened.text(), document.text());
@@ -404585,6 +404585,602 @@ fn markdown_line_endings_and_delimiter_rows_keep_document_text() {
     wanted.extend(["table", "row", "row", "row"]);
     assert_eq!(blocks, wanted);
     assert_eq!(header_cell, "|-|-|");
+}
+
+/// F-X335: a bold, italic or bold and italic run must read as emphasis
+/// whatever is written beside it, the start or end of the text, whitespace,
+/// punctuation, escaped punctuation, a letter or another emphasis run, also
+/// where a complex field, a simple field or a hyperlink holds the run. Every
+/// character keeps its marks under the importer's own parser, no delimiter is
+/// left as text, `__` stands in where `**` cannot, and `<strong>` only where
+/// neither delimiter can.
+#[test]
+fn markdown_emphasis_reads_as_emphasis_beside_every_neighbour() {
+    type Marks = (bool, bool, bool);
+    const PLAIN: Marks = (false, false, false);
+    const BOLD: Marks = (true, false, false);
+    const ITALIC: Marks = (false, true, false);
+    const BOTH: Marks = (true, true, false);
+    const STRIKE: Marks = (false, false, true);
+    const BOLD_STRIKE: Marks = (true, false, true);
+    const ALL: Marks = (true, true, true);
+    let run = |text: &str, (bold, italic, strike): Marks| {
+        let mut properties = String::new();
+        if bold {
+            properties.push_str("<w:b/>");
+        }
+        if italic {
+            properties.push_str("<w:i/>");
+        }
+        if strike {
+            properties.push_str("<w:strike/>");
+        }
+        if !properties.is_empty() {
+            properties = format!("<w:rPr>{properties}</w:rPr>");
+        }
+        let text = text.replace('&', "&amp;").replace('<', "&lt;");
+        format!(r#"<w:r>{properties}<w:t xml:space="preserve">{text}</w:t></w:r>"#)
+    };
+    let mut document = Document::new();
+    let site = document.add_hyperlink_relationship("https://example.com/");
+    let holders = [
+        (String::new(), String::new()),
+        (
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> AUTHOR </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>"#.to_owned(),
+            r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#.to_owned(),
+        ),
+        (
+            r#"<w:fldSimple w:instr=" AUTHOR ">"#.to_owned(),
+            "</w:fldSimple>".to_owned(),
+        ),
+        (
+            format!(r#"<w:hyperlink r:id="{site}">"#),
+            "</w:hyperlink>".to_owned(),
+        ),
+    ];
+    let names = ["run", "field", "simple", "link"];
+    // One paragraph from (text, marks, holder) items, and the characters it
+    // must read as, each with its marks.
+    let paragraph = |items: &[(String, Marks, usize)]| {
+        let mut xml = String::from("<w:p>");
+        let mut expected = Vec::new();
+        for (text, marks, holder) in items {
+            let (open, close) = &holders[*holder];
+            xml.push_str(open);
+            xml.push_str(&run(text, *marks));
+            xml.push_str(close);
+            expected.extend(
+                text.chars()
+                    .filter(|c| !c.is_whitespace())
+                    .map(|c| (c, *marks)),
+            );
+        }
+        xml.push_str("</w:p>");
+        (xml, expected)
+    };
+
+    // Each neighbour class, as the runs written before and after the run.
+    let left: [(&str, &[(&str, Marks)]); 11] = [
+        ("edge", &[]),
+        ("space", &[("a ", PLAIN)]),
+        ("punct", &[("a.", PLAIN)]),
+        ("esc*", &[("a*", PLAIN)]),
+        ("esc_", &[("a_", PLAIN)]),
+        ("alnum", &[("a", PLAIN)]),
+        ("bold", &[("b", BOLD)]),
+        ("italic", &[("i", ITALIC)]),
+        ("both", &[("c", BOTH)]),
+        ("bold&", &[("&", BOLD)]),
+        ("italic&", &[("&", ITALIC)]),
+    ];
+    let right: [(&str, &[(&str, Marks)]); 11] = [
+        ("edge", &[]),
+        ("space", &[(" a", PLAIN)]),
+        ("punct", &[(".a", PLAIN)]),
+        ("esc*", &[("*a", PLAIN)]),
+        ("esc_", &[("_a", PLAIN)]),
+        ("alnum", &[("a", PLAIN)]),
+        ("bold", &[("b", BOLD)]),
+        ("italic", &[("i", ITALIC)]),
+        ("both", &[("c", BOTH)]),
+        ("bold&", &[("&", BOLD)]),
+        ("italic&", &[("&", ITALIC)]),
+    ];
+    let mut paragraphs = String::new();
+    let mut cases = Vec::new();
+    for (holder, name) in names.iter().enumerate() {
+        for marks in [BOLD, ITALIC, BOTH] {
+            for content in ["x", "&", "*", "x&", "&x"] {
+                for (before, before_runs) in &left {
+                    for (after, after_runs) in &right {
+                        let mut items: Vec<(String, Marks, usize)> = before_runs
+                            .iter()
+                            .map(|(text, marks)| (text.to_string(), *marks, 0))
+                            .collect();
+                        items.push((content.to_owned(), marks, holder));
+                        items.extend(
+                            after_runs
+                                .iter()
+                                .map(|(text, marks)| (text.to_string(), *marks, 0)),
+                        );
+                        let (xml, expected) = paragraph(&items);
+                        paragraphs.push_str(&xml);
+                        cases.push((
+                            format!("{name} {marks:?} {content:?} after {before} before {after}"),
+                            expected,
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    // Seeded random paragraphs mixing the holders, strikethrough and more
+    // punctuation, so a span that changes delimiter inside another is covered.
+    let tokens = [
+        "a", "b", "x", "1", "\u{e9}", "&", ".", "!", "?", "(", ")", "*", "_", "~", "`", "\\", "'",
+        "\"", " ", "-", ":", "\u{20ac}", "**", "a.", ".a", "&x", "x&",
+    ];
+    let all = [PLAIN, PLAIN, BOLD, ITALIC, BOTH, STRIKE, BOLD_STRIKE];
+    let mut state: u64 = 2026 | 1;
+    let mut below = |n: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % n as u64) as usize
+    };
+    for case in 0..2000 {
+        let mut items = vec![("p ".to_owned(), PLAIN, 0)];
+        for _ in 0..1 + below(7) {
+            let holder = match below(10) {
+                0 => 1,
+                1 => 2,
+                2 => 3,
+                _ => 0,
+            };
+            let mut text: String = (0..1 + below(3))
+                .map(|_| tokens[below(tokens.len())])
+                .collect();
+            if holder == 3 && text.trim().is_empty() {
+                text.push('a');
+            }
+            items.push((text, all[below(all.len())], holder));
+        }
+        let (xml, expected) = paragraph(&items);
+        paragraphs.push_str(&xml);
+        cases.push((format!("random {case} {items:?}"), expected));
+    }
+
+    // Strikethrough stays innermost when bold and strikethrough start
+    // together in a field and strikethrough runs on past it.
+    let (xml, expected) = paragraph(&[
+        ("x".to_owned(), BOLD_STRIKE, 2),
+        ("s".to_owned(), STRIKE, 0),
+    ]);
+    paragraphs.push_str(&xml);
+    cases.push(("bold strike field then strike".to_owned(), expected));
+
+    // A strikethrough tag between two runs of `_` at one field edge: the
+    // italic that closes beside the opening `__` and reopens after `<del>`
+    // must not pair with that `__` (contract pass 1, D1).
+    let (xml, expected) = paragraph(&[
+        ("a".to_owned(), BOLD, 0),
+        ("&".to_owned(), ITALIC, 2),
+        ("&".to_owned(), ALL, 0),
+        (" ".to_owned(), PLAIN, 0),
+        ("a".to_owned(), BOLD_STRIKE, 0),
+    ]);
+    paragraphs.push_str(&xml);
+    cases.push((
+        "italic reopening after a strikethrough tag".to_owned(),
+        expected,
+    ));
+
+    // Bold, strikethrough and italic opening together keep their `*`
+    // delimiters: a run that only opens cannot pair with the later `*`.
+    let (xml, expected) = paragraph(&[("a".to_owned(), ALL, 0), ("a".to_owned(), BOLD_STRIKE, 0)]);
+    paragraphs.push_str(&xml);
+    cases.push((
+        "bold strikethrough italic opening together".to_owned(),
+        expected,
+    ));
+
+    // Owner boundaries that write nothing between the text on either side:
+    // an empty hyperlink, one holding only an empty field or a comment
+    // reference, and two empty hyperlinks in a row (contract pass 2). A
+    // hyperlink whose only content is an empty complex field or an empty
+    // insertion holds a run whose pieces are all empty, unlike the empty
+    // simple field, which leaves the hyperlink without a run (microscope
+    // pass 1). A hyperlink holding only a space writes its brackets, the
+    // control.
+    let link = |inner: &str| format!(r#"<w:hyperlink r:id="{site}">{inner}</w:hyperlink>"#);
+    let empty_link = link(r#"<w:r><w:t xml:space="preserve"></w:t></w:r>"#);
+    for (name, middle) in [
+        ("empty hyperlink", empty_link.clone()),
+        (
+            "hyperlink with an empty field",
+            link(r#"<w:fldSimple w:instr=" AUTHOR "/>"#),
+        ),
+        (
+            "hyperlink with an empty complex field",
+            link(concat!(
+                r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+                r#"<w:r><w:instrText xml:space="preserve"> AUTHOR </w:instrText></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+            )),
+        ),
+        (
+            "hyperlink with an empty insertion",
+            link(concat!(
+                r#"<w:ins w:id="90" w:author="A">"#,
+                r#"<w:r><w:t xml:space="preserve"></w:t></w:r></w:ins>"#,
+            )),
+        ),
+        (
+            "hyperlink with a comment reference",
+            link(r#"<w:r><w:commentReference w:id="0"/></w:r>"#),
+        ),
+        ("two empty hyperlinks", format!("{empty_link}{empty_link}")),
+        (
+            "hyperlink with a space",
+            link(r#"<w:r><w:t xml:space="preserve"> </w:t></w:r>"#),
+        ),
+    ] {
+        for marks in [BOLD, ITALIC, BOTH, STRIKE] {
+            paragraphs.push_str(&format!(
+                "<w:p>{}{middle}{}</w:p>",
+                run("a", marks),
+                run("b", marks)
+            ));
+            cases.push((
+                format!("{name} {marks:?}"),
+                vec![('a', marks), ('b', marks)],
+            ));
+        }
+    }
+
+    // Characters the two pinned validators classify differently (microscope
+    // pass 1): four that pulldown-cmark reads as whitespace and cmark-gfm as
+    // ordinary characters, and circled and squared letters that
+    // pulldown-cmark reads as punctuation and cmark-gfm as letters. Each
+    // stands on either side of bold, italic, bold and italic, strikethrough
+    // and bold strikethrough text, in a run or a simple field, next to the
+    // edge, a letter, punctuation, a bold run or a run with the same marks,
+    // and is itself the marked text, also between plain letters. XML 1.0
+    // forbids U+000B in a part, so a package cannot carry it, but text set
+    // in memory can. Its legs, in a run only, are added after the package is
+    // read and come last.
+    let mut in_memory = Vec::new();
+    let unlike = [
+        '\u{b}',
+        '\u{85}',
+        '\u{2028}',
+        '\u{2029}',
+        '\u{24b6}',
+        '\u{24d0}',
+        '\u{24e9}',
+        '\u{1f130}',
+        '\u{1f149}',
+        '\u{1f150}',
+        '\u{1f169}',
+        '\u{1f170}',
+        '\u{1f189}',
+    ];
+    for c in unlike {
+        for marks in [BOLD, ITALIC, BOTH, STRIKE, BOLD_STRIKE] {
+            let left = [
+                vec![],
+                vec![("a".to_owned(), PLAIN)],
+                vec![(format!("a{c}"), PLAIN)],
+                vec![(format!("&{c}"), PLAIN)],
+                vec![("b".to_owned(), BOLD), (c.to_string(), PLAIN)],
+                vec![("a".to_owned(), marks)],
+            ];
+            let right = [
+                vec![],
+                vec![("a".to_owned(), PLAIN)],
+                vec![(format!("{c}a"), PLAIN)],
+                vec![(format!("{c}&"), PLAIN)],
+                vec![(c.to_string(), PLAIN), ("b".to_owned(), BOLD)],
+                vec![("a".to_owned(), marks)],
+            ];
+            for content in ["x".to_owned(), "&".to_owned(), c.to_string()] {
+                for holder in [0, 2] {
+                    for (before, before_runs) in left.iter().enumerate() {
+                        for (after, after_runs) in right.iter().enumerate() {
+                            let mut items: Vec<(String, Marks, usize)> = before_runs
+                                .iter()
+                                .map(|(text, marks)| (text.clone(), *marks, 0))
+                                .collect();
+                            items.push((content.clone(), marks, holder));
+                            items.extend(
+                                after_runs
+                                    .iter()
+                                    .map(|(text, marks)| (text.clone(), *marks, 0)),
+                            );
+                            let name = format!(
+                                "U+{:04X} {} {marks:?} {content:?} left {before} right {after}",
+                                c as u32, names[holder]
+                            );
+                            let (xml, expected) = paragraph(&items);
+                            if c == '\u{b}' {
+                                if holder == 0 {
+                                    in_memory.push((name, items, expected));
+                                }
+                                continue;
+                            }
+                            paragraphs.push_str(&xml);
+                            cases.push((name, expected));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // The review's named shapes: bold `a`, bold simple field `b`, then
+    // U+2028 and `c`, the story's own shape. Bold strikethrough `€` before
+    // strikethrough U+0085 and `˂`, which the `_` step wrote as `__€__`.
+    // Strikethrough italic `*`, strikethrough bold circled `a` and
+    // strikethrough `b`, and bold `*` before bold italic circled `a` and an
+    // acute accent, rebuilt from the review's exotic cases 218 and 840, the
+    // latter also after a plain and an italic letter. U+0085 before italic
+    // `&#`.
+    for items in [
+        vec![
+            ("a".to_owned(), BOLD, 0),
+            ("b".to_owned(), BOLD, 2),
+            ("\u{2028}c".to_owned(), PLAIN, 0),
+        ],
+        vec![
+            ("x".to_owned(), ITALIC, 0),
+            ("y".to_owned(), ITALIC, 2),
+            ("\u{2028}a".to_owned(), PLAIN, 0),
+        ],
+        vec![
+            ("\u{20ac}".to_owned(), BOLD_STRIKE, 0),
+            ("\u{85}\u{2c2}".to_owned(), STRIKE, 0),
+        ],
+        vec![
+            ("*".to_owned(), (false, true, true), 0),
+            ("\u{24d0}".to_owned(), BOLD_STRIKE, 0),
+            ("b".to_owned(), STRIKE, 0),
+        ],
+        vec![
+            ("*".to_owned(), BOLD, 0),
+            ("\u{24d0}\u{b4}".to_owned(), BOTH, 0),
+        ],
+        vec![
+            ("c".to_owned(), PLAIN, 0),
+            ("*".to_owned(), BOLD, 0),
+            ("\u{24d0}\u{b4}".to_owned(), BOTH, 0),
+        ],
+        vec![
+            ("c".to_owned(), ITALIC, 0),
+            ("*".to_owned(), BOLD, 0),
+            ("\u{24d0}\u{b4}".to_owned(), BOTH, 0),
+        ],
+        vec![
+            ("\u{85}".to_owned(), PLAIN, 0),
+            ("&#".to_owned(), ITALIC, 0),
+        ],
+    ] {
+        let (xml, expected) = paragraph(&items);
+        paragraphs.push_str(&xml);
+        cases.push((format!("named {items:?}"), expected));
+    }
+
+    // The import trade (Q-F335-7): bold italic `a`, an empty hyperlink, bold
+    // `a`, plain `a` reads as written, through `<strong>` the importer drops.
+    paragraphs.push_str(&format!(
+        "<w:p>{}{empty_link}{}{}</w:p>",
+        run("a", BOTH),
+        run("a", BOLD),
+        run("a", PLAIN)
+    ));
+    cases.push((
+        "import trade".to_owned(),
+        vec![('a', BOTH), ('a', BOLD), ('a', PLAIN)],
+    ));
+    for (name, _, expected) in &in_memory {
+        cases.push((name.clone(), expected.clone()));
+    }
+
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let xml = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let start = xml.find("<w:body>").unwrap() + "<w:body>".len();
+    let end = xml.find("<w:sectPr").unwrap();
+    package.set_part(
+        "/word/document.xml",
+        format!("{}{paragraphs}{}", &xml[..start], &xml[end..]).into_bytes(),
+    );
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    let mut reopened = Document::from_bytes(bytes.get_ref()).unwrap();
+    for (_, items, _) in &in_memory {
+        let mut paragraph = reopened.add_paragraph("");
+        for (text, (bold, italic, strike), _) in items {
+            let mut run = paragraph.add_run(text);
+            if *bold {
+                run.set_bold(true);
+            }
+            if *italic {
+                run.set_italic(true);
+            }
+            if *strike {
+                run.set_strike(true);
+            }
+        }
+    }
+    let markdown = reopened.to_markdown();
+    let written: Vec<&str> = markdown.split_terminator("\n\n").collect();
+    assert_eq!(written.len(), cases.len());
+
+    // Read with the importer's parser: every character with its marks, the
+    // writer's `<strong>`, `<em>` and `<del>` fallback included. `back`
+    // turns a character of the parsed text back into the document's, or
+    // drops it.
+    let read_with = |markdown: &str, back: &dyn Fn(char) -> Option<char>| {
+        let (mut bold, mut italic, mut strike) = (0, 0, 0);
+        let mut read: Vec<Vec<(char, Marks)>> = Vec::new();
+        for event in pulldown_cmark::Parser::new_ext(
+            markdown,
+            pulldown_cmark::Options::ENABLE_TABLES | pulldown_cmark::Options::ENABLE_STRIKETHROUGH,
+        ) {
+            use pulldown_cmark::{Event, Tag, TagEnd};
+            let marks = (bold > 0, italic > 0, strike > 0);
+            let text = |text: &str, read: &mut Vec<Vec<(char, Marks)>>| {
+                read.last_mut().unwrap().extend(
+                    text.chars()
+                        .filter_map(back)
+                        .filter(|c| !c.is_whitespace())
+                        .map(|c| (c, marks)),
+                )
+            };
+            match event {
+                Event::Start(Tag::Paragraph) => read.push(Vec::new()),
+                Event::Start(Tag::Strong) => bold += 1,
+                Event::End(TagEnd::Strong) => bold -= 1,
+                Event::Start(Tag::Emphasis) => italic += 1,
+                Event::End(TagEnd::Emphasis) => italic -= 1,
+                Event::Start(Tag::Strikethrough) => strike += 1,
+                Event::End(TagEnd::Strikethrough) => strike -= 1,
+                Event::InlineHtml(html) => match html.as_ref() {
+                    "<strong>" => bold += 1,
+                    "</strong>" => bold -= 1,
+                    "<em>" => italic += 1,
+                    "</em>" => italic -= 1,
+                    "<del>" => strike += 1,
+                    "</del>" => strike -= 1,
+                    other => text(other, &mut read),
+                },
+                Event::Text(t) | Event::Code(t) => text(&t, &mut read),
+                _ => {}
+            }
+        }
+        read
+    };
+    // Parse each written paragraph separately so a whitespace-only case,
+    // which CommonMark does not expose as a paragraph, retains its position.
+    let read_one = |markdown: &str, back: &dyn Fn(char) -> Option<char>| {
+        let mut read = read_with(markdown, back);
+        assert!(read.len() <= 1, "one case produced multiple paragraphs");
+        read.pop().unwrap_or_default()
+    };
+    let read: Vec<_> = written.iter().map(|text| read_one(text, &Some)).collect();
+    // cmark-gfm, the other pinned validator, reads the four characters of
+    // `unlike` that pulldown-cmark counts as whitespace as ordinary
+    // characters, and the letters that pulldown-cmark counts as punctuation
+    // as letters. Reading again with each replaced by a private use
+    // character, ordinary to pulldown-cmark, models that classification, so
+    // a form only one validator reads as emphasis fails here too.
+    let modelled: String = markdown
+        .chars()
+        .map(|c| match unlike.iter().position(|&u| u == c) {
+            Some(0..4) => '\u{e000}',
+            Some(at) => char::from_u32(0xf0000 + at as u32).unwrap(),
+            None => c,
+        })
+        .collect();
+    let read_as_cmark_gfm: Vec<_> = modelled
+        .split_terminator("\n\n")
+        .map(|text| {
+            read_one(text, &|c| match c {
+                '\u{e000}' => None,
+                '\u{f0000}'..='\u{f00ff}' => Some(unlike[c as usize - 0xf0000]),
+                c => Some(c),
+            })
+        })
+        .collect();
+    assert_eq!(read_as_cmark_gfm.len(), cases.len());
+    let wrong: Vec<String> = cases
+        .iter()
+        .zip(read.iter().zip(&read_as_cmark_gfm))
+        .zip(&written)
+        .filter(|(((_, expected), (read, modelled)), _)| expected != *read || expected != *modelled)
+        .map(|(((name, expected), (read, _)), written)| {
+            let reader = if expected != read {
+                "pulldown-cmark"
+            } else {
+                "cmark-gfm classes"
+            };
+            format!("{name}, {reader}: {written:?}")
+        })
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "{} of {} cases lose emphasis, first {:?}",
+        wrong.len(),
+        cases.len(),
+        &wrong[..wrong.len().min(12)]
+    );
+
+    // The writer's own forms for the shapes the story names: a bold `&` in a
+    // field before a letter, where no delimiter can close, bold and bold
+    // italic on both sides of a field, which alternate `**` and `__`,
+    // an italic that closes and opens again at a field, which `*x**y*`
+    // would leave to the rule of three, strikethrough kept innermost, the
+    // italic that reopens after a strikethrough tag, three marks opening
+    // together with `*`, the text on either side of an empty hyperlink, and
+    // a hyperlink holding only a space, and the import trade's form. Then
+    // the characters the validators classify differently: a bold `&` after
+    // U+2028, the story's shape before U+2028, bold strikethrough `€` before
+    // U+0085, a bold circled letter between letters and case 218.
+    for form in [
+        "<strong>&</strong>a",
+        "a<strong>&</strong>a",
+        "**b**__x__**b**",
+        "***c***___x___***c***",
+        "*i*_x_",
+        "**~~x~~**<del>s</del>",
+        "**a**_&_<strong><del><em>&</em> a</del></strong>",
+        "**~~*a*a~~**",
+        "**a**__b__",
+        "*a*_b_",
+        "~~a~~<del>b</del>",
+        "*a*[ ](https://example.com/)*b*",
+        "***a***<strong>a</strong>a",
+        "a\u{2028}<strong>&</strong>",
+        "**a**<strong>b</strong>\u{2028}c",
+        "<del><strong>\u{20ac}</strong>\u{85}\u{2c2}</del>",
+        "a<strong>\u{24b6}</strong>a",
+        "<del>_\\*_<strong>\u{24d0}</strong>b</del>",
+    ] {
+        assert!(written.contains(&form), "{form:?} missing");
+    }
+
+    // `Document::from_markdown` drops raw Markdown HTML today, so the second
+    // `a` loses its bold on import, with a diagnostic for each tag. F-X344
+    // imports the inline HTML emphasis this writer writes and moves this pin.
+    // Each imported character with its bold and italic: the first `a` keeps
+    // both, the second loses its bold, the third stays plain.
+    let imported = Document::from_markdown("***a***<strong>a</strong>a\n\n").unwrap();
+    let characters: Vec<(char, bool, bool)> = imported
+        .document
+        .paragraphs()
+        .iter()
+        .flat_map(|paragraph| paragraph.runs().collect::<Vec<_>>())
+        .flat_map(|run| {
+            let (bold, italic) = (run.is_bold(), run.is_italic());
+            run.text()
+                .chars()
+                .map(move |c| (c, bold, italic))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert_eq!(
+        characters,
+        [('a', true, true), ('a', false, false), ('a', false, false)]
+    );
+    let dropped = imported
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.message == "dropped raw Markdown HTML")
+        .count();
+    assert_eq!(dropped, 2);
 }
 
 #[test]
