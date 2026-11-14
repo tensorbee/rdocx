@@ -101,7 +101,7 @@
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
 | F-X363 | Use physical template table-child offsets in BOM parts | S | pending | - |
-| F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | pending | - |
+| F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | in-progress | codex |
 
 ## Sequencing note
 
