@@ -9736,3 +9736,13 @@ The settings model writes `w:` children bare under a settings group whose start 
 **Spec reference**: 10-bindings-spec.md template ranges and rich merge, 04-opc-and-packaging.md scoped publication.
 
 A `w:hyperlink` element that carries both an external `r:id` target and a `w:anchor` points at a bookmark in the external target, but when the hyperlink sits inside a template range copy or a rich merge record, the copy renames its anchor as if it named a bookmark in this document. Found by the F-X331 design revision 4 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-60 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Follow `w:anchor` only on a hyperlink with no external relationship, matching the F-X331 rule for the `HYPERLINK \l` field slot, on every template route and in rich merge, and pin both shapes. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X349, Keep no-break and soft hyphens in field result text
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X337
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md Markdown conversion and text extraction.
+
+The field display projection in rdocx-oxml (`CT_R::content_text`) writes nothing for a no-break hyphen or a soft hyphen inside a run of a complex field result, so every reader of that projection, Markdown conversion included, loses them, while the same characters outside a field are kept. Found by the F-X337 design revision 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-61 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Project both hyphens into a field's display segments the way the plain run readers do, check every consumer of that projection, and pin field result legs in Markdown conversion and text extraction. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds an affected field result, which the plan must then declare.

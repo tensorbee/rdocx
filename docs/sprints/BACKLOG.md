@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 373 | 324 | 21 | 24 |
-| **Total** | **704** | **606** | **21** | **73** |
+| X, Cross-cutting | 374 | 324 | 21 | 25 |
+| **Total** | **705** | **606** | **21** | **74** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -928,6 +928,7 @@ HLD14 contract before adopting contributor changes.
 | F-X346 | Expand template ranges that hold legacy form fields | S96.1 | S | pending |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S96.1 | S | pending |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S96.1 | S | pending |
+| F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
