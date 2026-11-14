@@ -93,7 +93,7 @@
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | pending | - |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S | pending | - |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | pending | - |
-| F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | pending | - |
+| F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | in-progress | codex |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M | pending | - |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
 
