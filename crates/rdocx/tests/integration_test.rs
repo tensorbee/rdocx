@@ -27968,7 +27968,13 @@ fn content_control_create_round_trips_each_placement() {
     );
     assert_order(&block, "w:showingPlcHdr", "w:richText");
     assert!(block.contains("w15:val=\"boundingBox\""), "{block}");
-    assert!(!block.contains("w:sdt><w:sdt"), "{block}");
+    // No control directly nested in or following another. The block's own
+    // start tag no longer carries redundant declarations, so match the next
+    // element name exactly rather than the `w:sdt><w:sdt` prefix of `<w:sdtPr`.
+    assert!(
+        !block.contains("w:sdt><w:sdt>") && !block.contains("w:sdt><w:sdt "),
+        "{block}"
+    );
 
     let paragraph_control = story_control_xml(&document, &body, "body-paragraph");
     assert!(paragraph_control.contains("<w:text"), "{paragraph_control}");

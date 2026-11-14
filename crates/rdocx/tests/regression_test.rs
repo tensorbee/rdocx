@@ -405726,9 +405726,15 @@ fn fx202_paired_distinct_siblings_three_branches_and_unequal_runs() {
             .unwrap()
             .start();
     let text_end = text_start + output[text_start..].find("</w:p>").unwrap() + "</w:p>".len();
-    let paragraph =
-        rdocx_oxml::text::CT_P::from_xml_fragment(&output.as_bytes()[text_start..text_end])
-            .unwrap();
+    // The cut paragraph inherits `w` from the part. Bind it locally before
+    // parsing the paragraph on its own.
+    let cut = &output[text_start..text_end];
+    let cut = if cut.starts_with("<w:p xmlns:w=") {
+        cut.to_owned()
+    } else {
+        cut.replacen("<w:p", &format!(r#"<w:p xmlns:w="{W_NS}""#), 1)
+    };
+    let paragraph = rdocx_oxml::text::CT_P::from_xml_fragment(cut.as_bytes()).unwrap();
     assert_eq!(paragraph.runs.len(), 2);
     assert_eq!(
         paragraph.runs[0]

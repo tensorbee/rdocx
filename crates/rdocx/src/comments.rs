@@ -7146,7 +7146,7 @@ mod tests {
     const WORD_VERSION: &str = "16.114.4";
     const WORD_BUILD: &str = "16.114.26110224";
     const WORD_COMMENT_CANDIDATE_SHA256: &str =
-        "03ca23e64efcb01433b403db1f63712851dd37ec1bb4cb89eb6c4b9f00e140d3";
+        "1189834a3dad8fbaef2867d590e01adfcd3d520aa1181c7a6871bab26f61543b";
 
     fn word_comment_candidate() -> Document {
         let mut document =

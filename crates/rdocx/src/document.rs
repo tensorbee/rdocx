@@ -15432,6 +15432,17 @@ pub(crate) fn story_namespace_scope_at(
     xml: &[u8],
     offset: usize,
 ) -> Result<BTreeMap<String, String>> {
+    let (inherited, changed) = story_namespace_frames_at(xml, offset)?;
+    Ok(changed.unwrap_or(inherited))
+}
+
+/// The namespace scope the element at `offset` inherits from its parent, and
+/// the scope its own declarations give it when they change that scope.
+#[allow(clippy::type_complexity)]
+fn story_namespace_frames_at(
+    xml: &[u8],
+    offset: usize,
+) -> Result<(BTreeMap<String, String>, Option<BTreeMap<String, String>>)> {
     #[cfg(test)]
     FX237_PREFIX_NAMESPACE_BYTES.set(FX237_PREFIX_NAMESPACE_BYTES.get() + offset.min(xml.len()));
     let source_displacement = story_xml_source_displacement(xml);
@@ -15456,7 +15467,7 @@ pub(crate) fn story_namespace_scope_at(
                 let inherited = scopes.last().expect("initial namespace scope");
                 let changed = changed_story_namespace_scope(inherited, &element)?;
                 if before == offset {
-                    return Ok(changed.unwrap_or_else(|| inherited.clone()));
+                    return Ok((scopes.pop().expect("initial namespace scope"), changed));
                 }
                 changed_frames.push(changed.is_some());
                 if let Some(scope) = changed {
@@ -15466,8 +15477,8 @@ pub(crate) fn story_namespace_scope_at(
             Event::Empty(element) => {
                 if before == offset {
                     let inherited = scopes.last().expect("initial namespace scope");
-                    return Ok(changed_story_namespace_scope(inherited, &element)?
-                        .unwrap_or_else(|| inherited.clone()));
+                    let changed = changed_story_namespace_scope(inherited, &element)?;
+                    return Ok((scopes.pop().expect("initial namespace scope"), changed));
                 }
             }
             Event::End(_) => {
@@ -16435,6 +16446,300 @@ pub(crate) fn close_content_fragment_namespaces(
     Ok(closed)
 }
 
+/// Bind `fragment` for the element it replaces at `offset` in `xml`. Every
+/// binding in scope there is closed onto the fragment root, then each
+/// declaration on that root or on a run inside it that repeats a binding the
+/// parent already holds is dropped, so the fragment declares only what its
+/// position does not, as the writer does.
+fn place_content_fragment_namespaces(
+    xml: &[u8],
+    offset: usize,
+    fragment: &[u8],
+) -> Result<Vec<u8>> {
+    let (inherited, changed) = story_namespace_frames_at(xml, offset)?;
+    let closed =
+        close_content_fragment_namespaces(fragment, changed.as_ref().unwrap_or(&inherited))?;
+    let parent = with_writer_root_guarantee(xml, inherited)?;
+    strip_inherited_fragment_declarations(&closed, &parent)
+}
+
+/// The scope a placement in `xml` strips against: `scope`, plus each writer
+/// root binding of a main part whose prefix no ancestor binds, to any URI.
+fn with_writer_root_guarantee(
+    xml: &[u8],
+    mut scope: BTreeMap<String, String>,
+) -> Result<BTreeMap<String, String>> {
+    for (prefix, namespace) in writer_root_guarantee(xml)? {
+        scope.entry(prefix).or_insert(namespace);
+    }
+    Ok(scope)
+}
+
+/// The writer's main-part root always binds `r`, `mc` and `wp`
+/// (`CT_Document::root_start`), and `set_story_source_xml` declares on a main
+/// part root each of them that the part uses and the root lacks. A placement
+/// in the main part therefore strips against them too, so the saved bytes do
+/// not depend on whether the writer has re-rooted the part yet. Empty for a
+/// related part.
+fn writer_root_guarantee(xml: &[u8]) -> Result<BTreeMap<String, String>> {
+    let mut reader = quick_xml::Reader::from_reader(xml);
+    let root = loop {
+        match reader
+            .read_event()
+            .map_err(|error| Error::Other(format!("story root scan failed: {error}")))?
+        {
+            Event::Start(root) | Event::Empty(root) => break root.into_owned(),
+            Event::Eof => return Ok(BTreeMap::new()),
+            _ => {}
+        }
+    };
+    let declarations = namespace_declarations(&root)?;
+    let name = root.name();
+    let (prefix, local) = match name.as_ref().iter().position(|byte| *byte == b':') {
+        Some(at) => (&name.as_ref()[..at], &name.as_ref()[at + 1..]),
+        None => (&b""[..], name.as_ref()),
+    };
+    let key = if prefix.is_empty() {
+        "xmlns".to_owned()
+    } else {
+        format!("xmlns:{}", String::from_utf8_lossy(prefix))
+    };
+    let main = local == b"document"
+        && declarations
+            .iter()
+            .any(|(name, value)| *name == key && value == WORD_NAMESPACE);
+    if !main {
+        return Ok(BTreeMap::new());
+    }
+    Ok(WRITER_ROOT_BINDINGS
+        .iter()
+        .filter(|(prefix, _)| {
+            let name = format!("xmlns:{prefix}");
+            !declarations.iter().any(|(declared, _)| *declared == name)
+        })
+        .map(|(prefix, namespace)| ((*prefix).to_owned(), (*namespace).to_owned()))
+        .collect())
+}
+
+/// The bindings `CT_Document::root_start` emits on every main-part root.
+const WRITER_ROOT_BINDINGS: [(&str, &str); 3] = [
+    ("r", rdocx_oxml::namespace::R_NS),
+    ("mc", MC_NS),
+    ("wp", drawing_ns::WP),
+];
+
+/// Declare on a main part's root each writer root binding the part uses by a
+/// qualified name and the root does not bind, as `declare_w14_on_part_root`
+/// does for `w14`. Each declaration goes directly before the first root
+/// declaration that `CT_Document::root_start` would emit after it (`w`, `r`,
+/// `mc`, `wp`, then every other binding), otherwise after the last
+/// declaration. A root in the writer's order keeps it, and a later re-root
+/// emits the same bytes whether or not the declaration came first.
+fn declare_writer_root_bindings(xml: &mut Vec<u8>) -> Result<()> {
+    let guarantee = writer_root_guarantee(xml)?;
+    if guarantee.is_empty() {
+        return Ok(());
+    }
+    // The reader skips a leading byte order mark without counting it.
+    let source_displacement = story_xml_source_displacement(xml);
+    let mut reader = quick_xml::Reader::from_reader(xml.as_slice());
+    let root_end = loop {
+        match reader
+            .read_event()
+            .map_err(|error| Error::Other(format!("story root scan failed: {error}")))?
+        {
+            Event::Start(_) => break source_displacement + reader.buffer_position() as usize,
+            Event::Empty(_) | Event::Eof => return Ok(()),
+            _ => {}
+        }
+    };
+    let used = |body: &[u8], prefix: &str| {
+        let name = format!("{prefix}:");
+        body.windows(name.len() + 1).any(|window| {
+            matches!(window[0], b'<' | b'/' | b' ' | b'\t' | b'\r' | b'\n')
+                && &window[1..] == name.as_bytes()
+        })
+    };
+    let missing = WRITER_ROOT_BINDINGS
+        .iter()
+        .filter(|(prefix, _)| guarantee.contains_key(*prefix) && used(&xml[root_end..], prefix))
+        .collect::<Vec<_>>();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let tag_start = xml[..root_end]
+        .iter()
+        .rposition(|byte| *byte == b'<')
+        .ok_or_else(|| Error::Other("main part root has no start tag".into()))?;
+    let mut root_end = root_end;
+    let rank = |prefix: &str| {
+        ["w", "r", "mc", "wp"]
+            .iter()
+            .position(|name| *name == prefix)
+            .unwrap_or(4)
+    };
+    for (prefix, namespace) in missing {
+        let tag = &xml[tag_start..root_end];
+        let declarations = root_declarations(tag);
+        let element_end = tag
+            .iter()
+            .position(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))
+            .unwrap_or(tag.len() - 1);
+        let at = declarations
+            .iter()
+            .find(|(name, _, _)| rank(name) > rank(prefix))
+            .map(|(_, start, _)| *start)
+            .or_else(|| declarations.last().map(|(_, _, end)| *end))
+            .unwrap_or(element_end);
+        let declaration = format!(r#" xmlns:{prefix}="{namespace}""#);
+        let length = declaration.len();
+        xml.splice(tag_start + at..tag_start + at, declaration.into_bytes());
+        root_end += length;
+    }
+    Ok(())
+}
+
+/// Each namespace declaration on a start tag, in order, as its prefix (empty
+/// for `xmlns`), the offset of the whitespace before it and the offset just
+/// past its closing quote.
+fn root_declarations(tag: &[u8]) -> Vec<(String, usize, usize)> {
+    let mut declarations = Vec::new();
+    let mut at = tag
+        .iter()
+        .position(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))
+        .unwrap_or(tag.len());
+    loop {
+        let start = at;
+        while tag.get(at).is_some_and(u8::is_ascii_whitespace) {
+            at += 1;
+        }
+        if at == start || tag.get(at).is_none_or(|byte| matches!(byte, b'>' | b'/')) {
+            return declarations;
+        }
+        let name_start = at;
+        while tag
+            .get(at)
+            .is_some_and(|byte| !byte.is_ascii_whitespace() && *byte != b'=')
+        {
+            at += 1;
+        }
+        let name = &tag[name_start..at];
+        while tag.get(at).is_some_and(u8::is_ascii_whitespace) {
+            at += 1;
+        }
+        if tag.get(at) != Some(&b'=') {
+            return declarations;
+        }
+        at += 1;
+        while tag.get(at).is_some_and(u8::is_ascii_whitespace) {
+            at += 1;
+        }
+        let Some(&quote) = tag.get(at).filter(|byte| matches!(byte, b'"' | b'\'')) else {
+            return declarations;
+        };
+        let Some(close) = tag[at + 1..].iter().position(|byte| *byte == quote) else {
+            return declarations;
+        };
+        at += close + 2;
+        if name == b"xmlns" {
+            declarations.push((String::new(), start, at));
+        } else if let Some(prefix) = name.strip_prefix(b"xmlns:") {
+            declarations.push((String::from_utf8_lossy(prefix).into_owned(), start, at));
+        }
+    }
+}
+
+/// Drop each namespace declaration that repeats a binding `parent` already
+/// holds, from the start tag of each top-level element of `fragment` and of
+/// each Word run inside it, unless an element between them binds the prefix
+/// to another URI. A dropped declaration binds its prefix to the URI already
+/// in scope there, so no name in the fragment resolves differently. Other
+/// descendants keep their declarations. One pass, each byte copied once.
+fn strip_inherited_fragment_declarations(
+    fragment: &[u8],
+    parent: &BTreeMap<String, String>,
+) -> Result<Vec<u8>> {
+    let mut reader = quick_xml::Reader::from_reader(fragment);
+    reader.config_mut().trim_text(false);
+    // The scope in force, as given by `parent` and the declarations of the
+    // open fragment elements, and for each open element whether it declared
+    // anything and so pushed a scope of its own.
+    let mut scopes = vec![parent.clone()];
+    let mut declared = Vec::new();
+    let mut stripped = Vec::with_capacity(fragment.len());
+    let mut copied = 0;
+    loop {
+        let before = reader.buffer_position() as usize;
+        let event = reader
+            .read_event()
+            .map_err(|error| Error::Other(format!("fragment namespace scan failed: {error}")))?;
+        let (element, opens) = match &event {
+            Event::Start(element) => (element, true),
+            Event::Empty(element) => (element, false),
+            Event::End(_) => {
+                if declared.pop() == Some(true) {
+                    scopes.pop();
+                }
+                continue;
+            }
+            Event::Eof => break,
+            _ => continue,
+        };
+        let after = reader.buffer_position() as usize;
+        let inherited = scopes.last().expect("fragment namespace scope");
+        let declarations = namespace_declarations(element)?
+            .into_iter()
+            .map(|(name, namespace)| {
+                let prefix = name.strip_prefix("xmlns:").unwrap_or("").to_owned();
+                (name, prefix, namespace)
+            })
+            .collect::<Vec<_>>();
+        let name = element.name();
+        let (prefix, local) = match name.as_ref().iter().position(|byte| *byte == b':') {
+            Some(at) => (&name.as_ref()[..at], &name.as_ref()[at + 1..]),
+            None => (&b""[..], name.as_ref()),
+        };
+        let prefix = String::from_utf8_lossy(prefix);
+        let namespace = declarations
+            .iter()
+            .rev()
+            .find(|(_, declared, _)| *declared == prefix)
+            .map(|(_, _, namespace)| namespace)
+            .or_else(|| inherited.get(prefix.as_ref()));
+        let word_run = local == b"r" && namespace.map(String::as_str) == Some(WORD_NAMESPACE);
+        if declared.is_empty() || word_run {
+            let removable = declarations
+                .iter()
+                .filter(|(_, prefix, namespace)| {
+                    parent.get(prefix) == Some(namespace)
+                        && inherited.get(prefix) == Some(namespace)
+                })
+                .map(|(name, _, namespace)| (name.clone(), namespace.clone()))
+                .collect::<Vec<_>>();
+            if !removable.is_empty() {
+                stripped.extend_from_slice(&fragment[copied..before]);
+                stripped.extend(strip_marker_root_namespace_declarations(
+                    &fragment[before..after],
+                    &removable,
+                )?);
+                copied = after;
+            }
+        }
+        if opens {
+            declared.push(!declarations.is_empty());
+            if !declarations.is_empty() {
+                let mut scope = inherited.clone();
+                for (_, prefix, namespace) in declarations {
+                    scope.insert(prefix, namespace);
+                }
+                scopes.push(scope);
+            }
+        }
+    }
+    stripped.extend_from_slice(&fragment[copied..]);
+    Ok(stripped)
+}
+
 fn reject_section_owning_content_fragment(fragment: &ContentFragment) -> Result<()> {
     let xml = close_content_fragment_namespaces(&fragment.xml, &fragment.namespace_scope)?;
     let mut wrapped = format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body>"#).into_bytes();
@@ -16891,6 +17196,11 @@ fn insert_story_fragment(
     boundary: usize,
     fragment: Vec<u8>,
 ) -> Result<()> {
+    // The inserted items become children of the owner, so declarations that
+    // repeat the owner's own scope are dropped from their start tags.
+    let parent =
+        with_writer_root_guarantee(source, story_namespace_scope_at(source, owner.full.start)?)?;
+    let fragment = strip_inherited_fragment_declarations(&fragment, &parent)?;
     let mut reader = quick_xml::Reader::from_reader(&source[owner.full.clone()]);
     let mut buffer = Vec::new();
     let empty_name = loop {
@@ -17618,6 +17928,7 @@ fn set_story_source_xml_in(
             )
         } else {
             let mut xml = xml;
+            declare_writer_root_bindings(&mut xml)?;
             declare_w14_on_part_root(&mut xml)?;
             (xml, None)
         };
@@ -33746,6 +34057,7 @@ impl Document {
         let scope = story_namespace_scope_at(&xml, item.full.start)?;
         let raw = close_content_fragment_namespaces(&xml[item.full.clone()], &scope)?;
         let updated = crate::building_block::bind_placeholder_xml(&raw, entry)?;
+        let updated = place_content_fragment_namespaces(&xml, item.full.start, &updated)?;
         xml.splice(item.full, updated);
         set_story_source_xml(&mut candidate, &part, xml)?;
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -34057,7 +34369,7 @@ impl Document {
             .insert_accepted_run(position.run_index, run)
             .map_err(|error| Error::Other(format!("field insertion boundary: {error}")))?;
         let replacement = serialize_content_fragment(BodyContent::Paragraph(Box::new(paragraph)))?;
-        let replacement = close_content_fragment_namespaces(&replacement, &scope)?;
+        let replacement = place_content_fragment_namespaces(&xml, item.full.start, &replacement)?;
         xml.splice(item.full, replacement);
         set_story_source_xml(self, &part_name, xml)
     }
@@ -34212,9 +34524,8 @@ impl Document {
         edits.sort_by_key(|item| std::cmp::Reverse(item.0.start));
         let mut updated = source_xml;
         for (span, paragraph) in edits {
-            let scope = story_namespace_scope_at(&updated, span.start)?;
             let xml = serialize_content_fragment(BodyContent::Paragraph(Box::new(paragraph)))?;
-            let xml = close_content_fragment_namespaces(&xml, &scope)?;
+            let xml = place_content_fragment_namespaces(&updated, span.start, &xml)?;
             updated.splice(span, xml);
         }
         let updated = match anchor {
@@ -37794,18 +38105,15 @@ impl Document {
         if let Some(ranges) = paired {
             let mut edits = Vec::with_capacity(ranges.len());
             for range in ranges {
-                let scope = story_namespace_scope_at(&xml, range.start)?;
-                edits.push((
-                    range,
-                    close_content_fragment_namespaces(&replacement, &scope)?,
-                ));
+                let placed = place_content_fragment_namespaces(&xml, range.start, &replacement)?;
+                edits.push((range, placed));
             }
             for (range, bytes) in edits.into_iter().rev() {
                 xml.splice(range, bytes);
             }
         } else {
-            let scope = story_namespace_scope_at(&xml, item_range.start)?;
-            let replacement = close_content_fragment_namespaces(&replacement, &scope)?;
+            let replacement =
+                place_content_fragment_namespaces(&xml, item_range.start, &replacement)?;
             xml.splice(item_range, replacement);
         }
         set_story_source_xml(&mut candidate, &part_name, xml)?;
@@ -52557,9 +52865,15 @@ impl Document {
             &mut operation,
         )? {
             for edit in edits.into_iter().rev() {
-                xml.splice(edit.range, edit.raw);
+                let (parent, _) = story_namespace_frames_at(&xml, edit.range.start)?;
+                let parent = with_writer_root_guarantee(&xml, parent)?;
+                let raw = strip_inherited_fragment_declarations(&edit.raw, &parent)?;
+                xml.splice(edit.range, raw);
             }
         } else {
+            let (parent, _) = story_namespace_frames_at(&xml, span.start)?;
+            let parent = with_writer_root_guarantee(&xml, parent)?;
+            let raw = strip_inherited_fragment_declarations(&raw, &parent)?;
             xml.splice(span, raw);
         }
         drop(canonical);
@@ -58304,7 +58618,7 @@ mod tests {
         let main = String::from_utf8(expected["word/document.xml"].clone()).unwrap();
         let bare = "<w:p><w:r><w:t>first cell</w:t></w:r></w:p>";
         assert_eq!(main.matches(bare).count(), 1);
-        let edited = FX286_RELATED_CLOSED.replace(">first cell<", ">F286 direct cell changed<");
+        let edited = bare.replace(">first cell<", ">F286 direct cell changed<");
         expected.insert(
             "word/document.xml".to_owned(),
             main.replacen(bare, &edited, 1).into_bytes(),
@@ -58439,6 +58753,1391 @@ mod tests {
             assert_eq!(document.document, before_model);
             assert_eq!(document.package.parts, before_parts);
         }
+    }
+
+    const FX320_R_NS: &str = rdocx_oxml::namespace::R_NS;
+
+    /// Every element and attribute name, and every token of `mc:Ignorable`,
+    /// `mc:ProcessContent`, `mc:MustUnderstand` and `Requires`, whose prefix no
+    /// declaration in scope binds.
+    fn fx320_unresolved_prefixes(xml: &[u8]) -> Vec<String> {
+        fn visit(
+            element: &BytesStart<'_>,
+            stack: &mut Vec<BTreeMap<String, String>>,
+            missing: &mut Vec<String>,
+            push: bool,
+        ) {
+            let mut scope = stack.last().unwrap().clone();
+            let mut attributes = Vec::new();
+            for attribute in element.attributes() {
+                let attribute = attribute.unwrap();
+                let key = String::from_utf8(attribute.key.as_ref().to_vec()).unwrap();
+                let value = attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                    .unwrap()
+                    .into_owned();
+                if key == "xmlns" {
+                    scope.insert(String::new(), value);
+                } else if let Some(prefix) = key.strip_prefix("xmlns:") {
+                    scope.insert(prefix.to_owned(), value);
+                } else {
+                    attributes.push((key, value));
+                }
+            }
+            let name = String::from_utf8(element.name().as_ref().to_vec()).unwrap();
+            let element_mc = name
+                .split_once(':')
+                .is_some_and(|(prefix, _)| scope.get(prefix).map(String::as_str) == Some(MC_NS));
+            if let Some((prefix, _)) = name.split_once(':')
+                && !scope.contains_key(prefix)
+            {
+                missing.push(format!("element {name}"));
+            }
+            for (key, value) in attributes {
+                let local = match key.split_once(':') {
+                    Some((prefix, local)) => {
+                        if !scope.contains_key(prefix) {
+                            missing.push(format!("attribute {key}"));
+                        }
+                        (scope.get(prefix).map(String::as_str) == Some(MC_NS))
+                            .then(|| local.to_owned())
+                    }
+                    None => (element_mc && key == "Requires").then(|| key.clone()),
+                };
+                if matches!(
+                    local.as_deref(),
+                    Some("Ignorable" | "ProcessContent" | "MustUnderstand" | "Requires")
+                ) {
+                    for token in value.split_whitespace() {
+                        let prefix = token.split_once(':').map_or(token, |(prefix, _)| prefix);
+                        if !scope.contains_key(prefix) {
+                            missing.push(format!("value {key}={token}"));
+                        }
+                    }
+                }
+            }
+            if push {
+                stack.push(scope);
+            }
+        }
+        let mut reader = quick_xml::Reader::from_reader(xml);
+        let mut stack = vec![BTreeMap::from([(
+            "xml".to_owned(),
+            XML_NAMESPACE.to_owned(),
+        )])];
+        let mut missing = Vec::new();
+        loop {
+            match reader.read_event().unwrap() {
+                Event::Start(element) => visit(&element, &mut stack, &mut missing, true),
+                Event::Empty(element) => visit(&element, &mut stack, &mut missing, false),
+                Event::End(_) => {
+                    stack.pop();
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        missing
+    }
+
+    fn fx320_sha(bytes: &[u8]) -> String {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(bytes)
+            .iter()
+            .take(4)
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    /// How many namespace declarations sit on Word paragraph, table, control
+    /// and run start tags below the root, of any prefix and in any attribute
+    /// position. Only the Word namespace counts, so `m:r`, `a:r` and `a:p`,
+    /// on which the writer emits its own bindings, do not.
+    fn fx320_item_declarations(xml: &[u8]) -> usize {
+        let mut reader = quick_xml::Reader::from_reader(xml);
+        let mut scopes = vec![BTreeMap::<String, String>::new()];
+        let mut count = 0;
+        loop {
+            let (element, opens) = match reader.read_event().unwrap() {
+                Event::Start(element) => (element, true),
+                Event::Empty(element) => (element, false),
+                Event::End(_) => {
+                    scopes.pop();
+                    continue;
+                }
+                Event::Eof => break,
+                _ => continue,
+            };
+            let mut scope = scopes.last().unwrap().clone();
+            let mut declarations = 0;
+            for attribute in element.attributes() {
+                let attribute = attribute.unwrap();
+                let key = String::from_utf8(attribute.key.as_ref().to_vec()).unwrap();
+                let prefix = match key.strip_prefix("xmlns") {
+                    Some("") => "",
+                    Some(rest) => match rest.strip_prefix(':') {
+                        Some(prefix) => prefix,
+                        None => continue,
+                    },
+                    None => continue,
+                };
+                let value = String::from_utf8(attribute.value.to_vec()).unwrap();
+                scope.insert(prefix.to_owned(), value);
+                declarations += 1;
+            }
+            let name = String::from_utf8(element.name().as_ref().to_vec()).unwrap();
+            let (prefix, local) = name.split_once(':').unwrap_or(("", name.as_str()));
+            let item = matches!(local, "p" | "tbl" | "sdt" | "r")
+                && scope.get(prefix).map(String::as_str) == Some(WORD_NAMESPACE);
+            if scopes.len() > 1 && item {
+                count += declarations;
+            }
+            if opens {
+                scopes.push(scope);
+            }
+        }
+        count
+    }
+
+    /// The saved part's length and sha256 prefix, its item and run
+    /// declarations, and every unresolved prefix. The saved package must
+    /// reopen.
+    fn fx320_part(saved: &[u8], part: &str) -> String {
+        Document::from_bytes(saved).unwrap();
+        let package = OpcPackage::from_reader_with_limits(
+            std::io::Cursor::new(saved),
+            PackageReadLimits::UNBOUNDED,
+        )
+        .unwrap();
+        let xml = package.get_part(part).unwrap();
+        let local = fx320_item_declarations(xml);
+        format!(
+            "{} {} item-xmlns {local} unresolved {:?}",
+            xml.len(),
+            fx320_sha(xml),
+            fx320_unresolved_prefixes(xml)
+        )
+    }
+
+    fn fx320_main(mut document: Document) -> String {
+        fx320_part(&document.to_bytes().unwrap(), "/word/document.xml")
+    }
+
+    fn fx320_edited(mut document: Document, edit: impl FnOnce(&mut Document)) -> String {
+        edit(&mut document);
+        fx320_main(document)
+    }
+
+    /// A main part placed in a fresh package, opened through the writer and
+    /// reopened from its saved bytes.
+    fn fx320_opened(main: &[u8]) -> Document {
+        let mut seed = Document::new();
+        seed.package.set_part("/word/document.xml", main.to_vec());
+        let mut document = Document::from_package(seed.package).unwrap();
+        Document::from_bytes(&document.to_bytes().unwrap()).unwrap()
+    }
+
+    fn fx320_p1() -> Document {
+        Document::from_bytes(&fx286_related_p1_bytes()).unwrap()
+    }
+
+    /// A saved and reopened document whose body paragraph anchors a text box
+    /// holding the paragraph `box`, written into both branches of its
+    /// `mc:AlternateContent`.
+    fn fx320_text_box_document() -> Document {
+        let mut boxed = Document::new();
+        boxed.add_paragraph("anchor");
+        let body = fx320_story(&boxed, StoryKind::Body);
+        boxed
+            .add_text_box_to_story(
+                &body,
+                "box",
+                TextBoxOptions {
+                    width: crate::Length::pt(120.0),
+                    height: crate::Length::pt(40.0),
+                    anchor: crate::PictureAnchor {
+                        horizontal_relative_from: crate::DrawingHorizontalRelativeFrom::Column,
+                        horizontal_offset: crate::Length::pt(12.0),
+                        horizontal_alignment: None,
+                        vertical_relative_from: crate::DrawingVerticalRelativeFrom::Paragraph,
+                        vertical_offset: crate::Length::pt(6.0),
+                        vertical_alignment: None,
+                        wrap: crate::DrawingWrap::Square,
+                        distance_top: crate::Length::pt(0.0),
+                        distance_bottom: crate::Length::pt(0.0),
+                        distance_left: crate::Length::pt(0.0),
+                        distance_right: crate::Length::pt(0.0),
+                        relative_height: 1,
+                        behind_text: false,
+                    },
+                    rotation_degrees: 0.0,
+                    text_direction: crate::TextBoxDirection::Horizontal,
+                    fill_color: None,
+                },
+            )
+            .unwrap();
+        Document::from_bytes(&boxed.to_bytes().unwrap()).unwrap()
+    }
+
+    /// Both branches of a saved text box paragraph hold `text`.
+    fn fx320_assert_paired(saved: &[u8], text: &str) {
+        let package = OpcPackage::from_reader_with_limits(
+            std::io::Cursor::new(saved),
+            PackageReadLimits::UNBOUNDED,
+        )
+        .unwrap();
+        let main = String::from_utf8_lossy(package.get_part("/word/document.xml").unwrap());
+        assert_eq!(main.matches(text).count(), 2);
+        assert!(main.contains("<mc:Choice") && main.contains("<mc:Fallback"));
+    }
+
+    fn fx320_png(size: u32) -> Vec<u8> {
+        let mut pixmap = resvg::tiny_skia::Pixmap::new(size, size).unwrap();
+        pixmap.fill(resvg::tiny_skia::Color::from_rgba8(0, 0, 200, 255));
+        pixmap.encode_png().unwrap()
+    }
+
+    fn fx320_story(document: &Document, kind: StoryKind) -> StoryId {
+        document
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| story.kind == kind)
+            .unwrap()
+    }
+
+    fn fx320_cell_story(document: &Document) -> StoryId {
+        document
+            .cell_paragraph_story_location(0, 0, 0, 0)
+            .unwrap()
+            .story()
+            .clone()
+    }
+
+    fn fx320_cell_position(document: &Document, run_index: usize) -> StoryRunPosition {
+        StoryRunPosition {
+            location: document.cell_paragraph_story_location(0, 0, 0, 0).unwrap(),
+            run_index,
+        }
+    }
+
+    fn fx320_cell_range(document: &Document) -> StoryRunRange {
+        StoryRunRange {
+            start: fx320_cell_position(document, 0),
+            end: fx320_cell_position(document, 1),
+        }
+    }
+
+    fn fx320_paragraph(text: &str) -> ContentFragment {
+        let paragraph = CT_P::from_xml_fragment(
+            format!(r#"<w:p xmlns:w="{WORD_NAMESPACE}"><w:r><w:t>{text}</w:t></w:r></w:p>"#)
+                .as_bytes(),
+        )
+        .unwrap();
+        ContentFragment::paragraph(paragraph).unwrap()
+    }
+
+    fn fx320_body_fragment(texts: &[&str]) -> DocumentFragment {
+        let mut source = Document::new();
+        for text in texts {
+            source.add_paragraph(text);
+        }
+        let body = fx320_story(&source, StoryKind::Body);
+        let first = source.story_items(&body).unwrap()[0].location().clone();
+        DocumentFragment::from_range(&source, &first, &ContentLocation::end(body), false).unwrap()
+    }
+
+    /// The `f255_story_document` main part of the regression suite, without
+    /// its related parts, with `first` placed before the text box paragraph.
+    /// The producer-order variant declares `v`, `w`, `x` and `r`.
+    fn fx320_box_fixture(producer_order: bool, first: &str) -> Document {
+        let declarations = if producer_order {
+            format!(
+                r#"xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="{WORD_NAMESPACE}" xmlns:x="urn:f255" xmlns:r="{FX320_R_NS}""#
+            )
+        } else {
+            format!(
+                r#"xmlns:w="{WORD_NAMESPACE}" xmlns:r="{FX320_R_NS}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:x="urn:f255""#
+            )
+        };
+        fx320_opened(
+            format!(
+                r#"<w:document {declarations}><w:body><x:body x:kept="exact"/>{first}<w:p><w:r><w:pict><v:shape><v:textbox><w:txbxContent><x:box x:kept="exact"/><w:p><w:r><w:t>box</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p><w:sectPr/></w:body></w:document>"#
+            )
+            .as_bytes(),
+        )
+    }
+
+    fn fx320_box_picture(document: &mut Document, kind: StoryKind, label: &str) {
+        let story = fx320_story(document, kind);
+        document
+            .add_picture_to_story(
+                &story,
+                &fx320_png(1),
+                &format!("{label}.png"),
+                crate::Length::pt(1.0),
+                crate::Length::pt(1.0),
+            )
+            .unwrap();
+    }
+
+    fn fx320_box_insert(document: &mut Document, kind: StoryKind) {
+        let story = fx320_story(document, kind);
+        document
+            .insert_content(&ContentLocation::end(story), fx320_paragraph("inserted"))
+            .unwrap();
+    }
+
+    fn fx320_box_assets(document: &mut Document, kind: StoryKind, label: &str) {
+        fx320_box_picture(document, kind, label);
+        let story = fx320_story(document, kind);
+        document
+            .add_hyperlink_to_story(
+                &story,
+                &format!("{label} link"),
+                &format!("https://example.invalid/{label}"),
+            )
+            .unwrap();
+    }
+
+    /// The saved main part and the whole saved package of a box fixture edit.
+    fn fx320_box_saved(mut document: Document) -> String {
+        let saved = document.to_bytes().unwrap();
+        format!(
+            "{} package {}",
+            fx320_part(&saved, "/word/document.xml"),
+            fx320_sha(&saved)
+        )
+    }
+
+    /// A story editor placement declares only what its position does not
+    /// already bind, so it saves the bytes the writer saves for an equal
+    /// model, whatever the order of edits in the main part.
+    #[test]
+    fn fx320_story_editor_writes_only_needed_namespace_declarations() {
+        let mut observed = Vec::new();
+        let mut leg =
+            |name: &str, observation: String| observed.push((name.to_owned(), observation));
+
+        // A1, the P1 cell edited by the story editor and by the direct writer,
+        // on the P1 package and on a package rebuilt from its main part.
+        let p1_main = fx320_p1()
+            .package
+            .get_part("/word/document.xml")
+            .unwrap()
+            .to_vec();
+        for (label, input) in [("P1", fx320_p1()), ("rebuilt", fx320_opened(&p1_main))] {
+            let mut direct = input.clone_for_staging();
+            let candidate = direct
+                .direct_body_table_cell_candidate(1, 0, 0, |cell| {
+                    cell.paragraph_mut(0)
+                        .unwrap()
+                        .set_text("F286 direct cell changed")
+                })
+                .unwrap()
+                .unwrap();
+            direct.commit_direct_body_table(1, candidate);
+            let mut story = input.clone_for_staging();
+            let location = story.cell_paragraph_story_location(0, 0, 0, 0).unwrap();
+            story
+                .edit_story_paragraph(&location, |paragraph| {
+                    paragraph.set_text("F286 direct cell changed")
+                })
+                .unwrap();
+            leg(
+                &format!("A1 {label} models"),
+                (*direct.document == *story.document).to_string(),
+            );
+            leg(&format!("A1 {label} direct"), fx320_main(direct));
+            leg(&format!("A1 {label} story"), fx320_main(story));
+        }
+        leg(
+            "A1 edit_cell_paragraph",
+            fx320_edited(fx320_p1(), |document| {
+                document
+                    .edit_cell_paragraph(0, 0, 0, 0, |paragraph| {
+                        paragraph.set_text("F286 direct cell changed")
+                    })
+                    .unwrap();
+            }),
+        );
+
+        // A2, a cell paragraph saved by the predecessor with every root
+        // binding on it, edited again.
+        let bare = "<w:p><w:r><w:t>first cell</w:t></w:r></w:p>";
+        let closed = FX286_RELATED_CLOSED.replace(">first cell<", ">F286 direct cell changed<");
+        let p1_text = String::from_utf8(p1_main.clone()).unwrap();
+        assert_eq!(p1_text.matches(bare).count(), 1);
+        let mut old = fx320_p1();
+        old.package.set_part(
+            "/word/document.xml",
+            p1_text.replacen(bare, &closed, 1).into_bytes(),
+        );
+        let mut old = Document::from_package(old.package).unwrap();
+        let old = Document::from_bytes(&old.to_bytes().unwrap()).unwrap();
+        leg("A2 input", fx320_main(old.clone_for_staging()));
+        leg(
+            "A2 edited",
+            fx320_edited(old, |document| {
+                let location = document.cell_paragraph_story_location(0, 0, 0, 0).unwrap();
+                document
+                    .edit_story_paragraph(&location, |paragraph| paragraph.set_text("F286 again"))
+                    .unwrap();
+            }),
+        );
+
+        // A3, a body paragraph and an unchanged table.
+        leg(
+            "A3 body paragraph",
+            fx320_edited(fx320_p1(), |document| {
+                let body = fx320_story(document, StoryKind::Body);
+                let location = document.story_items(&body).unwrap()[0].location().clone();
+                document
+                    .edit_story_paragraph(&location, |paragraph| paragraph.set_text("body changed"))
+                    .unwrap();
+            }),
+        );
+        leg(
+            "A3 table",
+            fx320_edited(fx320_p1(), |document| {
+                let body = fx320_story(document, StoryKind::Body);
+                let location = document.story_items(&body).unwrap()[1].location().clone();
+                document.edit_story_table(&location, |_| Ok(())).unwrap();
+            }),
+        );
+
+        // A4, a text box paragraph written into both branches of its
+        // `mc:AlternateContent`.
+        let mut boxed = fx320_text_box_document();
+        let text_box = fx320_story(&boxed, StoryKind::TextBox);
+        let location = boxed.story_items(&text_box).unwrap()[0].location().clone();
+        boxed
+            .edit_story_paragraph(&location, |paragraph| paragraph.set_text("box changed"))
+            .unwrap();
+        let saved = boxed.to_bytes().unwrap();
+        fx320_assert_paired(&saved, "box changed");
+        leg("A4 paired", fx320_part(&saved, "/word/document.xml"));
+
+        // A5, a header whose root binds only `w`, with every other root
+        // declaration moved onto its paragraphs.
+        let mut pictured = Document::new();
+        pictured.set_header_image(
+            &fx320_png(2),
+            "probe.png",
+            crate::Length::inches(1.0),
+            crate::Length::inches(1.0),
+        );
+        let bytes = pictured.to_bytes().unwrap();
+        let mut package = OpcPackage::from_reader_with_limits(
+            std::io::Cursor::new(&bytes),
+            PackageReadLimits::UNBOUNDED,
+        )
+        .unwrap();
+        let header = package
+            .parts
+            .keys()
+            .find(|name| name.starts_with("/word/header"))
+            .cloned()
+            .unwrap();
+        let xml = String::from_utf8(package.get_part(&header).unwrap().to_vec()).unwrap();
+        let root_start = xml.find("<w:hdr").unwrap();
+        let root_end = root_start + xml[root_start..].find('>').unwrap();
+        let mut kept = String::from("<w:hdr");
+        let mut moved = String::new();
+        for declaration in xml[root_start..root_end]
+            .trim_start_matches("<w:hdr")
+            .split(' ')
+            .filter(|piece| !piece.is_empty())
+        {
+            let target = if declaration.starts_with("xmlns:w=") {
+                &mut kept
+            } else {
+                &mut moved
+            };
+            target.push(' ');
+            target.push_str(declaration);
+        }
+        let rest = xml[root_end..]
+            .replace("<w:p>", "<w:p\u{1}>")
+            .replace("<w:p ", "<w:p\u{1} ")
+            .replace('\u{1}', &moved);
+        package.set_part(
+            &header,
+            format!("{}{kept}{rest}", &xml[..root_start]).into_bytes(),
+        );
+        let mut written = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut written).unwrap();
+        let mut document = Document::from_bytes(&written.into_inner()).unwrap();
+        let story = document
+            .stories()
+            .unwrap()
+            .into_iter()
+            .find(|story| story.part_name == header)
+            .unwrap();
+        let location = document.story_items(&story).unwrap()[0].location().clone();
+        document
+            .edit_story_paragraph(&location, |paragraph| {
+                paragraph.add_run("added");
+                Ok(())
+            })
+            .unwrap();
+        leg(
+            "A5 header",
+            fx320_part(&document.to_bytes().unwrap(), &header),
+        );
+
+        // A6, a cell paragraph holding `mc:AlternateContent` whose tokens name
+        // root bindings.
+        let alternate = format!(
+            r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:r="{FX320_R_NS}" xmlns:mc="{MC_NS}" xmlns:w14="{W14_NAMESPACE}" mc:Ignorable="w14"><w:body><w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="4680"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>keep </w:t></w:r><w:r><mc:AlternateContent><mc:Choice Requires="w14"><w:t>choice</w:t></mc:Choice><mc:Fallback><w:t>fallback</w:t></mc:Fallback></mc:AlternateContent></w:r></w:p></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>"#
+        );
+        leg(
+            "A6 alternate content",
+            fx320_edited(fx320_opened(alternate.as_bytes()), |document| {
+                let location = document.cell_paragraph_story_location(0, 0, 0, 0).unwrap();
+                document
+                    .edit_story_paragraph(&location, |paragraph| {
+                        paragraph.add_run("added");
+                        Ok(())
+                    })
+                    .unwrap();
+            }),
+        );
+
+        // A10, run inserts and range anchors.
+        leg(
+            "A10 insert_field",
+            fx320_edited(fx320_p1(), |document| {
+                let field = rdocx_oxml::text::Field::from_instruction(
+                    rdocx_oxml::text::FieldInstruction::new("PAGE", Vec::new(), Vec::new())
+                        .unwrap(),
+                    rdocx_oxml::text::FieldForm::Simple,
+                    vec![CT_R::new("1")],
+                )
+                .unwrap();
+                let position = fx320_cell_position(document, 1);
+                document.insert_field(&position, field).unwrap();
+            }),
+        );
+        leg(
+            "A10 create_footnote_at",
+            fx320_edited(fx320_p1(), |document| {
+                let position = fx320_cell_position(document, 1);
+                document.create_footnote_at(&position, "note").unwrap();
+            }),
+        );
+        leg(
+            "A10 create_endnote_at",
+            fx320_edited(fx320_p1(), |document| {
+                let position = fx320_cell_position(document, 1);
+                document.create_endnote_at(&position, "note").unwrap();
+            }),
+        );
+        leg(
+            "A10 insert_picture_with_options_at",
+            fx320_edited(fx320_p1(), |document| {
+                let position = fx320_cell_position(document, 1);
+                document
+                    .insert_picture_with_options_at(
+                        &position,
+                        &fx320_png(2),
+                        "p.png",
+                        None,
+                        None,
+                        None,
+                    )
+                    .unwrap();
+            }),
+        );
+        leg(
+            "A10 add_story_bookmark",
+            fx320_edited(fx320_p1(), |document| {
+                let range = fx320_cell_range(document);
+                document.add_story_bookmark("Probe", range).unwrap();
+            }),
+        );
+        leg(
+            "A10 add_story_proofing_range",
+            fx320_edited(fx320_p1(), |document| {
+                let range = fx320_cell_range(document);
+                document.add_story_proofing_range("spell", range).unwrap();
+            }),
+        );
+        leg(
+            "A10 move_story_range",
+            fx320_edited(fx320_p1(), |document| {
+                let range = fx320_cell_range(document);
+                document.add_story_bookmark("Probe", range).unwrap();
+                let selected = document
+                    .story_ranges()
+                    .unwrap()
+                    .into_iter()
+                    .find(|range| {
+                        matches!(
+                            range.kind(),
+                            crate::comments::StoryRangeKind::Bookmark { .. }
+                        )
+                    })
+                    .unwrap();
+                let target = document.cell_paragraph_story_location(0, 0, 1, 0).unwrap();
+                let target = StoryRunRange {
+                    start: StoryRunPosition {
+                        location: target.clone(),
+                        run_index: 0,
+                    },
+                    end: StoryRunPosition {
+                        location: target,
+                        run_index: 1,
+                    },
+                };
+                document.move_story_range(&selected, target).unwrap();
+            }),
+        );
+        // A bookmark over a run of a caption paragraph whose complex `SEQ`
+        // field runs are retained, in a main part whose root binds Word only
+        // as `ns0`. Each run keeps its bare `ns0:r`, before and after a save
+        // and reopen.
+        let caption = |text: &str, number: usize| {
+            format!(
+                r#"<ns0:p><ns0:pPr><ns0:pStyle ns0:val="Caption"/></ns0:pPr><ns0:r><ns0:t xml:space="preserve">Figure </ns0:t></ns0:r><ns0:r><ns0:fldChar ns0:fldCharType="begin"/></ns0:r><ns0:r><ns0:instrText xml:space="preserve"> SEQ Figure \* ARABIC </ns0:instrText></ns0:r><ns0:r><ns0:fldChar ns0:fldCharType="separate"/></ns0:r><ns0:r><ns0:t>{number}</ns0:t></ns0:r><ns0:r><ns0:fldChar ns0:fldCharType="end"/></ns0:r><ns0:r><ns0:t xml:space="preserve">: {text}</ns0:t></ns0:r></ns0:p>"#
+            )
+        };
+        let mut seed = Document::new();
+        let mut package = OpcPackage::from_reader_with_limits(
+            std::io::Cursor::new(seed.to_bytes().unwrap()),
+            PackageReadLimits::UNBOUNDED,
+        )
+        .unwrap();
+        package.set_part(
+            "/word/document.xml",
+            format!(
+                r#"<ns0:document xmlns:ns0="{WORD_NAMESPACE}"><ns0:body>{}{}<ns0:sectPr/></ns0:body></ns0:document>"#,
+                caption("One", 1),
+                caption("Two", 2)
+            )
+            .into_bytes(),
+        );
+        let mut written = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut written).unwrap();
+        let mut captions = Document::from_bytes(&written.into_inner()).unwrap();
+        for item in [0, 1] {
+            let position = StoryRunPosition {
+                location: captions.direct_body_item_location(item).unwrap().unwrap(),
+                run_index: 0,
+            };
+            captions
+                .add_story_bookmark(
+                    &format!("Mark{item}"),
+                    StoryRunRange {
+                        start: position.clone(),
+                        end: position,
+                    },
+                )
+                .unwrap();
+            let saved = captions.to_bytes().unwrap();
+            leg(
+                &format!("A10 ns0 caption add_story_bookmark {item}"),
+                fx320_part(&saved, "/word/document.xml"),
+            );
+            captions = Document::from_bytes(&saved).unwrap();
+        }
+        // A paragraph holding a retained `w:pict` run under a root binding
+        // `v`, with a story edit and `add_paragraph` in each order. The model
+        // writer declares `v` on the retained run and the story editor does
+        // not, so the saved bytes depend on which edit comes last. These legs
+        // pin both orders until F-X342 makes them equal.
+        let pict = format!(
+            r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:r="{FX320_R_NS}" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:r><w:t>text</w:t></w:r><w:r><w:pict><v:shape/></w:pict></w:r></w:p><w:sectPr/></w:body></w:document>"#
+        );
+        type PictEdit = fn(&mut Document);
+        let story_edit: PictEdit = |document| {
+            let location = document.direct_body_item_location(0).unwrap().unwrap();
+            document
+                .edit_story_paragraph(&location, |paragraph| {
+                    paragraph.add_run("added");
+                    Ok(())
+                })
+                .unwrap();
+        };
+        let bookmark: PictEdit = |document| {
+            let position = StoryRunPosition {
+                location: document.direct_body_item_location(0).unwrap().unwrap(),
+                run_index: 0,
+            };
+            document
+                .add_story_bookmark(
+                    "Mark",
+                    StoryRunRange {
+                        start: position.clone(),
+                        end: position,
+                    },
+                )
+                .unwrap();
+        };
+        let tail: PictEdit = |document| {
+            document.add_paragraph("tail");
+        };
+        for (route, edit) in [
+            ("edit_story_paragraph", story_edit),
+            ("add_story_bookmark", bookmark),
+        ] {
+            for (order, edits) in [
+                ("then add_paragraph", [edit, tail]),
+                ("after add_paragraph", [tail, edit]),
+            ] {
+                leg(
+                    &format!("A10 pict {route} {order}"),
+                    fx320_edited(fx320_opened(pict.as_bytes()), |document| {
+                        for edit in edits {
+                            edit(document);
+                        }
+                    }),
+                );
+            }
+        }
+
+        // A11, a scoped literal replacement.
+        leg(
+            "A11 try_replace_text_at",
+            fx320_edited(fx320_p1(), |document| {
+                let location = document.cell_paragraph_story_location(0, 0, 0, 0).unwrap();
+                document
+                    .try_replace_text_at(&location, "first", "FIRST", None)
+                    .unwrap()
+                    .unwrap();
+            }),
+        );
+        let mut boxed = fx320_text_box_document();
+        let text_box = fx320_story(&boxed, StoryKind::TextBox);
+        let location = boxed.story_items(&text_box).unwrap()[0].location().clone();
+        boxed
+            .try_replace_text_at(&location, "box", "BOX", None)
+            .unwrap()
+            .unwrap();
+        let saved = boxed.to_bytes().unwrap();
+        fx320_assert_paired(&saved, "BOX");
+        leg(
+            "A11 paired try_replace_text_at",
+            fx320_part(&saved, "/word/document.xml"),
+        );
+
+        // A12, a placeholder bound to a block control before the P1 table.
+        let mut document = fx320_p1();
+        let main = p1_text.replacen(
+            "<w:tbl>",
+            r#"<w:sdt><w:sdtPr><w:tag w:val="existing"/><w:richText/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>control</w:t></w:r></w:p></w:sdtContent></w:sdt><w:tbl>"#,
+            1,
+        );
+        document
+            .package
+            .set_part("/word/document.xml", main.into_bytes());
+        let mut document = Document::from_package(document.package).unwrap();
+        let mut document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let mut block_body = CT_Body::new();
+        block_body.sect_pr = None;
+        let entry = document
+            .create_building_block_from_fragment(
+                crate::BuildingBlock {
+                    name: "placeholder".to_owned(),
+                    kind: crate::BuildingBlockKind::BuildingBlock,
+                    category: Some("reports".to_owned()),
+                    description: None,
+                    guid: None,
+                    gallery: Some("placeholder".to_owned()),
+                    behaviors: vec!["content".to_owned()],
+                    body: block_body,
+                },
+                &fx320_body_fragment(&["glossary text"]),
+                FragmentConflictPolicy::rename_all(),
+            )
+            .unwrap();
+        let body = fx320_story(&document, StoryKind::Body);
+        let control = document
+            .story_items(&body)
+            .unwrap()
+            .into_iter()
+            .find(|item| item.kind() == StoryItemKind::ContentControl)
+            .unwrap()
+            .location()
+            .clone();
+        document
+            .bind_building_block_placeholder(&control, &entry)
+            .unwrap();
+        leg("A12 bind_building_block_placeholder", fx320_main(document));
+
+        // A13 and A14, insertions into the cell story, and a body insertion.
+        leg(
+            "A13 insert_content",
+            fx320_edited(fx320_p1(), |document| {
+                let story = fx320_cell_story(document);
+                document
+                    .insert_content(&ContentLocation::end(story), fx320_paragraph("inserted"))
+                    .unwrap();
+            }),
+        );
+        leg(
+            "A13 body insert_content",
+            fx320_edited(fx320_p1(), |document| {
+                let story = fx320_story(document, StoryKind::Body);
+                document
+                    .insert_content(&ContentLocation::end(story), fx320_paragraph("inserted"))
+                    .unwrap();
+            }),
+        );
+        leg(
+            "A13 add_hyperlink_to_story",
+            fx320_edited(fx320_p1(), |document| {
+                let story = fx320_cell_story(document);
+                document
+                    .add_hyperlink_to_story(&story, "link", "https://example.com/")
+                    .unwrap();
+            }),
+        );
+        leg(
+            "A13 insert_picture_to_story",
+            fx320_edited(fx320_p1(), |document| {
+                let story = fx320_cell_story(document);
+                document
+                    .insert_picture_to_story(&story, None, &fx320_png(2), "p.png", None, None)
+                    .unwrap();
+            }),
+        );
+        for (name, texts) in [
+            ("A14 import_fragment", &["imported"][..]),
+            (
+                "A14 import_fragment two",
+                &["imported one", "imported two"][..],
+            ),
+        ] {
+            leg(
+                name,
+                fx320_edited(fx320_p1(), |document| {
+                    let story = fx320_cell_story(document);
+                    document
+                        .import_fragment(
+                            &ContentLocation::end(story),
+                            &fx320_body_fragment(texts),
+                            FragmentConflictPolicy::reuse_equivalent(),
+                        )
+                        .unwrap();
+                }),
+            );
+        }
+
+        // A15, HTML at the end of a header whose root lacks `mc`.
+        let mut header = Document::new();
+        header.set_header("hdr");
+        let header = Document::from_bytes(&header.to_bytes().unwrap()).unwrap();
+        let story = fx320_story(&header, StoryKind::Header);
+        let part = story.part_name.clone();
+        let mut edited = header.clone_for_staging();
+        edited
+            .insert_html_fragment(&ContentLocation::end(story), "<p>html</p>", &[])
+            .unwrap();
+        leg(
+            "A15 header insert_html_fragment",
+            fx320_part(&edited.to_bytes().unwrap(), &part),
+        );
+
+        // A16 and A17, routes that already wrote no item declaration.
+        leg(
+            "A16 clone_content",
+            fx320_edited(fx320_p1(), |document| {
+                let source = document.cell_paragraph_story_location(0, 0, 0, 0).unwrap();
+                let story = fx320_cell_story(document);
+                document
+                    .clone_content(&source, &ContentLocation::end(story))
+                    .unwrap();
+            }),
+        );
+        leg(
+            "A16 cell insert_html_fragment",
+            fx320_edited(fx320_p1(), |document| {
+                let story = fx320_cell_story(document);
+                document
+                    .insert_html_fragment(&ContentLocation::end(story), "<p>html</p>", &[])
+                    .unwrap();
+            }),
+        );
+        leg(
+            "A16 add_story_comment",
+            fx320_edited(fx320_p1(), |document| {
+                let range = fx320_cell_range(document);
+                document
+                    .add_story_comment(range, "Probe", None, "comment")
+                    .unwrap();
+            }),
+        );
+        leg(
+            "A17 set_picture_size_at",
+            fx320_edited(fx320_p1(), |document| {
+                let position = fx320_cell_position(document, 1);
+                let picture = document
+                    .insert_picture_with_options_at(
+                        &position,
+                        &fx320_png(2),
+                        "p.png",
+                        None,
+                        None,
+                        None,
+                    )
+                    .unwrap();
+                let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+                let picture = reopened
+                    .pictures()
+                    .unwrap()
+                    .into_iter()
+                    .find(|candidate| candidate.relationship_id == picture.relationship_id)
+                    .unwrap();
+                reopened
+                    .set_picture_size_at(
+                        &picture,
+                        crate::Length::inches(0.5),
+                        crate::Length::inches(0.5),
+                    )
+                    .unwrap();
+                *document = reopened;
+            }),
+        );
+
+        // A20, the text box story edited before and after a body edit that
+        // re-roots the main part, on the tracked root order and on a producer
+        // order, and single edits saved with no later re-root.
+        for (fixture, producer_order) in [("tracked", false), ("producer", true)] {
+            for (order, edits) in [
+                (
+                    "body then box",
+                    [(StoryKind::Body, "body"), (StoryKind::TextBox, "box")],
+                ),
+                (
+                    "box then body",
+                    [(StoryKind::TextBox, "box"), (StoryKind::Body, "body")],
+                ),
+            ] {
+                let mut document = fx320_box_fixture(producer_order, "");
+                for (kind, label) in edits {
+                    fx320_box_assets(&mut document, kind, label);
+                }
+                leg(&format!("A20 {fixture} {order}"), fx320_box_saved(document));
+            }
+            for reverse in [false, true] {
+                let order = if reverse { "reverse" } else { "forward" };
+                for (pair, picture_kind, insert_kind) in [
+                    (
+                        "box picture body insert",
+                        StoryKind::TextBox,
+                        StoryKind::Body,
+                    ),
+                    (
+                        "box insert body picture",
+                        StoryKind::Body,
+                        StoryKind::TextBox,
+                    ),
+                ] {
+                    let mut document =
+                        fx320_box_fixture(producer_order, "<w:p><w:r><w:t>first</w:t></w:r></w:p>");
+                    if (picture_kind == StoryKind::TextBox) != reverse {
+                        fx320_box_picture(&mut document, picture_kind, "pair");
+                        fx320_box_insert(&mut document, insert_kind);
+                    } else {
+                        fx320_box_insert(&mut document, insert_kind);
+                        fx320_box_picture(&mut document, picture_kind, "pair");
+                    }
+                    leg(
+                        &format!("A20 {fixture} pair {pair} {order}"),
+                        fx320_box_saved(document),
+                    );
+                }
+            }
+            for (single, kind) in [("body", StoryKind::Body), ("box", StoryKind::TextBox)] {
+                let mut document = fx320_box_fixture(producer_order, "");
+                fx320_box_picture(&mut document, kind, "one");
+                leg(
+                    &format!("A20 {fixture} single {single} picture"),
+                    fx320_box_saved(document),
+                );
+                let mut document = fx320_box_fixture(producer_order, "");
+                let story = fx320_story(&document, kind);
+                let paragraph = CT_P::from_xml_fragment(
+                    format!(
+                        r#"<w:p xmlns:w="{WORD_NAMESPACE}" xmlns:mc="{MC_NS}"><w:r><mc:AlternateContent><mc:Choice Requires="w"><w:t>choice</w:t></mc:Choice><mc:Fallback><w:t>fallback</w:t></mc:Fallback></mc:AlternateContent></w:r></w:p>"#
+                    )
+                    .as_bytes(),
+                )
+                .unwrap();
+                document
+                    .insert_content(
+                        &ContentLocation::end(story),
+                        ContentFragment::paragraph(paragraph).unwrap(),
+                    )
+                    .unwrap();
+                leg(
+                    &format!("A20 {fixture} single {single} mc"),
+                    fx320_box_saved(document),
+                );
+            }
+        }
+
+        let expected: Vec<(String, String)> = FX320_EXPECTED
+            .iter()
+            .map(|(name, observation)| ((*name).to_owned(), (*observation).to_owned()))
+            .collect();
+        assert_eq!(observed, expected);
+    }
+
+    const FX320_EXPECTED: &[(&str, &str)] = &[
+        ("A1 P1 models", "true"),
+        ("A1 P1 direct", "878 4cf86b7c item-xmlns 0 unresolved []"),
+        ("A1 P1 story", "878 4cf86b7c item-xmlns 0 unresolved []"),
+        ("A1 rebuilt models", "true"),
+        (
+            "A1 rebuilt direct",
+            "878 4cf86b7c item-xmlns 0 unresolved []",
+        ),
+        (
+            "A1 rebuilt story",
+            "878 4cf86b7c item-xmlns 0 unresolved []",
+        ),
+        (
+            "A1 edit_cell_paragraph",
+            "878 4cf86b7c item-xmlns 0 unresolved []",
+        ),
+        ("A2 input", "1180 d63e1705 item-xmlns 4 unresolved []"),
+        ("A2 edited", "864 e8f3bc18 item-xmlns 0 unresolved []"),
+        (
+            "A3 body paragraph",
+            "871 d54e0ded item-xmlns 0 unresolved []",
+        ),
+        ("A3 table", "864 3035726d item-xmlns 0 unresolved []"),
+        ("A4 paired", "2622 a46a0a95 item-xmlns 0 unresolved []"),
+        ("A5 header", "1147 132f548f item-xmlns 3 unresolved []"),
+        (
+            "A6 alternate content",
+            "861 3aa780b0 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 insert_field",
+            "929 fd73a691 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 create_footnote_at",
+            "958 4cb0311c item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 create_endnote_at",
+            "956 fe954ed4 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 insert_picture_with_options_at",
+            "1757 b090569d item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 add_story_bookmark",
+            "931 ffcc68f1 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 add_story_proofing_range",
+            "928 e91e150c item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 move_story_range",
+            "931 6668f1ae item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 ns0 caption add_story_bookmark 0",
+            "1422 35d1833a item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 ns0 caption add_story_bookmark 1",
+            "1489 5e2de055 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 pict edit_story_paragraph then add_paragraph",
+            "639 2476c58d item-xmlns 1 unresolved []",
+        ),
+        (
+            "A10 pict edit_story_paragraph after add_paragraph",
+            "599 d57e5544 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A10 pict add_story_bookmark then add_paragraph",
+            "678 b7a2c6be item-xmlns 1 unresolved []",
+        ),
+        (
+            "A10 pict add_story_bookmark after add_paragraph",
+            "638 18b6617b item-xmlns 0 unresolved []",
+        ),
+        (
+            "A11 try_replace_text_at",
+            "864 42b8cf02 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A11 paired try_replace_text_at",
+            "2648 e654c084 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A12 bind_building_block_placeholder",
+            "1512 60f7fc85 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A13 insert_content",
+            "905 75f97028 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A13 body insert_content",
+            "905 12a42531 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A13 add_hyperlink_to_story",
+            "1062 a10ff711 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A13 insert_picture_to_story",
+            "1768 5b4e6c4d item-xmlns 0 unresolved []",
+        ),
+        (
+            "A14 import_fragment",
+            "905 246c566d item-xmlns 0 unresolved []",
+        ),
+        (
+            "A14 import_fragment two",
+            "954 0502575b item-xmlns 0 unresolved []",
+        ),
+        (
+            "A15 header insert_html_fragment",
+            "445 17eb6070 item-xmlns 1 unresolved []",
+        ),
+        (
+            "A16 clone_content",
+            "907 b195efd7 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A16 cell insert_html_fragment",
+            "901 b69a8ae6 item-xmlns 0 unresolved []",
+        ),
+        (
+            "A16 add_story_comment",
+            "965 3a904caa item-xmlns 0 unresolved []",
+        ),
+        (
+            "A17 set_picture_size_at",
+            "1761 041583ea item-xmlns 0 unresolved []",
+        ),
+        (
+            "A20 tracked body then box",
+            "2946 0029104a item-xmlns 2 unresolved [] package a00ea62e",
+        ),
+        (
+            "A20 tracked box then body",
+            "2946 0029104a item-xmlns 2 unresolved [] package a00ea62e",
+        ),
+        (
+            "A20 tracked pair box picture body insert forward",
+            "1716 c4dc64bc item-xmlns 2 unresolved [] package 2055d2cb",
+        ),
+        (
+            "A20 tracked pair box insert body picture forward",
+            "1716 a2af9617 item-xmlns 2 unresolved [] package 2a9f14ce",
+        ),
+        (
+            "A20 tracked pair box picture body insert reverse",
+            "1716 c4dc64bc item-xmlns 2 unresolved [] package 2055d2cb",
+        ),
+        (
+            "A20 tracked pair box insert body picture reverse",
+            "1716 a2af9617 item-xmlns 2 unresolved [] package 2a9f14ce",
+        ),
+        (
+            "A20 tracked single body picture",
+            "1442 1b26e7c1 item-xmlns 0 unresolved [] package 719e3c0b",
+        ),
+        (
+            "A20 tracked single body mc",
+            "897 f0c96443 item-xmlns 2 unresolved [] package a9f19b8e",
+        ),
+        (
+            "A20 tracked single box picture",
+            "1442 8ab1415d item-xmlns 0 unresolved [] package 99e066fb",
+        ),
+        (
+            "A20 tracked single box mc",
+            "897 c3a8b7dc item-xmlns 2 unresolved [] package 63f36216",
+        ),
+        (
+            "A20 producer body then box",
+            "2946 0029104a item-xmlns 2 unresolved [] package a00ea62e",
+        ),
+        (
+            "A20 producer box then body",
+            "2946 0029104a item-xmlns 2 unresolved [] package a00ea62e",
+        ),
+        (
+            "A20 producer pair box picture body insert forward",
+            "1716 c4dc64bc item-xmlns 2 unresolved [] package 2055d2cb",
+        ),
+        (
+            "A20 producer pair box insert body picture forward",
+            "1716 a2af9617 item-xmlns 2 unresolved [] package 2a9f14ce",
+        ),
+        (
+            "A20 producer pair box picture body insert reverse",
+            "1716 c4dc64bc item-xmlns 2 unresolved [] package 2055d2cb",
+        ),
+        (
+            "A20 producer pair box insert body picture reverse",
+            "1716 a2af9617 item-xmlns 2 unresolved [] package 2a9f14ce",
+        ),
+        (
+            "A20 producer single body picture",
+            "1442 4a6c1e53 item-xmlns 0 unresolved [] package 510566ef",
+        ),
+        (
+            "A20 producer single body mc",
+            "897 f0c96443 item-xmlns 2 unresolved [] package a9f19b8e",
+        ),
+        (
+            "A20 producer single box picture",
+            "1442 de149233 item-xmlns 0 unresolved [] package cd7a2298",
+        ),
+        (
+            "A20 producer single box mc",
+            "897 c3a8b7dc item-xmlns 2 unresolved [] package 63f36216",
+        ),
+    ];
+
+    /// A main part's root declares each writer root binding the part uses and
+    /// lacks, at the position `CT_Document::root_start` would write it.
+    #[test]
+    fn fx320_writer_root_declarations_follow_the_writer_order() {
+        const WP: &str = drawing_ns::WP;
+        fn root(xml: String) -> String {
+            let mut xml = xml.into_bytes();
+            declare_writer_root_bindings(&mut xml).unwrap();
+            let text = String::from_utf8(xml).unwrap();
+            let start = text.find("<w:document").unwrap();
+            text[start..start + text[start..].find('>').unwrap()].to_owned()
+        }
+        let inputs = [
+            // `mc` used only by an attribute after a line break and a tab.
+            (
+                "delimiter",
+                format!(
+                    "<?xml version=\"1.0\"?><w:document xmlns:w=\"{WORD_NAMESPACE}\" xmlns:r=\"{FX320_R_NS}\" xmlns:v=\"urn:v\"><w:body><w:p\n\tmc:Ignorable=\"v\"/></w:body></w:document>"
+                ),
+            ),
+            // A producer root declaring `v` before `w`: both bindings go before
+            // the first producer binding, where a later re-root replays `wp`.
+            (
+                "producer order",
+                format!(
+                    "<?xml version=\"1.0\"?><w:document xmlns:v=\"urn:v\" xmlns:w=\"{WORD_NAMESPACE}\" xmlns:x=\"urn:x\" xmlns:r=\"{FX320_R_NS}\"><w:body><w:p mc:Ignorable=\"v\"><w:r><w:drawing><wp:inline/></w:drawing></w:r></w:p></w:body></w:document>"
+                ),
+            ),
+            // A root already in writer order ending with `r`: the bindings go
+            // after it, so a root end read short of the last declaration shows.
+            (
+                "writer order",
+                format!(
+                    "<?xml version=\"1.0\"?><w:document xmlns:w=\"{WORD_NAMESPACE}\" xmlns:r=\"{FX320_R_NS}\"><w:body><w:p mc:Ignorable=\"w\"><w:r><w:drawing><wp:inline/></w:drawing></w:r></w:p></w:body></w:document>"
+                ),
+            ),
+        ];
+        // The same roots after a leading byte order mark, which the reader
+        // skips without counting.
+        let observed = inputs
+            .iter()
+            .flat_map(|(name, xml)| {
+                [
+                    (name.to_string(), root(xml.clone())),
+                    (format!("{name} BOM"), root(format!("\u{feff}{xml}"))),
+                ]
+            })
+            .collect::<Vec<_>>();
+        let expected = [
+            (
+                "delimiter",
+                format!(
+                    r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:r="{FX320_R_NS}" xmlns:mc="{MC_NS}" xmlns:v="urn:v""#
+                ),
+            ),
+            (
+                "producer order",
+                format!(
+                    r#"<w:document xmlns:mc="{MC_NS}" xmlns:wp="{WP}" xmlns:v="urn:v" xmlns:w="{WORD_NAMESPACE}" xmlns:x="urn:x" xmlns:r="{FX320_R_NS}""#
+                ),
+            ),
+            (
+                "writer order",
+                format!(
+                    r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:r="{FX320_R_NS}" xmlns:mc="{MC_NS}" xmlns:wp="{WP}""#
+                ),
+            ),
+        ];
+        let expected = expected
+            .into_iter()
+            .flat_map(|(name, root)| {
+                [
+                    (name.to_owned(), root.clone()),
+                    (format!("{name} BOM"), root),
+                ]
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(observed, expected);
+    }
+
+    /// The strip keeps a declaration that restores a binding an element
+    /// inside the fragment changed, and drops a run declaration that repeats
+    /// the binding in force.
+    #[test]
+    fn fx320_strip_keeps_bindings_rebound_inside_the_fragment() {
+        let parent = BTreeMap::from([
+            (String::new(), WORD_NAMESPACE.to_owned()),
+            ("w".to_owned(), WORD_NAMESPACE.to_owned()),
+            ("x".to_owned(), "urn:x".to_owned()),
+        ]);
+        let strip = |fragment: &str| {
+            String::from_utf8(
+                strip_inherited_fragment_declarations(fragment.as_bytes(), &parent).unwrap(),
+            )
+            .unwrap()
+        };
+        let cases = [
+            // A prefix rebound by an element between, then restored on a run.
+            (
+                format!(
+                    r#"<w:p xmlns:w="{WORD_NAMESPACE}"><w:hyperlink xmlns:x="urn:other"><w:r xmlns:x="urn:x"><x:a/></w:r></w:hyperlink></w:p>"#
+                ),
+                r#"<w:p><w:hyperlink xmlns:x="urn:other"><w:r xmlns:x="urn:x"><x:a/></w:r></w:hyperlink></w:p>"#.to_owned(),
+            ),
+            // A Word run under an ancestor that rebinds `w`.
+            (
+                format!(
+                    r#"<w:p><w:hyperlink xmlns:w="urn:o"><w:r xmlns:w="{WORD_NAMESPACE}"/></w:hyperlink></w:p>"#
+                ),
+                format!(
+                    r#"<w:p><w:hyperlink xmlns:w="urn:o"><w:r xmlns:w="{WORD_NAMESPACE}"/></w:hyperlink></w:p>"#
+                ),
+            ),
+            // A run in the default namespace under an element that clears it.
+            (
+                format!(r#"<w:p><foo xmlns=""><r xmlns="{WORD_NAMESPACE}"/></foo></w:p>"#),
+                format!(r#"<w:p><foo xmlns=""><r xmlns="{WORD_NAMESPACE}"/></foo></w:p>"#),
+            ),
+            // A run declaration that repeats the binding in force is dropped.
+            (
+                r#"<w:p><w:r xmlns:x="urn:x"><x:a/></w:r></w:p>"#.to_owned(),
+                r#"<w:p><w:r><x:a/></w:r></w:p>"#.to_owned(),
+            ),
+        ];
+        let observed = cases
+            .iter()
+            .map(|(fragment, _)| strip(fragment))
+            .collect::<Vec<_>>();
+        let expected = cases
+            .iter()
+            .map(|(_, stripped)| stripped.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(observed, expected);
     }
 
     fn fx307_png_payload(seed: u64) -> Vec<u8> {
@@ -60107,10 +61806,9 @@ mod tests {
         assert!(local_xml.windows(raw.len()).any(|bytes| bytes == raw));
         assert!(checked_xml.windows(raw.len()).any(|bytes| bytes == raw));
         assert!(String::from_utf8_lossy(local_xml).contains("<w:p><q:extension"));
-        assert!(String::from_utf8_lossy(checked_xml).contains("<w:p xmlns:mc="));
-        // The checked publisher closes inherited namespaces onto the paragraph.
-        // Direct publication retains its original inherited scope instead.
-        assert_ne!(local_xml, checked_xml);
+        assert!(String::from_utf8_lossy(checked_xml).contains("<w:p><q:extension"));
+        // Both publishers keep the inherited scope, so the parts are equal.
+        assert_eq!(local_xml, checked_xml);
     }
 
     #[test]

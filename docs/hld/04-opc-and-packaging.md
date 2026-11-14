@@ -421,17 +421,35 @@ Generic story content mutation uses the same package boundary. Existing-item
 destinations are canonical flattened locations that must resolve to actual
 direct owner children. The explicit story-end destination remains before body
 section properties and expands a self-closing owner into a complete element.
-Removal returns one namespace-aware owned fragment. Same-owner moves retain
-its exact bytes, and clones rewrite document identities before insertion.
-Relationship references can move or clone only when their original owner scope
-is unchanged and complete. Content-control fragments validate the complete
-serialized block grammar by expanded name, including retained root slots and
-raw direct Word children. Foreign raw subtrees stay opaque. Invalid locations,
-relationships, identities, XML, and reopen results discard the staged
-candidate without changing the live document. Direct body inventory recognizes
-section properties only among preserved nodes, so ordinary paragraphs and
-tables do not repeat namespace-prefix scans. One clone still performs one
-identity-freshening pass and one complete staged reopen.
+Removal returns one namespace-aware owned fragment. When an item is replaced or
+inserted, each declaration on the start tag of a placed top-level element that
+repeats a binding its parent or owner already holds is dropped, so the story
+saves the bytes the writer saves for an equal model. A run inside the placed
+element likewise declares a binding only when the part scope there does not
+already supply it. The exception is a run holding retained content, such as a
+`w:pict` or `w:object` run, a VML group, a legacy control or a foreign child.
+On a model save the writer declares on that run each binding its content uses
+in an element or attribute name, other than its root bindings `w`, `r`, `mc`
+and `wp`, even when the part root already holds it. A binding used only as an
+`mc` token, such as `wps` in `Requires`, is not declared. The story editor
+declares none of them, so a paragraph holding such a run saves bytes that
+depend on whether a story edit or a model edit came last. F-X342 removes this
+exception. A binding the position lacks stays local, and other declarations
+below that start tag are untouched. In the main part the `r`, `mc` and `wp`
+bindings the writer's root always declares count as held, and the root declares
+any of them the part uses, each before the first root declaration the writer
+would emit after it, so the saved bytes do not depend on the order of edits,
+apart from the retained-run exception. Same-owner moves retain its exact bytes,
+and clones rewrite document identities before insertion. Relationship
+references can move or clone only when their original owner scope is unchanged
+and complete. Content-control fragments validate the complete serialized block
+grammar by expanded name, including retained root slots and raw direct Word
+children. Foreign raw subtrees stay opaque. Invalid locations, relationships,
+identities, XML, and reopen results discard the staged candidate without
+changing the live document. Direct body inventory recognizes section properties
+only among preserved nodes, so ordinary paragraphs and tables do not repeat
+namespace-prefix scans. One clone still performs one identity-freshening pass
+and one complete staged reopen.
 
 Python HTML insertion resolves a required live paragraph to its physical story
 and direct-child boundary. Foreign, stale and unsupported owners refuse before
@@ -2225,11 +2243,13 @@ reuse them. The live package is published once after every owner succeeds.
 
 Cross-document block fragments carry their source package so retained XML stays
 authoritative across every supported owner. Local namespace declarations and
-unrelated destination XML survive insertion. The closure starts at selected
-story references and required note and comment companions, follows internal
-OPC targets through cycles, and copies reachable payloads with exact content
-types and part-local relationship IDs. External edges retain their target,
-mode and type and are never fetched.
+unrelated destination XML survive insertion, except a declaration on a placed
+top-level element, or on a run inside it, that repeats a binding the
+destination already holds. The closure starts at selected story references and
+required note and comment companions, follows internal OPC targets through
+cycles, and copies reachable payloads with exact content types and part-local
+relationship IDs. External edges retain their target, mode and type and are
+never fetched.
 
 Style aliases and links, numbering overrides and custom XML binding stores
 are resolved with their companions. Store collisions rewrite the selected

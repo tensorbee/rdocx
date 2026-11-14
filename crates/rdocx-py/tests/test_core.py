@@ -25487,7 +25487,7 @@ def test_fx286_related_paragraph_text_uses_checked_cell_publication():
     assert original["word/document.xml"].count(bare) == 1
     expected = dict(original)
     expected["word/document.xml"] = original["word/document.xml"].replace(
-        bare, FX286_RELATED_CLOSED.replace(b">first cell<", b">F286 direct cell changed<"), 1)
+        bare, bare.replace(b">first cell<", b">F286 direct cell changed<"), 1)
     saved = document.to_bytes()
     assert _fx286_related_members(saved) == expected
     reference_dir = os.environ.get("RDOCX_FX286_NATIVE_REFERENCE_DIR")

@@ -352,15 +352,15 @@ Expected unchanged. `scripts/hash_harness.py` runs only `crates/rdocx/examples/g
 
 ## Implementation checklist
 
-- [ ] Re-pin by content at the claim Base, including F-X329 and F-X286 composition
-- [ ] Predecessor RED with the new test and the updated Rust expectations, own target
-- [ ] Product: Approach 1 to 5
-- [ ] GREEN, then M1 to M15 with sha256 and restore
-- [ ] Full rdocx lib suite, the whole `integration_test` and `regression_test` binaries, Python leg
-- [ ] `WORD_COMMENT_CANDIDATE_SHA256` old and new self-hash in the behaviour commit, the candidate regenerated from the implemented source and checked against 1189834a, and `WORD_VERSION` and `WORD_BUILD` left to the Word session's evidence commit
-- [ ] HLD 04 sentences
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X320, write story editor items without redundant namespace declarations`, with `Tests,` and `Harness,` trailer lines
+- [x] Re-pin by content at the claim Base, including F-X329 and F-X286 composition
+- [x] Predecessor RED with the new test and the updated Rust expectations, own target
+- [x] Product: Approach 1 to 5
+- [x] GREEN, then M1 to M15 with sha256 and restore
+- [x] Full rdocx lib suite, the whole `integration_test` and `regression_test` binaries, Python leg
+- [x] `WORD_COMMENT_CANDIDATE_SHA256` old and new self-hash in the behaviour commit, the candidate regenerated from the implemented source and checked against 1189834a, and `WORD_VERSION` and `WORD_BUILD` left to the Word session's evidence commit
+- [x] HLD 04 sentences
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X320, write story editor items without redundant namespace declarations`, with `Tests,` and `Harness,` trailer lines
 
 ## Contract closure
 
@@ -404,3 +404,5 @@ Recorded by the claude INT from microscope pass 2 (`~/rdocx-temp-custody-2026111
 - S2. A direct-call leg on `strip_inherited_fragment_declarations` covers a prefix rebound inside the fragment, a Word run under an ancestor that rebinds `w`, and a run under `xmlns=""`, and a mutant that drops the inherited-URI guard must fail it.
 - N1. The two HLD 04 paragraphs are reflowed.
 - N2. `fx320_item_declarations` counts only Word-namespace `r` start tags among runs.
+
+Checklist note, 2026-11-14, claude INT at integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f320-impl-1`, and the worker ticked them in its behaviour commit `5cef3379`. The claim Base moved by fast-forward from `4c046584` to `615790ca` after F-X329 integrated, with no conflict, and every evidence run was repeated there. Microscope passes 1 and 2 widened the story by INT ruling at `1b576202` and `34416ebc`: a main part with a byte order mark gets its root bindings in writer order, a story edit no longer redeclares a run-level binding the part scope supplies, the paired text box replacement and the fragment strip's rebinding guard have legs and mutants, the strip is linear, and the HLD 04 equal-bytes clause states its exception for runs holding retained content, which F-X342 removes. The predecessor fails 49 of 61 legs, every mutant M1 to M19 fails, the `integration_test` and `regression_test` outcomes and the full lib match the predecessor in matching exports apart from the new tests, F-X329's 70-leg test still passes, the A9c Word candidate stays at 1189834a so the F-X322 session pins stand, the hash harness reports 49 entries matching, and independent microscope passes 1 to 4 ended at 0 defects, 0 smells and 0 nitpicks. The A9c open in the user's Word 16.115 session as F-X322 step 10, the F-X286 P1 retirement, `/verify --full` with the Python suite and every final sprint obligation stay pending. Its outside findings are registered as F-X342.
