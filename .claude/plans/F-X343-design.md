@@ -27,7 +27,7 @@ F334 and F340 contracts are approved, but neither provider implementation is int
 
 The actual successor design trees are /private/tmp/s961-f343-codex-r2-2/base and /fix, each with its own exclusive Cargo target. Their canonical export is822b88a6, composed with the approved F334 product and F340 product. Base field693eef7d, bibliography75a43100 and documentdd964f21 are authenticated approved provider identities. An earlier setup accidentally selected a differently hashed custody F334 document, failed its hash assertion before Cargo, and receives no semantic credit.
 
-The initial fixed source applies only the F343 field/document hunks, yielding field778f257f and document259932ed. Bibliography stays75a43100. F340 owns SourceXml::parse, so F343 does not introduce a second copy of that repair. Current fixed source additionally repairs the three Q79 field consumers and carries the new tests. Exact current file hashes and complete inputs are in fix-guard7-logs/INPUTS.json. Product is frozen while F356 and F353 hold the two source-writer leases.
+The initial fixed source applies only the F343 field/document hunks, yielding field778f257f and document259932ed. Bibliography stays75a43100. F340 owns SourceXml::parse, so F343 does not introduce a second copy of that repair. Current fixed source additionally repairs the three Q79 field consumers and carries the new tests. Exact current file hashes and complete inputs are in fix-guard7-logs/INPUTS.json. The prototype product is frozen after all precise mutants and final scoped checks. F356 has integrated reviewed source. F353 is frozen separately while its F362 provider is prototyped.
 
 ## Approach
 
@@ -71,17 +71,17 @@ A successful marked operation preserves the mark, declaration and unrelated sour
 
 | ID | Concrete input | Required output or refusal | Actual evidence and remaining work |
 |---|---|---|---|
-| A1 | Original50 public probe cases, main TOC variants with w/ns0/foreign-w roots, plain and marked | Same admitted rebuild counts and checked targets. Preserve existing unsupported refusal | Fresh initial public probe on successor Base/fix, later final-source refresh pending |
-| A2 | Original generated table cases, nested declarations and complex/simple owners | Correct supported generated caches and save, every saved XML part checked | Fresh initial comparison, final-source refresh pending |
+| A1 | Original50 public probe cases, main TOC variants with w/ns0/foreign-w roots, plain and marked | Same admitted rebuild counts and checked targets. Preserve existing unsupported refusal | Actual initial Base/fix and final-source refresh, exact50case vectors retained |
+| A2 | Original generated table cases, nested declarations and complex/simple owners | Correct supported generated caches and save, every saved XML part checked | Actual initial and final-source comparison, exact supported outcomes retained |
 | A3 | Original bibliography cases and marked styles/collections | Inherit F340 parser, insert supported style, keep unrelated bytes | Fresh successor Base already fixes the old SourceXml refusal, so old A3 RED is not F343 credit |
-| A4 | B5/X1/X2/X4/X4b/FW-B1 publication paths | Physical owner spans and atomic supported save | Fresh initial public observations, precise current mutant pending |
+| A4 | B5/X1/X2/X4/X4b/FW-B1 publication paths | Physical owner spans and atomic supported save | Actual public observations and current precise mutant outcomes below |
 | A5 | Qualified marked styles append plus all existing decline cases | Marked append keeps source prefix/tail and inserts at actual byte offset. All original declines remain | Actual extended existing unit BaseRED/fixGREEN, original invalid short-style fixture stays a decline control |
 | A6 | All50 plain-mode cases | Byte equality except BOM-T4, which is marked in both modes | Actual initial comparison identifies only BOM-T4 changed, no blanket whole-suite claim |
-| A7 | Every saved fixed marked part versus corresponding fixed plain part | Only expected mark/declaration prefix differences | Actual initial586parts:497equal,52BOM,37BOM+declaration,0other, refresh after final product additions pending |
-| A8 | Every saved XML part, all modes | No unresolved/foreign names introduced, preserve supported/unsupported namespace policy | Original scans rerun initially, exact outcome/hash vector refresh pending |
-| A9 | Independent physical TOC diagnostics/edit/bookmark/text-box boundaries | Actual offsets equal byte locations. Typed block-Sdt heading reuses existing Whole bookmark | Actual5direct guards and public Sdt TOC BaseRED/fixGREEN, precise mutants pending |
+| A7 | Every saved fixed marked part versus corresponding fixed plain part | Only expected mark/declaration prefix differences | Actual final586parts equal initial fixed output,497equal,52BOM,37BOM+declaration,0other |
+| A8 | Every saved XML part, all modes | No unresolved/foreign names introduced, preserve supported/unsupported namespace policy | Actual final50record vectors and586part bytes exactly equal frozen public7 observations |
+| A9 | Independent physical TOC diagnostics/edit/bookmark/text-box boundaries | Actual offsets equal byte locations. Typed block-Sdt heading reuses existing Whole bookmark | Actual5direct guards and public Sdt TOC BaseRED/fixGREEN, precise mutants below |
 | A10 | Header/footer text-box legacy fields, marked and plain | One named slot, set new text and reopen, preserve keep text and prefix | Actual public guards BaseRED/fixGREEN after Q79 repairs |
-| A11 | Header/footer text-box complex REF Target, marked and plain, actual main bookmark target-new | Admitted evaluator and update replace old with target-new, reopen and unrelated bytes retained | Unmarked controls actually pass, marked Base fails, current fixed passes, exact source mutation control pending |
+| A11 | Header/footer text-box complex REF Target, marked and plain, actual main bookmark target-new | Admitted evaluator and update replace old with target-new, reopen and unrelated bytes retained | Unmarked controls pass, marked Base fails, fixed passes, Q79c causes one actual guard failure |
 | A12 | Existing feature and compatibility controls | Preserve unmarked unrelated behavior and all pending final acceptance | Applicable local focused checks and final integrated full/binding/risk gates, no new whole claim |
 
 ## Current actual observations
@@ -100,21 +100,21 @@ Port the50case observation vector and every-part comparisons into the existing r
 
 | Mutation | Actual error being introduced | Decisive assertion and current evidence status |
 |---|---|---|
-| Q1 | Dynamic table offsets lose displacement | Original TOC public cases, fresh mutant pending |
-| Q2 | Diagnostics offsets lose displacement | Independent expected physical instruction location, fresh mutant pending |
-| Q3 | Simple-heading edit uses logical offsets | Independently located target span, fresh mutant pending |
-| Q4 | Bookmark-marker offsets lose displacement | Physical marker assertion, plus current public boundary behavior, fresh mutant pending |
-| Q5 | Whole-paragraph bookmark scan uses logical offsets | Typed block-Sdt heading validates actual slice/reuses Whole, fresh mutant pending |
-| Q6 | TOC insertion positions lose displacement | Original public TOC cases and exact insertion, fresh mutant pending |
-| Q7 | Text-box paragraph positions lose displacement | Physical whole-part paragraph span, fresh mutant pending |
+| Q1 | Dynamic table offsets lose displacement | Original TOC public cases, actual unit failures1/8, public changed records14/50 |
+| Q2 | Diagnostics offsets lose displacement | Independent expected physical instruction location, actual unit failures2/8, public changed records3/50 |
+| Q3 | Simple-heading edit uses logical offsets | Independently located target span, actual unit failures2/8, public changed records3/50 |
+| Q4 | Bookmark-marker offsets lose displacement | Physical marker assertion, plus current public boundary behavior, actual unit failures2/8, public changed records0/50 |
+| Q5 | Whole-paragraph bookmark scan uses logical offsets | Typed block-Sdt heading validates actual slice/reuses Whole, actual unit failures2/8, public changed records0/50 |
+| Q6 | TOC insertion positions lose displacement | Original public TOC cases and exact insertion, actual unit failures1/8, public changed records14/50 |
+| Q7 | Text-box paragraph positions lose displacement | Physical whole-part paragraph span, actual unit failures2/8, public changed records0/50 |
 | Q8 | Inherited SourceXml offset repair removed | F340 N11 provider control, not a second F343-owned product repair |
-| Q9 | Modeled-owner spans lose displacement | Original nested namespace/public save cases, fresh mutant pending |
-| Q10 | Styles append declines mark or loses physical insertion | Valid positive append proof plus every original decline control, fresh mutant pending |
-| Q79a | Related legacy paragraph scan loses displacement | Header/footer marked enumeration and mutation, fresh mutant pending |
-| Q79b | Bound ancestor check loses displacement | Actual legacy setter, fresh mutant pending |
-| Q79c | Typed ancestor check loses displacement | Actual REF cache mutation, fresh mutant pending |
+| Q9 | Modeled-owner spans lose displacement | Original nested namespace/public save cases, actual unit failures0/8, public changed records16/50 |
+| Q10 | Styles append declines mark or loses physical insertion | Valid positive append proof plus every original decline control, actual unit failures1/8, public changed records21/50 |
+| Q79a | Related legacy paragraph scan loses displacement | Header/footer marked enumeration and mutation, actual unit failures1/8, public changed records0/50, actual unit failures1/8, public changed records0/50 |
+| Q79b | Bound ancestor check loses displacement | Actual legacy setter, actual unit failures1/8, public changed records0/50, actual unit failures1/8, public changed records0/50 |
+| Q79c | Typed ancestor check loses displacement | Actual REF cache mutation, actual unit failures1/8, public changed records0/50, actual unit failures1/8, public changed records0/50 |
 
-Historical Q2/Q3/Q4/Q5/Q7 zero-change public observations do not prove equivalence. The direct physical assertions now supply discriminators. A mutant killed only by a direct guard must be labelled that way. Keep compile failures separate from semantic RED and retain each mutant's exact source, logs, binary and restoration proof. No fresh kills are claimed yet.
+Historical Q2/Q3/Q4/Q5/Q7 zero-change public observations do not prove equivalence. The direct physical assertions now supply discriminators. A mutant killed only by a direct guard must be labelled that way. Keep compile failures separate from semantic RED and retain each mutant's exact source, logs, binary and restoration proof. All13 current variants compiled successfully and have actual semantic discriminators. Q4/Q5/Q7/Q79a/Q79b/Q79c are direct-guard-only kills. Q8 is inherited F340 evidence, not an F343-owned repair. Q9 is public-only. Every variant retains source, actual unit/public artifacts, logs and exact restoration.
 
 ## Test plan
 
@@ -148,18 +148,32 @@ The standing user ruling adopts INT recommendations without another question. Ex
 
 ## Contract closure and implementation checklist
 
-- [ ] Complete current50case/re-update vector refresh after Q79 source additions and classify F340 inherited byte changes.
-- [ ] Execute meaningful precise mutants and exact restoration, with distinct public/direct kill provenance.
-- [ ] Complete scoped prototype checks and pin final source, artifacts and inputs.
+- [x] Complete current50case/re-update vector refresh after Q79 source additions and classify F340 inherited byte changes.
+- [x] Execute meaningful precise mutants and exact restoration, with distinct public/direct kill provenance.
+- [x] Complete scoped prototype checks and pin final source, artifacts and inputs.
 - [ ] Independent contract review with0defects0smells and all nitpicks resolved, then INT approval.
 - [ ] Claim only after actual F334/F340 provider completion, reconcile current F331/F337 source and run actual assertion RED/GREEN.
 - [ ] Implement HLD impact, independent code microscope until0defects0smells0nitpicks, prepare/integrate and genuine LOCAL gate if formally needed.
 - [ ] Final whole integrated/risk/binding/oracle/compatibility acceptance and delivery ledgers.
 
-Every original operation has its own A-ID and the newly confirmed consumer inventory is explicit. This draft remains unapproved while its current mutants and final prototype qualification are pending. F357 is the already registered outside finding. No new outside product finding is established by this revision.
+Every original operation has its own A-ID and the newly confirmed consumer inventory is explicit. This draft remains unapproved pending independent contract closure and INT approval. F357 and F359 are separately registered outside findings. F359 owns the retained T5 bookmark growth confirmed by repeated updates, without weakening this story's unchanged-repeat comparison.
 
 ## Frozen-source public refresh
 
 After guard7 source freeze, the existing public example was freshly rebuilt in its original exclusive fix target without changing any product or test source. All4960inputs remain byte-identical over the build and both50case runs. The fresh Native rlib is352acdf6 and the example artifact is bound in fix-public7-logs/build-result.json. PUBLIC7-COMPARISON.json proves both plain and marked50record vectors exactly equal the initial fixed observations and all586XMLparts in each mode are byte-equal to the respective initial output. The fresh marked/plain decomposition remains497equal,52BOM,37BOM+declaration,0other.
 
-The same identified fresh executable then actually re-updates all50saved packages in both modes, child0 with source/executable/input guards unchanged. FW-G2 retains the known shadowed-w refusal. Re-update changes exactly the two T5end-heading main XML parts, adding67bytes each, in both modes. Every other584XMLpart is unchanged. This repeat behavior also appears in the original attributed re-update logs. It is not an unmarked equality or idempotence success. Further repeated-run investigation is recorded separately, without attributing it to BOM repair. Precise mutants and scoped qualification remain pending, so the draft stays unapproved.
+The same identified fresh executable then actually re-updates all50saved packages in both modes, child0 with source/executable/input guards unchanged. FW-G2 retains the known shadowed-w refusal. Re-update changes exactly the two T5end-heading main XML parts, adding67bytes each, in both modes. Every other584XMLpart is unchanged. This repeat behavior also appears in the original attributed re-update logs. It is not an unmarked equality or idempotence success. Further repeated-run investigation is recorded separately, without attributing it to BOM repair. The subsequent final-source checks below supersede the earlier pending labels. The draft stays unapproved pending independent review.
+
+## Final prototype qualification and precise mutants
+
+All13 sequential variants have successful unit and public builds, identified actual binaries and semantic observations in mutants7/RESULTS.json. Q1 to Q7 have unit failure counts1,2,2,2,2,1,2 respectively out of8 actual guards, and public changed-record counts14,3,3,0,0,14,0. Q8 inherited F340 and Q9 pass all8 units but change16 original public records each. Q10 has one unit failure and21 changed public records. Q79a/Q79b/Q79c each has one unit failure and no original public-vector changes. A caught public process exit0 is an observation carrier, not an asserting GREEN. No compile error is a semantic kill.
+
+Q8 emits51 records because the existing observer prints an additional B7-bibliography-repeat-first error after the first update fails. It retains all50 original keys, changes16 of them, and reports incomplete XML root for both B7 attempts. This extra record is an inherited SourceXml discriminator, not an invented fifty-first normal case. FINAL-COMPARISON.json preserves the exact set and full B7 records.
+
+Every variant restores the fixed three product files, field58efd88189925e17c27a3ce3a0a37cd93d849d2cbab68bdba2b7fea390a87116, document2630646b75a63e9a0e80c8eff1d2f89c577f9eefe19558dbc96557a9243be0bd and bibliography75a43100405ec404acdfd3fc896921c3d8b7809694c38f435cd1808f8aa4a05f. FINAL-SOURCE-RESTORED.json proves the final restoration. The final check controller guards all4960inputs before and after each command.
+
+Actual final formatting, rdocx all-target/all-feature check,8focused tests and strict all-target/all-feature Clippy all pass. The adapter CLI in this exported tree exits2 because git rev-parse cannot discover a checkout. Retain that failed invocation. A follow-up imports the same unchanged script and runs its existing check(root, expected_files(root)) with the explicit export root, passing all26 adapters. No adapter or workflow source is changed and the failed CLI is not relabelled as success.
+
+The private observer alone was formatted and its three deprecated quick-xml unescape_value calls changed to normalized_value(Implicit1_0). Pinned quick-xml0.41.0 source proves both call the same normalized_value_with(version,1,resolve_predefined_entity). HELPER-TRANSPORT-UPDATE.json pins old/new helper and dependency source. Product/test source stays unchanged. Earlier RED/mutant observations retain the old helper identity.
+
+The final observer freshly builds and executes50 public cases and50 re-updates in each plain/marked mode, actual child0. All50record vectors and586XMLparts per mode equal the previous frozen public7 output exactly. All586re-updated parts per mode equal the previous re-update output exactly. Only the same two T5 main XML parts grow67bytes on re-update. This remains F359 debt, not an idempotence pass. The corrected pinned-Python comparison and FINAL-COMPARISON.json retain exact guards and an earlier read-only filename-prefix mistake, which produced no semantic result. No broad, oracle, installed Python, timing or final gate success is inferred.
