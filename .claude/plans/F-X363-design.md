@@ -6,7 +6,7 @@
 **Depends on**: F-X331, F-X364
 **Test gate**: regression
 
-Normal design by Codex INT under Q-S961-INT-87. No product, prototype, Cargo or target write. The actual finding is an existing whole-input coordinate producer, executed in a composed Native artifact with exact canonical scanner bodies. No separately built canonical Native result or fixed GREEN is claimed. Another actual agent must independently review this plan.
+Normal design by Codex INT under Q-S961-INT-87. Original registration had no fixed prototype. Later distinct F363 and F364 private phases below provide actual composed proof, with their exact source/artifact boundaries. No separately built canonical F363 result or genuine LOCAL completion is claimed. Another actual agent must independently review this plan.
 
 ## Problem
 
@@ -69,11 +69,11 @@ A leading mark alone cannot make an otherwise admitted table inventory inconsist
 
 | Boundary | Required behavior | Evidence status |
 |---|---|---|
-| Whole input with BOM | before/after indices include exact3physical bytes | Actual old map131/row138 versus physical134/141, direct fixed proof pending |
-| Plain/interior FEFF | Displacement0, current bytes/positions unchanged | Actual plain preparation succeeds, full exact controls pending |
-| Nested/qualified/opaque | Existing modeled owner and direct-child semantics |48unchanged reader functions apply, fixed matrix unperformed |
-| Scoped versus unscoped | Same physical inventory, no silent scoped fallback | Actual bothBOMerror/plainPASS, genuine fixed proof pending |
-| Public lifecycle | Preserve existing route outcome or repair actual reached failure, valid content and callbacks | Current canonical public execution unperformed |
+| Whole input with BOM | before/after indices include exact3physical bytes | Actual old map131/row138 versus physical134/141, later private direct10fixed cases and canonical proof still due |
+| Plain/interior FEFF | Displacement0, current bytes/positions unchanged | Actual plain preparation succeeds, later private exact controls pass, canonical proof due |
+| Nested/qualified/opaque | Existing modeled owner and direct-child semantics |48unchanged reader functions apply, later private direct/scoped matrix passes, canonical proof due |
+| Scoped versus unscoped | Same physical inventory, no silent scoped fallback | Actual old bothBOMerror/plainPASS, later private fixed8cases pass, canonical proof due |
+| Public lifecycle | Preserve existing route outcome or repair actual reached failure, valid content and callbacks | Current canonical public execution unperformed, separately attributed private all72composition passes below |
 
 ## Acceptance criteria
 
@@ -137,7 +137,7 @@ Expected unchanged because displacement0 leaves the old helper arithmetic identi
 
 ## Implementation checklist
 
-- [ ] Separate prototype lease after exact F362 freeze, direct/public matrix and physical consumer proof, actual differentiated outcomes and restoration.
+- [x] Separate private prototype lease after exact F362 freeze, direct/public matrix and physical consumer proof, actual differentiated outcomes and restoration. Full72private public composition requires its separately labeled F364 phase below.
 - [ ] Independent different-agent contract review and INT approval, including named LOCAL gate.
 - [ ] Actual F331 ancestry, canonical claim/policy/own target and direct semantic RED before product edit.
 - [ ] Minimal existing function displacement, exact admitted owner/source/namespace/refusal behavior, meaningful mutants and restored GREEN.
@@ -146,7 +146,7 @@ Expected unchanged because displacement0 leaves the old helper arithmetic identi
 
 ## Contract closure
 
-The concrete existing function, actual caller map, coordinate rule and direct/public evidence distinction are specified. No new API or unresolved product choice is introduced. Representative fixed prototype, actual public route applicability, precise mutant discrimination, independent review and implementation evidence are still unperformed. This draft is not approval or provider completion. Existing F309/F343 proof and the failed overall5/1fixture group remain honestly attributed.
+The concrete existing function, actual caller map, coordinate rule and direct/public evidence distinction are specified. No new API or unresolved product choice is introduced. Representative private fixed prototype and precise mutants are now performed at their separately attributed composed boundary below. Independent contract review, actual canonical implementation and its full LOCAL acceptance are still unperformed. This draft is not approval or provider completion. Existing F309/F343 proof and the failed overall5/1fixture group remain honestly attributed.
 
 ## Open questions
 
@@ -162,3 +162,13 @@ Standing user instruction resolves the INT directions without another question. 
 ## Downstream provider discovered during prototype
 
 Q-S961-INT-90 registers the separate F364 modeled namespace-owner whole-part span repair. Fixed F363 direct/scoped coordinates pass, but composed public body calls retain18marked namespace-marker refusals, with24plain and6marked successes. No public GREEN or provider completion is claimed. F364 now formally precedes F363. The existing genuine LOCAL gate still requires fixed direct/public/source GREEN and actual integrated F364 ancestry, with no acceptance waiver or consumer-side offset patch. The initial unmarked related whole-table fixture failures are nonadmitted test attempts and must be replaced by existing admitted row-loop controls. Prototype proofs remain separately attributed and the plan stays draft.
+
+## Ended private prototype and approved downstream provider contract
+
+The F363 private phase is frozen at NativeDocf683c89b and restoredunit62300856, with153verified files and manifestad16e112 in durable s961-f363-design-1/checkpoint-20261114. Its product-only patcha365234b changes only the three existing table-child producer lines. Actual original direct physical assertions fail semantically. Fixed direct10cases, scoped/unscoped8cases, four compiled semantic mutants and exact restoration pass. Existing78template controls and all-target check pass. Initial nonadmitted related whole-table fixtures are invalid attempts, replaced by admitted row loops with paired12plainPASS/12markedREFUSE Base and24fixedPASS. No whole private Native transplant is permitted.
+
+F363-only body outcomes24plainPASS/6markedPASS/18markedREFUSE are historical evidence of the separate F364 cause, not accepted refusal semantics. Later F364 Source phase is independently frozen at NativeDoc0dc365b0, restoredunit291a81fa,138verified files and manifest0db23530 in durable s961-f364-design-1/checkpoint-20261114. Adding only its separate three-line modeled-owner fix to the prior composition yields actual15controlsPASS and all48body plus24admitted related public calls GREEN, with no exclusions. Counts2scalar/0loop-only, original callbacks/part/path/occurrence, table content/topology, save/reopen and atomic marker/callback/foreign/sticky controls are observed. The known-valid-input refusal observer is removed and preserved only as historical evidence, never a shipping expected refusal. This is actual prospective composition, not separately built canonical acceptance.
+
+Inherited F353/F362 private scaffolding leaves full Native formatting1 and strict Clippy101 with the same21frozen lower diagnostics as the exact predecessor, stopping before Native. No strict NativePASS is claimed. Owned helper/tests formatting, actual all-target check and adapters pass. Actual canonical worker must clear real strict scoped gates without this inherited debt or copying scaffolding.
+
+F364 contract pass1 has0D0S1N and pass2 has0D0S0N after the exact review-label correction Q91. The INT approved F364 at5b97696f, then actually claimed it atf1f9cf4a after F331. F364 formal Source phase is now underway, no actual LOCAL completion yet. F363 may be contract-reviewed against that approved producer contract but cannot be claimed until actual reviewed F364 integration and its genuine LOCAL provider checkpoint. Its own full72public/source gate remains mandatory on that actual canonical ancestor, before F362 can claim. There is no dependency cycle or waiver. All final riders remain pending, no baseline write.
