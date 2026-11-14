@@ -512,8 +512,8 @@ These findings are registered against their existing S96.1 owners and acceptance
 
 | Intake | S96.1 story | Actual finding and required repair | Status |
 |---|---|---|---|
-| Q-S961-INT-68 | F-X342 | Contract pass1 D1: rewriting retained property attributes can corrupt a valid single-quoted producer value containing double quotes. Remove only the target namespace attribute bytes and preserve all other lexical bytes. Actual Native Base success and prototype refusal are retained in the independent report | Open, design revision3 required before approval |
-| Q-S961-INT-69 | F-X342 | Contract pass1 D2: the retained paragraph-border branch bypasses the adopted all-child namespace rule. Apply the same scoped rule to that route, preserving producer attributes and qualified names | Open, design revision3 required before approval |
+| Q-S961-INT-68 | F-X342 | Contract pass1 D1: rewriting retained property attributes can corrupt a valid single-quoted producer value containing double quotes. Remove only the target namespace attribute bytes and preserve all other lexical bytes. Actual Native Base success and prototype refusal are retained in the independent report | Design repair independently closed in pass2, actual implementation pending |
+| Q-S961-INT-69 | F-X342 | Contract pass1 D2: the retained paragraph-border branch bypasses the adopted all-child namespace rule. Apply the same scoped rule to that route, preserving producer attributes and qualified names | Design repair independently closed in pass2, actual implementation pending |
 | Q-S961-INT-70 | F-X353 | Rejected prototype duplicate-call control grants20170 twice for the same copy. Enforce actual once-per-published-copy credit with bounded bookkeeping and sticky refusal, including replay and conflicting-catalog controls | Open, no prototype completion credit |
 | Q-S961-INT-71 | F-X353 | Rejected prototype two-Field control lets B consume79bytes of A's same-origin copy grant. Preserve exact OriginalFieldKey ownership through publication demand attribution, including mixed demand and scalar prepayment. A part-level pool or presence-only lookup is insufficient | Open, design approval blocked until actual invariant closure |
 
@@ -526,3 +526,7 @@ F-X356 owns the confirmed closed-stdout scheduling race in the existing signatur
 ## S96.1 full styles writer intake, Q-S961-INT-73
 
 F-X357 owns the confirmed, previously unregistered F-X343 outside finding on redundant generated closures in full styles publication. It follows F-X342 and retains producer-byte preservation, required bindings and source accounting. F-X343 still owns physical offsets and marked append eligibility. The INT adopts the bounded separate repair under the standing ruling, without baseline changes or completion credit.
+
+## F-X342 revision3 design approval
+
+Independent design contract pass2 reports0defects0smells0nitpicks and authenticates the two declared XML leaf deltas with the other47entries unchanged. The INT approves the revised contract and closes Q-S961-INT-68/69 for design remediation only. Actual claim, asserting implementation tests, microscope, provider integration and final gate debt remain pending. The retained whole integration result586/7/8 is not green, and its generic-Python public conformance case remains unverified. No baseline is re-recorded.
