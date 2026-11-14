@@ -9636,3 +9636,13 @@ Word Markdown conversion writes two adjacent code runs as `` `c``c` ``, which Co
 **Spec reference**: 10-bindings-spec.md template ranges.
 
 HLD 10 names one checked text box as a physical owner in which grammar 1 pairs `{% for %}` and `{% if %}` markers, but a range inside a VML or DrawingML text box refuses with `invalid template: structural or unmatched delimiter in scalar text` on the versioned route, and the document stays unchanged. Found by the F-X331 design revision 2 on 2026-11-14 and moved into S96.1 under Q-S961-INT-49, by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Establish which text boxes HLD 10 calls checked, then make a range in such a text box expand on the versioned, legacy, formatter and loop-only routes with both Word copies of an `mc:AlternateContent` text box kept equal, or, if the shapes in question are not checked, make HLD 10 state exactly which text boxes own ranges and pin the refusal for the others. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X339, Evaluate loop variables inside notes and comments of a template range
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X329
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md template ranges.
+
+A footnote, endnote or comment whose reference sits inside a template `{% for %}` range refuses with `invalid template: missing template path` when it holds the loop variable, for example `{{ item }}`, because every note and comment program is evaluated once in the root scope and a copied note replays its origin's execution. A root-scope scalar such as `{{ title }}` in the same note renders. Found by the F-X329 microscope pass 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-50 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Evaluate each note and comment copy in the scope of the iteration that holds its reference, on the versioned, legacy, formatter and loop-only routes, keep a note referenced outside any range in the root scope, and pin footnote, endnote and comment legs with nested ranges. Independent review and its own labelled commit. The hash harness is expected unchanged.

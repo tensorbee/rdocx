@@ -304,3 +304,14 @@ Recorded by the claude INT from microscope pass 1 (`~/rdocx-temp-custody-2026111
 - N1. The predecessor and fixed whole-binary controls are rerun in matching environments, so the `git ls-files` difference no longer appears, or the writer records the one environmental test by name with both outcomes.
 - N2. Each new error, "copied story has no original prepared provenance" and "copied story part ... is missing", is reached by a leg if a public route reaches it. Otherwise it is an internal invariant, and the writer records why no public route reaches it.
 - N3. Gaps in the `MailMerge` bookmark numbers when a copied header holds its own loop are accepted. Names are unique, not sequential, and keeping the shared identity state keeps the saved bytes stable. The plan records this as accepted behaviour.
+
+## INT clarification, microscope pass 2 scope, 2026-11-14
+
+Recorded by the claude INT from microscope pass 2 (`~/rdocx-temp-custody-20261112/s961-f329-impl-1/reviews/F-X329-microscope-pass-2.md`, 1 defect, 1 smell and 2 nitpicks). Every finding is fixed inside this story, and the pass 1 clarification stands.
+
+- D1. The copy check blames a field only on the paragraph whose own scalars sit beside it. `holds_field_element` skips Word `w:txbxContent` subtrees, because the recursion already checks text box content as child programs. A scalar in a copied header paragraph whose text box holds a field renders, and so does the mirror case. A12 gains both text box legs on the direct and the formatter route, and a mutant that restores the whole-paragraph scan must fail.
+- S1. A superseded template header or footer that no section names after expansion is removed from the package with its relationship, by the same helper that removes unnamed copies, so no saved part keeps raw template tags. This replaces the answer to Q-F329-4 and the A4 text that kept the superseded part. A4 pins the saved part list and relationships on the `loop-only` and nested legs with a footer scalar and a REF, HLD 04 says that every header or footer no section names is removed, and a mutant that keeps the superseded part must fail. Any saved-byte change on an existing leg is recorded, and the hash harness must still match.
+- N1. The A2 note and comment legs pin which copy owns which bookmark by the footnote and comment ids.
+- N2. Gaps in drawing ids after unnamed copies are removed are accepted, as for the bookmark names in the pass 1 N3.
+
+The reviewer also found that `{{ item }}` inside a footnote within a range refuses with `missing template path` on the Base and on this story, because note programs run once in the root scope. That is older than this story and is registered separately as F-X339 under Q-S961-INT-50.

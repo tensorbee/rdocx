@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 363 | 322 | 22 | 15 |
-| **Total** | **694** | **604** | **22** | **64** |
+| X, Cross-cutting | 364 | 322 | 22 | 16 |
+| **Total** | **695** | **604** | **22** | **65** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -918,6 +918,7 @@ HLD14 contract before adopting contributor changes.
 | F-X336 | Render a scalar beside a field in a header or footer template range | S96.1 | S | pending |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S96.1 | S | pending |
 | F-X338 | Expand template ranges owned by a text box | S96.1 | S | pending |
+| F-X339 | Evaluate loop variables inside notes and comments of a template range | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
