@@ -1,6 +1,6 @@
 # F-X356, Make closed-stdout CLI checks wait for a pipe with no reader
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none
@@ -105,3 +105,8 @@ Expected unchanged. No product or sample source changes. Preserve the49-entry ba
 ## Open questions
 
 No unresolved product decision. Q-S961-INT-72 is answered by the standing instruction to adopt the INT recommendation and fix every finding. Independent contract review remains pending, so this draft cannot be claimed.
+
+
+## INT approval
+
+The INT approves this bounded contract after independent design pass1 reports0defects0smells0nitpicks, report SHA-256 `59eba315b26dae5150e0b360117e2ec84c4fd784cf689cf150b4b9e2b12799c8`. The standing Q-S961-INT-72 ruling supplies the product decision. Actual claim-Base applicability, implementation, negative controls, scoped checks and microscope remain required. Approval policy must pass before claim. No final integrated gate, three-host or publication result is implied.
