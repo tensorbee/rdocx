@@ -9626,3 +9626,13 @@ A template `{% for %}` range whose owner is a header or footer part refuses when
 **Spec reference**: 10-bindings-spec.md Markdown conversion.
 
 Word Markdown conversion writes two adjacent code runs as `` `c``c` ``, which CommonMark reads as one code span holding literal backticks. Found by the F-X335 design contract pass 1 on 2026-11-14 and moved into S96.1 by the user under Q-S961-INT-48. Write adjacent code runs so that each reads as its own code span, or merge them into one span with the same text, whichever renders the document text as written, checked against pinned pulldown-cmark and cmark-gfm with an exhaustive neighbour leg. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds an affected run, which the plan must then declare.
+
+### F-X338, Expand template ranges owned by a text box
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X331
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md template ranges.
+
+HLD 10 names one checked text box as a physical owner in which grammar 1 pairs `{% for %}` and `{% if %}` markers, but a range inside a VML or DrawingML text box refuses with `invalid template: structural or unmatched delimiter in scalar text` on the versioned route, and the document stays unchanged. Found by the F-X331 design revision 2 on 2026-11-14 and moved into S96.1 under Q-S961-INT-49, by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Establish which text boxes HLD 10 calls checked, then make a range in such a text box expand on the versioned, legacy, formatter and loop-only routes with both Word copies of an `mc:AlternateContent` text box kept equal, or, if the shapes in question are not checked, make HLD 10 state exactly which text boxes own ranges and pin the refusal for the others. Independent review and its own labelled commit. The hash harness is expected unchanged.

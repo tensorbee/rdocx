@@ -3588,6 +3588,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S |
+| F-X338 | Expand template ranges owned by a text box | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
