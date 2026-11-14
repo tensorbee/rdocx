@@ -74,7 +74,7 @@
 | F-X334 | Write field results without a redundant run-level w namespace | M | pending | - |
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | done | - |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |
-| F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | in-progress | codex |
+| F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | done | - |
 | F-X338 | Expand template ranges owned by a text box | S | pending | - |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | pending | - |
@@ -534,3 +534,9 @@ Independent design contract pass2 reports0defects0smells0nitpicks and authentica
 ## F-X337 citation finding, Q-S961-INT-74
 
 Independent microscope pass1 found one documentation nit in F-X337's existing plan: the HLD12 validator citation pointed to unrelated legend text. The INT corrected only that citation to lines5526-5529 with its textual anchor. Independent pass2 reports0defects0smells0nitpicks and authenticates unchanged product, regression and HLD bytes. This finding is registered and closed against existing F-X337, with no duplicate feature or outside scope. Actual prepare, integration and its approved LOCAL provider checkpoint still follow. All final sprint riders remain pending.
+
+## F-X337 LOCAL provider checkpoint
+
+Source integration33502727 is byte equal to the independently reviewed worker. The staged-add handoff removal was initially refused and the integration commit retained it. Normal tracked removal in fb3c5d1c actually consumes that handoff without force or history rewriting. Both commits remain recorded. The source is an ancestor of future F-X349 consumers. The approved genuine LOCAL gate passed, including actual body and exact-character BaseRED/fixedGREEN, original13and2supplemental mutations, reader matrices and named scoped controls. Independent microscope pass2 reports0defects0smells0nitpicks. Reviewed-state policy passed256tests with2skipped in248.427s.
+
+This bounded checkpoint marks only provider implementation completed/done with owner cleared. The plan stays approved. F-X349 projection repair, final raw sweeps, pinned executable and independent cmark binding, full integrated verification, installed Python/binding, native Word session, hosted CI and compatibility/risk union remain pending. AS_BUILT and SPRINT_TRACKER wait for actual final qualification. No baseline change or final acceptance claim. Clean worker retired with branch retained,4968source/evidence files and6actual artifacts appended to custody. Its exclusive13GBtarget was removed from the allowed temporary prefix.
