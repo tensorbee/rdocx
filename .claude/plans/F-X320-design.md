@@ -382,3 +382,16 @@ Every publisher that places a closed or serialized item into a story is in the i
 ## INT approval, 2026-11-14
 
 The claude INT approves revision 5 (sha256 360cf4a7) after 5 independent design contract passes, the last with 0 defects, 0 smells and 2 nitpicks (`.claude/reviews/F-X320-design-contract-pass-5.md`). The evidence paths `proto/`, `logs/`, `probes/`, `word-fixtures/` and `extras-validation/` in this plan are relative to `~/rdocx-temp-custody-20261112/s961-f320-f329-design-1/`, where revisions 1 to 4 are also kept. At approval the INT applies the Q-F320-2 resize to M and the retitle to "Write story editor items without redundant namespace declarations" on every carrier, and applies step 10 to the F-X322 plan with the session package pins refreshed. Both pass 5 nitpicks are taken. Step 10 tells the user to expand the thread if the comments pane shows it collapsed. A9c passes only when the saved docx is authenticated with no repair marker and no `ambiguous_repair`, `matches_input` is true on all three comparisons, and an observation beside that authenticated docx describes one comment with one reply, anchored to "Review this sentence.", shown resolved. An observation counts only beside an authenticated docx. Root bindings follow the writer rank ruling of Q-F320-8. F-X334 owns the field result publishers this plan excludes. F-X286 retires its P1 exception after this story integrates.
+
+## INT clarification, microscope pass 1 scope, 2026-11-14
+
+Recorded by the claude INT from microscope pass 1 (`~/rdocx-temp-custody-20261112/s961-f320-impl-1/reviews/F-X320-microscope-pass-1.md`, 1 defect, 2 smells and 3 nitpicks). Every finding is fixed inside this story.
+
+- D1. `declare_writer_root_bindings` adds the story source displacement to the root end it reads from the reader, so a main part that starts with a byte order mark gets its missing root bindings in writer order. A21 gains a BOM leg on both fixtures, and a mutant that drops the displacement must fail.
+- S1. A11 gains a paired text box `try_replace_text_at` leg that pins the saved bytes, and a mutant that splices the paired edit unstripped must fail.
+- S2. A story edit declares a run-level binding only when the part scope at that point does not already supply it, so `add_story_bookmark` on a part whose root binds Word only as `ns0` saves bare `ns0:r` runs, as the untouched runs already are. A10 gains that leg with two SEQ caption paragraphs, edited before and after a save and reopen, and the HLD 04 clause on equal-model bytes stays true as written. The test helper that counts item declarations counts run-level declarations and declarations placed after another attribute too, so the gate sees this case.
+- N1. The strip copies the tail once in total, not once per top-level root.
+- N2. The repeated guarantee merge at the four call sites is written once and called from each site.
+- N3. Closed by S2.
+
+If any change moves the bytes of the A9c Word candidate, the writer records the new candidate hash, and the claude INT refreshes the F-X322 session package pins before the user's Word session.
