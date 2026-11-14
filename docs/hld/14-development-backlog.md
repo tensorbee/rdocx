@@ -9726,3 +9726,13 @@ A grammar 1 `{% for %}` range in the main body refuses when an item holds a lega
 **Spec reference**: 04-opc-and-packaging.md scoped publication, 10-bindings-spec.md document settings and mail merge.
 
 The settings model writes `w:` children bare under a settings group whose start tag rebinds `w` to another namespace, so the children land in that foreign namespace and are lost on reopen. A `docVars` group declared as `<ns0:docVars xmlns:w="urn:foreign-w">` loses both a new `set_document_variable` value and the retained producer variable, and a `mailMerge` group declared the same way loses its main document type and data type after `set_mail_merge_package` and saves without its required `w:mainDocumentType`. Found by the F-X340 design contract pass 1 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-59 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make every settings group writer resolve the Word namespace at the group it writes into and declare or prefix its children so they stay in the Word namespace, keep retained children intact, and pin document variables, mail merge and every other rewritten group under a rebinding start tag. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X348, Leave external hyperlink anchors unrenamed in template ranges and rich merge
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X331
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md template ranges and rich merge, 04-opc-and-packaging.md scoped publication.
+
+A `w:hyperlink` element that carries both an external `r:id` target and a `w:anchor` points at a bookmark in the external target, but when the hyperlink sits inside a template range copy or a rich merge record, the copy renames its anchor as if it named a bookmark in this document. Found by the F-X331 design revision 4 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-60 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Follow `w:anchor` only on a hyperlink with no external relationship, matching the F-X331 rule for the `HYPERLINK \l` field slot, on every template route and in rich merge, and pin both shapes. Independent review and its own labelled commit. The hash harness is expected unchanged.
