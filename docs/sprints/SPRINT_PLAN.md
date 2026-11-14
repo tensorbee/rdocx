@@ -3608,6 +3608,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M |
+| F-X358 | Place ruby under its actual run owner and retain its imported base text | L |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -4637,3 +4638,11 @@ Independent code microscope pass1 reports3defects0smells0nitpicks, report SHA-25
 | Q-S961-INT-77 | First-argument substring search can match the field keyword after leading whitespace | Locate the actual operand span, preserve keyword/spacing/flags. Pin both new NOTEREF and the explicitly pre-existing REF case, on template and rich routes. Open, actual assertions and fixed evidence required |
 
 The review is `.claude/reviews/F-X331-code-microscope-pass-1.md` in the worker. Independent pass2 must reach0defects0smells0nitpicks before preparation. Source remains unintegrated, final riders pending, and no baseline change or product completion is inferred. Non-template name-retention policy and accepted E2/E2b/duplicate limits stay unchanged.
+
+## Ruby ownership and BOM intake, Q-S961-INT-78 and Q-S961-INT-79
+
+Q78 registers F-X358 for the confirmed core ruby parent and import-text fault, after a fresh Native authoring/import probe and the pinned ISO example reproduced in Microsoft's SDK3.0.1 Ruby reference. F-X345 now follows F-X337 and F-X358, keeping its separate CommonMark output policy. Q79 stays inside F-X343's every-field-publisher physical-offset contract: the related-story legacy form reader still uses short BOM offsets, with actual unmarked success and marked enumeration refusal. The INT adopts both bounded repairs. No repaired-product, schema/native parity or final acceptance is claimed, and no baseline changes. The unqualified formula and styles-length-domain controls are setup corrections, not additional findings.
+
+## F-X358 required properties, Q-S961-INT-80
+
+Fresh public Ruby authoring also omits the required rubyPr and its five mandatory geometry/language children. Actual XML and pinned official SDK3.0.1 generated particles confirm this separate cause inside F-X358's schema-valid-authoring acceptance. The INT registers and adopts its repair with no duplicate feature. Default/materialization policy and exact lower-model compatibility remain design blockers. Preserve complete imported properties and qualified geometry, and declare any required implicit-default delta before review. No arbitrary constants, implementation or native approval is inferred.
