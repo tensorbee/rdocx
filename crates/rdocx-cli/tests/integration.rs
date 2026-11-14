@@ -7752,13 +7752,13 @@ fn fx240_text_and_json_io_failures_exit_one_without_panicking() {
             if as_json {
                 command.arg("--json");
             }
-            let mut child = command
-                .stdout(Stdio::piped())
+            let (reader, writer) = std::io::pipe().unwrap();
+            drop(reader);
+            let result = command
+                .stdout(writer)
                 .stderr(Stdio::piped())
-                .spawn()
+                .output()
                 .unwrap();
-            drop(child.stdout.take());
-            let result = child.wait_with_output().unwrap();
             assert_eq!(
                 result.status.code(),
                 Some(1),

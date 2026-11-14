@@ -95,18 +95,44 @@ Expected unchanged. No product or sample source changes. Preserve the49-entry ba
 
 ## Implementation checklist
 
-- [ ] Independent contract review and INT approval, then claim and start.
-- [ ] Confirm current test locations, source identities and no conflicting writer.
-- [ ] Repair the two signature tests and one validation test, preserving all assertions.
-- [ ] Actual affected-test GREEN, bounded repeats, null-sink RED and exact restored GREEN.
-- [ ] Scoped checks and independent microscope until0defects0smells0nitpicks.
-- [ ] Prepare and integrate under the workflow, no push or final acceptance shortcut.
+- [x] Independent contract review and INT approval, then claim and start.
+- [x] Confirm current test locations, source identities and no conflicting writer.
+- [x] Repair the two signature tests and one validation test, preserving all assertions.
+- [x] Actual affected-test GREEN, bounded repeats, null-sink RED and exact restored GREEN.
+- [x] Scoped checks and independent microscope until0defects0smells0nitpicks.
+- [ ] INT integration and final qualification under the workflow, no push or final acceptance shortcut.
 
 ## Open questions
 
-No unresolved product decision. Q-S961-INT-72 is answered by the standing instruction to adopt the INT recommendation and fix every finding. Independent contract review remains pending, so this draft cannot be claimed.
+No unresolved product decision. Q-S961-INT-72 is answered by the standing instruction to adopt the INT recommendation and fix every finding. Independent contract review passed with 0 defects, 0 smells and 0 nitpicks, followed by INT approval and the actual claimed Base recorded below.
 
 
 ## INT approval
 
 The INT approves this bounded contract after independent design pass1 reports0defects0smells0nitpicks, report SHA-256 `59eba315b26dae5150e0b360117e2ec84c4fd784cf689cf150b4b9e2b12799c8`. The standing Q-S961-INT-72 ruling supplies the product decision. Actual claim-Base applicability, implementation, negative controls, scoped checks and microscope remain required. Approval policy must pass before claim. No final integrated gate, three-host or publication result is implied.
+
+## Actual claim and implementation start
+
+Codex claims work/f-x356-codex from de1e675c54218581ff2bc7e5c08a9c036fcf5fd0 after the actual claim and running-state policy gates. The original approved test sources remain Word b6d024b5 and PowerPoint 74085632. START-PREFLIGHT.json and claim-inputs.json preserve the actual 383-input source/config closure and fresh exclusive target. The current predecessor focused batch is retained with its actual outcomes, separate from the historical intermittent F337 assertion failure. The existing assertions remain the regressions, with no new test binary. No final acceptance or product output delta is implied.
+
+## Actual local evidence and review freeze
+
+The actual claim-Base batch passes six selected tests, three per CLI. This successful intermittent predecessor observation is not called RED. The historical F337 first full CLI failure remains actual assertion RED at 128 passed and 1 failed, with isolated 1 passed and later full 129 passed retained separately. HISTORICAL-RACE-AUTHENTICATED.json rehashes those logs and the archived executable 059a935d. The original 40-call diagnostic retains 30 Broken pipe errors and 10 ordinary empty-stderr unsigned verdicts. Its frozen Word test source equals claim Base b6d024b5. HISTORICAL-RACE-CONTINUATION.json corrects one bookkeeping label: a live hash read after the authorized setup fix was initially named predecessor. It is the fixed 0cdbc54a hash. The authentic predecessor b6d024b5 is bound by START-PREFLIGHT and the actual base RESULT. The original receipt remains unchanged, and no outcome or execution is relabelled.
+
+The implementation changes exactly the two existing integration entrypoints and three short-report setups. Word test source is 0cdbc54ae90cef32e4a354a96ad71df165f1c0897d515e2935441c889adc42b8 and PowerPoint e733b4c9a3dd2a5d4a9c07c49c2f099fc632925cac6ee895e5b5cfd4fa1666ff. All other 381 captured source/config/sample/script inputs remain byte-identical to claim. Both 64-byte streaming helpers and their large-report tests are unchanged. No assertion, fixture, product source, HLD, API, dependency, feature or test binary was added or weakened.
+
+Actual changed-CLI all-target cargo check passes. Fixed focused GREEN passes all six selected tests, preserving all eight sign/verify text/JSON cases and existing publication, validity, input and error assertions. Ten public command controls compare the same unsigned inputs with live readers and pipes whose reader is closed before spawn. Ordinary verification returns exit 1 with its unsigned report and empty stderr. No-reader verification returns exit 1 with Error-prefixed stderr. Valid presentation validation retains exit 0 and empty stderr in both conditions. Closed stdout has no captured reader, so those probe rows record stdout as unavailable rather than inventing captured bytes. No sleeps or timing assertion are used.
+
+One precise negative per CLI substitutes a writable null sink only in its signature test. Both actually fail the unchanged Error-prefix assertion, Cargo child 101, with no compilation failure. The negative binaries and source variants are retained. Both fixed files are restored exactly, followed by a fresh six-test GREEN. Ten sequential focused repeats then pass all three affected tests: 20 identified test-binary processes and 30 named outcomes, all source guards true. The Word and PowerPoint product CLI executables remain unchanged from baseline at 024b85c9 and 7420c503. Baseline, fixed-before-negative and negative artifacts remain preserved separately, along with the final restored artifacts.
+
+Fmt and strict changed-CLI all-target Clippy pass. These are source-bound scoped semantic observations under pinned Rust 1.97.1, pinned oracle/Python 3.12 PATH, locked/offline/jobs 2, stack 8388608 and consistent TEST/DEV opt-level 1. The original physical worker exclusively owns its target and runtime TMPDIR. No timing, RSS, full CLI, full hash, native application or three-host execution is claimed. Receipt/log/artifact hashes and the 383-input manifests remain under /private/tmp/s961-f356-codex-implementation.
+
+The product-source lease has returned to INT for F343. No further product, test or HLD edit is permitted without a renewed lease and affected evidence. Independent microscope until 0 defects, 0 smells and 0 nitpicks remains pending. Preparation and integration remain pending. The plan stays approved, and final integrated CLI union, 49-entry hash harness and three-host qualification remain due. The baseline is unchanged at a15fbb00dd2dc2f2b1574cc208a6b2709a349cd1a31c3985221f816cb2ce47eb. Historical F337 hash observations retain their own full-source identity, without supplying an unperformed final hash result on this claim. No commit, push, canonical status or delivery-ledger change occurred.
+
+## Final sprint acceptance preparation
+
+INT fully read authentic independent code microscope pass1,384a1053be5d1219eed4b9fcc14c8e2d49aa1d49b24b28712ee466044470cba0, actual0defects0smells0nitpicks. All scoped local implementation items pass as recorded above, including the distinct historical assertionRED, actual claimBase applicability, fixed/restored six-test batches, ten public controls, two null-sink semanticREDs,20repeat processes/30named outcomes, changed-CLI all-target check/strictclippy, fmt, prose and adapters. Current383source inputs still match the reviewed frozen manifest. Preparation changes only this factual checklist/evidence note and progress, not tests or product. HLD impact is none.
+
+The structured handoff uses sprint-final-acceptance. The plan stays approved. Full integrated CLI union,49entry hash harness and three-host qualification remain pending at final acceptance. Applicable oldF337hash observations stay attributed, not a new execution on this source. The baseline remains a15fbb00dd2dc2f2b1574cc208a6b2709a349cd1a31c3985221f816cb2ce47eb. No AS_BUILT, SPRINT_TRACKER, sprint status, source or API change is part of worker preparation. Integration records reviewed status and does not claim a formal LOCAL provider completion. No push.
+
+Root temporarily retained this worker/target for a separate read-only canonicalUNC investigation, whose actual388pre/post identities match and explicit release is recorded before preparation. Its16wrong public observations are separately registered as Q82/F360. They do not change this test-only repair or its unchanged product producer identity. This preparation does not claim that unrelated finding fixed.
