@@ -9756,7 +9756,7 @@ A `w:hyperlink` element that carries both an external `r:id` target and a `w:anc
 
 The field display projection in rdocx-oxml (`CT_R::content_text`) writes nothing for a no-break hyphen, a soft hyphen or a positional tab inside a run of a complex field result, so every reader of that projection, Markdown conversion included, loses them, while the same characters outside a field are kept. Found by the F-X337 design revision 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-61 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Project both hyphens and the positional tab into a field's display segments the way the plain run readers do, check every consumer of that projection, and pin field result legs in Markdown conversion and text extraction. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds an affected field result, which the plan must then declare.
 
-### F-X350, Render templates whose body holds a complex PAGE field
+### F-X350, Render templates that hold argument-free complex and simple fields
 
 **Sprint**: S96.1
 **Size**: S
@@ -9764,7 +9764,9 @@ The field display projection in rdocx-oxml (`CT_R::content_text`) writes nothing
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template rendering.
 
-A template render refuses when the main body holds a complex field with no argument, such as a PAGE field, because each template inventory pass recomposes the body and charges every field again while an argument-free field gets too small an allowance to cover that. Found by the F-X346 design draft on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-62 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make argument-free complex fields in the body, in headers and footers and inside ranges render on every route with a bounded allowance, and pin PAGE, NUMPAGES, DATE and SECTION legs. Independent review and its own labelled commit. The hash harness is expected unchanged.
+A template render refuses when the main body holds a complex field with no argument, such as a PAGE field, because each template inventory pass recomposes the body and charges every field again while an argument-free field gets too small an allowance to cover that. Found by the F-X346 design draft on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-62 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make argument-free complex and simple fields in the body, in headers and footers and inside ranges render on every route with bounded source work, and pin PAGE, NUMPAGES, DATE and SECTION legs. Consume qualified inventory borrowing rather than increasing a quota or waiving actual production. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+Q-S961-INT-86 extends this existing owner to the observed simple PAGE counterpart. The authenticated current-source feasibility has27body/range refusals, including3simple PAGE routes, and24corrected outside-related complex controls that render. Other simple built-in placements remain unverified matrix obligations, not new claimed failures. One formatter callback before the late simple PAGE refusal is disclosed without claiming a separate callback-atomicity defect. This is one shared inventory/work invariant, not a duplicate feature or a finding declared fixed by registration. Actual F346/F362 provider closure and separate acceptance remain required.
 
 ### F-X351, Import the line breaks Markdown conversion writes in headings and table cells
 

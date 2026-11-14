@@ -87,7 +87,7 @@
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | pending | - |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | pending | - |
 | F-X349 | Keep no-break and soft hyphens in field result text | M | pending | - |
-| F-X350 | Render templates whose body holds a complex PAGE field | S | pending | - |
+| F-X350 | Render templates that hold argument-free complex and simple fields | S | pending | - |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | pending | - |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | pending | - |
@@ -629,3 +629,7 @@ Independent contract pass1 reports0defects0smells1nitpick. N1 identifies a repea
 ## F-X361 bounded design approval
 
 Independent contract pass1 reports0defects0smells0nitpicks. The INT approves complete edit validation followed by exact identity filtering and actual shared/owned carrier reuse. The direct borrowed producer stays unchanged and charged. Foreign/sticky no-op transport grants no production authority. Actual current-source claim, canonical-helper RED/GREEN, finite-work and role controls, implementation microscope, integration and all final gates remain pending. No larger F353 refusal is claimed fixed and F362 retains its separate inventory-copy scope.
+
+## F-X350 wrapper coverage, Q-S961-INT-86
+
+The INT adopts the existing F-X350 owner's simple PAGE counterpart under the standing instruction. Authenticated feasibility records3simple PAGE body routes with the same source-work refusal, alongside24complex body/range refusals and24corrected outside-related complex successes. The title and contract now cover argument-free complex and simple PAGE/NUMPAGES/DATE/SECTION, with unrun simple variants explicitly pending. No duplicate feature, new allowance or broad owner capability is introduced. The formatter's observed callback before late refusal remains a disclosure, not an independently proven callback-atomicity defect. F-X350 stays pending after F-X346, and actual provider/source/test/review gates remain required.

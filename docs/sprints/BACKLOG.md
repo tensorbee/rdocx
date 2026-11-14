@@ -929,7 +929,7 @@ HLD14 contract before adopting contributor changes.
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S96.1 | S | pending |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S96.1 | S | pending |
 | F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | M | pending |
-| F-X350 | Render templates whose body holds a complex PAGE field | S96.1 | S | pending |
+| F-X350 | Render templates that hold argument-free complex and simple fields | S96.1 | S | pending |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | pending |
 | F-X352 | Render nested template ranges whose inner array is empty | S96.1 | S | pending |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | S96.1 | M | pending |
