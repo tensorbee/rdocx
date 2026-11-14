@@ -116,9 +116,9 @@ enum Form {
 impl Span {
     fn delimiter(&self) -> &'static str; // "**", "__", "*", "_" or "~~"
     fn escalate(&mut self); // Star to Underscore to Html, strikethrough Star to Html
+    fn delimiter_character(&self) -> char; // '*', '_', '~', or '<' for HTML
 }
 
-fn delimiter_character(span: &Span) -> char; // '*', '_', '~', or '<' for HTML
 fn render_inline(pieces: &[(String, Marks)]) -> String; // now one pass, `hard: Vec<bool>`
 fn collect_paragraph_text(..) -> String; // `segments: Vec<(Option<&str>, Vec<(String, Marks)>)>`, written at the end
 fn delimiters_hold(
@@ -133,7 +133,9 @@ fn delimiters_hold(
 
 ### Semver
 
-No public signature changes. Word Markdown output changes in two cases only: a bold, italic or strikethrough span next to an owner boundary, a field, simple field, content control, tracked insertion or custom XML edge, and a span the predecessor wrote as HTML within ordinary runs where `_` now flanks. Plain runs and hyperlinks without HTML fallback are byte-identical (A5), and so are the seven samples (Hash harness). Some outputs around an owner that writes nothing move from Markdown the importer reads to inline HTML, which `Document::from_markdown` drops today (Q-F335-7, A12). Python `Document.to_markdown`, WASM `to_markdown` and CLI `convert --to md` change in exactly those cases, a patch-level fidelity fix.
+No public signature changes. Word Markdown output changes next to owner boundaries and where ordinary runs can use the `_` rung instead of a former HTML fallback. The approved microscope clarification also repairs U+000B, U+0085, U+2028 and U+2029 and the four alphabetic-symbol ranges whose classifications differ between the pinned readers. Those Unicode cases can change ordinary-run or hyperlink output even without an owner boundary and even where the predecessor wrote Markdown. A5's byte-identity counts apply to its original matrix, not every Unicode input. The seven samples remain byte-identical.
+
+Some outputs around an owner that writes nothing move from Markdown the importer reads to inline HTML, which `Document::from_markdown` drops today (Q-F335-7, A12). Python `Document.to_markdown`, WASM `to_markdown` and CLI `convert --to md` share these changes. This is a patch-level fidelity fix, with the HTML import trade retained until F-X344.
 
 ## Consumer map
 
@@ -158,11 +160,11 @@ The target dialect is the one F-X330 states, CommonMark with GFM tables and stri
 | Carried opener | A later run fails when it could close and an earlier run at the boundary that both closed and opened has its character. D1's paragraph gives `**a**_&_<strong><del><em>&</em> a</del></strong>`. An earlier run that only opens is not carried: bold, strikethrough and italic `a` then bold strikethrough `a` stays `**~~*a*a~~**` | CommonMark rule of three, 3 + 1 and 3 + 2 pair, 1 + 2 does not | A7, A10, C10, C11 |
 | `_` rung | Tried after `*`, before HTML, never for strikethrough. Opening spans move first. A moved span rechecks every boundary it covers | CommonMark emphasis rules 2, 4, 6 and 8, for `_` and `__` | A1, A4, A10 |
 | HTML rung | Unchanged from F-X203: `<strong>`, `<em>`, `<del>`. Bold `&` in a field before `a` gives `<strong>&</strong>a` | Existing writer | A1 |
-| Ordinary runs | Byte-identical unless the predecessor wrote HTML there. Bold `x` then italic `&` was `<strong>x</strong><em>&</em>` and is `**x**_&_` | Matrix comparison | A5 |
+| Ordinary runs | In the original A5 matrix, byte-identical unless the predecessor wrote HTML there. The Unicode cases of the approved microscope clarification additionally change where needed for both readers. Bold `x` then italic `&` was `<strong>x</strong><em>&</em>` and is `**x**_&_` | Matrix comparison | A5 |
 
 ## Dependency readiness
 
-The backlog declares `**Depends on**: F-X330` (`docs/hld/14-development-backlog.md:9604`). F-X330 is `done` (`docs/sprints/BACKLOG.md:912`, `docs/sprints/CURRENT_SPRINT.md:70`), integrated as 3f921ab4 with provider checkpoint c636b28d, so the edge is satisfied for implementation. Its approved plan and both INT clarifications (`.claude/plans/F-X330-design.md:315-325`) govern the escaping this story leaves untouched: block markers, delimiter rows, indentation references, `&` references, code spans and `one_line`. This story changes no escaping function. `render_inline` receives cores already escaped by `push_escaped`, and `escape_block_starts` still runs on its output. `delimiters_hold` reads an escaped character such as `\*` by its last character, as the reader does. The F-X330 body test stays GREEN on the prototype (`DESIGN/r2/logs/fix-body.log`). Re-pin at the claim Base by content. `markdown.rs` still has `render_inline` splitting on `text.is_empty()` and `Span` with `html: bool`. The four `lib.rs` expectations in A3 still read `**left****field****right**` (twice), `**left****control****inserted****right**` and `**A****B****C****D**`. `regression_test.rs` still has `"**left****field****right**\n\n"` in `fx203_markdown_simple_field_keeps_accepted_revisions_and_owner_boundaries` and the anchor `assert_eq!(header_cell, "|-|-|");` closing `markdown_line_endings_and_delimiter_rows_keep_document_text`. No other S96.1 story is registered against `markdown.rs`.
+The backlog declares `**Depends on**: F-X330` (`docs/hld/14-development-backlog.md:9604`). F-X330 is `done` (`docs/sprints/BACKLOG.md:912`, `docs/sprints/CURRENT_SPRINT.md:70`), integrated as 3f921ab4 with provider checkpoint c636b28d, so the edge is satisfied for implementation. Its approved plan and both INT clarifications (`.claude/plans/F-X330-design.md:315-325`) govern the escaping this story leaves untouched: block markers, delimiter rows, indentation references, `&` references, code spans and `one_line`. This story changes no escaping function. `render_inline` receives cores already escaped by `push_escaped`, and `escape_block_starts` still runs on its output. `delimiters_hold` reads an escaped character such as `\*` by its last character, as the reader does. The F-X330 body test stays GREEN on the prototype (`DESIGN/r2/logs/fix-body.log`). Re-pin at the claim Base by content. `markdown.rs` still has `render_inline` splitting on `text.is_empty()` and `Span` with `html: bool`. The four `lib.rs` expectations in A3 still read `**left****field****right**` (twice), `**left****control****inserted****right**` and `**A****B****C****D**`. `regression_test.rs` still has `"**left****field****right**\n\n"` in `fx203_markdown_simple_field_keeps_accepted_revisions_and_owner_boundaries` and the anchor `assert_eq!(header_cell, "|-|-|");` closing `markdown_line_endings_and_delimiter_rows_keep_document_text`. At the original design pin no other S96.1 story was registered against `markdown.rs`. F-X337 and F-X345 now follow this provider in that file, and F-X344 changes the importer after it. They must re-pin to the actual integrated provider.
 
 ## Evidence method
 
@@ -392,3 +394,25 @@ Recorded by the claude INT from microscope pass 1 (`~/rdocx-temp-custody-2026111
 - S1. A committed leg holds a hyperlink whose only content is an empty complex field or an empty insertion, which writes `*a*_b_`, and K16 must fail it.
 - Nitpicks 1 to 4. The `render_inline` documentation names the `_` step, the empty-piece comment names every zero-width owner, the `delimiter_character` alias is removed, and the A12 pin checks which `a` keeps its bold.
 - The pinned cmark-gfm wheel copies are kept in custody, so later passes do not depend on another story's scratch.
+
+## Codex reconciliation of the approved microscope clarification
+
+The 57ab2f54 clarification already approves D1, D2, S1 and the four nitpicks inside this story. This section reconciles their evidence and Semver wording without changing that approved behavior. Original revision4 prototype observations above remain historical and are not relabelled as executions of the extended test.
+
+| ID | Input and observable contract | Local evidence | Final evidence |
+|---|---|---|---|
+| A13, D1 | The four differing whitespace characters beside bold, italic and strikethrough, including the review's named forms, work under both class readings | Extended body test, actual fixed GREEN and Base RED, K17 must fail its modelled reading and exact forms | Actual cmark-gfm and both sweep readers, including spaces u/v/w |
+| A14, D2 | Circled and squared letters use forms that both readers treat as emphasis, including ordinary-run shapes such as a bold circled letter between letters | Extended body test, actual fixed GREEN and Base RED, K18 must fail the pulldown reading | Actual cmark-gfm and both sweep readers, including spaces u/v/w |
+| A15, S1 | A hyperlink holding only an empty complex field or empty insertion is an owner boundary that writes nothing, with a span per side | Extended body test, K16 must fail the committed S1 legs | Zero-width sweep and final integrated regression union |
+
+The current extended body has22800cases. The first successor run compiled and found a fixture alignment error: five whitespace-only cases have no CommonMark Paragraph event. Reading each written case separately preserves positions and still compares its actual character/mark vector. The repaired test and five controls pass6. The exact same test on claim Base910eddaa fails7121 of22800cases, with5controls passing, in /private/tmp/s961-f335-codex-logs/red-body-2.log. The earlier red-body.log ran only5controls after an insertion setup error and is explicitly invalid RED evidence. The fixture error and both setup attempts remain preserved.
+
+The product is9bb2300a, unchanged by that test repair. Default-profile controls passed rdocx-html15/9/1, library26, regression43 and CLI129, fmt and strict clippy. Seven Markdown samples are byte equal to predecessor, prose has0violations,26adapters are in sync, and the actual hash check reports49entries matching. Exact source hashes and logs are in /private/tmp/s961-f335-codex-logs and the immutable intermediate custody snapshot s961-f335-impl-1/codex-takeover-1.
+
+The completed default-profile inline spaces have0failures in both readers. Their document campaign was stopped to use an identical optimized semantic profile across all fixed, prior and Base variants. Default partial logs/dumps are retained. The complete successor campaign is /private/tmp/s961-f335-codex-opt1-logs, with TEST_OPT_LEVEL1 and DEV_OPT_LEVEL1, no timing/RSS/native claim. Document sweeps, exact differences and K1toK18 remain pending until their actual results are recorded.
+
+## Approved local provider-prefix gate
+
+Under the user's explicit instruction to prepare, integrate and checkpoint F-X335, the Codex INT approves a genuine LOCAL provider gate: the extended markdown_emphasis_reads_as_emphasis_beside_every_neighbour regression and its five named controls, scoped fmt/clippy, and a clean independent microscope over the final feature source. The regression has an actual Base RED and fixed GREEN and does not depend on an unavailable native oracle.
+
+Only after that local gate, the required mutant/sweep evidence and zero-defect, zero-smell, zero-nitpick microscope are complete may the reviewed implementation be prepared and integrated. The source integration must be an ancestor of every consumer Base. The bounded provider checkpoint may then set existing run state completed and BACKLOG/CURRENT_SPRINT done with owner cleared, while this plan remains approved and all named final sprint oracle, pinned-executable, Python/binding, hash and full-union riders remain pending. AS_BUILT and SPRINT_TRACKER wait for actual final acceptance. No final oracle or delivery completion is inferred from the provider checkpoint.
