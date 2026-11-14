@@ -530,3 +530,7 @@ F-X357 owns the confirmed, previously unregistered F-X343 outside finding on red
 ## F-X342 revision3 design approval
 
 Independent design contract pass2 reports0defects0smells0nitpicks and authenticates the two declared XML leaf deltas with the other47entries unchanged. The INT approves the revised contract and closes Q-S961-INT-68/69 for design remediation only. Actual claim, asserting implementation tests, microscope, provider integration and final gate debt remain pending. The retained whole integration result586/7/8 is not green, and its generic-Python public conformance case remains unverified. No baseline is re-recorded.
+
+## F-X337 citation finding, Q-S961-INT-74
+
+Independent microscope pass1 found one documentation nit in F-X337's existing plan: the HLD12 validator citation pointed to unrelated legend text. The INT corrected only that citation to lines5526-5529 with its textual anchor. Independent pass2 reports0defects0smells0nitpicks and authenticates unchanged product, regression and HLD bytes. This finding is registered and closed against existing F-X337, with no duplicate feature or outside scope. Actual prepare, integration and its approved LOCAL provider checkpoint still follow. All final sprint riders remain pending.

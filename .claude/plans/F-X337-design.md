@@ -47,7 +47,7 @@ Predecessor RED, on Base plus F-X335 revision 4's product. Revision 2's harness 
 ## Spec reference
 
 - `docs/hld/10-bindings-spec.md`, "Word chart text export", the Word Markdown paragraph at lines 5257-5276, which says a code span writes each line ending in it as one space so no escape lands inside the span (lines 5269-5271).
-- `docs/hld/12-testing-strategy.md:5511-5513`, the pinned cmark-gfm validator with tables and strikethrough.
+- `docs/hld/12-testing-strategy.md:5526-5529`, the paragraph beginning "HTML parser errors and strict nesting checks", whose pinned official cmark-gfm parser uses tables and strikethrough.
 - `.claude/plans/F-X330-design.md:325`, the INT clarification that a line ending inside a code span is written as one space and the padding is decided on the text as held.
 - `F335/F-X335-design.md`, rule 1 (hard boundaries judged with real neighbours) and rule 5 (a hyperlink that writes nothing), which this story builds on.
 - CommonMark 0.31.2, "Code spans": a code span begins with a backtick string and ends with a backtick string of equal length, one leading and trailing space are stripped when both are present and the content is not all spaces, and line endings become spaces.
