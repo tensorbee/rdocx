@@ -7340,11 +7340,28 @@ fn authored_doc_pr_edits(
     Ok(edits)
 }
 
+fn checked_template_source_edits(
+    source: &[u8],
+    mut edits: Vec<(usize, usize, Vec<u8>)>,
+) -> Result<Vec<(usize, usize, Vec<u8>)>> {
+    edits.sort_by_key(|(start, _, _)| *start);
+    let mut previous_end = 0;
+    for (start, end, _) in &edits {
+        if *start < previous_end || start > end || *end > source.len() {
+            return Err(Error::Other("invalid template source edit ranges".into()));
+        }
+        previous_end = *end;
+    }
+    edits.retain(|(start, end, replacement)| replacement.as_slice() != &source[*start..*end]);
+    Ok(edits)
+}
+
 fn apply_shared_template_source_edits(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     source: Arc<rdocx_oxml::document::ScopedWordSource>,
     edits: Vec<(usize, usize, Vec<u8>)>,
 ) -> Result<Arc<rdocx_oxml::document::ScopedWordSource>> {
+    let edits = checked_template_source_edits(source.as_bytes(), edits)?;
     if edits.is_empty() {
         return Ok(source);
     }
@@ -7358,6 +7375,7 @@ pub(crate) fn apply_template_source_edits(
     source: rdocx_oxml::document::ScopedWordSource,
     edits: Vec<(usize, usize, Vec<u8>)>,
 ) -> Result<rdocx_oxml::document::ScopedWordSource> {
+    let edits = checked_template_source_edits(source.as_bytes(), edits)?;
     if edits.is_empty() {
         return Ok(source);
     }
@@ -108324,5 +108342,403 @@ fn fx309_normal_and_special_note_scanner_keeps_optional_ownership() {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn scoped_template_source_identity_edits_reuse_actual_carriers() {
+    for edits in [
+        Vec::new(),
+        vec![(1, 3, b"bc".to_vec()), (0, 1, b"a".to_vec())],
+        vec![
+            (0, 0, Vec::new()),
+            (0, 3, b"abc".to_vec()),
+            (3, 3, Vec::new()),
+        ],
+    ] {
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+        let source = Arc::new(operation.compose_sources(&[(None, 0..0, b"abc")]).unwrap());
+        let returned =
+            apply_shared_template_source_edits(&mut operation, Arc::clone(&source), edits.clone())
+                .unwrap();
+        assert!(
+            Arc::ptr_eq(&source, &returned),
+            "shared identity plan replaced its actual carrier"
+        );
+        assert_eq!(returned.as_bytes(), b"abc");
+        let owned = operation.compose_sources(&[(None, 0..0, b"abc")]).unwrap();
+        let allocation = owned.as_bytes().as_ptr();
+        let returned = apply_template_source_edits(&mut operation, owned, edits).unwrap();
+        assert_eq!(
+            returned.as_bytes().as_ptr(),
+            allocation,
+            "owned identity plan materialized new bytes"
+        );
+        assert_eq!(returned.as_bytes(), b"abc");
+    }
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+    let empty = Arc::new(operation.compose_sources(&[]).unwrap());
+    let returned = apply_shared_template_source_edits(
+        &mut operation,
+        Arc::clone(&empty),
+        vec![(0, 0, Vec::new()), (0, 0, Vec::new())],
+    )
+    .unwrap();
+    assert!(Arc::ptr_eq(&empty, &returned));
+    let owned = operation.compose_sources(&[]).unwrap();
+    assert!(
+        apply_template_source_edits(&mut operation, owned, vec![(0, 0, Vec::new())])
+            .unwrap()
+            .as_bytes()
+            .is_empty()
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn scoped_template_source_edit_geometry_precedes_identity_filter() {
+    let invalid = [
+        vec![(0, 2, b"ab".to_vec()), (1, 3, b"bc".to_vec())],
+        vec![(0, 1, b"a".to_vec()), (0, 1, b"a".to_vec())],
+        vec![(0, 1, b"a".to_vec()), (0, 0, Vec::new())],
+        vec![(2, 1, Vec::new())],
+        vec![(0, 4, b"abc".to_vec())],
+        vec![(0, 1, b"a".to_vec()), (3, 4, Vec::new())],
+    ];
+    for edits in invalid {
+        for owned in [false, true] {
+            let mut operation = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+            let source = operation.compose_sources(&[(None, 0..0, b"abc")]).unwrap();
+            let result = if owned {
+                apply_template_source_edits(&mut operation, source, edits.clone()).map(|_| ())
+            } else {
+                apply_shared_template_source_edits(&mut operation, Arc::new(source), edits.clone())
+                    .map(|_| ())
+            };
+            assert!(
+                matches!(result, Err(Error::Other(ref message)) if message == "invalid template source edit ranges"),
+                "invalid original geometry was accepted or reclassified"
+            );
+        }
+    }
+    for (edits, expected) in [
+        (
+            vec![
+                (1, 1, b"X".to_vec()),
+                (1, 1, Vec::new()),
+                (1, 1, b"Y".to_vec()),
+            ],
+            b"aXYbc".as_slice(),
+        ),
+        (
+            vec![(0, 0, b"X".to_vec()), (0, 1, b"A".to_vec())],
+            b"XAbc".as_slice(),
+        ),
+        (
+            vec![(1, 2, b"B".to_vec()), (0, 1, b"A".to_vec())],
+            b"ABc".as_slice(),
+        ),
+        (vec![(1, 2, Vec::new())], b"ac".as_slice()),
+    ] {
+        for owned in [false, true] {
+            let mut operation = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+            let source = operation.compose_sources(&[(None, 0..0, b"abc")]).unwrap();
+            let actual = if owned {
+                apply_template_source_edits(&mut operation, source, edits.clone()).unwrap()
+            } else {
+                Arc::try_unwrap(
+                    apply_shared_template_source_edits(
+                        &mut operation,
+                        Arc::new(source),
+                        edits.clone(),
+                    )
+                    .unwrap(),
+                )
+                .ok()
+                .unwrap()
+            };
+            assert_eq!(actual.as_bytes(), expected);
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn scoped_template_source_real_lexical_and_cancelling_edits_still_produce() {
+    for (input, edits, expected) in [
+        (
+            b"abc".as_slice(),
+            vec![(0, 1, b"a".to_vec()), (2, 3, b"C".to_vec())],
+            b"abC".as_slice(),
+        ),
+        (
+            b"&#49;".as_slice(),
+            vec![(0, 5, b"1".to_vec())],
+            b"1".as_slice(),
+        ),
+        (
+            b"abc".as_slice(),
+            vec![(0, 0, b"a".to_vec()), (0, 1, Vec::new())],
+            b"abc".as_slice(),
+        ),
+    ] {
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+        let source = Arc::new(operation.compose_sources(&[(None, 0..0, input)]).unwrap());
+        let actual =
+            apply_shared_template_source_edits(&mut operation, Arc::clone(&source), edits.clone())
+                .unwrap();
+        assert!(
+            !Arc::ptr_eq(&source, &actual),
+            "real edits must produce even when net bytes agree"
+        );
+        assert_eq!(actual.as_bytes(), expected);
+        let owned = operation.compose_sources(&[(None, 0..0, input)]).unwrap();
+        let allocation = owned.as_bytes().as_ptr();
+        let actual = apply_template_source_edits(&mut operation, owned, edits).unwrap();
+        assert_ne!(actual.as_bytes().as_ptr(), allocation);
+        assert_eq!(actual.as_bytes(), expected);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn scoped_template_source_identity_edits_do_not_renew_authority_or_work() {
+    fn copies(owned: bool, mode: u8) -> usize {
+        let original = format!(
+            r#"<w:p xmlns:w="{WORD_NAMESPACE}"><w:r><w:t>PRE</w:t></w:r><w:fldSimple w:instr=" REF Loop \h "><w:r><w:t>ref</w:t></w:r></w:fldSimple><w:r><w:t>POST</w:t></w:r></w:p>"#
+        );
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::with_inputs(
+            vec![("/word/header1.xml", original.as_bytes())],
+            Vec::new(),
+        )
+        .unwrap();
+        let source = operation
+            .source_part("/word/header1.xml", 0..original.len(), &BTreeMap::new())
+            .unwrap();
+        let model = operation.source_paragraph(&source).unwrap();
+        assert_eq!(
+            model
+                .runs
+                .iter()
+                .flat_map(|run| &run.content)
+                .filter(|content| matches!(content, RunContent::Field(_)))
+                .count(),
+            1
+        );
+        let pre = original.find("PRE").unwrap();
+        let post = original.find("POST").unwrap();
+        let edits = |bytes: &[u8]| match mode {
+            1 => vec![
+                (pre, pre + 3, bytes[pre..pre + 3].to_vec()),
+                (post, post + 4, bytes[post..post + 4].to_vec()),
+            ],
+            2 => vec![(
+                pre,
+                pre + 3,
+                if &bytes[pre..pre + 3] == b"PRE" {
+                    b"ALT".to_vec()
+                } else {
+                    b"PRE".to_vec()
+                },
+            )],
+            3 => vec![
+                (
+                    pre,
+                    pre + 3,
+                    if &bytes[pre..pre + 3] == b"PRE" {
+                        b"ALT".to_vec()
+                    } else {
+                        b"PRE".to_vec()
+                    },
+                ),
+                (post, post + 4, bytes[post..post + 4].to_vec()),
+            ],
+            _ => Vec::new(),
+        };
+        let mut count = 0;
+        if owned {
+            let mut source = source;
+            loop {
+                assert!(count < 10_000, "actual Field work never exhausted");
+                if mode != 0 {
+                    let changes = edits(source.as_bytes());
+                    source = match apply_template_source_edits(&mut operation, source, changes) {
+                        Ok(value) => value,
+                        Err(_) => break,
+                    };
+                }
+                if operation.repeat_source(&source).is_err() {
+                    break;
+                }
+                count += 1;
+            }
+        } else {
+            let mut source = Arc::new(source);
+            loop {
+                assert!(count < 10_000, "actual Field work never exhausted");
+                if mode != 0 {
+                    let changes = edits(source.as_bytes());
+                    source =
+                        match apply_shared_template_source_edits(&mut operation, source, changes) {
+                            Ok(value) => value,
+                            Err(_) => break,
+                        };
+                }
+                if operation.repeat_source(&source).is_err() {
+                    break;
+                }
+                count += 1;
+            }
+        }
+        assert!(
+            operation.compose_sources(&[]).is_err(),
+            "exhaustion must stay sticky for fieldless production"
+        );
+        count
+    }
+    let observations = [false, true].map(|owned| {
+        let baseline = copies(owned, 0);
+        let noop = copies(owned, 1);
+        let real = copies(owned, 2);
+        let mixed = copies(owned, 3);
+        eprintln!(
+            "F361 actual owned={owned} baseline={baseline} noop={noop} real={real} mixed={mixed}"
+        );
+        (owned, baseline, noop, real, mixed)
+    });
+    for (_owned, baseline, noop, real, mixed) in observations {
+        assert!(baseline > 0 && baseline < 10_000);
+        assert_eq!(noop, baseline, "identity work was consumed or renewed");
+        assert!(real > 0 && real < baseline);
+        assert_eq!(mixed, real);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn scoped_template_source_foreign_noop_transport_keeps_producing_rejection() {
+    for owned in [false, true] {
+        for edits in [Vec::new(), vec![(0, 1, b"a".to_vec())]] {
+            let mut origin = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+            let mut foreign = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+            let source = origin.compose_sources(&[(None, 0..0, b"abc")]).unwrap();
+            let allocation = source.as_bytes().as_ptr();
+            let source = if owned {
+                apply_template_source_edits(&mut foreign, source, edits).unwrap()
+            } else {
+                Arc::try_unwrap(
+                    apply_shared_template_source_edits(&mut foreign, Arc::new(source), edits)
+                        .unwrap(),
+                )
+                .ok()
+                .unwrap()
+            };
+            assert_eq!(source.as_bytes().as_ptr(), allocation);
+            assert!(origin.repeat_source(&source).is_ok());
+            assert!(foreign.repeat_source(&source).is_err());
+            assert!(
+                apply_borrowed_template_source_edits(&mut foreign, &source, Vec::new()).is_err()
+            );
+        }
+        for edits in [
+            vec![(0, 1, b"A".to_vec())],
+            vec![(0, 1, b"a".to_vec()), (2, 3, b"C".to_vec())],
+        ] {
+            let mut origin = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+            let mut foreign = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+            let source = origin.compose_sources(&[(None, 0..0, b"abc")]).unwrap();
+            let result = if owned {
+                apply_template_source_edits(&mut foreign, source, edits).map(|_| ())
+            } else {
+                apply_shared_template_source_edits(&mut foreign, Arc::new(source), edits)
+                    .map(|_| ())
+            };
+            assert!(result.is_err());
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn scoped_template_source_generated_noop_keeps_roles_and_sticky_failure() {
+    for (owned, already_sticky) in [(false, false), (true, false), (false, true), (true, true)] {
+        let xml = format!(
+            r#"<w:p xmlns:w="{WORD_NAMESPACE}"><w:fldSimple w:instr="CUSTOM"><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p>"#
+        );
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::with_inputs(
+            vec![("/word/header1.xml", xml.as_bytes())],
+            Vec::new(),
+        )
+        .unwrap();
+        let source = operation
+            .compose_sources(&[(None, 0..0, xml.as_bytes())])
+            .unwrap();
+        let model = operation.source_paragraph(&source).unwrap();
+        assert_eq!(
+            model
+                .runs
+                .iter()
+                .flat_map(|run| &run.content)
+                .filter(|content| matches!(content, RunContent::Field(_)))
+                .count(),
+            1
+        );
+        if already_sticky {
+            assert!(
+                operation.repeat_source(&source).is_err(),
+                "fixture must reach actual sticky refusal"
+            );
+        }
+        let edits = vec![(0, xml.len(), xml.as_bytes().to_vec())];
+        let allocation = source.as_bytes().as_ptr();
+        let source = if owned {
+            apply_template_source_edits(&mut operation, source, edits).unwrap()
+        } else {
+            Arc::try_unwrap(
+                apply_shared_template_source_edits(&mut operation, Arc::new(source), edits)
+                    .unwrap(),
+            )
+            .ok()
+            .unwrap()
+        };
+        assert!(
+            operation.repeat_source(&source).is_err(),
+            "equal generated bytes must not become Original input after noop transport"
+        );
+        assert_eq!(source.as_bytes().as_ptr(), allocation);
+        let invalid = apply_shared_template_source_edits(
+            &mut operation,
+            Arc::new(source),
+            vec![(xml.len(), xml.len() + 1, Vec::new())],
+        );
+        assert!(
+            matches!(invalid, Err(Error::Other(ref message)) if message == "invalid template source edit ranges")
+        );
+        assert!(
+            operation.compose_sources(&[]).is_err(),
+            "noop transport cleared sticky refusal"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn scoped_template_source_owned_identity_edits_keep_the_actual_backing_allocation() {
+    for edits in [
+        Vec::new(),
+        vec![(1, 3, b"bc".to_vec()), (0, 1, b"a".to_vec())],
+        vec![(0, 0, Vec::new()), (0, 3, b"abc".to_vec())],
+    ] {
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+        let source = operation.compose_sources(&[(None, 0..0, b"abc")]).unwrap();
+        let allocation = source.as_bytes().as_ptr();
+        let returned = apply_template_source_edits(&mut operation, source, edits).unwrap();
+        assert_eq!(
+            returned.as_bytes().as_ptr(),
+            allocation,
+            "owned identity plan materialized a replacement allocation"
+        );
+        assert_eq!(returned.as_bytes(), b"abc");
     }
 }

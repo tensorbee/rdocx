@@ -104,7 +104,7 @@ No numeric conversion, new None/default behavior, collection lifetime or XML pla
 
 Only F331 is a formal dependency. Its actual source integration71b2cb7d and LOCAL checkpoint891151da are available. At claim verify current branch/status, approved plan, actual dependency completion, current helper bodies and lower operation source. Re-pin if F362 or another provider lands, preserving exact behavior and caller checks. No F353 approval is needed to test canonical wrappers with the current canonical operation. Composed-library evidence is not that canonical gate.
 
-The private drafting phase held no source lease. F343 is now frozen, while F362 and the separately claimed F334 hold the two source slots. Future implementation requires explicit actual claim, policy and writer lease, with its own physical tree and target. Do not silently carry a prospective F361 edit into F353/F362 publication.
+The private drafting phase held no source lease. At that design checkpoint F343 was frozen while F362 and the separately claimed F334 held the two source slots. The actual claim and source lease are recorded below, with this worker's own physical tree and target. Do not silently carry a prospective F361 edit into F353/F362 publication.
 
 ## Acceptance criteria
 
@@ -201,11 +201,12 @@ Expected unchanged by this exact-byte optimization. Preserve the49-entry baselin
 ## Implementation checklist
 
 - [x] Independent contract review and INT approval. Actual current-source claim/start under an explicit source lease remains required.
-- [ ] Re-pin helper/caller/lower Source identities and actual F331 dependency checkpoint, capture full inputs and exclusive physical-tree target.
-- [ ] Add existing-document.rs asserting tests and actual current-source RED/control outcomes before the helper edit.
-- [ ] Add private complete validator/filter, preserve shared/owned carriers and leave the direct borrowed producer unchanged.
-- [ ] Execute all A rows, actual finite counts, meaningful negative controls and exact restored GREEN.
-- [ ] Update listed HLD04 only, run scoped checks and obtain independent microscope until0defects0smells0nitpicks.
+- [x] Re-pin helper/caller/lower Source identities and actual F331 dependency checkpoint, capture full inputs and exclusive physical-tree target.
+- [x] Add existing-document.rs asserting tests and actual current-source RED/control outcomes before the helper edit.
+- [x] Add private complete validator/filter, preserve shared/owned carriers and leave the direct borrowed producer unchanged.
+- [x] Execute local A rows, actual finite counts, meaningful negative controls and exact restored GREEN. Named final A12 consumers remain in the integrated union.
+- [x] Update listed HLD04 only and run scoped checks.
+- [x] Actual independent implementation microscope pass1 is0defects0smells0nitpicks, report6ef182ae.
 - [ ] Prepare/integrate through workflow only when authorized. Retain final integrated workspace/source/Python/hash/native/three-host debt, no push shortcut.
 
 ## Contract closure
@@ -225,3 +226,23 @@ No new user decision is requested. No source slot is held by this designer, no C
 ## INT contract approval
 
 Independent design contract pass1, reportfead83a2ad380c511276132c237cee40968dd725e85c5e5f90467921dd0ddd11, reports0defects0smells0nitpicks. The INT approves this bounded contract after reading the full review and checking its current-helper and retained-producer boundaries. No current Native implementation test, larger-case repair or F353/F362 qualification is inferred. The actual claim must re-pin current helpers/lower operation, add tests to the real existing module, obtain semantic BaseRED and fixed/negative/restored GREEN, update HLD04 and obtain a separate independent implementation microscope. Actual source lease and normal claim/start still follow. Final union gates remain pending, no baseline change.
+
+## Actual claimed LOCAL implementation checkpoint
+
+Actual claim Base2753bd71052c36f6762bb61cf3b1f4cd97f8b594, work/f-x361-codex, includes F331actualsource71b2cb7d and LOCAL891151da. All358compile inputs matched before tests. Claim and running policies each256tests2skipped0. Worker exclusively owns /private/tmp/rdocx-s961-f361-codex-target, no sharing. Later canonical F334integration changes neighboring publishers but not this worker's helper contract, and actual integration must reconcile the combined source before final union.
+
+Actual original-module Base2sevenassertions compile0 and run101,2PASS5FAIL. SharedArc and separate owned allocation assertions fail. Both actual work modes observe baseline245/noop122/real122/mixed122. Geometry and real/lexical/cancelling-producing controls pass. Foreign identity transport reaches the producing error, and generated no-op loses the retained read/role state through production. Initial six-test observations remain separately attributed, not a fabricated owned-branch discriminator. Source never changed before this actual RED.
+
+The production diff adds complete original stable-start geometry validation and exact per-entry identity filtering, with both wrappers returning the actual carrier for an empty effective plan. The direct borrowed producer body is byte-identical to the claimed Base. Fixed and post-mutant rebuilt shipping tests each7PASS0FAIL. Both ownership modes observe baseline245/noop245/real122/mixed122. Values are actual observations, not new pinned numeric budgets. Invalid geometry, lexical changes, cancelling real edits, equal-start order, generated/foreign/sticky roles and subsequent producing refusal all remain asserted.
+
+Twelve actual negative variants cover M1S/M1O, filter-before-validation, early-first-identity, decoded entity equality, net-output equality, sort-by-end, uncharged real composition, byte-based named-part re-admission, operation renewal, foreign no-op checking and foreign producing acceptance. Each successfully compiles and dies semantically on its intended assertion. The named-part variant fails the actual generated-role assertion and reaches the finite safety cap, independently of carrier-pointer checks. M6 and M9b temporarily alter the existing lower reservation or operation guard solely as approved negative controls. Both are removed, every358input restores exactly, and the shipping producer rebuilds before actual final GREEN. No lower change ships.
+
+Six affected existing source/canonicalization/note controls each pass on Base and fixed or restored immutable artifacts,12actual individual1-test outcomes. Strict all-target/all-feature Clippy, all-target check, fmt, prose, all26adapters and diff checks pass on the same shipping source. Source-identical pre-mutant checks remain applicable after exact restoration. Current actual restored artifact7c72c4e7, Base2a486f105, actual profile opt1/debug2/assertions/overflow checks with default html-import/render/system-fonts features are identified in receipts. No render baseline, native application, timing or RSS claim is made.
+
+Source/test/HLD intent is FROZEN and the product-source lease is returned to INT. Only factual plan/progress/review metadata may follow before the actual independent microscope. Plan remains approved, no prepare/integration/completion is claimed, and final workspace/source/Python/CLI/schema/native/Word/hash49/risk/CI/three-host obligations remain pending. The49entry baseline is unchanged and never re-recorded. Evidence and all variant sources/executables/receipts remain in /private/tmp/s961-f361-codex-implementation.
+
+## Actual independent review and preparation
+
+Independent implementation microscope pass1 report6ef182ae has0defects0smells0nitpicks. The INT read the complete report. Reviewer authenticated all4992tracked/358compile inputs, the actual Native assertion and scope/control logs, all12actual mutation sources/executables and exact restoration. Its independent immutable Base2 replay has2PASS5semanticFAIL and restored replay7PASS, with the same observed counts in both ownership modes. No Source, test or HLD change follows that review.
+
+Prepare a sprint-final-acceptance handoff, retaining this approved plan and all named final riders. F361 has no approved provider-prefix completion shortcut and must integrate as reviewed, not done. Integration must preserve the newer canonical F334 publishers and qualify the actual combined tree with focused source/caller checks. No current-canonical or final-union acceptance is supplied by this worker preparation. AS_BUILT and SPRINT_TRACKER remain untouched, no push or baseline change.
