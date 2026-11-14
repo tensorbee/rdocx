@@ -315,3 +315,7 @@ Recorded by the claude INT from microscope pass 2 (`~/rdocx-temp-custody-2026111
 - N2. Gaps in drawing ids after unnamed copies are removed are accepted, as for the bookmark names in the pass 1 N3.
 
 The reviewer also found that `{{ item }}` inside a footnote within a range refuses with `missing template path` on the Base and on this story, because note programs run once in the root scope. That is older than this story and is registered separately as F-X339 under Q-S961-INT-50.
+
+## INT clarification, microscope pass 3 scope, 2026-11-14
+
+Recorded by the claude INT from microscope pass 3 (`~/rdocx-temp-custody-20261112/s961-f329-impl-1/reviews/F-X329-microscope-pass-3.md`, 0 defects, 1 smell and 1 nitpick). Removal covers the template parts the range copies replaced and the copies themselves, once no section names them, which narrows the pass 2 S1 wording. The HLD 04 sentence states that scope and no more, so its closing clause promises only that neither a replaced part nor a copy keeps raw template tags in the saved package, and it names the removal of any image that no remaining relationship reaches. The reviewer's outside findings, a zero-item range or a false condition that drops the only section naming a header, and a related header that no section names keeping raw tags, behave the same on the Base and are registered as F-X341 under Q-S961-INT-52.
