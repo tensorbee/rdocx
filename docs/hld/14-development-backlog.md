@@ -9793,3 +9793,31 @@ The independent F-X333 contract pass 4 found a new quoted-tooltip switch mismatc
 Own the bounded scoped field-copy credit provider extracted from the F-X333 draft, including its admitted-origin, once-per-published-copy, rename-delta and sticky-refusal rules. Derive credit from the actual copied instruction event stream and the same quote-aware whole-word target-slot policy as the importer, preserving non-reference tooltip bytes, lexical entities and unrelated XML. Pin the proposed exact crate-public scoped operation signature in the design. Keep crate dependency direction intact, and do not hide a mismatch by increasing an allowance or borrowing another field's credit.
 
 Use literal and entity-spelled, split and unsplit complex instructions, simple fields, both switch orders and a no-kept-bookmark-name control. Every formerly declared F-X333 backend unit and mutant obligation moves to this provider, without dropping any acceptance. F-X333 retains Native importer adoption and the complete end-to-end consumer criteria after actual F-X331 and F-X353 completion. This provider split is the INT recommendation adopted under the user's standing instruction to register and fix every finding in S96.1 without another question. The new finding is registered, not fixed or approved. Independent review, actual predecessor RED/fixed GREEN and its own labelled behavior commit remain required. The hash harness is expected unchanged.
+
+### F-X354, Write generated note items with only destination-missing namespace bindings
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X342
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md namespace scope, preserved XML and scoped publication.
+
+The F-X342 design probe confirms that adding a footnote with retained VML picture content emits redundant Word and relationship namespace declarations on the generated note item. The source closes the serialized note against its complete source-root scope before appending it under the existing destination root (`crates/rdocx/src/document.rs:18241`, `crates/rdocx/src/document.rs:32679`, `crates/rdocx/src/document.rs:32701`). The F1-footnote-pict witness and XML are retained in s961-f342-design-1 custody. Both declarations repeat bindings already in scope. Existing producer note XML remains outside this finding.
+
+Close newly generated footnote and endnote fragments against the actual destination root scope. Preserve every required foreign or rebound binding, source accounting, atomic refusal and note identity. Pin ordinary and scoped additive routes, retained content and shared endnote-helper controls. This is separate from F-X342 retained run and paragraph-property emission. Independent design, actual predecessor RED and fixed GREEN, microscope and its own labelled behavior commit remain required. Declare any intentional sample delta before verification, never re-record the baseline.
+
+Registered under Q-S961-INT-66 by the standing user ruling to fix every S96.1 finding and adopt the INT recommendation without another question. Registration is not implementation or acceptance.
+
+### F-X355, Give retained-content publication the final modeled-owner namespace scope
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X342
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md namespace scope, preserved XML and scoped publication.
+
+The F-X342 V4 and V6 to V9 probes confirm redundant retained-run declarations after paragraph namespace replay. Body items are written before final nested namespace owners are replayed (`crates/rdocx/src/document.rs:11696`, `crates/rdocx/src/document.rs:32992`, helper `crates/rdocx/src/document.rs:4823`). A generated closure can therefore repeat a final paragraph binding, or survive after its unused conflicting binding disappears. Foreign-namespace controls remain correct and rule out indiscriminate stripping. Witnesses and emitted XML are retained in s961-f342-design-1 custody.
+
+Make retained run and paragraph-property publication use the final modeled-owner namespace scopes consistently with namespace replay and producer-scope preservation. Remove only redundant generated closures, preserving every binding required by local rebinding and all unmodelled producer XML. Pin both edit orders and reopened output, aliases, absent, same and different bindings, and the V4 and V6 to V9 controls. F-X342 explicitly owns only currently emitted scopes, so this is a separate precise design. Independent design, actual predecessor RED and fixed GREEN, microscope and its own labelled behavior commit remain required. Declare any intentional sample delta before verification, never re-record the baseline.
+
+Registered under Q-S961-INT-67 by the standing user ruling to fix every S96.1 finding and adopt the INT recommendation without another question. Registration is not implementation or acceptance.

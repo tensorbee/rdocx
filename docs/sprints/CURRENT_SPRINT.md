@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 70 registered stories comprise 35 S, 19 M, 15 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 72 registered stories comprise 36 S, 20 M, 15 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -91,6 +91,8 @@
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | pending | - |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | pending | - |
+| F-X354 | Write generated note items with only destination-missing namespace bindings | S | pending | - |
+| F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | pending | - |
 
 ## Sequencing note
 
@@ -497,3 +499,7 @@ F-X333 is not approved. The actual dependency order is F-X331, F-X353, F-X333. N
 ## F-X335 local provider checkpoint
 
 F-X335 is integrated at9e1ef01a after actual claim-Base RED, fixed extended regression and five controls, required reader sweeps and mutants, scoped checks and an independent microscope reporting0defects0smells0nitpicks. The approved genuine LOCAL provider gate permits this dependency checkpoint. Its integrated source must be an ancestor of every consumer Base. The plan remains approved and final cmark-gfm binding and pinned-executable, full integrated verification, Python/binding and risk-union checks remain pending. AS_BUILT and SPRINT_TRACKER receive no delivery entry before actual final acceptance. The clean worker was retired after custody preservation, and its branch remains.
+
+## S96.1 namespace intake, Q-S961-INT-66 and Q-S961-INT-67
+
+F-X354 owns generated note-wrapper namespace closure after F-X342. F-X355 owns final modeled-owner scope agreement for retained-content publication after F-X342. Both are confirmed pre-existing findings from F-X342 design probes, registered separately under the standing user ruling. The INT adopts the bounded recommendations without widening F-X342 or claiming completion. Independent designs, discriminating regressions and review remain required.
