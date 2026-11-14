@@ -77,7 +77,7 @@
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | done | - |
 | F-X338 | Expand template ranges owned by a text box | S | pending | - |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
-| F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | pending | - |
+| F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | in-progress | codex |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | pending | - |
 | F-X342 | Write retained run content without redundant namespace declarations | S | pending | - |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | pending | - |
