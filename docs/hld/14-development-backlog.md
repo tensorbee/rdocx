@@ -9593,7 +9593,7 @@ The scoped credit provider and its XML-event and quoted-switch closure are owned
 ### F-X334, Write field results without a redundant run-level w namespace
 
 **Sprint**: S96.1
-**Size**: S
+**Size**: M
 **Depends on**: F-X320
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md story source publication, 10-bindings-spec.md field update.

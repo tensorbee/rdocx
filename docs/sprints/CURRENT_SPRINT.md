@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 70 registered stories comprise 36 S, 18 M, 15 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 70 registered stories comprise 35 S, 19 M, 15 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -71,7 +71,7 @@
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S | pending | - |
 | F-X332 | Make the CI gate fail when any required CI job fails | S | done | - |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | pending | - |
-| F-X334 | Write field results without a redundant run-level w namespace | S | pending | - |
+| F-X334 | Write field results without a redundant run-level w namespace | M | pending | - |
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | in-progress | codex |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | pending | - |

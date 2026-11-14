@@ -3584,7 +3584,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S |
 | F-X332 | Make the CI gate fail when any required CI job fails | S |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S |
-| F-X334 | Write field results without a redundant run-level w namespace | S |
+| F-X334 | Write field results without a redundant run-level w namespace | M |
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S |
