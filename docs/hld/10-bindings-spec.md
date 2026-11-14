@@ -2921,7 +2921,9 @@ one physical owner. That owner may be the main body, a table cell, a header, a
 footer, one normal note, or one checked text box. Markers do not pair across
 those boundaries. Chart labels stay scalar. Missing paths, malformed markers,
 invalid scalar leaves, invalid numbering references, and crossed container
-boundaries fail without mutation. One row loop may own several adjacent
+boundaries fail without mutation. A header or footer copied with a repeated
+range fails without mutation when one of its paragraphs holds both a scalar tag
+and a field instruction or simple field. One row loop may own several adjacent
 template rows. Each iteration retains table banding, grid and merge properties,
 and preserved row and cell XML. Repeated list items retain one source numbering
 identity and level, so their sequence continues across iterations.

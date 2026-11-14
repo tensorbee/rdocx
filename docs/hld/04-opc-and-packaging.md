@@ -2210,8 +2210,17 @@ serialization, or reopen failure discards the entire prospective result.
 Versioned template expansion uses that same staged fragment transaction for a
 repeated range in any checked physical owner. Each copy receives fresh
 bookmark, control, drawing, note, comment and relationship identities before
-publication. Drawing ids reserved for those copies stay occupied across the
-prepare that refreshes note and comment companions, so the next copy cannot
+publication. In template range expansion, copies draw from one identity
+allocator for the whole expansion. A header or footer that a copied section
+names stays shared only when it has no relationship of its own and references
+no bookmark the copies rename. Otherwise it is copied with the range and runs
+its own template program, so its references and scalars follow that copy.
+After expansion, every header or footer that the range copies replaced, and
+every copy such as the outer copy of a nested range, is removed once no section
+names it, with its relationships and any image that no remaining relationship
+reaches. So neither a replaced template part nor a copy keeps raw template tags
+in the saved package. Drawing ids reserved for those copies stay occupied across
+the prepare that refreshes note and comment companions, so the next copy cannot
 reuse them. The live package is published once after every owner succeeds.
 
 Cross-document block fragments carry their source package so retained XML stays

@@ -5589,12 +5589,21 @@ pub(crate) fn import_document_fragment_content(
     destination_part: &str,
     source_owned_numbering: bool,
     note_copy_sources: &mut Vec<(StoryKind, String, i32, String, i32)>,
+    identity_state: Option<&mut BodyIdentityState>,
     template: Option<(
         &mut crate::template::TemplateEvaluation<'_, '_>,
         crate::document::TemplateFragmentSources,
     )>,
 ) -> Result<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)> {
-    let mut identity_state = BodyIdentityState::from_documents(std::slice::from_ref(document))?;
+    // A caller that imports several copies passes one state, so every copy's
+    // bookmark names, control ids and non-visual drawing ids stay distinct.
+    let mut fresh = None;
+    let identity_state = match identity_state {
+        Some(state) => state,
+        None => fresh.insert(BodyIdentityState::from_documents(std::slice::from_ref(
+            document,
+        ))?),
+    };
     import_fragment_content_with_state(
         document,
         bytes,
@@ -5602,7 +5611,7 @@ pub(crate) fn import_document_fragment_content(
         true,
         policy,
         destination_part,
-        &mut identity_state,
+        identity_state,
         source_owned_numbering,
         note_copy_sources,
         template,
@@ -6447,20 +6456,48 @@ fn import_fragment_content_with_state(
         ));
     }
 
+    // Under template repeat, every bookmark name the selected content and the
+    // notes and comments the import copies define is renamed in each copy. A
+    // header or footer that references one of them cannot be shared.
+    let renamed_names = if policy.fresh_identity_stories() {
+        let mut names = HashSet::new();
+        names.extend(body_identity_values(&wrap_fragment_companion(&fragment_xml))?.bookmark_names);
+        for note in &note_copies {
+            names.extend(body_identity_values(&wrap_fragment_companion(&note.xml))?.bookmark_names);
+        }
+        if let Some(comments) = Document::fragment_comment_dependency_xml(
+            fragment
+                .comments
+                .as_deref()
+                .filter(|_| !policy.native_body_only()),
+            fragment.comments_extended.as_deref(),
+            companion_comment_ids,
+        )? {
+            names.extend(body_identity_values(&wrap_fragment_companion(&comments))?.bookmark_names);
+        }
+        Some(names)
+    } else {
+        None
+    };
     for source_part in closure {
-        let destination_part = if policy.reuse_related_parts()
-            && !remapped_store_properties.contains(&source_part)
-        {
-            equivalent_fragment_leaf_part(&fragment.package, document, &source_part).map_or_else(
-                || {
-                    Arc::make_mut(&mut document.identifiers)
-                        .reserve_fragment_part_name(&source_part)
-                },
-                Ok,
-            )?
-        } else {
-            Arc::make_mut(&mut document.identifiers).reserve_fragment_part_name(&source_part)?
-        };
+        let destination_part =
+            if policy.reuse_related_parts() && !remapped_store_properties.contains(&source_part) {
+                equivalent_fragment_leaf_part(
+                    &fragment.package,
+                    document,
+                    &source_part,
+                    renamed_names.as_ref(),
+                )
+                .map_or_else(
+                    || {
+                        Arc::make_mut(&mut document.identifiers)
+                            .reserve_fragment_part_name(&source_part)
+                    },
+                    Ok,
+                )?
+            } else {
+                Arc::make_mut(&mut document.identifiers).reserve_fragment_part_name(&source_part)?
+            };
         part_map.insert(source_part, destination_part);
     }
     for (source_part, destination_part) in &part_map {
@@ -6522,6 +6559,14 @@ fn import_fragment_content_with_state(
             &mut copied,
         )?;
         if fresh_story {
+            // Template repeat binds a copied header or footer to the program
+            // of the part it was copied from. Other callers discard the list.
+            let kind = if relationship.rel_type == rel_types::HEADER {
+                StoryKind::Header
+            } else {
+                StoryKind::Footer
+            };
+            note_copy_sources.push((kind, source_part.clone(), 0, destination_part.clone(), 0));
             copied_stories.push(destination_part.clone());
         }
         let target = relative_fragment_target(&destination_owner, &destination_part);
@@ -7002,6 +7047,7 @@ fn equivalent_fragment_leaf_part(
     source: &OpcPackage,
     destination: &Document,
     source_part: &str,
+    renamed_names: Option<&HashSet<String>>,
 ) -> Option<String> {
     if source
         .get_part_rels(source_part)
@@ -7011,12 +7057,32 @@ fn equivalent_fragment_leaf_part(
     }
     let source_bytes = source.get_part(source_part)?;
     let source_content_type = source.content_types.content_type_for(source_part)?;
-    destination
+    // Under template repeat, a header or footer that references a bookmark
+    // the copies rename is copied with each copy, so it has no equivalent.
+    if let Some(renamed) = renamed_names
+        && matches!(
+            source_content_type,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"
+                | "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"
+        )
+    {
+        let values = body_identity_values(&wrap_fragment_companion(source_bytes)).ok()?;
+        if values
+            .reference_names
+            .iter()
+            .any(|name| renamed.contains(name))
+        {
+            return None;
+        }
+    }
+    // `parts` is a hash map. Choose among equal parts deterministically: the
+    // part with the source's own name, otherwise the lowest part name.
+    let mut equal = destination
         .package
         .parts
         .iter()
-        .find_map(|(part_name, bytes)| {
-            (bytes.as_slice() == source_bytes
+        .filter(|(part_name, bytes)| {
+            bytes.as_slice() == source_bytes
                 && destination
                     .package
                     .get_part_rels(part_name)
@@ -7025,9 +7091,15 @@ fn equivalent_fragment_leaf_part(
                     .package
                     .content_types
                     .content_type_for(part_name)
-                    == Some(source_content_type))
-            .then(|| part_name.clone())
+                    == Some(source_content_type)
         })
+        .map(|(part_name, _)| part_name.clone())
+        .collect::<Vec<_>>();
+    if equal.iter().any(|part_name| part_name == source_part) {
+        return Some(source_part.to_owned());
+    }
+    equal.sort();
+    equal.into_iter().next()
 }
 
 fn prune_document_fragment_dependencies(
@@ -14568,7 +14640,7 @@ struct BodyIdentityValues {
 /// Bookmark and `wp:docPr` ids are reserved from `DocumentIdentifiers` by
 /// `remap_body_identities`. Content-control and non-visual drawing ids have
 /// distinct OOXML scopes and remain local to the rich-merge combiner.
-struct BodyIdentityState {
+pub(crate) struct BodyIdentityState {
     used_content_control_ids: HashSet<u32>,
     used_non_visual_drawing_ids: HashSet<u32>,
     used_names: HashSet<String>,
@@ -14578,7 +14650,7 @@ struct BodyIdentityState {
 }
 
 impl BodyIdentityState {
-    fn from_documents(documents: &[Document]) -> Result<Self> {
+    pub(crate) fn from_documents(documents: &[Document]) -> Result<Self> {
         let mut state = Self {
             used_content_control_ids: HashSet::new(),
             used_non_visual_drawing_ids: HashSet::new(),

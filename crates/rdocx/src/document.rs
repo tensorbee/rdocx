@@ -1412,6 +1412,7 @@ pub struct FragmentConflictPolicy {
     reuse_equivalent_related_parts: bool,
     preserve_source_effective_defaults: bool,
     native_body_only: bool,
+    fresh_identity_stories: bool,
 }
 
 impl FragmentConflictPolicy {
@@ -1423,6 +1424,7 @@ impl FragmentConflictPolicy {
             reuse_equivalent_related_parts: true,
             preserve_source_effective_defaults: false,
             native_body_only: false,
+            fresh_identity_stories: false,
         }
     }
 
@@ -1434,6 +1436,7 @@ impl FragmentConflictPolicy {
             reuse_equivalent_related_parts: false,
             preserve_source_effective_defaults: false,
             native_body_only: false,
+            fresh_identity_stories: false,
         }
     }
 
@@ -1452,6 +1455,18 @@ impl FragmentConflictPolicy {
         let mut policy = Self::for_insert_document(policy);
         policy.native_body_only = true;
         policy
+    }
+
+    /// Template repeat: a header or footer that references a bookmark the
+    /// copies rename is not reused, so each copy gets its own.
+    pub(crate) const fn for_template_repeat() -> Self {
+        let mut policy = Self::reuse_equivalent();
+        policy.fresh_identity_stories = true;
+        policy
+    }
+
+    pub(crate) const fn fresh_identity_stories(self) -> bool {
+        self.fresh_identity_stories
     }
 
     pub(crate) const fn preserves_source_effective_defaults(self) -> bool {
@@ -1588,6 +1603,7 @@ impl DocumentFragment {
             destination_part,
             source_owned_numbering,
             note_copy_sources,
+            None,
             None,
         )?;
         package_authoritative_body_fragment(
@@ -53197,6 +53213,47 @@ impl Document {
             .extend(pending.iter().copied());
     }
 
+    /// Remove a header or footer that no section names after template range
+    /// expansion: a template part the range copies replaced, or a copy such as
+    /// the outer copy of a nested range. The main part's relationships to it,
+    /// its own relationships and any image that no remaining relationship
+    /// reaches go with it.
+    pub(crate) fn remove_unnamed_template_story(&mut self, part_name: &str) {
+        let owner = self.doc_part_name.clone();
+        let mut removed_ids = Vec::new();
+        if let Some(relationships) = self.package.get_part_rels_mut(&owner) {
+            relationships.items.retain(|relationship| {
+                let remove = matches!(
+                    relationship.rel_type.as_str(),
+                    rel_types::HEADER | rel_types::FOOTER
+                ) && relationship_is_internal(relationship)
+                    && OpcPackage::resolve_rel_target(&owner, &relationship.target) == part_name;
+                if remove {
+                    removed_ids.push(relationship.id.clone());
+                }
+                !remove
+            });
+        }
+        Arc::make_mut(&mut self.identifiers)
+            .retire_authored_story_relationships(&owner, removed_ids);
+        let own = self
+            .package
+            .remove_part_rels(part_name)
+            .map(|relationships| relationships.items)
+            .unwrap_or_default();
+        Arc::make_mut(&mut self.identifiers).retire_authored_story_relationships(
+            part_name,
+            own.iter().map(|relationship| relationship.id.clone()),
+        );
+        self.package.remove_part(part_name);
+        self.package.content_types.remove_override(part_name);
+        Arc::make_mut(&mut self.identifiers)
+            .authored_story_parts
+            .remove(part_name);
+        Arc::make_mut(&mut self.identifiers).retire_authored_part(part_name);
+        self.remove_unreachable_image_parts(part_name, &own);
+    }
+
     pub(crate) fn template_import_repeated_blocks(
         &mut self,
         source: &crate::template::TemplateProgram,
@@ -53262,15 +53319,22 @@ impl Document {
         // Preparation inspects only published owners. Earlier repeated copies
         // still awaiting publication keep their actual reserved drawing ids.
         self.retain_pending_drawing_ids(pending_drawings);
+        let first_copy = note_copy_sources.len();
+        // Every repeated copy of one render draws from one identity state.
+        let mut identity_state = match evaluation.identity_state.take() {
+            Some(state) => state,
+            None => crate::field::BodyIdentityState::from_documents(std::slice::from_ref(self))?,
+        };
         let (imported, imported_source) = if let Some(input) = input {
             let (xml, source) = crate::field::import_document_fragment_content(
                 self,
                 &fragment.package,
                 fragment.include_final_section_properties,
-                FragmentConflictPolicy::reuse_equivalent(),
+                FragmentConflictPolicy::for_template_repeat(),
                 part,
                 true,
                 note_copy_sources,
+                Some(&mut identity_state),
                 Some((evaluation, input)),
             )?;
             if let Some(source) = source {
@@ -53293,17 +53357,27 @@ impl Document {
                 )
             }
         } else {
+            let (xml, _) = crate::field::import_document_fragment_content(
+                self,
+                &fragment.package,
+                fragment.include_final_section_properties,
+                FragmentConflictPolicy::for_template_repeat(),
+                part,
+                true,
+                note_copy_sources,
+                Some(&mut identity_state),
+                None,
+            )?;
             (
-                fragment.import_content_staged(
-                    self,
-                    part,
-                    FragmentConflictPolicy::reuse_equivalent(),
-                    true,
-                    note_copy_sources,
+                package_authoritative_body_fragment(
+                    &xml,
+                    fragment.include_final_section_properties,
+                    &BTreeMap::new(),
                 )?,
                 None,
             )
         };
+        evaluation.identity_state = Some(identity_state);
         // Preserve newly allocated note/comment companions before any owner
         // replacement reacquires the actual physical source. Staging then
         // rebuilds drawing occupancy from the live package. The repeated copy
@@ -53318,6 +53392,18 @@ impl Document {
             self.prepare_staged_package(None)?;
         }
         self.claim_pending_drawing_ids(pending_drawings, &imported)?;
+        // A copied header or footer has no section of its own until the copy
+        // is published, so its drawing ids stay reserved the same way.
+        for (kind, _, _, story, _) in &note_copy_sources[first_copy..] {
+            if matches!(kind, StoryKind::Header | StoryKind::Footer) {
+                let xml = self
+                    .package
+                    .get_part(story)
+                    .ok_or_else(|| Error::Other(format!("copied story part {story} is missing")))?
+                    .to_vec();
+                self.claim_pending_drawing_ids(pending_drawings, &xml)?;
+            }
+        }
         let mut program = if let Some(source) = imported_source {
             Self::template_fragment_program_from_source(
                 part,

@@ -1009,6 +1009,8 @@ pub(crate) struct TemplateEvaluation<'data, 'formatter> {
     pub(crate) sources: crate::document::TemplateMainSources,
     versioned: bool,
     occurrence: usize,
+    /// The identity state every repeated copy of this render draws from.
+    pub(crate) identity_state: Option<crate::field::BodyIdentityState>,
     // The callback lifetime stays on this field. A type alias would force 'static.
     #[allow(clippy::type_complexity)]
     formatter: Option<
@@ -2351,6 +2353,71 @@ fn prepare_chart_edits<'a>(
     Ok((edits, count))
 }
 
+/// Whether any paragraph of `program`, at any depth, holds a scalar beside a
+/// field element. Table, cell and block-control paragraphs are child programs.
+fn holds_scalar_beside_field(program: &ParsedProgram<'_>) -> bool {
+    program
+        .source
+        .items
+        .iter()
+        .enumerate()
+        .any(|(index, item)| {
+            (program
+                .scalars
+                .get(index)
+                .is_some_and(|tokens| !tokens.is_empty())
+                && holds_field_element(&item.raw, &item.scope))
+                || program
+                    .children
+                    .get(index)
+                    .is_some_and(|children| children.iter().any(holds_scalar_beside_field))
+        })
+}
+
+/// Whether `raw` holds a Word `fldSimple` or `instrText` element, found by
+/// qualified name. A prefix resolves through every declaration in `raw` that
+/// is in scope at the element, the element's own and its ancestors', and
+/// then through `scope`. A prefix that stays unresolved is read by local
+/// name. Text that merely spells those names does not count. A Word
+/// `txbxContent` subtree is skipped, because its paragraphs are child
+/// programs that are checked beside their own scalars.
+fn holds_field_element(raw: &[u8], scope: &BTreeMap<String, String>) -> bool {
+    // A bound namespace must be Word. An unresolved prefix is read by local
+    // name, prefix-tolerant.
+    let word = |namespace: &quick_xml::name::ResolveResult<'_>| {
+        let namespace = match namespace {
+            quick_xml::name::ResolveResult::Bound(namespace) => {
+                Some(String::from_utf8_lossy(namespace.as_ref()).into_owned())
+            }
+            quick_xml::name::ResolveResult::Unbound => scope.get("").cloned(),
+            quick_xml::name::ResolveResult::Unknown(prefix) => {
+                scope.get(&*String::from_utf8_lossy(prefix)).cloned()
+            }
+        };
+        namespace
+            .as_deref()
+            .is_none_or(|uri| uri == rdocx_oxml::namespace::W_NS)
+    };
+    let mut reader = quick_xml::reader::NsReader::from_reader(raw);
+    loop {
+        let (element, start) = match reader.read_resolved_event() {
+            Ok((namespace, Event::Start(element))) if word(&namespace) => (element, true),
+            Ok((namespace, Event::Empty(element))) if word(&namespace) => (element, false),
+            Ok((_, Event::Eof)) | Err(_) => return false,
+            Ok(_) => continue,
+        };
+        match element.local_name().as_ref() {
+            b"fldSimple" | b"instrText" => return true,
+            b"txbxContent" if start => {
+                // A malformed subtree ends the read, and the next event
+                // reports it.
+                let _skipped = reader.read_to_end(element.name());
+            }
+            _ => {}
+        }
+    }
+}
+
 fn canonical_root_base(
     candidate: &mut Document,
     current: &TemplateProgram,
@@ -2705,6 +2772,7 @@ pub(crate) fn render_grammar(
         sources: main_sources,
         versioned,
         occurrence: 0,
+        identity_state: None,
         formatter: None,
     };
     let mut executions = Vec::new();
@@ -2752,6 +2820,23 @@ pub(crate) fn render_grammar(
             .ok_or_else(|| template_error("original note has no prepared template owner"))?;
         note_origins.insert((kind, part, id), *index);
     }
+    // A header or footer copied with a repeated range renders through the
+    // program of the template part it was copied from.
+    let is_story = |kind: crate::StoryKind| {
+        matches!(kind, crate::StoryKind::Header | crate::StoryKind::Footer)
+    };
+    let mut story_origins = programs
+        .iter()
+        .enumerate()
+        .filter(|(_, program)| is_story(program.source.story.kind()))
+        .map(|(index, program)| {
+            (
+                (program.source.story.kind(), program.source.part.clone()),
+                index,
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    let mut copied_stories = HashSet::new();
     let mut allocations = Vec::new();
     let mut pending_drawings = HashSet::new();
     let mut structural_edits = Vec::new();
@@ -2799,6 +2884,16 @@ pub(crate) fn render_grammar(
         // Register the complete allocation batch first. Nested references use
         // this same actual old-to-new map, never numeric or hash-map order.
         for (kind, source_part, old_id, destination_part, new_id) in &allocations[allocated..end] {
+            if is_story(*kind) {
+                let origin = *story_origins
+                    .get(&(*kind, source_part.clone()))
+                    .ok_or_else(|| {
+                        template_error("copied story has no original prepared provenance")
+                    })?;
+                story_origins.insert((*kind, destination_part.clone()), origin);
+                copied_stories.insert((*kind, source_part.clone()));
+                continue;
+            }
             let origin = *note_origins
                 .get(&(*kind, source_part.clone(), *old_id))
                 .ok_or_else(|| template_error("copied note has no original prepared provenance"))?;
@@ -2807,6 +2902,9 @@ pub(crate) fn render_grammar(
         // Detach this batch. Replaying a copied note appends further allocations.
         let batch = allocations[allocated..end].to_vec();
         for (kind, _, _, destination_part, new_id) in batch {
+            if is_story(kind) {
+                continue;
+            }
             let origin = note_origins[&(kind, destination_part.clone(), new_id)];
             let owner = identities
                 .get(&(kind, destination_part.clone(), new_id))
@@ -2837,6 +2935,23 @@ pub(crate) fn render_grammar(
     }
     let mut changed = !charts.is_empty() || raw_changed;
     for (source, rendered) in structural_edits {
+        // A header or footer referenced only from inside a repeated range is
+        // replaced by its copies and no longer has a section of its own.
+        let story = (source.story.kind(), source.part.clone());
+        if copied_stories.contains(&story)
+            && !candidate
+                .template_programs_scoped(
+                    &mut evaluation.operation,
+                    &evaluation.lineage,
+                    &mut evaluation.sources,
+                )?
+                .iter()
+                .any(|program| key(program) == key(&source))
+        {
+            bindings.remove(&key(&source));
+            changed = true;
+            continue;
+        }
         let source =
             canonical_root_base(&mut candidate, &source, &pending_drawings, &mut evaluation)?;
         changed |= rendered.raw != source.raw;
@@ -2853,19 +2968,115 @@ pub(crate) fn render_grammar(
             candidate.template_publish_program(&source, rendered.raw)?;
         }
     }
+    // A header or footer copied with a repeated range runs its own program,
+    // in the root scope its origin runs in, so its blocks and scalars bind to
+    // the copy's own items and identities.
+    let copy_parts = story_origins
+        .iter()
+        .filter(|((_, part), origin)| programs[**origin].source.part != *part)
+        .map(|(story, _)| story.clone())
+        .collect::<HashSet<_>>();
+    let copy_sources = if copy_parts.is_empty() {
+        Vec::new()
+    } else {
+        candidate
+            .template_programs_scoped(
+                &mut evaluation.operation,
+                &evaluation.lineage,
+                &mut evaluation.sources,
+            )?
+            .into_iter()
+            .filter(|source| copy_parts.contains(&(source.story.kind(), source.part.clone())))
+            .collect::<Vec<_>>()
+    };
+    let mut copy_programs = Vec::with_capacity(copy_sources.len());
+    for source in &copy_sources {
+        let actual_source = candidate
+            .package
+            .get_part_shared(&source.part)
+            .and_then(|bytes| evaluation.sources.related_source(&source.part, bytes))
+            .cloned();
+        let mut scoped = actual_source
+            .as_ref()
+            .map(|actual| (&mut evaluation.operation, actual.as_ref()));
+        let program = parse_program(source, versioned, false, &mut scoped)?;
+        // A copy's fields carry no admitted source work, so a scalar cannot be
+        // re-serialized beside one in any paragraph of the copy, at any depth.
+        // Refuse before any publication or formatter callback.
+        if holds_scalar_beside_field(&program) {
+            return Err(template_error(
+                "a copied header or footer paragraph holds a scalar beside a field",
+            ));
+        }
+        validate_program_numbering(&program, &program.blocks, &candidate, false, &mut scoped)?;
+        copy_programs.push(program);
+    }
+    let mut copy_bindings = HashMap::new();
+    for (index, program) in copy_programs.iter().enumerate() {
+        let blocks = evaluate_program_blocks(
+            program,
+            &program.blocks,
+            &mut Vec::new(),
+            &mut evaluation,
+            true,
+        )?;
+        let execution = ProgramExecution { blocks };
+        let bound = execution.checked_clone(&mut evaluation.operation)?;
+        let rendered = replay_program(
+            program,
+            &execution.blocks,
+            program.source,
+            0,
+            &mut candidate,
+            Some(&mut allocations),
+            &mut pending_drawings,
+            true,
+            &mut evaluation,
+        )?;
+        let source = canonical_root_base(
+            &mut candidate,
+            program.source,
+            &pending_drawings,
+            &mut evaluation,
+        )?;
+        changed |= rendered.raw != source.raw;
+        if let Some(produced) = rendered.source {
+            candidate.template_publish_program_source(
+                &source,
+                produced,
+                &mut evaluation.operation,
+                &evaluation.lineage,
+                &mut evaluation.sources,
+            )?;
+        } else {
+            evaluation.sources.invalidate_model();
+            candidate.template_publish_program(&source, rendered.raw)?;
+        }
+        copy_bindings.insert(key(&source), (index, bound));
+    }
     evaluation.formatter = formatter;
     let expanded = candidate.template_programs_scoped(
         &mut evaluation.operation,
         &evaluation.lineage,
         &mut evaluation.sources,
     )?;
+    let named = expanded
+        .iter()
+        .map(|current| (current.story.kind(), current.part.clone()))
+        .collect::<HashSet<_>>();
     for current in expanded {
-        let (origin, mut execution) = bindings
-            .remove(&key(&current))
-            .ok_or_else(|| template_error("expanded owner has no prepared source provenance"))?;
+        let (program, mut execution) = match bindings.remove(&key(&current)) {
+            Some((origin, execution)) => (&programs[origin], execution),
+            None => {
+                let (index, execution) = copy_bindings.remove(&key(&current)).ok_or_else(|| {
+                    template_error("expanded owner has no prepared source provenance")
+                })?;
+                (&copy_programs[index], execution)
+            }
+        };
         let mut position = 0;
         format_program_execution(
-            &programs[origin],
+            program,
             &mut execution.blocks,
             &current,
             &mut position,
@@ -2875,7 +3086,7 @@ pub(crate) fn render_grammar(
             return Err(template_error("expanded owner has unbound source items"));
         }
         let rendered = replay_program(
-            &programs[origin],
+            program,
             &execution.blocks,
             &current,
             0,
@@ -2899,8 +3110,23 @@ pub(crate) fn render_grammar(
             candidate.template_publish_program(&current, rendered.raw)?;
         }
     }
-    if !bindings.is_empty() {
+    if !bindings.is_empty() || !copy_bindings.is_empty() {
         return Err(template_error("prepared template owner disappeared"));
+    }
+    // A header or footer that the range copies replaced, or a copy such as the
+    // outer copy of a nested range, still holds raw template tags once no
+    // section names it. Remove it.
+    let mut unnamed = copy_parts
+        .iter()
+        .chain(&copied_stories)
+        .filter(|story| !named.contains(*story))
+        .map(|(_, part)| part.clone())
+        .collect::<Vec<_>>();
+    unnamed.sort();
+    unnamed.dedup();
+    for part in unnamed {
+        candidate.remove_unnamed_template_story(&part);
+        changed = true;
     }
     let count = evaluation.occurrence + chart_count + raw_count;
     if !changed {
@@ -5185,6 +5411,7 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
         sources: Default::default(),
         versioned: true,
         occurrence: 0,
+        identity_state: None,
         formatter: None,
     };
     let programs = candidate

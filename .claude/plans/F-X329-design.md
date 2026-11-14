@@ -262,14 +262,14 @@ Expected unchanged. `scripts/hash_harness.py` runs only `crates/rdocx/examples/g
 
 ## Implementation checklist
 
-- [ ] Re-pin by content at the claim Base, F-X327 and F-X320 composition
-- [ ] Predecessor RED with the new test only, own target
-- [ ] Product: Approach 1 to 4, the deterministic reuse, the narrowed predicate and the copy field check
-- [ ] GREEN, then M1 to M12 with sha256 and restore
-- [ ] Controls on predecessor and fixed, the whole `integration_test` and `regression_test` binaries
-- [ ] HLD 04 and HLD 10 sentences
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X329, give template range copies their own header pictures and references`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Re-pin by content at the claim Base, F-X327 and F-X320 composition
+- [x] Predecessor RED with the new test only, own target
+- [x] Product: Approach 1 to 4, the deterministic reuse, the narrowed predicate and the copy field check
+- [x] GREEN, then M1 to M12 with sha256 and restore
+- [x] Controls on predecessor and fixed, the whole `integration_test` and `regression_test` binaries
+- [x] HLD 04 and HLD 10 sentences
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X329, give template range copies their own header pictures and references`, with `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 
@@ -319,3 +319,5 @@ The reviewer also found that `{{ item }}` inside a footnote within a range refus
 ## INT clarification, microscope pass 3 scope, 2026-11-14
 
 Recorded by the claude INT from microscope pass 3 (`~/rdocx-temp-custody-20261112/s961-f329-impl-1/reviews/F-X329-microscope-pass-3.md`, 0 defects, 1 smell and 1 nitpick). Removal covers the template parts the range copies replaced and the copies themselves, once no section names them, which narrows the pass 2 S1 wording. The HLD 04 sentence states that scope and no more, so its closing clause promises only that neither a replaced part nor a copy keeps raw template tags in the saved package, and it names the removal of any image that no remaining relationship reaches. The reviewer's outside findings, a zero-item range or a false condition that drops the only section naming a header, and a related header that no section names keeping raw tags, behave the same on the Base and are registered as F-X341 under Q-S961-INT-52.
+
+Checklist note, 2026-11-14, claude INT at integration: the items are implemented and evidenced in `~/rdocx-temp-custody-20261112/s961-f329-impl-1`, and the worker ticked them in its behaviour commit `ac00e1db`. Microscope passes 1 to 3 widened the story by INT ruling at `a2b3c903`, `16a61e2b` and `e1dac60d`. The copy check now covers paragraphs at any depth and skips text box content, a header or footer with its own relationships is copied per range copy, unnamed copies and the template parts they replaced are removed with their relationships and unreached images, and the note and comment legs pin ownership by id. The predecessor fails 60 of the 70 legs, every mutant M1 to M19 fails the new test, the lib filter, `integration_test` and `regression_test` outcomes match the predecessor in matching exports apart from the new test, the hash harness reports 49 entries matching, and independent microscope passes 1 to 4 ended at 0 defects, 0 smells and 0 nitpicks. The `loop-only` picture, text and logo legs no longer save the superseded `header1.xml`. The informative Word 16.115 W1 and W2 exports (A18), `/verify --full` and the F-X327 and F-X320 reruns on the integrated tree stay pending at the final gate. Its outside findings are registered as F-X339 and F-X341.
