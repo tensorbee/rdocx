@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 371 | 323 | 22 | 22 |
-| **Total** | **702** | **605** | **22** | **71** |
+| X, Cross-cutting | 371 | 324 | 21 | 22 |
+| **Total** | **702** | **606** | **21** | **71** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -899,7 +899,7 @@ HLD14 contract before adopting contributor changes.
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S96.1 | S | in-progress |
 | F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | S96.1 | L | done |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S96.1 | S | done |
-| F-X320 | Write story editor items without redundant namespace declarations | S96.1 | M | in-progress |
+| F-X320 | Write story editor items without redundant namespace declarations | S96.1 | M | done |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S96.1 | S | pending |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | S96.1 | M | pending |
 | F-X323 | Return the current layout after an owned text replacement | S96.1 | S | done |
