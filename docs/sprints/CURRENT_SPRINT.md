@@ -72,7 +72,7 @@
 | F-X332 | Make the CI gate fail when any required CI job fails | S | done | - |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | pending | - |
 | F-X334 | Write field results without a redundant run-level w namespace | M | pending | - |
-| F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | in-progress | codex |
+| F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | done | - |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | pending | - |
 | F-X338 | Expand template ranges owned by a text box | S | pending | - |
@@ -493,3 +493,7 @@ obligation or user scope decision changes with this transfer.
 On 2026-11-14 the independent F-X333 contract pass 4 found that a quoted tooltip containing a local-target switch makes the credit reader select the wrong slot. Its prior D2 also survives on XML quote references in complex instruction text. The Codex INT adopts a provider split: F-X353 owns the bounded scoped copy-credit provider and event/slot agreement, after F-X331, and F-X333 consumes it while retaining all original end-to-end acceptance. This closes the shared invariant once, rather than introducing a second implementation or widening a budget. The user has already instructed the INT to register each finding in S96.1 and adopt the recommendation without another question. Q-S961-INT-65 is answered by that standing instruction. The continued D2 remains the same finding, not another new intake.
 
 F-X333 is not approved. The actual dependency order is F-X331, F-X353, F-X333. New and revised designs, discriminating RED/GREEN, independent review and actual provider checkpoints are required. No implementation or completion is inferred from this registration.
+
+## F-X335 local provider checkpoint
+
+F-X335 is integrated at9e1ef01a after actual claim-Base RED, fixed extended regression and five controls, required reader sweeps and mutants, scoped checks and an independent microscope reporting0defects0smells0nitpicks. The approved genuine LOCAL provider gate permits this dependency checkpoint. Its integrated source must be an ancestor of every consumer Base. The plan remains approved and final cmark-gfm binding and pinned-executable, full integrated verification, Python/binding and risk-union checks remain pending. AS_BUILT and SPRINT_TRACKER receive no delivery entry before actual final acceptance. The clean worker was retired after custody preservation, and its branch remains.
