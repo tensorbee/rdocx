@@ -1173,6 +1173,32 @@ pub(crate) fn bibliography_first_paragraph_properties(
             Ok(())
         }
         validate(parsed, old, order)?;
+        // Generated particles move into `old`. Each declares `w` only when the
+        // scope inside `old` lacks it. Reopen an empty retained tag first so its
+        // own declarations count, exactly as for an explicitly opened tag.
+        let scope = if old.empty {
+            let mut opened = xml[..old.full.end - 2].to_vec();
+            opened.push(b'>');
+            let inside = opened.len();
+            crate::field::namespace_scopes_at(&opened, [inside])?
+                .remove(&inside)
+                .unwrap_or_default()
+        } else {
+            crate::field::namespace_scopes_at(xml, [old.content.start])?
+                .remove(&old.content.start)
+                .unwrap_or_default()
+        };
+        let declared = crate::field::bindings_missing_from(
+            &BTreeMap::from([("w".into(), WORD.into())]),
+            &scope,
+        );
+        let generated_particle = |xml: &[u8]| -> Result<Vec<u8>> {
+            crate::field::xml_fragment_with_namespaces(
+                xml,
+                &declared,
+                "generated bibliography formatting",
+            )
+        };
         if old.empty {
             let mut result = xml[old.full.start..old.full.end - 2].to_vec();
             result.push(b'>');
@@ -1251,13 +1277,6 @@ pub(crate) fn bibliography_first_paragraph_properties(
             ));
         }
         apply_source_edits(&xml[old.full.clone()], edits)
-    }
-    fn generated_particle(xml: &[u8]) -> Result<Vec<u8>> {
-        crate::field::xml_fragment_with_namespaces(
-            xml,
-            &BTreeMap::from([("w".into(), WORD.into())]),
-            "generated bibliography formatting",
-        )
     }
     merge(&parsed, &scoped, *old, *new, P)
 }
@@ -16199,7 +16218,23 @@ fn ensure_bibliography_style(document: &mut Document) -> Result<()> {
             "unsupported namespace binding in projected Bibliography style",
         ));
     }
-    let style = b"<w:style xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" w:type=\"paragraph\" w:styleId=\"Bibliography\"><w:name w:val=\"Bibliography\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"37\"/><w:unhideWhenUsed/></w:style>";
+    let style = b"<w:style w:type=\"paragraph\" w:styleId=\"Bibliography\"><w:name w:val=\"Bibliography\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"37\"/><w:unhideWhenUsed/></w:style>";
+    // The style becomes a child of the styles root and declares `w` only when
+    // the root's scope does not bind it to WordprocessingML.
+    let word = BTreeMap::from([(
+        "w".to_owned(),
+        "http://schemas.openxmlformats.org/wordprocessingml/2006/main".to_owned(),
+    )]);
+    let place = |opened: &[u8], at: usize| -> Result<Vec<u8>> {
+        let scope = crate::field::namespace_scopes_at(opened, [at])?
+            .remove(&at)
+            .unwrap_or_default();
+        crate::field::xml_fragment_with_namespaces(
+            style,
+            &crate::field::bindings_missing_from(&word, &scope),
+            "bibliography style",
+        )
+    };
     if root.empty {
         let start = &xml[root.full.start..root.full.end];
         let close = start
@@ -16208,11 +16243,14 @@ fn ensure_bibliography_style(document: &mut Document) -> Result<()> {
             .ok_or_else(|| bibliography_error("empty bibliography styles root changed"))?;
         let mut replacement = start[..close].to_vec();
         replacement.push(b'>');
-        replacement.extend_from_slice(style);
+        let mut opened = xml[..root.full.start].to_vec();
+        opened.extend_from_slice(&replacement);
+        replacement.extend_from_slice(&place(&opened, opened.len())?);
         replacement.extend_from_slice(format!("</{}>", root.name).as_bytes());
         xml.splice(root.full.clone(), replacement);
     } else {
-        xml.splice(root.content.end..root.content.end, style.iter().copied());
+        let style = place(&xml, root.content.end)?;
+        xml.splice(root.content.end..root.content.end, style);
     }
     SourceXml::parse(&xml)?;
     document.package.set_part(&part, xml);

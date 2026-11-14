@@ -2380,7 +2380,12 @@ closure. On the next rebuild the stops of an inserted tabs root follow the same
 rule, and stops decorated by earlier builds converge once. Duplicate or malformed owned properties refuse before
 publication. Unsafe boundary overlays retain the existing safe generic layout,
 with a named atomic refusal for an unsupported single-paragraph boundary.
-Generated entry paragraphs replace only the recorded range. The instruction
+Generated entry paragraphs replace only the recorded range. Each generated element
+and each inserted bookmark marker declares only the namespace bindings its position
+does not already hold. Moved retained content keeps its own declarations and gains
+only the bindings its new position lacks. In a main part whose root binds
+WordprocessingML under another prefix and lacks `w`, the root declares `w` at
+the writer's position and generated elements rely on it. The instruction
 runs, matching field markers, neighbouring raw XML, relationships, and every
 other package part remain outside the edit set. The provisional package and
 the final page-substituted package both parse and reopen before one atomic
@@ -2425,7 +2430,14 @@ requires canonical serialization under a retained conflicting prefix, the
 existing serializer boundary refuses atomically and preserves the complete
 package and cache. Projection never rebinds opaque content to make insertion
 possible. Simple cache expansion closes each replayed subtree over the owner's
-namespace scope and validates the staged part before publication. Opened and
+namespace scope and validates the staged part before publication. Generated
+entries, normalized field runs, citation and bibliography caches, their property
+particles and an inserted Bibliography style declare only the bindings their
+position lacks, read from the physical part rather than the story projection.
+A retained element keeps the declarations it carries, so output saved before
+this rule, a producer element that declared `w` itself, and a simple-heading
+end run generated in an earlier conversion stage can still repeat a binding
+its parent holds. Opened and
 self-closing simple owners use the same ownership and refusal checks.
 
 

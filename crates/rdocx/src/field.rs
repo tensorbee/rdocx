@@ -3720,6 +3720,7 @@ impl Document {
             if let Some(edit) = simple_heading_toc_edit(&document_xml, &diagnostics)? {
                 let mut converted = document_xml;
                 converted.splice(edit.start..edit.end, edit.replacement);
+                crate::document::declare_writer_root_bindings(&mut converted, &WRITER_ROOT_WORD)?;
                 CT_Document::from_xml(&converted)?;
                 candidate
                     .package
@@ -3856,13 +3857,14 @@ impl Document {
             .values()
             .filter(|bookmark| bookmark.insert)
             .count();
-        let provisional_xml = insert_toc_bookmarks_xml(
+        let mut provisional_xml = insert_toc_bookmarks_xml(
             &document_xml,
             &bookmark_by_paragraph,
             &bookmark_repairs,
             &toc_spans,
             &rebuilt_toc_spans,
         )?;
+        crate::document::declare_writer_root_bindings(&mut provisional_xml, &WRITER_ROOT_WORD)?;
         CT_Document::from_xml(&provisional_xml)?;
         candidate
             .package
@@ -3875,20 +3877,40 @@ impl Document {
                 "table of contents ownership changed while staging bookmarks".to_owned(),
             ));
         }
+        // Each end boundary start lands in its end paragraph and declares `w`
+        // only where that paragraph lacks it. The same bytes are staged and
+        // later found again, so they are closed once, here.
+        let end_scopes = namespace_scopes_at(
+            &provisional_xml,
+            provisional_spans
+                .iter()
+                .map(|span| span.end_paragraph_content_start),
+        )?;
         let end_bookmark_starts = provisional_spans
             .iter()
             .enumerate()
             .map(|(toc_index, span)| {
-                end_boundary_bookmark_starts(
-                    toc_index,
-                    span,
-                    &provisional_spans,
-                    &toc_fields,
-                    &bookmark_by_paragraph,
-                    &bookmark_repairs,
+                close_field_result_namespaces(
+                    &end_boundary_bookmark_starts(
+                        toc_index,
+                        span,
+                        &provisional_spans,
+                        &toc_fields,
+                        &bookmark_by_paragraph,
+                        &bookmark_repairs,
+                    ),
+                    &word_binding(),
+                    &crate::document::with_writer_root_guarantee(
+                        &provisional_xml,
+                        end_scopes
+                            .get(&span.end_paragraph_content_start)
+                            .cloned()
+                            .unwrap_or_default(),
+                        &WRITER_ROOT_WORD,
+                    )?,
                 )
             })
-            .collect::<Vec<_>>();
+            .collect::<Result<Vec<_>>>()?;
         let provisional_paragraphs = toc_paragraph_insertions(&provisional_xml)?;
         let mut placeholders = Vec::new();
         let mut edits = Vec::new();
@@ -3937,6 +3959,11 @@ impl Document {
                     span,
                     &generated,
                     &end_bookmark_starts[toc_index],
+                    &crate::document::with_writer_root_guarantee(
+                        &provisional_xml,
+                        span.start_paragraph_namespaces.clone(),
+                        &WRITER_ROOT_WORD,
+                    )?,
                 )?,
             });
         }
@@ -3944,6 +3971,7 @@ impl Document {
         for edit in edits.into_iter().rev() {
             staged_xml.splice(edit.start..edit.end, edit.replacement);
         }
+        crate::document::declare_writer_root_bindings(&mut staged_xml, &WRITER_ROOT_WORD)?;
         CT_Document::from_xml(&staged_xml)?;
         candidate
             .package
@@ -9632,6 +9660,127 @@ pub(crate) fn xml_fragment_with_namespaces(
     Ok(output)
 }
 
+/// The bindings of `bindings` that `scope` does not already hold with the
+/// same namespace. A field result placed where `scope` is in effect declares
+/// only these, so it repeats nothing its ancestors bind.
+pub(crate) fn bindings_missing_from(
+    bindings: &BTreeMap<String, String>,
+    scope: &BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
+    bindings
+        .iter()
+        .filter(|(prefix, namespace)| {
+            prefix.as_str() != "xml" && scope.get(*prefix) != Some(namespace)
+        })
+        .map(|(prefix, namespace)| (prefix.clone(), namespace.clone()))
+        .collect()
+}
+
+/// The namespace scope in effect at each of `offsets` in `xml`: the bindings
+/// of every element open there. Content spliced at an offset inherits exactly
+/// this scope. One pass. Every offset must fall on an XML event boundary.
+pub(crate) fn namespace_scopes_at(
+    xml: &[u8],
+    offsets: impl IntoIterator<Item = usize>,
+) -> Result<BTreeMap<usize, BTreeMap<String, String>>> {
+    let mut wanted = offsets.into_iter().collect::<BTreeSet<_>>();
+    let mut found = BTreeMap::new();
+    let mut reader = quick_xml::Reader::from_reader(xml);
+    reader.config_mut().trim_text(false);
+    let mut scopes = vec![BTreeMap::<String, String>::new()];
+    let mut buffer = Vec::new();
+    // Offsets are physical byte offsets. The reader skips a leading byte order
+    // mark without counting it, as `story_namespace_scope_at` corrects.
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
+    loop {
+        let before = source_displacement + reader.buffer_position() as usize;
+        while let Some(&offset) = wanted.first()
+            && offset <= before
+        {
+            if offset != before {
+                return Err(Error::Other(
+                    "field result offset is inside an XML token".to_owned(),
+                ));
+            }
+            found.insert(offset, scopes.last().cloned().unwrap_or_default());
+            wanted.pop_first();
+        }
+        match reader
+            .read_event_into(&mut buffer)
+            .map_err(|error| Error::Other(format!("invalid field result scope XML: {error}")))?
+        {
+            Event::Start(element) => {
+                let mut scope = scopes.last().cloned().unwrap_or_default();
+                for attribute in element.attributes() {
+                    let attribute = attribute.map_err(|error| {
+                        Error::Other(format!("invalid field result namespace: {error}"))
+                    })?;
+                    let key = attribute.key.as_ref();
+                    let prefix = if key == b"xmlns" {
+                        Some(String::new())
+                    } else {
+                        key.strip_prefix(b"xmlns:")
+                            .map(|prefix| String::from_utf8_lossy(prefix).into_owned())
+                    };
+                    if let Some(prefix) = prefix {
+                        let value = attribute
+                            .decoded_and_normalized_value(
+                                XmlVersion::Implicit1_0,
+                                element.decoder(),
+                            )
+                            .map_err(|error| {
+                                Error::Other(format!("invalid field result namespace: {error}"))
+                            })?;
+                        if value.is_empty() {
+                            scope.remove(&prefix);
+                        } else {
+                            scope.insert(prefix, value.into_owned());
+                        }
+                    }
+                }
+                scopes.push(scope);
+            }
+            Event::End(_) => {
+                scopes.pop();
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buffer.clear();
+    }
+    if !wanted.is_empty() {
+        return Err(Error::Other(
+            "field result offset is outside its XML".to_owned(),
+        ));
+    }
+    Ok(found)
+}
+
+/// Declare on each top-level element of `fragment` the bindings of `bindings`
+/// that `scope`, the scope where the fragment is placed, does not hold.
+fn close_field_result_namespaces(
+    fragment: &[u8],
+    bindings: &BTreeMap<String, String>,
+    scope: &BTreeMap<String, String>,
+) -> Result<Vec<u8>> {
+    let missing = bindings_missing_from(bindings, scope);
+    if missing.is_empty() {
+        return Ok(fragment.to_vec());
+    }
+    toc_close_fragment_namespaces(fragment, &missing)
+}
+
+/// The binding of the `w` prefix that generated field result XML uses.
+fn word_binding() -> BTreeMap<String, String> {
+    BTreeMap::from([("w".to_owned(), W_NS.to_owned())])
+}
+
+/// The writer root binding field result publishers rely on in the main part.
+/// F-X320's writer-rank rule (Q-F320-8), through `with_writer_root_guarantee`
+/// and `declare_writer_root_bindings`, counts it as held where the source root
+/// lacks it and declares it on the root at publication.
+const WRITER_ROOT_WORD: [(&str, &str); 1] = [("w", W_NS)];
+
 fn dynamic_content_control_is_typed(
     xml: &[u8],
     start: usize,
@@ -10368,9 +10517,7 @@ fn simple_heading_toc_edit(
                                 "simple heading TOC paragraph",
                             )?;
                             CT_P::from_xml_fragment(&paragraph)?;
-                            let mut begin = format!(
-                                "<w:r xmlns:w=\"{W_NS}\"><w:fldChar w:fldCharType=\"begin\""
-                            );
+                            let mut begin = "<w:r><w:fldChar w:fldCharType=\"begin\"".to_owned();
                             if current.locked.is_some() {
                                 begin.push_str(" w:fldLock=\"0\"");
                             }
@@ -10382,7 +10529,19 @@ fn simple_heading_toc_edit(
                                 });
                             }
                             begin.push_str("/></w:r>");
-                            let replacement = format!("{begin}<w:r xmlns:w=\"{W_NS}\"><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r xmlns:w=\"{W_NS}\"><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r xmlns:w=\"{W_NS}\"><w:fldChar w:fldCharType=\"end\"/></w:r>", xml_escape_text(&instruction)).into_bytes();
+                            let replacement = format!("{begin}<w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>", xml_escape_text(&instruction)).into_bytes();
+                            // The runs replace the simple field inside its paragraph.
+                            let replacement = close_field_result_namespaces(
+                                &replacement,
+                                &word_binding(),
+                                &crate::document::with_writer_root_guarantee(
+                                    xml,
+                                    namespace_scopes_at(xml, [*target])?
+                                        .remove(target)
+                                        .unwrap_or_default(),
+                                    &WRITER_ROOT_WORD,
+                                )?,
+                            )?;
                             return Ok(Some(FieldSourceEdit {
                                 start: *target,
                                 end: before,
@@ -12975,7 +13134,7 @@ fn insert_toc_bookmarks_xml(
             let start_insertion = insertions.entry(fragment_start).or_default();
             start_insertion.extend_from_slice(
                 format!(
-                    "<w:bookmarkStart w:id=\"{}\" w:name=\"{}\" xmlns:w=\"{W_NS}\"/>",
+                    "<w:bookmarkStart w:id=\"{}\" w:name=\"{}\"/>",
                     bookmark.id,
                     crate::escape_word_attribute(&bookmark.name)
                 )
@@ -12985,13 +13144,8 @@ fn insert_toc_bookmarks_xml(
 
         let end_insertion = insertions.entry(content_end).or_default();
         if let Some(bookmark) = bookmark {
-            end_insertion.extend_from_slice(
-                format!(
-                    "<w:bookmarkEnd w:id=\"{}\" xmlns:w=\"{W_NS}\"/>",
-                    bookmark.id
-                )
-                .as_bytes(),
-            );
+            end_insertion
+                .extend_from_slice(format!("<w:bookmarkEnd w:id=\"{}\"/>", bookmark.id).as_bytes());
         }
     }
     let mut repair_ends = BTreeMap::<usize, Vec<i32>>::new();
@@ -13007,13 +13161,20 @@ fn insert_toc_bookmarks_xml(
     for (position, ids) in repair_ends {
         let insertion = insertions.entry(position).or_default();
         for id in ids.into_iter().rev() {
-            insertion.extend_from_slice(
-                format!("<w:bookmarkEnd w:id=\"{id}\" xmlns:w=\"{W_NS}\"/>").as_bytes(),
-            );
+            insertion.extend_from_slice(format!("<w:bookmarkEnd w:id=\"{id}\"/>").as_bytes());
         }
     }
+    // Each marker declares `w` only where the paragraph it lands in lacks it.
+    let mut scopes = namespace_scopes_at(xml, insertions.keys().copied())?;
+    let binding = word_binding();
     let mut output = xml.to_vec();
     for (position, replacement) in insertions.into_iter().rev() {
+        let scope = crate::document::with_writer_root_guarantee(
+            xml,
+            scopes.remove(&position).unwrap_or_default(),
+            &WRITER_ROOT_WORD,
+        )?;
+        let replacement = close_field_result_namespaces(&replacement, &binding, &scope)?;
         output.splice(position..position, replacement);
     }
     Ok(output)
@@ -13348,7 +13509,7 @@ fn end_boundary_bookmark_starts(
     {
         output.extend_from_slice(
             format!(
-                "<w:bookmarkStart w:id=\"{}\" w:name=\"{}\" xmlns:w=\"{W_NS}\"/>",
+                "<w:bookmarkStart w:id=\"{}\" w:name=\"{}\"/>",
                 repair.id,
                 crate::escape_word_attribute(&repair.name)
             )
@@ -13370,7 +13531,7 @@ fn end_boundary_bookmark_starts(
     {
         output.extend_from_slice(
             format!(
-                "<w:bookmarkStart w:id=\"{}\" w:name=\"{}\" xmlns:w=\"{W_NS}\"/>",
+                "<w:bookmarkStart w:id=\"{}\" w:name=\"{}\"/>",
                 bookmark.id,
                 crate::escape_word_attribute(&bookmark.name)
             )
@@ -13385,6 +13546,7 @@ fn dynamic_toc_replacement(
     span: &DynamicTocSpan,
     generated: &[u8],
     end_boundary_bookmark_starts: &[u8],
+    parent_scope: &BTreeMap<String, String>,
 ) -> Result<Vec<u8>> {
     if span.result_start > span.end_paragraph_start
         || span.end_paragraph_start > span.end_paragraph_content_start
@@ -13409,7 +13571,13 @@ fn dynamic_toc_replacement(
     replacement.extend_from_slice(b"</");
     replacement.extend_from_slice(span.start_paragraph_name.as_bytes());
     replacement.push(b'>');
-    replacement.extend_from_slice(generated);
+    // Generated entries become siblings of the start paragraph and declare
+    // `w` only when that scope lacks it.
+    replacement.extend_from_slice(&close_field_result_namespaces(
+        generated,
+        &word_binding(),
+        parent_scope,
+    )?);
     replacement.extend_from_slice(&xml[span.end_paragraph_start..span.end_paragraph_content_start]);
     replacement.extend_from_slice(end_boundary_bookmark_starts);
     for &(start, end) in &span.end_wrapper_prefixes {
@@ -13438,8 +13606,16 @@ fn entry_boundary_toc_edits(
     let single = span.begin_paragraph == span.end_paragraph;
     let begin_properties = &xml[begin.start_tag_end..begin.content_start];
     let end_properties = &xml[end.start_tag_end..end.content_start];
-    let begin_scan = toc_fragment_scan(begin_properties, &begin.namespaces)?;
-    let end_scan = toc_fragment_scan(end_properties, &end.namespaces)?;
+    // Scopes count the main part's writer root `w` as held (F-X320's rule).
+    let held = |scope: &BTreeMap<String, String>| {
+        crate::document::with_writer_root_guarantee(xml, scope.clone(), &WRITER_ROOT_WORD)
+    };
+    let begin_scope = held(&begin.namespaces)?;
+    let end_scope = held(&end.namespaces)?;
+    let mut begin_scan = toc_fragment_scan(begin_properties, &begin.namespaces)?;
+    begin_scan.namespaces = held(&begin_scan.namespaces)?;
+    let mut end_scan = toc_fragment_scan(end_properties, &end.namespaces)?;
+    end_scan.namespaces = held(&end_scan.namespaces)?;
     let begin_content = toc_fragment_scan(
         &xml[span.result_start..if single {
             span.result_end
@@ -13523,7 +13699,13 @@ fn entry_boundary_toc_edits(
         && !single
         && (end.has_non_namespace_attributes || end_scan.has_opaque_properties);
     let merge_end = merge_end && !keep_end_root;
-    let generated_bindings = BTreeMap::from([("w".to_owned(), W_NS.to_owned())]);
+    let generated_bindings = word_binding();
+    // A new entry paragraph is a sibling of the begin paragraph. It declares
+    // `w` only when that parent scope lacks it, and its content then sees `w`.
+    let parent_scope = held(&span.start_paragraph_namespaces)?;
+    let new_paragraph_declarations = bindings_missing_from(&generated_bindings, &parent_scope);
+    let mut new_paragraph_scope = parent_scope.clone();
+    new_paragraph_scope.extend(generated_bindings.clone());
     let mut edits = Vec::new();
     let mut replacement = Vec::new();
     if !merge_begin {
@@ -13554,12 +13736,24 @@ fn entry_boundary_toc_edits(
                 Some(generated_properties),
             )?);
         } else {
-            replacement.extend_from_slice(format!("<w:p xmlns:w=\"{W_NS}\">").as_bytes());
+            replacement.extend_from_slice(&xml_fragment_with_namespaces(
+                b"<w:p>",
+                &new_paragraph_declarations,
+                "generated TOC entry paragraph",
+            )?);
             replacement.extend_from_slice(generated_properties);
         }
-        replacement.extend_from_slice(&toc_close_fragment_namespaces(
+        let entry_scope = if first_reused {
+            &begin_scope
+        } else if last_reused {
+            &end_scope
+        } else {
+            &new_paragraph_scope
+        };
+        replacement.extend_from_slice(&close_field_result_namespaces(
             &entry[properties_end..entry.len() - b"</w:p>".len()],
             &generated_bindings,
+            entry_scope,
         )?);
         if index + 1 < entries.len() || (!single && !last_reused) {
             replacement.extend_from_slice(
@@ -13586,9 +13780,10 @@ fn entry_boundary_toc_edits(
         edits.push(FieldSourceEdit {
             start: span.result_end,
             end: end.content_end,
-            replacement: toc_close_fragment_namespaces(
+            replacement: close_field_result_namespaces(
                 &xml[span.result_end..end.content_end],
                 &end.namespaces,
+                &new_paragraph_scope,
             )?,
         });
         edits.push(FieldSourceEdit {
@@ -13603,9 +13798,10 @@ fn entry_boundary_toc_edits(
         edits.push(FieldSourceEdit {
             start: span.result_end,
             end: end.content_end,
-            replacement: toc_close_fragment_namespaces(
+            replacement: close_field_result_namespaces(
                 &xml[span.result_end..end.content_end],
                 &end.namespaces,
+                &begin_scope,
             )?,
         });
         edits.push(FieldSourceEdit {
@@ -13964,7 +14160,8 @@ fn toc_overlay_entry_properties(
                     toc_retarget_style(&original[old_range.clone()], new_id, &scan.namespaces)?
                 }
             } else {
-                toc_close_fragment_namespaces(&generated[range], &canonical)?
+                // The generated particle lands inside the retained property root.
+                close_field_result_namespaces(&generated[range], &canonical, &scan.namespaces)?
             };
             replacements.push((name, replacement));
         }
@@ -13972,7 +14169,7 @@ fn toc_overlay_entry_properties(
     let Some((start, opening_end, closing_start, end, ref name)) = scan.property_root else {
         return generated.map_or_else(
             || Ok(original.to_vec()),
-            |properties| toc_close_fragment_namespaces(properties, &canonical),
+            |properties| close_field_result_namespaces(properties, &canonical, &scan.namespaces),
         );
     };
     let mut output = original[..start].to_vec();
@@ -25948,12 +26145,13 @@ mod tests {
             let inserted = format!(r#"<w:tabs xmlns:w="{W_NS}">"#);
             // The first rebuild inserts a whole tabs root into the reused begin
             // root. The second entry is a generated paragraph with its own tabs.
+            // Neither repeats the `w` binding its paragraph already holds.
             assert_eq!(
                 (
                     byte_match_offsets(&first, inserted.as_bytes()).len(),
                     byte_match_offsets(&first, b"<w:tabs").len(),
                 ),
-                (1, 2),
+                (0, 2),
                 "{}",
                 String::from_utf8_lossy(&first)
             );
@@ -26067,7 +26265,9 @@ mod tests {
                 alias_stop,
                 false,
             ),
-            // (c) A document that never binds w.
+            // (c) A document that never binds w. The main part's root
+            // declares it at the writer's position (F-X320's writer-root rule,
+            // adopted by F-X334), so the generated stops are bare.
             (
                 "c",
                 "q",
@@ -26076,7 +26276,7 @@ mod tests {
                 "<q:tabs>".to_owned(),
                 "</q:tabs>",
                 alias_stop,
-                true,
+                false,
             ),
             // (d) A default-namespace tabs root while w names another URI.
             // Its stop attributes are alias-qualified, because unprefixed
@@ -26159,8 +26359,11 @@ mod tests {
         );
         let inserted = format!(r#"<w:tabs xmlns:w="{W_NS}">"#);
         assert_eq!(
-            byte_match_offsets(&rebuild_1, inserted.as_bytes()).len(),
-            1,
+            (
+                byte_match_offsets(&rebuild_1, inserted.as_bytes()).len(),
+                byte_match_offsets(&rebuild_1, b"<w:tabs").len(),
+            ),
+            (0, 1),
             "{}",
             String::from_utf8_lossy(&rebuild_1)
         );
@@ -26175,20 +26378,21 @@ mod tests {
     }
 
     /// A18. The first rebuild of the spacing-only shells, which inserts
-    /// whole roots rather than overlaying retained tabs, keeps the exact
-    /// bytes the pre-repair source produced.
+    /// whole roots rather than overlaying retained tabs, keeps exact bytes.
+    /// F-X334 re-pinned them from 2326 and 1363 bytes, which repeated the
+    /// inherited `w` binding on generated elements.
     #[test]
     fn issue289_spacing_shell_first_rebuild_is_unchanged() {
         for (titles, length, digest) in [
             (
                 &["First section", "Second section"][..],
-                2326,
-                "5fb3151f0f2ac8669d5723c8263c67a363f3d14a68ccff0e732dd1dee33c2122",
+                1332,
+                "9c9f1a4a58803a8a2fa0e590c5f9ba7916df2aaa6c3dead664ebb62747057d9d",
             ),
             (
                 &["Only section"][..],
-                1363,
-                "927ac4f1793cce410a07fe6f28b0cbcefc9b570aa30f092b738e191c3df7d7f1",
+                866,
+                "724d23594d5d1964f6a93dd1dc9999857ea84b8b68020c662f2b9bf2b2ded4cd",
             ),
         ] {
             let mut document = issue289_document(&issue289_spacing_shell(titles));
@@ -29196,6 +29400,44 @@ fn generated_story_inventory(
     Ok(result)
 }
 
+/// The scope in effect at each `offsets` position of `story.xml`, read from
+/// the physical part. The story wrapper declares the scope of the story's
+/// first item, own declarations included, so it is not the item's ancestors.
+/// In the main part each scope also counts the writer root `w` as held.
+fn generated_story_scopes(
+    document: &Document,
+    story: &GeneratedStorySource,
+    offsets: impl IntoIterator<Item = usize>,
+) -> Result<BTreeMap<usize, BTreeMap<String, String>>> {
+    let xml = document
+        .package
+        .get_part(story.story.part_name())
+        .ok_or_else(|| Error::Other("generated story part disappeared".into()))?;
+    let mut physical = BTreeMap::new();
+    for offset in offsets {
+        let position = offset
+            .checked_sub(story.wrapper_len)
+            .and_then(|value| value.checked_add(story.range.start))
+            .filter(|value| *value <= story.range.end)
+            .ok_or_else(|| Error::Other("generated story offset is outside its owner".into()))?;
+        physical.insert(offset, position);
+    }
+    let scopes = namespace_scopes_at(xml, physical.values().copied())?;
+    physical
+        .into_iter()
+        .map(|(offset, position)| {
+            let scope = scopes
+                .get(&position)
+                .cloned()
+                .ok_or_else(|| Error::Other("generated story scope was not found".into()))?;
+            Ok((
+                offset,
+                crate::document::with_writer_root_guarantee(xml, scope, &WRITER_ROOT_WORD)?,
+            ))
+        })
+        .collect()
+}
+
 fn generated_table_owners(
     document: &Document,
     stories: &[GeneratedStorySource],
@@ -29602,12 +29844,21 @@ fn generated_publish_caches(
             .spans
             .get(owner.span_index)
             .ok_or_else(|| Error::Other("generated field ownership changed".into()))?;
+        // Generated entries become siblings of the start paragraph.
+        let parent_scope =
+            generated_story_scopes(document, story, [span.instruction_paragraph_start])?
+                .remove(&span.instruction_paragraph_start)
+                .unwrap_or_default();
         let generated = generated_render_table(document, owner, sources, snapshot, report)?;
         let replacement = if span.begin_paragraph == span.end_paragraph {
             let mut replacement = Vec::new();
             append_toc_wrapper_closures(&mut replacement, &span.separator_wrapper_names);
             replacement.extend_from_slice(format!("</{}>", span.start_paragraph_name).as_bytes());
-            replacement.extend_from_slice(&generated);
+            replacement.extend_from_slice(&close_field_result_namespaces(
+                &generated,
+                &word_binding(),
+                &parent_scope,
+            )?);
             replacement.extend_from_slice(
                 &story.xml[span.end_paragraph_start..span.end_paragraph_content_start],
             );
@@ -29616,7 +29867,7 @@ fn generated_publish_caches(
             }
             replacement
         } else {
-            dynamic_toc_replacement(&story.xml, span, &generated, &[])?
+            dynamic_toc_replacement(&story.xml, span, &generated, &[], &parent_scope)?
         };
         let offset = |value: usize| {
             value
@@ -29650,6 +29901,7 @@ fn generated_publish_caches(
         for edit in edits.into_iter().rev() {
             xml.splice(edit.start..edit.end, edit.replacement);
         }
+        crate::document::declare_writer_root_bindings(&mut xml, &WRITER_ROOT_WORD)?;
         validate_strict_xml_1_0(&xml)
             .map_err(|error| Error::Other(format!("invalid generated story XML: {error:?}")))?;
         document.package.set_part(&part, xml);
@@ -30251,15 +30503,12 @@ fn generated_append_separator(paragraph: &mut CT_P, separator: &str) {
     paragraph.runs.push(run);
 }
 
+/// Write a generated entry paragraph without declarations. The publisher
+/// declares `w` where the entries are placed, if that scope lacks it.
 fn generated_write_paragraph(paragraph: &CT_P, output: &mut Vec<u8>) -> Result<()> {
     let mut writer = quick_xml::Writer::new(Vec::new());
     paragraph.to_xml(&mut writer)?;
-    let xml = writer.into_inner();
-    output.extend_from_slice(&xml_fragment_with_namespaces(
-        &xml,
-        &BTreeMap::from([("w".into(), W_NS.into())]),
-        "generated entry paragraph",
-    )?);
+    output.extend_from_slice(&writer.into_inner());
     Ok(())
 }
 
@@ -30954,7 +31203,7 @@ fn generated_normalize_simple_tables(
                 continue;
             }
             // Retain the exact producer instruction and result XML during form expansion.
-            let mut begin = format!("<w:r xmlns:w=\"{W_NS}\"><w:fldChar w:fldCharType=\"begin\"");
+            let mut begin = "<w:r><w:fldChar w:fldCharType=\"begin\"".to_owned();
             if let Some(locked) = field.locked() {
                 begin.push_str(if locked {
                     " w:fldLock=\"1\""
@@ -30970,16 +31219,27 @@ fn generated_normalize_simple_tables(
                 });
             }
             begin.push_str("/></w:r>");
-            let mut replacement = begin.into_bytes();
-            replacement.extend_from_slice(format!("<w:r xmlns:w=\"{W_NS}\"><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r xmlns:w=\"{W_NS}\"><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape_text(&span.instruction)).as_bytes());
+            // The runs replace the simple field inside its parent and declare
+            // `w` only when that scope lacks it. The retained cache keeps its
+            // closure, because the rebuild in the same call replaces it.
+            let scope = generated_story_scopes(document, story, [span.field_start])?
+                .remove(&span.field_start)
+                .unwrap_or_default();
+            let binding = word_binding();
+            let mut replacement = close_field_result_namespaces(
+                format!("{begin}<w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape_text(&span.instruction)).as_bytes(),
+                &binding,
+                &scope,
+            )?;
             replacement.extend_from_slice(&generated_simple_cache_xml(
                 &story.xml[span.result_start..span.result_end],
                 &cache_bindings,
             )?);
-            replacement.extend_from_slice(
-                format!("<w:r xmlns:w=\"{W_NS}\"><w:fldChar w:fldCharType=\"end\"/></w:r>")
-                    .as_bytes(),
-            );
+            replacement.extend_from_slice(&close_field_result_namespaces(
+                b"<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>",
+                &binding,
+                &scope,
+            )?);
             let offset = |value: usize| {
                 value
                     .checked_sub(story.wrapper_len)
@@ -31011,6 +31271,7 @@ fn generated_normalize_simple_tables(
         for edit in edits.into_iter().rev() {
             xml.splice(edit.start..edit.end, edit.replacement);
         }
+        crate::document::declare_writer_root_bindings(&mut xml, &WRITER_ROOT_WORD)?;
         validate_story_document_declarations_and_doctype(&xml)?;
         document.package.set_part(&part, xml);
     }
@@ -31610,12 +31871,31 @@ pub(crate) fn update_bibliography_caches(
     for story in generated_story_inventory(document, DynamicOwnerPolicy::Bibliography)? {
         let paragraph_properties =
             crate::bibliography::bibliography_paragraph_property_ranges(&story.xml)?;
+        // Each cache is placed where its result starts. Generated XML declares
+        // only the bindings that scope lacks.
+        let scopes = generated_story_scopes(
+            document,
+            &story,
+            story
+                .spans
+                .iter()
+                .flat_map(|span| [span.result_start, span.instruction_paragraph_start]),
+        )?;
+        let word = word_binding();
         for span in &story.spans {
             let field = parse_dynamic_toc_field(&story.xml, span)?;
             let instruction = field.effective_instruction();
             if !matches!(instruction.name.as_str(), "CITATION" | "BIBLIOGRAPHY") {
                 continue;
             }
+            let (Some(result_scope), Some(parent_scope)) = (
+                scopes.get(&span.result_start),
+                scopes.get(&span.instruction_paragraph_start),
+            ) else {
+                return Err(Error::Other(
+                    "bibliography cache scope was not found".into(),
+                ));
+            };
             if field.locked() == Some(true) {
                 report.diagnostics.push(format!(
                     "locked {} retains its complete cache",
@@ -31657,9 +31937,12 @@ pub(crate) fn update_bibliography_caches(
                     .as_ref()
                     .ok_or_else(|| Error::Other("bibliography first properties missing".into()))?
                     .to_xml(&mut writer)?;
+                // The result starts directly in the first paragraph, because a
+                // catalogued owner has no separator wrapper, so `result_scope`
+                // is that paragraph's scope.
                 let properties = xml_fragment_with_namespaces(
                     &writer.into_inner(),
-                    &BTreeMap::from([("w".into(), W_NS.into())]),
+                    &bindings_missing_from(&word, result_scope),
                     "native bibliography paragraph properties",
                 )?;
                 let paragraph_start = span.instruction_paragraph_start;
@@ -31710,10 +31993,13 @@ pub(crate) fn update_bibliography_caches(
                     let replacement = if story.xml[range.clone()] == properties {
                         properties.clone()
                     } else {
+                        // The retained properties sit in the first paragraph,
+                        // so they are read, and the generated particles placed,
+                        // in its physical scope, not the story wrapper's.
                         crate::bibliography::bibliography_first_paragraph_properties(
                             &story.xml[range.clone()],
                             &properties,
-                            &span.start_paragraph_namespaces,
+                            result_scope,
                         )?
                     };
                     if story.xml[range.clone()] != replacement {
@@ -31742,15 +32028,8 @@ pub(crate) fn update_bibliography_caches(
                     run.to_xml(&mut writer)?;
                 }
                 let first_runs = writer.into_inner();
-                let mut replacement = if first_runs.is_empty() {
-                    Vec::new()
-                } else {
-                    xml_fragment_with_namespaces(
-                        &first_runs,
-                        &BTreeMap::from([("w".into(), W_NS.into())]),
-                        "native bibliography first entry",
-                    )?
-                };
+                let mut replacement =
+                    close_field_result_namespaces(&first_runs, &word, result_scope)?;
                 replacement
                     .extend_from_slice(format!("</{}>", span.start_paragraph_name).as_bytes());
                 for block in blocks.iter().skip(1) {
@@ -31768,17 +32047,20 @@ pub(crate) fn update_bibliography_caches(
                             ));
                         }
                     }
-                    replacement.extend_from_slice(&xml_fragment_with_namespaces(
+                    // Interior entries are siblings of the first paragraph.
+                    replacement.extend_from_slice(&close_field_result_namespaces(
                         &writer.into_inner(),
-                        &BTreeMap::from([("w".into(), W_NS.into())]),
-                        "native bibliography interior entry",
+                        &word,
+                        parent_scope,
                     )?);
                 }
                 if span.begin_paragraph == span.end_paragraph {
                     // The new end boundary has no producer paragraph identity to duplicate.
                     // Original end controls and their outside suffix remain byte-for-byte in place.
+                    // It is a sibling of the first paragraph and declares what that paragraph
+                    // declared itself, so the moved suffix keeps its scope.
                     let mut end_start = format!("<{}", span.start_paragraph_name);
-                    for (prefix, namespace) in &span.start_paragraph_namespaces {
+                    for (prefix, namespace) in &bindings_missing_from(result_scope, parent_scope) {
                         if prefix == "xml" {
                             continue;
                         }
@@ -31860,11 +32142,8 @@ pub(crate) fn update_bibliography_caches(
             for run in &runs {
                 run.to_xml(&mut writer)?;
             }
-            let replacement = xml_fragment_with_namespaces(
-                &writer.into_inner(),
-                &BTreeMap::from([("w".into(), W_NS.into())]),
-                "native citation cache",
-            )?;
+            let replacement =
+                close_field_result_namespaces(&writer.into_inner(), &word, result_scope)?;
             let offset = |offset: usize| {
                 offset
                     .checked_sub(story.wrapper_len)
@@ -31896,6 +32175,7 @@ pub(crate) fn update_bibliography_caches(
         for edit in edits.into_iter().rev() {
             xml.splice(edit.start..edit.end, edit.replacement);
         }
+        crate::document::declare_writer_root_bindings(&mut xml, &WRITER_ROOT_WORD)?;
         validate_strict_xml_1_0(&xml)
             .map_err(|error| Error::Other(format!("invalid citation cache XML: {error:?}")))?;
         document.package.set_part(&part, xml);

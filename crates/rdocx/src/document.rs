@@ -16459,29 +16459,35 @@ fn place_content_fragment_namespaces(
     let (inherited, changed) = story_namespace_frames_at(xml, offset)?;
     let closed =
         close_content_fragment_namespaces(fragment, changed.as_ref().unwrap_or(&inherited))?;
-    let parent = with_writer_root_guarantee(xml, inherited)?;
+    let parent = with_writer_root_guarantee(xml, inherited, &WRITER_ROOT_BINDINGS)?;
     strip_inherited_fragment_declarations(&closed, &parent)
 }
 
-/// The scope a placement in `xml` strips against: `scope`, plus each writer
-/// root binding of a main part whose prefix no ancestor binds, to any URI.
-fn with_writer_root_guarantee(
+/// The scope a placement in `xml` strips against: `scope`, plus each binding
+/// of `bindings` that a main part's writer root guarantees and whose prefix no
+/// ancestor binds, to any URI. The story editor passes `WRITER_ROOT_BINDINGS`,
+/// the field result publishers `w`.
+pub(crate) fn with_writer_root_guarantee(
     xml: &[u8],
     mut scope: BTreeMap<String, String>,
+    bindings: &[(&str, &str)],
 ) -> Result<BTreeMap<String, String>> {
-    for (prefix, namespace) in writer_root_guarantee(xml)? {
+    for (prefix, namespace) in writer_root_guarantee(xml, bindings)? {
         scope.entry(prefix).or_insert(namespace);
     }
     Ok(scope)
 }
 
-/// The writer's main-part root always binds `r`, `mc` and `wp`
-/// (`CT_Document::root_start`), and `set_story_source_xml` declares on a main
-/// part root each of them that the part uses and the root lacks. A placement
+/// The writer's main-part root always binds `w`, `r`, `mc` and `wp`
+/// (`CT_Document::root_start`), and a publisher declares on a main part root
+/// each binding of `bindings` that the part uses and the root lacks. A placement
 /// in the main part therefore strips against them too, so the saved bytes do
 /// not depend on whether the writer has re-rooted the part yet. Empty for a
 /// related part.
-fn writer_root_guarantee(xml: &[u8]) -> Result<BTreeMap<String, String>> {
+pub(crate) fn writer_root_guarantee(
+    xml: &[u8],
+    bindings: &[(&str, &str)],
+) -> Result<BTreeMap<String, String>> {
     let mut reader = quick_xml::Reader::from_reader(xml);
     let root = loop {
         match reader
@@ -16511,7 +16517,7 @@ fn writer_root_guarantee(xml: &[u8]) -> Result<BTreeMap<String, String>> {
     if !main {
         return Ok(BTreeMap::new());
     }
-    Ok(WRITER_ROOT_BINDINGS
+    Ok(bindings
         .iter()
         .filter(|(prefix, _)| {
             let name = format!("xmlns:{prefix}");
@@ -16528,15 +16534,18 @@ const WRITER_ROOT_BINDINGS: [(&str, &str); 3] = [
     ("wp", drawing_ns::WP),
 ];
 
-/// Declare on a main part's root each writer root binding the part uses by a
-/// qualified name and the root does not bind, as `declare_w14_on_part_root`
+/// Declare on a main part's root each binding of `bindings` whose prefix the
+/// part's bytes contain as a name token and the root does not bind, as `declare_w14_on_part_root`
 /// does for `w14`. Each declaration goes directly before the first root
 /// declaration that `CT_Document::root_start` would emit after it (`w`, `r`,
 /// `mc`, `wp`, then every other binding), otherwise after the last
 /// declaration. A root in the writer's order keeps it, and a later re-root
 /// emits the same bytes whether or not the declaration came first.
-fn declare_writer_root_bindings(xml: &mut Vec<u8>) -> Result<()> {
-    let guarantee = writer_root_guarantee(xml)?;
+pub(crate) fn declare_writer_root_bindings(
+    xml: &mut Vec<u8>,
+    bindings: &[(&str, &str)],
+) -> Result<()> {
+    let guarantee = writer_root_guarantee(xml, bindings)?;
     if guarantee.is_empty() {
         return Ok(());
     }
@@ -16560,7 +16569,7 @@ fn declare_writer_root_bindings(xml: &mut Vec<u8>) -> Result<()> {
                 && &window[1..] == name.as_bytes()
         })
     };
-    let missing = WRITER_ROOT_BINDINGS
+    let missing = bindings
         .iter()
         .filter(|(prefix, _)| guarantee.contains_key(*prefix) && used(&xml[root_end..], prefix))
         .collect::<Vec<_>>();
@@ -17198,8 +17207,11 @@ fn insert_story_fragment(
 ) -> Result<()> {
     // The inserted items become children of the owner, so declarations that
     // repeat the owner's own scope are dropped from their start tags.
-    let parent =
-        with_writer_root_guarantee(source, story_namespace_scope_at(source, owner.full.start)?)?;
+    let parent = with_writer_root_guarantee(
+        source,
+        story_namespace_scope_at(source, owner.full.start)?,
+        &WRITER_ROOT_BINDINGS,
+    )?;
     let fragment = strip_inherited_fragment_declarations(&fragment, &parent)?;
     let mut reader = quick_xml::Reader::from_reader(&source[owner.full.clone()]);
     let mut buffer = Vec::new();
@@ -17928,7 +17940,7 @@ fn set_story_source_xml_in(
             )
         } else {
             let mut xml = xml;
-            declare_writer_root_bindings(&mut xml)?;
+            declare_writer_root_bindings(&mut xml, &WRITER_ROOT_BINDINGS)?;
             declare_w14_on_part_root(&mut xml)?;
             (xml, None)
         };
@@ -52866,13 +52878,13 @@ impl Document {
         )? {
             for edit in edits.into_iter().rev() {
                 let (parent, _) = story_namespace_frames_at(&xml, edit.range.start)?;
-                let parent = with_writer_root_guarantee(&xml, parent)?;
+                let parent = with_writer_root_guarantee(&xml, parent, &WRITER_ROOT_BINDINGS)?;
                 let raw = strip_inherited_fragment_declarations(&edit.raw, &parent)?;
                 xml.splice(edit.range, raw);
             }
         } else {
             let (parent, _) = story_namespace_frames_at(&xml, span.start)?;
-            let parent = with_writer_root_guarantee(&xml, parent)?;
+            let parent = with_writer_root_guarantee(&xml, parent, &WRITER_ROOT_BINDINGS)?;
             let raw = strip_inherited_fragment_declarations(&raw, &parent)?;
             xml.splice(span, raw);
         }
@@ -60021,7 +60033,7 @@ mod tests {
         const WP: &str = drawing_ns::WP;
         fn root(xml: String) -> String {
             let mut xml = xml.into_bytes();
-            declare_writer_root_bindings(&mut xml).unwrap();
+            declare_writer_root_bindings(&mut xml, &WRITER_ROOT_BINDINGS).unwrap();
             let text = String::from_utf8(xml).unwrap();
             let start = text.find("<w:document").unwrap();
             text[start..start + text[start..].find('>').unwrap()].to_owned()

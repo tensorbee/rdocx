@@ -1528,6 +1528,10 @@ Native Rust adds `IndexEntry`, `AuthorityEntry`, `IndexOptions`,
 `insert_index`, `insert_table_of_figures` and `insert_table_of_authorities`
 insert dynamic generated owners at checked story boundaries.
 `rebuild_generated_tables` atomically rebuilds supported caches.
+`rebuild_toc`, `rebuild_generated_tables` and `update_bibliography` declare on
+each element they generate, in the story parts and in `styles.xml`, only the
+namespace bindings its position lacks, and declare `w` once on a main part
+root that lacks it. Retained source elements keep their own declarations.
 These are additive pre-1.0 APIs with no Python, WASM or CLI additions.
 
 Authority category `None` inserts separate numbered fields for every populated
