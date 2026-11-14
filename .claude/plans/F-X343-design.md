@@ -71,15 +71,15 @@ A successful marked operation preserves the mark, declaration and unrelated sour
 
 | ID | Concrete input | Required output or refusal | Actual evidence and remaining work |
 |---|---|---|---|
-| A1 | Original50 public probe cases, main TOC variants with w/ns0/foreign-w roots, plain and marked | Same admitted rebuild counts and checked targets; preserve existing unsupported refusal | Fresh initial public probe on successor Base/fix, later final-source refresh pending |
+| A1 | Original50 public probe cases, main TOC variants with w/ns0/foreign-w roots, plain and marked | Same admitted rebuild counts and checked targets. Preserve existing unsupported refusal | Fresh initial public probe on successor Base/fix, later final-source refresh pending |
 | A2 | Original generated table cases, nested declarations and complex/simple owners | Correct supported generated caches and save, every saved XML part checked | Fresh initial comparison, final-source refresh pending |
 | A3 | Original bibliography cases and marked styles/collections | Inherit F340 parser, insert supported style, keep unrelated bytes | Fresh successor Base already fixes the old SourceXml refusal, so old A3 RED is not F343 credit |
 | A4 | B5/X1/X2/X4/X4b/FW-B1 publication paths | Physical owner spans and atomic supported save | Fresh initial public observations, precise current mutant pending |
-| A5 | Qualified marked styles append plus all existing decline cases | Marked append keeps source prefix/tail and inserts at actual byte offset; all original declines remain | Actual extended existing unit BaseRED/fixGREEN, original invalid short-style fixture stays a decline control |
+| A5 | Qualified marked styles append plus all existing decline cases | Marked append keeps source prefix/tail and inserts at actual byte offset. All original declines remain | Actual extended existing unit BaseRED/fixGREEN, original invalid short-style fixture stays a decline control |
 | A6 | All50 plain-mode cases | Byte equality except BOM-T4, which is marked in both modes | Actual initial comparison identifies only BOM-T4 changed, no blanket whole-suite claim |
 | A7 | Every saved fixed marked part versus corresponding fixed plain part | Only expected mark/declaration prefix differences | Actual initial586parts:497equal,52BOM,37BOM+declaration,0other, refresh after final product additions pending |
 | A8 | Every saved XML part, all modes | No unresolved/foreign names introduced, preserve supported/unsupported namespace policy | Original scans rerun initially, exact outcome/hash vector refresh pending |
-| A9 | Independent physical TOC diagnostics/edit/bookmark/text-box boundaries | Actual offsets equal byte locations; typed block-Sdt heading reuses existing Whole bookmark | Actual5direct guards and public Sdt TOC BaseRED/fixGREEN, precise mutants pending |
+| A9 | Independent physical TOC diagnostics/edit/bookmark/text-box boundaries | Actual offsets equal byte locations. Typed block-Sdt heading reuses existing Whole bookmark | Actual5direct guards and public Sdt TOC BaseRED/fixGREEN, precise mutants pending |
 | A10 | Header/footer text-box legacy fields, marked and plain | One named slot, set new text and reopen, preserve keep text and prefix | Actual public guards BaseRED/fixGREEN after Q79 repairs |
 | A11 | Header/footer text-box complex REF Target, marked and plain, actual main bookmark target-new | Admitted evaluator and update replace old with target-new, reopen and unrelated bytes retained | Unmarked controls actually pass, marked Base fails, current fixed passes, exact source mutation control pending |
 | A12 | Existing feature and compatibility controls | Preserve unmarked unrelated behavior and all pending final acceptance | Applicable local focused checks and final integrated full/binding/risk gates, no new whole claim |
@@ -157,3 +157,9 @@ The standing user ruling adopts INT recommendations without another question. Ex
 - [ ] Final whole integrated/risk/binding/oracle/compatibility acceptance and delivery ledgers.
 
 Every original operation has its own A-ID and the newly confirmed consumer inventory is explicit. This draft remains unapproved while its current mutants and final prototype qualification are pending. F357 is the already registered outside finding. No new outside product finding is established by this revision.
+
+## Frozen-source public refresh
+
+After guard7 source freeze, the existing public example was freshly rebuilt in its original exclusive fix target without changing any product or test source. All4960inputs remain byte-identical over the build and both50case runs. The fresh Native rlib is352acdf6 and the example artifact is bound in fix-public7-logs/build-result.json. PUBLIC7-COMPARISON.json proves both plain and marked50record vectors exactly equal the initial fixed observations and all586XMLparts in each mode are byte-equal to the respective initial output. The fresh marked/plain decomposition remains497equal,52BOM,37BOM+declaration,0other.
+
+The same identified fresh executable then actually re-updates all50saved packages in both modes, child0 with source/executable/input guards unchanged. FW-G2 retains the known shadowed-w refusal. Re-update changes exactly the two T5end-heading main XML parts, adding67bytes each, in both modes. Every other584XMLpart is unchanged. This repeat behavior also appears in the original attributed re-update logs. It is not an unmarked equality or idempotence success. Further repeated-run investigation is recorded separately, without attributing it to BOM repair. Precise mutants and scoped qualification remain pending, so the draft stays unapproved.
