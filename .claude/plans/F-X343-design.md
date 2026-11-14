@@ -1,12 +1,12 @@
 # F-X343, rebuild generated content in marked XML parts
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X334, F-X340
 **Test gate**: regression
 
-Revision2 continues the stopped draft under /run-sprint. This private candidate does not approve a contract or claim an integrated implementation. The original custody draft a11a7a8b and its results remain historical. The author is Codex INT. An independent agent must review the completed candidate.
+Revision2 continues the stopped draft under /run-sprint. The draft phase claimed no approval or integrated implementation. The INT approval below follows actual independent closure. The original custody draft a11a7a8b and its results remain historical. The author is Codex INT. An independent agent must review the completed candidate.
 
 ## Problem
 
@@ -110,9 +110,9 @@ Port the50case observation vector and every-part comparisons into the existing r
 | Q8 | Inherited SourceXml offset repair removed | F340 N11 provider control, not a second F343-owned product repair |
 | Q9 | Modeled-owner spans lose displacement | Original nested namespace/public save cases, actual unit failures0/8, public changed records16/50 |
 | Q10 | Styles append declines mark or loses physical insertion | Valid positive append proof plus every original decline control, actual unit failures1/8, public changed records21/50 |
-| Q79a | Related legacy paragraph scan loses displacement | Header/footer marked enumeration and mutation, actual unit failures1/8, public changed records0/50, actual unit failures1/8, public changed records0/50 |
-| Q79b | Bound ancestor check loses displacement | Actual legacy setter, actual unit failures1/8, public changed records0/50, actual unit failures1/8, public changed records0/50 |
-| Q79c | Typed ancestor check loses displacement | Actual REF cache mutation, actual unit failures1/8, public changed records0/50, actual unit failures1/8, public changed records0/50 |
+| Q79a | Related legacy paragraph scan loses displacement | Header/footer marked enumeration and mutation, actual unit failures1/8, public changed records0/50 |
+| Q79b | Bound ancestor check loses displacement | Actual legacy setter, actual unit failures1/8, public changed records0/50 |
+| Q79c | Typed ancestor check loses displacement | Actual REF cache mutation, actual unit failures1/8, public changed records0/50 |
 
 Historical Q2/Q3/Q4/Q5/Q7 zero-change public observations do not prove equivalence. The direct physical assertions now supply discriminators. A mutant killed only by a direct guard must be labelled that way. Keep compile failures separate from semantic RED and retain each mutant's exact source, logs, binary and restoration proof. All13 current variants compiled successfully and have actual semantic discriminators. Q4/Q5/Q7/Q79a/Q79b/Q79c are direct-guard-only kills. Q8 is inherited F340 evidence, not an F343-owned repair. Q9 is public-only. Every variant retains source, actual unit/public artifacts, logs and exact restoration.
 
@@ -151,18 +151,18 @@ The standing user ruling adopts INT recommendations without another question. Ex
 - [x] Complete current50case/re-update vector refresh after Q79 source additions and classify F340 inherited byte changes.
 - [x] Execute meaningful precise mutants and exact restoration, with distinct public/direct kill provenance.
 - [x] Complete scoped prototype checks and pin final source, artifacts and inputs.
-- [ ] Independent contract review with0defects0smells and all nitpicks resolved, then INT approval.
+- [x] Independent contract review with0defects0smells0nitpicks and INT approval.
 - [ ] Claim only after actual F334/F340 provider completion, reconcile current F331/F337 source and run actual assertion RED/GREEN.
 - [ ] Implement HLD impact, independent code microscope until0defects0smells0nitpicks, prepare/integrate and genuine LOCAL gate if formally needed.
 - [ ] Final whole integrated/risk/binding/oracle/compatibility acceptance and delivery ledgers.
 
-Every original operation has its own A-ID and the newly confirmed consumer inventory is explicit. This draft remains unapproved pending independent contract closure and INT approval. F357 and F359 are separately registered outside findings. F359 owns the retained T5 bookmark growth confirmed by repeated updates, without weakening this story's unchanged-repeat comparison.
+Every original operation has its own A-ID and the newly confirmed consumer inventory is explicit. The INT approves the contract after independent pass2 closes every finding. F357 and F359 are separately registered outside findings. F359 owns the retained T5 bookmark growth confirmed by repeated updates, without weakening this story's unchanged-repeat comparison.
 
 ## Frozen-source public refresh
 
 After guard7 source freeze, the existing public example was freshly rebuilt in its original exclusive fix target without changing any product or test source. All4960inputs remain byte-identical over the build and both50case runs. The fresh Native rlib is352acdf6 and the example artifact is bound in fix-public7-logs/build-result.json. PUBLIC7-COMPARISON.json proves both plain and marked50record vectors exactly equal the initial fixed observations and all586XMLparts in each mode are byte-equal to the respective initial output. The fresh marked/plain decomposition remains497equal,52BOM,37BOM+declaration,0other.
 
-The same identified fresh executable then actually re-updates all50saved packages in both modes, child0 with source/executable/input guards unchanged. FW-G2 retains the known shadowed-w refusal. Re-update changes exactly the two T5end-heading main XML parts, adding67bytes each, in both modes. Every other584XMLpart is unchanged. This repeat behavior also appears in the original attributed re-update logs. It is not an unmarked equality or idempotence success. Further repeated-run investigation is recorded separately, without attributing it to BOM repair. The subsequent final-source checks below supersede the earlier pending labels. The draft stays unapproved pending independent review.
+The same identified fresh executable then actually re-updates all50saved packages in both modes, child0 with source/executable/input guards unchanged. FW-G2 retains the known shadowed-w refusal. Re-update changes exactly the two T5end-heading main XML parts, adding67bytes each, in both modes. Every other584XMLpart is unchanged. This repeat behavior also appears in the original attributed re-update logs. It is not an unmarked equality or idempotence success. Further repeated-run investigation is recorded separately, without attributing it to BOM repair. The subsequent final-source checks below supersede the earlier pending labels. Independent review and INT approval are recorded below.
 
 ## Final prototype qualification and precise mutants
 
@@ -177,3 +177,13 @@ Actual final formatting, rdocx all-target/all-feature check,8focused tests and s
 The private observer alone was formatted and its three deprecated quick-xml unescape_value calls changed to normalized_value(Implicit1_0). Pinned quick-xml0.41.0 source proves both call the same normalized_value_with(version,1,resolve_predefined_entity). HELPER-TRANSPORT-UPDATE.json pins old/new helper and dependency source. Product/test source stays unchanged. Earlier RED/mutant observations retain the old helper identity.
 
 The final observer freshly builds and executes50 public cases and50 re-updates in each plain/marked mode, actual child0. All50record vectors and586XMLparts per mode equal the previous frozen public7 output exactly. All586re-updated parts per mode equal the previous re-update output exactly. Only the same two T5 main XML parts grow67bytes on re-update. This remains F359 debt, not an idempotence pass. The corrected pinned-Python comparison and FINAL-COMPARISON.json retain exact guards and an earlier read-only filename-prefix mistake, which produced no semantic result. No broad, oracle, installed Python, timing or final gate success is inferred.
+
+## Independent contract pass1 remediation
+
+Independent report .claude/reviews/F-X343-design-contract-pass-1.md records0defects0smells1nitpick. N1 duplicates the exact correct evidence counts in Q79a/Q79b/Q79c. The INT removes only the repeated phrase in each row. Q-S961-INT-85 registers the finding against existing F-X343 under the standing ruling, without a duplicate feature. Product, tests, artifacts, evidence and required acceptance are unchanged. Independent pass2 subsequently reports0defects0smells0nitpicks, with unchanged source and evidence.
+
+## INT contract approval
+
+The INT approves revision2 after independent contract pass2, report921f1404ed663ed24273442caecdc089e4b018e6a9d7c6f0e6d6daf64df09dde, closes N1 with0defects0smells0nitpicks. Q-S961-INT-85 is closed for documentation remediation. The reviewer independently authenticated all4960inputs, all13mutant source/artifact/restoration records, final outputs and precise existing guard replays. The approved contract supplies no actual provider completion or integrated implementation credit.
+
+Claim remains prohibited until actual F334 and F340 implementation checkpoints. At claim reconcile the current integrated F331/F337 sources, run the committed asserting regression against the real predecessor, implement exactly HLD04/HLD10, and obtain a separate independent implementation microscope. Source/risk/binding/Word/hash/CI/three-host final gates remain pending. No provider allowance, supported owner kind or baseline changes through this approval.

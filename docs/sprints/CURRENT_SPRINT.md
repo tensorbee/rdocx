@@ -621,3 +621,7 @@ Source prototype, full consumer inventory, invalidation/foreign/range/authority 
 ## F-X356 reviewed integration checkpoint
 
 Behaviorb038a854 and handoff9b12a6f5 integrated byte-exact asdb5c0e19, with the handoff consumed before commit. Authentic independent microscope384a1053 reports0defects0smells0nitpicks. Reviewed-state policy passed256tests with2skipped in208.614s. Scoped assertions, actual negative controls, restoration and repeats remain source-bound as the plan records. The plan stays approved and status stays in-progress/owner codex while run state is reviewed, with full integrated CLI/hash49/three-host acceptance pending. No LOCAL provider completion or sprint delivery ledger is claimed. Custody codex-final-1 authenticated5081files before clean worker retirement without force. All read-only probe guards were explicitly released and its exclusive5.6GBtarget cleanup follows. The branch is kept.
+
+## F-X343 contract citation cleanup, Q-S961-INT-85
+
+Independent contract pass1 reports0defects0smells1nitpick. N1 identifies a repeated correct unit/public count phrase in each Q79a/Q79b/Q79c row of the existing F-X343 plan. The INT removes those duplicate phrases only. This is registered against existing F-X343, without a duplicate feature or product scope. Independent pass2 reports0defects0smells0nitpicks and the INT approves the design. Q85 closes for documentation only. The source, actual F334/F340 prerequisite completion and all final acceptance debt remain unchanged.
