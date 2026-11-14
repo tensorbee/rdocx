@@ -405183,6 +405183,343 @@ fn markdown_emphasis_reads_as_emphasis_beside_every_neighbour() {
     assert_eq!(dropped, 2);
 }
 
+/// F-X337: two code runs that meet must read as code, with no backtick of one
+/// run joining the other's span as text. Code runs side by side in one owner,
+/// across a simple field, in hyperlinks, around a space and a line break,
+/// with and without bold, italic or strikethrough, next to text and to an
+/// empty code run, read as written. A code run whose text looks like the
+/// writer's page break stays a code span. A break, carriage return or
+/// no-break hyphen inside a code run, and a code run in a complex field
+/// result, read as written too.
+#[test]
+fn markdown_adjacent_code_runs_read_as_written() {
+    type Marks = (bool, bool, bool);
+    const PLAIN: Marks = (false, false, false);
+    const BOLD: Marks = (true, false, false);
+    const ITALIC: Marks = (false, true, false);
+    const STRIKE: Marks = (false, false, true);
+    let content_run = |content: &str, code: bool, (bold, italic, strike): Marks| {
+        let mut properties = String::new();
+        if code {
+            properties.push_str(r#"<w:rStyle w:val="HTMLCode"/>"#);
+        }
+        if bold {
+            properties.push_str("<w:b/>");
+        }
+        if italic {
+            properties.push_str("<w:i/>");
+        }
+        if strike {
+            properties.push_str("<w:strike/>");
+        }
+        format!("<w:r><w:rPr>{properties}</w:rPr>{content}</w:r>")
+    };
+    let run = |text: &str, code: bool, marks: Marks| {
+        let text = text
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('\n', "&#10;");
+        content_run(
+            &format!(r#"<w:t xml:space="preserve">{text}</w:t>"#),
+            code,
+            marks,
+        )
+    };
+    let mut document = Document::new();
+    let site = document.add_hyperlink_relationship("https://example.com/");
+    // The characters a paragraph must read as, each with its marks and
+    // whether it is code.
+    let mut paragraphs = String::new();
+    let mut cases = Vec::new();
+    let mut add = |name: String, xml: String, expected: Vec<(char, Marks, bool)>| {
+        paragraphs.push_str(&format!("<w:p>{xml}</w:p>"));
+        paragraphs.push_str("<w:p><w:r><w:t>ZZSEP</w:t></w:r></w:p>");
+        cases.push((name, expected));
+    };
+    let kinds = [
+        ("a", false),
+        ("`", false),
+        ("c", true),
+        ("`", true),
+        (" c ", true),
+        ("", true),
+        ("a`b", true),
+    ];
+    let marks = [PLAIN, BOLD, ITALIC, STRIKE];
+    let separators = ["adjacent", "simple field", "hyperlink", "space", "break"];
+    for (first, first_code) in kinds {
+        for first_marks in marks {
+            for (second, second_code) in kinds {
+                for second_marks in marks {
+                    for (index, separator) in separators.iter().enumerate() {
+                        let one = run(first, first_code, first_marks);
+                        let two = run(second, second_code, second_marks);
+                        let xml = match index {
+                            0 => format!("{one}{two}"),
+                            1 => format!(
+                                r#"{one}<w:fldSimple w:instr=" AUTHOR ">{two}</w:fldSimple>"#
+                            ),
+                            2 => format!(r#"{one}<w:hyperlink r:id="{site}">{two}</w:hyperlink>"#),
+                            3 => format!("{one}{}{two}", run(" ", false, PLAIN)),
+                            _ => format!("{one}<w:r><w:br/></w:r>{two}"),
+                        };
+                        let expected = [
+                            (first, first_code, first_marks),
+                            (second, second_code, second_marks),
+                        ]
+                        .into_iter()
+                        .flat_map(|(text, code, marks)| {
+                            text.chars()
+                                .filter(|c| !c.is_whitespace())
+                                .map(move |c| (c, marks, code))
+                        })
+                        .collect();
+                        add(
+                            format!(
+                                "{first:?} {first_code} {first_marks:?} {separator} {second:?} {second_code} {second_marks:?}"
+                            ),
+                            xml,
+                            expected,
+                        );
+                    }
+                }
+            }
+        }
+    }
+    // A code run whose text is the writer's page break.
+    add(
+        "page break text in code".to_owned(),
+        run("\n\n---\n\n", true, PLAIN),
+        vec![('-', PLAIN, true), ('-', PLAIN, true), ('-', PLAIN, true)],
+    );
+    // Breaks, carriage returns and no-break hyphens inside and beside code
+    // runs, and code runs in simple and complex field results. Inside a code
+    // run a break is one space and a no-break hyphen is `-`.
+    let special = [
+        ("<w:t>a</w:t>", "a", false),
+        ("<w:t>c</w:t>", "c", true),
+        ("<w:t>a</w:t><w:br/><w:t>b</w:t>", "ab", true),
+        ("<w:t>a</w:t><w:cr/><w:t>b</w:t>", "ab", true),
+        ("<w:t>a</w:t><w:noBreakHyphen/><w:t>b</w:t>", "a-b", true),
+        ("<w:br/>", "", true),
+    ];
+    let field = |result: &str| {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> AUTHOR </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+        )
+    };
+    let around = [
+        "adjacent",
+        "simple field",
+        "complex field",
+        "carriage return",
+        "no-break hyphen",
+    ];
+    for (first, first_text, first_code) in special {
+        for first_marks in [PLAIN, BOLD] {
+            for (second, second_text, second_code) in special {
+                for second_marks in [PLAIN, BOLD] {
+                    for (index, separator) in around.iter().enumerate() {
+                        // A complex field's display drops a no-break hyphen
+                        // before the writer sees it (Q-F337-4).
+                        if index == 2 && second.contains("noBreakHyphen") {
+                            continue;
+                        }
+                        let one = content_run(first, first_code, first_marks);
+                        let two = content_run(second, second_code, second_marks);
+                        let xml = match index {
+                            0 => format!("{one}{two}"),
+                            1 => format!(
+                                r#"{one}<w:fldSimple w:instr=" AUTHOR ">{two}</w:fldSimple>"#
+                            ),
+                            2 => format!("{one}{}", field(&two)),
+                            3 => format!("{one}<w:r><w:cr/></w:r>{two}"),
+                            _ => format!("{one}<w:r><w:noBreakHyphen/></w:r>{two}"),
+                        };
+                        let mut expected: Vec<(char, Marks, bool)> = first_text
+                            .chars()
+                            .map(|c| (c, first_marks, first_code))
+                            .collect();
+                        if index == 4 {
+                            expected.push(('\u{2011}', PLAIN, false));
+                        }
+                        expected
+                            .extend(second_text.chars().map(|c| (c, second_marks, second_code)));
+                        add(
+                            format!(
+                                "{first:?} {first_marks:?} {separator} {second:?} {second_marks:?}"
+                            ),
+                            xml,
+                            expected,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    // A page break inside a code run in a complex field result.
+    add(
+        "page break in a complex field code run".to_owned(),
+        field(&content_run(
+            r#"<w:t>a</w:t><w:br w:type="page"/><w:t>b</w:t>"#,
+            true,
+            PLAIN,
+        )),
+        vec![('a', PLAIN, true), ('b', PLAIN, true)],
+    );
+
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let xml = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let start = xml.find("<w:body>").unwrap() + "<w:body>".len();
+    let end = xml.find("<w:sectPr").unwrap();
+    package.set_part(
+        "/word/document.xml",
+        format!("{}{paragraphs}{}", &xml[..start], &xml[end..]).into_bytes(),
+    );
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    let markdown = Document::from_bytes(bytes.get_ref()).unwrap().to_markdown();
+    let written: Vec<&str> = markdown.split("ZZSEP\n\n").collect();
+    assert_eq!(written.len(), cases.len() + 1);
+
+    // Read each paragraph with the importer's parser: every character with
+    // its marks and whether it is code.
+    let read = |markdown: &str| {
+        use pulldown_cmark::{Event, Tag, TagEnd};
+        let (mut bold, mut italic, mut strike) = (0, 0, 0);
+        let mut read: Vec<(char, Marks, bool)> = Vec::new();
+        for event in pulldown_cmark::Parser::new_ext(
+            markdown,
+            pulldown_cmark::Options::ENABLE_TABLES | pulldown_cmark::Options::ENABLE_STRIKETHROUGH,
+        ) {
+            let marks = (bold > 0, italic > 0, strike > 0);
+            let mut text = |text: &str, code: bool| {
+                read.extend(
+                    text.chars()
+                        .filter(|c| !c.is_whitespace())
+                        .map(|c| (c, marks, code)),
+                )
+            };
+            match event {
+                Event::Start(Tag::Strong) => bold += 1,
+                Event::End(TagEnd::Strong) => bold -= 1,
+                Event::Start(Tag::Emphasis) => italic += 1,
+                Event::End(TagEnd::Emphasis) => italic -= 1,
+                Event::Start(Tag::Strikethrough) => strike += 1,
+                Event::End(TagEnd::Strikethrough) => strike -= 1,
+                Event::InlineHtml(html) => match html.as_ref() {
+                    "<strong>" => bold += 1,
+                    "</strong>" => bold -= 1,
+                    "<em>" => italic += 1,
+                    "</em>" => italic -= 1,
+                    "<del>" => strike += 1,
+                    "</del>" => strike -= 1,
+                    other => text(other, false),
+                },
+                Event::Code(code) => text(&code, true),
+                Event::Text(plain) => text(&plain, false),
+                _ => {}
+            }
+        }
+        read
+    };
+    let wrong: Vec<String> = cases
+        .iter()
+        .zip(&written)
+        .filter(|((_, expected), written)| read(written) != *expected)
+        .map(|((name, _), written)| format!("{name}: {written:?}"))
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "{} of {} cases do not read as written, first {:?}",
+        wrong.len(),
+        cases.len(),
+        &wrong[..wrong.len().min(12)]
+    );
+
+    // The writer's own forms: code runs that meet share one span, in one
+    // owner and across a simple field when nothing is written between them,
+    // keep a span each where emphasis delimiters separate them, and an empty
+    // code run writes nothing. Inside a code run a break or carriage return
+    // is one space and a no-break hyphen `-`, and a code run in a complex
+    // field result keeps its span.
+    for form in [
+        "`cc`\n\n",
+        "**`c`**__`c`__\n\n",
+        "`` `c ``\n\n",
+        "`  c  c  `\n\n",
+        "\\``c`\n\n",
+        "`c`[`c`](https://example.com/)\n\n",
+        "`c`**`c`**\n\n",
+        "`c` `c`\n\n",
+        "`  ---  `\n\n",
+        "a`c`\n\n",
+        "`a bc`\n\n",
+        "`a b`a\n\n",
+        "`a-b`a\n\n",
+        "`c`\u{2011}`c`\n\n",
+        "` `a\n\n",
+        "`a b`\n\n",
+    ] {
+        assert!(written.contains(&form), "{form:?} missing");
+    }
+}
+
+/// F-X337: whitespace-blind reader sweeps do not prove a positional tab.
+/// Keep exact written characters in code, with literal-text controls so a
+/// future field projection repair cannot normalize a literal no-break hyphen.
+#[test]
+fn markdown_code_special_characters_keep_exact_written_text() {
+    let code = |content: &str| {
+        format!(r#"<w:r><w:rPr><w:rStyle w:val="HTMLCode"/></w:rPr>{content}</w:r>"#)
+    };
+    let field = |content: &str| {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> AUTHOR </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{content}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+        )
+    };
+    let tab = r#"<w:t>a</w:t><w:ptab w:relativeTo="margin" w:alignment="left" w:leader="none"/><w:t>b</w:t>"#;
+    let soft = "<w:t>a</w:t><w:softHyphen/><w:t>b</w:t>";
+    let no_break = "<w:t>a</w:t><w:noBreakHyphen/><w:t>b</w:t>";
+    let literal_tab = "<w:t xml:space=\"preserve\">a\tb</w:t>";
+    let literal_no_break = "<w:t>a\u{2011}b</w:t>";
+    let cases = [
+        (code(tab), "`a\tb`"),
+        (code(soft), "`a\u{00ad}b`"),
+        (code(no_break), "`a-b`"),
+        (code(literal_tab), "`a\tb`"),
+        (code(literal_no_break), "`a\u{2011}b`"),
+        (format!("<w:r>{tab}</w:r>"), "a\tb"),
+        (field(&code(literal_no_break)), "`a\u{2011}b`"),
+    ];
+    let paragraphs = cases
+        .iter()
+        .map(|(xml, _)| format!("<w:p>{xml}</w:p>"))
+        .collect::<String>();
+    let mut document = Document::new();
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let xml = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let start = xml.find("<w:body>").unwrap() + "<w:body>".len();
+    let end = xml.find("<w:sectPr").unwrap();
+    package.set_part(
+        "/word/document.xml",
+        format!("{}{paragraphs}{}", &xml[..start], &xml[end..]).into_bytes(),
+    );
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    let markdown = Document::from_bytes(bytes.get_ref()).unwrap().to_markdown();
+    let expected = cases
+        .iter()
+        .map(|(_, written)| format!("{written}\n\n"))
+        .collect::<String>();
+    assert_eq!(markdown, expected);
+}
+
 #[test]
 #[cfg(feature = "html-import")]
 fn fx203_fresh_compatibility_keeps_explicit_removal_and_imported_modes() {

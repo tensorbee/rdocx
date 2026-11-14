@@ -5268,7 +5268,14 @@ least one pipe and one hyphen, so no table forms. An `&` that would start an
 entity or numeric character reference is escaped, in text and in link
 destinations, but not in code spans. A code span writes each line ending in it
 as one space, which is how a reader renders it, so no escape lands inside the
-span. Outside code spans, headings, body table cells, chart table cells and
+span. Code runs that meet with nothing written between them share one code
+span, so no backtick of one joins the other's span as text, and an empty code
+run writes nothing. Inside a code run a break or carriage return is written
+as one space and a no-break hyphen as `-`, and a code run in a complex field
+result keeps its code span, as one in a simple field result does. The shared
+field display projection currently omits no-break and soft hyphens and
+positional tabs in a complex field result. Outside code spans, headings, body
+table cells, chart table cells and
 chart titles write every line ending as `<br>`, and headings and body table
 cells write a page break as a space. Bold, italic and strikethrough are
 written with `**`, `*` and `~~` where CommonMark reads them as emphasis next

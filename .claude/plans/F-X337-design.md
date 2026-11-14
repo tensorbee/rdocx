@@ -17,7 +17,7 @@ Revision 2 folds in the INT's rulings on revision 1's open questions. Revision 1
 | Q-F337-1, answered in revision 1 | A4 | An empty code run writes nothing |
 | Q-F337-4, routed under Q-S961-INT-61 | Evidence method, A10, HLD qualification | No-break and soft hyphens and positional tabs inside a complex field result are lost by rdocx-oxml before the writer. F-X349 owns that shared projection repair. Whitespace-blind sweeps do not prove tab preservation |
 
-**Pin.** F-X337 depends on F-X335, which edits the same writer. F-X335 is claimed and being implemented from 910eddaa, so F-X337's claim follows F-X335's integration. Revision 2 ran on a `git archive` export of canonical `sprint/s96.1` at 2e681341 (`DESIGN/r2/logs/base-head.txt`), which widens the backlog entry under Q-S961-INT-58, with F-X335 revision 4's product applied by `patch` (`F335/r3/probes/f335-fix.diff`, `f335-rdocx-html-lib.diff`, and revision 4's test, `F335/r4/probes/f335-body-test.diff`). That gives `crates/rdocx-html/src/markdown.rs` sha256 07ccb427, the predecessor of this plan, and revision 1's diff reproduces revision 1's prototype on it (7c45022b). No file in scope changed between revision 1's pin and 2e681341. Line citations into `markdown.rs` are at that predecessor. The INT re-pins onto F-X335's integration commit at claim, by content: the code-run branch of `collect_run_pieces` still wraps the run as a finished span and keeps only text and tabs, the complex field arm still writes every display segment as text, `push_piece` still joins equal marks, and `render_inline` still trims every piece.
+**Pin.** F-X337 depends on F-X335, which edits the same writer. F-X335 is integrated at9e1ef01a and its local provider checkpointacafc383 is done. F-X337 is claimed from6ed1d078 on work/f-x337-codex. The revision2 design pin below remains historical. Revision 2 ran on a `git archive` export of canonical `sprint/s96.1` at 2e681341 (`DESIGN/r2/logs/base-head.txt`), which widens the backlog entry under Q-S961-INT-58, with F-X335 revision 4's product applied by `patch` (`F335/r3/probes/f335-fix.diff`, `f335-rdocx-html-lib.diff`, and revision 4's test, `F335/r4/probes/f335-body-test.diff`). That gives `crates/rdocx-html/src/markdown.rs` sha256 07ccb427, the predecessor of this plan, and revision 1's diff reproduces revision 1's prototype on it (7c45022b). No file in scope changed between revision 1's pin and 2e681341. Line citations into `markdown.rs` are at that predecessor. The INT re-pins onto F-X335's integration commit at claim, by content: the code-run branch of `collect_run_pieces` still wraps the run as a finished span and keeps only text and tabs, the complex field arm still writes every display segment as text, `push_piece` still joins equal marks, and `render_inline` still trims every piece.
 
 Every run used toolchain 1.97.1, `--locked --offline --jobs 2`, `RUST_MIN_STACK=8388608`, its own export and target, `/private/tmp/s961-f337-base` and `-target` for revision 1, `/private/tmp/s961-f337-r2-*` for revision 2. The `cmarkgfm` wheels were downloaded into scratch, never into the repository. All scratch was removed with `rm -r` afterwards.
 
@@ -122,7 +122,7 @@ No public signature changes. Word Markdown output changes only where a code run 
 
 ## Dependency readiness
 
-The backlog declares F-X335 as the provider. F-X335 revision 4 is approved and in progress, claimed from 910eddaa, with its canonical microscope clarification at 57ab2f54. Codex owns the resumed worker after b6a40b2c. Its current product is 9bb2300a, which adds the dual Unicode flanking readings and the documentation/method cleanup from that clarification. This revision's executed F-X337 evidence still uses the older F-X335 product 07ccb427 and is labelled accordingly. Composition with 9bb2300a is now observed as product b6398b97, with the seven focused tests passing and an independent 41,600-case Unicode/code matrix passing both readers.
+The backlog declares F-X335 as the provider. Its reviewed implementation is integrated at9e1ef01a and its verified local provider checkpointacafc383 is done with owner cleared. Its plan remains approved with final acceptance riders pending. Its product is9bb2300a, including the dual Unicode flanking readings and documentation/method cleanup from clarification57ab2f54. This revision's executed F-X337 evidence still uses the older F-X335 product 07ccb427 and is labelled accordingly. Composition with 9bb2300a is now observed as product b6398b97, with the seven focused tests passing and an independent 41,600-case Unicode/code matrix passing both readers.
 
 The contract relies on F-X335's hard-boundary and empty-hyperlink rules. Its approved contract permits dependent design, while claim and implementation still require actual F-X335 integration and completion. The current provider clarification composition is checked by the observed focused and independent matrix evidence below. Before claim, authenticate the integrated provider by content and rerun affected local predecessor controls. A provider change to the core loop or code branch requires this plan to be revised. F-X330 is done, and its code-span padding and line-ending rules remain unchanged.
 
@@ -261,19 +261,19 @@ Unchanged. The harness hashes DOCX parts, PNG and PDF (`scripts/hash_harness.py:
 
 ## Implementation checklist
 
-- [ ] Re-pin onto F-X335's integration commit by content as Pin states. F-X335 is done, and F-X337's claim follows F-X335's integration
-- [ ] Predecessor RED with only the new test added, own target
-- [ ] Product as `DESIGN/r2/probes/f337-fix.diff`
-- [ ] GREEN, then the thirteen named mutants with sha256 and verified restore, M4 separately as predecessor and no M9 artifact
-- [ ] The harness with the custody judges and scripts, logs in custody
-- [ ] Controls, fmt, clippy, prose check
-- [ ] The HLD 10 sentence
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X337, keep adjacent code runs as code spans in Markdown conversion`, with `Tests,` and `Harness, unchanged` trailer lines
+- [x] Re-pin onto F-X335's integration commit by content as Pin states. F-X335 is done, and F-X337's claim follows F-X335's integration
+- [x] Predecessor RED with only the new test added, own target
+- [x] Product as `DESIGN/r2/probes/f337-fix.diff`
+- [x] GREEN, then the thirteen named mutants with sha256 and verified restore, M4 separately as predecessor and no M9 artifact
+- [x] The harness with the custody judges and scripts, logs in custody
+- [x] Controls, fmt, clippy, prose check
+- [x] The HLD 10 sentence
+- [x] Independent `/microscope` review
+- [x] Labelled behaviour commit `F-X337, keep adjacent code runs as code spans in Markdown conversion`, with `Tests,` and `Harness, unchanged` trailer lines
 
 ## Contract closure
 
-Every promised behaviour has an entry point and an A-ID: code runs meeting in one owner and across a boundary (A1, A2, A3), the empty code run (A4), the page-break text (A5), special content inside a code run (A8), a code run in a complex field result (A9), unchanged controls (A6) and samples (A7). A10 records the two hyphen and positional-tab omissions in rdocx-oxml, owned by F-X349. Neither whitespace-blind sweep agreement nor F-X337 completion closes that separate projection acceptance. The join rule, the empty-run rule, the page-break check, the special-content rule and the field-result rule are each stated once, in Approach. No public signature, cached projection, numeric conversion or XML placement is involved. The plan stays a draft until an independent contract pass finds it closed and the INT approves it.
+Every promised behaviour has an entry point and an A-ID: code runs meeting in one owner and across a boundary (A1, A2, A3), the empty code run (A4), the page-break text (A5), special content inside a code run (A8), a code run in a complex field result (A9), unchanged controls (A6) and samples (A7). A10 records the two hyphen and positional-tab omissions in rdocx-oxml, owned by F-X349. Neither whitespace-blind sweep agreement nor F-X337 completion closes that separate projection acceptance. The join rule, the empty-run rule, the page-break check, the special-content rule and the field-result rule are each stated once, in Approach. No public signature, cached projection, numeric conversion or XML placement is involved. The plan is approved. Local implementation review and final sprint acceptance remain pending.
 
 ## Open questions
 
@@ -290,7 +290,7 @@ The completed independent report is `.claude/reviews/F-X337-design-contract-pass
 
 S1 is addressed in the projection contract, evidence limitation, A10, Q-F337-4 and HLD qualification, with the actual repair assigned to existing F-X349. S2 is addressed by the corrected omitted-axis sentence. Nitpick1 is addressed by the current dependency state and answered Q-F337-4. Nitpick2 is addressed by listing all thirteen artifacts, predecessor M4 and absent M9. Nitpick3 removes the stray trailing spaces in the bold joined-code form. No new finding or scope reduction is introduced.
 
-Revision 3 is approved after the observed current-provider composition and independent contract pass 2. Actual integrated-provider readiness and the F-X349 repair remain pending. The earlier custody draft and partial review are retained unchanged.
+Revision 3 is approved after the observed current-provider composition and independent contract pass 2. At design approval the integrated-provider checkpoint was pending. It is now satisfied by acafc383 before claim6ed1d078. The F-X349 repair remains pending. The earlier custody draft and partial review are retained unchanged.
 
 ## INT approval, revision 3
 
@@ -298,7 +298,7 @@ The Codex INT approves revision 3 on 2026-11-14 after independent contract pass 
 
 The reviewer disclosed one invalid wrong-directory probe that selected a target from another tree, contrary to the standing target-isolation rule. It compiled nothing and is excluded from evidence. Its raw log, exit and provenance are retained. The corrected independent probe authenticated the manifest and used fresh exclusive generator and judge targets. The INT accepts only that valid source/artifact chain.
 
-F-X335's actual integrated provider checkpoint remains the claim barrier, and F-X349 retains its projection repair. If the final F-X335 source changes after this content pin, refresh the affected composition evidence before claim. Final sweeps, pinned executable and full union riders remain pending.
+F-X335's actual provider checkpointacafc383 satisfied the claim barrier for6ed1d078. F-X349 retains its projection repair. If the final F-X335 source changes after this content pin, refresh the affected composition evidence before claim. Final sweeps, pinned executable and full union riders remain pending.
 
 ## Claim readiness and approved local provider checkpoint
 
@@ -307,3 +307,28 @@ F-X335 is integrated at9e1ef01a and its actual provider checkpoint is committed 
 The INT approves a genuine LOCAL provider gate for F-X349: the committed `markdown_adjacent_code_runs_read_as_written` with actual claim-Base RED and fixed GREEN, extended F-X335 regression and five controls, all thirteen required actual body-test mutants, applicable scoped controls/fmt/clippy, and independent0defects0smells0nitpicks. The other mandatory local sweeps and sample comparisons must also be completed before preparation. No pending native oracle is substituted for this local discriminator.
 
 Only after this gate and integration may the bounded provider checkpoint set existing run state completed and BACKLOG/CURRENT_SPRINT done with owner cleared. Its integrated source must be an ancestor of every consumer Base. Keep this plan approved and all final riders pending, including the independently owned F-X349 projection repair, final reader sweeps and pinned executable, full integrated verification, Python/binding and risk union. AS_BUILT and SPRINT_TRACKER wait for actual final acceptance. No projection loss is waived or final oracle claimed.
+
+## Exact special-character local guard
+
+The implementation adds `markdown_code_special_characters_keep_exact_written_text` in the same regression entrypoint to observe the already approved Approach6 characters directly. The old body and sweeps intentionally ignore whitespace, so they cannot establish an ordinary code positional tab's exact written byte. This guard asserts raw Markdown for positional tabs, soft hyphens, the ASCII no-break-hyphen rendering, literal-tab and literal U+2011 controls, a plain positional tab, and a literal U+2011 inside a complex code-field result. No output behavior is added or changed. The literal field case guards the existing distinction before F-X349 repairs the separately owned special-character projection.
+
+Require an actual claim-Base RED and fixed GREEN for this guard, plus M16 removing only positional-tab handling and M17 removing only soft-hyphen handling. The original4618-case body remains byte-identical to the reviewed e763f9af block, so its actual predecessor and thirteen body-mutant observations retain their exact test applicability. The new guard supplements them. The local provider checkpoint also requires this guard and these two mutations, while all final riders and the F-X349 acceptance remain pending.
+
+## Observed implementation source and local semantic evidence
+
+Claim Base6ed1d078 has F-X335 product9bb2300a. The original e763f9af body is byte-identical after the extra guard and the one insertion-blank-line formatting correction. Actual original-body predecessor RED is6controls passed and1failed,1546of4618cases. Fixed b6398b97 passes all7focused tests. The new exact-character guard then has its own actual claim-Base RED and fixed8-test GREEN. Its first two setup attempts failed compilation, first from a rustfmt filename header and then from a missing mutable Document binding. They executed no tests and are explicitly invalid RED evidence. Corrected attempt3 is recorded in EXACT-RED-GREEN-3.json.
+
+All thirteen original body mutants actually fail their assertions on b639 composition, with M4 separately the actual predecessor and no M9 artifact. New M16 and M17 each compile and fail the exact-character guard after its fixed control passes. Both mutant campaigns restore source b639 exactly. Source/input/log receipts are in `/private/tmp/s961-f337-codex-impl-mutants`, `/private/tmp/s961-f337-codex-exact-mutants-2` and `/private/tmp/s961-f337-codex-impl-logs`.
+
+Current-provider sweeps use the same optimized semantic profile for Base, revision1 and fixed, with no timing or native claim. All47child commands exit0, and the sources restore b639/libca7. Fixed spacee has354396cases and0failures in both readers. Spaces has202512cases and14144raw failures, spacer300000cases and9703raw failures, all and only the explicitly marked complex-code-field hyphen projection omissions owned by F-X349. Original raw expectations are retained unchanged. Separate constructor metadata marks only those special-character positions, and both actual readers report0failures against the separately qualified expectations in all3fixed spaces. This is no waiver of F-X349, no tab-preservation proof and no final raw-zero claim.
+
+Every Base and revision1 sweep reproduces the declared RED counts. Exact fixed-versus-Base Markdown differences are143572/199844/255968 in e/s/r. Fixed-versus-current-revision1 differences are0/199700/243677. VERIFIED.json under `/private/tmp/s961-f337-codex-current-spaces` authenticates all command and reader logs, original inputs, metadata and restoration. Local scoped controls, clippy, CLI, sample/hash observations and independent microscope remain pending at this freeze. All final rider debt remains unchanged.
+
+
+## Preparation checkpoint
+
+The scoped gate is complete on the independently reviewed product/test/HLD inputs. HTML15/9/1, library26, regression45, strict all-target all-feature changed-crate Clippy, formatting, prose and adapters pass. The unchanged checker reports49entries match, and all7Markdown samples equal the predecessor. Initial CLI128/1 from the separately registered F356 scheduling race remains recorded, followed by actual isolated1 and full129passing reruns. Initial sandbox-denied hash setup remains recorded separately from the authorized unchanged retry. SCOPED-CONSOLIDATED.json retains all12actual command outcomes and labels its after-execution reconstruction honestly.
+
+Independent microscope pass1 reports0D0S1N, solely the HLD12 citation. That exact citation is corrected, and pass2 reports0D0S0N with unchanged product, regression and HLD bytes. Reports remain feature-local. Their eight additional exact complex-field challenges pass and carry source/log/artifact identities. No semantic change followed review. The local checklist ticks record those actual local observations and this labelled preparation commit, not final sprint acceptance.
+
+This prepares the approved LOCAL provider checkpoint for F-X349. Keep the plan approved. Final raw reader sweeps after the F-X349 projection repair, pinned executable and independent cmark binding, full integrated verification, actual Python/binding, native Word session and the consolidated risk/CI/compatibility union remain pending. No AS_BUILT or SPRINT_TRACKER entry is authorized before actual final qualification. Literal initial failures, invalid setup attempts and projection losses remain disclosed.

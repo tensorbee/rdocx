@@ -704,6 +704,9 @@ struct Marks {
     strike: bool,
     bold: bool,
     italic: bool,
+    /// The stretch is a code run's raw text, written as a code span only
+    /// once the code runs that touch are joined.
+    code: bool,
 }
 
 impl Marks {
@@ -712,6 +715,7 @@ impl Marks {
             strike: rpr.is_some_and(|r| r.strike == Some(true) || r.dstrike == Some(true)),
             bold: rpr.is_some_and(|r| r.bold == Some(true)),
             italic: rpr.is_some_and(|r| r.italic == Some(true)),
+            code: false,
         }
     }
 
@@ -726,6 +730,7 @@ impl Marks {
                 .unwrap_or(self.strike),
             bold: properties.bold.unwrap_or(self.bold),
             italic: properties.italic.unwrap_or(self.italic),
+            code: self.code,
         }
     }
 
@@ -821,8 +826,8 @@ fn collect_paragraph_text(
 /// Append formatted pieces to `out`, as the text of a link when `link` is set.
 fn push_inline(out: &mut String, pieces: &[(String, Marks)], link: Option<&str>, opens: bool) {
     let mut start = 0;
-    for (index, (text, _)) in pieces.iter().enumerate() {
-        if text == PAGE_BREAK {
+    for (index, (text, marks)) in pieces.iter().enumerate() {
+        if text == PAGE_BREAK && !marks.code {
             push_inline_segment(out, &pieces[start..index], link, opens);
             out.push_str(PAGE_BREAK);
             start = index + 1;
@@ -927,6 +932,52 @@ fn push_piece(pieces: &mut Vec<(String, Marks)>, text: &str, marks: Marks) {
     }
 }
 
+/// Whether run properties name the code style, `HTMLCode` or a style named
+/// "HTML Code".
+fn is_code(properties: Option<&rdocx_oxml::properties::CT_RPr>, styles: &CT_Styles) -> bool {
+    properties
+        .and_then(|properties| properties.style_id.as_deref())
+        .is_some_and(|id| {
+            id == "HTMLCode"
+                || styles
+                    .get_by_id(id)
+                    .and_then(|style| style.name.as_deref())
+                    .is_some_and(|name| name.eq_ignore_ascii_case("HTML Code"))
+        })
+}
+
+/// A field result's text as code: each line, column or page break as one
+/// space, as a code span shows a line ending, and the rest as held.
+fn code_text(text: &str) -> String {
+    text.replace(['\u{000b}', '\u{000c}'], " ")
+}
+
+/// Write a code run's raw text as one code span: a backtick string longer
+/// than any in the text, a space of padding inside it where the text starts
+/// or ends with a backtick or has a space at both ends and other characters,
+/// and each line ending as one space.
+fn code_span(raw: &str) -> String {
+    let delimiter = "`".repeat(
+        raw.split(|character| character != '`')
+            .map(str::len)
+            .max()
+            .unwrap_or(0)
+            + 1,
+    );
+    let pad = raw.starts_with('`')
+        || raw.ends_with('`')
+        || (raw.starts_with(' ')
+            && raw.ends_with(' ')
+            && !raw.chars().all(|character| character == ' '));
+    let padding = if pad { " " } else { "" };
+    // A code span renders each line ending in it as a space. Writing it as
+    // one keeps the span on one line, so no block escape lands inside the
+    // span, where a backslash would show. The padding is decided on the text
+    // as held, so the span renders as it did before.
+    let raw = raw.replace("\r\n", " ").replace(['\r', '\n'], " ");
+    format!("{delimiter}{padding}{raw}{padding}{delimiter}")
+}
+
 /// Append a character of document text, escaping the punctuation that would
 /// otherwise start emphasis, a code span, a link, raw HTML or strikethrough,
 /// and an `&` that `rest`, the text after it, would make a reference.
@@ -1021,47 +1072,32 @@ fn collect_run_pieces(
 ) {
     let marks = Marks::from_rpr(run.properties.as_ref());
     let mut raw = String::new();
-    let code = run
-        .properties
-        .as_ref()
-        .and_then(|properties| properties.style_id.as_deref())
-        .is_some_and(|id| {
-            id == "HTMLCode"
-                || styles
-                    .get_by_id(id)
-                    .and_then(|style| style.name.as_deref())
-                    .is_some_and(|name| name.eq_ignore_ascii_case("HTML Code"))
-        });
-    if code {
+    if is_code(run.properties.as_ref(), styles) {
         for content in &run.content {
             match content {
                 RunContent::Text(text) | RunContent::DeletedText(text) => raw.push_str(&text.text),
-                RunContent::Tab => raw.push('\t'),
+                RunContent::Tab
+                | RunContent::SpecialCharacter(SpecialCharacter::PositionalTab { .. }) => {
+                    raw.push('\t');
+                }
+                // A code span shows each line ending in it as one space, so
+                // a break or carriage return is written as one.
+                RunContent::Break(_)
+                | RunContent::SpecialCharacter(SpecialCharacter::CarriageReturn) => raw.push(' '),
+                RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen) => raw.push('-'),
+                RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen) => raw.push('\u{00ad}'),
                 _ => {}
             }
         }
-        let delimiter = "`".repeat(
-            raw.split(|character| character != '`')
-                .map(str::len)
-                .max()
-                .unwrap_or(0)
-                + 1,
-        );
-        let pad = raw.starts_with('`')
-            || raw.ends_with('`')
-            || (raw.starts_with(' ')
-                && raw.ends_with(' ')
-                && !raw.chars().all(|character| character == ' '));
-        let padding = if pad { " " } else { "" };
-        // A code span renders each line ending in it as a space. Writing it
-        // as one keeps the span on one line, so no block escape lands inside
-        // the span, where a backslash would show. The padding is decided on
-        // the text as held, so the span renders as it did before.
-        let raw = raw.replace("\r\n", " ").replace(['\r', '\n'], " ");
+        // The raw text joins the code runs before it, and `render_inline`
+        // writes the span. An empty code run writes nothing.
         push_piece(
             pieces,
-            &format!("{delimiter}{padding}{raw}{padding}{delimiter}"),
-            marks,
+            &raw,
+            Marks {
+                code: true,
+                ..marks
+            },
         );
         return;
     }
@@ -1119,6 +1155,19 @@ fn collect_run_pieces(
                 let segments = field.cached_display_segments();
                 for (segment, (text, properties)) in segments.iter().enumerate() {
                     let field_marks = marks.overlay(*properties);
+                    // A result run in the code style stays code, as it does
+                    // in a simple field.
+                    if is_code(*properties, styles) {
+                        push_piece(
+                            pieces,
+                            &code_text(text),
+                            Marks {
+                                code: true,
+                                ..field_marks
+                            },
+                        );
+                        continue;
+                    }
                     // A reference from the segment's last `&` may continue
                     // into its later segments and the content after the
                     // field. It reads letters, digits and `#` up to one other
@@ -1276,6 +1325,36 @@ fn render_inline(pieces: &[(String, Marks)]) -> String {
             *hard.last_mut().expect("hard is never empty") = true;
             continue;
         }
+        if marks.code {
+            // Code text is written inside its span as it stands, so it is
+            // never trimmed. Two code runs with nothing written between them
+            // would touch, and their backticks would run together, so they
+            // share one span: in one owner whenever their marks are equal,
+            // and across a hard boundary when neither carries emphasis or
+            // strikethrough, since no delimiter is written there.
+            let split = *hard.last().expect("hard is never empty");
+            let gap = gaps.last().expect("gaps is never empty");
+            match cores.last_mut() {
+                Some((last, last_marks))
+                    if gap.is_empty()
+                        && last_marks == marks
+                        && (!split
+                            || *marks
+                                == Marks {
+                                    code: true,
+                                    ..Marks::default()
+                                }) =>
+                {
+                    last.push_str(text);
+                }
+                _ => {
+                    cores.push((text.clone(), *marks));
+                    gaps.push(String::new());
+                    hard.push(false);
+                }
+            }
+            continue;
+        }
         let core = text.trim();
         if core.is_empty() {
             gaps.last_mut().expect("gaps is never empty").push_str(text);
@@ -1298,6 +1377,13 @@ fn render_inline(pieces: &[(String, Marks)]) -> String {
         gaps.last_mut()
             .expect("gaps is never empty")
             .push_str(&text[start + core.len()..]);
+    }
+
+    // A code core is written as its span, which delimiters then flank.
+    for (core, marks) in &mut cores {
+        if marks.code {
+            *core = code_span(core);
+        }
     }
 
     // Boundary `b` lies before core `b`, and the last boundary after every
