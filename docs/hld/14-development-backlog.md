@@ -9716,3 +9716,13 @@ Word Markdown conversion writes neither the base text nor the annotation of a `w
 **Spec reference**: 10-bindings-spec.md template ranges.
 
 A grammar 1 `{% for %}` range in the main body refuses when an item holds a legacy form field such as a FORMTEXT field with its `w:ffData`, even when no header or footer copy is involved. Found by the F-X331 design contract pass 3 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-57 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make text, check box and drop-down form fields expand inside a range on the versioned, legacy, formatter and loop-only routes, give each copy's form field and its bookmark a distinct name in the way F-X331 renames bookmarks, keep a form field outside any range unchanged, and pin each kind. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X347, Keep settings children in the Word namespace under a group that rebinds w
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X340
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md scoped publication, 10-bindings-spec.md document settings and mail merge.
+
+The settings model writes `w:` children bare under a settings group whose start tag rebinds `w` to another namespace, so the children land in that foreign namespace and are lost on reopen. A `docVars` group declared as `<ns0:docVars xmlns:w="urn:foreign-w">` loses both a new `set_document_variable` value and the retained producer variable, and a `mailMerge` group declared the same way loses its main document type and data type after `set_mail_merge_package` and saves without its required `w:mainDocumentType`. Found by the F-X340 design contract pass 1 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-59 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make every settings group writer resolve the Word namespace at the group it writes into and declare or prefix its children so they stay in the Word namespace, keep retained children intact, and pin document variables, mail merge and every other rewritten group under a rebinding start tag. Independent review and its own labelled commit. The hash harness is expected unchanged.
