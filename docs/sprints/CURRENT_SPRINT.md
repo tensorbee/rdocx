@@ -73,6 +73,8 @@
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | pending | - |
 | F-X334 | Write field results without a redundant run-level w namespace | S | pending | - |
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | pending | - |
+| F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |
+| F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | pending | - |
 
 ## Sequencing note
 
@@ -348,6 +350,14 @@ The INT approved the F-X318 design on 2026-11-13 after three independent design 
 ## Word 16.115 user session checklist
 
 The single Word 16.115 session with the user, pinned under Q-S961-INT-34, carries these exports beyond the final native riders. F-X322 supplies the session package with preflight and postflight checks and its six fixtures. F-X327 A7 adds one fixture opened, toggled once for different odd and even pages, saved and inspected for its header references and setting. F-X329 A11 adds two template range exports from its `word-fixtures/`. Each story's plan names the exact files, and none of the added checks gates its story.
+
+## F-X337 intake
+
+On 2026-11-14 the F-X335 design contract pass 1 found that two adjacent code runs are written as one code span holding literal backticks. The user moved the repair into S96.1 under Q-S961-INT-48 as F-X337, after F-X335, which edits the same writer.
+
+## F-X336 intake
+
+On 2026-11-14 the F-X333 design contract pass 1 found that a template range owned by a header or footer refuses a scalar beside a field even with no copy. The user moved the repair into S96.1 under Q-S961-INT-47 as F-X336, after F-X333, which builds the same bounded credit, and said every finding in this sprint is fixed in S96.1 with the INT recommendation taken.
 
 ## F-X335 intake
 

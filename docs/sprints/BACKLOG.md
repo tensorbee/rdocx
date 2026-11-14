@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 360 | 322 | 21 | 13 |
-| **Total** | **691** | **604** | **21** | **62** |
+| X, Cross-cutting | 362 | 322 | 21 | 15 |
+| **Total** | **693** | **604** | **21** | **64** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -915,6 +915,8 @@ HLD14 contract before adopting contributor changes.
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S96.1 | S | pending |
 | F-X334 | Write field results without a redundant run-level w namespace | S96.1 | S | pending |
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S96.1 | S | pending |
+| F-X336 | Render a scalar beside a field in a header or footer template range | S96.1 | S | pending |
+| F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

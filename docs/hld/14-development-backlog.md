@@ -9606,3 +9606,23 @@ The field result publishers that close a regenerated run or paragraph with `xml_
 **Spec reference**: 10-bindings-spec.md Markdown conversion.
 
 Word Markdown conversion writes a bold or italic run as `**text**` or `*text*` without checking the CommonMark flanking rules, so emphasis next to punctuation or an adjacent unformatted word can render its markers literally, for example a bold `&` followed directly by plain text written as `**&**b`. Found outside the F-X330 diff by its microscope pass 2 on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-46. Make `render_inline` in `rdocx-html` emit emphasis that CommonMark reads as emphasis for every left and right neighbour class, or fall back to a form that does, with a validator leg against pinned pulldown-cmark and cmark-gfm. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds an affected run, which the plan must then declare.
+
+### F-X336, Render a scalar beside a field in a header or footer template range
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X333
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md template ranges, 04-opc-and-packaging.md scoped publication.
+
+A template `{% for %}` range whose owner is a header or footer part refuses when a paragraph in it holds a scalar such as `{{ title }}` beside a field, even when nothing is copied to another part. The refusal comes from the same scoped Field work ledger that F-X333 credits for copied header and footer parts. Found by the F-X333 design contract pass 1 on 2026-11-14 and moved into S96.1 by the user under Q-S961-INT-47. Make the case render on the versioned, legacy, formatter and loop-only routes with a credit bounded in the same terms as F-X333, keep an underived Field refusing with a named template error, and pin header, footer, first-page and even-page owners. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X337, Keep adjacent code runs as separate code spans in Markdown conversion
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X335
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md Markdown conversion.
+
+Word Markdown conversion writes two adjacent code runs as `` `c``c` ``, which CommonMark reads as one code span holding literal backticks. Found by the F-X335 design contract pass 1 on 2026-11-14 and moved into S96.1 by the user under Q-S961-INT-48. Write adjacent code runs so that each reads as its own code span, or merge them into one span with the same text, whichever renders the document text as written, checked against pinned pulldown-cmark and cmark-gfm with an exhaustive neighbour leg. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds an affected run, which the plan must then declare.
