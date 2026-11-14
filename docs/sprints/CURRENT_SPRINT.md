@@ -98,7 +98,7 @@
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | pending | - |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | pending | - |
-| F-X361 | Reuse template Source buffers for byte-identical edit plans | S | pending | - |
+| F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
 | F-X363 | Use physical template table-child offsets in BOM parts | S | pending | - |
 
