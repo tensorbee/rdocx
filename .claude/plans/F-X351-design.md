@@ -1,0 +1,131 @@
+# F-X351, Import the line breaks emitted in Markdown headings and cells
+
+**Status**: draft
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X344
+**Test gate**: regression
+
+Normal design drafted by Codex agent `/root/contract_337`, adopted as canonical draft by the INT after the full candidate and relevant handovers were read. The private phase wrote no product, Cargo, canonical status or commit. The INT supplies explicit machine-template tables below. Neither author may independently review this contract. No F-X351 prototype or fixed GREEN is claimed, and the draft remains unapproved.
+
+## Problem
+
+Current Word Markdown writes one-line headings and pipe-table cells with exact lowercase <br> for internal hard breaks and text CR/LF forms. Native project_markdown at html.rs:636 drops every raw HTML event, so heading/cell break characters disappear with diagnostics. Existing HTML importer already maps a br element to a native line break. F344's proposed exact paired emphasis admission does not fix br and must remain composed without broadening this story to arbitrary raw HTML.
+
+## Spec reference
+
+- docs/hld/10-bindings-spec.md:5254-5298, Word chart text export/Markdown, code spans normalize line endings to spaces, headings/body/chart table cells use br, exact emphasis fallback.
+- docs/hld/10-bindings-spec.md:2183-2203, Native HTML/Markdown import HtmlReadResult/ordered diagnostics, bounded input/resource refusal and template atomicity.
+- docs/hld/12-testing-strategy.md:5525-5529, HTML parser errors and strict nesting checks both empty and pinned cmark-gfm Markdown validation.
+- docs/hld/14-development-backlog.md F-X351 heading/Q-S961-INT-63, exact writer br in headings/table cells, all other raw HTML diagnosed, dependencyF344.
+- F344 proposed private revision2, /private/tmp/s961-f344-codex-design/F-X344-design.candidate-r2.md sha4903ba58f5c6cf4da1d2e43702555544f03267ef6912a1d7b5b0fd2c1831877c, six exact paired inline emphasis tags and resource/diagnostic contract. This is an unapproved draft, not an approved implementation provider.
+- Pinned parser source pulldown-cmark0.13.6 and Cargo.lock checksum3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b, Event/Tag definitions and actual event traces below.
+
+## Dependency readiness
+
+Current writer markdown.rs b6398b97 is actual F337 product, current importer html.rs1239c9bd has no F344 changes. F344 is not approved/done, so design readiness/claim is pending its independent closure, approval and actual implementation. Re-pin F351 on actual doneF344 source, compose final shared project_markdown rather than applying old pre-F344 text blindly. All future product checks currently unperformed.
+
+Writer source: markdown.rs:639 LINE_BREAK is two spaces plus LF. one_line:645-650 replaces page-break sentinel by space, trims edge whitespace, then turns hard-break sentinel and CRLF/CR/LF into exact <br>. heading_line:657 uses that and protects trailing heading hashes. Heading emitter:374-383 writes that single line, body table collect_cell_text:1745-1771 uses one_line then pipe escaping, chart table escaping:1776-1788 maps its textual line endings to exact <br>. It joins multiple cell paragraphs with spaces as before, not a promise to recover their paragraph structure. Outside heading/cell, ordinary body hard breaks use CommonMark hard-break syntax, not this new raw-HTML permission.
+
+HTML importer html.rs:3872-3874 maps br to InlinePiece::Break, publication at4181-4186 bumps run budget then adds native paragraph.add_line_break. Native line break serializes as w:br of line kind, text extraction contributes LF. A source CRLF/CR/text LF already normalized by writer becomes a line break on import, not original lexical CR spelling. Column/line distinctions and original run boundaries that writer collapses are not reconstructed. Page breaks converted to spaces by writer remain spaces. Code-span line endings remain F337 spaces and literal tag-like text remains text. Adjacent text formatting remains asserted. no new promise of direct formatting on the separately created break run beyond existing HTML importer behavior.
+
+Chart table cells are table context and included. A chart title emitted as ordinary paragraph remains outside this heading/cell-only admission, as does arbitrary raw br in body paragraphs. This is a stated scope boundary, not general br syntax support or an inferred policy for every raw HTML element. No product finding beyond existing registered scope is asserted from an unperformed chart-title round trip.
+
+## Actual parser observations and provenance
+
+Own events.rs compiled using rustc1.97.1, edition2024, against read-only pulldown-cmark rlib from the frozen F343 fix target. no Cargo/source/target mutation. Parent was informed before dependency use and retained it through explicit postguard. Compiler exit0, actual child exit0,21 input cases. All9 pre/post source/dependency hashes match in PREFLIGHT.json/POSTGUARD.json, including parser/transitives and current writer/importer. Root received explicit dependency release. These are parser observations, not F343shipping credit, importer repair or productGREEN.
+
+Exact br under Heading or TableCell is Event::InlineHtml with its own source range, even inside emphasis/link and quoted heading. Two consecutive tags are two events. A standalone br line produces HtmlBlock/Html and remains dropped. Uppercase BR, brslash, brspaceslash, trailing-space and attribute variants also parse as InlineHtml, but parser classification does not grant admission. Escaped and code lookalikes are Text/Code. Image-alt content in a heading can also contain InlineHtml br, so heading ancestry alone is insufficient. events.log retains actual event/source ranges and pulldown-generated HTML for all21. The cmark-gfm reader and Native importer were not executed in this phase.
+
+An initial tool launch specified the not-yet-created private cwd and failed before creating a shell/process or files. Then the directory was created and actual commands ran there. No compile/test outcome is attributed to that failed launch. Command provenance is recorded separately. No retiredF331target dependency used.
+
+## Approach
+
+Shipping changes only existing crates/rdocx/src/html.rs. Keep F344's event ranges, six-tag pairing and diagnostic logic. In project_markdown's existing bounded original event loop, track enclosing Heading/TableCell context and existing image_depth. Admit only Event::InlineHtml whose whole text is byte-identical <br>, with an enclosing actual Heading or TableCell and image_depth==0. Replace that event with Event::HardBreak before the final HTML emission, retaining its source range in F344's existing event tuple. No raw HTML passthrough.
+
+Count original Markdown bytes/events/depth/retained text BEFORE conversion, including the four source tag bytes. HardBreak adds no container nesting and must not change F344's tag-pair stack or create a fabricated container boundary. Track context from real Start(Tag::Heading/TableCell)/End equivalents, including nesting under links/emphasis/quotes. Clear context at the matching exit so a following body paragraph does not inherit permission. Use existing bounded event/depth guard and checked counters, no new AST/carrier/public API/helper abstraction required. Image-depth exclusion prevents a break masquerading as image alternate text/resource location.
+
+Converted HardBreak follows the current pulldown HTML writer and existing HTML importer's br handler, producing native BreakType::Line. Do not manually concatenate raw br strings or add a second HTML parsing route. Every other Html/InlineHtml remains in F344's exact drop/pair policy with original stable diagnostic message and byte range. Only six F344 tags plus this exact scoped br form gain their specific promised semantics. Preserve event/node/retained-text/output/diagnostic/combined-diagnostic caps and final original-byte diagnostic ordering. Link/image source_elements mapping is unchanged. a break creates neither element-location entry nor phantom image resource.
+
+## Public compatibility
+
+Existing from_markdown, from_markdown_with_options, open_markdown and open_markdown_with_local_images signatures/results stay. Python from/open delegates same implementation, no new binding surface. CLI Markdown convert delegates Native import, WASM/rpptx gain no Markdown import. Direct HTML import already admits br and is unchanged. Explicit options None/default/image maps/template paths keep their current semantics. No external fetch or new feature/dependency/module/file.
+
+Intentional behavioral change: exact admitted raw br in heading/cell becomes a line break with zero dropped-HTML diagnostic, rather than dropped bytes/plain joined text plus a diagnostic. Source input is immutable. import does not promise storing Markdown lexical bytes for later verbatim regeneration. Existing output normalization is the contract. Final SemVer union/F321 records actual behavioral repair, no version choice by this draft.
+
+## Consumer map
+
+| Consumer | Actual path and context | Required evidence |
+|---|---|---|
+| Word Markdown writer | one_line from heading and body/chart table-cell output | Exact emitted lowercase br and independent break-aware expectations, A1/A7 |
+| Four Native Markdown import routes | project_markdown, existing HTML import and typed Line break publication | Scoped Heading/TableCell and image-depth admission, A1-A6 |
+| Shared F344 parser policy | Existing paired-emphasis, source ranges, diagnostics and original budgets | No tag-stack disruption or charging bypass, A2-A5 |
+| Python/CLI | Existing delegated Native import | Final same-input installed binding/CLI rider, no new surface |
+| Direct HTML and code/body Markdown | Existing unchanged admission/emission paths | Explicit negative and literal controls, A3 |
+
+## Behavior contracts and evidence
+
+| Contract | Exact boundary | Evidence status |
+|---|---|---|
+| Accepted form | Whole InlineHtml text equals lowercase br, actual Heading/TableCell, image_depth0 | Actual21 parser cases, current importer fixed proof pending |
+| Native result | Existing HardBreak through HTML importer to native Line break | Existing importer source trace, typed/save/reopen assertion pending |
+| Other raw HTML | Preserve F344 diagnostics and image/body/block exclusions | Actual event classifications, new context/diagnostic controls pending |
+| Limits/atomicity | Charge original bytes/events/text before conversion, retain all final caps | No new resource policy, actual boundary/mutant checks pending |
+| Reader agreement | Both pinned readers compare ordered breaks, visible text and owner/marks | Old whitespace-blind judge insufficient, new actual judgments pending |
+
+## Test matrix
+
+| Combination | Decisive rows | Wrong implementation rejected |
+|---|---|---|
+|0/1/many heading/table breaks and inline marks/link | A1/A2 | Drop breaks, soft-break conversion, broad HTML admission |
+| Image alt/code/escaped/body/block variants | A3/A4 | Heading-only predicate or leaked context |
+| Original byte ranges, near/at/over budgets and dense breaks | A4/A5 | Converted-range diagnostics or skipped charging |
+| Four APIs, writer/import/reexport and both readers | A6/A7/A8 | Native-only or whitespace-blind agreement |
+
+## Acceptance criteria
+
+A1 current Native-authored heading and body/chart-table cell fixtures, zero/one/many internal line breaks, CRLF/CR/LF and SpecialCharacter::CarriageReturn where writer emits br, normal/code runs and code-like literal <br> distinguish source kind. Assert exact current emitted spelling/context BEFORE import, then typed line Break count/kind, paragraph/cell text LF sequence/order and reexport. Do not count whitespace-blind reader equality as a break test. Writer-trimmed leading/trailing whitespace/breaks are not credited as loss caused by importer.
+A2 exact <br> inside each heading1..6 and table head/body cell, quote/list-contained heading, delimiter and F344 HTML fallback emphasis, hyperlink label, escaped pipe/entity/multibyte text. Adjacent marks/link identity and break count/order independently asserted. F344's malformed/partial emphasis tag semantics remain unchanged by breaks.
+A3 rejected forms BR/brslash/brspaceslash/brspace/attributes/endtag, block Html, ordinary paragraph/list body br, code/escaped literals, image alternate text and href destination. Each keeps its prior text/diagnostic/error policy, no broad case-folding or void-tag sanitizer. A link within admitted context remains eligible but imagealt does not. Following paragraph/cell/heading context is not leaked.
+A4 raw HTML diagnostic ranges and stable messages/order before/after admitted break, including multibyte prefix, link/image resource diagnostics, unsupported elements between repeated breaks, no diagnostic for admitted exact tags. Original source byte range accounting remains, not converted HTML byte positions.
+A5 all original resource limits: near/at/over input bytes, event nodes, retained text including raw tag bytes, HTML output bytes, published run/DOM limits and combined diagnostics. Dense br does not bypass node/run charging and does not consume paired-tag depth. Malformed Markdown follows parser's existing accepted/text/drop behavior, never claims a general syntax error for CommonMark-valid raw HTML. Malformed HTML/template/resource refusal is atomic with no published partial document or changed template/held handles.
+A6 all four Native import routes and same-input options template/images/local-image file plus Python/CLI delegation as integrated rider. No-op source template bytes unchanged, refused related graph/image/id exhaustion maintains existing behavior. F34423cases and its current fourteen-space emphasis contract remain unchanged where applicable, not rerun as an unrelated broad campaign. Current F3377codeguard and4618body expected writer output stay unchanged, reuse authenticated source applicability rather than reexecute solely for a summary.
+A7 same actual writer Markdown inputs through pinned pulldown-cmark0.13.6 and cmark-gfm0.29.0.gfm.13/cmarkgfm2025.10.22, tables+strike+rawHTMLkept. Compare semantic heading/cell owner and ordered visible text/break tokens, marks/link roles, not only chars stripped of whitespace. Importer is not an independent oracle. Judge original output and Native-imported/reexported output against explicit source expectations with both readers. Code/escaped br lookalikes stay literal in both. Reexported body newline normalization is judged semantically, not by assuming byte identity.
+A8 expected49hash and seven sample writer outputs unchanged, no baseline rerecord. Source importer diff cannot excuse unexplained writer/export delta. Exact intentional imported output delta gets labelled/reviewed. No nativeWord/render/schema-validator or final-source gate inferred from a successful parser observation.
+
+## Test plan
+
+After F344 actualdone and source lease, create own authenticated Base/fix exports and exclusive targets with explicit cwd/manifest/config. Use pinned toolchain/offline locked jobs2/stack, background logs. Base compiles test-only assertions and fails typed-break/text/diagnostic assertions on heading/cells, while code/escaped/body/html controls pass. Fixed compiles same assertions and passes. Parent-provided current binaries can only be adopted with exact producer/source/assertion applicability, not a byte-compatible Native rlib assumption.
+
+Add asserting tests to existing regression_test.rs, resource/context tests to html.rs's current unit module. No new tests directory binary. Existing heading/cell writer tests and fx217_markdown_diagnostics_use_original_source_order_and_byte_spans and image_alt source-location controls are relevant local controls. Native line-break save/reopen type assertions compare w:br qualified Line semantics and public text after reopen. File routes use task-unique permitted temp files only.
+
+External judges reuse pinned custody provenance but require fresh version/artifact checks before execution. Original F335 judge.py discards whitespace and recognizes emphasis only, so it is NOT sufficient unchanged: augment scratch judgment with explicit ordered break tokens and owner roles using parsed reader HTML, independently expected Native source projection. Count every zero/one/many case and failure. Do not strip br markup as ordinary text or convert every HTML whitespace to a line break. cmark's raw HTML output is a reader interpretation, not importer proof. Native typed Break assertions supply the independent consumer leg.
+
+Meaningful mutants: disablebrconversion. admit anyInlineHtml underheading. recognizeuppercase/slash bynormalization. omitheadingcontext. omittablecontext. omitimage-depth guard. leakcontext afterend. convert toSoftBreak/Text instead ofHardBreak. skiporiginalrawtag retained-text/event accounting. lose diagnostic original byte range/order or create a phantom source_elements entry. Every mutant compiles then fails a named semantic/resource control and restores exact source hash. Source that merely changes irrelevant formatting is not a killed mutant.
+
+Local earned checks are these focused product/regression/resource/context/composition assertions plus scoped fmt/clippy/prose/adapters after actual diff. Unaffected whole binaries/workspace/bindings/native/49hash final risk union belongs to final integrated verification, no repetitive broad campaign. Final qualified gates remain due. No product/fixedGREEN/actualmutation executed in this phase.
+
+## HLD impact
+
+Update docs/hld/10-bindings-spec.md Markdown paragraph under Word chart text export: from/open_markdown accept only exact lowercase inline br emitted in a heading/tablecell, yielding native line break, other raw HTML retains F344 diagnostics. Update import paragraph at2183-2203 with same context/imagealt/resource boundary and unchanged template atomicity. Do not imply all raw br spellings, bodyparagraph/charttitle, imagealt or blockHTML are newly supported. HLD14 scope/dependency remains, no source-file/module addition.
+
+## Risk routing
+
+Parser/grammar/shared semantics: exact event text plus actual container/image context, Native/Python/CLI routes, zero/one/many and malformed/preservation controls. Resource limits: originalsource charging and actual published DOM/run budgets, atomic template refusal. External oracle: pinned two actual readers with break-aware same-input judgment, importer notselforacle. Public behavior: new exact scoped break admission and diagnostic change, final SemVer union. Existing HTML and OOXML serialization path retained, HLD04 preservation and HLD06 childorder apply to typed break save/reopen, no new placement API. No font/layout/unit/performance/newcrate/module/trait/generic/flag/binding feature.
+
+## Implementation checklist
+
+- [ ] F344 independently approved and actualdone, repin actual shared importer/currentwriter and exclusive Base/fix targets after lease.
+- [ ] Actual BaseRED/fixedGREEN on heading/tablecell typed breaks, all four APIs, accepted/emphasis/link and rejected/imagealt cases.
+- [ ] Original-byte/resource/diagnostic/atomictemplate controls, meaningful compiled mutations and exact restore.
+- [ ] Both pinned readers originalwriter/import-reexport with explicitbreak/owner tokens, no whitespace-blind credit.
+- [ ] Existing-file tests/HLD10 bounded edits, earned scoped checks, independent contract/microscope until0D0S0N.
+- [ ] Final integrated49/sample/binding/native/risk union pending, no rerecord or premature completion.
+
+## Contract closure
+
+Actual21parser cases and nine pre/post identity checks are complete. Writer/source/importer lifecycle is inspected and cited. F344 is unapproved/unimplemented, actual351Base/fix/prototype/mutants/judges/lifecycle remain pending. Exact scoped form/imagealt exclusion recommendation is concrete, no public API addition or silent allbr syntax expansion. No Source authority or template error weakening. This remains draft, notreadyforclaim or selfapproval.
+
+## Open questions
+
+Q1 exactform/context: recommend only byteidenticalInlineHtml br inside actualHeading/TableCell, image_depth0, no aliases/attrs/body/blockHTML. Q2 Native representation: existingHardBreak->HTMLbr->nativeLineBreak, no new output/refusal path. Q3 diagnostics/resources: consumeoriginal source budgets thenconvert, preserveallotherdiagnostics/sourceorder/F344pairing. Q4 providerreadiness: unapprovedF344candidate onlydraftinput, actualdone requiredbeforeclaim. Q5 judges: break-aware two-reader expectation, no whitespace-blind loss waiver. Recommendations await INT and independent design review, not a user question or selfapproval.
