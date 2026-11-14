@@ -4625,3 +4625,15 @@ F-X357 owns the confirmed, previously unregistered F-X343 outside finding on red
 ## F-X337 citation finding, Q-S961-INT-74
 
 Independent microscope pass1 found one documentation nit in F-X337's existing plan: the HLD12 validator citation pointed to unrelated legend text. The INT corrected only that citation to lines5526-5529 with its textual anchor. Independent pass2 reports0defects0smells0nitpicks and authenticates unchanged product, regression and HLD bytes. This finding is registered and closed against existing F-X337, with no duplicate feature or outside scope. Actual prepare, integration and its approved LOCAL provider checkpoint still follow. All final sprint riders remain pending.
+
+## F-X331 microscope remediation, Q-S961-INT-75 to Q-S961-INT-77
+
+Independent code microscope pass1 reports3defects0smells0nitpicks, report SHA-256 `a5d789a5a296052e15b7fb22187c0162475b82c6c14b15c5a341bc317c90efb1`. Its28actual public calls include4passing controls and24wrong semantic outputs across versioned, legacy, formatter and rich merge. Register these against existing F-X331 A12/A17/A18 and the slot-only remap invariant, with no duplicate feature or outside scope. The INT adopts all three fixes under the standing ruling.
+
+| Intake | Cause | Required repair and status |
+|---|---|---|
+| Q-S961-INT-75 | New word scanner closes at escaped quotes and recognizes only ASCII whitespace | Match the admitted field grammar's escaped quotes/backslashes and Unicode whitespace, keep literal tooltip/TOC arguments unchanged and rename only the actual reference slot. Open, actual assertions and fixed evidence required |
+| Q-S961-INT-76 | External-target detection assumes the second word is positional | Recognize a positional target even after options and their values, preserve its external anchor, retain target-first/local controls. Open, actual assertions and fixed evidence required |
+| Q-S961-INT-77 | First-argument substring search can match the field keyword after leading whitespace | Locate the actual operand span, preserve keyword/spacing/flags. Pin both new NOTEREF and the explicitly pre-existing REF case, on template and rich routes. Open, actual assertions and fixed evidence required |
+
+The review is `.claude/reviews/F-X331-code-microscope-pass-1.md` in the worker. Independent pass2 must reach0defects0smells0nitpicks before preparation. Source remains unintegrated, final riders pending, and no baseline change or product completion is inferred. Non-template name-retention policy and accepted E2/E2b/duplicate limits stay unchanged.

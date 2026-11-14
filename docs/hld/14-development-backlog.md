@@ -9567,6 +9567,8 @@ The shared `rdocx-html` Markdown body writer, also used by Python and WASM `to_m
 
 When a template `{% for %}` range repeats content that defines a bookmark, every copy receives a renamed bookmark, so a REF field, hyperlink anchor or other reference outside the range that names the original bookmark no longer resolves. This predates F-X329. Found by the F-X329 design contract pass 1 on 2026-11-13 and moved into S96.1 by the user under Q-S961-INT-41. Design a product rule, for example resolving the outside reference to the first copy or keeping the original name on one copy, checked against Word in the Word 16.115 session if needed. Sequenced after F-X329, which changes the range copies. Actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged.
 
+Under Q-S961-INT-75 to Q-S961-INT-77, independent microscope pass1 confirms three in-contract reference-slot failures. Honor escaped quotes/backslashes and Unicode whitespace already admitted by the field lexer, detect an external HYPERLINK positional target after options, and replace the real first operand without substring-searching the field keyword. Retain actual24wrong-output observations and4positive controls across versioned, legacy, formatter and rich merge. The REF keyword collision predates F-X331, while NOTEREF newly reaches that shared patcher. Repair both under the same slot-only invariant, preserve non-template name-retention decisions and accepted limits, and require discriminating assertions plus a clean repeated independent microscope before completion. No additional public API, budget widening or baseline write.
+
 ### F-X332, Make the CI gate fail when any required CI job fails
 
 **Sprint**: S96.1
