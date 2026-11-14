@@ -9720,7 +9720,7 @@ The current Native authoring path does keep the base text in Markdown but omits 
 
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X331
+**Depends on**: F-X331, F-X362
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges.
 
@@ -9790,7 +9790,7 @@ A nested `{% for %}` range whose outer body holds only the inner range refuses w
 
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: F-X331, F-X360
+**Depends on**: F-X331, F-X360, F-X362
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md scoped publication and preserved XML, 10-bindings-spec.md template range copies and Field work.
 
@@ -9895,3 +9895,29 @@ Qualify and deterministically reuse existing complete bookmark pairs that exactl
 The current integrated reference-slot reader treats an unquoted UNC filename beginning with two backslashes as an unknown switch (`crates/rdocx/src/field.rs:15214-15227`). Its external-target guard at:15232-15238 then misses that filename, and collection at:15126/remapping at:15884 follows the local-location operand as a document bookmark. Actual Native82c4fromF356claimde1, which includes F331fieldb8, runs32calls across versioned/legacy/formatter/rich-sections. Four UNC filename positions each yield wrong second-copy location remaps,16wrongoutputs, while quotedUNC/URL/local-only/REF controls give16correctoutputs. Exact canonical-helper reproduction14cases/5wrong is separate evidence. Independent investigationd46f914a authenticates388Nativepre/post inputs and preserves the actual namespace-qualified XML, bookmark names and instruction bytes. This registration establishes the current fault, not its introduction date or a native Word navigation result.
 
 Under Q-S961-INT-82 the standing user instruction adopts this bounded successor to the F331A17/A18 invariant after its already recorded LOCAL completion. Recognize an actual unquotedUNC filename as a positional external HYPERLINK operand regardless of position around local/tooltip options. Preserve existing parsed option arity, quoted escapes, physical spans, local-only behavior and other field kinds. An option operand must retain its role, so no global anyUNCword exemption or blanket unknown-switch rewrite. Keep external locations and unrelated bytes unchanged while copied local references still follow their own bookmarks. Cover actual BaseRED/fixedGREEN on all three template routes and rich per-record/section consumers, quoted/unquoted/ordinary/local/unknown-option controls, simple and split/entity complex instructions, applicable body/header/footer owners, exact output paths and Sourcecredit/refusal boundaries. F353 follows actual F360 and adopts the same shared slot policy, with its existing owner/event obligations unchanged. No new API/module/file is selected. Normal design, precise semantic mutants, scoped checks, independent microscope until0defects0smells0nitpicks and a separate labelled behavior commit are required. Never re-record the49entry baseline.
+
+### F-X361, Reuse template Source buffers for byte-identical edit plans
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X331
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md bounded scoped Source publication and no-op preservation, 10-bindings-spec.md staged template transactions.
+
+Native apply_shared_template_source_edits and apply_template_source_edits return the original Source only for an empty edit vector (`crates/rdocx/src/document.rs:7343-7363`). Nonempty identity replacements reach apply_borrowed_template_source_edits:7367-7384 and compose a replacement buffer despite unchanged bytes. Root confirms exact canonical helper text in the retained paired discriminator. Base executable55ee0d38 exits101 for same_arc=false and consumes extra copying work, baseline245/noop122 successful charged-copy iterations. Candidate5246cb19 exits0 for same_arc=true and baseline245/noop245, with real122/mixed122 unchanged. Both use the identical explicitly pinned F353prototype libraries, no quota change. Three invalid/overlap controls refuse before filtering, entity-versus-literal byte changes remain real and foreign Source stays foreign on producing use. This establishes the helper-local waste, not a canonical Native benchmark or the cause of all related template refusals. Registered as Q-S961-INT-83 under the standing user instruction.
+
+Validate all original edit ranges, ordering and overlaps before filtering exact byte-identical replacements. Preserve insertion ordering and existing errors, including invalid overlapping identity edits. Empty-result shared plans retain the actual Arc and owned plans retain their actual Source with no new materialization. Source identity/roles and sticky refusal are not renewed or cleared. Real/mixed changes keep current charged production, lexical differences remain changes, and no namespace/value normalization is added. Port the discriminators to existing document.rs tests on actual current Source, including empty/all-noop/real/mixed/invalid/foreign/authority and byte-count controls, precise mutants and exact restoration. Independent review and its own labelled behavior commit are required. No public API/crate/module/file is selected. Expected49entry baseline unchanged, never re-record it. The large F353paired Native failure counts were unchanged by this prospective optimization, so do not treat this story as their acceptance gate or silently ship it in the lower-only provider.
+
+### F-X362, Borrow qualified template inventory Source ranges without duplicate materialization
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X331
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md bounded Source publication and authority, 10-bindings-spec.md checked template owners, source coordinates, original formatter locations and staged publication.
+
+Current copy_template_source_range composes and finishes a byte vector for inventory (`crates/rdocx/src/document.rs:19334`), and retain_template_source_range separately composes the same range into a Source (:19350). prepare_template_source_programs_in at:19458-19459 and:19491-19492 pays both for one owner, with item copies at:19611/:19636. TemplateProgram already stores rawVec plus SourceArc (`crates/rdocx/src/template.rs:44-45`), while items store rawVec alongside absolute ranges (:61/:65). Actual F353composed Native failure traces reach these exact functions through repeated all-related inventory on replay/canonicalization. Root proves all three executed bodies equal canonical db5c0e19, hashes15163d3f/88d6560e/5cca830e. Exact-key grants are finite and correctly exhaust after the recorded9860/9917/184copy sequences. Those are composed-producer observations, not a new canonical timing/RSS result. Registered under Q-S961-INT-84 to close this shared inventory-copy rule once, before F353/F346 and indirectly F350.
+
+Use an actual qualified parent SourceArc and validated absolute owner/item range to borrow read-only inventory bytes, retaining an owned vector only for the existing unscoped fallback. Do not store an empty raw vector as if it were real data. Audit every raw/source consumer, root-relative offset, actual emission range and callback original location. Namespace closure, paired aliases, part/owner identity, BOM coordinates and template grammar stay unchanged. Retaining the full parent does not grant its unrelated Original/current authority to a selected child. Actual output/import/repeat production must select the proved range through charged producers, with no fresh ingress or name-based provenance recovery. Body-source reuse requires actual current model/package/operation qualification, using existing Source carriers and equality where adequate, or a precisely justified private current-model witness. The opening token alone is not a current-version token. Unproved source remains refused or uses its existing genuinely unscoped boundary, never a silent scoped literal fallback.
+
+Normal design must name every Program/Item caller, current model/storage invalidation rule and source-role boundary before approval. Actual BaseRED/fixedGREEN must cover zero-copy qualified inventory, unchanged bytes/AST/callbacks, real paid writes, stale model/package, foreign/current/generated sources, range/owner violations, nested/alternate/control/table/note/header/body contexts and applicable current F329/F331 expectations. Qualify real counts at repeated model versions and growing owner sets without assuming linear complexity from one sample. F346/F350 remain their public form/argument-free-field acceptance owners. Independent contract/microscope, meaningful mutants, source restore and an explicitly approved genuine LOCAL provider gate are required before formal consumers start. Final Source/resource/native/binding/risk union remains due,49entry baseline never re-recorded. No new public Source API/module/file is selected by intake.

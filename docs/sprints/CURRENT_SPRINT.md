@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 77 registered stories comprise 37 S, 23 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 79 registered stories comprise 38 S, 24 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -98,6 +98,8 @@
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | pending | - |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | pending | - |
+| F-X361 | Reuse template Source buffers for byte-identical edit plans | S | pending | - |
+| F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
 
 ## Sequencing note
 
@@ -499,7 +501,7 @@ obligation or user scope decision changes with this transfer.
 
 On 2026-11-14 the independent F-X333 contract pass 4 found that a quoted tooltip containing a local-target switch makes the credit reader select the wrong slot. Its prior D2 also survives on XML quote references in complex instruction text. The Codex INT adopts a provider split: F-X353 owns the bounded scoped copy-credit provider and event/slot agreement, after F-X331, and F-X333 consumes it while retaining all original end-to-end acceptance. This closes the shared invariant once, rather than introducing a second implementation or widening a budget. The user has already instructed the INT to register each finding in S96.1 and adopt the recommendation without another question. Q-S961-INT-65 is answered by that standing instruction. The continued D2 remains the same finding, not another new intake.
 
-F-X333 is not approved. The actual dependency order is F-X331, F-X360, F-X353, F-X333. New and revised designs, discriminating RED/GREEN, independent review and actual provider checkpoints are required. No implementation or completion is inferred from this registration.
+F-X333 is not approved. The actual dependency order is F-X331, then F-X360 and F-X362, then F-X353 and F-X333. F-X346 also consumes F-X362 before F-X350. New and revised designs, discriminating RED/GREEN, independent review and actual provider checkpoints are required. No implementation or completion is inferred from this registration.
 
 ## F-X335 local provider checkpoint
 
@@ -601,3 +603,21 @@ The draft adopts qualified relationship-id presence as the preservation predicat
 Independent normal investigation confirms a new lexical shape of the existing external-target invariant on actual integrated F331source. Exact canonical helper reproduction has14cases with5wrong unquotedUNC selections. Separately, actual Native producer82c4fromF356claimde1 runs32publiccalls across versioned, legacy, formatter and rich-sections routes. Four unquotedUNC placements wrongly rewrite the external location in all four routes,16wrongoutputs. QuotedUNC/URL/local-only/REF controls give16correctoutputs. Both programs compile and execute0, which is observation success and not semanticGREEN. All388Nativepre/post identities match. No URI was fetched. Investigationd46f914a preserves source citations, raw instructions/bookmarks and distinct helper/Native provenance.
 
 The INT adopts a bounded successor F360sizeS after actual F331completion under Q82. Recognize the actual unquotedUNC filename as a positional external operand while preserving option arity, quoting, source spans and every unrelated byte. Do not classify all slash-prefixed words or option operands globally. This closes the same F331A17/A18 invariant without erasing its historical tested LOCAL checkpoint. F353 must follow actual F360 as well as F331 before approval/claim, and its shared copied-field policy must agree. Existing F353prototype work may continue against pending in-sprint provider intent without NativeGREEN or approval credit. Normal design, actual regression assertions/mutants/scoped checks and independent reviews remain required. No source repair, baseline change or final acceptance is inferred from registration.
+
+## F-X361 intake, Q-S961-INT-83
+
+A copied-exact helper discriminator confirms that valid nonempty byte-identical Source edit plans needlessly replace the Source buffer and consume materialization credit. Root verifies all three Base helper texts exactly equal canonical document.rs. In a separate paired experiment with identical frozen F353prototype libraries, Baseassertion exits101 with same_arc=false, baseline245/noop122/real122/mixed122 successful charged-copy iterations. Candidate exits0 with same_arc=true, baseline245/noop245/real122/mixed122. Invalid/reversed/overlapping identity ranges still refuse before filtering, lexical entity spelling changes remain real edits, and foreign Source acquires no authority. These are helper-local observations on the stated composed producer, not a fresh canonical Native gate or a timing claim.
+
+Register F361sizeS after F331 and adopt the INT recommendation under Q83. Validate every edit range/order before removing only exact byte-identical replacements. All-noop shared/owned plans retain their actual Source and authority, matching existing empty-plan behavior. Real/mixed edits still use charged producers, and no quota or input-role renewal changes. Normal design, actual current-source RED/GREEN/mutants/scoped checks and independent review remain due. The prospective repair changed none of the large F353failures/copy counts and discarded only3identity plans in that Native group. It is independent of the still-unresolved large-copy cause and gives no approval or dependency credit there. No new Source API/module is selected and no baseline changes.
+
+## F-X362 shared inventory provider, Q-S961-INT-84
+
+After exact-key copied-field credit qualification, actual F353prototype Native large requests still exhaust real paid Source materialization. Caller traces identify copy_template_source_range and retain_template_source_range in prepare_template_source_programs_in. Root confirms all three complete bodies exactly equal canonical db5c0e19, with hashes15163d3f/88d6560e/5cca830e. Current document.rs19458-19459 and19491-19492 copy the same owner into a rawVec and a composed Source during inventory, with further item copies at19611/19636. Program/item structs already retain Source/range information. Repeated all-related scans pay these copies repeatedly. Reported counts on the explicitly composed producer are9860picture,9917note and184opaque successful copies before refusal, not a canonical-source timing or RSS benchmark. D3three routes pass there, large requests remain refused.
+
+INT registers F362sizeM after F331 under Q84 as the shared Native inventory provider. F353 and F346 must follow its actual LOCAL provider checkpoint, with F350 after F346. Borrow a qualified actual parent SourceArc plus validated absolute range for read-only Program/Item inventory. Preserve the existing unscoped owned fallback, and keep actual selected emission/copy work charged. Body inventory reuse additionally needs current model/package/operation qualification, never an old opening token treated as a current revision. Audit every source/raw offset consumer and preserve namespaces, callbacks, Source roles and owner bounds. Holding a full parent must not confer another owner's Original/current authority or renew ingress. No public Source buffer API, quota, trait/module or generic abstraction is selected.
+
+Source prototype, full consumer inventory, invalidation/foreign/range/authority tests, actual borrowed-read and paid-write counts, semantic matrix, independent review and an explicit genuine LOCAL gate remain required. SourceF353core work is frozen separately before a prospective F362composition prototype, so Native provider changes cannot silently ship in its lower-only diff. F361no-op edit optimization is distinct and was not the large-copy cause. F346forms/name and F350argument-free-field acceptance remain separately owned, with no completion or renderer capability inferred from registration.
+
+## F-X356 reviewed integration checkpoint
+
+Behaviorb038a854 and handoff9b12a6f5 integrated byte-exact asdb5c0e19, with the handoff consumed before commit. Authentic independent microscope384a1053 reports0defects0smells0nitpicks. Reviewed-state policy passed256tests with2skipped in208.614s. Scoped assertions, actual negative controls, restoration and repeats remain source-bound as the plan records. The plan stays approved and status stays in-progress/owner codex while run state is reviewed, with full integrated CLI/hash49/three-host acceptance pending. No LOCAL provider completion or sprint delivery ledger is claimed. Custody codex-final-1 authenticated5081files before clean worker retirement without force. All read-only probe guards were explicitly released and its exclusive5.6GBtarget cleanup follows. The branch is kept.
