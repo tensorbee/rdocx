@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 73 registered stories comprise 37 S, 20 M, 15 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 74 registered stories comprise 37 S, 21 M, 15 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -94,6 +94,7 @@
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S | pending | - |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | pending | - |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | pending | - |
+| F-X357 | Write full styles parts without redundant generated namespace declarations | M | pending | - |
 
 ## Sequencing note
 
@@ -521,3 +522,7 @@ The F-X342 review is `.claude/reviews/F-X342-design-contract-pass-1.md`,2defects
 ## S96.1 CLI test intake, Q-S961-INT-72
 
 F-X356 owns the confirmed closed-stdout scheduling race in the existing signature I/O regression. The INT adopts a deterministic no-reader pipe setup, preserving error and publication assertions. The original F-X337 CLI failure and successful reruns remain separate observations. No product regression, implementation or completion is inferred. Independent design, actual discriminator and review remain required.
+
+## S96.1 full styles writer intake, Q-S961-INT-73
+
+F-X357 owns the confirmed, previously unregistered F-X343 outside finding on redundant generated closures in full styles publication. It follows F-X342 and retains producer-byte preservation, required bindings and source accounting. F-X343 still owns physical offsets and marked append eligibility. The INT adopts the bounded separate repair under the standing ruling, without baseline changes or completion credit.

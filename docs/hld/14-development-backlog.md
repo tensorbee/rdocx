@@ -9835,3 +9835,17 @@ The existing signature CLI I/O test spawns a child with piped stdout and only th
 Arrange the existing test's stdout pipe with no reader before the child can write, using concrete portable standard-library facilities where possible. Preserve all four sign/verify and text/JSON cases, input immutability, valid signed-package publication and exact error exit/panic assertions. Inspect other tests for the same assumption and repair applicable call sites within the approved design. Prove the original early/late scheduling discriminator, then fixed behavior, without sleeps as synchronization or relaxed assertions. No new source module, public API or dependency. Independent design and microscope are required, and the hash harness must remain unchanged.
 
 Registered under Q-S961-INT-72 by the standing user instruction to fix every S96.1 finding and adopt the INT recommendation. Registration is not implementation or acceptance.
+
+### F-X357, Write full styles parts without redundant generated namespace declarations
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X342
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md scoped publication and preserved XML, 10-bindings-spec.md styles and generated content.
+
+The interrupted F-X343 draft records that a full styles rewrite repeats Word namespace declarations on retained docDefaults and property/style children, even though CT_Styles::to_xml binds Word on its root (`crates/rdocx-oxml/src/styles.rs:1801`, `crates/rdocx-oxml/src/styles.rs:1811`, `crates/rdocx-oxml/src/styles.rs:1819`). Its original marked-source G1 and BOM-T4 outputs contain30redundant declarations. Current round_trip_styles explicitly expects added declarations after reserializing imported defaults and Heading1 properties (`crates/rdocx-oxml/src/styles.rs:2683`, `crates/rdocx-oxml/src/styles.rs:2691`). F-X343 repairs marked append eligibility, so those fixtures stop reaching the full writer, but that does not repair the same writer when a non-append edit legitimately requires it. This is outside F-X342's retained run and paragraph-property scope.
+
+Make full style publication omit only generated namespace closures already supplied by its actual destination scope. Preserve required foreign or rebound bindings, exact unmodelled producer bytes, attributes, descendants, schema order and source/resource accounting. Cover imported defaults, paragraph/run/table style properties and other retained style children actually reached by the full writer, both low-level serialization and Native edits that force the full path without a byte order mark. Keep legitimate full-writer fallback and append behavior distinct. Re-pin only proven affected expectations, with old-source RED, fixed GREEN and precise negative controls. No blind declaration stripping or forced append is permitted. Re-evaluate sample effects on the actual integrated provider and declare every intentional delta before verification, never re-record the49-entry baseline. Independent design, microscope and its own labelled behavior commit remain required.
+
+Registered under Q-S961-INT-73 by the standing user instruction to fix every S96.1 finding and adopt the INT recommendation. The historical F-X343 outside finding was previously unregistered. This registration is not implementation or acceptance.
