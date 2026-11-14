@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 75 registered stories comprise 36 S, 22 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 76 registered stories comprise 36 S, 23 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -96,6 +96,7 @@
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | in-progress | codex |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M | pending | - |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
+| F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | pending | - |
 
 ## Sequencing note
 
@@ -583,3 +584,9 @@ Revision2 is a draft with exact six inline tag spellings, same-container top-sta
 ## F-X349 bounded design and sizing
 
 INT adopts the field-only projection option and sizeM for the existing scope. The draft maps all seven field content-text calls and nine owner-text computations, simple-field extraction, soft-only visibility, ordered scalar replacement and current accepted exporter content. Ordinary Run text stays at its existing contract. Special no-break and literalU2011 retain different code behavior. Existing23cache-state observations establish API feasibility only. Bounded preparation, current child/parent precedence, authoritative typed routes, exact semantic failure fallback, original4618body/seven-case guard/both readers and separate tab assertions remain prototype obligations. No new public API, fixedGREEN, mutation kill or independent review is claimed. F337 is an actual done provider. Whole integrated and final riders remain due.
+
+## F-X359 intake, Q-S961-INT-81
+
+Fresh repeated T5end-heading observations use two namespace forms and four successive rebuilds on both the attributed Base and current frozen F343fixed executable. All16actual rebuild observations succeed, while bookmark counts grow5,6,7,8 and the target changes_Toc5,_Toc6,_Toc7,_Toc8. Main XML grows67bytes per successive call without user input changes. Independent read-only investigation authenticates every receipt/XML and the identical canonical/Base/fix allocation branch90871e7b. It confirms no existing accepted-growth exception or registered owner for this accumulation. This is identity growth until existing resource/ID limits, not a measured memory/time or native Word failure.
+
+The INT registers F359sizeM after actual F343completion under Q81 and adopts the independent recommendation through the standing user ruling. Qualify and reuse an exact eligible surviving-heading-fragment target in its real physical owner. Preserve strict whole-paragraph classification, all existing markers and malformed/partial/crossing controls. Never delete markers by a_Toc prefix or relax owner/source authority. Actual design, semantic RED/GREEN, precise mutants, scoped qualification and independent microscope remain required. Registration fixes nothing, changes no baseline and grants no new public API. Evidence is s961-f343-t5-repeat-observe and independent s961-f359-t5-investigation-codex, investigation SHA8cd5d75d.
