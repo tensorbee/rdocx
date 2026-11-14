@@ -4607,3 +4607,7 @@ Q-S961-INT-65 registers the new F-X333 pass 4 quoted-tooltip mismatch as F-X353.
 ## S96.1 namespace intake, Q-S961-INT-66 and Q-S961-INT-67
 
 F-X354 owns generated note-wrapper namespace closure after F-X342. F-X355 owns final modeled-owner scope agreement for retained-content publication after F-X342. Both are confirmed pre-existing findings from F-X342 design probes, registered separately under the standing user ruling. The INT adopts the bounded recommendations without widening F-X342 or claiming completion. Independent designs, discriminating regressions and review remain required.
+
+### S96.1 existing-story findings, INT68 to INT71
+
+Q-S961-INT-68 and Q-S961-INT-69 remain inside F-X342's retained property namespace and producer-byte acceptance. Revise its unapproved design to fix attribute lexical preservation and the omitted paragraph-border route before approval. Q-S961-INT-70 and Q-S961-INT-71 remain inside F-X353's registered once-per-copy and no-unrelated-Field-credit invariants. Close exact Field ownership and mixed-demand charging before approval. The existing stories remain their S96.1 delivery owners, with no duplicate story, scope waiver, part-pool bypass or baseline change. The INT adopts these repairs under the standing user ruling.

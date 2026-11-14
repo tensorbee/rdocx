@@ -503,3 +503,16 @@ F-X335 is integrated at9e1ef01a after actual claim-Base RED, fixed extended regr
 ## S96.1 namespace intake, Q-S961-INT-66 and Q-S961-INT-67
 
 F-X354 owns generated note-wrapper namespace closure after F-X342. F-X355 owns final modeled-owner scope agreement for retained-content publication after F-X342. Both are confirmed pre-existing findings from F-X342 design probes, registered separately under the standing user ruling. The INT adopts the bounded recommendations without widening F-X342 or claiming completion. Independent designs, discriminating regressions and review remain required.
+
+## Existing-story finding intake, Q-S961-INT-68 to Q-S961-INT-71
+
+These findings are registered against their existing S96.1 owners and acceptance, as the earlier Q-S961-INT-58 disposition did for F-X337. They add no outside scope or duplicate delivery row. The INT adopts the following repairs under the standing user ruling, without another question. None is fixed or approved by this registration.
+
+| Intake | S96.1 story | Actual finding and required repair | Status |
+|---|---|---|---|
+| Q-S961-INT-68 | F-X342 | Contract pass1 D1: rewriting retained property attributes can corrupt a valid single-quoted producer value containing double quotes. Remove only the target namespace attribute bytes and preserve all other lexical bytes. Actual Native Base success and prototype refusal are retained in the independent report | Open, design revision3 required before approval |
+| Q-S961-INT-69 | F-X342 | Contract pass1 D2: the retained paragraph-border branch bypasses the adopted all-child namespace rule. Apply the same scoped rule to that route, preserving producer attributes and qualified names | Open, design revision3 required before approval |
+| Q-S961-INT-70 | F-X353 | Rejected prototype duplicate-call control grants20170 twice for the same copy. Enforce actual once-per-published-copy credit with bounded bookkeeping and sticky refusal, including replay and conflicting-catalog controls | Open, no prototype completion credit |
+| Q-S961-INT-71 | F-X353 | Rejected prototype two-Field control lets B consume79bytes of A's same-origin copy grant. Preserve exact OriginalFieldKey ownership through publication demand attribution, including mixed demand and scalar prepayment. A part-level pool or presence-only lookup is insufficient | Open, design approval blocked until actual invariant closure |
+
+The F-X342 review is `.claude/reviews/F-X342-design-contract-pass-1.md`,2defects0smells1nitpick. Its stale F-X334 readiness wording must also be corrected to approved revision4. The F-X353 source and actual RED observations are retained in `s961-f353-design-1/HANDOVER.md` custody. F-X353 has no approval or claim. All four findings must close in their owning story before its relevant checkpoint, with independent review and no acceptance reduction.
