@@ -9684,7 +9684,7 @@ After any model edit, the writer saves a run holding retained content with a dec
 
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X334
+**Depends on**: F-X334, F-X340
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md fields and generated content, 04-opc-and-packaging.md scoped publication.
 
