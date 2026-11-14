@@ -667,3 +667,7 @@ Set F334done only for this provider-prefix implementation checkpoint. The plan s
 ## F-X364 contract identity correction, Q-S961-INT-91
 
 Independent contract pass1 report9c66cd82 has0defects0smells1nitpick. Its N1 cites .claude/plans/F-X364-design.md:167, where the final lifecycle token names334ratherthanF364. The INT corrects that single factual label under existing F364A9 and registers Q91within the existing story. No new product issue, scope or duplicate F-ID is created. All138frozen prototype files and actual Native/source/public/mutant evidence remain unchanged. An independent pass2 must reach0defects0smells0nitpicks before approval. Actual canonical implementation, LOCAL and final gate obligations remain pending.
+
+## F-X364 bounded contract approval
+
+Independent contract pass2 report4f9abc1a closes N1and reaches0defects0smells0nitpicks, all138frozen inputs unchanged. The INT approves the exact physical-span and pre-child-state correction plus the named actual canonical genuine LOCAL gate. Actual claimed canonical Base RED/GREEN, strict scoped checks, HLD04/HLD10, independent implementation microscope and reviewed integration remain required before F363can consume the completed provider. Private15control/all72public/sixmutant proof is not actual canonical qualification, and inherited prototype Clippy/formatting limits remain explicit. Final union and delivery records remain pending.

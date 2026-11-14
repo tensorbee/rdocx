@@ -1,6 +1,6 @@
 # F-X364, Use physical modeled namespace-owner spans in BOM parts
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331
@@ -146,7 +146,8 @@ Expected unchanged. For sample input without a leading signature the displacemen
 
 - [x] INT adopted the exact private mechanism and separately granted a bounded prototype source phase. Independent different-agent contract review and INT approval still precede implementation claim.
 - [x] Prospective fixed span/child/frame/source/public proof, six real mutant kills and exact restoration complete in authorized scope. Actual canonical replay remains due.
-- [ ] Plan approval, actual canonical F331 dependency and claimed worker/own target.
+- [x] Actual independent contract closure and INT approval.
+- [ ] Actual canonical F331 dependency repin, claimed worker and own target.
 - [ ] Claim-Base RED and fixed complete scoped gates plus HLD files and independent microscope.
 - [ ] Exact reviewed integration and genuine LOCAL checkpoint before F363 claim, all final riders retained.
 
@@ -175,3 +176,9 @@ Prototype order is clarified to match the canonical design workflow: a separatel
 ## Independent contract pass1 factual correction
 
 Actual independent report9c66cd82 finds0defects0smells1nitpick. N1 asks that the final lifecycle line unambiguously name the F364 contract review instead of the334token. The INT corrects only that token and registers Q-S961-INT-91 against existing F364A9, no duplicate product story or scope change. All138frozen inputs, product, tests, guards and actual observations remain unchanged. Independent closure remains pending, no plan approval or new product execution is claimed.
+
+## INT contract approval
+
+Actual independent pass2 report4f9abc1a has0defects0smells0nitpicks after the Q91factual label correction. The INT read both complete reports and approves the bounded three-line producer contract and its exact genuine LOCAL provider gate. Representative proof is actual and authenticated at its private composition, including Native semantic RED, restored15controls, all72public cases and six precise mutants. No current-canonical qualification or completion is inferred.
+
+Actual F331 source and dependency completion must be re-pinned at claim. Implementation must use a fresh canonical worker and its exclusive target, port only the three-line production hunk and applicable existing-module assertions, preserve actual Base semantic RED, clear fixed direct/child/frame/replay/ordinary-source gates and strict current-canonical checks, update HLD04/HLD10 and obtain independent implementation microscope until0defects0smells0nitpicks. The unapproved F353/F362/F363 whole Native file and test-only known-refusal observations must not be transplanted. F363 must still clear its complete public/source gate on the integrated actual provider ancestor. Final Source/resource/binding/native/Word/hash49/CI/three-host and full sprint riders remain due. Plan stays approved until actual final acceptance and no baseline is rewritten.
