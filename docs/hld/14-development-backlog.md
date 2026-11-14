@@ -9749,7 +9749,7 @@ A `w:hyperlink` element that carries both an external `r:id` target and a `w:anc
 ### F-X349, Keep no-break and soft hyphens in field result text
 
 **Sprint**: S96.1
-**Size**: S
+**Size**: M
 **Depends on**: F-X337
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md Markdown conversion and text extraction.

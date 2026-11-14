@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 75 registered stories comprise 37 S, 21 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 75 registered stories comprise 36 S, 22 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -86,7 +86,7 @@
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | pending | - |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | pending | - |
-| F-X349 | Keep no-break and soft hyphens in field result text | S | pending | - |
+| F-X349 | Keep no-break and soft hyphens in field result text | M | pending | - |
 | F-X350 | Render templates whose body holds a complex PAGE field | S | pending | - |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | pending | - |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
@@ -579,3 +579,7 @@ The plan stays draft. Source is frozen while F356 and F353 hold the two writer l
 ## F-X344 design continuation
 
 Revision2 is a draft with exact six inline tag spellings, same-container top-stack pairing, retained raw diagnostics/resource budgets and all14current-writer neighbour spaces. Actual Base23observations reproduce11mismatches and both file APIs lose fallback bold. Deep300tags are accepted by the Base, not an already proved resource refusal. Eight parser event traces preserve original byte ranges. A parser dependency posthash was unavailable after the completed331target retired, so its prehash/executed binaries remain qualified without fullpostauthentication. No fixed compilation, all14current composition, mutants, scope gate or independent contract review is claimed. All remain due before approval.
+
+## F-X349 bounded design and sizing
+
+INT adopts the field-only projection option and sizeM for the existing scope. The draft maps all seven field content-text calls and nine owner-text computations, simple-field extraction, soft-only visibility, ordered scalar replacement and current accepted exporter content. Ordinary Run text stays at its existing contract. Special no-break and literalU2011 retain different code behavior. Existing23cache-state observations establish API feasibility only. Bounded preparation, current child/parent precedence, authoritative typed routes, exact semantic failure fallback, original4618body/seven-case guard/both readers and separate tab assertions remain prototype obligations. No new public API, fixedGREEN, mutation kill or independent review is claimed. F337 is an actual done provider. Whole integrated and final riders remain due.
