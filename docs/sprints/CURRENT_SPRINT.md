@@ -87,6 +87,9 @@
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | pending | - |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | pending | - |
 | F-X349 | Keep no-break and soft hyphens in field result text | S | pending | - |
+| F-X350 | Render templates whose body holds a complex PAGE field | S | pending | - |
+| F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | pending | - |
+| F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
 
 ## Sequencing note
 
@@ -362,6 +365,10 @@ The INT approved the F-X318 design on 2026-11-13 after three independent design 
 ## Word 16.115 user session checklist
 
 The single Word 16.115 session with the user, pinned under Q-S961-INT-34, carries these exports beyond the final native riders. F-X322 supplies the session package with preflight and postflight checks and its six fixtures. F-X327 A7 adds one fixture opened, toggled once for different odd and even pages, saved and inspected for its header references and setting. F-X329 A11 adds two template range exports from its `word-fixtures/`. Each story's plan names the exact files, and none of the added checks gates its story.
+
+## F-X350 to F-X352 intake
+
+On 2026-11-14, as the claude INT stopped its agents for the move to Codex, three more findings arrived. The F-X346 design draft found that an argument-free complex field such as PAGE in the body refuses any template render, the F-X344 design draft found that the importer drops the `<br>` the writer emits in headings and cells, and the F-X339 design contract pass 1 found that a nested range with an empty inner array refuses with an internal error. The claude INT moved them into S96.1 as F-X350 under Q-S961-INT-62, F-X351 under Q-S961-INT-63 and F-X352 under Q-S961-INT-64, by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. The same round widened F-X338 to scalars in body text boxes, F-X346 to form fields outside ranges and F-X349 to the positional tab.
 
 ## F-X349 intake
 

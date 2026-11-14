@@ -3600,6 +3600,9 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S |
 | F-X349 | Keep no-break and soft hyphens in field result text | S |
+| F-X350 | Render templates whose body holds a complex PAGE field | S |
+| F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S |
+| F-X352 | Render nested template ranges whose inner array is empty | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 

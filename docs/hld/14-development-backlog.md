@@ -9635,7 +9635,7 @@ Word Markdown conversion writes two adjacent code runs as `` `c``c` ``, which Co
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges.
 
-HLD 10 names one checked text box as a physical owner in which grammar 1 pairs `{% for %}` and `{% if %}` markers, but a range inside a VML or DrawingML text box refuses with `invalid template: structural or unmatched delimiter in scalar text` on the versioned route, and the document stays unchanged. Found by the F-X331 design revision 2 on 2026-11-14 and moved into S96.1 under Q-S961-INT-49, by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Establish which text boxes HLD 10 calls checked, then make a range in such a text box expand on the versioned, legacy, formatter and loop-only routes with both Word copies of an `mc:AlternateContent` text box kept equal, or, if the shapes in question are not checked, make HLD 10 state exactly which text boxes own ranges and pin the refusal for the others. Independent review and its own labelled commit. The hash harness is expected unchanged.
+HLD 10 names one checked text box as a physical owner in which grammar 1 pairs `{% for %}` and `{% if %}` markers, but a range inside a VML or DrawingML text box refuses with `invalid template: structural or unmatched delimiter in scalar text` on the versioned route, and the document stays unchanged. Found by the F-X331 design revision 2 on 2026-11-14 and moved into S96.1 under Q-S961-INT-49, by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. The F-X338 design draft traced the cause to body text boxes being scanned as raw text because the raw-text pass uses story-source offsets on a re-serialized main part, and the F-X339 design contract pass 1 found a scalar such as `{{ item }}` in a body text box inside a range refusing with `missing template path` for the same reason, which this story also fixes. Establish which text boxes HLD 10 calls checked, then make a range in such a text box expand on the versioned, legacy, formatter and loop-only routes with both Word copies of an `mc:AlternateContent` text box kept equal, or, if the shapes in question are not checked, make HLD 10 state exactly which text boxes own ranges and pin the refusal for the others. Independent review and its own labelled commit. The hash harness is expected unchanged.
 
 ### F-X339, Evaluate loop variables inside notes and comments of a template range
 
@@ -9715,7 +9715,7 @@ Word Markdown conversion writes neither the base text nor the annotation of a `w
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges.
 
-A grammar 1 `{% for %}` range in the main body refuses when an item holds a legacy form field such as a FORMTEXT field with its `w:ffData`, even when no header or footer copy is involved. Found by the F-X331 design contract pass 3 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-57 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make text, check box and drop-down form fields expand inside a range on the versioned, legacy, formatter and loop-only routes, give each copy's form field and its bookmark a distinct name in the way F-X331 renames bookmarks, keep a form field outside any range unchanged, and pin each kind. Independent review and its own labelled commit. The hash harness is expected unchanged.
+A grammar 1 `{% for %}` range in the main body refuses when an item holds a legacy form field such as a FORMTEXT field with its `w:ffData`, even when no header or footer copy is involved. The F-X346 design draft found the refusal is wider: FORMTEXT and FORMCHECKBOX fields refuse in any template render, outside a range too, because each inventory pass charges their field work again with no argument allowance. Found by the F-X331 design contract pass 3 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-57 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make text, check box and drop-down form fields expand inside a range on the versioned, legacy, formatter and loop-only routes, give each copy's form field and its bookmark a distinct name in the way F-X331 renames bookmarks, keep a form field outside any range unchanged, and pin each kind. Independent review and its own labelled commit. The hash harness is expected unchanged.
 
 ### F-X347, Keep settings children in the Word namespace under a group that rebinds w
 
@@ -9745,4 +9745,34 @@ A `w:hyperlink` element that carries both an external `r:id` target and a `w:anc
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md Markdown conversion and text extraction.
 
-The field display projection in rdocx-oxml (`CT_R::content_text`) writes nothing for a no-break hyphen or a soft hyphen inside a run of a complex field result, so every reader of that projection, Markdown conversion included, loses them, while the same characters outside a field are kept. Found by the F-X337 design revision 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-61 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Project both hyphens into a field's display segments the way the plain run readers do, check every consumer of that projection, and pin field result legs in Markdown conversion and text extraction. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds an affected field result, which the plan must then declare.
+The field display projection in rdocx-oxml (`CT_R::content_text`) writes nothing for a no-break hyphen, a soft hyphen or a positional tab inside a run of a complex field result, so every reader of that projection, Markdown conversion included, loses them, while the same characters outside a field are kept. Found by the F-X337 design revision 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-61 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Project both hyphens and the positional tab into a field's display segments the way the plain run readers do, check every consumer of that projection, and pin field result legs in Markdown conversion and text extraction. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds an affected field result, which the plan must then declare.
+
+### F-X350, Render templates whose body holds a complex PAGE field
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X346
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md template rendering.
+
+A template render refuses when the main body holds a complex field with no argument, such as a PAGE field, because each template inventory pass recomposes the body and charges every field again while an argument-free field gets too small an allowance to cover that. Found by the F-X346 design draft on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-62 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make argument-free complex fields in the body, in headers and footers and inside ranges render on every route with a bounded allowance, and pin PAGE, NUMPAGES, DATE and SECTION legs. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X351, Import the line breaks Markdown conversion writes in headings and table cells
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X344
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md Markdown conversion.
+
+Word Markdown conversion writes a line break inside a heading or a table cell as `<br>`, but `Document::from_markdown` and `open_markdown` drop it as raw HTML, so the break is lost on a round trip. Found by the F-X344 design draft on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-63 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make the importer read exactly the `<br>` the writer emits in those contexts as a line break, keep diagnosing every other raw HTML, and prove the round trip. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X352, Render nested template ranges whose inner array is empty
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X339
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md template ranges.
+
+A nested `{% for %}` range whose outer body holds only the inner range refuses with the internal `document fragment main body is empty` when one inner array is empty, for example `groups: [{name: A, items: []}, {name: B, items: [b1]}]`, while the same template renders when the outer body also holds a paragraph. Found by the F-X339 design contract pass 1 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-64 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make an empty inner iteration contribute nothing on every route, keep a genuinely malformed template refusing with a named error, and pin nested body, row and cell legs. Independent review and its own labelled commit. The hash harness is expected unchanged.
