@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 370 | 323 | 22 | 21 |
-| **Total** | **701** | **605** | **22** | **70** |
+| X, Cross-cutting | 371 | 323 | 22 | 22 |
+| **Total** | **702** | **605** | **22** | **71** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -925,6 +925,7 @@ HLD14 contract before adopting contributor changes.
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S96.1 | S | pending |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S96.1 | S | pending |
 | F-X345 | Write ruby text in Markdown conversion | S96.1 | S | pending |
+| F-X346 | Expand template ranges that hold legacy form fields | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

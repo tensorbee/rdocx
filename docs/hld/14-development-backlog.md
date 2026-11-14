@@ -9706,3 +9706,13 @@ Word Markdown conversion falls back to inline `<strong>`, `<em>` and `<del>` HTM
 **Spec reference**: 10-bindings-spec.md Markdown conversion.
 
 Word Markdown conversion writes neither the base text nor the annotation of a `w:ruby` run, so that text is lost from the Markdown. Found by the F-X335 design contract pass 3 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-56 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Write the ruby base text in reading order, with the annotation in a form CommonMark renders as written, and pin the neighbour cases against pinned pulldown-cmark and cmark-gfm. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds a ruby run, which the plan must then declare.
+
+### F-X346, Expand template ranges that hold legacy form fields
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X331
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md template ranges.
+
+A grammar 1 `{% for %}` range in the main body refuses when an item holds a legacy form field such as a FORMTEXT field with its `w:ffData`, even when no header or footer copy is involved. Found by the F-X331 design contract pass 3 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-57 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make text, check box and drop-down form fields expand inside a range on the versioned, legacy, formatter and loop-only routes, give each copy's form field and its bookmark a distinct name in the way F-X331 renames bookmarks, keep a form field outside any range unchanged, and pin each kind. Independent review and its own labelled commit. The hash harness is expected unchanged.
