@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X331
+**Depends on**: F-X331, F-X364
 **Test gate**: regression
 
 Normal design by Codex INT under Q-S961-INT-87. No product, prototype, Cargo or target write. The actual finding is an existing whole-input coordinate producer, executed in a composed Native artifact with exact canonical scanner bodies. No separately built canonical Native result or fixed GREEN is claimed. Another actual agent must independently review this plan.
@@ -158,3 +158,7 @@ The concrete existing function, actual caller map, coordinate rule and direct/pu
 | Q-F363-3 | Whole/fragment coordinates | Correct this whole-part producer only, keep relative tag-reader contract, independently assert all physical keys/ranges |
 
 Standing user instruction resolves the INT directions without another question. It does not approve unverified evidence. Another actual agent must review this INT-authored design.
+
+## Downstream provider discovered during prototype
+
+Q-S961-INT-90 registers the separate F364 modeled namespace-owner whole-part span repair. Fixed F363 direct/scoped coordinates pass, but composed public body calls retain18marked namespace-marker refusals, with24plain and6marked successes. No public GREEN or provider completion is claimed. F364 now formally precedes F363. The existing genuine LOCAL gate still requires fixed direct/public/source GREEN and actual integrated F364 ancestry, with no acceptance waiver or consumer-side offset patch. The initial unmarked related whole-table fixture failures are nonadmitted test attempts and must be replaced by existing admitted row-loop controls. Prototype proofs remain separately attributed and the plan stays draft.

@@ -9930,7 +9930,7 @@ Normal design must name every Program/Item caller, current model/storage invalid
 
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X331
+**Depends on**: F-X331, F-X364
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md exact-input BOM displacement and preserved Source, 10-bindings-spec.md checked template body/related/table owners and staged rendering.
 
@@ -9939,3 +9939,17 @@ template_direct_table_children (`crates/rdocx/src/document.rs:19251-19320`) reco
 Compute the existing story_xml_source_displacement once for this actual whole input and translate every recorded before/after position that indexes that input. Preserve fragment-relative story_element_end behavior and existing table-child/opaque/namespace admission. Do not strip BOMs, normalize raw bytes, add a constant to local fragments or recover source identity by value. Prove table keys, row and preserved-child ranges against independently located actual bytes, including empty/end events, aliases, nested tables, control/foreign/opaque content, multibyte text and interior U+FEFF. Exercise actual Native scoped and unscoped preparation and admitted nested table/range rendering with plain/marked body/header/footer partners, save/reopen, source/refusal and callback policy. Keep unsupported/malformed input behavior unchanged. No public API, file/module, allowance or output baseline change is selected.
 
 F309's ordinary story-offset implementation is already integrated source, with its own retained final debt. F343 keeps its separately approved generated/style scope. This bounded table-template successor does not erase either history or claim their final acceptance. F362 must consume the actual approved LOCAL F363 checkpoint before claim and re-pin its proposed private carrier. A source-aware direct/public regression, actual predecessor RED/fixed GREEN, meaningful precise mutants, independent contract/microscope until0defects0smells0nitpicks and a separate labelled behavior commit remain required. The49entry hash baseline is expected unchanged and never re-recorded. Final integrated Source/binding/Word/native/risk/compatibility union remains pending.
+
+### F-X364, Use physical modeled namespace-owner spans in BOM parts
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X331
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md exact-input physical BOM offsets, retained namespace-owner and Source preservation, 10-bindings-spec.md existing checked template publication and save/reopen.
+
+modeled_owner_piece_spans (`crates/rdocx/src/document.rs:3660-3795`) records bare quick-xml positions, while namespace_owners_from_spans at4511 slices the actual whole input and calls namespace_owner_markers at4253. Actual rendered plain output772bytes is accepted. Adding only EFBBBF yields physical table94..418 but reported91..415, whose slice truncates the closing tag and refuses with invalid namespace owner marker: tag not closed. Actual observer91297f2e/source5d451910 and five complete function bodies authenticate canonical2753bd71 applicability in the composed Native artifact. This became reachable after the isolated F363 table-child repair. The composed public body matrix is24plain successes,6marked successes and18marked refusals, not full GREEN. Registered under Q-S961-INT-90 by the user's standing instruction to fix every finding and adopt INT recommendations.
+
+Compute the existing story_xml_source_displacement once for the exact whole input and translate every start/end used as physical ranges or child entry/exit coordinates. Preserve modeled owner/body/child eligibility, alias/rebinding/opaque/declaration rules, namespace markers and logical snapshots, parser errors and actual paid source work. Fragment-relative readers keep their current coordinates. Do not strip a leading mark, add3to every input, adjust only a slicing consumer or repair owner correspondence by text/part-name equality. Independently assert exact physical owner slices against original bytes for Start/Empty/End, nested owners, plain/marked declaration/alias/multibyte/interior FEFF and head-child-tail projection. Keep invalid/ineligible child controls and original raw/XML/snapshot semantics. Prove namespace-marker discovery and admitted public template mutation/save/reopen routes with the actual F363 composition while retaining ordinary marked document/owner controls. Invalid unmarked Base fixtures confer no new admission.
+
+F364 is a separate provider before F363's actual LOCAL public gate and therefore before F362 claim. F363 still owns only its table-child scanner. Approval needs actual prototype proof, meaningful precise mutants/restoration and independent contract review. Implementation needs actual claimed canonical Base RED/GREEN, scoped checks, HLD04/HLD10 and independent microscope until0defects0smells0nitpicks. A genuine LOCAL provider checkpoint must be explicitly approved and integrated as the consumer ancestor. Existing F309/F343 histories stay intact, all final Source/binding/native/Word/hash49/compatibility riders remain due, and no baseline may be re-recorded.

@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 80 registered stories comprise 39 S, 24 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 81 registered stories comprise 40 S, 24 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -101,6 +101,7 @@
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
 | F-X363 | Use physical template table-child offsets in BOM parts | S | pending | - |
+| F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | pending | - |
 
 ## Sequencing note
 
@@ -648,3 +649,9 @@ The INT adopts the worker's in-scope finding under the existing per-position nam
 ## F-X359 evidence label correction, Q-S961-INT-89
 
 Normal design continuation found that the immutable investigation prose names allocation branch90871e7b, but FUNCTION-IDENTITIES.json actually records1a5229ee for canonical/Base/fix. No exact908slice was recovered. The INT corrects the shared labels, preserving old evidence. A new explicit source selector slice, from the first for-source loop inside rebuild_toc_reporting_rebuilt to the following bookmark-remap branch, independently hashes a717e8de on all three authenticated source files. This is static source applicability, not a new runtime or whole-function identity claim. All16rebuild/XML observations and their original producer boundaries remain unchanged. Q89 is documentation correction within existing F359, with independent contract review still pending.
+
+## F-X364 modeled namespace-owner coordinate intake, Q-S961-INT-90
+
+After the isolated F363 scanner repair, actual composed public body calls produce24plain successes,6marked successes and18marked namespace-marker refusals. A second unchanged whole-part producer records logical ranges. A real772byte rendered plain output passes the existing nested namespace reader. Adding only its leading UTF8 mark gives actual table94..418 but modeled_owner_piece_spans records91..415. namespace_owners_from_spans slices that truncated source and namespace_owner_markers refuses with tag not closed. The five complete executed producer/caller/marker bodies match current canonical2753bd71. The exact source5d451910, observer91297f2e, two fixtures1f94b7fe/d3d92c3a and receipts are authenticated. This is canonical-body execution in an explicitly composed artifact, not a newly compiled canonical Native gate or a repaired public route.
+
+The INT registers F364sizeS after F331 and before F363, adopting the physical-span repair under the standing user ruling. F363 retains its separate table-child fix and every public success obligation. Translate every whole-input position in modeled_owner_piece_spans using the existing exact-input displacement, including physical child entry/exit comparisons and Start/Empty/End spans. Keep owner grammar, namespace declarations, snapshots, source work and relative fragment readers unchanged. Never repair the consumer by truncating/normalizing raw bytes or searching by equal text. Actual independent-coordinate and paired public evidence, normal design/reviews/implementation and an approved genuine LOCAL checkpoint remain required. No allowance, public API, baseline or prior F309 history changes. The two nonadmitted related whole-table fixtures fail plain Base too and remain rejected test attempts, not newly supported inputs or F364 regressions.

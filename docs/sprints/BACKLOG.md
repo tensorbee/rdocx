@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 388 | 327 | 23 | 34 |
-| **Total** | **719** | **609** | **23** | **83** |
+| X, Cross-cutting | 389 | 327 | 23 | 35 |
+| **Total** | **720** | **609** | **23** | **84** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -943,6 +943,7 @@ HLD14 contract before adopting contributor changes.
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S96.1 | S | in-progress |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | S96.1 | M | pending |
 | F-X363 | Use physical template table-child offsets in BOM parts | S96.1 | S | pending |
+| F-X364 | Use physical modeled namespace-owner spans in BOM parts | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
