@@ -1,0 +1,136 @@
+# F-X338, Expand template ranges owned by a text box
+
+**Status**: draft
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X331
+**Test gate**: regression
+
+Normal design drafted by Codex agent `/root/contract_337` and adopted as canonical draft by the INT after the full candidate and custody handover were read. The private draft phase wrote no product, Cargo, canonical status or commit. The INT supplies the explicit consumer/evidence tables below. Neither author may independently review this contract. No approval or implementation is claimed.
+
+## Problem
+
+prepare_unowned_textbox_edits (template.rs:2486-2540) excludes checked text-box ranges by copying program.ranges, which are positions in that program's source. template_raw_sources_scoped (document.rs:53829-53856) supplies main-part model serialization but related-part retained package bytes. Reusing story-source ranges on a different raw main serialization can let an already checked body box enter the raw literal pass. Structural markers and lexical loop variables then get scalar-only treatment and refuse. Formatter scalars are misclassified as unowned raw boxes. The handover's observed B1 displacement95 is one fixture, never a valid general translation constant.
+
+HLD14 Q-S961-INT-49 requires actual text-box ownership, VML/DML/AlternateContent, versioned/legacy/formatter/loop-only expansion, body-range lexical variables and equal Word alternate copies. The adopted remedy is coordinate alignment in the raw pass, not weakening Source admission, allowing structural markers in a scalar parser, skipping all raw boxes or changing which unsupported source is silently editable.
+
+## Spec reference
+
+- docs/hld/10-bindings-spec.md:2912-2948, Native template grammar and physical owners, main body/cell/header/footer/normal note/checked text box, lexical loop scopes, crossed-owner refusal and TextBox formatter original paragraph context.
+- docs/hld/04-opc-and-packaging.md:2230-2245, versioned template staged fragment transaction, identity allocation, related header/footer programs and single final publication.
+- docs/hld/14-development-backlog.md F-X338 heading and Q-S961-INT-49, exact range/loop-variable/both-copy acceptance, dependencyF331.
+- Current approved .claude/plans/F-X331-design.md, first-copy unique-name retention and accepted limits, actual current LOCAL provider. Existing Source/Field authority and publication contracts remain binding. No rejected F333 candidate is an approved provider.
+
+## Dependency readiness
+
+F331 has an actual LOCAL implementation checkpoint, not merely an approved contract. The claim must verify its integrated source remains an ancestor and authenticate the current selector fixes. This draft is unapproved. Representative current-source prototype, the B15/X2 discriminator and complete callback/source proof remain required before contract closure. Actual claim and implementation still require independent approval and a source lease.
+
+## Source/evidence identity and limits
+
+Current canonical templatef8c1710f6cbc6f2cee5ad20938a030a587d1329698d1a7ff167050073a344bf8 and document075a539d53b387acddd65671e180cddc6416d8b5f4ecf17d30e2cf4839eea0f5 are byte-identical to custody proto/i331 files. Current fieldb8a94c86 differs from historicald661d72e due to actual F331 microscope remediation. INT reports actual331LOCAL891151da. Exact current source pins and custody artifacts are in SOURCE-PINS.json. This proves source applicability of the offset algorithm observations in unchanged files, not actual current full composition or a new successful binary.
+
+Historical prototype application scriptc3e039b88908f943b48f4ef011dd0e29f434bec9c94e0ee0bc74ed58dfd9e701 creates private template401b8d64/document9d1a9fcd from old provider. Reparsed logs show Base37/fix37 observations,29 changed outputs, X1 differs34, X3 differs29, X2 differs0. HISTORICAL-OBSERVATIONS.json lists each key. B12's changed refusal message is included in29, so29 is not a count of repaired successful cases. The old test harness prints result/count/output/calls. exit0 does not assert all semantic expectations. This is observational feasibility, not an asserting37-leg GREEN.
+
+The handover says0/1/3 but the retained source actually uses0/2/3 (default items one,two). Explicit1item is pending. B15 headerAlternateContent was added to the source after the recorded37-leg execution and has no actual result. No matching old binary/source receipt for the augmented B15 probe is asserted. Historical X2 has zero changed observations, not a killed mutant. Its necessity/equivalence remains unresolved. No helper deletion is authorized by this draft.
+
+Old fix-fx329-worker.log prints70rows and ends FAILED on the old pre-F331-repin expected aggregate. They reportedly match historical F331r4 outputs and can inform comparison only. They are not a passing currentF329 run. Current F331 already deliberately repinned44 of70 and passed its asserting test. that current70-row contract is the comparison target for F338, without adopting old failure as a current pass. Historical chain was interrupted before broad lib/fmt/clippy/harness completion, none promoted here.
+
+## Approach
+
+Shipping changes only existing template.rs and document.rs, tests only their existing test modules or existing integration_test.rs/regression_test.rs. No public API, binding, module, trait, generic, crate, dependency or flag. Candidate existing-file concrete signature:
+
+pub(crate) fn template_text_box_ranges(xml: &[u8], root_kind: StoryKind, indices: &HashSet<usize>) -> Result<Vec<Range<usize>>>
+
+This is crate-private and performs actual namespace-aware owner discovery, canonical coordinate selection and optional paired-copy analysis. It has the actual template raw exclusion caller, not a public forwarding surface.
+
+Collect checked physical TextBox program keys recursively as (part, StoryKind::TextBox, owner_index), plus the part's actual root kind from the program roots. Do not copy program byte offsets to a new source. Checked means every qualified w:txbxContent that the existing story scanner exposes as a typed TextBox owner and the existing template compiler admits as a program. A physical box under w:object is checked if this actual discovery admits it. wrapper spelling alone does not make it raw. VML/DML are carrier forms, not separate text-box ownership APIs. Table-cell programs inside a box and nested boxes retain the existing owner hierarchy and lexical scope.
+
+For each (part, original ScopedWordSource) returned by template_raw_sources_scoped, run existing scan_story_owners(original.as_bytes(), actual_root_kind, false, None). Resolve the checked owner indices in THIS exact buffer. Scanner sorts physical starts then assigns per-kind owner_index (:20507-20512). Return each selected owner.full range, plus paired branch ranges if the existing validated paired_scoped_ranges supplies them. Do not infer offsets from a95-byte prefix or use the original package input for a main model source. Do not match boxes by text, shape id, substring, or the same index in a different part. The owning-part name and scanner's namespace-aware owner ordering are part of the key.
+
+Require correspondence for every requested checked index in the exact selected raw source before excluding. An absent/ambiguous owner mapping or changed root correspondence fails with a named template error on the staging candidate, not permission to process that checked box as raw. The existing retain_original_template_locations checks and original source owner lineage remain the authority for callbacks. Owner-index scanning is a locator, not a minted Source/Field credit or proof that any arbitrary new bytes are original. Add explicit discriminators for mixed checked/unowned sibling shapes, canonical root declarations/attributes/whitespace and shifted physical offsets, including differing offsets across two boxes. Do not validate correspondence using a hardcoded byte fingerprint that legitimate serialization changes.
+
+Sort nonempty ranges by start then reverse end and union strictly overlapping intervals, preserving touching intervals separately. This covers nested boxes and overlapping physical alternate-copy ranges. Use these exact ranges as exclusions for BOTH existing replace_original_template_literals calls on original/discovered sources. Preserve their existing source/output provenance and operand dependency collection. Checked programs execute through the existing typed template engine only. raw unowned scalars keep their original accepted/refused built-in/formatter policy.
+
+The retained prototype calls paired_scoped_ranges for selected owners. X2 removes that extra pairing but historical37 observations are identical. B15 header AC and a discriminating mixed checked/unchecked alternate-branch fixture are mandatory before deciding minimal implementation. If actual proof shows duplicate exclusion unnecessary because current story/raw selection already covers every relevant physical alias, remove only that proved-equivalent extra branch in a subsequent coordinated prototype revision, preserving required equal outputs. If it is necessary, retain it and a genuine asserting semantic kill. This checkpoint does not choose helper removal, assert X2RED or excuse asymmetric output. Paired-copy asymmetry must retain its existing named refusal and atomicity, not be hidden by broad exclusion.
+
+## Public compatibility and actual ownership
+
+All existing Native template signatures remain unchanged. Python template legacy/grammar_version dispatch delegates same Native behavior, no new formatter callback. CLI/WASM gain no template surface. Grammar1 and legacy continue their existing marker syntax, formatter uses grammar1, version!=1 refusal stays. Checked body text-box scalar callbacks now succeed with original TextBox paragraph locations where the bug previously refused. This is an intentional public behavior repair, part of final SemVer union/F321 without a version choice here.
+
+Callbacks occur once per original scalar occurrence in final physical order, with TextBox story kind, actual main/header/footer owning part, checked paragraph index/path and lexical variable name. Word's paired alternate copies do not duplicate callback invocations. The formatter's validated result reaches corresponding admitted copies through existing publication, not an extra unlocated callback. No callback on skipped empty loops. false conditions remove their content. No user-source mutation on callback error, malformed marker, missing value, crossed physical owner or failed paired topology. Existing nonqualified raw text-box and chart callback refusals remain.
+
+## Consumer map
+
+| Rule | Actual consumers | Required lifecycle and evidence |
+|---|---|---|
+| Raw exclusion | prepare_unowned_textbox_edits and both replace_original_template_literals calls | Resolve checked physical owners in the exact current raw buffer, A6 |
+| Checked expansion | Existing versioned, legacy, formatter and admitted loop-only renderer | Main/related, nested body/row/cell and VML/DML/paired owners, A1-A4 |
+| Formatter publication | Existing TextBox location and validated alias publication | Original part/paragraph/path, final order, once per logical occurrence, A5 |
+| Source identity and copies | Existing scoped Source and F331 copy/reference policy | No new authority, unchanged applicable126/70 assertions, A6/A7 |
+| Python | Existing template legacy/grammar_version dispatch | Same Native behavior, no new formatter surface, final binding rider |
+| CLI/WASM | No template entrypoint added | No new exposure claimed |
+
+## Behavior contracts and evidence
+
+| Contract | Exact boundary | Current evidence and missing proof |
+|---|---|---|
+| Coordinate selection | Part/root/checked owner index locates range in actual supplied raw bytes, never fixed95 or another serialization | Historical37 observations, actual revised prototype and shifted-sibling proof pending |
+| Alias ownership | Existing validated paired copies stay equal, callbacks once | Old X2 equivalent on37 observations, actual B15/mixed-alias discriminator pending |
+| Admitted versus raw | Checked typed programs execute structurally, unowned raw callbacks keep existing refusal | Historical B4/B14 change attributed, full current callback assertions pending |
+| Copy identity | Preserve actual first-copy names and Source lineage | Actual331 provider done, current126/70 consumer comparison pending |
+| Failure publication | Existing staged atomicity and callback validation | No new public signature/error policy, actual held/fresh/reopen controls pending |
+
+## Acceptance criteria
+
+A1 checked VML and DrawingML boxes, in body beside ordinary text and in their own paragraph, range inside box and outer body range holding box, expand with0/1/3items plus retained2item control through versioned/legacy/formatter and loop-only. Exact visible text, substitution count, absence of active template markers and unchanged unrelated drawing data are separate assertions.
+A2 mc:AlternateContent contains equal typed choice/fallback box contents after the same edits, including0/1/3items, both main and related header/footer. Preserve branch order/attributes/unsupported opaque children, actual existing pairing refusal and shape relationships. B15 Base/fix/X2 actual evidence due. No helper drop before disposition.
+A3 nested body loop containing a text-box inner loop and text-box-owned nested if/for, lexical shadowing, empty inner/outer cases and adjacent box siblings maintain physical owner scope. Crossing markers into/out of a box or across separate boxes refuse atomically. Existing F352 empty-inner-owner work remains separate if a confirmed independent case reaches its owned gap, no hidden weakening here.
+A4 body/header/footer, default/first/even related owner identities, VML/DML/AC/object carriers, own-paragraph and nested/table-cell contexts. Discovery defines admitted checked owner, not a carrier hardcoded whitelist. Foreign/rebound txbxContent, opaque/unadmitted raw shapes and unsupported program cases preserve existing refusal/fallback, with exact witness. Body textbox relationships belong to main. related textbox relationships belong to their related part.
+A5 original scalar-onlyB4 and objectB14 formatter behavior changes are declared. Actual callback TextBox/part/path/order/count and custom formatting publication assertions, zeroitems skip loop callbacks, alias copies do not duplicate callbacks. Raw/unqualified source still refuses formatter before callback. Error leaves source/package/live handles unchanged.
+A6 map every checked index to exact raw-source range, multiple shifted siblings/nested boxes, nonempty/sorted/overlap-union/touching rules, empty-owner/no-markers/no-op input, canonical root normalization and multibyte prefixes. Never fixed95. Current Source admission, dependency provenance, per-copy/replay/capture allowance and named underived-input refusal remain unchanged. Tests must detect excluded checked content, not simply successful output after raising a budget.
+A7 F331 original asserting126 and current F32970rows remain their actual approved expectations. Text-box E9 first copy keeps TB and later names fresh. body outsideREF resolves to first. Zeroitems retains approved missing-target behavior. Current F331 lexer and target-field controls stay, old rejected F333 compositional evidence receives no provider credit.
+A8 saved/reopened paragraphs/story inventory, raw XML branches and exact copied-part relationships agree. Read/no-op save preserves applicable original bytes under existing serializer policy. Expected49hash unchanged, no rerecord. No native Word/render proof inferred from reopen.
+
+## Test matrix
+
+| Combination | Decisive requirement | Wrong implementation rejected |
+|---|---|---|
+|0/1/3 plus historical2, main/related, VML/DML/AC | A1/A2 exact values/branches/counts | Fixed95 and main-only repair |
+| Nested/shifted siblings and row/cell/object | A3/A4/A6 exact raw owner correspondence | Text matching, wrong part/index, skipped nested exclusion |
+| Formatter plus paired aliases | A5 original location and once-only callback | Raw reprocessing or duplicate callback |
+| B15 and mixed alias, Base/fix/X2 | A2 actual discriminator or proved equivalence | Invented kill or premature helper deletion |
+| Source/refusal/current331 controls | A6-A8 exact authority and established expected outputs | Budget increase, stale source or aggregate repin |
+
+## Test plan
+
+Representative prototype remains pending lease. Authenticate actual claim Base/full inputs/configs/cwd/manifests with exclusive Base/fix targets. Never use the removed historical s961-f338 trees/targets or another story's target. Add asserting tests in existing entrypoints, not the old new tests/fx338_probe.rs binary. Base must compile and fail semantic expectations on checked body ranges/formatter context while aligned header controls pass. fixed must pass exact same assertions.
+
+Reuse historical37 case construction only after current source applicability and outcome parsing are explicit. Upgrade printed observations to assertions. Run B15 and new1item/footer/current-source/source-alignment controls actual Base/fix. Investigate X2 with exact producer hashes, no discard or equivalent-to-RED relabel. Rebuild only invalidated focused evidence. Mutants X1removecheckedexclusion and X3oldmainoffsets must compile and fail named assertions, plus wrongpart/index, fixed95 displacement, missing nested exclusion, touching interval union bug and duplicated formatter callback as earned concrete variants. Paired-copy mutant disposition follows actual B15 discriminator. Source restore hashes guard sequential runs. no shared target or concurrent compiler mutation.
+
+Local earned checks are affected text-box assertions, existing source alignment/paired topology controls, current F32970-row test and F331126 cases where current product applicability requires them, relevant legacy/versioned/formatter/binding dispatch control, fmt/scoped strictclippy/prose/adapters. Whole unaffected test binaries, workspace/native/Word/binding/package risk union and final49/seven-sample checks are integrated gates. Do not rerun whole binaries from the old handover merely to refresh a report. All final qualified riders remain due, no full GREEN inference.
+
+## HLD impact
+
+Update docs/hld/10-bindings-spec.md Native template paragraph: checked text boxes are precisely qualified w:txbxContent owners admitted by existing story discovery/template programs, including admitted VML/DML/paired/object carrier forms, all owning parts, and body checked scalars now give original TextBox formatter locations. Keep unowned raw/chart formatter refusal separate. State markers pair within one admitted physical owner and both validated Word copies stay equal. No HLD14 scope replacement or new blanket raw textbox support. HLD04 staged Source/Field authority remains unchanged, no allowance increase or new authority API.
+
+## Risk routing
+
+Shared semantic behavior and grammar: same-input three Native routes/loop-only/Pythondispatch, zero/one/many/nested/cross-owner cases. Parser/source-offset publication: HLD04 staged transaction and HLD06 schema-order preservation, namespaces/multibyte/raw lexical bytes and exact original-current range correspondence. Cached projections: original callback locations and rediscovery after raw edits, held/fresh/reopened output. XML relocation: alternate branches/shape relationships and actual owning-part mappings, no off-schema parent invention. Public behavioral repair: formatter location success, final SemVer union. Source/Field work ledger and resource riders remain integrated qualification. No new public API/module/trait/flag/dependency, no font/layout baseline/performance measurement claim.
+
+## Implementation checklist
+
+- [ ] Claim only after doneF331 and source lease, freeze actual current-source/config/cwd/manifest/exclusive targets.
+- [ ] Convert retained observation fixture to existing-file asserting test, actual BaseRED/fixedGREEN and0/1/3items across main/header/footer.
+- [ ] Implement exact raw-source owner-index range mapping and preserve Source/Field authority. no95constant.
+- [ ] Complete actual B15/X2 discriminatory proof before simplifying paired branch/helper, preserve historical evidence.
+- [ ] Formatter originalTextBoxlocation/order/once-per-occurrence and no-mutation controls, nested/cross-owner/foreign/raw controls.
+- [ ] Current applicable F32970/F331126 assertions, source restoration and meaningful mutants.
+- [ ] HLD10 bounded edit, earned scoped gates and independent contract/code microscope until0D0S0N, final riders pending.
+
+## Contract closure
+
+Current template/document source exactly matches the historical affected files,37 observational legs and mutant output differences are independently recomputed from retained logs. Historical field producer differs from current actual331. No new product compiled, no asserting37GREEN, no current70rowpass, B15/X2/1item/footer and full current composition remain unverified. Source prototype lease is the immediate execution prerequisite. Actual outcome may require a private revision, not approval inferred from this design. No outside finding or new intake asserted.
+
+## Open questions
+
+Q1 checked owner definition: recommend existing qualified story discovery/template admission, including actual admitted object-wrapped boxes, no speculative carrier whitelist. Q2 locator: canonical raw-source owner-index alignment keyed by actual part/root, no fixedoffset/textmatch and no Sourcecredit. Q3 pairedhelper:X2 currently equivalent on37 printed observations, preserve candidate until B15/mixedalias proves retained necessity or safe exactbranch removal. Q4 compatibility: declare checked body formatter success/originalTextBoxlocations and preserve unowned refusal. Q5 oldcounts: retain0/2/3historicalobservations, add actual1item and footer coverage. old F329failure remains historical. These are candidate recommendations, no selfapproval or execution claim.
