@@ -3577,7 +3577,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X325 | Keep rpptx-cli lint-clean without the default template feature | S |
 | F-X326 | Remove the temporary directories the issue435 tests create | S |
 | F-X327 | Evaluate fields in even headers and footers while even and odd headers are off | S |
-| F-X320 | Write story editor cell paragraphs without redundant namespace declarations | S |
+| F-X320 | Write story editor items without redundant namespace declarations | M |
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S |
 | F-X329 | Give template range copies their own header pictures and references | M |
 | F-X330 | Keep document text literal in Markdown conversion | S |

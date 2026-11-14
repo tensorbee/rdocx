@@ -9447,10 +9447,10 @@ When a rich mail merge imports a fragment that carries a section break, its head
 
 The region row path of rich mail merge renames a fragment's bookmarks a second time after import (`field.rs` near the region row fragment remap), while the fragment's note and comment copies keep the names the import gave them, so their REF fields and anchors can point at bookmarks that no longer exist. Found by source reading during the F-X316 microscope on 2026-11-13. Apply the remap to the record's companions, as F-X316 does for sections, or rename once. Use existing carriers with actual predecessor RED and fixed GREEN, independent review and its own labelled commit. The hash harness is expected unchanged. No new public API, file or module is selected by registration.
 
-### F-X320, Write story editor cell paragraphs without redundant namespace declarations
+### F-X320, Write story editor items without redundant namespace declarations
 
 **Sprint**: S96.1
-**Size**: S
+**Size**: M
 **Depends on**: none
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md story source publication.
