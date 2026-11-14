@@ -1,6 +1,6 @@
 # F-X361, Reuse template Source buffers for byte-identical edit plans
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331
@@ -200,7 +200,7 @@ Expected unchanged by this exact-byte optimization. Preserve the49-entry baselin
 
 ## Implementation checklist
 
-- [ ] Independent contract review and INT approval, then actual current-source claim/start under an explicit source lease.
+- [x] Independent contract review and INT approval. Actual current-source claim/start under an explicit source lease remains required.
 - [ ] Re-pin helper/caller/lower Source identities and actual F331 dependency checkpoint, capture full inputs and exclusive physical-tree target.
 - [ ] Add existing-document.rs asserting tests and actual current-source RED/control outcomes before the helper edit.
 - [ ] Add private complete validator/filter, preserve shared/owned carriers and leave the direct borrowed producer unchanged.
@@ -221,3 +221,7 @@ The affected operations and signatures already exist. Empty and all-noop transpo
 | Relation to large refusals | F353/F362, F361 scope | No formal353 dependency or causal claim. Twelve outcomes unchanged, three identity plans discarded | Actual retained Native receipt893e4f90, separate source/cause attribution |
 
 No new user decision is requested. No source slot is held by this designer, no Cargo/prototype is executed, and another author must independently review F361.
+
+## INT contract approval
+
+Independent design contract pass1, reportfead83a2ad380c511276132c237cee40968dd725e85c5e5f90467921dd0ddd11, reports0defects0smells0nitpicks. The INT approves this bounded contract after reading the full review and checking its current-helper and retained-producer boundaries. No current Native implementation test, larger-case repair or F353/F362 qualification is inferred. The actual claim must re-pin current helpers/lower operation, add tests to the real existing module, obtain semantic BaseRED and fixed/negative/restored GREEN, update HLD04 and obtain a separate independent implementation microscope. Actual source lease and normal claim/start still follow. Final union gates remain pending, no baseline change.

@@ -625,3 +625,7 @@ Behaviorb038a854 and handoff9b12a6f5 integrated byte-exact asdb5c0e19, with the 
 ## F-X343 contract citation cleanup, Q-S961-INT-85
 
 Independent contract pass1 reports0defects0smells1nitpick. N1 identifies a repeated correct unit/public count phrase in each Q79a/Q79b/Q79c row of the existing F-X343 plan. The INT removes those duplicate phrases only. This is registered against existing F-X343, without a duplicate feature or product scope. Independent pass2 reports0defects0smells0nitpicks and the INT approves the design. Q85 closes for documentation only. The source, actual F334/F340 prerequisite completion and all final acceptance debt remain unchanged.
+
+## F-X361 bounded design approval
+
+Independent contract pass1 reports0defects0smells0nitpicks. The INT approves complete edit validation followed by exact identity filtering and actual shared/owned carrier reuse. The direct borrowed producer stays unchanged and charged. Foreign/sticky no-op transport grants no production authority. Actual current-source claim, canonical-helper RED/GREEN, finite-work and role controls, implementation microscope, integration and all final gates remain pending. No larger F353 refusal is claimed fixed and F362 retains its separate inventory-copy scope.
