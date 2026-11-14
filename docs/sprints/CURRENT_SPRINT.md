@@ -68,7 +68,7 @@
 | F-X328 | Compile the rpptx integration tests with only the default template feature | S | done | - |
 | F-X329 | Give template range copies their own header pictures and references | M | done | - |
 | F-X330 | Keep document text literal in Markdown conversion | S | done | - |
-| F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S | in-progress | codex |
+| F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S | done | - |
 | F-X332 | Make the CI gate fail when any required CI job fails | S | done | - |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | pending | - |
 | F-X334 | Write field results without a redundant run-level w namespace | M | pending | - |
@@ -561,3 +561,11 @@ Q78 registers F-X358 for the confirmed core ruby parent and import-text fault, a
 ## F-X358 required properties, Q-S961-INT-80
 
 Fresh public Ruby authoring also omits the required rubyPr and its five mandatory geometry/language children. Actual XML and pinned official SDK3.0.1 generated particles confirm this separate cause inside F-X358's schema-valid-authoring acceptance. The INT registers and adopts its repair with no duplicate feature. Default/materialization policy and exact lower-model compatibility remain design blockers. Preserve complete imported properties and qualified geometry, and declare any required implicit-default delta before review. No arbitrary constants, implementation or native approval is inferred.
+
+## F-X331 LOCAL provider checkpoint
+
+Source integration71b2cb7d is byte equal to the independently reviewed worker for product, tests and HLD04. HLD10 preserves the existing F337 intent and adds the reviewed reference clause. The plan conflict contained only retained implementation evidence, which was reconciled with the canonical Q75/Q76/Q77 rulings. The handoff was consumed before the behavior commit. Reviewed-state policy actually passed256tests with2skipped in82.221s.
+
+The genuine LOCAL first-copy reference gate passed: original126claim-BaseRED and repairedGREEN,28slotRED/GREEN, both reader assertions, all eight mutation observations with distinct fresh and historical provenance, exact44of70F329 repins,96library controls, formatting, strict clippy and independent microscope pass2 with0defects0smells0nitpicks. Q75/Q76/Q77 are closed for local implementation. This checkpoint sets provider implementation completed/done and clears its owner. Future consumers must start from an integrated source ancestor.
+
+The plan remains approved. Whole integrated binaries, four carried LibreOffice controls, final hash harness, Python/binding and risk union, F286NativeAll/PythonAll/RSS/timing, hosted CI, three-host SemVer and informative WordA11 remain pending. AS_BUILT and SPRINT_TRACKER remain untouched. No baseline change or final acceptance is claimed. Final source, evidence and actual artifacts are preserved append-only in s961-f331-impl-1/codex-final-2,5177files. Poststatus policy passed256tests with2skipped in93.095s. The clean worker was removed without force and its branch retained. Its exclusive12GBtarget is being removed from the allowed temporary prefix.
