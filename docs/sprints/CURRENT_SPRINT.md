@@ -72,7 +72,7 @@
 | F-X332 | Make the CI gate fail when any required CI job fails | S | done | - |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | pending | - |
 | F-X334 | Write field results without a redundant run-level w namespace | S | pending | - |
-| F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | in-progress | claude |
+| F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | in-progress | codex |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | pending | - |
 | F-X338 | Expand template ranges owned by a text box | S | pending | - |
