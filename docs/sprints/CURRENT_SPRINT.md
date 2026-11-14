@@ -77,6 +77,7 @@
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | pending | - |
 | F-X338 | Expand template ranges owned by a text box | S | pending | - |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
+| F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | pending | - |
 
 ## Sequencing note
 
@@ -352,6 +353,10 @@ The INT approved the F-X318 design on 2026-11-13 after three independent design 
 ## Word 16.115 user session checklist
 
 The single Word 16.115 session with the user, pinned under Q-S961-INT-34, carries these exports beyond the final native riders. F-X322 supplies the session package with preflight and postflight checks and its six fixtures. F-X327 A7 adds one fixture opened, toggled once for different odd and even pages, saved and inspected for its header references and setting. F-X329 A11 adds two template range exports from its `word-fixtures/`. Each story's plan names the exact files, and none of the added checks gates its story.
+
+## F-X340 intake
+
+On 2026-11-14 the F-X334 design contract pass 1 found that mail merge settings and recipient data and bibliography source authoring redeclare their namespaces on every element. The claude INT moved the repair into S96.1 under Q-S961-INT-51 as F-X340, after F-X334, which edits the bibliography writer, by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken.
 
 ## F-X339 intake
 

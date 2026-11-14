@@ -9646,3 +9646,13 @@ HLD 10 names one checked text box as a physical owner in which grammar 1 pairs `
 **Spec reference**: 10-bindings-spec.md template ranges.
 
 A footnote, endnote or comment whose reference sits inside a template `{% for %}` range refuses with `invalid template: missing template path` when it holds the loop variable, for example `{{ item }}`, because every note and comment program is evaluated once in the root scope and a copied note replays its origin's execution. A root-scope scalar such as `{{ title }}` in the same note renders. Found by the F-X329 microscope pass 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-50 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Evaluate each note and comment copy in the scope of the iteration that holds its reference, on the versioned, legacy, formatter and loop-only routes, keep a note referenced outside any range in the root scope, and pin footnote, endnote and comment legs with nested ranges. Independent review and its own labelled commit. The hash harness is expected unchanged.
+
+### F-X340, Write mail merge and bibliography source parts without redundant namespace declarations
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: F-X334
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md scoped publication, 10-bindings-spec.md mail merge and bibliography sources.
+
+`set_mail_merge_package` writes element literals that redeclare the Word namespace on every element through `synthetic_odso`, `field_map_elements`, `push_valued_element` and `push_relationship_element`, for example 37 redundant `xmlns:w` declarations in `settings.xml` and 3 in `recipientData.xml` for an External source with one mapping and one recipient, and `add_bibliography_source` writes 20 redundant `b:` declarations into the bibliography custom XML part. The output is valid and stable on repeat, so this is the same byte-hygiene class as F-X320 and F-X334. Found by the F-X334 design contract pass 1 on 2026-11-14 and moved into S96.1 under Q-S961-INT-51 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make these writers declare only bindings missing from the scope they publish into, including a settings root that binds Word under another prefix, with every saved part scanned for redundant and unresolved prefixes. Independent review and its own labelled commit. The hash harness is expected unchanged unless a sample holds an affected part, which the plan must then declare.
