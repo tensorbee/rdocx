@@ -6,7 +6,7 @@
 **Depends on**: F-X331
 **Test gate**: regression
 
-This is the sole private candidate for INT adoption. This phase is read-only design, with original-function reproduction in new private tool files. No product, Source, target-sharing, canonical plan/status, claim, commit or push change. No fixed F364 prototype or source lease is claimed. Independent different-agent contract review and INT approval remain required.
+This is the sole private candidate for INT adoption. The original phase was read-only and its unmodified-helper proof remains separately attributed. INT subsequently reviewed the draft and granted a separate prospective Source phase. This private prototype changes only the authorized prospective three-line producer arithmetic and existing-module tests. No canonical source/plan/status, claim, commit, push or target sharing. The canonical plan remains draft, this is not implementation approval or LOCAL completion. Independent different-agent contract review and INT approval remain required.
 
 ## Problem
 
@@ -70,7 +70,7 @@ Actual head/child/tail observations:
 | Many owners |112..154,3spans |115..157, same3logical spans and Some(child) None |
 | Opaque inner Word body | Whole reader's existing p130..136, child None | Existing whole p130..136, child None |
 
-The last row preserves the existing difference between whole-reader discovery and strict child eligibility. Do not impose story-parser opacity semantics on this distinct namespace reader or make its two policies agree by broadening the child. The required fixed expectation is physical +3 for marked whole spans and the same valid child eligibility as the plain partner, while truly ineligible opaque/body/scope/error cases keep their policy. No fixed execution is claimed yet.
+The last row preserves the existing difference between whole-reader discovery and strict child eligibility. Do not impose story-parser opacity semantics on this distinct namespace reader or make its two policies agree by broadening the child. The required fixed expectation is physical +3 for marked whole spans and the same valid child eligibility as the plain partner, while truly ineligible opaque/body/scope/error cases keep their policy. That unmodified standalone run makes no fixed-execution claim. Subsequent authorized Native prototype RED/GREEN is documented separately below.
 
 ## Dependency readiness
 
@@ -80,14 +80,14 @@ F331 is actually done locally and integrated. F364 must not depend on F363 or F3
 
 | ID | Setup | Required observation | Design evidence/current debt |
 | --- | --- | --- | --- |
-| A1 | Registered actual772byteplain output plus only signature | Physical whole spans and complete exact tag slices, marker discovery/replay no truncation | Original actual Native RED authenticated, fixed proof pending |
-| A2 | Start/Empty/End, zero/one/many owners, nested eligible owners | All starts/ends physical and ordered, empty list distinct from None/error | Original read-only matrix actual, fixed pending |
-| A3 | Head-child-tail None/Some physical interval | Valid plain/marked child entry/exit agree, relative subtract/rebase once | Original plainSome/markedNone actual, fixed and actual BodyBlockScan consumer proof pending |
-| A4 | Child contains another body or scope does not restore, malformed input | Existing ineligible/error behavior, never successful empty proof or new admission | Existing opaque child original controls actual, expanded fixed negative matrix pending |
-| A5 | Declaration/w/q/default namespace aliases, multibyte text, interior FEFF and duplicate/redundant/shadow declarations | Exact input0or3, current namespace/error/opaque/snapshot semantics | Full exact-case fixed matrix pending, no new validation claim |
-| A6 | Frame/part/masked/staging spans | Closed guard, exact contexts/part partition and current actual bytes, complete all-or-none list and physical rebasing | Consumer map/source proof complete, actual fixed controls pending |
-| A7 | Existing template/public ordinary mutation, comment move/projection and save/reopen | Actual public F363 body48 and related24 GREEN with promised counts/content/original callback and atomic refusal, current ordinary Source controls intact |18marked public failures retained, fixed/canonical evidence pending |
-| A8 | Source/Field and paid output | No added Original/current/Field input or quota, no read fact becomes writer permission, actual selected output/copy remains charged | Proposed production change only arithmetic, actual canonical scoped/source proof pending |
+| A1 | Registered actual772byteplain output plus only signature | Physical whole spans and complete exact tag slices, marker discovery/replay no truncation | Original Native RED and prospective fixed GREEN actual, canonical worker proof pending |
+| A2 | Start/Empty/End, zero/one/many owners, nested eligible owners | All starts/ends physical and ordered, empty list distinct from None/error | Original read-only matrix and prospective Native fixed matrix actual, canonical pending |
+| A3 | Head-child-tail None/Some physical interval | Valid plain/marked child entry/exit agree, relative subtract/rebase once | Native actual Base markedNone, fixed child/BodyBlockScan/part/masked GREEN, canonical pending |
+| A4 | Child contains another body or scope does not restore, malformed input | Existing ineligible/error behavior, never successful empty proof or new admission | Native fixed opaque/malformed/foreign/sticky negatives actual, canonical pending |
+| A5 | Declaration/w/q/default namespace aliases, multibyte text, interior FEFF and duplicate/redundant/shadow declarations | Exact input0or3, current namespace/error/opaque/snapshot semantics | Prospective12case alias/mark/declaration matrix and affected namespace controls PASS, canonical pending |
+| A6 | Frame/part/masked/staging spans | Closed guard, exact contexts/part partition and current actual bytes, complete all-or-none list and physical rebasing | Consumer map and prospective frame/proved/masked/context controls PASS, canonical pending |
+| A7 | Existing template/public ordinary mutation, comment move/projection and save/reopen | Actual public F363 body48 and related24 GREEN with promised counts/content/original callback and atomic refusal, current ordinary Source controls intact |Historical18marked failures retained, prospective all48body+24related now PASS, canonical pending |
+| A8 | Source/Field and paid output | No added Original/current/Field input or quota, no read fact becomes writer permission, actual selected output/copy remains charged | Production arithmetic only and prospective existingSource controls PASS, actual canonical scoped/source proof pending |
 | A9 | Final provider lifecycle | Independent contract/microscope, reviewed bytes integrated as ancestor of consumer, approved LOCAL gate and policy | Not done or waived by draft/probe |
 
 ## Test matrix
@@ -144,18 +144,30 @@ Expected unchanged. For sample input without a leading signature the displacemen
 
 ## Implementation checklist
 
-- [ ] INT adopts the exact private mechanism and separately grants a bounded prototype source phase. Independent different-agent contract review and INT approval follow actual representative proof before implementation claim.
-- [ ] Representative fixed span/child/frame/source/public proof, real mutants and exact restoration in authorized scope.
+- [x] INT adopted the exact private mechanism and separately granted a bounded prototype source phase. Independent different-agent contract review and INT approval still precede implementation claim.
+- [x] Prospective fixed span/child/frame/source/public proof, six real mutant kills and exact restoration complete in authorized scope. Actual canonical replay remains due.
 - [ ] Plan approval, actual canonical F331 dependency and claimed worker/own target.
 - [ ] Claim-Base RED and fixed complete scoped gates plus HLD files and independent microscope.
 - [ ] Exact reviewed integration and genuine LOCAL checkpoint before F363 claim, all final riders retained.
 
 ## Open questions
 
-No new product choice is requested. INT selected exact-input displacement and existing semantics at Q90 registration. Actual fixed prototype/consumer/public/mutation proof, canonical worker/source readiness, independent review and final gates are pending verification, not implied approval. No source lease exists in this read-only phase.
+No new product choice is requested. INT selected exact-input displacement and existing semantics at Q90 registration. Prospective Native fixed/consumer/public/mutation proof is complete as recorded below. Canonical worker/source readiness, independent review and final gates remain pending verification, not implied approval. The separately granted prospective Source phase is ended, no Source lease remains.
+
+## Prospective Native evidence revision
+
+Native before-product direct/child/frame/replay group is actual0PASS4semanticFAIL, artifact12d0faf0caab27e663dc1be7e54da9d25e8466ce2e87ac4e7a8a2e5500a84f61. Plain child/frame/replay controls pass before marked failures. It is separate from the earlier standalone proof. Exactly the same Native fixtures/assertions then pass after only producer displacement once and physical start/end. Initial full composed group15PASS0FAIL includes all48body and24admittedrelated public cases, original callback/count/content/save-reopen, marker/callback/foreign/sticky negatives, actual frame/proved/masked and raw opaque preservation. Fixed/source/artifact receipts retained. This is prospective F363 composition, not a current-canonical Native build or genuine LOCAL checkpoint.
+
+The design-only previous downstream refusal observer is removed from live code and retained as immutable evidence. It must not become a shipping expectation. F363's3line product and six F362 core/resource controls remain, with all six non-NativeDoc guards frozen. All six precise mutants compile and fail semantically. M5whole-span controlPASS/childstateFAIL1/1, M6actualdouble-rebaseconsumerFAIL. Exact final source restoration and full15composedcontrolsPASS, including actual48body+24related public cases with no exclusions. Existing78template and64namespace/comment tests PASS, alltargets0. Ownedhelper/tests rustfmt0 and export-rootadapters0. StrictNativequalification remains blocked by the same21frozenlowererrors as exactf683baseline, fullNativefmt1 remains inherited. no forbidden fix or NativePASS claim. No shipping consumer/lower/API/quota edit is authorized, only the planned M6 consumer negative with exact restoration.
+
+## Final prototype identity and lease boundary
+
+Production Source difference is only modeled_owner_piece_spans three lines. Product-only.patch excludes F363/F362 bridge, tests, observer and all controlled consumer variants. NativeDoc0dc365b0c3ea6cf5436494fc577983c8afef11cf9b641370a5d41f07aa313d10, final restored unit291a81fa82fd3e38ef11fb96c6c2fa8b9f782e8c820eb379e2f8df4d878fba84. Initial fixed unit149d666c and actual Native Base12d0faf0 are separately retained. Every mutant source/executed binary/config/log is identified. Standalone original-function evidence remains separate and is not used as Native RED.
+
+Seven exact product/probe hashes match the initial fixed full-run receipt after restoration. Four lower/Core/Field files, Templatec1df8a83 and probee7165067 never change. All source/test intent is frozen, no Cargo active, product source lease explicitly returned before documentation archival. No further Source write is authorized. Neither private candidate nor prototype is approved, claimed or LOCALdone. Independent334contractreview, INTapproval, actualcanonicalworker/target/strictgates, listedHLD and independentmicroscope/genuineLOCALcheckpoint plus finalunion remain mandatory.
 
 ## Contract closure and INT draft adoption
 
-The INT adopts the exact-input three-line producer correction, including start translation before child entry/exit and end translation for every recorded owner. Existing whole/child/frame/part/replay/comment/source consumers and their distinct Some-empty, None and error outcomes remain binding. No new callable public surface or unresolved product choice is introduced. Canonical approval remains blocked on representative fixed direct/child/frame/namespace/source/public proofs, precise mutants/restoration and actual independent contract review. Actual canonical claimed worker and approved LOCAL provider gate remain separate later obligations.
+The INT adopts the exact-input three-line producer correction, including start translation before child entry/exit and end translation for every recorded owner. Existing whole/child/frame/part/replay/comment/source consumers and their distinct Some-empty, None and error outcomes remain binding. No new callable public surface or unresolved product choice is introduced. Prospective fixed direct/child/frame/namespace/source/public proofs and six precise mutants/restoration are now recorded. Canonical approval still requires actual independent contract review of that evidence and the exact genuine LOCAL boundary. Actual canonical claimed worker and approved LOCAL provider gate remain separate later obligations.
 
 Prototype order is clarified to match the canonical design workflow: a separately authorized design prototype may establish the missing proof while this plan stays draft. Independent contract closure and INT approval still precede an implementation claim. No previous private source phase resumes implicitly and no current-source qualification follows from an unchanged-helper standalone execution. The exact per-tree source lease, component guards and pending inherited prototype-only style/lint debt must remain explicit.
