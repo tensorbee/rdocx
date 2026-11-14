@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 380 | 325 | 22 | 29 |
-| **Total** | **711** | **607** | **22** | **78** |
+| X, Cross-cutting | 381 | 325 | 22 | 30 |
+| **Total** | **712** | **607** | **22** | **79** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -935,6 +935,7 @@ HLD14 contract before adopting contributor changes.
 | F-X353 | Align template copy field credits with XML spans and quoted switches | S96.1 | M | pending |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | pending |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.1 | M | pending |
+| F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
@@ -1078,3 +1079,7 @@ These are scope decisions. Feature designs still require semantic closure before
 ## S96.1 existing-story review registrations
 
 Q-S961-INT-68 and Q-S961-INT-69 register F-X342's producer-attribute lexical corruption and omitted border-property namespace route against its existing acceptance. Q-S961-INT-70 and Q-S961-INT-71 register F-X353's duplicate-copy credit and unrelated-Field spending failures against its existing invariants. Both stories remain pending delivery, with design approval blocked until the actual defects close. CURRENT_SPRINT holds the shared intake dispositions. Counts are unchanged because no duplicate feature row is added.
+
+## S96.1 CLI test intake, Q-S961-INT-72
+
+F-X356 owns the confirmed closed-stdout scheduling race in the existing signature I/O regression. The INT adopts a deterministic no-reader pipe setup, preserving error and publication assertions. The original F-X337 CLI failure and successful reruns remain separate observations. No product regression, implementation or completion is inferred. Independent design, actual discriminator and review remain required.

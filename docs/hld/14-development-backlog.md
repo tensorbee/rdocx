@@ -9821,3 +9821,17 @@ The F-X342 V4 and V6 to V9 probes confirm redundant retained-run declarations af
 Make retained run and paragraph-property publication use the final modeled-owner namespace scopes consistently with namespace replay and producer-scope preservation. Remove only redundant generated closures, preserving every binding required by local rebinding and all unmodelled producer XML. Pin both edit orders and reopened output, aliases, absent, same and different bindings, and the V4 and V6 to V9 controls. F-X342 explicitly owns only currently emitted scopes, so this is a separate precise design. Independent design, actual predecessor RED and fixed GREEN, microscope and its own labelled behavior commit remain required. Declare any intentional sample delta before verification, never re-record the baseline.
 
 Registered under Q-S961-INT-67 by the standing user ruling to fix every S96.1 finding and adopt the INT recommendation without another question. Registration is not implementation or acceptance.
+
+### F-X356, Make closed-stdout CLI checks wait for a pipe with no reader
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md CLI error reporting.
+
+The existing signature CLI I/O test spawns a child with piped stdout and only then drops its reader (`crates/rdocx-cli/tests/integration.rs:7752`, `crates/rdocx-cli/tests/integration.rs:7759`, `crates/rdocx-cli/tests/integration.rs:7768`). A scheduled child can finish writing before that drop, leaving the unsigned verdict exit1 with empty stderr and failing the required Error prefix. F-X337's first full CLI run failed this assertion, while an isolated run and a second full129-test run passed on the same frozen source. A separate actual40-call probe on that binary observed10of10 calls with a delayed reader close return the verdict with empty stderr, while30earlier-close calls reported Broken pipe. The observed failure is a test synchronization defect, not evidence of changed Markdown output.
+
+Arrange the existing test's stdout pipe with no reader before the child can write, using concrete portable standard-library facilities where possible. Preserve all four sign/verify and text/JSON cases, input immutability, valid signed-package publication and exact error exit/panic assertions. Inspect other tests for the same assumption and repair applicable call sites within the approved design. Prove the original early/late scheduling discriminator, then fixed behavior, without sleeps as synchronization or relaxed assertions. No new source module, public API or dependency. Independent design and microscope are required, and the hash harness must remain unchanged.
+
+Registered under Q-S961-INT-72 by the standing user instruction to fix every S96.1 finding and adopt the INT recommendation. Registration is not implementation or acceptance.

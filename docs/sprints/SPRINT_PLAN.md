@@ -3606,6 +3606,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M |
+| F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -4611,3 +4612,7 @@ F-X354 owns generated note-wrapper namespace closure after F-X342. F-X355 owns f
 ### S96.1 existing-story findings, INT68 to INT71
 
 Q-S961-INT-68 and Q-S961-INT-69 remain inside F-X342's retained property namespace and producer-byte acceptance. Revise its unapproved design to fix attribute lexical preservation and the omitted paragraph-border route before approval. Q-S961-INT-70 and Q-S961-INT-71 remain inside F-X353's registered once-per-copy and no-unrelated-Field-credit invariants. Close exact Field ownership and mixed-demand charging before approval. The existing stories remain their S96.1 delivery owners, with no duplicate story, scope waiver, part-pool bypass or baseline change. The INT adopts these repairs under the standing user ruling.
+
+## S96.1 CLI test intake, Q-S961-INT-72
+
+F-X356 owns the confirmed closed-stdout scheduling race in the existing signature I/O regression. The INT adopts a deterministic no-reader pipe setup, preserving error and publication assertions. The original F-X337 CLI failure and successful reruns remain separate observations. No product regression, implementation or completion is inferred. Independent design, actual discriminator and review remain required.

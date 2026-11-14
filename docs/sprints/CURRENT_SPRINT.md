@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 72 registered stories comprise 36 S, 20 M, 15 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 73 registered stories comprise 37 S, 20 M, 15 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -93,6 +93,7 @@
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | pending | - |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S | pending | - |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | pending | - |
+| F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | pending | - |
 
 ## Sequencing note
 
@@ -516,3 +517,7 @@ These findings are registered against their existing S96.1 owners and acceptance
 | Q-S961-INT-71 | F-X353 | Rejected prototype two-Field control lets B consume79bytes of A's same-origin copy grant. Preserve exact OriginalFieldKey ownership through publication demand attribution, including mixed demand and scalar prepayment. A part-level pool or presence-only lookup is insufficient | Open, design approval blocked until actual invariant closure |
 
 The F-X342 review is `.claude/reviews/F-X342-design-contract-pass-1.md`,2defects0smells1nitpick. Its stale F-X334 readiness wording must also be corrected to approved revision4. The F-X353 source and actual RED observations are retained in `s961-f353-design-1/HANDOVER.md` custody. F-X353 has no approval or claim. All four findings must close in their owning story before its relevant checkpoint, with independent review and no acceptance reduction.
+
+## S96.1 CLI test intake, Q-S961-INT-72
+
+F-X356 owns the confirmed closed-stdout scheduling race in the existing signature I/O regression. The INT adopts a deterministic no-reader pipe setup, preserving error and publication assertions. The original F-X337 CLI failure and successful reruns remain separate observations. No product regression, implementation or completion is inferred. Independent design, actual discriminator and review remain required.
