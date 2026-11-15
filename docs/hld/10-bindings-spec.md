@@ -1709,6 +1709,16 @@ malformed form reports the existing XML error without changing package bytes.
 This is additive pre-1.0 native and Python API. WASM and CLI do not gain new
 entry points and otherwise receive preserved package behavior.
 
+Generated document-variable, compatibility-setting and compatibility-toggle
+children keep their expanded Word element and attribute names under retained
+settings groups. Each generated top-level child closes its Word binding only
+when that group's local w declaration shadows the checked final settings root.
+A missing original w binding alone adds no redundant child declaration. The
+outer writer still supplies root w=Word or its existing late error. Original
+group names, producer declarations, foreign attributes and opaque children stay
+untouched. Borrowed no-shadow and empty replacements retain their old bytes,
+while existing Native staging owns atomic publication and error ordering.
+
 Python exposes the core properties as `Document.core_properties`, a
 `CoreProperties` handle with the python-docx attribute names `author`,
 `category`, `comments`, `content_status`, `created`, `identifier`, `keywords`,
@@ -2901,6 +2911,14 @@ a recipient filter, or `data_type` `native` returns a diagnostic and no
 invented rows. Ambiguous ownership is an error and is not a diagnostic.
 Python, like Rust, does not fetch the declared source. WASM and CLI gain no
 package method. This is not a Word execution pass.
+
+The thirteen generated mail-merge settings members use the same group-local
+Word closure, preserving live and saved/reopened values at the actual
+relationship-owned settings part. Required member order and selective removal
+keep their existing policy. Retained dataSource, headerSource and odso payloads
+keep their original lexical bytes and namespace context. Existing fresh
+relationship closure remains authoritative, with no new r-prefix rule, public
+surface, Source authority or work allowance.
 
 Template occurrence staging uses the existing accepted-run mapper through the
 doc-hidden `replace_prepared_occurrences(&mut CT_P,

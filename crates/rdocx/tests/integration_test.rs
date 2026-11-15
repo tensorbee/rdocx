@@ -53053,3 +53053,341 @@ fn fx360_public_owner_event_and_copy_routes_keep_reference_identity() {
     assert_eq!(total, 40);
     assert!(failures.is_empty(), "F360 EXT failures {failures:?}");
 }
+
+#[test]
+fn fx347_public_settings_and_merge_keep_values_at_actual_relationship_owner() {
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let mut failures = Vec::new();
+    for shadow in [false, true] {
+        for alternate in [false, true] {
+            for family in ["variables", "compat", "toggle", "merge"] {
+                let mut seed = Document::new();
+                let source = MailMergePackageSource::External {
+                    uri: "file:///declared/f347.csv".into(),
+                };
+                let mappings = vec![f290_mapping(0, "Family", "LastName")];
+                let recipients = vec![f290_recipient(0, b"f347", true)];
+                seed.set_mail_merge_package(f290_options(
+                    source.clone(),
+                    mappings.clone(),
+                    recipients.clone(),
+                ))
+                .unwrap();
+                let mut package =
+                    OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                        .unwrap();
+                let raw =
+                    String::from_utf8(package.get_part("/word/settings.xml").unwrap().to_vec())
+                        .unwrap();
+                let mut raw = raw
+                    .replace("<w:", "<q:")
+                    .replace("</w:", "</q:")
+                    .replace(" w:", " q:")
+                    .replace("xmlns:w=", "xmlns:q=");
+                let local = if shadow {
+                    r#" xmlns:w="urn:foreign""#
+                } else {
+                    ""
+                };
+                raw = raw.replacen("<q:mailMerge", &format!("<q:mailMerge{local}"), 1);
+                // The first actual compat owner receives the typed replacement.
+                raw = raw.replacen("<q:compat", &format!("<q:compat{local}"), 1);
+                let preserved =
+                    r#"<q:retained producer='a "quote" &amp; b'><q:payload/></q:retained>"#;
+                raw=raw.replace("</q:settings>",&format!(r#"<q:docVars{local}><q:docVar q:name="Kept" q:val="keep"/>{preserved}</q:docVars></q:settings>"#));
+                package.set_part("/word/settings.xml", raw.as_bytes().to_vec());
+                package.set_part("/custom/f347-opaque.bin", vec![3, 1, 4]);
+                let bytes = f290_package_bytes(&package);
+                let bytes = if alternate {
+                    f290_relocate_merge_parts(&bytes)
+                } else {
+                    bytes
+                };
+                let owner = if alternate {
+                    "/custom/merge-owner.xml"
+                } else {
+                    "/word/settings.xml"
+                };
+                let mut document = Document::from_bytes(&bytes).unwrap();
+                let noop =
+                    OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+                        .unwrap();
+                assert_eq!(noop.get_part(owner), Some(raw.as_bytes()), "no-op owner");
+                let expected = MailMerge {
+                    main_document_type: Some(MailMergeDocumentType::FormLetters),
+                    data_type: Some("textFile".into()),
+                    link_to_query: Some(true),
+                    connect_string: Some("café & \"connection\"".into()),
+                    query: Some("query".into()),
+                    do_not_suppress_blank_lines: Some(false),
+                    destination: Some(rdocx_oxml::settings::MailMergeDestination::NewDocument),
+                    address_field_name: Some("Address".into()),
+                    mail_subject: Some("Subject".into()),
+                    mail_as_attachment: Some(true),
+                    view_merged_data: Some(false),
+                    active_record: Some(2),
+                    check_errors: Some(1),
+                };
+                let result = match family {
+                    "variables" => document.set_document_variable("ProbeVar", "café & \"value\""),
+                    "compat" => document.set_compatibility_setting("Probe", "urn:compat", "v"),
+                    "toggle" => document.set_compatibility_option(
+                        rdocx_oxml::settings::CompatibilityOption::NoTabHangInd,
+                        false,
+                    ),
+                    _ => document.set_mail_merge_package(MailMergePackageOptions {
+                        settings: expected.clone(),
+                        source: source.clone(),
+                        mappings: mappings.clone(),
+                        recipients: recipients.clone(),
+                    }),
+                };
+                let label = format!("{shadow}/{alternate}/{family}");
+                if let Err(error) = result {
+                    failures.push(format!("{label}/setter {error}"));
+                    continue;
+                }
+                let live = match family {
+                    "variables" => {
+                        document.document_variable("ProbeVar") == Some("café & \"value\"")
+                    }
+                    "compat" => document
+                        .compatibility_settings()
+                        .iter()
+                        .any(|x| x.name == "Probe" && x.uri == "urn:compat" && x.value == "v"),
+                    "toggle" => {
+                        document.compatibility_option(
+                            rdocx_oxml::settings::CompatibilityOption::NoTabHangInd,
+                        ) == Some(false)
+                    }
+                    _ => document.mail_merge_settings() == Some(&expected),
+                };
+                if !live {
+                    failures.push(format!("{label}/live-getter"));
+                }
+                let saved = document.to_bytes().unwrap();
+                let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+                assert_eq!(
+                    package.get_part("/custom/f347-opaque.bin"),
+                    Some([3, 1, 4].as_slice())
+                );
+                let xml = package.get_part(owner).unwrap();
+                let text = String::from_utf8_lossy(xml);
+                assert!(text.contains(preserved), "retained {label}");
+                if shadow {
+                    assert!(text.contains(r#"xmlns:w="urn:foreign""#));
+                }
+                let mut reopened = Document::from_bytes(&saved).unwrap();
+                let good = match family {
+                    "variables" => {
+                        reopened.document_variable("ProbeVar") == Some("café & \"value\"")
+                            && reopened.document_variable("Kept") == Some("keep")
+                    }
+                    "compat" => reopened
+                        .compatibility_settings()
+                        .iter()
+                        .any(|x| x.name == "Probe" && x.uri == "urn:compat" && x.value == "v"),
+                    "toggle" => {
+                        reopened.compatibility_option(
+                            rdocx_oxml::settings::CompatibilityOption::NoTabHangInd,
+                        ) == Some(false)
+                    }
+                    _ => {
+                        reopened.mail_merge_settings() == Some(&expected)
+                            && reopened
+                                .mail_merge_package()
+                                .ok()
+                                .flatten()
+                                .is_some_and(|x| {
+                                    x.source == source
+                                        && x.mappings == mappings
+                                        && x.recipients == recipients
+                                })
+                    }
+                };
+                if !good {
+                    failures.push(format!("{label}/reopen"));
+                }
+                let mut reader = quick_xml::NsReader::from_reader(xml);
+                let mut bad = 0;
+                let mut fresh = 0;
+                loop {
+                    let (ns, event) = reader.read_resolved_event().unwrap();
+                    match event {
+                        quick_xml::events::Event::Start(e) | quick_xml::events::Event::Empty(e) => {
+                            if e.name().as_ref().starts_with(b"w:") {
+                                fresh += 1;
+                                if ns
+                                    != quick_xml::name::ResolveResult::Bound(
+                                        quick_xml::name::Namespace(W.as_bytes()),
+                                    )
+                                {
+                                    bad += 1;
+                                }
+                                for a in e.attributes() {
+                                    let a = a.unwrap();
+                                    if a.key.as_ref().starts_with(b"w:")
+                                        && reader.resolver().resolve_attribute(a.key).0
+                                            != quick_xml::name::ResolveResult::Bound(
+                                                quick_xml::name::Namespace(W.as_bytes()),
+                                            )
+                                    {
+                                        bad += 1;
+                                    }
+                                }
+                            }
+                        }
+                        quick_xml::events::Event::Eof => break,
+                        _ => {}
+                    }
+                }
+                if bad != 0 {
+                    failures.push(format!("{label}/namespace {bad}"));
+                }
+                assert!(fresh > 0);
+                println!("F347 PUBLIC {label} live={live} reopened={good} fresh={fresh} bad={bad}");
+                if good {
+                    match family {
+                        "variables" => assert_eq!(
+                            reopened.remove_document_variable("ProbeVar").unwrap(),
+                            Some("café & \"value\"".into())
+                        ),
+                        "compat" => assert!(
+                            reopened
+                                .remove_compatibility_setting("Probe", "urn:compat")
+                                .unwrap()
+                                .is_some()
+                        ),
+                        "toggle" => assert_eq!(
+                            reopened
+                                .remove_compatibility_option(
+                                    rdocx_oxml::settings::CompatibilityOption::NoTabHangInd
+                                )
+                                .unwrap(),
+                            Some(false)
+                        ),
+                        _ => {
+                            assert!(reopened.remove_mail_merge_package().unwrap());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let root_conflict = format!(
+        r#"<q:settings xmlns:q="{W}" xmlns:w="urn:root"><q:docVars><q:docVar q:name="Kept" q:val="keep"/></q:docVars></q:settings>"#
+    );
+    let mut document = f290_plant_settings(&root_conflict, &[]);
+    let before = document.to_bytes().unwrap();
+    assert!(document.set_document_variable("late", "value").is_err());
+    assert_eq!(document.to_bytes().unwrap(), before);
+    assert_eq!(document.document_variable("Kept"), Some("keep"));
+    assert!(failures.is_empty(), "F347 public failures {failures:?}");
+}
+
+#[test]
+fn fx347_relationship_shadow_keeps_closed_source_leaves_and_foreign_payload() {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    let mut document = Document::new();
+    let options = f290_options(
+        MailMergePackageSource::External {
+            uri: "file:///declared/f347-r.csv".into(),
+        },
+        vec![f290_mapping(0, "Family", "LastName")],
+        vec![f290_recipient(0, b"r-shadow", true)],
+    );
+    document.set_mail_merge_package(options.clone()).unwrap();
+    let mut package =
+        OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
+    let raw = package.get_part("/word/settings.xml").unwrap().to_vec();
+    let mut reader = quick_xml::Reader::from_reader(raw.as_slice());
+    let mut insertions = Vec::new();
+    let mut id = None;
+    loop {
+        let event = reader.read_event().unwrap();
+        let empty = matches!(&event, Event::Empty(_));
+        match event {
+            Event::Start(e) | Event::Empty(e) => {
+                let mut rid = false;
+                let mut declared = false;
+                for a in e.attributes() {
+                    let a = a.unwrap();
+                    if a.key.as_ref() == b"r:id" {
+                        rid = true;
+                        if e.local_name().as_ref() == b"dataSource" {
+                            id = Some(String::from_utf8(a.value.into_owned()).unwrap());
+                        }
+                    } else if a.key.as_ref() == b"xmlns:r" {
+                        declared = true;
+                    }
+                }
+                if rid && !declared {
+                    insertions.push(reader.buffer_position() as usize - if empty { 2 } else { 1 });
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    let mut raw = raw;
+    let local = format!(r#" xmlns:r="{R}""#);
+    for at in insertions.into_iter().rev() {
+        raw.splice(at..at, local.bytes());
+    }
+    let mut raw = String::from_utf8(raw).unwrap();
+    raw = raw.replacen("<w:mailMerge", r#"<w:mailMerge xmlns:r="urn:foreign-r""#, 1);
+    let source_at = raw.find("<w:dataSource").unwrap();
+    let after = source_at + raw[source_at..].find("/>").unwrap() + 2;
+    let header = format!(
+        r#"<w:headerSource xmlns:r="{R}" r:id="{}" producer='header-kept'/>"#,
+        id.unwrap()
+    );
+    raw.insert_str(after, &header);
+    let opaque =
+        r#"<p:opaque xmlns:p="urn:producer" r:flag="foreign" producer='a "quote" &amp; b'/>"#;
+    raw = raw.replace("</w:mailMerge>", &format!("{opaque}</w:mailMerge>"));
+    package.set_part("/word/settings.xml", raw.into_bytes());
+    let mut document = Document::from_bytes(&f290_package_bytes(&package)).unwrap();
+    assert!(
+        document.mail_merge_package().unwrap().is_some(),
+        "actual original graph admitted before mutation"
+    );
+    document.set_mail_merge_package(options.clone()).unwrap();
+    let saved = document.to_bytes().unwrap();
+    let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    let xml = package.get_part("/word/settings.xml").unwrap();
+    let text = String::from_utf8_lossy(xml);
+    assert!(text.contains(&header));
+    assert!(text.contains(opaque));
+    assert!(text.contains(r#"xmlns:r="urn:foreign-r""#));
+    let mut reader = quick_xml::NsReader::from_reader(xml);
+    let mut ids = 0;
+    let mut foreign = false;
+    loop {
+        match reader.read_event().unwrap() {
+            Event::Start(e) | Event::Empty(e) => {
+                for a in e.attributes() {
+                    let a = a.unwrap();
+                    let (ns, local) = reader.resolver().resolve_attribute(a.key);
+                    if a.key.as_ref() == b"r:id" {
+                        assert_eq!(ns, ResolveResult::Bound(Namespace(R.as_bytes())));
+                        ids += 1;
+                    }
+                    if local.as_ref() == b"flag" {
+                        assert_eq!(ns, ResolveResult::Bound(Namespace(b"urn:foreign-r")));
+                        foreign = true;
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    assert!(ids >= 3 && foreign);
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let snapshot = reopened.mail_merge_package().unwrap().unwrap();
+    assert_eq!(snapshot.source, options.source);
+    println!("F347 R inherited closure ids={ids} preserved-header=true preserved-foreign=true");
+}

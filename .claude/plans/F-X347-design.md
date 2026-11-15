@@ -135,8 +135,8 @@ Parser/serializer: HLD04 preservation/qualified ownership and HLD06 sequence rul
 - [x] Qualified elements/attributes, all65 compatibility options,13 mailMerge members, retained twins/raw references, no-op/removal/error and actual Native staging proofs.
 - [x] Ten meaningful compiled semantic mutants, exact restoration and real post-restore rebuilds. Failed setups retain no semantic credit.
 - [x] Current strict affected all-target/all-feature checks, formatting, prose,26 adapters and real diff check, no baseline write.
-- [ ] Independent nonauthor design contract review and INT approval of this candidate.
-- [ ] Fresh formal claim/start on actual current committed providers, actual formal RED/GREEN and scoped evidence, HLD10 edits and independent code microscope.
+- [x] Independent nonauthor design contract review and INT approval.
+- [x] Fresh formal claim/start on actual committed providers, actual formal RED/GREEN and scoped evidence, HLD10 intent and clean independent code microscope.
 - [ ] Reviewed integration and all named final acceptance/delivery riders.
 
 ## Contract closure
@@ -481,3 +481,45 @@ acceptance unless a later explicit valid provider gate is approved. All final
 workspace/Source/resource/schema/risk/binding/Python/CLI/WASM/native/Word16.115/
 hash49/CI/three-hostSemVer/RSS/timing/fullverification/review/delivery remain
 pending. No ledger, baseline, push or tag action follows this approval.
+
+
+## Formal implementation closure and final-acceptance preparation
+
+Actual claimed Base287e143540b6dd79a2b48e00db222d4a1168db1c inherits completed340/
+342/360/364providers and18F320expectations, not365source. Formal tests-only
+783c3f2d and reviewed Source8084e377de1555d42528516b4731681a4f2b862d are actual
+worker evidence, separate from earlier prototype/candidate readiness statements.
+The plan remains approved. All8AIDs remain intact and final acceptance pending.
+
+Original lower4compile0/run1PASS3FAIL reaches64case and130option observations.
+Actual Base public2compile0/run1PASS1FAIL reaches all16contexts, with inherited
+rshadow positive. Staging once/rollback and5Source controls pass. Fixed and
+postcampaign rebuilt lower5/public2(all16)/staging1/Source5and settings37pass.
+All10fresh compiled shipping mutants fail original-producer caller assertions,
+with exact358restoration, not solely new helper fault guards. Both affected
+crates' strict all-target/all-feature check/Clippy, fmt/prose/26adapters/diff pass
+on exact final Gold and unchanged HLD10. No test or Cargo repeat is needed for
+this metadata preparation.
+
+Independent implementation microscope pass1cd83ac3bd9c4b398406bc7e3f601dbbc363966169bc6510161c12987ebe01bab
+reports0defects0smells0nitpicks. It authenticates231evidence files and358compile
+inputs, reads the complete actual four-file committed range and affected caller
+graph, and independently replays BaseRED, restored lower/public/staging and
+all10fresh shipping mutants. Native production remains unchanged with one cfgtest,
+actual F360integration prefix stays exact before the append, settings is the only
+shipping repair and HLD10is the sole approved intent change. No Source or HLD
+intent edits follow that reviewed source head.
+
+Source358cf7a6fa3and evidence231manifest21c36176bind the reviewed actual state.
+The49entry baselinea15fbb00is unchanged. This preparation closes local metadata
+only, not integration, status or delivery. No later365composition is credited.
+The structured handoff uses sprint-final-acceptance and the actual8084source
+ancestor, with only metadata descendants.
+
+NOgenuineLOCALprovider exception and no F350dependency edge is approved. Reviewed
+integration retains feature in-progress until actual final acceptance unless
+INT separately approves a valid later provider gate. Keep all8AIDs and final
+workspace/Source/resource/schema/risk/installedPython/bindings/CLI/WASM/
+NativeAll/Word16.115/oracles/hash49/hostedCI/three-hostSemVer/RSS/timing/fullverify/
+sprintreview/delivery pending. Shared status/runstate/ledgers belong to INT and
+are untouched here. No baseline re-recording, push, tag or final claim.

@@ -3219,6 +3219,77 @@ pub(crate) fn find_top_level_children(
     }
 }
 
+/// Only the two typed group writers call this on fresh generated children.
+/// Their outer rewrite_ordered_child guarantees final root w=Word, or its old
+/// late error. Only a group-local shadow needs child-local declarations.
+fn close_settings_group_children<'a>(
+    children: &'a [u8],
+    group_start: &BytesStart<'_>,
+) -> Result<std::borrow::Cow<'a, [u8]>> {
+    use std::borrow::Cow;
+    if children.is_empty() {
+        return Ok(Cow::Borrowed(children));
+    }
+    let final_root = ["w".to_owned()];
+    let scope = word_prefixes_at(group_start, &final_root)?;
+    if scope.iter().any(|prefix| prefix == "w") {
+        return Ok(Cow::Borrowed(children));
+    }
+    let mut reader = Reader::from_reader(children);
+    reader.config_mut().trim_text(false);
+    // No added-length arithmetic is used for this original-size allocation.
+    let mut writer = Writer::new(Vec::with_capacity(children.len()));
+    let mut depth = 0usize;
+    let mut growth = 0usize;
+    loop {
+        let event = reader.read_event()?;
+        let empty = matches!(&event, Event::Empty(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) if depth == 0 => {
+                let mut element = element.into_owned();
+                if element.name().as_ref().starts_with(b"w:") {
+                    let before = element.len();
+                    ensure_fixed_word_prefix(&mut element)?;
+                    let added = element.len().checked_sub(before).ok_or_else(|| {
+                        OxmlError::InvalidValue(
+                            "settings child closure shrank its start tag".into(),
+                        )
+                    })?;
+                    growth = growth.checked_add(added).ok_or_else(|| {
+                        OxmlError::InvalidValue("settings child closure length overflow".into())
+                    })?;
+                    children.len().checked_add(growth).ok_or_else(|| {
+                        OxmlError::InvalidValue("settings child closure length overflow".into())
+                    })?;
+                }
+                writer.write_event(if empty {
+                    Event::Empty(element)
+                } else {
+                    Event::Start(element)
+                })?;
+                if !empty {
+                    depth += 1;
+                }
+            }
+            Event::Start(element) => {
+                writer.write_event(Event::Start(element))?;
+                depth += 1;
+            }
+            Event::End(element) => {
+                writer.write_event(Event::End(element))?;
+                depth = depth.saturating_sub(1);
+            }
+            Event::Eof => break,
+            event => writer.write_event(event)?,
+        }
+    }
+    if growth == 0 {
+        Ok(Cow::Borrowed(children))
+    } else {
+        Ok(Cow::Owned(writer.into_inner()))
+    }
+}
+
 fn rewrite_group_children(
     raw: &[u8],
     child_local: &[u8],
@@ -3231,18 +3302,24 @@ fn rewrite_group_children(
     let mut prefixes = Vec::new();
     let mut depth = 0usize;
     let mut inserted = false;
+    let mut qualified = std::borrow::Cow::Borrowed(modeled);
     let mut buffer = Vec::new();
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) if depth == 0 => {
                 prefixes = word_prefixes_at(&element, inherited_prefixes)?.into_owned();
+                // Select retained children in their original scope. The outer
+                // rewrite_ordered_child supplies checked final root w=Word.
+                qualified = close_settings_group_children(modeled, &element)?;
                 writer.write_event(Event::Start(element.into_owned()))?;
                 depth = 1;
             }
             Event::Empty(element) if depth == 0 => {
+                // This insertion has the same checked final-root guarantee.
+                qualified = close_settings_group_children(modeled, &element)?;
                 let name = std::str::from_utf8(element.name().as_ref())?.to_owned();
                 writer.write_event(Event::Start(element.into_owned()))?;
-                writer.get_mut().extend_from_slice(modeled);
+                writer.get_mut().extend_from_slice(qualified.as_ref());
                 writer.write_event(Event::End(BytesEnd::new(name)))?;
                 inserted = true;
             }
@@ -3250,7 +3327,7 @@ fn rewrite_group_children(
                 let child_prefixes = word_prefixes_at(&element, &prefixes)?;
                 if is_word_element(element.name().as_ref(), child_local, &child_prefixes) {
                     if !inserted {
-                        writer.get_mut().extend_from_slice(modeled);
+                        writer.get_mut().extend_from_slice(qualified.as_ref());
                         inserted = true;
                     }
                     capture_element(&mut reader, &element)?;
@@ -3263,7 +3340,7 @@ fn rewrite_group_children(
                 let child_prefixes = word_prefixes_at(&element, &prefixes)?;
                 if is_word_element(element.name().as_ref(), child_local, &child_prefixes) {
                     if !inserted {
-                        writer.get_mut().extend_from_slice(modeled);
+                        writer.get_mut().extend_from_slice(qualified.as_ref());
                         inserted = true;
                     }
                 } else {
@@ -3272,7 +3349,7 @@ fn rewrite_group_children(
             }
             Event::End(element) if depth == 1 => {
                 if !inserted {
-                    writer.get_mut().extend_from_slice(modeled);
+                    writer.get_mut().extend_from_slice(qualified.as_ref());
                 }
                 writer.write_event(Event::End(element.into_owned()))?;
                 depth = 0;
@@ -3337,11 +3414,15 @@ fn rewrite_child_in_raw(
     let mut prefixes = Vec::new();
     let mut depth = 0usize;
     let mut inserted = replacement.is_empty();
+    let mut qualified = std::borrow::Cow::Borrowed(replacement);
     let mut buffer = Vec::new();
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) if depth == 0 => {
                 prefixes = word_prefixes_at(&element, inherited_prefixes)?.into_owned();
+                // Select retained children in their original scope. The outer
+                // rewrite_ordered_child supplies checked final root w=Word.
+                qualified = close_settings_group_children(replacement, &element)?;
                 writer.write_event(Event::Start(element.into_owned()))?;
                 depth = 1;
             }
@@ -3349,9 +3430,11 @@ fn rewrite_child_in_raw(
                 if inserted {
                     writer.write_event(Event::Empty(element.into_owned()))?;
                 } else {
+                    // This insertion has the same checked final-root guarantee.
+                    qualified = close_settings_group_children(replacement, &element)?;
                     let name = std::str::from_utf8(element.name().as_ref())?.to_owned();
                     writer.write_event(Event::Start(element.into_owned()))?;
-                    writer.get_mut().extend_from_slice(replacement);
+                    writer.get_mut().extend_from_slice(qualified.as_ref());
                     writer.write_event(Event::End(BytesEnd::new(name)))?;
                     inserted = true;
                 }
@@ -3360,13 +3443,13 @@ fn rewrite_child_in_raw(
                 let child_prefixes = word_prefixes_at(&element, &prefixes)?;
                 if is_word_element(element.name().as_ref(), child_local, &child_prefixes) {
                     if !inserted {
-                        writer.get_mut().extend_from_slice(replacement);
+                        writer.get_mut().extend_from_slice(qualified.as_ref());
                         inserted = true;
                     }
                     capture_element(&mut reader, &element)?;
                 } else {
                     if !inserted && element_follows(order, child_local, &element, &child_prefixes) {
-                        writer.get_mut().extend_from_slice(replacement);
+                        writer.get_mut().extend_from_slice(qualified.as_ref());
                         inserted = true;
                     }
                     writer.write_event(Event::Start(element.into_owned()))?;
@@ -3377,12 +3460,12 @@ fn rewrite_child_in_raw(
                 let child_prefixes = word_prefixes_at(&element, &prefixes)?;
                 if is_word_element(element.name().as_ref(), child_local, &child_prefixes) {
                     if !inserted {
-                        writer.get_mut().extend_from_slice(replacement);
+                        writer.get_mut().extend_from_slice(qualified.as_ref());
                         inserted = true;
                     }
                 } else {
                     if !inserted && element_follows(order, child_local, &element, &child_prefixes) {
-                        writer.get_mut().extend_from_slice(replacement);
+                        writer.get_mut().extend_from_slice(qualified.as_ref());
                         inserted = true;
                     }
                     writer.write_event(Event::Empty(element.into_owned()))?;
@@ -3390,7 +3473,7 @@ fn rewrite_child_in_raw(
             }
             Event::End(element) if depth == 1 => {
                 if !inserted {
-                    writer.get_mut().extend_from_slice(replacement);
+                    writer.get_mut().extend_from_slice(qualified.as_ref());
                     inserted = true;
                 }
                 writer.write_event(Event::End(element.into_owned()))?;
@@ -4603,6 +4686,497 @@ mod tests {
                 .unwrap()
                 .num_start,
             Some(5)
+        );
+    }
+    #[test]
+    fn fx347_generated_settings_groups_preserve_values_and_actual_namespaces() {
+        use quick_xml::name::ResolveResult;
+        fn word_namespace(namespace: ResolveResult<'_>) -> bool {
+            match namespace {
+                ResolveResult::Bound(value) => {
+                    quick_xml::escape::unescape(std::str::from_utf8(value.into_inner()).unwrap())
+                        .unwrap()
+                        .as_ref()
+                        == W_NS
+                }
+                _ => false,
+            }
+        }
+        let mut failures = Vec::new();
+        let word_local = format!(r#" xmlns:w="{}""#, W_NS.replace("/main", "&#x2F;main"));
+        let contexts = [
+            ("w", "w", "", false),
+            ("q", "q", "", false),
+            ("", "", "", false),
+            ("w", "q", " xmlns:w=\"urn:foreign\"", true),
+            ("q", "q", " xmlns:w=\"urn:foreign\"", true),
+            ("", "", " xmlns:w=\"urn:foreign\"", true),
+            ("q", "", " xmlns:w=\"urn:foreign\"", true),
+            ("q", "q", word_local.as_str(), false),
+        ];
+        for (context, (root_prefix, group_prefix, local, shadow)) in contexts.iter().enumerate() {
+            for empty in [false, true] {
+                for family in ["variables", "compat", "toggle", "merge"] {
+                    let root = if root_prefix.is_empty() {
+                        "settings".to_owned()
+                    } else {
+                        format!("{root_prefix}:settings")
+                    };
+                    let group = match family {
+                        "variables" => "docVars",
+                        "merge" => "mailMerge",
+                        _ => "compat",
+                    };
+                    let name = if group_prefix.is_empty() {
+                        group.to_owned()
+                    } else {
+                        format!("{group_prefix}:{group}")
+                    };
+                    let root_bindings = if *root_prefix == "w" {
+                        format!(r#"xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns="{W_NS}""#)
+                    } else {
+                        format!(r#"xmlns:q="{W_NS}" xmlns="{W_NS}""#)
+                    };
+                    let root_bindings = if context == 4 {
+                        root_bindings.replace(W_NS, &W_NS.replace("/main", "&#x2F;main"))
+                    } else {
+                        root_bindings
+                    };
+                    let local = local.to_string();
+                    let shadow = *shadow;
+                    let twin = format!(
+                        r#"<q:retained xmlns:w="{W_NS}" producer='a "quoted" &amp; b'><w:docVar xmlns:w="{W_NS}" w:name="Twin" w:val="source"/></q:retained><f:docVar xmlns:f="urn:foreign" xmlns:w="{W_NS}" producer="foreign"/><!--keep--><?producer keep?><![CDATA[raw & <]]>"#
+                    );
+                    let kept = if family == "variables" {
+                        r#"<q:docVar q:name="Kept" q:val="keep"/>"#
+                    } else {
+                        ""
+                    };
+                    let body = if empty {
+                        format!("<{name}{local} producer='group &amp; kept'/>")
+                    } else {
+                        format!("<{name}{local} producer='group &amp; kept'>{kept}{twin}</{name}>")
+                    };
+                    let xml = format!("<{root} {root_bindings}>{body}</{root}>");
+                    let mut settings = CT_Settings::from_xml(xml.as_bytes()).unwrap();
+                    assert_eq!(
+                        settings.to_xml().unwrap(),
+                        xml.as_bytes(),
+                        "no-op {context}/{empty}/{family}"
+                    );
+                    let merge = MailMerge {
+                        main_document_type: Some(MailMergeDocumentType::FormLetters),
+                        link_to_query: Some(true),
+                        data_type: Some("textFile".into()),
+                        connect_string: Some("café & \"connection\"".into()),
+                        query: Some("query".into()),
+                        do_not_suppress_blank_lines: Some(false),
+                        destination: Some(MailMergeDestination::NewDocument),
+                        address_field_name: Some("Address".into()),
+                        mail_subject: Some("Subject".into()),
+                        mail_as_attachment: Some(true),
+                        view_merged_data: Some(false),
+                        active_record: Some(2),
+                        check_errors: Some(1),
+                    };
+                    match family {
+                        "variables" => {
+                            settings
+                                .set_document_variable(
+                                    "ProbeVar".into(),
+                                    "café & \"quoted\"".into(),
+                                )
+                                .unwrap();
+                            settings
+                                .set_document_variable("Empty".into(), String::new())
+                                .unwrap();
+                        }
+                        "compat" => {
+                            for n in ["one", "two", "three"] {
+                                settings
+                                    .set_compatibility_setting(CompatibilitySetting {
+                                        name: n.into(),
+                                        uri: "urn:compat".into(),
+                                        value: "café & \"value\"".into(),
+                                    })
+                                    .unwrap();
+                            }
+                        }
+                        "toggle" => settings
+                            .set_compatibility_option(CompatibilityOption::NoTabHangInd, false)
+                            .unwrap(),
+                        _ => settings.set_mail_merge(merge.clone()).unwrap(),
+                    }
+                    let saved = settings.to_xml().unwrap();
+                    let reopened = CT_Settings::from_xml(&saved).unwrap();
+                    let label = format!("{context}/{empty}/{family}");
+                    let good = match family {
+                        "variables" => {
+                            reopened.document_variable("ProbeVar") == Some("café & \"quoted\"")
+                                && reopened.document_variable("Empty") == Some("")
+                                && (empty || reopened.document_variable("Kept") == Some("keep"))
+                        }
+                        "compat" => reopened.compatibility_settings().len() == 3,
+                        "toggle" => {
+                            reopened.compatibility_option(CompatibilityOption::NoTabHangInd)
+                                == Some(false)
+                        }
+                        _ => reopened.mail_merge() == Some(&merge),
+                    };
+                    if !good {
+                        failures.push(format!("{label}/getters"));
+                    }
+                    if !empty {
+                        assert!(
+                            String::from_utf8_lossy(&saved).contains(&twin),
+                            "retained twin {label}"
+                        );
+                    }
+                    assert!(
+                        String::from_utf8_lossy(&saved)
+                            .contains(&format!("<{name}{local} producer='group &amp; kept'>")),
+                        "group start {label}"
+                    );
+                    let mut reader = quick_xml::NsReader::from_reader(saved.as_slice());
+                    let mut depth = 0;
+                    let mut fresh = 0;
+                    let mut members = Vec::new();
+                    let mut bad_names = 0;
+                    let mut decls = 0;
+                    loop {
+                        let (ns, event) = reader.read_resolved_event().unwrap();
+                        let start = matches!(&event, Event::Start(_));
+                        match event {
+                            Event::Start(e) | Event::Empty(e) => {
+                                if depth == 2 && e.name().as_ref().starts_with(b"w:") {
+                                    fresh += 1;
+                                    members.push(
+                                        String::from_utf8_lossy(e.local_name().as_ref())
+                                            .into_owned(),
+                                    );
+                                    if !word_namespace(ns) {
+                                        bad_names += 1;
+                                    }
+                                    for a in e.attributes() {
+                                        let a = a.unwrap();
+                                        if a.key.as_ref() == b"xmlns:w" {
+                                            decls += 1;
+                                        }
+                                        if a.key.as_ref().starts_with(b"w:")
+                                            && !word_namespace(
+                                                reader.resolver().resolve_attribute(a.key).0,
+                                            )
+                                        {
+                                            bad_names += 1;
+                                        }
+                                    }
+                                }
+                                if start {
+                                    depth += 1;
+                                }
+                            }
+                            Event::End(_) => depth -= 1,
+                            Event::Eof => break,
+                            _ => {}
+                        }
+                    }
+                    let expected = match family {
+                        "variables" => {
+                            if empty {
+                                2
+                            } else {
+                                3
+                            }
+                        }
+                        "compat" => 3,
+                        "toggle" => 1,
+                        _ => 13,
+                    };
+                    if fresh != expected
+                        || bad_names != 0
+                        || decls != if shadow { expected } else { 0 }
+                    {
+                        failures.push(format!(
+                            "{label}/qualified fresh={fresh} bad={bad_names} decls={decls}"
+                        ));
+                    }
+                    if family == "merge"
+                        && members
+                            != MAIL_MERGE_MEMBERS
+                                .iter()
+                                .map(|s| s.to_string())
+                                .collect::<Vec<_>>()
+                    {
+                        failures.push(format!("{label}/order {members:?}"));
+                    }
+                    println!(
+                        "F347 CASE {label} getter={good} fresh={fresh} bad={bad_names} decls={decls} shadow={shadow}"
+                    );
+                    if good {
+                        match family {
+                            "variables" => {
+                                reopened
+                                    .clone()
+                                    .remove_document_variable("ProbeVar")
+                                    .unwrap();
+                            }
+                            "compat" => {
+                                reopened
+                                    .clone()
+                                    .remove_compatibility_setting("one", "urn:compat")
+                                    .unwrap();
+                            }
+                            "toggle" => {
+                                reopened
+                                    .clone()
+                                    .remove_compatibility_option(CompatibilityOption::NoTabHangInd)
+                                    .unwrap();
+                            }
+                            _ => {
+                                reopened.clone().remove_mail_merge().unwrap();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "F347 namespace failures {failures:?}");
+    }
+
+    #[test]
+    fn fx347_every_compatibility_option_roundtrips_and_removes() {
+        let mut failures = Vec::new();
+        for option in CompatibilityOption::ALL {
+            for enabled in [true, false] {
+                let xml = format!(
+                    r#"<q:settings xmlns:q="{W_NS}"><q:compat xmlns:w="urn:foreign"><q:opaque/></q:compat></q:settings>"#
+                );
+                let mut settings = CT_Settings::from_xml(xml.as_bytes()).unwrap();
+                settings.set_compatibility_option(*option, enabled).unwrap();
+                let output = settings.to_xml().unwrap();
+                let mut reopened = CT_Settings::from_xml(&output).unwrap();
+                if reopened.compatibility_option(*option) != Some(enabled) {
+                    failures.push(format!("{option:?}/{enabled}"));
+                } else {
+                    assert_eq!(
+                        reopened.remove_compatibility_option(*option).unwrap(),
+                        Some(enabled)
+                    );
+                    assert_eq!(reopened.remove_compatibility_option(*option).unwrap(), None);
+                    let removed = reopened.to_xml().unwrap();
+                    assert!(String::from_utf8_lossy(&removed).contains("<q:opaque/>"));
+                }
+                println!("F347 OPTION {option:?} {enabled}");
+            }
+        }
+        assert!(failures.is_empty(), "F347 option failures {failures:?}");
+    }
+
+    #[test]
+    fn fx347_original_owner_scope_empty_groups_and_error_order_stay_distinct() {
+        let xml = format!(
+            r#"<q:settings xmlns:q="{W_NS}" xmlns:w="{W_NS}"><q:docVars xmlns:w="urn:foreign"/><q:compat><w:compatSetting w:name="kept" w:uri="urn:c" w:val="one"/></q:compat><f:docVars xmlns:f="urn:foreign"><f:kept/></f:docVars></q:settings>"#
+        );
+        let mut settings = CT_Settings::from_xml(xml.as_bytes()).unwrap();
+        settings
+            .set_compatibility_setting(CompatibilitySetting {
+                name: "new".into(),
+                uri: "urn:c".into(),
+                value: "two".into(),
+            })
+            .unwrap();
+        let bytes = settings.to_xml().unwrap();
+        let reopened = CT_Settings::from_xml(&bytes).unwrap();
+        assert_eq!(reopened.compatibility_settings().len(), 2);
+        assert!(
+            String::from_utf8_lossy(&bytes)
+                .contains(r#"<f:docVars xmlns:f="urn:foreign"><f:kept/></f:docVars>"#)
+        );
+        assert!(
+            !String::from_utf8_lossy(&bytes)
+                .contains(&format!(r#"<w:compatSetting xmlns:w="{W_NS}""#))
+        );
+        for bad_group in [false, true] {
+            let extra = if bad_group {
+                r#" xmlns:w="urn:&unknown;""#
+            } else {
+                ""
+            };
+            let source = format!(
+                r#"<q:settings xmlns:q="{W_NS}" xmlns:w="urn:root-foreign"><q:docVars{extra}/></q:settings>"#
+            );
+            let result = rewrite_group_setting(
+                source.as_bytes(),
+                b"docVars",
+                b"docVar",
+                br#"<w:docVar w:name="x" w:val="y"/>"#.to_vec(),
+            )
+            .unwrap_err();
+            let error = result.to_string();
+            println!("F347 ERROR {bad_group} {error}");
+            if bad_group {
+                assert!(!error.contains("reserved w prefix"));
+            } else {
+                assert!(error.contains("reserved w prefix"));
+            }
+        }
+    }
+    #[test]
+    fn fx347_repeated_lists_and_raw_merge_members_keep_their_original_scope() {
+        let mut failures = Vec::new();
+        for shadow in [false, true] {
+            let local = if shadow {
+                r#" xmlns:w="urn:foreign""#
+            } else {
+                ""
+            };
+            let xml = format!(
+                r#"<q:settings xmlns:q="{W_NS}"><q:docVars{local}><q:docVar q:name="First" q:val="one"/><q:opaque producer='first'/></q:docVars><q:docVars{local}><q:docVar q:name="Second" q:val="two"/><q:opaque producer='second'/></q:docVars></q:settings>"#
+            );
+            let mut settings = CT_Settings::from_xml(xml.as_bytes()).unwrap();
+            assert_eq!(settings.remove_document_variable("Missing").unwrap(), None);
+            assert_eq!(settings.to_xml().unwrap(), xml.as_bytes());
+            settings
+                .set_document_variable("New".into(), "v".into())
+                .unwrap();
+            let saved = settings.to_xml().unwrap();
+            let mut reopened = CT_Settings::from_xml(&saved).unwrap();
+            let good = reopened.document_variable("First") == Some("one")
+                && reopened.document_variable("Second") == Some("two")
+                && reopened.document_variable("New") == Some("v");
+            if !good {
+                failures.push(format!("repeated/{shadow}"));
+            }
+            if good {
+                assert!(reopened.remove_document_variable("New").unwrap().is_some());
+                let removed = reopened.to_xml().unwrap();
+                let parsed = CT_Settings::from_xml(&removed).unwrap();
+                assert_eq!(parsed.document_variable("New"), None);
+                assert_eq!(parsed.document_variable("First"), Some("one"));
+            }
+            for twin in [
+                "<q:opaque producer='first'/>",
+                "<q:opaque producer='second'/>",
+            ] {
+                assert!(String::from_utf8_lossy(&saved).contains(twin));
+            }
+            let opaque = format!(
+                r#"<q:dataSource xmlns:w="{W_NS}" r:id="src" producer='data'/><q:headerSource xmlns:w="{W_NS}" r:id="head"><q:opaque/></q:headerSource><q:odso xmlns:w="{W_NS}" producer='odso'><q:opaque/></q:odso>"#
+            );
+            let xml = format!(
+                r#"<q:settings xmlns:q="{W_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><q:mailMerge{local}>{opaque}</q:mailMerge></q:settings>"#
+            );
+            let mut settings = CT_Settings::from_xml(xml.as_bytes()).unwrap();
+            let value = MailMerge {
+                main_document_type: Some(MailMergeDocumentType::FormLetters),
+                data_type: Some("textFile".into()),
+                ..MailMerge::default()
+            };
+            settings.set_mail_merge(value.clone()).unwrap();
+            let saved = settings.to_xml().unwrap();
+            assert!(String::from_utf8_lossy(&saved).contains(&opaque));
+            let mut reopened = CT_Settings::from_xml(&saved).unwrap();
+            if reopened.mail_merge() != Some(&value) {
+                failures.push(format!("merge/{shadow}"));
+            } else {
+                assert_eq!(reopened.remove_mail_merge().unwrap(), Some(value));
+                let removed = reopened.to_xml().unwrap();
+                assert!(String::from_utf8_lossy(&removed).contains(&opaque));
+            }
+            println!("F347 RAW repeated-and-merge shadow={shadow}");
+        }
+        assert!(
+            failures.is_empty(),
+            "F347 repeated/raw failures {failures:?}"
+        );
+    }
+    #[test]
+    fn fx347_fresh_closure_borrows_without_shadow_and_bounds_insertions() {
+        use std::borrow::Cow;
+        let children = write_document_variables(&[
+            DocumentVariable {
+                name: "one".into(),
+                value: "café & \"value\"".into(),
+            },
+            DocumentVariable {
+                name: "two".into(),
+                value: String::new(),
+            },
+        ])
+        .unwrap();
+        for local in [
+            String::new(),
+            format!(r#" xmlns:w="{W_NS}""#),
+            format!(r#" xmlns:w="{}""#, W_NS.replace("/main", "&#x2F;main")),
+        ] {
+            let xml = format!("<q:docVars{local}/>");
+            let mut reader = Reader::from_reader(xml.as_bytes());
+            let Event::Empty(group) = reader.read_event().unwrap() else {
+                panic!()
+            };
+            let closed = close_settings_group_children(&children, &group).unwrap();
+            assert!(matches!(closed, Cow::Borrowed(_)));
+            assert_eq!(closed.as_ref(), children);
+        }
+        let xml = r#"<q:docVars xmlns:w="urn:foreign"/>"#;
+        let mut reader = Reader::from_reader(xml.as_bytes());
+        let Event::Empty(group) = reader.read_event().unwrap() else {
+            panic!()
+        };
+        assert!(matches!(
+            close_settings_group_children(&[], &group).unwrap(),
+            Cow::Borrowed(_)
+        ));
+        let closed = close_settings_group_children(&children, &group).unwrap();
+        let declaration = format!(r#" xmlns:w="{W_NS}""#);
+        let expected = String::from_utf8(children.clone())
+            .unwrap()
+            .replace("/>", &format!("{declaration}/>"));
+        assert_eq!(closed.as_ref(), expected.as_bytes());
+        assert_eq!(
+            closed.len(),
+            children
+                .len()
+                .checked_add(2usize.checked_mul(declaration.len()).unwrap())
+                .unwrap()
+        );
+        // Private transport/fault controls, not public admission of arbitrary XML.
+        let start = br#"<w:outer producer='a &amp; b'><w:inner w:val='keep'/></w:outer><w:other/>"#;
+        let expected = String::from_utf8(start.to_vec())
+            .unwrap()
+            .replace(
+                "<w:outer producer='a &amp; b'>",
+                &format!("<w:outer producer='a &amp; b'{declaration}>"),
+            )
+            .replace("<w:other/>", &format!("<w:other{declaration}/>"));
+        assert_eq!(
+            close_settings_group_children(start, &group)
+                .unwrap()
+                .as_ref(),
+            expected.as_bytes()
+        );
+        let closed = format!(
+            r#"<w:docVar xmlns:w="{}" w:name="one" w:val="v"/>"#,
+            W_NS.replace("/main", "&#x2F;main")
+        );
+        assert!(matches!(
+            close_settings_group_children(closed.as_bytes(), &group).unwrap(),
+            Cow::Borrowed(_)
+        ));
+        assert_eq!(
+            close_settings_group_children(closed.as_bytes(), &group)
+                .unwrap()
+                .as_ref(),
+            closed.as_bytes()
+        );
+        assert!(
+            close_settings_group_children(br#"<w:docVar xmlns:w="urn:conflict"/>"#, &group)
+                .is_err()
+        );
+        assert!(close_settings_group_children(b"<w:broken value=\"", &group).is_err());
+        println!(
+            "F347 HELPER typed2 declaration-growth={} StartEmpty/privatefaults exact, no-shadow and empty borrowed",
+            2 * declaration.len()
         );
     }
 }
