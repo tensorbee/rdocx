@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 394 | 337 | 26 | 27 |
-| **Total** | **725** | **619** | **26** | **76** |
+| X, Cross-cutting | 395 | 337 | 26 | 28 |
+| **Total** | **726** | **619** | **26** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -955,6 +955,8 @@ HLD14 contract before adopting contributor changes.
 
 | F-X369 | Close scoped Markdown break failure-priority contract | S96.1 | S | in-progress |
 
+| F-X370 | Keep plain whitespace outside Markdown emphasis spans | S96.1 | S | pending |
+
 <!-- AUTOGEN:backlog-MX END -->
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
@@ -1157,3 +1159,13 @@ Q-S961-INT-103 registers independent F351 contract pass1 S1,0defects1smell0nitpi
 Adopt the INT recommendation to name heading and table-cell unresolved-emphasis cases with actual parser/range/count premises, a later retained-text cut and a cut on the original break event. The admitted exact br contributes no definite drop, retains original event and byte charges, does not retire the opener, and cannot authorize reading the suffix. Preserve completed-pair positives, noneligible spelling and image-alt controls. A meaningful mutant marks only eligible buffered breaks as definite drops at the cut and must fail the new runtime assertions. Candidate literals and counts remain explicitly unexecuted until F351 proves their premises.
 
 This story owns narrow documentation closure, the sole F351 plan's A4/A5 composed fixture/mutant mapping and independent clean contract/implementation review with affected workflow policy. F351 owns actual product, RED/GREEN, exact source locations, resource/atomicity proofs, every compiled mutation and all original A1-A8 acceptance. F344 retains its entire protected priority rule and runtime obligations. No new parser, quota, API, Source/Field credit, suffix pass, scope reduction, second implementation plan or provider exception is selected. Final Native/Python/CLI/Word/schema/Source/hash49/CI/SemVer/F286/fullverification/review/delivery remain due. Registration supplies no Source grant, approval, product success or completion.
+
+## Plain Markdown gap formatting, Q-S961-INT-104
+
+Q-S961-INT-104 registers independent F344 composition triage D1, report24814633. Actual current writerb6398b97 renders a physical plain-space run between a bold/italic/strike core and an italic/strike code core inside enclosing italic and del spans. The fixed F344 Native importer therefore faithfully changes the gap's direct mark bits0 to6. Exact s weighted seed335/index0 fixture is an actually written/reopened package. Actual compiler0 and child101, immutable artifact0f4560e1 and literal emitted markup distinguish a writer failure from the six-tag importer. The existing gap path discards whitespace-piece marks at markdown.rs1358-1361, keeps spans according to the next core at1399-1416 and emits the gap under them at1511. Old F335 tests/judges filter whitespace and supply no gap-mark proof.
+
+Adopt the INT recommendation to keep plain whitespace gaps outside all enclosing emphasis/strike spans while preserving F203 edge/whitespace-only undecorated behavior, actual internal-core whitespace, F335 delimiter/flanking and physical hard boundaries, F337 code joins and special characters, hyperlinks and accepted field/control/revision owners. Use the existing render_inline gap/boundary mechanism without a new API, module, file, trait or generalized serializer. Do not erase the importer's correctly represented marks, change expected0 to6, filter whitespace or invent a new unsupported source class. Cover zero/one/many gaps, each mark and combination, code adjacency, partial mark overlap, owner breaks and imported/current source fixtures.
+
+Require actual current-source Native writer old/fixed discrimination, focused exact-output and semantic-gap assertions, meaningful compiled mutations, strict scoped gates, HLD10 intent and independent microscope0defects0smells0nitpicks. The complete14space/both-reader/Native import-reexport and every actual whitespace expectation remain final integrated obligations, with original counts and expected characters preserved. Compose this separately labelled writer repair into F344 before qualifying its strict current-writer LOCAL gate. No gate waiver or changed F344 six-tag algorithm is selected. Final Source/Native/Python/CLI/WASM/Word/schema/hash49/CI/three-hostSemVer/F286/fullverification/review/delivery remain due. Baseline49 is immutable, any actual output delta is separately declared and reviewed, never re-recorded.
+
+The VT aggregate failure is separately classified as the existing XML1.0 target refusal, not another defect. Preserve all22800original writer rows, the actual22200completed non-whitespace import comparisons and failed chunk. Static counts leave60package-origin and90VT-free appended rows unqualified, plus450original-VT candidates requiring actual-written/projected per-row classification. A family label alone authorizes no skip, refusal or success. Existing InvalidXmlCharacter11 is asserted only where that actual forbidden code point reaches the Word output. No replacement character, weakened XML admission or blanket540row waiver is selected. F344 owns the remaining importer corpus execution and its unchanged resource/atomicity obligations.

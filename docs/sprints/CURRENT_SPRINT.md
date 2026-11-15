@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 86 registered stories comprise 42 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 87 registered stories comprise 43 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -107,6 +107,7 @@
 | F-X367 | Bound shared-owner reuse checks | M | done | - |
 | F-X368 | Close Markdown import error priority contract | S | in-progress | codex |
 | F-X369 | Close scoped Markdown break failure-priority contract | S | in-progress | codex |
+| F-X370 | Keep plain whitespace outside Markdown emphasis spans | S | pending | - |
 
 ## Sequencing note
 
@@ -1036,3 +1037,13 @@ This story owns narrow documentation closure, the sole F351 plan's A4/A5 compose
 Actual normal documentation source 2c7079e88483d8d7de0709e5794678ea0ffb030d records HLD14 current BRP1-BRP6 requirements and in-progress/codex status. Independent full contract8c9c4235 and affected F351a9c9083a are0D0S0N. Actual documentation microscope pass1 N1 is reconciled and pass2 report6ba930ab is0D0S0N on exact micro-input2bd4cbebb/patchc58cd49a. Running policy256tests2skipped, prose0/diff0/adapters26 pass. No product/API/quota/baseline change or runtime claim.
 
 F369 enters a normal reviewed checkpoint and stays in-progress/codex in delivery records, planapproved. No LOCAL exception, done status, final plan completion, AS_BUILT or SPRINT_TRACKER. F351 is independently approved but waits for actual F344 completed provider, and owns every BRP/runtime/mutant/break-aware-reader/native/final gate. All final union and delivery remain pending. Actual reviewed-state policy passes256tests2skipped, authenticated log1aa8a864, against this checkpoint. The implementation contract, HLD and reviewed scoped evidence remain unchanged.
+
+## Plain Markdown gap formatting, Q-S961-INT-104
+
+Q-S961-INT-104 registers independent F344 composition triage D1, report24814633. Actual current writerb6398b97 renders a physical plain-space run between a bold/italic/strike core and an italic/strike code core inside enclosing italic and del spans. The fixed F344 Native importer therefore faithfully changes the gap's direct mark bits0 to6. Exact s weighted seed335/index0 fixture is an actually written/reopened package. Actual compiler0 and child101, immutable artifact0f4560e1 and literal emitted markup distinguish a writer failure from the six-tag importer. The existing gap path discards whitespace-piece marks at markdown.rs1358-1361, keeps spans according to the next core at1399-1416 and emits the gap under them at1511. Old F335 tests/judges filter whitespace and supply no gap-mark proof.
+
+Adopt the INT recommendation to keep plain whitespace gaps outside all enclosing emphasis/strike spans while preserving F203 edge/whitespace-only undecorated behavior, actual internal-core whitespace, F335 delimiter/flanking and physical hard boundaries, F337 code joins and special characters, hyperlinks and accepted field/control/revision owners. Use the existing render_inline gap/boundary mechanism without a new API, module, file, trait or generalized serializer. Do not erase the importer's correctly represented marks, change expected0 to6, filter whitespace or invent a new unsupported source class. Cover zero/one/many gaps, each mark and combination, code adjacency, partial mark overlap, owner breaks and imported/current source fixtures.
+
+Require actual current-source Native writer old/fixed discrimination, focused exact-output and semantic-gap assertions, meaningful compiled mutations, strict scoped gates, HLD10 intent and independent microscope0defects0smells0nitpicks. The complete14space/both-reader/Native import-reexport and every actual whitespace expectation remain final integrated obligations, with original counts and expected characters preserved. Compose this separately labelled writer repair into F344 before qualifying its strict current-writer LOCAL gate. No gate waiver or changed F344 six-tag algorithm is selected. Final Source/Native/Python/CLI/WASM/Word/schema/hash49/CI/three-hostSemVer/F286/fullverification/review/delivery remain due. Baseline49 is immutable, any actual output delta is separately declared and reviewed, never re-recorded.
+
+The VT aggregate failure is separately classified as the existing XML1.0 target refusal, not another defect. Preserve all22800original writer rows, the actual22200completed non-whitespace import comparisons and failed chunk. Static counts leave60package-origin and90VT-free appended rows unqualified, plus450original-VT candidates requiring actual-written/projected per-row classification. A family label alone authorizes no skip, refusal or success. Existing InvalidXmlCharacter11 is asserted only where that actual forbidden code point reaches the Word output. No replacement character, weakened XML admission or blanket540row waiver is selected. F344 owns the remaining importer corpus execution and its unchanged resource/atomicity obligations.
