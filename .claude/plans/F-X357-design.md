@@ -1,4 +1,4 @@
-# F-X357, Write full styles parts without redundant generated namespace declarations
+# F-X357, full styles publication in its actual destination namespace scope
 
 **Status**: draft
 **Sprint**: S96.1
@@ -6,208 +6,203 @@
 **Depends on**: F-X342
 **Test gate**: regression
 
-Read-only candidate revision 1, 2026-11-14. This is a private normal design draft, not a review, approved plan or implementation. No product source, prototype, Cargo command, target, canonical record or status was changed. The F334 phase ended before this phase and its worker and target were not accessed. The independent reviewer must be another agent.
-
-Approval is blocked by B1 to B4 below. This candidate deliberately preserves the complete backlog promise rather than declaring a narrower Word-prefix repair complete. Proposed internal seams are not implemented APIs. No prototype GREEN, current-source RED, native application result or sample-delta approval exists for this feature.
+Private revision3 normal design candidate. No source/prototype/build/test execution or independent approval is supplied. R1 and partial R2 remain immutable. This revision recommends an explicit preservation exception and an additive concrete public seam for INT consideration. Neither is approved by writing this candidate. B1-B4 below distinguish a proposed mechanism from the actual evidence still required before approval.
 
 ## Problem
 
-The full styles writer already emits `xmlns:w` on its `w:styles` root, but it replays namespace-closed retained fragments below that root. `CT_Styles::to_xml` calls `CT_DocDefaults::to_xml` and `CT_Style::to_xml` at `crates/rdocx-oxml/src/styles.rs:1792-1819`. The defaults unchanged path writes `source_xml` literally at `:843-850`. Style property replay selects closed `modeled_xml` at `:192-242`. `round_trip_styles` at `:2667-2707` explicitly expects an added Word declaration on docDefaults and Heading1 pPr/rPr after imported reserialization.
+`CT_Styles::to_xml` writes a canonical w/r-bound root and then replayed defaults, root extras and styles (`crates/rdocx-oxml/src/styles.rs:1792`). Namespace-closed retained roots can repeat declarations already supplied by their actual parent. Native then restores root attributes after this writer (`crates/rdocx/src/document.rs:2944`, `:32273`). A syntax-only generated-origin test is impossible: an original producer can write the identical declaration.
 
-The original F343 design at custody `s961-f343-design-1/F-X343-design.md:20`, `:29`, `:106` and `:187` attributes 30 redundant declarations to the marked-source full-writer fallback. Those are historical observations, not executions by this designer. F343 repairs marked append admission. A non-append style edit still reaches the same full writer, so append repair does not satisfy F357. This registration is Q-S961-INT-73, `docs/hld/14-development-backlog.md:9849-9861`.
-
-Source inspection also establishes two design constraints. Parse-time closure currently returns ordinary Vec bytes without an origin marker, and the Native publisher restores producer root attributes after low-level generation. Neither output equality nor spelling of a declaration proves it was generated. A smaller generated Vec can also change the existing append length guard. These are unresolved design proof obligations, not new executed product findings.
+The historical F343 witness reports30redundant declarations, not a current F357 execution. Canonical styles source remains ce49b505, lower text893dc32e and pPr9691f6d3. Current Native709f7324 and field88669238 include newer integrated work and must not be replaced by any old prototype. SOURCE-PINS.json records complete hashes and the actual research HEAD. F342's approved9045d213 contract is still a required implementation provider. No current F357 fixed source exists.
 
 ## Spec reference
 
-- `docs/hld/04-opc-and-packaging.md:145-178`, XML characters, preserved opaque XML, namespace declaration values and Word attribute decoding.
-- `docs/hld/04-opc-and-packaging.md:1845-1871`, table-style retained source, typed updates, actual expanded names and schema-order publication.
-- `docs/hld/03-architecture.md`, Shared styles and cell edits, exact source cache, actual generated reread and pure-append classification.
-- `docs/hld/10-bindings-spec.md:773-804`, staged style updates, unmodelled style-root children, omission behavior and unchanged handles/content.
-- `docs/hld/10-bindings-spec.md:1647-1682`, Native StyleBuilder properties, all five conditional property layers, typed values and binding dispositions.
-- `docs/hld/14-development-backlog.md:9849-9861`, complete F357 acceptance and F342 dependency.
-- Approved `.claude/plans/F-X342-design.md:76-91`, current emitted scope, surgical lexical removal and Source guard. Its actual implementation remains pending.
+- `docs/hld/04-opc-and-packaging.md:149`, XML character admission and opaque preservation, including the paragraph at :162 distinguishing Native decimal whitespace escaping from low-level namespace value output.
+- `docs/hld/04-opc-and-packaging.md:1845`, retained property owners and table-style typed publication, qualified source and schema position.
+- `docs/hld/03-architecture.md:32`, Shared styles and cell edits, actual parsed cache, authored snapshot, conservative serialization and pure append.
+- `docs/hld/10-bindings-spec.md:773`, staged style edits, duplicate style-ID resolution and preserved latentStyles/foreign attributes.
+- `docs/hld/10-bindings-spec.md:1647`, StyleBuilder and five table-style property layers, unchanged units and callable surface.
+- `docs/hld/14-development-backlog.md:9851`, F357 full-writer acceptance and F342 prerequisite. Its current generated-only wording needs the explicit amendment below before this alternative can be approved.
+- `.claude/plans/F-X342-design.md:76`, surgical modeled property-child namespace exception and every-other-byte preservation. This is a precedent, not evidence that F357 has its shared API or Source proof.
 
 ## Approach
 
-### Contract and scope
+### B1, explicit selected-root exception rather than generated-origin inference
 
-At full styles publication, generated namespace closure is omitted exactly when the actual destination already binds the same prefix to the same URI. A different prefix for the same URI is insufficient. A missing or rebound prefix keeps its required closure. This is applied at owned retained replay roots and newly generated property roots, not as a global text replacement or recursive cleanup of opaque producer XML.
+Recommend changing the F357 byte contract to: at full style publication only, an actual qualified modeled style/default/property replay root may omit a namespace attribute, whether producer-written or closure-added, when its actual emitted parent already binds exactly that prefix to the same decoded URI. Default namespace is its own prefix. Another prefix with the same URI is insufficient. A missing binding, different URI, required rebinding or ambiguous namespace context retains the declaration.
 
-Preserve all other producer bytes, attributes, entity spellings, quotes, comments, whitespace, opaque descendants, duplicate-owner policy and schema order. Source-role fragments retain their existing namespace completeness and literal behavior. No cache hit, equal model, output equality or successful reopen grants source authority. Full-writer fallback and append remain distinct, with existing admission and allocation bounds unchanged.
+Deletion is lexical and limited to that attribute plus one immediately preceding XML whitespace separator. Attribute name/value/delimiter boundaries must be validated against the actual opening bytes, including single/double quotes and entities. A legal separating tab, CR, LF or space is removable as one byte, with all other spacing retained. Missing or ambiguous separators cause qualification decline, never guessed slicing. Multiple omissions are sorted and checked disjoint before compaction. Preserve every other byte of the conservative provider writer's output: quotes, entities, unrelated attributes, remaining whitespace, descendants, comments, unknown XML and child order. No QName rewrite or value re-escaping is performed by F357. Earlier changes made by the actual F342 provider retain their own attribution. F357's preservation comparison starts from that provider's actual conservative output, not an earlier product revision.
 
-The literal word generated is material. Existing model fields store closed Vec bytes without a separate marker saying which declaration was added by capture. A declaration already present on a producer root can have exactly the same bytes as one produced by `raw_with_external_bindings`. B1 must resolve this before implementation. The plan does not authorize treating every same-binding declaration as generated.
+There is no generated-origin flag, byte-equality owner key, model sentinel or private field added to an existing public model. Literal root extra_xml, foreign/unqualified roots, unprojected scalar extras, unselected duplicate owners and unknown conditional regions are excluded, including their descendants. Read/source/fragment writers remain conservative even under an ambient publication frame. Low-level full CT_Styles publication intentionally changes. Plain Native open/save of an unchanged proved model remains exact.
 
-### Concrete candidate boundaries
+### B2, writer-owned plan and unchanged Native root/error stage
 
-1. Keep existing public signatures. `CT_Styles::to_xml(&self) -> rdocx_oxml::Result<Vec<u8>>` is the complete part publication boundary. Existing `CT_Style::to_xml<W: Write>(&self, &mut Writer<W>) -> Result<()>` and `CT_DocDefaults::to_xml<W: Write>(&self, &mut Writer<W>) -> Result<()>` are also used as fragment/source writers and must not silently acquire a different default contract.
-2. Establish the actual emitted styles root first, replacing unrelated ambient state, using the existing root scope at styles.rs:1801-1808. Establish a style, defaults wrapper, property or conditional-region frame only after its exact emitted start exists. Drop/unwind restores the caller. Never pass declarations a Native later root replay might add as though already emitted.
-3. Separate private full-publication replay from existing conservative fragment/source replay. A proposed internal role dispatch may use existing `XmlWriteRole`, but no new generic parameter, trait, public method or public model field is approved. If the no-public-API seam cannot be demonstrated, stop at B1 rather than invent a callable API.
-4. At each selected replay, use the F342 lexical deletion discipline for an eligible generated declaration only. Validate its actual attribute/value bounds, remove only that declaration and its one separating whitespace byte, and copy every other byte exactly. Do not reconstruct unrelated attributes. Preserve required aliases, default-namespace semantics, local shadows and namespace-valued mc/xsi tokens.
-5. Cover changed as well as unchanged owners. `merge_defaults_source`, `merge_defaults_property_root`, `write_style_border_source`, scalar rewriting, retained base table properties and unchanged conditional regions can bypass ordinary typed property writers. Each must either reach the rule at its actual publication boundary or have a checked exclusion. Reuse existing parsing/lexical owners rather than add another XML framework.
-6. Native `flush_to_package_in` keeps its actual `styles_differ_from_part`, full serialization, root-attribute retention, parse, serializability proof, append classifier, optional append reread and final cache installation. No forced append, skipped reader or fabricated emitted model. B2 must identify the concrete way final root scope reaches the one shared namespace policy. The OXML layer cannot depend on the facade.
-7. B3 must prove the unchanged append guard still meets all admitted append acceptance after serialization becomes smaller. Do not pad output, widen `serialized.len()` to capacity, weaken source equality, increase a budget or label a newly declined valid append unchanged. A genuine out-of-domain source must still take the full writer.
+Recommend one new opaque concrete type in the existing styles module and the following exact additive low-level Rust surface, pending explicit API approval and prototype proof:
 
-A possible private implementation will plan lexical copy/omission ranges for concrete owned roots and stream retained/generated pieces through the existing transport owner. This is a proposed mechanism, not proof that a provenance or final-root input exists. B1/B2 must pin its real data owner, lifetime, callable seam and each constructor before approval. No origin table keyed only by bytes, global history, embedded XML markers, sentinel ranks in public raw vectors or private fields added to public literal-constructible structs are permitted workarounds.
+```rust
+#[doc(hidden)]
+pub struct StylesPublicationPlan { /* private bytes and emission records */ }
 
-### Read-only input identities
+impl CT_Styles {
+    #[doc(hidden)]
+    pub fn full_publication_plan(&self) -> Result<StylesPublicationPlan>;
+}
 
-Canonical metadata HEAD observed at start: `8822d7dd4f193c4ecb1f5642f340bf4b79b9bc89`. Only file content identities qualify the source inspection:
+impl StylesPublicationPlan {
+    pub fn conservative_xml(&self) -> &[u8];
+    pub fn into_namespace_plan(
+        self,
+        publication: Option<Vec<u8>>,
+    ) -> Result<(Vec<u8>, Vec<std::ops::Range<usize>>)>;
+}
+```
 
-| Input | SHA-256 |
-|---|---|
-| styles.rs | ce49b5053b2751b509ea8bc938bbb5f097119d9c2d4ad91a94d7c0f8d4ec3f9f |
-| text.rs | 893dc32e01eeef901e235f57334c9f2031ef5c3b373366359e06e37d17a1cfbf |
-| paragraph_properties.rs | 9691f6d3e25726144920048a2c5c3d08a5a251b30f0a2bc81518cad12a0870e7 |
-| Native document.rs | 075a539d53b387acddd65671e180cddc6416d8b5f4ecf17d30e2cf4839eea0f5 |
-| Approved F342 plan | 9045d213d6313bfe6611dc938d41eb8d05a9d8e4d34ca827b247fe80cfd3c978 |
-| Approved F343 plan | 05a3a010af5f476bca8b1085dddf0a610229af44e05f2e69e306617fe048f6e4 |
+These are proposed public items, despite doc-hidden. The opaque type has no public fields, literal constructor, Clone or Default contract. The returned borrow ends when the caller consumes the plan. Each plan is tied to one actual emission, not reusable across model versions or operations. No crate-root re-export, Python binding, stub, WASM API, new module, file, trait, generic parameter or error enum is needed. The type is an owned emission proof and policy implementation, not a forwarding wrapper. Two current consumers justify it: existing CT_Styles::to_xml and Native flush_to_package_in. No existing callable is being renamed or claimed to have this behavior already. Final F321/three-host union must account for the additive rdocx-oxml surface and intentional output contract. No version is selected here.
 
-The canonical source does not include F342 implementation. Its custody clean prototype is text `2ca14aeb` and pPr `64f21c68`, independently reviewed in `.claude/reviews/F-X342-design-contract-pass-2.md`. That review's old broad and 120-leg results are F342 evidence only. They are not F357 RED/GREEN or provider completion.
+`full_publication_plan` executes the existing conservative writer, in its existing order, and retains the resulting Vec plus private records for actual emitter-selected roots. Existing writer errors remain Result<OxmlError>. Recording/qualification must not introduce an earlier parser error on previously accepted raw state. Existing public CT_Style::to_xml and CT_DocDefaults::to_xml signatures and conservative fragment behavior remain unchanged.
+
+`conservative_xml` borrows that actual Vec for the existing Native root replay. `into_namespace_plan` consumes the plan. None selects its own original conservative Vec. Some takes ownership of the actual already root-replayed Vec. The method returns that selected buffer UNCHANGED plus sorted disjoint physical deletion ranges. The only qualified alternate publication shape has the exact original bytes before the styles opening tag and after its closing delimiter, with only that opening tag replaced. Body comparison is byte-exact, never a hash-only or text-equality ownership certificate. Rebase recorded body coordinates by the checked root-length difference. For any other byte change, missing root boundary or ambiguous scope, return Ok with the supplied bytes and no omissions, rather than normalize a lookalike or introduce a new parser refusal. An empty supplied Vec is not None and remains an empty unproved Vec.
+
+The method is fallible for actual existing operation/backend admission and writer transport failures, using the existing OxmlError type. Namespace qualification failure is instead Ok with no ranges for the affected subtree. Reserve before actual plan allocation or copying. A returned error consumes/drops both owned buffers and installs no model/cache. This fallibility is essential: an infallible Vec-returning helper cannot truthfully charge a refusing active operation. The method parses only actual root/ancestor/eligible opening tags needed by its recorded ownership tree. Unknown raw descendants are not walked for cleanup. A malformed or duplicate namespace attribute, unresolved eligible QName or unusable lexical boundary makes that root/subtree ineligible. Preserve its bytes. This is an optimization decision, not a replacement XML validator. Existing full-writer or mandatory Native parser errors still happen where they happen today. Do not turn a successful standalone unsafe/raw writer into a new validation API. Positive admitted eligible roots must not be silently dropped from coverage: such a decline is a failed acceptance test, even though bytes remain safe.
+
+The low-level consumer calls into_namespace_plan(None), then compacts all returned ranges in the moved conservative buffer. Native borrows conservative_xml into its root-replay routine, preserving the existing actual new-root allocation, then calls into_namespace_plan(Some(root_replayed)). With no old root it calls None. When Some is used, the consumed plan drops its original full Vec and all selection-only records before returning the replacement Vec and omission list. The old buffer therefore does not remain live across conservative/reference/final parsed-model growth. None performs no whole-buffer clone. No hidden retained plan/cache is created.
+
+Keep retain_styles_root_attributes in Native. A private signature change to borrow the conservative input instead of consuming it is proposed solely to keep the plan's exact body alive through range calculation. Preserve its current decoding, fixed w/r checks, decimal whitespace escaper and Error::Other versus Error::Oxml mapping. Writer failure still precedes root replay failure. No new StylesPublicationError is proposed. Do not move Native escape policy to push_attribute_value or infer a final declaration from an ambient scope.
+
+### Concrete emitter recording mechanism
+
+Use a private optional recorder through shared existing writer/merge bodies, not a second model serializer. Existing public fragment writers invoke those bodies without a publication recorder. The new full-plan writer invokes them with one. Record the actual Start/Empty opening byte span, complete emitted subtree span, nearest recorded physical ancestor and selected-role identity at the point that branch actually writes it. Raw transport can attach only the qualified subspans established by that branch's existing physical owner selection. Rebase local records when a real temporary merge buffer is appended. Omitted/cleared branches produce no record.
+
+Generic Write sinks do not expose positions. The concrete proposed full-plan-only sink is a private StylesPublicationOutput owning Vec bytes and a shared concrete write cursor. Its std::io::Write implementation advances that cursor only for actual successful byte writes. The recorder reads the cursor before/after actual events or raw copies. This is additional position/ownership observation, not an inferred serializer length or a wrapper that merely forwards. Existing fragment callers retain their present sinks. Merge buffers used by a recorded path use the same concrete sink with local coordinates, and return local records along with their actual bytes to the parent. No new trait or generic is introduced. This machinery and its actual allocation/work admission are an explicit prototype blocker until demonstrated on both real consumers.
+
+At each recorded root, construct the actual parent scope before considering local declarations. A retained local declaration is either kept and installed or removed only because it equals that parent binding. Both choices have identical effective scope for eligible descendants. Local rebinding always wins over farther ancestors. If any parent scope cannot be proved, keep that subtree. The root opening supplied by Native is already real output, so x/mc/alias declarations added there may qualify children. A future declaration not yet emitted cannot do so.
+
+### Emitted membership, not generic XML cleanup
+
+| Emission family | Exact selection and record boundary | Exclusions |
+|---|---|---|
+| Full styles part | One canonical root, records for actual defaults and each emitted model style | Every literal CT_Styles.extra_xml record and all its descendants |
+| CT_Style root | Actual emitted w:style, its typed extra_attributes as already escaped | No inference from a Word-looking raw root extra |
+| Scalars | preserved_modeled_xml uses FIRST matching rank. Only that emitted scalar root for ranks0,2..11, if actually selected/written and qualified | Aliases rank1, other unprojected raw ranks, unselected snapshots and foreign roots |
+| Style pPr/rPr | style_property_bytes selects LAST qualified direct group in its rank, including an unchanged retained or changed merged selected root | Earlier retained duplicates, foreign groups and removed owners |
+| Defaults | Actual docDefaults root, LAST qualified direct rPrDefault/pPrDefault and LAST qualified property inside each selected wrapper | Earlier wrappers/properties, foreign roots and opaque peers |
+| Base table layers | Actual modeled tblPr selected by table_properties/table_properties_original/table_properties_xml, and actual typed trPr/tcPr writers | Missing/unselected raw extras and unknown payload |
+| Conditional styles | Each actual vector entry with region Some, its actual outer root and selected five projected layers, in current order | region None returns raw_xml unchanged, no descent. Duplicate layer ownership follows actual parser assignment, never guessed by rank |
+| Known property particles | Only concrete qualified children actually projected/selected by the existing property writer or merge, including scalar and border carriers | Opaque descendants, earlier retained duplicates and unknown child names |
+
+Actual anchors: styles.rs:192, :2455, :843, :1575, :1622, :549 and :2290. For changed property merge, the existing selected map at merge_defaults_property_root owns the last qualified direct name. Its scalar and border branches include records only for that selected semantic owner. Existing emission/deletion of earlier duplicates is not changed. For unchanged selected raw property replay, derive this map with the same private selection routine shared with the changed merge, then restrict further to children actually projected by the existing property model. Do not introduce a broader hard-coded local-name list. Distinct parsers can have distinct duplicate semantics.
+
+The exact property-child selector extraction, including table layers and border subowners, must be shown in the prototype before approval. This is a named mechanism gap within B2, not permission to use a generic descendant walker or silently omit a family. A root-only shortcut that leaves generated known-child closures behind fails A5.
+
+### B3, conservative classification before any deletion
+
+Keep styles_differ_from_part and its mandatory cache/source read and error ordering first. For changed output:
+
+1. Build the actual conservative plan. Perform existing Native root replay. The writer and root stages retain their current order/errors.
+2. Parse the conservative final-root bytes and establish their existing serialization proof before optional append classification. Do not substitute an authored model or normalize before this read.
+3. Call unchanged appended_styles_source_ranges with those bytes/models. Its actual count, typed equality, root shape, source identity, byte scans and source.len()+suffix.len() <= serialized.len() tests remain. Consume the actual F343 marked-source repair when present. This draft does not copy it or require it as a formal dependency.
+4. If append declines, apply every eligible omission to the full conservative bytes in place. If bytes changed, perform an actual final read and actual serializability check. Install only that actual parsed model/proof. Keep the authored emitted_model snapshot only under the existing same-model conditions, never as an actual-read substitute.
+5. If append qualifies at physical suffix s..e and insertion i, choose only deletion ranges wholly inside that generated suffix. No range crossing either boundary is applied. No old source prefix or old generated-prefix range is normalized. Read the suffix-only-normalized full generated bytes as the actual reference. Establish the reference's actual serializability proof.
+6. Let R be deleted suffix bytes, N the conservative generated length, L the source length and S=e-s. New suffix is s..e-R and full-buffer length is N-R. The original classifier proved L+S <= N. Therefore L+(S-R) <= N-R. Preserve the identical gap. No padding, capacity widening, extra quota or eligibility expansion is involved.
+7. Move the actual normalized suffix to i within that same owned buffer, copy exact old source prefix/tail and truncate to L+S-R, as the existing implementation does. Parse the actual append. It must equal the actual suffix-only-normalized full reference, including retained lexical model state. Do not compare it to a fully normalized old prefix. On mismatch retain the existing atomic refusal, do not forge a successful cache.
+8. The actual append reread becomes self.styles and parsed cache, emitted_model=None as today. The proof must apply to this actual resulting model. Drop the conservative parsed model after classification once no longer needed, before building a distinct normalized reference when possible. Reference and appended actual parses necessarily coexist for equality and their real memory/work is admitted. An Arc clone or reuse of an exact already performed read is not a new parse, but an authored snapshot is never such a read. No duplicate final read is needed if byte/model identities prove an already performed read is exactly the required one. Counts record real work, not fixed constants.
+
+When no deletion applies, preserve today's read/serialization count and behavior. A genuine over-bound input still takes full fallback. The already existing trailing-comment fixture at document.rs:62843 and writer/root/source first-error tests at :62872 remain actual controls. A smaller normalized full reference cannot retroactively change the conservative classifier's domain.
+
+### Source and operation boundary
+
+No read or plan grants Source/Field/writer authority. The plan is operation-local generated output, not retained Original input, a shared Source or an ingress receipt. Record every actual emitted byte, root-replay buffer, opening-tag/namespace scan, span record, deletion-plan allocation, compaction copy and mandatory parse/proof in the same active ordinary/template operation. Peak lifetimes are explicit: original emission Vec plus records during writing, original plus actual replacement Vec during root replay and exact prefix/tail comparison, then only selected Vec plus deletion ranges before any parsed-model growth. Each record is per actual emitter-selected root, not one record per byte or opaque descendant. Opening tags are qualified once per record, and exact body comparison is one linear byte comparison, not repeated subtree materialization. Deletions are compacted once left-to-right with checked disjoint ranges. Nested temporary merge records are rebased once when their actual buffer is moved/copied into its parent and released after flattening. All actual scans and metadata allocations still count, even when no deletion qualifies. Reservations must precede their actual allocations/copies. No fresh allowance, quota widening, hash-only origin, long-lived plan cache or success-on-refusal is allowed.
+
+Current Native TemplateMainWriter at document.rs:11154 owns the real ScopedWordOperation, but the styles flush at :32265 is shared with ordinary saves and calls CT_Styles directly. FieldXmlEmission::reserve_inner_xml at text.rs:6150 is crate-private and only charges enabled Field output. It is not an established styles/publication admission API. Do not call a disabled Field meter and claim the new plan is paid. Exact existing backend calls and admissible charging for these new materializations must be identified and executed in a separately authorized Source phase. If no existing route admits the work, this proposal is blocked and requires explicit contract revision, not an unmetered implementation. No new Source API is selected here.
 
 ## Consumer map
 
-| Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
-|---|---|---|---|
-| Full low-level part | `CT_Styles::from_xml(&[u8])`, typed model changes, `to_xml()` | Root w/r declaration and owned defaults/style replay | Parse, serialize, parse again, second serialization |
-| Defaults, unchanged and changed | `CT_DocDefaults::to_xml`, source_xml fast path, `merge_defaults_source` | Existing last physical wrapper/property ownership, retained wrapper attributes | Unchanged Source fragment, changed full publication, reopened facts |
-| Style paragraph/run properties | `CT_Style::to_xml`, `style_property_bytes` ranks 20/21, merge helpers | Last direct qualified owner, earlier duplicate retention and deletion behavior | Unchanged owner, typed edit/clear, publication and reopen |
-| Base table and conditional styles | table_properties_xml, trPr/tcPr writers, `serialize_conditional_table_style` | Qualified property types and all five layers. Unrecognized region returns exact raw_xml | Unchanged, changed, removed region, foreign lookalikes |
-| Native full writer | `Document::set_style`, `set_default_style`, remove/link operations followed by `to_bytes()` | `styles_differ_from_part` and `flush_to_package_in` at document.rs:32052/32219-32329 | Held typed facts, actual generated read, save, reopened save and repeat |
-| Native append | `add_style`, `add_common_styles`, generated TOC/caption styles | Existing `appended_styles_source_ranges` at3020/3175-3221, unchanged bound | Appended source bytes and suffix, actual reread, valid fallback |
-| Fragment comparison | `fragment_style_numbering_projection`, field.rs:7238-7248, calls `CT_Style::to_xml` before wrapping | Conservative comparison/source semantics and numbering normalization | Same source before/after, no publication-frame inference |
-| Python | document.rs:15813/15976, public add_style/set_style, later save | Native stage/graph checks, no new binding or stub API | Existing binding mutation and saved styles, final installed suite |
-| Template/scoped publication | Native `flush_to_package_in(Some(template), ...)` | Same styles path, same active work and actual model/cache reads | Scoped publication, actual source/map admission and reopen |
-| WASM/CLI | Existing package/save/render consumers | No new style mutation entry point, shared serializer | Final package/CLI/WASM union, no new wrapper claim |
+| Consumer | Callable and disposition | Proof required |
+|---|---|---|
+| OXML full part | CT_Styles::to_xml internally consumes the proposed plan, full selected-root exception | Same model and exact permitted deletion ranges, second full serialization stability |
+| Native ordinary | Existing StyleBuilder/set_style/add_style/set_default_style/remove_style and save | Actual writer/root/append/full/cache stage and held/fresh/reopened facts |
+| Native template | flush_to_package_in(Some(TemplateMainWriter)) | Same namespace policy and actual active-operation refusal, no renewed work |
+| Fragment/source | Existing CT_Style::to_xml, CT_DocDefaults::to_xml, field.rs fragment_style_numbering_projection | Conservative exact source/fragment semantics and ambient/unwind isolation |
+| Python | Existing style mutation/save through Native, no new binding or stub | Final installed callable mutation and package output, not a Rust-only parity claim |
+| CLI/WASM | Existing package publishers consume Native output | Final integrated union, no new style editing API claimed |
 
-Existing scalar and raw routes at styles.rs:2043,2542,2567,2605 and root `extra_xml` are inventory members, not assumed unaffected. Preserve foreign/unrecognized root children verbatim. If a route does not generate closure, it must remain byte-exact rather than be cleaned opportunistically.
+## Behavior contracts and compatibility
 
-## Behavior contracts and evidence
+All existing model fields remain unchanged, including literal construction. No new public setter/getter or numeric conversion is added. Heading1 before0 to241twips is the existing meaningful full-edit witness. Existing style graph validation, duplicate style IDs, omission/clear, live handles and staged atomicity remain. Every form of actual parse/root/serializability error keeps its current boundary. New namespace qualification declines conservatively rather than validating arbitrary raw state.
 
-| Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
-|---|---|---|---|
-| Canonical part root | w:styles binds w=Word and r=relationships. Child scope comes from exact emitted ancestors | styles.rs:1792-1824, text.rs:411-459 | A1/A2, B1/B2 pending |
-| Producer versus generated | Identical-looking namespace attributes are not origin evidence. Preserve producer bytes unless an explicit namespace-normalization exception is approved | capture at styles.rs:310-314,425-440,1725-1728 and text.rs:30664-30702 | A3, B1 blocking |
-| Source fragments | No unbound intermediate Source and no publication normalization of untouched defaults or comparison fragments | styles.rs:843-850 and test:3150-3167, field.rs:7238 | A4, explicit direct guard |
-| Schema order | docDefaults precedes retained root particles and direct styles as currently emitted. CT_Style rank order and conditional five-layer order remain | styles.rs:564-686,1810-1819,2330-2356 | A5, not full schema qualification |
-| Foreign/alias scope | Same prefix and URI required. Preserve differing binding, default namespace for qualified attributes and token-only requirements | text.rs:30702 onward, style binding refusal:2090-2171 | A2/A3 |
-| Native staging/cache | Actual generated bytes parse before classification. Actual appended bytes reread when used. Parsed/emitted-model roles remain distinct | document.rs:32236-32329 | A6/A8 |
-| Full versus append | Existing-style mutation has new_count <= old_count, so append declines independently of byte order mark | document.rs:3175-3185 | A6, representative execution pending |
-| Allocation bound | source length plus generated suffix must fit actual serialized length | document.rs:3212-3221 | A7, B3 blocking |
-| Public style units | `space_before(Length)` stores `value.as_twips()`, no conversion change | style.rs:439-445 | A6 fixture uses 0 then 241 twips |
-
-For admitted sources, preserve required foreign and rebound bindings. Existing fixed w/r style-prefix admission refusals at styles.rs:2090-2171 remain unchanged and atomic. This draft does not promise a newly supported shadowed fixed-prefix style root.
-
-No new public method, numeric default, None behavior, style graph policy, handle invalidation or resource allowance is selected by this draft.
+Output changes intentionally include a producer-written redundant declaration on a SELECTED modeled root. That is a changed byte-preservation exception, not proof it was generated. Other output deltas are forbidden unless already independently attributed to the actual F342 provider. Required foreign/rebound namespaces and unknown/unselected bytes are exact. Same prefix plus same URI protects element/attribute names and QName-valued tokens without interpreting or rewriting arbitrary token strings.
 
 ## Dependency readiness
 
-F342 has an approved revision 3 contract and clean independent contract pass 2, but is pending in BACKLOG and not an integrated implementation provider. Claim requires its genuine completed LOCAL source to be an ancestor and all changed source to be re-pinned. No current canonical Native test result is inferred from its old prototype.
-
-F343 is not a formal dependency. It owns physical marked offsets and append eligibility, and its approved representative cases must compose without losing their bound or source bytes. F334/F340/F343 can change the eventual Base and styles call paths. Re-pin and refresh only affected evidence when their actual source lands. F355 owns modeled body-owner late replay and is not made a cyclic prerequisite here. If B2 proves a shared provider is actually needed, revise the dependency graph explicitly before approval.
+F342 must be actually reviewed/integrated at its genuine LOCAL provider checkpoint before claim/start. Its current approved plan is not implementation completion. Re-pin actual source at prototype and claim, preserving current F331/F334/Q88/F337/F340/F361 and eventual F364 changes. F343 composes with this work but owns separate offsets/marked append, F355 owns body replay and F359 owns TOC target growth. Do not add a dependency cycle or transplant their private files.
 
 ## Acceptance criteria
 
-| ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
-|---|---|---|---|---|---|
-| A1 | Unmarked imported styles with docDefaults and Heading1 pPr/rPr, no producer local redundant declaration | Full low-level and Native full publication add no declaration already supplied at that position. Exact delta is only proven generated closure omissions | OXML/full Native | `full_styles_publication_uses_the_destination_namespace_scope` in existing styles.rs tests and existing regression entrypoint | Provider-composed actual RED/GREEN pending |
-| A2 | Alias/default styles roots, style-local aliases, inner rebinding, same URI under another prefix, required x/mc/xsi uses | Every name and namespace token resolves to its original intended URI. Required declarations stay. Foreign lookalikes stay opaque | Both layers | Scope controls and exact URI inventory | B2 and actual source proof pending |
-| A3 | Producer explicit declarations, single/double quotes, entity spellings, attrs before/after target, unknown children/comments, duplicates | Only eligible generated closure ranges change. All other slices are exact. Ambiguous origin cannot be guessed | Every raw replay | Provenance and lexical controls | B1 blocks approval |
-| A4 | Standalone defaults/source fragments, style-numbering comparison under absent and unrelated ambient frames, Source admission and error | Source closures and exact untouched bytes remain. Publication cannot leak to a later writer, including unwind | OXML Source and Native comparison | Direct Source/publication guard and source constructor controls | Representative proof pending |
-| A5 | Paragraph, character, table and numbering style. Base pPr/rPr/tblPr/trPr/tcPr and recognized/unrecognized conditional regions, edited and retained | Typed values and schema positions unchanged. Each emitting owner reaches rule or a justified exact preservation exclusion | OXML styles | Owner matrix in existing unit module | All actual routes pending |
-| A6 | Unmarked package with Heading1 space_before=0. `set_style(StyleBuilder::paragraph("Heading1", "heading 1").space_before(Length::twips(241)))`, then `to_bytes()` | Existing count unchanged, append declined, full writer actually runs, getter reports 241 twips, model/cache actual read valid, save/reopen/repeat stable | Public Native and binding equivalent | Existing regression plus document.rs private counter assertion | Native actual RED/GREEN pending |
-| A7 | Pure add under unchanged cache, missing cache, same allocation hit, replaced source, marked/unmarked, fits/exceeds generated length | Preserve legitimate append source bytes and exact new suffix. Keep true full fallback and unchanged size bound. No forced append/padding | Native classifier/flush | Existing append tests plus focused composition cases | B3 blocks approval |
-| A8 | No-op save, repeated full edit/save, reopened save, edits after an emitted-model cache, parse/refusal/sticky work | Actual current model/bytes agree, unchanged source stays exact, no quota renewal or skipped parse/source map, failed staging installs nothing | Native ordinary/scoped | Cache and source/refusal controls | B2 representative proof pending |
-| A9 | round_trip_styles plus every matching current expectation | Change only demonstrated closure expectations with paired old/fixed data. Keep typed facts and legitimate source/append assertions | Existing tests | Inventory and exact re-pin report | No current re-pin selected by execution |
-| A10 | All 49 sample entries on actual F342 provider Base and final candidate | Every intentional leaf delta explained and independently reviewed before final checker acceptance. PNG/PDF changes are not assumed acceptable | Hash harness | Exact byte/declaration comparison | B4 blocks delta declaration, baseline unchanged |
-
-A6 fixture is constructed through existing `OpcPackage` editing in test setup and `Document::from_bytes`, not a new public part setter. Explicit input 0 makes 241 a real fact-changing mutation. Use the existing private styles-work/append observations in document.rs tests to prove the actual full branch. A successful public save alone does not prove append declined.
-
-## Test matrix
-
-| Case | Modes or state combined | Expected difference or agreement | Wrong implementation rejected |
-|---|---|---|---|
-| C1 | Fresh model versus parsed model, unchanged versus changed defaults | Same typed facts, no generated redundant closure at publication | Only new styles fixed, defaults raw shortcut missed |
-| C2 | Property roots and nested owned children, zero/one/duplicate carriers | Preserve owner selection and earlier duplicates, all publishing routes covered | Only pPr root or selected occurrence fixed |
-| C3 | All five table layers, known/unknown region, opaque sibling sharing local names | Same order and preserved foreign payload | QName/local-name-only cleanup |
-| C4 | Exact prefix+URI, alternate prefix, default namespace and local foreign rebinding | Omit only proved redundant generated binding | URI-only dedup or whole-map stripping |
-| C5 | Literal producer declaration versus injected closure, varied quotes/spacing/entities | Distinguish provenance or reject the proposed origin claim | Syntax/byte equality used as an origin oracle |
-| C6 | Source with no frame, Source under unrelated Publication, actual full part, unwind/next part | Literal Source and restored caller context | Ambient-frame presence treated as publication role |
-| C7 | Existing-style edit versus pure append, true length rejection, BOM controls | Full genuinely runs where promised, append stays valid where admitted | Forced append or widening length/capacity rule |
-| C8 | Cache hit/miss, direct fact-changing mutation, save/reopen/repeat | Same successor values and correct actual-read cache | Emitted model passed as parsed proof |
-| C9 | Ordinary and template/scoped, valid opaque data and sticky/refused source | Same XML rule with real work/constructor boundaries | Unbound temporary Source or fresh allowance |
-
-Omission of isolated pixel comparisons is intentional because this story changes namespace transport only. Actual render/source facts and final deterministic sample/native checks remain required. A no-diff render cannot replace XML preservation or actual Source proof.
-
-## Rejected alternatives
-
-- Global stripping of xmlns or recursive normalization of every same-binding declaration. It changes producer bytes and opaque descendants.
-- Treating an appended double-quoted namespace attribute as proof of generated origin. A producer can write the identical attribute.
-- Reconstructing start tags while deleting a closure. F342 already demonstrated corruption of legal producer lexical attributes.
-- Changing raw model vectors to carry sentinels, XML comments or hidden serialized provenance. Their current public shapes are not an implementation-private channel.
-- Adding private fields to public literal-constructible model structs, or assuming a hidden public field is free compatibility. This requires an explicit API decision.
-- Pretending Native root metadata replay was already emitted in the OXML serializer. Source and final destination scope are different facts.
-- Forcing append, using capacity instead of the checked generated length, padding output or increasing source credit. These evade the existing proof.
-- Claiming F343's marked append fix repairs full-writer output. A6 deliberately uses an unmarked non-append mutation.
+| ID | Required actual observation | Evidence now |
+|---|---|---|
+| A1 | Paired low-level/Native unmarked full publication removes exactly redundant eligible root declarations | Unperformed |
+| A2 | Same-prefix/URI only, default/alias/local shadow/required mc-xsi bindings retain correct scope | Source mechanism proposed, unperformed |
+| A3 | Producer declaration exception exactly lexical. Unselected duplicates/foreign/root extras/unknown descendants exact | Explicit new contract recommendation, unperformed |
+| A4 | Conservative direct fragments, comparison and Source under absent/unrelated frames/unwind unchanged | Current callable paths inspected, prototype pending |
+| A5 | Defaults/scalars/all five base and conditional layers, changed/unchanged/clear/duplicate selectors reach actual emitter records | Selector integration hard gate B2 |
+| A6 | Public existing-style 0to241twip edit proves full branch, exact getters/XML and reopened stable values | Original proposed witness, not executed |
+| A7 | Append classifier sees conservative bytes. Suffix-only omissions preserve source and exact length domain, including marked/over-bound controls | Algebra above, actual composition unperformed |
+| A8 | Actual conservative/reference/final reads, equality and cache/proof roles, both first-error and atomic refusal | Backend/source proof pending |
+| A9 | Only demonstrated existing expectations re-pinned with paired actual differences, meaningful mutants/restores | No re-pin selected |
+| A10 | Actual F342 provider versus candidate49sample outputs, every additional intentional leaf delta declared/reviewed, baseline immutable | B4 unperformed |
 
 ## Test plan
 
-| Timing | Category | Test | Asserts |
-|---|---|---|---|
-| before approval | regression | Representative B1/B2/B3 proof on authenticated actual or approved composed F342 provider, fresh own exports/targets when authorized | Real provenance/role seam, public OXML+Native old/fixed, full branch and append domain |
-| local scoped | regression | New asserting tests inside styles.rs and existing rdocx regression_test.rs, with Source/cache checks in existing document.rs test module | A1 to A9, true semantic claim-Base RED and fixed GREEN |
-| local scoped | regression | Full-writer, Source and lexical negative controls, exact restore between mutants | C1 to C9 and mutation requirements below |
-| local scoped | risk rider | Changed-crate strict all-target/all-feature clippy, fmt, prose, adapters and diff check | Source/config-bound evidence, no whole suite |
-| final sprint | regression/risk rider | Whole affected oxml/rdocx test union, installed Python, CLI, WASM, applicable schema/native and full verification once | Final integrated acceptance, no per-worker whole-suite duplication |
-| final sprint | golden/risk rider | 49-entry deterministic hash harness, exact declared/reviewed deltas | A10, no baseline re-record |
+Before approval, use an explicitly authorized own export/target on actual F342 source or exact approved prototype composition. Current phase performs none of these. Add asserting regressions only to existing styles.rs/document.rs modules and existing Native regression entrypoint. Run actual claim Base semantic RED before product edits, not missing-symbol/compile failure. Capture complete inputs, build profile, artifacts, child exits and assertions. Current inspected source is not an execution qualification.
 
-Meaningful proposed mutants, all currently UNEXECUTED: K1 bypass defaults replay normalization. K2 bypass style pPr/rPr. K3 bypass unchanged table/conditional raw return. K4 bypass changed merge/border route. K5 select local name without expanded owner/parent. K6 use URI equality without prefix. K7 ignore local rebinding or required namespace token. K8 normalize Source fragments or leak parent scope. K9 classify any matching producer declaration as generated. K10 force append or loosen length. K11 skip actual generated/appended parse or forge model-cache proof. K12 grant fresh work/admission on reconciliation. Actual campaigns must record distinct public failures where available, narrower direct guard controls honestly, equivalent survivors and exact source restoration. No invented kill count or extraction-only helper substitutes for required public/source assertions.
+Test crossed axes: zero/one/many styles/defaults, parsed/fresh, scalar-FIRST/property-LAST/default-LAST duplicates, all five property layers, known/unknown conditional region, unchanged/edited/cleared child, retained border/scalar merge paths, aliases/defaults/entity namespace values, foreign and opaque same-local-name controls, required rebindings and token namespaces, single/double quotes and multi-space separators. Include malformed raw states the standalone writer currently accepts, preserving existing result/error instead of adding broad validation.
 
-Test gate is regression. No new external oracle or benchmark ratio is invented. An unexplained namespace/value change is a product failure even when reopen succeeds.
+Exercise native full forced edit, eligible append, missing/replaced/cache-hit sources, emitted model versus actual parse, repeated full edit/save, reopen, held handles, ordinary/scoped operation and sticky/foreign/generated Source refusal. First-error controls combine broken writer plus broken source root, malformed source before changed writer and newly ineligible namespace roots. Decimal tab/LF/CR escaping on restored root attributes must remain exact. Low-level fragment/direct comparison must remain conservative even when a full publication scope is active.
+
+Run strict affected all-target/all-feature checks/Clippy, fmt, prose/adapters and diff checks once on frozen final local candidate. Full test binaries, installed bindings/native/Word/schema/CLI/WASM and hash49/CI/three-host/F286 final source union remain final integrated gates. No per-story broad rerun, performance or native-app claim is invented.
+
+Meaningful proposed mutants, all UNEXECUTED: K1 skip defaults roots. K2 skip style property roots. K3 miss unchanged table/known conditional route. K4 miss merged scalar/border child. K5 include unknown/root-extra or earlier duplicate. K6 compare URI without prefix. K7 ignore nearest-parent rebinding. K8 normalize Source/direct fragment or leak context. K9 use producer-origin guessing instead of selected-root exception. K10 classify normalized bytes first or widen bound. K11 normalize old append prefix or compare to fully normalized reference. K12 skip actual final parse/cache equality. K13 change Native whitespace escaping or writer/root error order. K14 fail root-delta rebasing/body equality. K15 bypass operation admission. Each requires its actual counterexample, successful compile, asserting semantic kill or honest equivalence report, and exact restoration. No fixed kill count is promised from source inspection.
+
+## Hash harness, B4
+
+Do not claim unchanged. On actual F342 provider output generate and pin all49entries once in deterministic mode, then compare candidate output by every XML leaf and rendered artifact without modifying baselines. The candidate declaration is a set of exact namespace-attribute deletion ranges on eligible styles roots. Record producer versus closure origin only as historical attribution where known, not a permission test. Any changed property value, unknown byte, schema position, append-source prefix or render must block until separately explained/reviewed. F342's own two declared leaf changes stay separate. Literal checker exit1 is still a mismatch, even when an independent expected-delta review later accepts the named intentional changes. No digest or changed-leaf list can be manufactured read-only.
 
 ## HLD impact
 
-- `docs/hld/04-opc-and-packaging.md`, Word style source-preservation/typed update paragraphs: describe full-publication scope, exact producer preservation, Source-role exclusion and all table/default routes, with no general XML normalizer claim.
-- `docs/hld/03-architecture.md`, Shared styles and cell edits: reconcile the generated writer/actual root/append/cache boundary and unchanged bounds only after B1 to B3 close. Do not describe an unimplemented seam as current reality.
-- `docs/hld/10-bindings-spec.md`, Native/Python style editing and five-layer table style paragraphs: intentional saved-byte difference with unchanged public values, signatures, errors and handle behavior.
+- docs/hld/14-development-backlog.md: explicitly amend F357 generated-only wording before approval. Proposed wording: full styles publication may omit a namespace attribute on an actual selected qualified modeled style/default/property replay root when the actual parent already binds that prefix to the same URI, including an original redundant producer declaration. Every other byte and all unselected, foreign, opaque and Source/fragment forms remain exact. Retain all original public/source/append/delta gates.
+- docs/hld/04-opc-and-packaging.md: add that precise exception to Word style source preservation, selected-owner/duplicate exclusions and conservative fragment behavior. Preserve the existing Native namespace-value escaper distinction.
+- docs/hld/03-architecture.md: describe conservative writer/root replay first, exact emitter plan, suffix-only normalization after unchanged append classification, actual reread/cache equality and same-operation work.
+- docs/hld/10-bindings-spec.md: intentional saved-byte behavior through existing Native/Python style edits, no new style facade signatures or unit/handle change. Name additive low-level plan API in packaging/API impact after approval, not as current callable reality.
 
 ## Risk routing
 
-Parser/serializer and placement: read HLD04 and HLD06 schema-order rules, preserve exact opaque slices, namespace identities and owned paths. Shared semantic consumers: compare low-level part, Source fragments, Native full/append and scoped cache publication. Cached facts/Source: prove actual reads, immutable/mutable selection, held/fresh/reopened facts and no authority renewal. Published output: review exact expected deltas and final three-host SemVer union. A new public seam is not assumed and would trigger explicit contract/API/packaging review before approval. There is no intended font/unit/layout policy change, no new trait/generic/module/file/flag or cross-family dependency.
-
-## Hash harness
-
-UNRESOLVED, B4. Do not claim unchanged. F342 already declares two XML leaf changes on its provider candidate, with its own baseline mismatch and unchanged49-entry baseline. F357 must compare against that actual provider output, attribute only its additional style-publication changes, inspect every emitted sample part and record exact removals and any effect of append classification. No sample generation or checker was run in this read-only phase. Literal checker exit1 remains a mismatch even if later judged explained. No new expected digest, named changed leaf or passing hash gate is fabricated.
+Parser/serializer and qualified placement, byte preservation and exact owner selection. Shared low-level/Native publication and conservative fragment exclusion. Actual final root, cache/read/source authority, allocation/mapping/operation work and immutable/mutable held facts. Published API surface/output behavior requires final SemVer union and declared exact deltas. No font/layout/unit policy change. No new crate/module/file/flag/trait/generic. Native/Word/schema parity is not inferred from parse/reopen.
 
 ## Implementation checklist
 
-- [ ] Resolve B1 producer/generated distinction with a concrete compatible representation and real Source/publication callers.
-- [ ] Resolve B2 actual final-root scope and ordinary/scoped source accounting, without pretending a seam is public or implemented.
-- [ ] Resolve B3 unchanged append-bound composition, including marked/unmarked eligible and rejected controls.
-- [ ] Resolve B4 exact sample deltas and independent expected-delta review.
-- [ ] Independently contract-review and approve the closed plan, then wait for F342 actual dependency completion.
-- [ ] Claim/re-pin actual Base, add asserting tests in existing modules and observe genuine RED.
-- [ ] Implement only approved publishers, prove GREEN, exact selective re-pins, Source/cache/append controls and meaningful mutations.
-- [ ] Implement approved HLD impact before freeze, run affected scoped gates and repeat independent microscope until 0D/0S/0N.
-- [ ] Prepare/integrate through workflow, keeping final riders pending until their actual integrated execution.
+- [ ] INT explicitly adopts or rejects B1 exception, exact HLD14 wording and proposed additive API.
+- [ ] Prove the two-consumer writer recorder, concrete selectors, final-root rebasing and accepted raw-state boundary on actual F342 composition.
+- [ ] Close actual backend reservation/materialization/read/map accounting, no freework or new quota.
+- [ ] Execute append/full/source/cache/error matrix and proposed discriminating variants, exact restoration.
+- [ ] Produce exact sample/expectation delta inventory and independent review before verification, never baseline replacement.
+- [ ] Obtain different-agent contract review and approval, then wait for actual F342 completion.
+- [ ] Claim current Base, actual committed RED/fixed GREEN, HLD impact and strict scoped gates, independent microscope until0D0S0N.
+- [ ] Prepare/integrate only via workflow. Final riders and delivery ledgers wait actual acceptance.
 
 ## Contract closure
 
-All promised existing external operations are callable and mapped above. No new public API is treated as implemented. Namespace, preservation, full-writer versus append, low-level/native, Source and cache acceptance are explicit. This does NOT pass contract closure: B1 origin preservation, B2 final-root/shared Source seam, B3 append compatibility and B4 output delta are open. Filling the template and having an approved provider design cannot close them. No implementation or approval is requested on this draft identity.
+B1 has a concrete recommended exception, not a solved provenance inference. B2 has concrete proposed public signatures, two existing consumers, emitter record construction, root/error policy and conservative refusal behavior. Exact selected-child integration and real Source/backend accounting remain HARD prototype blockers. B3 has a concrete sequencing/buffer/equality mechanism and length proof, not an executed eligibility result. B4 has a precise required comparison/delta policy, with no measured effects yet. This candidate is not approval ready. A complete mechanism proposal is not executed contract closure, public API approval or provider completion.
 
 ## Open questions
 
-| ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer/source |
-|---|---|---|---|
-| Q-F357-1 | F357 A1/A3/A4, public model compatibility | Recommend keep the backlog's strict generated-only restriction and exact producer bytes. Prove a compatible origin/role seam before approval. If implementation instead needs the F342-like exception that may normalize a producer's redundant namespace attribute too, present that exact byte-contract change to INT and align HLD14 before any source work. Never silently call it generated | OPEN, B1. No origin proof executed |
-| Q-F357-2 | F357 A2/A6/A8, F355/F343 consumers | Recommend actual emitted final-root scope through one concrete lower-layer policy. Preserve late Native root attributes, Source completeness and operation work. If existing private seams cannot carry this, identify the smallest exact public seam and compatibility cost, then revise rather than infer it exists | OPEN, B2. No new API selected |
-| Q-F357-3 | F357 A7, F343 marked append acceptance | Recommend preserve existing length proof and admitted append behavior. Prove the candidate before approval, including a smaller full writer. Do not mask a newly failed append as an old fallback | OPEN, B3. Source arithmetic risk only, no executed finding |
-| Q-F357-4 | F357 A9/A10, F342 expected deltas and F321 | Recommend exact old/fixed sample and expectation inventories on actual provider source. Adopt only individually explained namespace-only changes, keep 49 baseline bytes and distinguish literal mismatch from accepted explanation | OPEN, B4. No current sample/repin observation |
+| ID | Recommendation | Status |
+|---|---|---|
+| Q-F357-1 | Adopt exactly the selected modeled-root exception above, align HLD14/HLD04. Stop claiming generated-only origin | Proposed, INT decision pending |
+| Q-F357-2 | Use writer-only opaque plan and leave Native root replay/errors in Native. No stage error. Approve exact additive items only after both actual callers and backend proof | Proposed, mechanism prototype pending |
+| Q-F357-3 | Classify conservative bytes first, suffix-only reference on append, same-buffer compaction and actual reread equality | Proposed, proof algebra only, executable composition pending |
+| Q-F357-4 | Review only actual additional leaf deltas relative to real F342 output, retain49baseline and literal mismatch | Proposed, samples unperformed |
 
-## INT draft adoption and ended research boundary
+The user standing ruling permits INT to adopt recommendations without another user question. This author supplies no independent review or approval and must not review its own F357 design.
 
-The INT records this full draft under the existing generated-only HLD14 contract, with B1-B4 still hard blockers. Strict producer preservation remains the current contract. Native075a539d is the historical r1 inspection pin, later F334source3d7a555d and F361integration99d4e8f9 are separately recorded and must be re-pinned at any actual prototype or claim. No old whole Native file may replace current source.
+## INT revision3 draft disposition
 
-The separately ended r2 read-only research checkpoint89641a62 does not supply a complete revised plan or approval. It investigates an explicit F342-like exception limited to actual qualified modeled replay roots, preserving every other producer byte and conservative Source/fragment behavior. That alternative is not adopted here. It requires exact HLD14 scope wording and impact-list revision before approval or product work. A proposed new doc-hidden full_publication_plan and public stage error would be real API additions, not existing facilities, and remain unselected. Actual two-consumer, root/error/accounting and Source proof is still required. No public model field, sentinel or generic XML cleaner is approved.
-
-The r2 append sequence is unexecuted: classify actual conservative bytes before deletion, normalize only the new suffix for an eligible append, preserve the existing bound and qualify actual rereads without a separately normalized old prefix. It does not prove B3 or authorize padding, capacity widening, skipped parsing or free materialization. B4 exact sample effects remain unperformed with all49baseline entries immutable. Future normal design work must close a concrete compatible mechanism and obtain independent review before this draft can be approved. No source lease, product test or final gate is supplied by adoption.
+The INT fully read revision3 and HANDOVERd24a377a. Adopt B1 as the recommended exact selected-root namespace-attribute exception and B3 as the proposed conservative-first, suffix-only append mechanism. This replaces generated-origin inference as the draft direction. The proposed opaque public plan API remains a proposal until its two actual consumers, shared selectors and real operation/backend admission are proven. No Source phase or implementation approval is granted here. B2 actual selector/backend accounting and B4 exact samples remain HARD blockers. A separate read-only continuation investigates them before any prototype authorization. All proposed execution and API/output obligations stay pending.

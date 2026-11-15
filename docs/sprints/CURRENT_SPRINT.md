@@ -710,3 +710,7 @@ Register F365sizeM afterF331 and beforeF363, adopting actual original public qua
 ## F-X360 bounded independent design approval
 
 Fresh nonauthor contract report d0cfdb97 has0 defects,0 smells and0 nitpicks. The INT approves the exact finite HYPERLINK selector contract and genuine LOCAL grammar gate. Actual formal claim, current provider repin, semantic RED/GREEN, scoped gates, HLD04/HLD10 and independent implementation microscope remain required. The actual EXT40 still fails with8 inherited Source refusals and1 F353D2 wrong output. No provider, callback identity, final union or delivery debt is waived.
+
+## F-X357 revision3 draft direction
+
+The INT fully read revision3 candidate7cab88d7 and HANDOVERd24a377a. Adopt the exact selected modeled-root lexical namespace-attribute exception and conservative-first, suffix-only append design direction. HLD14 now states that explicit preservation exception, including a redundant producer declaration, with all other bytes and unselected/foreign/opaque/Source/fragment forms preserved. Plan remains draft. The proposed additive public plan API is not approved until actual consumers, concrete selectors and operation/backend accounting are proven. B2 and B4 remain hard blockers. The read-only revision4 phase investigates those gaps, with no Source lease, prototype, API approval or final sample claim.
