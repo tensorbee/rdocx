@@ -88,7 +88,7 @@ Documentation-only change earns affected metadata and independent contract/micro
 - [x] Independent contract closure and INT narrow documentation approval.
 - [x] Normal start, sole F351 reconciliation and HLD14 current requirements, no product edit.
 - [x] Independent documentation microscope0D0S0N and affected metadata/prose/diff/adapters pass.
-- [ ] Normal reviewed checkpoint, final debt retained and no provider/delivery shortcut.
+- [x] Normal reviewed checkpoint, final debt retained and no provider/delivery shortcut.
 
 ## Open questions
 
@@ -113,3 +113,9 @@ Actual independent documentation pass1 report2451f501 records0defects0smells1nit
 ## Actual scoped documentation evidence
 
 Actual independent documentation microscope pass2 report6ba930ab records0defects0smells0nitpicks after pass1 descriptive N1. Exact micro-input2bd4cbebb/patchc58cd49a and all17canonical inputs authenticate before this metadata record. HLD14/BRP/priority and runtime ownership remain exact. Running-state policy passes256tests2skipped with authenticated logda7fecf3. Prose/diff pass and all26generated adapters are in sync. No product/Cargo/oracle gate is earned. The normal reviewed checkpoint follows, final acceptance remains pending with no LOCAL exception/done/ledger.
+
+## Normal reviewed documentation checkpoint
+
+Actual normal documentation source 2c7079e88483d8d7de0709e5794678ea0ffb030d records HLD14 current BRP1-BRP6 requirements and in-progress/codex status. Independent full contract8c9c4235 and affected F351a9c9083a are0D0S0N. Actual documentation microscope pass1 N1 is reconciled and pass2 report6ba930ab is0D0S0N on exact micro-input2bd4cbebb/patchc58cd49a. Running policy256tests2skipped, prose0/diff0/adapters26 pass. No product/API/quota/baseline change or runtime claim.
+
+F369 enters a normal reviewed checkpoint and stays in-progress/codex in delivery records, planapproved. No LOCAL exception, done status, final plan completion, AS_BUILT or SPRINT_TRACKER. F351 is independently approved but waits for actual F344 completed provider, and owns every BRP/runtime/mutant/break-aware-reader/native/final gate. All final union and delivery remain pending. Actual reviewed-state policy passes256tests2skipped, authenticated log1aa8a864, against this checkpoint. The implementation contract, HLD and reviewed scoped evidence remain unchanged.
