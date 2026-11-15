@@ -19318,17 +19318,18 @@ struct PairedReplacement<'a> {
 fn template_direct_table_children(
     xml: &[u8],
 ) -> Result<BTreeMap<usize, Vec<(Range<usize>, bool)>>> {
+    let source_displacement = story_xml_source_displacement(xml);
     let empty_word_prefixes = Arc::new(Vec::new());
     let mut reader = NsReader::from_reader(xml);
     let mut stack = Vec::<XmlElementFrame>::new();
     let mut buffer = Vec::new();
     let mut tables = BTreeMap::<usize, Vec<(Range<usize>, bool)>>::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let event = reader
             .read_event_into(&mut buffer)
             .map_err(|error| Error::Other(error.to_string()))?;
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         let empty = matches!(event, Event::Empty(_));
         match event {
             Event::Start(element) | Event::Empty(element) => {
@@ -59022,6 +59023,784 @@ fn annotate_undrawable_images(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fx363_registered_a1_fixture_keeps_exact_physical_source_context() {
+        use sha2::{Digest, Sha256};
+
+        fn compare(
+            a: &crate::template::TemplateProgram,
+            b: &crate::template::TemplateProgram,
+            parent: &Arc<rdocx_oxml::document::ScopedWordSource>,
+            operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+            expected_scope: &BTreeMap<String, String>,
+        ) {
+            assert_eq!(a.story, b.story);
+            assert_eq!(a.part, b.part);
+            assert_eq!(a.ranges, b.ranges);
+            assert_eq!(&a.scope, expected_scope);
+            assert_eq!(a.scope, b.scope);
+            assert_eq!(a.raw, b.raw);
+            assert_eq!(a.required_paragraph, b.required_paragraph);
+            assert_eq!(a.table_rows, b.table_rows);
+            assert!(a.source.is_none());
+            assert_eq!(b.ranges.len(), 1);
+            let selected = b.source.as_ref().expect("actual current Source");
+            assert_eq!(selected.as_bytes(), b.raw.as_slice());
+            assert_eq!(selected.as_bytes(), &parent.as_bytes()[b.ranges[0].clone()]);
+            let copied = operation.repeat_source(selected).unwrap();
+            assert_eq!(copied.as_bytes(), selected.as_bytes());
+            let mut foreign = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+            assert!(foreign.repeat_source(selected).is_err());
+            assert_eq!(a.items.len(), b.items.len());
+            for (x, y) in a.items.iter().zip(&b.items) {
+                assert_eq!(x.location, y.location);
+                assert_eq!(x.range, y.range);
+                assert_eq!(&x.scope, expected_scope);
+                assert_eq!(x.scope, y.scope);
+                assert!(x.kind == y.kind);
+                assert_eq!(x.field_owned, y.field_owned);
+                assert_eq!(x.marker_unsafe, y.marker_unsafe);
+                assert_eq!(x.raw, y.raw);
+                assert_eq!(y.raw.as_slice(), &parent.as_bytes()[y.range.clone()]);
+                assert_eq!(x.children.len(), y.children.len());
+                for (c, d) in x.children.iter().zip(&y.children) {
+                    compare(c, d, parent, operation, expected_scope);
+                }
+            }
+        }
+
+        const MARKED: &str = concat!(
+            "\u{feff}",
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>A&amp;B</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>C</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>"#
+        );
+        let plain = MARKED.strip_prefix('\u{feff}').unwrap();
+        for (marked, xml, expected_len, expected_hash) in [
+            (
+                false,
+                plain,
+                239,
+                "e2b45d77617650ac2c45bda1a86090b5a33f16bd392323028d13226074963a58",
+            ),
+            (
+                true,
+                MARKED,
+                242,
+                "43cf94ce16eb22debdbaa7998d7b57b2eb0cc4b8c91a1b0d4e01a542caa80cbf",
+            ),
+        ] {
+            assert_eq!(xml.len(), expected_len);
+            assert_eq!(
+                Sha256::digest(xml.as_bytes())
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>(),
+                expected_hash
+            );
+            let range = |start: &str, end: &str| {
+                xml.find(start).unwrap()..xml.find(end).unwrap() + end.len()
+            };
+            let body = range("<w:body>", "</w:body>");
+            let table = range("<w:tbl>", "</w:tbl>");
+            let row = range("<w:tr>", "</w:tr>");
+            let cell = range("<w:tc>", "</w:tc>");
+            let displacement = if marked { 3 } else { 0 };
+            assert_eq!(body, 83 + displacement..226 + displacement);
+            assert_eq!(table, 131 + displacement..206 + displacement);
+            assert_eq!(row, 138 + displacement..198 + displacement);
+            assert_eq!(cell, 144 + displacement..191 + displacement);
+            assert_eq!(
+                &xml[table.clone()],
+                "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>C</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+            );
+            assert_eq!(
+                &xml[row.clone()],
+                "<w:tr><w:tc><w:p><w:r><w:t>C</w:t></w:r></w:p></w:tc></w:tr>"
+            );
+            assert_eq!(
+                &xml[cell.clone()],
+                "<w:tc><w:p><w:r><w:t>C</w:t></w:r></w:p></w:tc>"
+            );
+            let expected = BTreeMap::from([(table.start, vec![(row.clone(), true)])]);
+            assert_eq!(
+                template_direct_table_children(xml.as_bytes()).unwrap(),
+                expected,
+                "exact registered A1 independent physical map marked={marked}"
+            );
+            let expected_scope = BTreeMap::from([("w".to_owned(), WORD_NAMESPACE.to_owned())]);
+            let scopes = story_namespace_scopes_at(
+                xml.as_bytes(),
+                [body.start, table.start, row.start, cell.start],
+            )
+            .unwrap();
+            assert_eq!(scopes.len(), 4);
+            for scope in scopes.values() {
+                assert_eq!(scope, &expected_scope);
+            }
+            let owners = scan_story_owners(xml.as_bytes(), StoryKind::Body, false, None).unwrap();
+            assert_eq!(owners.len(), 2);
+            assert_eq!(owners[0].kind, StoryKind::Body);
+            assert_eq!(owners[0].full, body);
+            assert_eq!(owners[1].kind, StoryKind::TableCell);
+            assert_eq!(owners[1].full, cell);
+            assert!(
+                owners
+                    .iter()
+                    .all(|owner| owner.owner_index == 0 && owner.fingerprint != 0)
+            );
+            let mut operation = rdocx_oxml::document::ScopedWordOperation::new(xml.as_bytes());
+            let parent = Arc::new(operation.source(0..xml.len(), &Default::default()).unwrap());
+            assert_eq!(parent.as_bytes(), xml.as_bytes());
+            let _read = operation.source_document(&parent).unwrap();
+            let source = StorySource {
+                root_kind: StoryKind::Body,
+                part_name: "/word/document.xml".into(),
+                xml: Cow::Borrowed(parent.as_bytes()),
+            };
+            let unscoped = prepare_template_source_programs(&source).unwrap();
+            let scoped =
+                prepare_template_source_programs_in(&source, Some((&mut operation, &parent)))
+                    .unwrap();
+            assert_eq!(unscoped.len(), 1);
+            assert_eq!(scoped.len(), 1);
+            assert_eq!(unscoped[0].ranges, [body]);
+            for (a, b) in unscoped.iter().zip(&scoped) {
+                compare(a, b, &parent, &mut operation, &expected_scope);
+            }
+            assert_eq!(parent.as_bytes(), xml.as_bytes());
+            eprintln!(
+                "FX363 exact registered A1 marked={marked} bytes={} table={} row={} cell={} physical/scoped/unscoped PASS",
+                xml.len(),
+                table.start,
+                row.start,
+                cell.start
+            );
+        }
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn fx363_template_table_children_have_physical_source_coordinates() {
+        for prefix in ["w", "q"] {
+            for (marked, declaration, multibyte) in [
+                (false, false, false),
+                (true, false, false),
+                (true, true, false),
+                (false, true, true),
+                (true, true, true),
+            ] {
+                let tag = |name: &str| format!("{prefix}:{name}");
+                let inner_row = format!(
+                    "<{}><{}><{}><{}><{}>inner</{}></{}></{}></{}></{}>",
+                    tag("tr"),
+                    tag("tc"),
+                    tag("p"),
+                    tag("r"),
+                    tag("t"),
+                    tag("t"),
+                    tag("r"),
+                    tag("p"),
+                    tag("tc"),
+                    tag("tr")
+                );
+                let inner = format!("<{}>{inner_row}</{}>", tag("tbl"), tag("tbl"));
+                let row = format!(
+                    "<{}><{}><{}><{}><{}>cell</{}></{}></{}>{inner}<{} /></{}></{}>",
+                    tag("tr"),
+                    tag("tc"),
+                    tag("p"),
+                    tag("r"),
+                    tag("t"),
+                    tag("t"),
+                    tag("r"),
+                    tag("p"),
+                    tag("p"),
+                    tag("tc"),
+                    tag("tr")
+                );
+                let empty = format!("<{} />", tag("tr"));
+                let foreign = format!(
+                    r#"<x:opaque xmlns:x="urn:f363"><{p}:tbl><{p}:tr/></{p}:tbl></x:opaque>"#,
+                    p = prefix
+                );
+                let empty_foreign = r#"<x:empty xmlns:x="urn:f363"/>"#;
+                let outer = format!(
+                    "<{}><{} /><{} />{empty}{empty_foreign}{foreign}{row}</{}>",
+                    tag("tbl"),
+                    tag("tblPr"),
+                    tag("tblGrid"),
+                    tag("tbl")
+                );
+                let intro = if multibyte {
+                    "café😀\u{feff}inside"
+                } else {
+                    "plain"
+                };
+                let xml = format!(
+                    "{}{}<{} xmlns:{}=\"{}\"><{}><{}><{}><{}>{intro}</{}></{}></{}>{outer}<{} /></{}></{}>",
+                    if marked { "\u{feff}" } else { "" },
+                    if declaration {
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                    } else {
+                        ""
+                    },
+                    tag("document"),
+                    prefix,
+                    rdocx_oxml::namespace::W_NS,
+                    tag("body"),
+                    tag("p"),
+                    tag("r"),
+                    tag("t"),
+                    tag("t"),
+                    tag("r"),
+                    tag("p"),
+                    tag("sectPr"),
+                    tag("body"),
+                    tag("document")
+                );
+                let interval = |needle: &str| {
+                    let at = xml.find(needle).unwrap();
+                    at..at + needle.len()
+                };
+                let expected = BTreeMap::from([
+                    (
+                        interval(&outer).start,
+                        vec![
+                            (interval(&empty), true),
+                            (interval(empty_foreign), false),
+                            (interval(&foreign), false),
+                            (interval(&row), true),
+                        ],
+                    ),
+                    (interval(&inner).start, vec![(interval(&inner_row), true)]),
+                ]);
+                let actual = template_direct_table_children(xml.as_bytes()).unwrap();
+                assert_eq!(
+                    actual, expected,
+                    "independent physical bytes prefix={prefix} marked={marked} declaration={declaration} multibyte={multibyte}"
+                );
+                for children in actual.values() {
+                    for (range, _) in children {
+                        assert!(xml.as_bytes().get(range.clone()).is_some());
+                    }
+                }
+                eprintln!(
+                    "FX363 physical prefix={prefix} marked={marked} declaration={declaration} multibyte={multibyte} tables={} directchildren=5",
+                    actual.len()
+                );
+            }
+        }
+    }
+
+    #[cfg(test)]
+    fn fx363_admitted_xml(
+        marked: bool,
+        declaration: bool,
+        prefix: &str,
+        loop_only: bool,
+    ) -> String {
+        let p = |text: &str| {
+            format!(
+                "<{prefix}:p><{prefix}:r><{prefix}:t>{text}</{prefix}:t></{prefix}:r></{prefix}:p>"
+            )
+        };
+        let value = if loop_only {
+            "fixed café\u{feff}inner"
+        } else {
+            "{{item.name}}"
+        };
+        let table = format!(
+            r#"<{prefix}:tbl><{prefix}:tblPr><{prefix}:tblW {prefix}:w="0" {prefix}:type="auto"/></{prefix}:tblPr><{prefix}:tblGrid><{prefix}:gridCol {prefix}:w="2000"/></{prefix}:tblGrid><{prefix}:tr><{prefix}:tc>{}</{prefix}:tc></{prefix}:tr></{prefix}:tbl>"#,
+            p(value)
+        );
+        format!(
+            "{}{}<{prefix}:document xmlns:{prefix}=\"{}\"><{prefix}:body>{}{table}{}<{prefix}:sectPr/></{prefix}:body></{prefix}:document>",
+            if marked { "\u{feff}" } else { "" },
+            if declaration {
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+            } else {
+                ""
+            },
+            rdocx_oxml::namespace::W_NS,
+            p("{% for item in items %}"),
+            p("{% endfor %}")
+        )
+    }
+
+    #[cfg(test)]
+    fn fx363_qualified_cell_locations(
+        document: &Document,
+        part: &str,
+        texts: &[&str],
+    ) -> Vec<ContentLocation> {
+        let mut locations = Vec::new();
+        for story in document.stories().unwrap() {
+            if story.kind() != StoryKind::TableCell || story.part_name() != part {
+                continue;
+            }
+            for item in document.story_items(&story).unwrap() {
+                if item.kind() == StoryItemKind::Paragraph
+                    && item
+                        .text()
+                        .unwrap()
+                        .as_deref()
+                        .is_some_and(|text| texts.contains(&text))
+                {
+                    let location = item.location().clone();
+                    assert_ne!(
+                        location.story.fingerprint, 0,
+                        "actual original owner must be qualified"
+                    );
+                    assert!(!location.is_end);
+                    locations.push(location);
+                }
+            }
+        }
+        locations
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn fx363_marked_table_templates_preserve_actual_owners() {
+        let mut results = Vec::new();
+        for marked in [false, true] {
+            for declaration in [false, true] {
+                for prefix in ["w", "q"] {
+                    for loop_only in [false, true] {
+                        for mode in ["versioned", "legacy", "formatter"] {
+                            let xml = fx363_admitted_xml(marked, declaration, prefix, loop_only);
+                            let mut seed = Document::new();
+                            seed.package
+                                .set_part("/word/document.xml", xml.as_bytes().to_vec());
+                            let mut document = Document::from_package(seed.package).unwrap();
+                            let original_text = if loop_only {
+                                "fixed café\u{feff}inner"
+                            } else {
+                                "{{item.name}}"
+                            };
+                            let original = fx363_qualified_cell_locations(
+                                &document,
+                                "/word/document.xml",
+                                &[original_text],
+                            );
+                            assert_eq!(original.len(), 1, "actual original scalar/fixed paragraph");
+                            let original = original.into_iter().next().unwrap();
+                            let data = serde_json::json!({"items":[{"name":"one"},{"name":"two"}]});
+                            let before = document.package.parts.clone();
+                            let mut calls = Vec::new();
+                            let result = match mode {
+                                "versioned" => document.render_template_versioned(&data, 1),
+                                "legacy" => document.render_template(&data),
+                                _ => document.render_template_with_formatter(
+                                    &data,
+                                    &mut |context, _| {
+                                        calls.push((
+                                            context.location.clone(),
+                                            context.path.to_owned(),
+                                            context.occurrence,
+                                        ));
+                                        Ok(())
+                                    },
+                                ),
+                            };
+                            match result {
+                                Err(error) => {
+                                    assert_eq!(document.package.parts, before);
+                                    eprintln!(
+                                        "FX363 PUBLIC marked={marked} decl={declaration} alias={prefix} looponly={loop_only} mode={mode} REFUSE {error} callbacks={}",
+                                        calls.len()
+                                    );
+                                    results.push(format!("marked={marked} decl={declaration} alias={prefix} looponly={loop_only} mode={mode}: {error}"));
+                                }
+                                Ok(count) => {
+                                    assert_eq!(count, if loop_only { 0 } else { 2 });
+                                    let expected = if loop_only {
+                                        vec!["fixed café\u{feff}inner", "fixed café\u{feff}inner"]
+                                    } else {
+                                        vec!["one", "two"]
+                                    };
+                                    let actual = document
+                                        .tables()
+                                        .iter()
+                                        .map(|t| t.cell(0, 0).unwrap().text())
+                                        .collect::<Vec<_>>();
+                                    assert_eq!(actual, expected);
+                                    if mode == "formatter" {
+                                        assert_eq!(calls.len(), if loop_only { 0 } else { 2 });
+                                        for (i, (location, path, occurrence)) in
+                                            calls.iter().enumerate()
+                                        {
+                                            assert_eq!(
+                                                location, &original,
+                                                "complete original callback ContentLocation"
+                                            );
+                                            assert_eq!(
+                                                location.story().kind(),
+                                                StoryKind::TableCell
+                                            );
+                                            assert_eq!(
+                                                location.story().part_name(),
+                                                "/word/document.xml"
+                                            );
+                                            assert_eq!(path, "item.name");
+                                            assert_eq!(*occurrence, i);
+                                        }
+                                    }
+                                    let expanded = fx363_qualified_cell_locations(
+                                        &document,
+                                        "/word/document.xml",
+                                        &expected,
+                                    );
+                                    assert_eq!(expanded.len(), 2);
+                                    assert!(
+                                        expanded
+                                            .iter()
+                                            .any(|location| location.story().owner_index()
+                                                != original.story().owner_index()),
+                                        "expanded output ordinal must differ from original"
+                                    );
+                                    eprintln!(
+                                        "FX363 FULL ORIGINAL body marked={marked} mode={mode} looponly={loop_only} original={original:?} expanded={expanded:?}"
+                                    );
+                                    let reopened =
+                                        Document::from_bytes(&document.to_bytes().unwrap())
+                                            .unwrap();
+                                    assert_eq!(
+                                        reopened
+                                            .tables()
+                                            .iter()
+                                            .map(|t| t.cell(0, 0).unwrap().text())
+                                            .collect::<Vec<_>>(),
+                                        expected
+                                    );
+                                    eprintln!(
+                                        "FX363 PUBLIC marked={marked} decl={declaration} alias={prefix} looponly={loop_only} mode={mode} PASS count={count} callbacks={}",
+                                        calls.len()
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(results.is_empty(), "actual public failures: {results:?}");
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn fx363_related_table_templates_keep_actual_header_footer_callbacks() {
+        let mut failures = Vec::new();
+        for kind in [StoryKind::Header, StoryKind::Footer] {
+            for marked in [false, true] {
+                for prefix in ["w", "q"] {
+                    for mode in ["versioned", "legacy", "formatter"] {
+                        let mut seed = Document::new();
+                        seed.add_paragraph("body unchanged");
+                        if kind == StoryKind::Header {
+                            seed.set_header("seed")
+                        } else {
+                            seed.set_footer("seed")
+                        };
+                        seed.flush_to_package(None).unwrap();
+                        let part = seed
+                            .related_story_sources()
+                            .unwrap()
+                            .into_iter()
+                            .find(|s| s.root_kind == kind)
+                            .unwrap()
+                            .part_name;
+                        let root = if kind == StoryKind::Header {
+                            "hdr"
+                        } else {
+                            "ftr"
+                        };
+                        let p = |text: &str| {
+                            format!(
+                                "<{prefix}:p><{prefix}:r><{prefix}:t>{text}</{prefix}:t></{prefix}:r></{prefix}:p>"
+                            )
+                        };
+                        let row = |text: &str| {
+                            format!(
+                                "<{prefix}:tr><{prefix}:tc>{}</{prefix}:tc></{prefix}:tr>",
+                                p(text)
+                            )
+                        };
+                        let xml = format!("{}<?xml version=\"1.0\"?><{prefix}:document xmlns:{prefix}=\"{}\"><{prefix}:body><{prefix}:tbl>{}{}{}</{prefix}:tbl><{prefix}:sectPr/></{prefix}:body></{prefix}:document>",if marked {"\u{feff}"}else{""},rdocx_oxml::namespace::W_NS,row("{% for item in items %}"),row("{{item.name}}"),row("{% endfor %}"))
+                            .replace(&format!("{prefix}:document"), &format!("{prefix}:{root}"))
+                            .replace(&format!("<{prefix}:body>"), "")
+                            .replace(&format!("</{prefix}:body>"), "")
+                            .replace(&format!("<{prefix}:sectPr/>"), "");
+                        seed.package.set_part(&part, xml.into_bytes());
+                        let mut document = Document::from_package(seed.package).unwrap();
+                        let original =
+                            fx363_qualified_cell_locations(&document, &part, &["{{item.name}}"]);
+                        assert_eq!(original.len(), 1);
+                        let original = original.into_iter().next().unwrap();
+                        assert!(
+                            original.story().owner_index() > 0,
+                            "marker row must precede original scalar cell"
+                        );
+                        let before = document.package.parts.clone();
+                        let mut calls = Vec::new();
+                        let data = serde_json::json!({"items":[{"name":"one"},{"name":"two"}]});
+                        let result = match mode {
+                            "versioned" => document.render_template_versioned(&data, 1),
+                            "legacy" => document.render_template(&data),
+                            _ => document.render_template_with_formatter(&data, &mut |c, _| {
+                                calls.push((c.location.clone(), c.path.to_owned(), c.occurrence));
+                                Ok(())
+                            }),
+                        };
+                        match result {
+                            Err(e) => {
+                                assert_eq!(before, document.package.parts);
+                                eprintln!(
+                                    "FX363 RELATED {kind:?} marked={marked} alias={prefix} mode={mode} REFUSE {e} callbacks={}",
+                                    calls.len()
+                                );
+                                failures.push(format!("{kind:?} {marked} {prefix} {mode}: {e}"));
+                            }
+                            Ok(count) => {
+                                assert_eq!(count, 2);
+                                assert_eq!(document.paragraph(0).unwrap().text(), "body unchanged");
+                                if mode == "formatter" {
+                                    assert_eq!(calls.len(), 2);
+                                    for (i, (location, path, n)) in calls.iter().enumerate() {
+                                        assert_eq!(
+                                            location, &original,
+                                            "complete original callback ContentLocation"
+                                        );
+                                        assert_eq!(location.story().part_name(), part);
+                                        assert_eq!(location.story().kind(), StoryKind::TableCell);
+                                        assert_eq!(path, "item.name");
+                                        assert_eq!(*n, i);
+                                    }
+                                }
+                                let expanded = fx363_qualified_cell_locations(
+                                    &document,
+                                    &part,
+                                    &["one", "two"],
+                                );
+                                assert_eq!(expanded.len(), 2);
+                                assert!(
+                                    expanded
+                                        .iter()
+                                        .any(|location| location.story().owner_index()
+                                            != original.story().owner_index()),
+                                    "nonzero original scalar cell must differ from expanded output"
+                                );
+                                eprintln!(
+                                    "FX363 FULL ORIGINAL related={kind:?} marked={marked} mode={mode} original={original:?} expanded={expanded:?}"
+                                );
+                                let bytes = document.to_bytes().unwrap();
+                                let reopened = Document::from_bytes(&bytes).unwrap();
+                                let xml = reopened.package.get_part(&part).unwrap();
+                                let mut reader = NsReader::from_reader(xml);
+                                let mut buf = Vec::new();
+                                let mut tables = 0;
+                                let mut in_text = false;
+                                let mut texts = Vec::new();
+                                loop {
+                                    let (ns, event) =
+                                        reader.read_resolved_event_into(&mut buf).unwrap();
+                                    let word = matches!(ns,quick_xml::name::ResolveResult::Bound(ref n) if n.as_ref()==rdocx_oxml::namespace::W_NS.as_bytes());
+                                    match event {
+                                        Event::Start(e) => {
+                                            if word && e.local_name().as_ref() == b"tbl" {
+                                                tables += 1;
+                                            }
+                                            in_text = word && e.local_name().as_ref() == b"t";
+                                        }
+                                        Event::Text(t) if in_text => {
+                                            texts.push(t.decode().unwrap().into_owned())
+                                        }
+                                        Event::End(_) => in_text = false,
+                                        Event::Eof => break,
+                                        _ => {}
+                                    }
+                                    buf.clear();
+                                }
+                                assert_eq!(tables, 1);
+                                assert_eq!(texts, ["one", "two"]);
+                                eprintln!(
+                                    "FX363 RELATED {kind:?} marked={marked} alias={prefix} mode={mode} PASS count={count} callbacks={}",
+                                    calls.len()
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "actual related failures: {failures:?}");
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn fx363_scoped_and_unscoped_admitted_table_inventory_agree() {
+        fn compare(
+            a: &crate::template::TemplateProgram,
+            b: &crate::template::TemplateProgram,
+            parent: &Arc<rdocx_oxml::document::ScopedWordSource>,
+            operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+        ) {
+            assert_eq!(a.story, b.story);
+            assert_eq!(a.part, b.part);
+            assert_eq!(a.ranges, b.ranges);
+            assert_eq!(a.scope, b.scope);
+            assert_eq!(a.raw, b.raw);
+            assert_eq!(a.required_paragraph, b.required_paragraph);
+            assert_eq!(a.table_rows, b.table_rows);
+            assert!(a.source.is_none());
+            assert_eq!(b.ranges.len(), 1, "fixture has one actual owner interval");
+            let selected = b
+                .source
+                .as_ref()
+                .expect("actual current scoped Source handback");
+            assert_eq!(selected.as_bytes(), b.raw.as_slice());
+            assert_eq!(selected.as_bytes(), &parent.as_bytes()[b.ranges[0].clone()]);
+            let copied = operation.repeat_source(selected).unwrap();
+            assert_eq!(copied.as_bytes(), selected.as_bytes());
+            let mut foreign = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+            assert!(
+                foreign.repeat_source(selected).is_err(),
+                "no transferred authority"
+            );
+            assert_eq!(a.items.len(), b.items.len());
+            for (x, y) in a.items.iter().zip(&b.items) {
+                assert_eq!(x.location, y.location);
+                assert_eq!(x.range, y.range);
+                assert_eq!(x.scope, y.scope);
+                assert!(x.kind == y.kind);
+                assert_eq!(x.field_owned, y.field_owned);
+                assert_eq!(x.marker_unsafe, y.marker_unsafe);
+                assert_eq!(x.raw, y.raw);
+                assert_eq!(y.raw.as_slice(), &parent.as_bytes()[y.range.clone()]);
+                assert_eq!(x.children.len(), y.children.len());
+                for (c, d) in x.children.iter().zip(&y.children) {
+                    compare(c, d, parent, operation);
+                }
+            }
+        }
+        for marked in [false, true] {
+            for prefix in ["w", "q"] {
+                for declaration in [false, true] {
+                    let xml = fx363_admitted_xml(marked, declaration, prefix, false);
+                    let mut operation =
+                        rdocx_oxml::document::ScopedWordOperation::new(xml.as_bytes());
+                    let parent =
+                        Arc::new(operation.source(0..xml.len(), &Default::default()).unwrap());
+                    assert_eq!(parent.as_bytes(), xml.as_bytes());
+                    let _actual_read = operation.source_document(&parent).unwrap();
+                    let story = StorySource {
+                        root_kind: StoryKind::Body,
+                        part_name: "/word/document.xml".into(),
+                        xml: Cow::Borrowed(parent.as_bytes()),
+                    };
+                    let unscoped = prepare_template_source_programs(&story).unwrap();
+                    let scoped = prepare_template_source_programs_in(
+                        &story,
+                        Some((&mut operation, &parent)),
+                    )
+                    .unwrap();
+                    assert_eq!(unscoped.len(), scoped.len());
+                    for (a, b) in unscoped.iter().zip(&scoped) {
+                        compare(a, b, &parent, &mut operation);
+                    }
+                    eprintln!(
+                        "FX363 current scoped/unscoped marked={marked} declaration={declaration} alias={prefix} roots={} actual_source=true paid_repeat=true foreign_refusal=true",
+                        scoped.len()
+                    );
+                }
+            }
+        }
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn fx363_marker_callback_and_source_refusals_remain_atomic() {
+        for marked in [false, true] {
+            for broken in ["marker", "callback"] {
+                let mut xml = fx363_admitted_xml(marked, true, "w", false);
+                if broken == "marker" {
+                    xml = xml.replace("{% endfor %}", "{% endif %}");
+                }
+                let mut seed = Document::new();
+                seed.package
+                    .set_part("/word/document.xml", xml.into_bytes());
+                let mut document = Document::from_package(seed.package).unwrap();
+                let before = document.package.parts.clone();
+                let held = document.clone_for_staging();
+                let mut calls = 0;
+                let result = document.render_template_with_formatter(
+                    &serde_json::json!({"items":[{"name":"one"},{"name":"two"}]}),
+                    &mut |_, _| {
+                        calls += 1;
+                        Err(Error::Other("f363 deliberate callback refusal".into()))
+                    },
+                );
+                assert!(result.is_err());
+                assert_eq!(before, document.package.parts);
+                assert_eq!(held.package.parts, document.package.parts);
+                assert_eq!(held.document, document.document);
+                if broken == "marker" {
+                    assert_eq!(calls, 0);
+                } else {
+                    assert_eq!(calls, 1);
+                }
+                eprintln!("FX363 refusal marked={marked} {broken} callbacks={calls} atomic=true");
+            }
+            let xml=fx363_admitted_xml(marked,true,"w",false).replace("<w:sectPr/>",r#"<w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p><w:sectPr/>"#);
+            let mut operation = rdocx_oxml::document::ScopedWordOperation::new(xml.as_bytes());
+            let parent = Arc::new(operation.source(0..xml.len(), &Default::default()).unwrap());
+            let story = StorySource {
+                root_kind: StoryKind::Body,
+                part_name: "/word/document.xml".into(),
+                xml: Cow::Borrowed(parent.as_bytes()),
+            };
+            let mut foreign = rdocx_oxml::document::ScopedWordOperation::new(xml.as_bytes());
+            assert!(
+                prepare_template_source_programs_in(&story, Some((&mut foreign, &parent))).is_err()
+            );
+            let read = operation.source_document(&parent).unwrap();
+            let field = read
+                .body
+                .content
+                .iter()
+                .find_map(|c| {
+                    if let BodyContent::Paragraph(p) = c.as_ref() {
+                        p.runs.iter().flat_map(|r| &r.content).find_map(|c| {
+                            if let RunContent::Field(f) = c {
+                                Some(f)
+                            } else {
+                                None
+                            }
+                        })
+                    } else {
+                        None
+                    }
+                })
+                .unwrap();
+            let _prepared = operation
+                .prepare_template_field_from_read(field, &parent, true)
+                .unwrap();
+            let mut copied = 0;
+            while operation.repeat_source(&parent).is_ok() {
+                copied += 1;
+                assert!(copied < 1000);
+            }
+            assert!(copied > 0);
+            assert!(
+                prepare_template_source_programs_in(&story, Some((&mut operation, &parent)))
+                    .is_err()
+            );
+            assert!(operation.repeat_source(&parent).is_err());
+            eprintln!(
+                "FX363 role/refusal marked={marked} actual_paid_copies={copied} foreign/sticky protected"
+            );
+        }
+    }
+
     #[test]
     fn fx347_settings_staging_invokes_once_and_rolls_back_after_prior_change() {
         let mut document = Document::new();

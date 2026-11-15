@@ -2969,6 +2969,12 @@ operands suppress remapping of the whole instruction. Lexical spelling and
 unrelated bytes remain unchanged, with the same selector for collection and
 publication and no new Source or Field authority.
 Native modeled namespace-owner reads used by ordinary mutation and template staging use physical byte ranges into the exact input, including a retained leading UTF-8 signature. Child eligibility and complete namespace span composition use the same physical coordinates with one child-relative translation. Namespace replay receives complete original tag fragments. Existing partition, current-context, Source and paid-output checks remain authoritative.
+Template table and row discovery uses physical ranges in its exact input,
+including a retained leading UTF8 signature. Existing admitted body and related
+table templates agree with qualified owner and namespace readers. Grammar,
+original callback identity, counts/order, atomic errors and binding signatures
+remain unchanged. Correct coordinates grant no new Source authority or work.
+
 `Document::render_template_versioned(&Value, u32)` admits only grammar 1.
 `Document::render_template` keeps the legacy grammar.
 `Document::render_template_with_formatter` selects grammar 1 and invokes the

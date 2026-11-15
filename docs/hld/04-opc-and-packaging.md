@@ -2989,6 +2989,14 @@ Class, namespace and existing owner checks remain in their normal order. Only
 the fresh model branch invokes the scoped lower factory, without an additional
 model parse. Reused model facts remain limited to their actual prior evidence.
 
+Template table-child inventory translates the exact whole input reader's before
+and after positions by its leading UTF8 signature displacement once. Table keys,
+child spans and namespace-reader bases share physical source coordinates. The
+actual tag-slice reader remains relative to its slice and adds the supplied
+physical base once. Plain input and interior FEFF retain zero displacement.
+Original bytes, qualified opaque/row grammar, Source roles and copy allowances
+remain unchanged.
+
 Template formatter projection keeps internal program locations authoritative for
 Source selection and edits. An operation-local map joins complete internal
 original keys to the actual original document's complete public locations after

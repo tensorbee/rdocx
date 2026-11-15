@@ -138,10 +138,10 @@ Expected unchanged because displacement0 leaves the old helper arithmetic identi
 ## Implementation checklist
 
 - [x] Separate private prototype lease after exact F362 freeze, direct/public matrix and physical consumer proof, actual differentiated outcomes and restoration. Full72private public composition requires its separately labeled F364 phase below.
-- [ ] Independent different-agent contract review and INT approval, including named LOCAL gate.
-- [ ] Actual F331/F364/F365 ancestry, canonical claim/policy/own target and direct semantic RED before product edit.
-- [ ] Minimal existing function displacement, exact admitted owner/source/namespace/refusal behavior, meaningful mutants and restored GREEN.
-- [ ] Listed HLD changes, affected scoped checks and independent implementation microscope until0defects0smells0nitpicks.
+- [x] Independent different-agent contract review and INT approval, including named LOCAL gate.
+- [x] Actual F331/F364/F365 ancestry, canonical claim/policy/own target and direct semantic RED before product edit.
+- [x] Minimal existing function displacement, exact admitted owner/source/namespace/refusal behavior, meaningful mutants and restored GREEN.
+- [x] Listed HLD changes, affected scoped checks and independent implementation microscope until0defects0smells0nitpicks.
 - [ ] Normal prepare/integrate, byte identity and genuine LOCAL checkpoint before F362 claim, all final gate debt retained.
 
 ## Contract closure
@@ -323,3 +323,11 @@ unchanged selected-function/product scope, never fabricate new executions.
 Independent pass2must reach0defects0smells0nitpicks before prepare or LOCAL.
 All current10/8/48+24/Source/atomicity observations remain true at their original
 boundary. No final acceptance, consumer unblocking, baseline or delivery claim.
+
+## Actual implementation review and preparation checkpoint
+
+Formal Source887f9bb0 retains the exact three-line physical table-child repair, original five tests and all72strong original callbacks. Q98test-only remediation Source da33f9c101e19693d9ae8d118f3cb476d33d5da7 adds the exact registered242byte43cf94ce/plain239bytee2b45d77 fixture as a separately selectable sixth test. The original helper freshly compiles and the exact test fails semantically only after its plain physical/scoped/unscoped path passes. Marked input fails the independent134/141physical table/row map, with marked post-map work unexecuted. Restored shipping source freshly compiles and all six tests pass, including exact marked/plain physical/context/Source checks, direct10/scoped8/body48+related24and atomic/paid-copy/foreign/sticky controls. Initial hash-display compiler failure and metadata finalizer failure remain preserved without semantic credit.
+
+Current Nativef04be345/current358manifest28ebc8f6 remain frozen. All six affected strict scoped gates pass. Prior four mutations retain only their exact unchanged selected-function/product/call-graph applicability, never new whole358execution. Prior36inherited controls remain attributed to018b1cb9. Original170/33evidence and all current74files authenticate unchanged. Actual independent nonauthor implementation microscope pass2reports0defects0smells0nitpicks at3314a11e816f948af9db8f1226905b6d96f364367f0dd1474fadb740eddeb23c. INT fully read the report and confirms S1/Q98closed at this implementation boundary.
+
+Metadata-only preparation consumes those observations without new Source or Cargo work. HLD04/HLD10intent is unchanged and reviewed. The plan stays approved. Integration must preserve current F343/F347Native/Field and HLD intent through minimal reconciliation, qualify earned interactions and pass status policies before any approved genuine LOCAL dependency checkpoint. This handoff alone does not unblock F362. Future F362A6parent/range borrow composition and all final Source/resource/schema/native Word16.115/installed Python/bindings/CLI/WASM/F286NativeAll/PythonAll/RSS/timing/hash49/risk/hosted CI/three-host SemVer/full verify/sprint review and delivery remain pending. No final ledger, baseline recording, push or tag follows.
