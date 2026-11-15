@@ -572,9 +572,57 @@ struct MarkdownHtmlProjection {
     source_elements: Vec<(&'static str, Range<usize>)>,
 }
 
+fn markdown_emphasis(text: &str) -> Option<(pulldown_cmark::TagEnd, bool)> {
+    use pulldown_cmark::TagEnd;
+    match text {
+        "<strong>" => Some((TagEnd::Strong, true)),
+        "</strong>" => Some((TagEnd::Strong, false)),
+        "<em>" => Some((TagEnd::Emphasis, true)),
+        "</em>" => Some((TagEnd::Emphasis, false)),
+        "<del>" => Some((TagEnd::Strikethrough, true)),
+        "</del>" => Some((TagEnd::Strikethrough, false)),
+        _ => None,
+    }
+}
+
+fn markdown_drop(
+    diagnostics: &mut Vec<HtmlDiagnostic>,
+    range: &Range<usize>,
+    limit: usize,
+) -> Result<()> {
+    if diagnostics.len() >= limit {
+        return Err(html_error("input", "Markdown exceeds its diagnostic limit"));
+    }
+    diagnostics.push(HtmlDiagnostic {
+        location: format!("bytes {}..{}", range.start, range.end),
+        property: None,
+        message: "dropped raw Markdown HTML".to_owned(),
+    });
+    Ok(())
+}
+
+// The flag identifies only a still-live exact opening. At a hard scan cut its
+// eventual pair is unknown, so it cannot contribute a guessed drop diagnostic.
+fn markdown_segment_diagnostics(
+    segment: &[(pulldown_cmark::Event<'_>, Range<usize>, bool)],
+    diagnostics: &mut Vec<HtmlDiagnostic>,
+    limit: usize,
+) -> Result<()> {
+    for (event, range, unresolved) in segment {
+        if !unresolved
+            && matches!(
+                event,
+                pulldown_cmark::Event::Html(_) | pulldown_cmark::Event::InlineHtml(_)
+            )
+        {
+            markdown_drop(diagnostics, range, limit)?;
+        }
+    }
+    Ok(())
+}
+
 fn project_markdown(markdown: &str, limits: Limits) -> Result<MarkdownHtmlProjection> {
     use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
-
     if markdown.len() > limits.input_bytes {
         return Err(html_error("input", "Markdown input exceeds its byte limit"));
     }
@@ -585,40 +633,53 @@ fn project_markdown(markdown: &str, limits: Limits) -> Result<MarkdownHtmlProjec
     let mut event_count = 0_usize;
     let mut image_depth = 0_usize;
     let mut source_elements = Vec::new();
+    let mut parents = Vec::new();
+    let mut segment: Vec<(Event<'_>, Range<usize>, bool)> = Vec::new();
+    let mut openings: Vec<(usize, usize, TagEnd)> = Vec::new();
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH;
-    for (event, range) in Parser::new_ext(markdown, options).into_offset_iter() {
-        event_count = event_count
-            .checked_add(1)
-            .ok_or_else(|| html_error("input", "Markdown event count overflowed"))?;
-        if event_count > limits.nodes {
-            return Err(html_error("input", "Markdown exceeds its event limit"));
-        }
-        match &event {
-            Event::Start(_) => {
-                depth = depth
-                    .checked_add(1)
-                    .ok_or_else(|| html_error("input", "Markdown nesting overflowed"))?;
-                if depth > limits.depth {
-                    return Err(html_error("input", "Markdown exceeds its nesting limit"));
+    for (mut event, range) in Parser::new_ext(markdown, options).into_offset_iter() {
+        let scanned: Result<()> = (|| {
+            event_count = event_count
+                .checked_add(1)
+                .ok_or_else(|| html_error("input", "Markdown event count overflowed"))?;
+            if event_count > limits.nodes {
+                return Err(html_error("input", "Markdown exceeds its event limit"));
+            }
+            match &event {
+                Event::Start(_) => {
+                    depth = depth
+                        .checked_add(1)
+                        .ok_or_else(|| html_error("input", "Markdown nesting overflowed"))?;
+                    if depth > limits.depth {
+                        return Err(html_error("input", "Markdown exceeds its nesting limit"));
+                    }
                 }
-            }
-            Event::End(_) => {
-                depth = depth
-                    .checked_sub(1)
-                    .ok_or_else(|| html_error("input", "Markdown event nesting is unbalanced"))?;
-            }
-            Event::Text(text) | Event::Code(text) | Event::Html(text) | Event::InlineHtml(text) => {
-                retained_text = retained_text
-                    .checked_add(text.len())
-                    .ok_or_else(|| html_error("input", "Markdown retained text overflowed"))?;
-                if retained_text > limits.retained_text {
-                    return Err(html_error(
-                        "input",
-                        "Markdown exceeds its retained text limit",
-                    ));
+                Event::End(_) => {
+                    depth = depth.checked_sub(1).ok_or_else(|| {
+                        html_error("input", "Markdown event nesting is unbalanced")
+                    })?;
                 }
+                Event::Text(text)
+                | Event::Code(text)
+                | Event::Html(text)
+                | Event::InlineHtml(text) => {
+                    retained_text = retained_text
+                        .checked_add(text.len())
+                        .ok_or_else(|| html_error("input", "Markdown retained text overflowed"))?;
+                    if retained_text > limits.retained_text {
+                        return Err(html_error(
+                            "input",
+                            "Markdown exceeds its retained text limit",
+                        ));
+                    }
+                }
+                _ => {}
             }
-            _ => {}
+            Ok(())
+        })();
+        if let Err(error) = scanned {
+            markdown_segment_diagnostics(&segment, &mut diagnostics, limits.diagnostics)?;
+            return Err(error);
         }
         match &event {
             Event::Start(Tag::Image { .. }) => {
@@ -633,19 +694,68 @@ fn project_markdown(markdown: &str, limits: Limits) -> Result<MarkdownHtmlProjec
             }
             _ => {}
         }
-        if matches!(event, Event::Html(_) | Event::InlineHtml(_)) {
-            if diagnostics.len() >= limits.diagnostics {
-                return Err(html_error("input", "Markdown exceeds its diagnostic limit"));
+        match &event {
+            Event::Start(_) => parents.push(event_count),
+            Event::End(_) => {
+                if let Some(parent) = parents.pop() {
+                    while openings
+                        .last()
+                        .is_some_and(|(owner, _, _)| *owner == parent)
+                    {
+                        let (_, index, _) = openings.pop().expect("checked live opening");
+                        segment[index].2 = false;
+                    }
+                }
             }
-            diagnostics.push(HtmlDiagnostic {
-                location: format!("bytes {}..{}", range.start, range.end),
-                property: None,
-                message: "dropped raw Markdown HTML".to_owned(),
-            });
+            _ => {}
+        }
+        let candidate = match &event {
+            Event::InlineHtml(text) => markdown_emphasis(text),
+            _ => None,
+        };
+        if !segment.is_empty() || candidate.is_some_and(|(_, opening)| opening) {
+            let parent = parents.last().copied().unwrap_or(0);
+            let mut unresolved = false;
+            if let Some((mark, opening)) = candidate {
+                if opening {
+                    unresolved = true;
+                    openings.push((parent, segment.len(), mark));
+                } else if openings
+                    .last()
+                    .is_some_and(|(owner, _, expected)| *owner == parent && *expected == mark)
+                {
+                    let (_, index, _) = openings.pop().expect("checked matching opening");
+                    let start = match mark {
+                        TagEnd::Strong => Tag::Strong,
+                        TagEnd::Emphasis => Tag::Emphasis,
+                        TagEnd::Strikethrough => Tag::Strikethrough,
+                        _ => unreachable!("only exact emphasis candidates"),
+                    };
+                    segment[index].0 = Event::Start(start);
+                    segment[index].2 = false;
+                    event = Event::End(mark);
+                }
+            }
+            segment.push((event, range, unresolved));
+            if openings.is_empty() {
+                markdown_segment_diagnostics(&segment, &mut diagnostics, limits.diagnostics)?;
+                events.extend(segment.drain(..).filter_map(|(event, _, _)| {
+                    (!matches!(event, Event::Html(_) | Event::InlineHtml(_))).then_some(event)
+                }));
+            }
+        } else if matches!(event, Event::Html(_) | Event::InlineHtml(_)) {
+            markdown_drop(&mut diagnostics, &range, limits.diagnostics)?;
         } else {
             events.push(event);
         }
     }
+    for (_, index, _) in openings {
+        segment[index].2 = false;
+    }
+    markdown_segment_diagnostics(&segment, &mut diagnostics, limits.diagnostics)?;
+    events.extend(segment.into_iter().filter_map(|(event, _, _)| {
+        (!matches!(event, Event::Html(_) | Event::InlineHtml(_))).then_some(event)
+    }));
     if depth != 0 {
         return Err(html_error("input", "Markdown event nesting is unbalanced"));
     }
@@ -6333,5 +6443,462 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[test]
+    fn f344_priority15_original_event_premises_and_errors() {
+        use pulldown_cmark::{Event, Options, Parser};
+        let d = "Markdown exceeds its diagnostic limit";
+        let r = "Markdown exceeds its retained text limit";
+        let ev = "Markdown exceeds its event limit";
+        let out = "Markdown HTML projection exceeds its byte limit";
+        let input_error = "Markdown input exceeds its byte limit";
+        let base = Limits::default();
+        let rows = [
+            (
+                "P1",
+                "<b>x</b>abcdefghij",
+                Limits {
+                    diagnostics: 0,
+                    retained_text: 8,
+                    ..base
+                },
+                d,
+            ),
+            (
+                "P2",
+                "<b>x</b>abcdefghij",
+                Limits {
+                    diagnostics: 1,
+                    retained_text: 8,
+                    ..base
+                },
+                d,
+            ),
+            (
+                "P3",
+                "<b>x",
+                Limits {
+                    diagnostics: 0,
+                    retained_text: 2,
+                    ..base
+                },
+                r,
+            ),
+            (
+                "P4",
+                "<b>x",
+                Limits {
+                    diagnostics: 0,
+                    nodes: 1,
+                    ..base
+                },
+                ev,
+            ),
+            (
+                "P5",
+                "<b>x</b> *y*",
+                Limits {
+                    diagnostics: 0,
+                    depth: 1,
+                    ..base
+                },
+                d,
+            ),
+            (
+                "P6",
+                "<em>x</em>abcdefghij",
+                Limits {
+                    diagnostics: 0,
+                    retained_text: 10,
+                    ..base
+                },
+                r,
+            ),
+            (
+                "P7",
+                "<em>abcdefghij",
+                Limits {
+                    diagnostics: 0,
+                    retained_text: 4,
+                    ..base
+                },
+                r,
+            ),
+            (
+                "P8",
+                "<em>abcdefghij</em>",
+                Limits {
+                    diagnostics: 0,
+                    retained_text: 4,
+                    ..base
+                },
+                r,
+            ),
+            (
+                "P9",
+                "<em><b>abcdefghij",
+                Limits {
+                    diagnostics: 1,
+                    retained_text: 7,
+                    ..base
+                },
+                r,
+            ),
+            (
+                "P10",
+                "<em>x",
+                Limits {
+                    diagnostics: 0,
+                    nodes: 2,
+                    ..base
+                },
+                ev,
+            ),
+            (
+                "P11",
+                "<em>x",
+                Limits {
+                    diagnostics: 0,
+                    ..base
+                },
+                d,
+            ),
+            (
+                "P12",
+                "<em>x\n\ny</em>",
+                Limits {
+                    diagnostics: 1,
+                    ..base
+                },
+                d,
+            ),
+            (
+                "P13",
+                "<b>x</b>",
+                Limits {
+                    input_bytes: 8,
+                    diagnostics: 2,
+                    retained_text: 8,
+                    ..base
+                },
+                out,
+            ),
+            (
+                "P14",
+                "<em>x</em>",
+                Limits {
+                    input_bytes: 10,
+                    diagnostics: 0,
+                    retained_text: 10,
+                    ..base
+                },
+                out,
+            ),
+            (
+                "P15",
+                "<em>x</em>",
+                Limits {
+                    input_bytes: 9,
+                    diagnostics: 0,
+                    ..base
+                },
+                input_error,
+            ),
+        ];
+        let mut wrong = Vec::new();
+        for (id, input, limits, expected) in rows {
+            let events = Parser::new_ext(
+                input,
+                Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+            )
+            .into_offset_iter()
+            .collect::<Vec<_>>();
+            let raw = events
+                .iter()
+                .filter_map(|(event, range)| match event {
+                    Event::InlineHtml(s) => Some((s.as_ref(), range.clone())),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            assert!(
+                !raw.is_empty(),
+                "{id} must have actual InlineHtml membership"
+            );
+            for (text, range) in &raw {
+                assert_eq!(&input[range.clone()], *text, "{id}");
+            }
+            assert!(matches!(events[0].0, Event::Start(_)));
+            println!("F344_PRIORITY_PREMISE {id} input={input:?} raw={raw:?} events={events:?}");
+            let actual = super::project_markdown(input, limits)
+                .err()
+                .map(|e| match e {
+                    crate::Error::Html { location, message } => (location, message),
+                    other => panic!("{id}: unexpected {other}"),
+                });
+            println!("F344_PRIORITY {id} actual={actual:?} expected={expected}");
+            if actual != Some(("input".to_owned(), expected.to_owned())) {
+                wrong.push((id, actual, expected));
+            }
+        }
+        assert!(wrong.is_empty(), "F344 priority mismatches {wrong:?}");
+    }
+
+    #[test]
+    fn f344_public_combined_fixture_has_real_separate_producer_counts() {
+        use pulldown_cmark::{Event, Options, Parser};
+        for count in [9999, 10000] {
+            let input = format!("x{}![alt](missing.png)", "<!--c-->".repeat(count));
+            let events = Parser::new_ext(
+                &input,
+                Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+            )
+            .collect::<Vec<_>>();
+            assert_eq!(
+                events
+                    .iter()
+                    .filter(|e| matches!(e, Event::InlineHtml(_)))
+                    .count(),
+                count
+            );
+            assert!(events.len() < Limits::default().nodes);
+            let projected = super::project_markdown(&input, Limits::default()).unwrap();
+            assert_eq!(projected.diagnostics.len(), count);
+            let imported = Document::from_html_with_options(&projected.html, None, &[]).unwrap();
+            assert_eq!(imported.diagnostics.len(), 1);
+            assert!(
+                imported.diagnostics[0]
+                    .message
+                    .contains("unresolved HTML image")
+            );
+            println!(
+                "F344_COMBINED_PREMISE raw={count} events={} projection_diagnostics={} actual_html_diagnostics={}",
+                events.len(),
+                projected.diagnostics.len(),
+                imported.diagnostics.len()
+            );
+        }
+    }
+
+    #[test]
+    fn f344_projection_exact_spellings_and_container_boundaries() {
+        for (input, html, drops) in [
+            ("<strong>a</strong>", "<p><strong>a</strong></p>\n", 0),
+            ("<em>a</em>", "<p><em>a</em></p>\n", 0),
+            ("<del>a</del>", "<p><del>a</del></p>\n", 0),
+            ("<STRONG>a</STRONG>", "<p>a</p>\n", 2),
+            ("<b>a</b>", "<p>a</p>\n", 2),
+            ("<strong class=\"x\">a</strong>", "<p>a</p>\n", 2),
+            ("<strong>a", "<p>a</p>\n", 1),
+            ("*<strong>a*</strong>", "<p><em>a</em></p>\n", 2),
+            ("<strong>*a</strong>*", "<p><em>a</em></p>\n", 2),
+            ("<strong><em>a</strong></em>", "<p><em>a</em></p>\n", 2),
+            ("<em>a\n\nb</em>", "<p>a</p>\n<p>b</p>\n", 2),
+            ("x<strong></strong>y", "<p>x<strong></strong>y</p>\n", 0),
+        ] {
+            let projected = super::project_markdown(input, Limits::default()).unwrap();
+            println!(
+                "F344_PROJECTION input={input:?} html={:?} diagnostics={:?}",
+                projected.html, projected.diagnostics
+            );
+            assert_eq!(projected.html, html, "{input}");
+            assert_eq!(projected.diagnostics.len(), drops, "{input}");
+        }
+        let input = "é<b>x</b><em>y</em>![a](missing.png)";
+        let imported = Document::from_markdown(input).unwrap();
+        assert_eq!(
+            imported
+                .diagnostics
+                .iter()
+                .map(|d| d.location.as_str())
+                .collect::<Vec<_>>(),
+            ["bytes 2..5", "bytes 6..10", "bytes 20..37"]
+        );
+        assert_eq!(imported.diagnostics[0].message, "dropped raw Markdown HTML");
+        assert_eq!(imported.diagnostics[1].message, "dropped raw Markdown HTML");
+        assert!(
+            imported.diagnostics[2]
+                .message
+                .contains("unresolved HTML image")
+        );
+    }
+
+    #[test]
+    fn f344_real_dom_boundary_and_default_deep_refusal() {
+        let nested = |n| format!("{}a{}", "<em>".repeat(n), "</em>".repeat(n));
+        let sample = super::project_markdown(&nested(250), Limits::default()).unwrap();
+        let dom = scraper::Html::parse_fragment(&sample.html);
+        let actual_depth = dom
+            .tree
+            .nodes()
+            .map(|node| node.ancestors().count() + 1)
+            .max()
+            .unwrap();
+        assert!(actual_depth <= Limits::default().depth);
+        let near = 250 + Limits::default().depth - actual_depth;
+        let html = super::project_markdown(&nested(near), Limits::default()).unwrap();
+        let dom = scraper::Html::parse_fragment(&html.html);
+        assert_eq!(
+            dom.tree
+                .nodes()
+                .map(|node| node.ancestors().count() + 1)
+                .max()
+                .unwrap(),
+            Limits::default().depth
+        );
+        assert!(Document::from_markdown(&nested(near)).is_ok());
+        let over = Document::from_markdown(&nested(near + 1));
+        println!(
+            "F344_DOM near={near} actual_depth={} over={:?}",
+            Limits::default().depth,
+            over.as_ref()
+                .map(|r| r.diagnostics.len())
+                .map_err(|e| e.to_string())
+        );
+        assert!(matches!(over, Err(crate::Error::Html { .. })));
+        assert!(matches!(
+            Document::from_markdown(&nested(300)),
+            Err(crate::Error::Html { .. })
+        ));
+    }
+
+    #[test]
+    fn f344_options_images_files_and_template_error_order() {
+        let png = one_pixel_png();
+        let images = [super::HtmlImageResource {
+            source: "pixel.png",
+            bytes: &png,
+            filename: "pixel.png",
+        }];
+        let mut template = Document::new();
+        template.add_paragraph("Template content");
+        template.add_hyperlink_relationship("https://example.com/template");
+        let before = template.to_bytes().unwrap();
+        let held = template.paragraph(0).unwrap();
+        let direct = Document::from_markdown_with_options(
+            "<strong>a</strong> ![pixel](pixel.png)",
+            Some(&template),
+            &images,
+        )
+        .unwrap();
+        assert!(direct.diagnostics.is_empty());
+        assert_eq!(held.text(), "Template content");
+        assert!(
+            direct
+                .document
+                .to_markdown()
+                .contains("![pixel](data:image/png;base64,")
+        );
+        assert_eq!(template.to_bytes().unwrap(), before);
+        let invalid = [super::HtmlImageResource {
+            source: "pixel.png",
+            bytes: b"invalid",
+            filename: "pixel.png",
+        }];
+        assert!(matches!(
+            Document::from_markdown_with_options(
+                "<em>a</em> ![pixel](pixel.png)",
+                Some(&template),
+                &invalid
+            ),
+            Err(crate::Error::Html { .. })
+        ));
+        assert_eq!(template.to_bytes().unwrap(), before);
+        let root = std::env::temp_dir().join(format!("rdocx-f344-image-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("input.md");
+        std::fs::write(root.join("pixel.png"), png).unwrap();
+        std::fs::write(&path, "<strong>a</strong> ![pixel](pixel.png)").unwrap();
+        let imported = Document::open_markdown_with_local_images(&path, Some(&template)).unwrap();
+        assert!(imported.diagnostics.is_empty());
+        assert!(
+            imported
+                .document
+                .paragraph(0)
+                .unwrap()
+                .runs()
+                .any(|r| r.text() == "a" && r.is_bold())
+        );
+        let missing = Document::open_markdown(&path).unwrap();
+        assert_eq!(missing.diagnostics.len(), 1);
+        assert!(
+            missing.diagnostics[0]
+                .message
+                .contains("unresolved HTML image")
+        );
+        std::fs::write(&path, "<em>a</em> ![escape](../escape.png)").unwrap();
+        let traversal = Document::open_markdown_with_local_images(&path, Some(&template));
+        assert!(matches!(traversal, Err(crate::Error::Html { .. })));
+        assert_eq!(template.to_bytes().unwrap(), before);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_file(root.join("pixel.png")).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn f344_retired_container_drop_precedes_a_later_resource_cut() {
+        use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+        let input = "<em>x\n\nabcdefghij";
+        let events = Parser::new_ext(
+            input,
+            Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+        )
+        .into_offset_iter()
+        .collect::<Vec<_>>();
+        println!("F344_RETIRE_PREMISE input={input:?} events={events:?}");
+        assert_eq!(
+            events
+                .iter()
+                .filter(|(e, _)| matches!(e, Event::Start(Tag::Paragraph)))
+                .count(),
+            2
+        );
+        let opener = events
+            .iter()
+            .position(|(e, r)| {
+                matches!(e, Event::InlineHtml(text) if text.as_ref() == "<em>") && *r == (0..4)
+            })
+            .unwrap();
+        let end = events
+            .iter()
+            .position(|(e, _)| *e == Event::End(TagEnd::Paragraph))
+            .unwrap();
+        let later = events
+            .iter()
+            .position(|(e, r)| {
+                matches!(e, Event::Text(text) if text.as_ref() == "abcdefghij") && *r == (7..17)
+            })
+            .unwrap();
+        assert!(opener < end && end < later);
+        let limits = Limits {
+            diagnostics: 0,
+            retained_text: 5,
+            ..Limits::default()
+        };
+        for (name, source, expected) in [
+            (
+                "retired-before-later-text",
+                input,
+                "Markdown exceeds its diagnostic limit",
+            ),
+            (
+                "still-live-at-cut",
+                "<em>abcdefghij",
+                "Markdown exceeds its retained text limit",
+            ),
+        ] {
+            let actual = super::project_markdown(source, limits)
+                .err()
+                .map(|error| match error {
+                    crate::Error::Html { location, message } => (location, message),
+                    other => panic!("unexpected {other}"),
+                });
+            println!("F344_RETIRE_RESULT {name} actual={actual:?} expected={expected}");
+            assert_eq!(
+                actual,
+                Some(("input".to_owned(), expected.to_owned())),
+                "{name}"
+            );
+        }
     }
 }

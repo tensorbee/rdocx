@@ -2226,6 +2226,8 @@ destination a list that needs a numbering part or a numbering instance raises it
 before any change, leaving the document and handles unchanged. The Native
 template importers and `insert_html_fragment` return the same error.
 
+Markdown import pairs only the complete inline `<strong>`, `<em>` and `<del>` opening and closing spellings within the same actual parser container and live stack top. Converted pairs keep existing HTML node and depth checks. Unsupported raw HTML and unmatched tags retain their original byte-range diagnostics. Ordinary input/event/text guards run before an event's diagnostic. Unresolved segments flush definite drops in original event order before requesting a later event. A resource cut excludes its failing event and suffix and never guesses whether a live opening is paired. Completed pairs and live openings at a cut can intentionally expose a later resource failure. Natural container exit or EOF retires unmatched openings. Existing output, combined-diagnostic, image and template-atomicity checks remain authoritative. No general inline HTML admission or new resource allowance follows.
+
 Python `Document.insert_html(html, *, after, images=())` accepts a required
 live paragraph of this document and returns detached diagnostics. It inserts
 after the checked physical direct child in a supported body, cell, header or
@@ -5345,7 +5347,7 @@ close, bold and italic are written with `__` or `_`, and where neither can, as
 whitespace-only pieces stay outside emphasis and strikethrough. A nonempty
 gap between text cores closes their spans before its bytes and opens new spans
 after them. Whitespace inside one text core or code span retains its existing
-content and formatting. A heading keeps a `#` run it ends
+content and formatting. Native Markdown import recognizes only these exact paired inline forms under its container and failure-priority rules. A heading keeps a `#` run it ends
 with, and a list item drops a page break it starts with, so it stays a list
 item. Dollar math, bare autolinks, definition lists and superscript are
 outside the target dialect.

@@ -406907,6 +406907,158 @@ fn markdown_emphasis_reads_as_emphasis_beside_every_neighbour() {
         &wrong[..wrong.len().min(12)]
     );
 
+    // The original writer corpus includes in-memory-only VT. Classify actual
+    // written/projected input, never the family label or expected mark vector.
+    let read_import = |result: &rdocx::HtmlReadResult| {
+        result
+            .document
+            .paragraphs()
+            .iter()
+            .map(|p| {
+                p.runs()
+                    .flat_map(|run| {
+                        let marks = (run.is_bold(), run.is_italic(), run.is_strike());
+                        run.text()
+                            .chars()
+                            .filter(|c| !c.is_whitespace())
+                            .map(|c| (c, marks))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(cases.len(), 22800);
+    assert_eq!(written.len(), cases.len());
+    let mut ordinary = Vec::new();
+    let mut candidates = Vec::new();
+    for (index, input) in written.iter().enumerate() {
+        let mut parser_html = String::new();
+        pulldown_cmark::html::push_html(
+            &mut parser_html,
+            pulldown_cmark::Parser::new_ext(
+                input,
+                pulldown_cmark::Options::ENABLE_TABLES
+                    | pulldown_cmark::Options::ENABLE_STRIKETHROUGH,
+            ),
+        );
+        let written_vt = input.contains('\u{b}');
+        let projected_vt = parser_html.contains('\u{b}');
+        if written_vt || projected_vt {
+            candidates.push((index, *input, parser_html, written_vt, projected_vt));
+        } else {
+            ordinary.push((index, *input));
+        }
+    }
+    let mut import_wrong = Vec::new();
+    let mut accepted = 0usize;
+    let mut refused = 0usize;
+    let mut observed = 0usize;
+    for (chunk_index, chunk) in ordinary.chunks(200).enumerate() {
+        let input = chunk
+            .iter()
+            .map(|(_, input)| *input)
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let result = Document::from_markdown(&input);
+        match result {
+            Ok(imported) => {
+                let actual = read_import(&imported);
+                if actual.len() != chunk.len() || !imported.diagnostics.is_empty() {
+                    import_wrong.push(format!(
+                        "ordinary chunk {chunk_index} cardinality={} expected={} diagnostics={:?}",
+                        actual.len(),
+                        chunk.len(),
+                        imported.diagnostics
+                    ));
+                }
+                for (offset, (index, input)) in chunk.iter().enumerate() {
+                    observed += 1;
+                    let actual = actual.get(offset);
+                    let expected = &cases[*index].1;
+                    println!(
+                        "F344_CORPUS2_ACCEPTED row={index} name={:?} input={input:?} actual={actual:?} expected={expected:?}",
+                        cases[*index].0
+                    );
+                    if actual != Some(expected) {
+                        import_wrong.push(format!(
+                            "ordinary row {index} {:?}: actual={actual:?} expected={expected:?}",
+                            cases[*index].0
+                        ));
+                    } else {
+                        accepted += 1;
+                    }
+                }
+            }
+            Err(error) => {
+                // Unknown ordinary errors remain failures, not refused/accepted rows.
+                for (index, input) in chunk {
+                    observed += 1;
+                    println!(
+                        "F344_CORPUS2_UNEXPECTED row={index} name={:?} input={input:?} batch_error={error:?}",
+                        cases[*index].0
+                    );
+                }
+                import_wrong.push(format!("ordinary chunk {chunk_index} unexpected {error:?}"));
+            }
+        }
+    }
+    for (index, input, parser_html, written_vt, projected_vt) in &candidates {
+        observed += 1;
+        println!(
+            "F344_CORPUS2_CANDIDATE row={index} name={:?} input={input:?} pinned_pulldown_html={parser_html:?} written_vt={written_vt} projected_vt={projected_vt}",
+            cases[*index].0
+        );
+        match Document::from_markdown(input) {
+            Ok(imported) => {
+                let actual = read_import(&imported);
+                let expected = &cases[*index].1;
+                println!(
+                    "F344_CORPUS2_CANDIDATE_ACCEPTED row={index} actual={actual:?} expected={expected:?} diagnostics={:?}",
+                    imported.diagnostics
+                );
+                let accepted_empty = expected.is_empty()
+                    && actual.is_empty()
+                    && actual.iter().flatten().next().is_none();
+                if (!accepted_empty && actual.as_slice() != std::slice::from_ref(expected))
+                    || !imported.diagnostics.is_empty()
+                {
+                    import_wrong.push(format!("candidate row {index} unexplained accepted output"));
+                } else {
+                    accepted += 1;
+                }
+            }
+            Err(rdocx::Error::Opc(oxml_opc::OpcError::InvalidXmlCharacter {
+                part,
+                code_point: 11,
+                line,
+                column,
+            })) if part == "/word/document.xml" && (*written_vt || *projected_vt) => {
+                refused += 1;
+                println!(
+                    "F344_CORPUS2_REFUSAL row={index} part={part:?} code_point=11 line={line} column={column} actual_provenance=true"
+                );
+            }
+            Err(error) => {
+                println!("F344_CORPUS2_UNEXPECTED row={index} error={error:?}");
+                import_wrong.push(format!("candidate row {index} unexpected {error:?}"));
+            }
+        }
+    }
+    println!(
+        "F344_CORPUS2_SUMMARY total={} ordinary={} actual_written_or_projected_vt_candidates={} observed={observed} accepted={accepted} refused_controls={refused} unexpected={}",
+        cases.len(),
+        ordinary.len(),
+        candidates.len(),
+        import_wrong.len()
+    );
+    assert_eq!(observed, cases.len());
+    assert!(
+        import_wrong.is_empty(),
+        "F344 corpus2 failures {import_wrong:#?}"
+    );
+    assert_eq!(accepted + refused, cases.len());
+
     for ((name, expected), actual) in cases.iter().zip(&written) {
         if name == "italic reopening after a strikethrough tag"
             || (name.starts_with("named ") && expected.iter().any(|(c, _)| *c == '\u{20ac}'))
@@ -406949,11 +407101,9 @@ fn markdown_emphasis_reads_as_emphasis_beside_every_neighbour() {
         assert!(written.contains(&form), "{form:?} missing");
     }
 
-    // `Document::from_markdown` drops raw Markdown HTML today, so the second
-    // `a` loses its bold on import, with a diagnostic for each tag. F-X344
-    // imports the inline HTML emphasis this writer writes and moves this pin.
-    // Each imported character with its bold and italic: the first `a` keeps
-    // both, the second loses its bold, the third stays plain.
+    // Exact paired inline tags import with no dropped-tag diagnostics.
+    // Each imported character keeps its bold and italic: the first `a` is
+    // bold italic, the second is bold, and the third stays plain.
     let imported = Document::from_markdown("***a***<strong>a</strong>a\n\n").unwrap();
     let characters: Vec<(char, bool, bool)> = imported
         .document
@@ -406970,14 +407120,14 @@ fn markdown_emphasis_reads_as_emphasis_beside_every_neighbour() {
         .collect();
     assert_eq!(
         characters,
-        [('a', true, true), ('a', false, false), ('a', false, false)]
+        [('a', true, true), ('a', true, false), ('a', false, false)]
     );
     let dropped = imported
         .diagnostics
         .iter()
         .filter(|diagnostic| diagnostic.message == "dropped raw Markdown HTML")
         .count();
-    assert_eq!(dropped, 2);
+    assert_eq!(dropped, 0);
 }
 
 /// F-X337: two code runs that meet must read as code, with no backtick of one
@@ -423432,5 +423582,616 @@ fn f370_physical_plain_gaps_stay_undecorated_in_current_native_markdown() {
     assert!(
         failures.is_empty(),
         "Native plain gap outcomes {failures:?}"
+    );
+}
+
+/// F-X344: Markdown import reads exactly the `<strong>`, `<em>` and `<del>`
+/// elements the Markdown writer writes, paired in one parent, as bold, italic
+/// and strikethrough, nested and beside delimiter emphasis. Every other raw
+/// HTML, and a tag left without its pair, is still dropped with a diagnostic,
+/// and nesting stays bounded.
+#[test]
+#[cfg(feature = "html-import")]
+fn f344_core23_reads_only_writer_inline_emphasis() {
+    type Marks = (bool, bool, bool);
+    type MarkedText = Vec<(char, Marks)>;
+    const PLAIN: Marks = (false, false, false);
+    const BOLD: Marks = (true, false, false);
+    const ITALIC: Marks = (false, true, false);
+    const BOTH: Marks = (true, true, false);
+    const STRIKE: Marks = (false, false, true);
+    const ALL: Marks = (true, true, true);
+    let read = |result: &rdocx::HtmlReadResult| {
+        let marks: MarkedText = result
+            .document
+            .paragraphs()
+            .iter()
+            .flat_map(|paragraph| paragraph.runs().collect::<Vec<_>>())
+            .flat_map(|run| {
+                let marks = (run.is_bold(), run.is_italic(), run.is_strike());
+                run.text()
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .map(|c| (c, marks))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let dropped = result
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.message == "dropped raw Markdown HTML")
+            .count();
+        (marks, dropped)
+    };
+    let each = |text: &str, marks: Marks| text.chars().map(|c| (c, marks)).collect::<Vec<_>>();
+    let cases: Vec<(&str, MarkedText, usize)> = vec![
+        // The writer's elements, alone, nested, beside and inside delimiter
+        // emphasis, in a hyperlink and in a heading.
+        ("<strong>a</strong>", each("a", BOLD), 0),
+        ("<em>a</em>", each("a", ITALIC), 0),
+        ("<del>a</del>", each("a", STRIKE), 0),
+        (
+            "<strong><em><del>a</del></em></strong>b",
+            [each("a", ALL), each("b", PLAIN)].concat(),
+            0,
+        ),
+        (
+            "***a***<strong>a</strong>a",
+            [each("a", BOTH), each("a", BOLD), each("a", PLAIN)].concat(),
+            0,
+        ),
+        (
+            "*a<strong>b</strong>*",
+            [each("a", ITALIC), each("b", BOTH)].concat(),
+            0,
+        ),
+        (
+            "<strong>*a*b</strong>",
+            [each("a", BOTH), each("b", BOLD)].concat(),
+            0,
+        ),
+        ("~~<del>a</del>~~", each("a", STRIKE), 0),
+        (
+            "[<strong>a</strong>](https://example.com/)",
+            each("a", BOLD),
+            0,
+        ),
+        ("# <em>a</em>", each("a", ITALIC), 0),
+        // Raw HTML the writer does not write, a tag without its pair, a pair
+        // split by a delimiter span or a paragraph, and a closing tag out of
+        // order.
+        ("<b>a</b>", each("a", PLAIN), 2),
+        ("<STRONG>a</STRONG>", each("a", PLAIN), 2),
+        ("<strong class=\"x\">a</strong>", each("a", PLAIN), 2),
+        ("<strong >a</strong >", each("a", PLAIN), 2),
+        ("<strong>a", each("a", PLAIN), 1),
+        ("a</strong>", each("a", PLAIN), 1),
+        ("*<strong>a*</strong>", each("a", ITALIC), 2),
+        ("<strong>a\n\nb</strong>", each("ab", PLAIN), 2),
+        ("<strong><em>a</strong></em>", each("a", ITALIC), 2),
+        ("a<!-- c -->b", each("ab", PLAIN), 1),
+        ("<del>\n\na", each("a", PLAIN), 1),
+        // Escaped and code text that only looks like a tag stays text.
+        (
+            "\\<strong>a\\</strong>",
+            each("<strong>a</strong>", PLAIN),
+            0,
+        ),
+        ("`<em>`a", each("<em>a", PLAIN), 0),
+    ];
+    let wrong: Vec<String> = cases
+        .iter()
+        .filter_map(|(markdown, expected, dropped)| {
+            let got = read(&Document::from_markdown(markdown).unwrap());
+            println!(
+                "F344_CORE input={markdown:?} actual={got:?} expected={:?}",
+                (expected, dropped)
+            );
+            (got != (expected.clone(), *dropped)).then(|| format!("{markdown:?}: {got:?}"))
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+#[cfg(feature = "html-import")]
+fn f344_empty_container_ranges_and_literals() {
+    for (input, expected, drops) in [
+        ("x<strong></strong>y", "xy", 0),
+        ("x<em></em><del></del>y", "xy", 0),
+        (
+            "[<strong>a](https://example.com/) [b</strong>](https://example.com/)",
+            "a b",
+            2,
+        ),
+        ("é<STRONG>x</STRONG><em>y</em>", "éxy", 2),
+    ] {
+        let result = Document::from_markdown(input).unwrap();
+        assert_eq!(
+            result.document.paragraph(0).unwrap().text(),
+            expected,
+            "{input}"
+        );
+        let raw = result
+            .diagnostics
+            .iter()
+            .filter(|d| d.message == "dropped raw Markdown HTML")
+            .collect::<Vec<_>>();
+        println!("F344_CONTAINER input={input:?} diagnostics={raw:?}");
+        assert_eq!(raw.len(), drops, "{input}");
+        for diagnostic in raw {
+            assert_eq!(diagnostic.property, None);
+            let mut location = diagnostic
+                .location
+                .strip_prefix("bytes ")
+                .unwrap()
+                .split("..");
+            let start: usize = location.next().unwrap().parse().unwrap();
+            let end: usize = location.next().unwrap().parse().unwrap();
+            assert!(matches!(
+                &input[start..end],
+                "<strong>" | "</strong>" | "<STRONG>" | "</STRONG>"
+            ));
+        }
+    }
+}
+
+#[test]
+#[cfg(feature = "html-import")]
+fn f344_real_public_combined_limit_and_template_atomicity() {
+    let mut template = Document::new();
+    template.add_paragraph("Unchanged template");
+    let before = template.to_bytes().unwrap();
+    for count in [9999, 10000] {
+        let input = format!("x{}![alt](missing.png)", "<!--c-->".repeat(count));
+        let outcome = Document::from_markdown_with_options(&input, Some(&template), &[]);
+        println!(
+            "F344_COMBINED count={count} result={:?}",
+            outcome
+                .as_ref()
+                .map(|r| r.diagnostics.len())
+                .map_err(|e| e.to_string())
+        );
+        if count == 9999 {
+            assert_eq!(outcome.unwrap().diagnostics.len(), 10000);
+        } else {
+            assert!(
+                matches!(outcome, Err(rdocx::Error::Html { ref location, ref message }) if location == "input" && message == "Markdown exceeds its combined diagnostic limit")
+            );
+        }
+        assert_eq!(template.to_bytes().unwrap(), before);
+    }
+    let deep = format!("{}a{}", "<em>".repeat(300), "</em>".repeat(300));
+    let result = Document::from_markdown_with_options(&deep, Some(&template), &[]);
+    println!(
+        "F344_DEEP result={:?}",
+        result
+            .as_ref()
+            .map(|r| r.diagnostics.len())
+            .map_err(|e| e.to_string())
+    );
+    assert!(matches!(result, Err(rdocx::Error::Html { .. })));
+    assert_eq!(template.to_bytes().unwrap(), before);
+}
+
+#[test]
+#[cfg(feature = "html-import")]
+fn f344_file_routes_preserve_inline_marks_and_utf8_refusal() {
+    let root = std::env::temp_dir().join(format!("rdocx-f344-file-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("input.md");
+    std::fs::write(&path, "***a***<strong>a</strong>a\n").unwrap();
+    for parsed in [
+        Document::open_markdown(&path).unwrap(),
+        Document::open_markdown_with_local_images(&path, None).unwrap(),
+    ] {
+        let p = parsed.document.paragraph(0).unwrap();
+        let actual = p
+            .runs()
+            .flat_map(|run| {
+                run.text()
+                    .chars()
+                    .map(|c| (c, run.is_bold(), run.is_italic()))
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            actual,
+            [('a', true, true), ('a', true, false), ('a', false, false)]
+        );
+        assert!(parsed.diagnostics.is_empty());
+    }
+    std::fs::write(&path, [0xff, 0xfe]).unwrap();
+    assert!(matches!(
+        Document::open_markdown(&path),
+        Err(rdocx::Error::Html { .. })
+    ));
+    assert!(matches!(
+        Document::open_markdown_with_local_images(&path, None),
+        Err(rdocx::Error::Html { .. })
+    ));
+    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_dir(root).unwrap();
+}
+
+#[test]
+#[cfg(feature = "html-import")]
+fn f344_bounded_native_witnesses_from_all14_generator_labels() {
+    const EMPTY_RUN: &str = r#"<w:r><w:t xml:space="preserve"></w:t></w:r>"#;
+    fn items() -> Vec<(&'static str, String, usize)> {
+        let link = |inner: &str| format!(r#"<w:hyperlink r:id="rId1">{inner}</w:hyperlink>"#);
+        let field = r#"<w:fldSimple w:instr=" AUTHOR "/>"#.to_owned();
+        vec![
+            ("adjacent", String::new(), 0),
+            ("space", r#"<w:r><w:t xml:space="preserve"> </w:t></w:r>"#.to_owned(), 0),
+            ("core in simple field", String::new(), 1),
+            ("core in hyperlink", String::new(), 2),
+            ("empty link, empty run", link(EMPTY_RUN), 0),
+            ("empty link, no run", link(""), 0),
+            ("link, empty bold run", link(r#"<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"></w:t></w:r>"#), 0),
+            ("link, comment reference", link(r#"<w:r><w:commentReference w:id="0"/></w:r>"#), 0),
+            ("link, symbol", link(r#"<w:r><w:sym w:font="Symbol" w:char="F0B7"/></w:r>"#), 0),
+            ("link, empty simple field", link(&field), 0),
+            ("link, space only", link(r#"<w:r><w:t xml:space="preserve"> </w:t></w:r>"#), 0),
+            ("two empty links", format!("{}{}", link(EMPTY_RUN), link(EMPTY_RUN)), 0),
+            ("empty simple field", field.clone(), 0),
+            (
+                "empty complex field",
+                r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> AUTHOR </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#.to_owned(),
+                0,
+            ),
+            ("bookmark", r#"<w:bookmarkStart w:id="7" w:name="b"/><w:bookmarkEnd w:id="7"/>"#.to_owned(), 0),
+            (
+                "comment range",
+                r#"<w:commentRangeStart w:id="0"/><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r>"#.to_owned(),
+                0,
+            ),
+            ("proofing mark", r#"<w:proofErr w:type="spellStart"/><w:proofErr w:type="spellEnd"/>"#.to_owned(), 0),
+            ("empty bold run", r#"<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"></w:t></w:r>"#.to_owned(), 0),
+            ("empty content control", format!("<w:sdt><w:sdtContent>{EMPTY_RUN}</w:sdtContent></w:sdt>"), 0),
+            ("empty insertion", format!(r#"<w:ins w:id="9" w:author="A">{EMPTY_RUN}</w:ins>"#), 0),
+            ("deleted text", r#"<w:del w:id="8" w:author="A"><w:r><w:delText>x</w:delText></w:r></w:del>"#.to_owned(), 0),
+            ("empty smart tag", format!(r#"<w:smartTag w:uri="u" w:element="e">{EMPTY_RUN}</w:smartTag>"#), 0),
+            ("empty custom XML", format!(r#"<w:customXml w:element="e">{EMPTY_RUN}</w:customXml>"#), 0),
+            ("footnote reference", r#"<w:r><w:footnoteReference w:id="1"/></w:r>"#.to_owned(), 0),
+            ("link, footnote reference", link(r#"<w:r><w:footnoteReference w:id="1"/></w:r>"#), 0),
+            ("empty link, core in hyperlink", link(EMPTY_RUN), 2),
+            ("empty link, empty simple field", format!("{}{field}", link(EMPTY_RUN)), 0),
+        ]
+    }
+
+    fn items_pass2() -> Vec<(&'static str, String, usize)> {
+        let mut all = items();
+        for (name, c) in [
+            ("line tabulation run", '\u{b}'),
+            ("next line run", '\u{85}'),
+            ("line separator run", '\u{2028}'),
+            ("paragraph separator run", '\u{2029}'),
+        ] {
+            all.push((
+                name,
+                format!(r#"<w:r><w:t xml:space="preserve">{c}</w:t></w:r>"#),
+                0,
+            ));
+        }
+        all
+    }
+
+    fn run(text: &str, bits: usize) -> String {
+        let mut properties = String::new();
+        if bits & 1 != 0 {
+            properties.push_str("<w:b/>");
+        }
+        if bits & 2 != 0 {
+            properties.push_str("<w:i/>");
+        }
+        if bits & 4 != 0 {
+            properties.push_str("<w:strike/>");
+        }
+        if bits & 8 != 0 {
+            properties.push_str("<w:rStyle w:val=\"HTMLCode\"/>");
+        }
+        let text = text.replace('&', "&amp;").replace('<', "&lt;");
+        format!(r#"<w:r><w:rPr>{properties}</w:rPr><w:t xml:space="preserve">{text}</w:t></w:r>"#)
+    }
+
+    fn paragraph(
+        all: &[(&'static str, String, usize)],
+        before: &[usize],
+        cores: &[(&str, usize)],
+        between: &[Vec<usize>],
+        after: &[usize],
+    ) -> (String, String, String) {
+        let mut xml = String::from("<w:p>");
+        for &item in before {
+            xml.push_str(&all[item].1);
+        }
+        let (mut chars, mut codes) = (String::new(), String::new());
+        for (at, &(text, bits)) in cores.iter().enumerate() {
+            let mut holder = 0;
+            if at > 0 {
+                for &item in &between[at - 1] {
+                    xml.push_str(&all[item].1);
+                    holder = all[item].2;
+                }
+            }
+            let one = run(text, bits);
+            match holder {
+                1 => xml.push_str(&format!(
+                    r#"<w:fldSimple w:instr=" AUTHOR ">{one}</w:fldSimple>"#
+                )),
+                2 => xml.push_str(&format!(r#"<w:hyperlink r:id="rId2">{one}</w:hyperlink>"#)),
+                _ => xml.push_str(&one),
+            }
+            let digit = char::from_digit(bits as u32, 16).unwrap();
+            for c in text.chars().filter(|c| !c.is_whitespace()) {
+                chars.push(c);
+                codes.push(digit);
+            }
+        }
+        for &item in after {
+            xml.push_str(&all[item].1);
+        }
+        xml.push_str("</w:p>");
+        (xml, chars, codes)
+    }
+
+    type Witness = (
+        &'static str,
+        &'static str,
+        &'static [(&'static str, usize)],
+        &'static [&'static [usize]],
+        &'static [usize],
+        &'static [usize],
+        &'static [(&'static str, usize)],
+    );
+    let rows: &[Witness] = &[
+        (
+            "a",
+            "exhaustive n3 index119907, cores(0,3)(0,1)(0,0), sep1,0 edges0,0",
+            &[("a", 3), ("a", 1), ("a", 0)],
+            &[&[13], &[]],
+            &[],
+            &[],
+            &[("a", 3), ("a", 1), ("a", 0)],
+        ),
+        (
+            "b",
+            "exhaustive n3 index5155, cores(0,3)(0,1)(0,0), sep1,0 edges0,0",
+            &[("a", 3), ("a", 1), ("a", 0)],
+            &[&[13], &[]],
+            &[],
+            &[],
+            &[("a", 3), ("a", 1), ("a", 0)],
+        ),
+        (
+            "r",
+            "random seed2026 index0, exact xorshift64 stream",
+            &[("c", 12), ("a&", 7), ("*", 7), ("*", 0), ("c", 10)],
+            &[&[], &[13], &[13], &[1, 13]],
+            &[13],
+            &[13],
+            &[
+                ("c", 12),
+                ("a", 7),
+                ("&", 7),
+                ("*", 7),
+                ("*", 0),
+                (" ", 0),
+                ("c", 10),
+            ],
+        ),
+        (
+            "s",
+            "weighted random seed335 index0, exact xorshift64 stream",
+            &[
+                ("*", 7),
+                ("*", 7),
+                ("a", 1),
+                ("a&", 7),
+                ("c", 14),
+                ("a&", 7),
+            ],
+            &[&[13], &[1, 13], &[13], &[1], &[13]],
+            &[],
+            &[],
+            &[
+                ("*", 7),
+                ("*", 7),
+                (" ", 0),
+                ("a", 1),
+                ("a", 7),
+                ("&", 7),
+                (" ", 0),
+                ("c", 14),
+                ("a", 7),
+                ("&", 7),
+            ],
+        ),
+        (
+            "u",
+            "exhaustive_pass2 n2 index1107, left0/right0, sep1",
+            &[("Ⓐ", 3), ("a", 1)],
+            &[&[13]],
+            &[],
+            &[],
+            &[("Ⓐ", 3), ("a", 1)],
+        ),
+        (
+            "v",
+            "exhaustive_pass2 n3 index13867, left0/right0, sep1,0",
+            &[("ⓐ", 3), ("a", 1), ("a", 0)],
+            &[&[13], &[]],
+            &[],
+            &[],
+            &[("ⓐ", 3), ("a", 1), ("a", 0)],
+        ),
+        (
+            "w",
+            "random_pass2 seed3355 index0, exact xorshift64 stream",
+            &[("a&", 1), ("&", 5)],
+            &[&[30]],
+            &[],
+            &[29, 13],
+            &[("a", 1), ("&", 1), (" ", 0), ("&", 5), (" ", 0)],
+        ),
+        (
+            "ze",
+            "exhaustive(false) n3 index6723, symbols3,1,0 between4,0",
+            &[("a", 3), ("a", 1), ("a", 0)],
+            &[&[4], &[0]],
+            &[],
+            &[],
+            &[("a", 3), ("a", 1), ("a", 0)],
+        ),
+        (
+            "zg",
+            "exhaustive(true) n2 index24813, before4 afterNone, between4",
+            &[("a", 3), ("a", 1)],
+            &[&[4]],
+            &[4],
+            &[],
+            &[("a", 3), ("a", 1)],
+        ),
+        (
+            "zl",
+            "linked n3 index1323, wrapped0=hyperlink holding empty simple field, Native equivalent wrapped item12 explicitly applied below",
+            &[("a", 3), ("a", 1), ("a", 0)],
+            &[&[12], &[12]],
+            &[],
+            &[],
+            &[("a", 3), ("a", 1), ("a", 0)],
+        ),
+        (
+            "zr",
+            "random seed3353 index0, exact xorshift64 stream",
+            &[(".a", 3), ("_", 7), ("a", 5), ("a", 3), ("_", 1), ("*", 6)],
+            &[&[], &[18, 20, 13], &[22, 2], &[], &[20, 0, 13]],
+            &[],
+            &[18, 13],
+            &[
+                (".", 3),
+                ("a", 3),
+                ("_", 7),
+                ("a", 5),
+                ("a", 3),
+                ("_", 1),
+                ("*", 6),
+            ],
+        ),
+        (
+            "zu",
+            "pass2(false) n3 index37253, symbols13,1,0 betweenPASS2[4],PASS2[0]",
+            &[("Ⓐ", 3), ("a", 1), ("a", 0)],
+            &[&[4], &[0]],
+            &[],
+            &[],
+            &[("Ⓐ", 3), ("a", 1), ("a", 0)],
+        ),
+        (
+            "zv",
+            "pass2(true) n2 index2053, edgeNone/None betweenPASS2[5]",
+            &[("Ⓐ", 3), ("a", 1)],
+            &[&[12]],
+            &[],
+            &[],
+            &[("Ⓐ", 3), ("a", 1)],
+        ),
+        (
+            "zw",
+            "random_pass2 seed3354 index0, exact xorshift64 stream",
+            &[("Ⓐ", 1), ("🅐", 5), ("&", 2), ("🄰", 7)],
+            &[&[15, 28], &[23, 6], &[9, 4, 0]],
+            &[],
+            &[30, 26],
+            &[("Ⓐ", 1), ("", 0), ("🅐", 5), ("&", 2), ("🄰", 7), (" ", 0)],
+        ),
+    ];
+    let mut failed_rows = Vec::new();
+    for &(label, selection, cores, between, before, after, expected) in rows {
+        println!("F344_WITNESS_BEGIN label={label} selection={selection} expected={expected:?}");
+        let row = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut all = items_pass2();
+            if label == "zl" {
+                all[12].1 = format!(r#"<w:hyperlink r:id="rId1">{}</w:hyperlink>"#, all[12].1);
+            }
+            let (xml, _, _) = paragraph(
+                &all,
+                before,
+                cores,
+                &between.iter().map(|x| x.to_vec()).collect::<Vec<_>>(),
+                after,
+            );
+            let mut original = Document::new();
+            let first = original.add_hyperlink_relationship("https://example.com/");
+            let second = original.add_hyperlink_relationship("https://example.org/");
+            let xml = xml
+                .replace("r:id=\"rId1\"", &format!("r:id=\"{first}\""))
+                .replace("r:id=\"rId2\"", &format!("r:id=\"{second}\""));
+            let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+                original.to_bytes().unwrap(),
+            ))
+            .unwrap();
+            let main = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                .unwrap();
+            let start = main.find("<w:body>").unwrap() + "<w:body>".len();
+            let end = main.find("<w:sectPr").unwrap();
+            package.set_part(
+                "/word/document.xml",
+                format!("{}{xml}{}", &main[..start], &main[end..]).into_bytes(),
+            );
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            let source = Document::from_bytes(bytes.get_ref()).unwrap();
+            let markdown = source.to_markdown();
+            let imported = Document::from_markdown(&markdown).unwrap();
+            let observed = imported
+                .document
+                .paragraphs()
+                .iter()
+                .flat_map(|p| {
+                    p.runs()
+                        .flat_map(|run| {
+                            let bits = usize::from(run.is_bold())
+                                | usize::from(run.is_italic()) << 1
+                                | usize::from(run.is_strike()) << 2
+                                | usize::from(run.style_id() == Some("HTMLCode")) << 3;
+                            run.text()
+                                .chars()
+                                .map(|c| (c.to_string(), bits))
+                                .collect::<Vec<_>>()
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>();
+            println!(
+                "F344_WITNESS label={label} selection={selection} markdown={markdown:?} actual={observed:?} expected={expected:?} diagnostics={:?}",
+                imported.diagnostics
+            );
+            assert_eq!(
+                observed,
+                expected
+                    .iter()
+                    .map(|(c, b)| (c.to_string(), *b))
+                    .collect::<Vec<_>>(),
+                "{label}: {selection}"
+            );
+            assert!(imported.diagnostics.is_empty(), "{label}");
+            let reexported = imported.document.to_markdown();
+            let again = Document::from_markdown(&reexported).unwrap();
+            assert_eq!(
+                again.document.text(),
+                imported.document.text(),
+                "{label} reexport text"
+            );
+        }));
+        println!("F344_WITNESS_ROW label={label} passed={}", row.is_ok());
+        if row.is_err() {
+            failed_rows.push(label);
+        }
+    }
+    assert!(
+        failed_rows.is_empty(),
+        "F344 bounded witness failures: {failed_rows:?}"
     );
 }
