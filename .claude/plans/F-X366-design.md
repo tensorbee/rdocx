@@ -26,7 +26,7 @@ Native1 restores complete same-tree Native278014d5 and Fieldd3a3f9f9 files witho
 - `docs/hld/04-opc-and-packaging.md`, Checked Word operation source ownership, complete payload equality and mandatory source/writer/resource guards.
 - `docs/hld/10-bindings-spec.md`, existing Native/Python TOC rebuilding and checked output publication, including exact retained-field diagnostics and deterministic page targets.
 - `docs/hld/12-testing-strategy.md`, authenticated build/artifact/semantic outcomes, bounded-work controls and accepted wrapper TOC boundary coverage.
-- `docs/hld/14-development-backlog.md`, F366 M/regression/no-dependency scope and F359 provider edge.
+- `docs/hld/14-development-backlog.md`, F366 M/regression scope, F367 provider dependency and F359 consumer edge.
 
 ## Approach
 

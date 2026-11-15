@@ -1,0 +1,118 @@
+# F-X367, Bound shared-owner reuse checks
+
+**Status**: draft
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+
+Normal design under Q-S961-INT-101. The INT adopts the existing typed-owner key and checked local visited-set direction for representative proof. This is not API approval, a formal claim or implementation completion.
+
+## Problem and spec reference
+
+Diagnostic6 completes normal candidate model equality and all aligned block equality calls, then enters BodyContent::owner_facts_reusable_by_value on block2 in the second kept-block serialization without returning before the whole45-second deadline. The first serialization completes its predicate calls. There are no per-call timestamps or internal visit counts. Manifest43db2fb2 and HND1bb45ce0 authenticate the actual compiler0, exact1815-byte fixture, verified own child and termination/reap. Never attribute the entire deadline to the final call.
+
+The complete lower document27d5427f is identical to current canonical source. Its predicate at document.rs:10176 traverses typed revision paragraphs plus legacy content and nested revisions, revisiting shared owners. Actual work and its cause must be measured before claiming a bound or repair.
+
+Read HLD03 immutable COW sharing, HLD04 current-owner and Source/resource proof, HLD10 staged Native publication and binding delegation, HLD12 authenticated semantic/work evidence, and HLD14 F367 scope. Existing predicate semantics and all caller guards remain authoritative.
+
+## Approach and callable boundary
+
+Keep the existing doc-hidden public signature exactly:
+
+```rust
+impl BodyContent {
+    pub fn owner_facts_reusable_by_value(&self) -> bool;
+}
+```
+
+No new public type, method, module, trait, generic parameter, feature or setter. Inside this method only, use one operation-local concrete HashSet of the EXISTING WordOwner::key result, a typed role tag plus actual borrowed address. Reuse that exact key method, not the resource walker or a new identity abstraction. Inspect the actual key type before coding.
+
+On owner pop, a key already successfully recorded may skip re-expansion. Otherwise checked try_reserve(1) precedes insertion. Reservation failure leaves the key unrecorded and executes the original checks and successors. All previously recorded keys remain usable. There is no new error, false result, product cap or input quota. Allocation pressure may retain original repeated work. The existing pending Vec allocation behavior is unchanged, and no universal runtime guarantee is claimed under fallback.
+
+A first visit still executes every original local false check and schedules every original edge in its original order. The set records scheduling, not a completed recursive Boolean. Because this is a pure universal forbidden-owner predicate over a concrete borrowed safe DAG, a later alias cannot hide a distinct forbidden owner. Any false terminates the entire call. Prove this premise from the actual compared and traversed types, including stored-original controls and shared paragraphs, before approval. Do not transplant F366's completed-comparison mechanism or assume equality/reflexivity.
+
+Keys retain no Arc, model, Source or registry. All roots and owned descendants remain borrowed and alive during the call. Role tags prevent equal-address different-type collisions. The set drops on return/unwind and is never retained across mutation, COW, threads or later calls. No Source, writer, provenance, delivery history, resource credit or callback authority follows from an address or true result.
+
+## Exact existing policy
+
+RawXml roots return true. Paragraph bookmarks and nonempty paragraph-property tabs return false. Typed RunContent::Field returns false, regardless of global Field equality. Prior-paragraph revision properties with tabs return false. Preserve all existing body/table/row/cell/control children, control original_resource_runs plus current content and revisions, revision content_paragraph plus legacy content runs and nested revisions, ruby annotation runs, and existing anchor shape body/text paths.
+
+Do not newly parse opaque raw, reject field-looking bytes, reject comments or ordinary RunContent::Tab, add drawing cases, inspect new Ruby branches or omit old legacy/stored-original owners. F358 owns its separate Ruby changes and later composition must be audited. Preserve the separate caller holds_field_words, namespace, frame, byte partition, equality, Source-operation and Field checks. A true predicate alone never authorizes reuse.
+
+## Consumer map
+
+| Consumer | Existing behavior retained | Required evidence |
+| --- | --- | --- |
+| Direct lower predicate | Exact bool for current borrowed graph | Original/fixed corpus and actual work |
+| Native block serialization/cache alignment | Predicate beside equality, field-byte and context checks | Focused actual block controls and F366 composition |
+| Native query/read/normalization/carried-block producers | Existing owner, Source and namespace guards | Current caller inventory and affected controls |
+| Python qualified_block | Both original/current blocks retain predicate and separate guards | Current source pin, final installed binding union |
+| Source/Field consumers | No authority from identity or equality | Existing negative/error/byte controls |
+
+Prototype caller lines in Native625b include picture_free_block_ranges11337, cached_document_read_context11378, writer_bytes_match11596, serialize_in11640, masked_query_frames12604, scoped_normalization_reuse_allowed12809, scoped_children_correspond12847, read_source_child13079, reads_anew13139, producer_source_blocks31959 and install_carried_blocks32300. Python document qualified_block5801 is another consumer. These are inspection anchors, not current canonical line proof. Re-pin complete applicable bodies before claim.
+
+## Acceptance criteria and discriminating matrix
+
+| ID | Setup and expected observation | Local evidence | Final debt |
+| --- | --- | --- | --- |
+| A1 | Actual original and fixed depth0/1/2/4/8/12 graphs produce identical bools | Same tests executed on actual old and new artifacts | Relevant union regressions |
+| A2 | Shared paragraph DAG and independent distinct owners retain every old edge and false | Actual processed owners/successor counts and distinct typed keys | Current-source integration |
+| A3 | Direct/deep Field, bookmark, tabs, prior tabs, stored-original and legacy-only false owners | False and late-false fixtures reject skipped owners | Source/Field union |
+| A4 | Plain/raw, field-looking raw, comments and ordinary tabs keep original true | Admitted positive controls, no extra raw parser | Saved bytes and bindings |
+| A5 | Mutation, same-address later query, COW, independent graphs and threads | Fresh local metadata and key lifetime tests | Quiet RSS/history |
+| A6 | Actual checked reserve failure on true and false graphs | usizeMAX reserve-error discriminator, original bool and ordinary fallback | Existing backend behavior |
+| A7 | Successful metadata growth visits each distinct typed owner once for its original checks | Actual owner-pop, processed/successor, recorded-key and duplicate-skip observations | Quiet final timing/RSS |
+| A8 | Exact1815-byte Native constructor then direct third-block predicate, plus neighboring30/31/32/33 | Current canonical prefix, original comparator retained, actual admission/raw distinctions | F366 complete rebuild/save/target output |
+| A9 | All callers retain independent bytes/frame/namespace/Field/Source guards | Current pinned inventory and focused negative controls | Native/Python/full Source union |
+| A10 | Strict scoped gates, HLD, independent review and integrated current source | Genuine LOCAL provider gate below | Final verification/review/delivery |
+
+Use risk-based combinations of zero/one/many owners, direct/nested controls/tables/drawings, shared and duplicate-looking distinct owners, old and changed current models. Do not combine every axis. A local-name or role-only key must fail a distinct good/bad owner case. Opaque accepted raw must remain accepted. No invented field setter or private mutation API is selected to construct a fixture.
+
+## Test plan and genuine LOCAL provider gate
+
+First add existing-module tests and inert work observation to actual original document27d. Execute that original artifact before the visited-set candidate. Do not use a copied old helper whose descendants call a repaired helper. Avoid deep CT_Document or CT_Revision equality as setup validation because F366 is still pending. Use actual admitted models and directly assert observable owners/values.
+
+Record actual pending pops, expanded successors and processed typed owners, not just query-entry counts. A successful-growth work discriminator requires each distinct typed key to execute its original checks once. Pending pops can exceed unique owners because original graph edges remain real. Do not invent a numeric work quota or XML-linear theorem. Preserve bounded old noncompletion honestly if an original deep public predicate campaign is selected. Use shallow semantic originals and a practical finite deep work sensitivity control rather than retrying an unchanged artifact for favorable timing.
+
+Then prototype local checked metadata in this one predicate, replay the exact original corpus, and add reserve true/false, lifetime, late-false and actual current Native direct-predicate cases. Add only test modules to existing entrypoints. Legacy-private fixtures may require an explicitly reviewed existing revision.rs test scope, never public setters or a new file.
+
+Proposed meaningful mutants are no visited reuse, role-only keys, persistent history across calls, missing legacy/stored-original/bookmark/tab edges, reserve-error false on a true graph and opaque parsing/rejection. Require actual asserting semantic/work kills, successful mutant builds and exact restoration, or disclose equivalence/unrepresentability. Do not promise a fixed kill count from inspection.
+
+The genuine LOCAL provider gate is the actual existing predicate's complete original/fixed Boolean and work/lifetime/fallback contract on current integrated source, focused Native direct-block/caller negatives, applicable strict scoped checks, HLD impact and actual independent contract/microscope with0defects0smells0nitpicks. Explicit approval of this gate remains pending. It does not depend on F366's comparator. F366 still must qualify complete public rebuild/save/reopen/target output after this provider. There is no reverse dependency or reduction of F366 A1.
+
+Final integrated /verify --full, affected source/native/binding/CLI/WASM/schema/Word/hash49/hosted CI/three-host SemVer, F286 NativeAll/PythonAll and quiet final timing/RSS, sprint review and delivery remain pending. No per-prototype full suite or favorable timing retry.
+
+## HLD impact
+
+- docs/hld/03-architecture.md
+- docs/hld/04-opc-and-packaging.md
+- docs/hld/10-bindings-spec.md
+- docs/hld/12-testing-strategy.md
+
+## Risk routing
+
+Performance/bounded edit: identified actual builds and entered work, semantic outcomes and final quiet timing/RSS. Cached facts: current borrowed immutable owners only, local lifetime, mutation/COW/alias/thread and allocation fallback controls. Shared semantic helper: every Native/Python caller retains separate context, byte and Source/Field checks. Serializer adjacency: existing raw, schema, namespace, publication and failure atomicity contracts remain. No API, feature, font, unit, grammar or allowance change.
+
+## Hash harness
+
+Expected49 baseline entries unchanged and no intentional XML/render delta. Existing sprint deltas retain their owners. Literal final harness and independent reconciliation remain required. Never re-record baselines.
+
+## Implementation checklist
+
+- [ ] Close actual graph/key/policy/caller audit and independent contract review.
+- [ ] Execute actual original semantic and work corpus.
+- [ ] Prove checked local candidate, reserve true/false and mutation/lifetime controls.
+- [ ] Approve the provider gate, claim current Base and implement normally.
+- [ ] Execute meaningful mutants, strict scoped gates and independent clean microscope.
+- [ ] Integrate and qualify genuine LOCAL before F366 acceptance.
+- [ ] Retain every final rider and write delivery records only after final acceptance.
+
+## Open questions
+
+| ID | Affected rows | INT recommendation | State |
+| --- | --- | --- | --- |
+| Q-F367-1 | A1-A7/A9 | Existing typed key with local checked visited metadata, exact original checks/edges and fallback | Adopted draft direction, actual proof/review pending |
+| Q-F367-2 | A8/A10 and F366 | Direct predicate genuine LOCAL before dependent full rebuild composition | Draft gate adopted for proof, explicit approval and execution pending |
+
+No user question is pending. Evidence, independent contract closure and formal implementation readiness remain unresolved. Status stays draft.
