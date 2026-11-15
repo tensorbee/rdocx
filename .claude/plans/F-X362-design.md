@@ -6,6 +6,8 @@
 **Depends on**: F-X331, F-X363
 **Test gate**: regression
 
+This canonical plan remains draft. The current read-context amendment below governs new public API proposals and supersedes historical Native-only/no-lower-API claims. All earlier composed evidence remains historical at its named source, not current shipping qualification.
+
 This is the sole private candidate for INT adoption, not a canonical approved plan. The designer owns only the prospective Native delta in the existing F353 composition tree. Frozen F353 lower/core/event/Field source is unapproved and unchanged. The shipping provider must be independently demonstrated against actual current canonical lower source. The earlier six-control stage is superseded by seven focused authority/resource controls,78affected template regressions and the unchanged49entry hash harness on the exact final composed source. The seven include one design-only assertion of the inherited BOM refusal. That assertion is evidence of a separately routed defect and must be replaced by the F363 positive control before shipping. The six actual carrier/resource controls remain required. Canonical-lower LOCAL qualification, dependency reconciliation and independent review remain due.
 
 ## Problem
@@ -60,7 +62,7 @@ The actual BOM matrix observes identical unscoped/scoped offset138 refusal befor
 
 ## Dependency readiness
 
-F-X331 is genuinely LOCAL complete at891151da, product71b2cb7d. Q-S961-INT-87/F-X363 is registered as the separate physical BOM table-child offset provider. Its draft/approval/completion are pending. F-X362 now formally depends on both providers and cannot be claimed before their actual completion. The prospective composition is pinned against its reviewed source. F-X362 approval and implementation readiness still require actual current-canonical reconciliation, an independent contract review and the explicit LOCAL provider gate below. Unapproved F353 APIs and credits are not F362 prerequisites. F353, F346 and indirectly F350 consume this provider only after actual completion. F360 grammar and F339 producer closure remain separately owned. The F363 repair is not silently included in this Native delta. Its current inherited BOM refusal remains recorded until that separate provider lands.
+F-X331 is genuinely LOCAL complete at891151da, product71b2cb7d. F-X363 is genuinely LOCAL complete at61972860, product116c3ced, with its F364/F365 prerequisites integrated. A formal F362claim must inherit both actual provider source ancestors. The current private design2 export remains8e2b2cf6 and predates actual F343/F363 composition. Its prototype evidence is explicitly bounded and must be reconciled, without whole-file porting, before approval or claim. F362remains draft and unclaimed. F353/F346 and indirectly F350 still require its eventual genuine integrated LOCAL gate. All final provider and consumer riders remain pending.
 
 ## Acceptance criteria
 
@@ -104,6 +106,7 @@ Final sprint retains `/verify --full`, independent microscope until zero defects
 
 ## HLD impact
 
+- docs/hld/03-architecture.md
 - docs/hld/04-opc-and-packaging.md
 - docs/hld/10-bindings-spec.md
 
@@ -157,3 +160,53 @@ Approval blockers are B1, actual current-canonical lower carrier/read-reuse proo
 The separate parse_program paragraph selection and row grammar reads remain owned and paid. Their opaque32 refusal is not repaired or waived by F362. Any subsequent planning reuse or new borrowed lower reader needs a distinct explicit contract decision, actual provenance proof and independent review. F353 retains responsibility for its unresolved admitted opaque case. No increased allowance, unrelated-key credit or cached parser result is authorized here.
 
 The six D3/note main-XML serializer framing changes are expected behavior deltas requiring independent review and a labelled implementation commit. Expanded graph equality does not authorize repinning a byte baseline. Final49entry baseline remains immutable. HLD04 must describe the actual qualified borrowed-read and paid-output distinction. HLD10 must describe retained physical owner and callback locations, current model/package invalidation and unchanged public refusal/publication rules.
+
+## Current read-context amendment, Q-F362-B2-CTX1
+
+The actual current canonical-lower carrier prototype has bounded paid-output memo evidence, not full physical reader or first-ingress reuse. Paid-product1runs16PASSplus unchanged physical reader hardRED. Its real owner sets1/8/16/32across three model versions retain one paid Source output per model and exact repeated output/AST. Historical composed49harness and78regressions are not executions of this current candidate. No old Source success or quota is inferred from the new metadata proposal.
+
+Actual read-role-tests1has one observational test with ten successful single-run move-path consumers. Its ordinary Text move optimization does not force a nonzero append, so it cannot refute missing read-role correspondence. Actual separate read-role-tests2compiler0/observationalchild0has nine successful consumers and one old-normalized plus notes-family refusal. Both old paid factories succeed2/2with identical output bytes. The retained FIRST model/source/package/frame and full frozen Field/input records stay exact. Both real ledgers are nonsticky before the consumer. After same-Source notes read returns0notes, actual two-Text-run normalized consumer returns template text copy exceeds selected input work, making Text sticky while Word remains nonsticky. The independent physical-reader notes consumer succeeds. This is a real counterexample to proposed general reader eligibility, not ten consumerGREEN or a separately established shipping public regression. It belongs to existing F362A7/A8/A9/A11andB2, with no duplicate story or permission waiver.
+
+The successful notes reader replaces the same Source read_facts with an empty body. The old from-read producer then reconstructs companions from the current installation. Visible bytes, parser success, same ModelArc/SourceArc and nonsticky Word state are therefore insufficient qualification. There is no existing Native-reachable exact read-facts installation identity. General physical reader eligibility remains STOPPED. Ordinary paid memo fallback for reader inputs remains unchanged. First-ingress and every skipped producer effect are still unproved.
+
+### Explicit proposed additive read-identity API
+
+The INT adopts the following as a draft mechanism direction under the standing ruling, not API/design approval or Source reuse permission:
+
+```rust
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct ScopedDocumentReadIdentity {
+    operation: Weak<()>,
+    installation: Arc<()>,
+}
+
+impl ScopedWordOperation<'_> {
+    pub fn source_document_with_read_identity(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<(CT_Document, ScopedDocumentReadIdentity)>;
+
+    pub fn document_read_identity_is_current(
+        &self,
+        source: &ScopedWordSource,
+        identity: &ScopedDocumentReadIdentity,
+    ) -> Result<bool>;
+}
+```
+
+The fields are private. There is no public constructor, Default, attachable token getter, numeric generation, byte access or authority method. Mint a fresh identity jointly with the exact successful document-read facts installation and return it with that actual parsed model. Never query a later installation and attach it to an older model. Its operation Weak does not retain a ledger, model, Source or registry. Cloning retains only the same comparison identity. A retained installation Arc prevents address reuse from reviving an old identity.
+
+The checker first preserves the existing Source operation-membership error. For a valid Source, stale/missing/different/family-replaced or foreign-operation identity returns false. It compares the actual current document-installation token under the same facts mutex. It mints no token, changes no facts, enrolls no input, grants no role/allowance/work and clears no error. A true result is a facts-installation statement only. Both real sticky ledgers, actual resource admission, Field registration/preparation, publication and all other producer effects remain separate mandatory checks.
+
+Every successful replacement invalidates the prior installation. Another document read gets a new identity, while successful paragraph/notes/comments replacement leaves no current document identity. A successful legacy source_document call must also retire any previous identity. Failed reads preserve the actual existing facts and errors, and retain an identity only when its exact associated facts installation actually survives. Do not infer that unrelated mutable registry or role state survived merely because that identity remains current. Preserve all existing failed-read side effects and error ordering.
+
+Prefer minting the new Arc only for the new identity-returning reader, with a shared concrete existing read/install path, so legacy callers need no unused identity allocation. This is not a feature flag or a quota. The new successful API adds one small ordinary allocation whose cost/lifetime must be measured and disclosed. No Source copy ledger is changed. Implementation must demonstrate old/new reader equivalence and exact failure/install ordering before this choice is approved. No public borrowed parser or range-reader API is added by this proposal.
+
+Actual intended Native producers are TemplateMainSources::read_document and the scoped package-loader read used by Field fragments. Wrap the actual returned CT_Document ONCE into the existing DocumentModel and retain that same value Arc with exact SourceArc and jointly returned identity. Return the same handle to direct callers. Carry the scoped loader identity through its actual opening_pair construction. Hinted/reused-model branches receive no fabricated reader identity. This necessary model/source pairing is not sufficient reuse authority and does not skip the old paid factory.
+
+### Required closure and unchanged blockers
+
+First prove the proposed identity contract in a separate metadata-only prototype: actual joint reader/model pairing, old/new source_document output and side effects, repeated reads, Source clones, all family replacements, failed reads, foreign Source/token operations and retained token lifetime. Reproduce Q-F362-B2-CTX1with the old normalized consumer unchanged and identity stale, preserving its Textsticky/Wordnonsticky outcome. Do not repair that control by restoring old roles, adding allowance or substituting physical Source. Thereafter independently review public signatures/auto-traits/compatibility, resource costs and the remaining sufficient eligibility domain before considering a reuse implementation.
+
+No Source or public API prototype is supplied by this prose. No general read bundle, factory skip or renewed credit is approved. A1-A12/B1-B4, all original/current/physical/first-ingress/context/owner/model/callback/namespace/schema/atomicity controls, nine mutants, current F343/F363 composition, independent contract/microscope, genuine LOCAL provider, HLD03/HLD04/HLD10and final Source/resource/Native/Python/CLI/WASM/Word/hash49/CI/three-host SemVer/F286/RSS/timing/risk/fullverify/review/delivery remain pending. The earlier Native-only risk text is historical where this amendment proposes lower Rust API exposure. Existing49baseline bytes remain immutable.
