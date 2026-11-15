@@ -6,7 +6,7 @@
 **Depends on**: none
 **Test gate**: regression
 
-Normal design under Q-S961-INT-101. The INT approves the existing typed-owner key, checked local visited mechanism and exact genuine LOCAL gate after actual original/fixed proof and independent contract review. Formal claimed implementation, scoped local evidence and independent implementation microscope now pass. Current integrated provider qualification and every final rider remain pending. No public API changes.
+Normal design under Q-S961-INT-101. The INT approves the existing typed-owner key, checked local visited mechanism and exact genuine LOCAL gate after actual original/fixed proof and independent contract review. Formal claimed implementation, scoped local evidence and independent implementation microscope now pass. Current integrated provider qualification now passes as recorded below. Every final rider remains pending. No public API changes.
 
 ## Problem
 
@@ -115,17 +115,17 @@ Expected49 baseline entries unchanged and no intentional XML/render delta. Exist
 - [x] Prove checked local candidate, reserve true/false and mutation/lifetime controls.
 - [x] Approve the provider gate, claim current Base and implement normally.
 - [x] Execute meaningful mutants, strict scoped gates and independent clean microscope.
-- [ ] Integrate and qualify genuine LOCAL before F366 acceptance.
+- [x] Integrate and qualify genuine LOCAL before F366 acceptance.
 - [ ] Retain every final rider and write delivery records only after final acceptance.
 
 ## Open questions
 
 | ID | Affected rows | INT recommendation | State |
 | --- | --- | --- | --- |
-| Q-F367-1 | A1-A7/A9 | Existing typed key with local checked visited metadata, exact original checks/edges and fallback | INT-approved, actual formal worker scoped gates and independent clean microscope pass, current integrated qualification pending |
-| Q-F367-2 | A8/A10 and F366 | Direct predicate genuine LOCAL before dependent full rebuild composition | Exact genuine LOCAL gate INT-approved, actual current integrated execution pending |
+| Q-F367-1 | A1-A7/A9 | Existing typed key with local checked visited metadata, exact original checks/edges and fallback | INT-approved, actual formal worker scoped gates, independent clean microscope and integrated genuine LOCAL pass, final riders pending |
+| Q-F367-2 | A8/A10 and F366 | Direct predicate genuine LOCAL before dependent full rebuild composition | Exact genuine LOCAL gate INT-approved and actually passed on the integrated prefix, final riders pending |
 
-No user question is pending. Normal claim, local implementation, scoped verification and independent implementation microscope are recorded below. Current integration and the genuine LOCAL decision remain INT-owned. No final acceptance is inferred.
+No user question is pending. Normal claim, local implementation, scoped verification and independent implementation microscope are recorded below. Current integration and the INT genuine LOCAL decision are recorded below. No final acceptance is inferred.
 
 ## Approval evidence and retained debt
 
@@ -133,7 +133,7 @@ INT approval follows actual independent Codex334 contractpass1 b68d101f and affe
 
 Original1 manifestc89faa80 authenticates391 files and an actual original comparator/predicate artifact. Six new tests plus the existing control pass, with38 expected Boolean rows. Depth12 executes12287 original checks over104 inventoried keys. Candidate1 manifest0d93897a authenticates29 files and actual compiler0, original6/new4/existing1PASS with all38 original booleans and original assertions unchanged. Separate candidate counters show170pending pops,104expanded checks,66skips and169successor pushes on that true graph. Actual all-failure reserves preserve old true47 and late-false768 counts. Partial fallback retains earlier successful keys. No original sequence equality is claimed because it was not saved.
 
-Those prototype observations remain attributed to their older private export. The formal evidence below qualifies the normal additional1 branch, current Native exact1815-byte constructor/direct predicate, caller/context/Source/Field negatives, meaningful mutants, strict scoped checks, HLD impact and actual independent implementation microscope. Revision remains original781a with no F366 dependency. Current integrated provider qualification is still required. F366 still owns complete public rebuild/report/save/reopen/target acceptance after this provider. All final riders and immutable49baseline obligations remain unchanged.
+Those prototype observations remain attributed to their older private export. The formal evidence below qualifies the normal additional1 branch, current Native exact1815-byte constructor/direct predicate, caller/context/Source/Field negatives, meaningful mutants, strict scoped checks, HLD impact and actual independent implementation microscope. Revision remains original781a with no F366 dependency. Current integrated provider qualification is recorded below. F366 still owns complete public rebuild/report/save/reopen/target acceptance after this provider. All final riders and immutable49baseline obligations remain unchanged.
 
 ## Formal implementation evidence closure
 
@@ -147,4 +147,14 @@ Ten fresh actual compiled mutants each assert101 and restore all358inputs exactl
 
 Evidence: /private/tmp/s961-f367-formal-evidence/HANDOVER.md SHA f1c17cba566d25cc9fe0f5e02c88774bd2c97f37ffab1de22a4bfdb1e5879640,186-member FINAL-MANIFEST.json SHA cb5980db6cc65942d1e1b70ac1fb6f49f33e36911096695ae491fe7c2d9827b5. Initial POPS measurement and Native instrText-comment positive-premise failures remain preserved. Corrected actual evidence supersedes only the affected local acceptance. Baseline49 and SHAa15fbb00 remain unchanged.
 
-Worker preparation keeps this plan approved and the feature in-progress. INT owns current integrated qualification and the genuine LOCAL decision. All final Source, Native, Python/binding, CLI, WASM, schema, Word, hash49, hosted CI, three-host SemVer, F286 NativeAll/PythonAll, quiet RSS/timing, full verification, sprint review and delivery riders remain pending. No final oracle success or delivery completion is claimed.
+At worker preparation this plan stayed approved and the feature stayed in-progress. The later INT integrated qualification and genuine LOCAL decision are recorded below. All final Source, Native, Python/binding, CLI, WASM, schema, Word, hash49, hosted CI, three-host SemVer, F286 NativeAll/PythonAll, quiet RSS/timing, full verification, sprint review and delivery riders remain pending. No final oracle success or delivery completion is claimed.
+
+## Actual integrated genuine LOCAL provider
+
+Actual source integration e4402085 consumes worker behavior aec32414 and prepared handoff5160c755. The handoff is durably retained under s961-f367-formal-integration, consumed by ordinary metadata commit31358a8d. All358 integrated compile inputs, four HLD changes, exact independent report5f53e489 and acknowledged plan match the final reviewed worker. The only canonical neighbor since Base was F357 plan documentation. The squash had no conflicts or semantic reconciliation, so actual scoped product evidence remains applicable without redundant execution.
+
+Formal original6 and38Boolean rows pass, with genuine original CHECKS47against20 RED and fixed20 GREEN. Final restored lower11 plus existing1 pass. Actual normal-dependency Native2 and five current Source/caller groups pass, including exact1815-byte constructor/direct third-block predicate and30/31/32/33neighbors. Ten fresh compiled mutants have actual semantic assertion kills and exact restoration. Fmt, affected all-target/all-feature check and strict Clippy, prose, adapters and diff pass. Actual independent microscope reports0defects0smells0nitpicks. Authenticated formal186-member manifestcb5980db and custody checkpoint17 manifestf7f5106d preserve all results and initial invalid setup attempts with their true attribution. Reviewed-status policy passes256tests with2skipped.
+
+INT confirms the explicitly approved genuine LOCAL owner-fact provider gate is satisfied on the integrated prefix. Provider dependency status may be completed/done and its active owner cleared. Plan remains approved. F366 must inherit actual e4402085 source in its formal Base and still prove complete public rebuild/report/save/reopen/target output. Its comparator candidate is not implemented by F367. No equality, Source authority, allowance or permanent history follows from visited keys.
+
+All final Source/Native/Python/binding/CLI/WASM/schema/Word16.115/hash49/hosted CI/three-host SemVer/F286NativeAll/PythonAll/quietRSS/timing/full verification/sprint review and delivery riders remain pending. Baseline49 SHAa15fbb00 is unchanged. No AS_BUILT or SPRINT_TRACKER entry, final plan completion, application qualification, push, main merge or tag. Completed-status policy must pass against these exact metadata changes.

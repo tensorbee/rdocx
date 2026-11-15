@@ -104,7 +104,7 @@
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
 | F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
 | F-X366 | Bound staged output preparation through nested revisions | M | pending | - |
-| F-X367 | Bound shared-owner reuse checks | M | in-progress | codex |
+| F-X367 | Bound shared-owner reuse checks | M | done | - |
 
 ## Sequencing note
 
@@ -986,3 +986,13 @@ Normal design, causal discrimination, meaningful RED/GREEN and mutants, independ
 Register F367sizeM with no dependencies. Diagnostic6 actually completes the normal candidate equality calls and all alignment comparisons, then stops within owner_facts_reusable_by_value on block2 during the second kept-block serialization. The first serialization completes its predicate calls. This is the whole45-second cumulative bound, not a time measurement of the selected call. No internal count or asymptotic claim. Complete lower document27d5427f equals canonical source and manifest43db2fb2 is authenticated.
 
 Adopt bounded current borrowed-owner handling as the direction for normal design, preserving exact predicate semantics and all current Source/resource/publication contracts. F366 now follows this independent predicate provider's integrated genuine LOCAL gate, without a reverse dependency or reduction of its public first-rebuild/output acceptance. Original/fixed semantics and work, false/lifetime/mutation controls, meaningful mutants, strict scoped checks and independent reviews remain due. No approval, claim, repair, final timing or baseline change follows registration.
+
+## F-X367 genuine LOCAL owner-fact provider checkpoint
+
+Actual source integration e4402085 consumes worker behavior aec32414 and prepared handoff5160c755. The handoff is durably retained under s961-f367-formal-integration, consumed by ordinary metadata commit31358a8d. All358 integrated compile inputs, four HLD changes, exact independent report5f53e489 and acknowledged plan match the final reviewed worker. The only canonical neighbor since Base was F357 plan documentation. The squash had no conflicts or semantic reconciliation, so actual scoped product evidence remains applicable without redundant execution.
+
+Formal original6 and38Boolean rows pass, with genuine original CHECKS47against20 RED and fixed20 GREEN. Final restored lower11 plus existing1 pass. Actual normal-dependency Native2 and five current Source/caller groups pass, including exact1815-byte constructor/direct third-block predicate and30/31/32/33neighbors. Ten fresh compiled mutants have actual semantic assertion kills and exact restoration. Fmt, affected all-target/all-feature check and strict Clippy, prose, adapters and diff pass. Actual independent microscope reports0defects0smells0nitpicks. Authenticated formal186-member manifestcb5980db and custody checkpoint17 manifestf7f5106d preserve all results and initial invalid setup attempts with their true attribution. Reviewed-status policy passes256tests with2skipped.
+
+INT confirms the explicitly approved genuine LOCAL owner-fact provider gate is satisfied on the integrated prefix. Provider dependency status may be completed/done and its active owner cleared. Plan remains approved. F366 must inherit actual e4402085 source in its formal Base and still prove complete public rebuild/report/save/reopen/target output. Its comparator candidate is not implemented by F367. No equality, Source authority, allowance or permanent history follows from visited keys.
+
+All final Source/Native/Python/binding/CLI/WASM/schema/Word16.115/hash49/hosted CI/three-host SemVer/F286NativeAll/PythonAll/quietRSS/timing/full verification/sprint review and delivery riders remain pending. Baseline49 SHAa15fbb00 is unchanged. No AS_BUILT or SPRINT_TRACKER entry, final plan completion, application qualification, push, main merge or tag. Completed-status policy must pass against these exact metadata changes.
