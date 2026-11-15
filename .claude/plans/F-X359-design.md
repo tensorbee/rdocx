@@ -270,3 +270,33 @@ All original boundary/namespace/wrapper/multiple-target/multiple-TOC/changed-fra
 ## INT draft adoption
 
 The INT adopts the exact-fragment lookup, physical first-marker choice, qualified nonpayload boundary, retained-name reservation and target-free recommendations under the standing user ruling. Q-S961-INT-89 has corrected the central evidence labels without altering immutable records. B1-B3 remain hard approval blockers. No prototype, independent verdict or provider completion is supplied by adoption.
+
+## Live repeated rebuild intake, Q-S961-INT-99
+
+The tests-first current-source prototype compiles successfully, then both live
+w/ns0cases fail on their first unchanged repeat with an unresolved page target
+_Toc1. The actual public call is regression_test.rs:423065 in the preserved
+prototype. Current field.rs:4000and14725contain that error text in distinct
+placeholder and deterministic-page checks. The originating branch and cause
+remain unproved. This is separate from the two reopened cases, which complete
+all four rounds and demonstrate67bytes of growth per round, changing targets
+_Toc5through_Toc8. Neither outcome is called GREEN or substituted for the other.
+
+The INT registers the live refusal under existing S96.1F359A12/A5/B3, preserving
+the exact live/reopen input and all A1-A14requirements. No duplicate story or
+unrelated invariant is added. Adopt a minimal current-fragment/target identity
+repair after tracing actual staged source, model, identifier provenance,
+authored-name reservation and page resolution. Keep both live cases admitted,
+all original markers, real PAGEREF/page behavior, atomic staging and existing
+Source work. Do not remove a page target, force a constant page or replace live
+acceptance with reopened observations. A cause outside this contract requires
+separate finding intake before broadening.
+
+Preserved tests-only artifacteb5176eband15filemanifestef0afd6aidentify compiler0,
+actual0PASS4FAILand eight completed reopened observations. Production is exact
+the reviewed F343source union and has not been repaired. Source is returned.
+Independent contract review, complete B1-B3proof, all eleven meaningful mutants,
+normal claim/implementation review and every final gate remain pending. The
+existing F343known67repeat expectation changes only as an explicit F359-owned
+behavior correction after actual proof, retaining its first50vectors and
+586part-byte/namespace comparisons. No baseline recording or final acceptance.

@@ -932,3 +932,33 @@ Applicable formal Base8semantic failures, fixed/restored assertions,13fresh sema
 The INT confirms the explicitly approved genuine LOCAL regression provider gate is satisfied after reviewed integration and earned interaction checks. Dependency status may be done/completed with its active owner cleared. The plan remains approved. A future F359claim must include this actual source ancestor. F357full styles publication and F359repeat bookmark growth remain separately owned.
 
 All final A12/workspace/Source/resource/schema/native Word16.115/installed Python/bindings/CLI/WASM/F286NativeAll/PythonAll/RSS/timing/hash49/risk/hosted CI/three-host SemVer/full verify/sprint review and delivery acceptance remain pending. No oracle, final application qualification, new Source authority, allowance or baseline change is claimed. AS_BUILT, SPRINT_TRACKER and final plan completion wait for actual final acceptance. The completed-status policy follows these exact metadata changes.
+
+## F-X359 live repeated rebuild intake, Q-S961-INT-99
+
+The tests-first current-source prototype compiles successfully, then both live
+w/ns0cases fail on their first unchanged repeat with an unresolved page target
+_Toc1. The actual public call is regression_test.rs:423065 in the preserved
+prototype. Current field.rs:4000and14725contain that error text in distinct
+placeholder and deterministic-page checks. The originating branch and cause
+remain unproved. This is separate from the two reopened cases, which complete
+all four rounds and demonstrate67bytes of growth per round, changing targets
+_Toc5through_Toc8. Neither outcome is called GREEN or substituted for the other.
+
+The INT registers the live refusal under existing S96.1F359A12/A5/B3, preserving
+the exact live/reopen input and all A1-A14requirements. No duplicate story or
+unrelated invariant is added. Adopt a minimal current-fragment/target identity
+repair after tracing actual staged source, model, identifier provenance,
+authored-name reservation and page resolution. Keep both live cases admitted,
+all original markers, real PAGEREF/page behavior, atomic staging and existing
+Source work. Do not remove a page target, force a constant page or replace live
+acceptance with reopened observations. A cause outside this contract requires
+separate finding intake before broadening.
+
+Preserved tests-only artifacteb5176eband15filemanifestef0afd6aidentify compiler0,
+actual0PASS4FAILand eight completed reopened observations. Production is exact
+the reviewed F343source union and has not been repaired. Source is returned.
+Independent contract review, complete B1-B3proof, all eleven meaningful mutants,
+normal claim/implementation review and every final gate remain pending. The
+existing F343known67repeat expectation changes only as an explicit F359-owned
+behavior correction after actual proof, retaining its first50vectors and
+586part-byte/namespace comparisons. No baseline recording or final acceptance.
