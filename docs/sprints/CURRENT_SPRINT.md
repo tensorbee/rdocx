@@ -102,7 +102,7 @@
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
 | F-X363 | Use physical template table-child offsets in BOM parts | S | pending | - |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
-| F-X365 | Return original qualified paragraph locations from template formatting | M | pending | - |
+| F-X365 | Return original qualified paragraph locations from template formatting | M | in-progress | codex |
 
 ## Sequencing note
 
@@ -782,3 +782,9 @@ Actual current342/364canonical build0 and19focused positive test functions pass,
 The explicitly approved genuine LOCAL finite-grammar gate is satisfied. Dependency status may be done/completed with activeowner cleared, planapproved and every final acceptance obligation retained. FutureF353claim must contain this actual source ancestor and actual331/362providers, without pretending this fixes event tapes or Source ranges. F353/F336/F333/F365keep their named EXT40event/Source/callback/range/copy obligations. All whole Source/resource/schema/binding/Python/CLI/WASM/native/Word16.115/hash49/hostedCI/three-hostSemVer/RSS/timing/risk/verify/review/delivery acceptance stayspending. No failed case ignored, no allowance increase, baseline/ledger/push/tag. Completedpolicy follows this exact metadata transaction.
 
 Actual LOCAL completed-state policy passes256tests with2skipped, exit0 in71.741s, following reviewed-state256/2policy0 in74.233s. All358compile inputs remain unchanged. These elapsed values are orchestration provenance only. Planapproved and all named final/EXT40provider debt remains.
+
+## F-X365 formal claim after current providers
+
+Claim the independently approved complete original-callback contract as codex in its fresh isolated worker after actual331/364/342/360source ancestors. Independent contractfa58b3f8 is0defects0smells0nitpicks, actualapprovalpolicy256/2/0. CurrentNative d7bb10a0/Field eeb39aad/lower77b779b1/66decbf9and reviewed18F320expectations mustsurvive. PrototypeTargetretired19,750,219,776allocatedbytes after5546filecustody and37standaloneartifact checks, neverreuseforformal. Private preparation2b0906e0onlyrecipes.
+
+No Sourcegrant orCargo followsclaim alone. Actualclaimedpublic4compiler0/w2PASS/q2semanticFAIL mustprecede minimalNative/Template fix and owned21fixedassertions. Newprivatehelperabsence isnotRED. Allsevenfreshsemanticmutants/restores, HLD04/HLD10/HLD14intent, strictscopedchecks and different-authorimplementationmicroscope remainrequired. No live363delta/fixture, no lower/Core/Field/API/allowance/baseline change. All named A4/A5current/cached/copiedField/new339/actual363/finalSource/native/Word/hash/CI/SemVer/RSS/risk gates retained. Sourcelease remainsheldpendingbothclaim/runningpolicies andexplicitINTgrant, atmost2writers with347.
