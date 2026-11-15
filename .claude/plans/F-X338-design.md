@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X331
+**Depends on**: F-X331, F-X372
 **Test gate**: regression
 
 Normal design drafted by Codex agent `/root/contract_337` and adopted as canonical draft by the INT after the full candidate and custody handover were read. The private draft phase wrote no product, Cargo, canonical status or commit. The INT supplies the explicit consumer/evidence tables below. Neither author may independently review this contract. No approval or implementation is claimed.
@@ -152,3 +152,9 @@ The new X2candidate uses actual checked AC plus genuine unowned raw sibling in t
 Preserve F365current original callback view/mapping/delivery/inheritance functions, actual full ContentLocation/path/part/order/resolution and logical-copy count with independent original expectations. Rendering instance stays unprimed in one case, with separate primed control. Same text/index/fingerprint shape is not Source authority. Physical Word aliases do not double logical callbacks. Current exact331126/current32970andUNC expected arrays and field-owned textbox refusal controls remain unchanged, old failed70log is not current evidence. Real Source factories, first error and held/fresh/reopen atomicity need actual reached witnesses. No detached byte re-admission, new credit, budget increase or new public Source hook.
 
 Freeze Source before ONE batched Native lib/integration compiler and positively listed bounded independent groups, escalation-safe own-child supervision, pinned1.97.1/locked/offline/jobs2/stack8MiB and semanticopt1. Preserve actual compiler/artifacts/config/input/PID/wait/row results and all failed premises. Return all holds and sealed Base evidence before ANY product hunk, helper implementation, X2mutation or expected-vector correction. No formal approval/claim/strict/microscope/LOCAL/final acceptance follows this tests-only design probe. Later code changes need a new grant. All A1-A8/current-source/B15/X2/Source/126/70/mutant and final obligations remain binding.
+
+## Actual current Base and separate callback expectation provider
+
+Actual29da9a9a export tests1first stops at JSON-macro setupcompiler101, with no runtime. Narrow tests2slice-binding correction then gives actual scopedcheck0/build0 and26waited groups,21PASS5FAIL/noTimeout. Complete441members089c7ce1 are authenticated. Original37reaches8matches,28intended-success refusals and one B12atomic-refusal-message-only difference. New57rows reach54PASS and3bodyDrawingML singleton refusals, both shifted q/w formatter rows refuse after qualified original locations. Factory6/mixed21/atomic3and Source7/F365seven/UNCcontrols pass. No product helper/fix or X2variant ran, so necessity/equivalence remains pending.
+
+Inherited126/70aggregate assertions still fail on3and7callback-part fields only, with every other changed-row byte equal. This conflicts with approved365original-public callback intent, not permission for this feature to return copied public locations. Q106/F372 now separately owns the test-only literal expectation maintenance and must actually complete its reviewed genuine LOCAL provider gate before formal F338claim. Do not silently patch those arrays in this private prototype or count their current failures as passes. Preserve original full vectors and every own coordinate/source/alias/formatter/relationship acceptance. Plan remains draft, no product Source continuation or formal approval follows these observations.

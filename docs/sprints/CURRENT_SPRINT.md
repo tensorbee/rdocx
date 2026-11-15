@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 88 registered stories comprise 44 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 89 registered stories comprise 45 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -109,6 +109,7 @@
 | F-X369 | Close scoped Markdown break failure-priority contract | S | in-progress | codex |
 | F-X370 | Keep plain whitespace outside Markdown emphasis spans | S | in-progress | codex |
 | F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | pending | - |
+| F-X372 | Align template callback aggregate expectations with original owners | S | pending | - |
 
 ## Sequencing note
 
@@ -1078,3 +1079,11 @@ Actual authentic predecessor07841600 public control9 compiles0 and fails101 afte
 Earlier qualified PI7 causal observations separately show simultaneous model remap1to2/2to1 but sequential registry removal/insertion loses membership. Current Native document.rs:28030-28102 has the exact same canonicalize_toc_bookmark_ids function as the authentic predecessor, including the destructive per-entry registry loop at28079-28100. The public error has several inspect return sites, so the uninstrumented control does not identify its exact internal refusal site. This is outside F359 fragment selection/reuse and requires its own current-source RED and causal/fixed proof. Register F371 in S96.1 and adopt collision-safe simultaneous registry remapping, preserving actual names, marker pairs, role membership, public save/rebuild, allocation/exhaustion, Source budgets and staged atomicity. Do not replace live acceptance with reopen, erase targets/PAGEREF, force page values or change F359 known67 under this story.
 
 Normal design must audit the actual three identifier sets and all canonicalization callers, qualify permutations/chains/identity/empty/mixed imported and authored owners, preserve unrelated role members and existing error order, and choose the smallest existing-file repair. Require current Base RED/fixed GREEN, independent contract and implementation review, meaningful compiled mutants, exact source restoration and strict scoped gates. All full Native/Source/resource/Python/CLI/Word/schema/hash49/CI/SemVer/F286/final verification/review/delivery remain pending. No Source repair, approval, claim, LOCAL exception, ledger, baseline repin, push or tag follows intake.
+
+## F-X372 callback aggregate expectation intake, Q-S961-INT-106
+
+Actual current-prefix F338tests2check0/build0 executes both unchanged canonical integration aggregates through normal artifacta12bd731. The126row test fails on3rows and the70row test on7rows, solely in callback calls-vector part names. Existing expectations at crates/rdocx/tests/integration_test.rs:36136-36267 and37337-37418 name copied header/footer parts. Actual callbacks name original header1.xml/footer1.xml, as approved F365plan74-84 requires. Root independently removes only the parsed calls vector and verifies every changed row is otherwise byte-identical, including output, references, markers, copied package parts, identities, graph, kind/path/occurrence and counts. The complete441member packet089c7ce1 and full vectors09d9bf6c remain immutable. Source7and seven current F365selectors actually pass separately. No aggregate is relabelled GREEN.
+
+Register a separate S96.1test-maintenance story after completed F365, under the standing ruling to fix every finding and adopt INT recommendations. Align ONLY the10literal expected callback-part fields with independently qualified original public locations. Preserve all196rows, entire inputs, equality assertions, order/count/path/occurrence, complete output/package/reference expectations and every refusal. Do not normalize copied parts away during comparison, copy arbitrary observed output as an oracle or change production behavior to satisfy stale expectations. Keep raw first-copy names and copied relationship targets distinct from the original callback owner. Actual Base failures remain historical and must be followed by independently reviewed current expected-value proof and full aggregate GREEN.
+
+Require normal design/approval/claim/implementation/microscope and scoped metadata gates. A proposed genuine LOCAL provider checkpoint must actually pass both complete aggregates plus applicable original-location/Source/UNCcontrols on its integrated ancestor before F338claim. No public API, product source, formatter policy, Source credit, error/admission, output graph, namespace or hash49baseline change. F338retains its independent28intended-success refusals, B12refusal-message distinction,3bodyDrawingML and2shifted callback failures, current source mapping/B15/X2and all own acceptance. Final Native/binding/Word/Source/resource/CI/SemVer/F286/fullverification/review/delivery remain due. Registration is not approval, source grant, LOCAL or final acceptance.

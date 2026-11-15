@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 396 | 338 | 27 | 27 |
-| **Total** | **727** | **620** | **27** | **76** |
+| X, Cross-cutting | 397 | 338 | 27 | 28 |
+| **Total** | **728** | **620** | **27** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -958,6 +958,8 @@ HLD14 contract before adopting contributor changes.
 | F-X370 | Keep plain whitespace outside Markdown emphasis spans | S96.1 | S | in-progress |
 
 | F-X371 | Preserve bookmark registry membership during TOC ID permutations | S96.1 | S | pending |
+
+| F-X372 | Align template callback aggregate expectations with original owners | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
