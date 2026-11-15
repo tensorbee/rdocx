@@ -104,7 +104,7 @@
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
 | F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
 | F-X366 | Bound staged output preparation through nested revisions | M | pending | - |
-| F-X367 | Bound shared-owner reuse checks | M | pending | - |
+| F-X367 | Bound shared-owner reuse checks | M | in-progress | codex |
 
 ## Sequencing note
 
