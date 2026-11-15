@@ -79,7 +79,7 @@
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | done | - |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | pending | - |
-| F-X342 | Write retained run content without redundant namespace declarations | S | pending | - |
+| F-X342 | Write retained run content without redundant namespace declarations | S | in-progress | codex |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | pending | - |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | pending | - |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
@@ -689,3 +689,9 @@ Independent design pass1report651f9cf4has0defects1smell0nitpicks. S1cites planA5
 ## F-X343 modeled-owner provider coordination
 
 Q90registered F364's more complete physical modeled-owner and child-state producer repair. F343will inherit that actual integrated helper rather than independently implementing the same producer. Its formal dependency list now includes F364alongside actualdoneF334/F340. Claim remains held pending F364LOCALdone and independent review of this factual ownership refinement. All existing F343acceptance/public/Source/style/related-field behavior remains, with Q8inheritedF340and Q9inheritedF364 evidence distinguished from new F343repair credit.
+
+## F-X342 claimed implementation preparation
+
+Claim F342under approved revision3contract9045d213, after actual F320source2523a3af/checkpoint353320b4. Root implements as codex in its fresh isolated worker, with exclusive target and actual scoped Source lease only after the private F363test phase ends. F360prototype remains the other Source writer. No third Source writer is launched by claim. Wave19reserves lowertext/paragraph-properties, existing regression entrypoint, only18F320expectation rows in NativeDoc and the approved HLD04paragraph. F360owns NativeField/integration tests privately, not these resources.
+
+Current lowertext893dc32e and paragraph-properties9691f6d3equal approved Base. Re-pin newer F331/F334/Q88/F337/F340/F361and eventual F364instead of old whole Native files. Port actual asserting tests before product edits and retain actual Source/artifact/config outcomes. The two reviewed sample XML deltas are intentional, all49baseline entries immutable, literal harness mismatch stays distinct from final reviewed expected-delta accounting. All final union/native/binding/Word/CI/SemVer/risk and provider completion obligations remain pending. Read-only preflight only until both claim/running policies and an explicit Source slot.

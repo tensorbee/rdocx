@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 389 | 329 | 23 | 33 |
-| **Total** | **720** | **611** | **23** | **82** |
+| X, Cross-cutting | 389 | 329 | 24 | 32 |
+| **Total** | **720** | **611** | **24** | **81** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -921,7 +921,7 @@ HLD14 contract before adopting contributor changes.
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S96.1 | S | pending |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S96.1 | S | done |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S96.1 | S | pending |
-| F-X342 | Write retained run content without redundant namespace declarations | S96.1 | S | pending |
+| F-X342 | Write retained run content without redundant namespace declarations | S96.1 | S | in-progress |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S96.1 | S | pending |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S96.1 | S | pending |
 | F-X345 | Write ruby text in Markdown conversion | S96.1 | S | pending |
