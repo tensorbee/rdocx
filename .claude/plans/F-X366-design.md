@@ -1,0 +1,169 @@
+# F-X366, Bound staged output preparation through nested revisions
+
+**Status**: draft
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+
+Normal design under Q-S961-INT-100. This plan is not approval, a claim or a repair. The INT adopts the completed-result direction below for representative proof under the standing ruling. Independent contract review, current-source reconciliation and explicit LOCAL approval remain required.
+
+## Problem
+
+Native `opened_main_still_serializes` compares its retained model with the current document before drawing canonicalization. The exact 1815-byte fixture bd589f2d, containing 31 accepted revision wrappers and one surviving heading, constructs successfully but its first public TOC rebuild does not return within the diagnostic 45-second bound. Paired current and pre-index F359 prototypes show the same symptom. Literal diagnostics isolate the actual model comparison, after all three namespace comparisons and the retained-model accessor return. TOC scanning, layout and fragment indexing are later and unreached.
+
+`crates/rdocx-oxml/src/revision.rs:373-395` compares both `content_paragraph` and legacy `nested_revisions`. Construction at revision.rs:590-614 retains the typed paragraph, while source-fact cloning at :202-204 and typed retention at text.rs:21896/21915 create shared descendant paths. Diagnostic4 preserves the original comparisons and observes over 268 million revision-equality calls with 31 recorded paragraph-pair keys, no map overflow and repeated entries whose original comparisons had already completed true. These are intermediate lower bounds, not a final total or complexity theorem. The timed-out child was verified and reaped. No semantic failure result, output or final performance acceptance is inferred from termination.
+
+## Spec reference
+
+- `docs/hld/03-architecture.md`, current main-part staging, immutable COW owner sharing and separation of model equality from source and writer proofs.
+- `docs/hld/04-opc-and-packaging.md`, Checked Word operation source ownership, complete payload equality and mandatory source/writer/resource guards.
+- `docs/hld/10-bindings-spec.md`, existing Native/Python TOC rebuilding and checked output publication, including exact retained-field diagnostics and deterministic page targets.
+- `docs/hld/12-testing-strategy.md`, authenticated build/artifact/semantic outcomes, bounded-work controls and accepted wrapper TOC boundary coverage.
+- `docs/hld/14-development-backlog.md`, F366 M/regression/no-dependency scope and F359 provider edge.
+
+## Approach
+
+Change only the private paragraph-comparison operand of existing `CT_Revision::eq`. Keep every other field expression, order, short circuit and prefix-sort policy unchanged. Add no public API, Eq marker, grammar, depth cap, input role or Source allowance.
+
+Proposed concrete private interface in existing revision.rs:
+
+```rust
+struct RevisionComparisonScope {
+    active: bool,
+}
+
+impl RevisionComparisonScope {
+    fn enter() -> Self;
+    fn paragraphs_equal(
+        &self,
+        left: &Option<Arc<CT_P>>,
+        right: &Option<Arc<CT_P>>,
+    ) -> bool;
+}
+```
+
+One private TLS context contains nesting depth and a map from ordered CT_P address pairs to completed booleans. The first revision-equality scope starts an empty context. Nested revision equality joins that context. Its last successfully joined guard drops all metadata on normal return or unwind. An inactive guard never consults another context. TLS initialization or borrow failure uses the original operand. No metadata borrow crosses recursive comparison. No allocation, source model or registry is retained through a key.
+
+None/Some shape cases keep the original comparison. Some/Some checks the directional pair for a previously completed result. A miss executes the original paragraph comparison exactly once, with no pending entry. Only after it returns does the helper reborrow metadata, call try_reserve immediately before insertion, and store its actual boolean, including false. A reserve failure returns that already computed result without inserting. Later misses retain ordinary comparison, so allocation failure can retain the old expensive work. No universal runtime guarantee or new refusal is claimed under that fallback.
+
+Pointer identity indexes an evaluated result and never supplies one. Do not fold reverse pairs, add Eq, treat pending work as true, reuse an opening token or retain results across revision roots. The map has no product quota or fixed entry cap. The diagnostic observer's 2048-key bound is not product policy.
+
+### Exact semantic and lifetime boundary
+
+Preserve comparison of kind, ID, author, timestamp, raw XML, content, content paragraph, nested revisions, require_author and complete parse_word_prefixes values with multiplicity. Prefix enumeration order alone remains irrelevant. Preserve existing exclusions of accepted_fields_pending, accepted_payload_pending, semantic_fields_pending and read_context. Do not broaden global equality into full source-state equality or remove existing private comparisons in child types.
+
+The reachable compared graph is concrete owned data and immutable paragraph Arcs. Mutation descends through mutable access and Arc::make_mut. Existing Field comparison reads owned cached values without user callbacks. The operation's borrowed roots keep paragraph allocations alive. No temporary paragraph or compared interior-mutating field was found in the pinned audit. Pin and finish this audit before approval, including future F358 composition. A changed owner graph or equality implementation invalidates that premise. Current searches found no stored floating leaf reachable by this concrete helper. Confirm that fact rather than fabricating a generic floating comparator. Preserve actual false results regardless, and never infer general reflexivity.
+
+## Consumer map
+
+| Rule | Existing entries and outputs | Shared policy | Lifecycle |
+| --- | --- | --- | --- |
+| Revision payload equality | CT_Revision::eq through CT_P, CT_Body and CT_Document PartialEq | Original field/private/prefix policy | Parsed, cloned, edited and independently read models |
+| Opening/current check | Native opened_main_still_serializes and unchanged_main_part | Namespace checks, actual retained source and mandatory serialized comparison remain | Staged preparation and output |
+| Drawing canonicalization | canonicalize_drawing_ids, beside and full paths | Existing ordinary/debug reference work remains | Save, to_bytes and TOC preparation |
+| TOC caller | Existing rebuild_toc/reporting method, Python delegation and CLI command | First correct report/output and valid page target, no F359 repeat/index waiver | Live, save and reopen |
+| Other equality callers | Existing revision/style/Field/source comparisons reached through the same concrete graph | No Source, writer or owner authority from equality | Current/frozen/foreign source and mutation controls |
+
+## Behavior contracts and evidence
+
+| Boundary | Required behavior | Source or evidence | Pending proof |
+| --- | --- | --- | --- |
+| Original equality | Same bool, fields, short circuits and private policy | Pristine revision781a40f7, lines373-395 | Actual original and fixed shallow corpus |
+| Repeated pair | Reuse only its completed bool within the active root | Diagnostic4 manifest0d557d7e, actual repeated completed entries | Successful fixed work counts |
+| Lifetime | No stale result, retained model or cross-thread sharing | Concrete owned graph and COW accessors | Root/thread/unwind/same-address edit controls |
+| Allocation failure | Original bool and ordinary fallback, no admission/refusal change | Proposed checked metadata growth | Actual capacity-overflow reserve-error discriminator |
+| XML and public APIs | Existing output, namespace, schema, Field and handle contracts | Existing source/writer checks | Actual staged/public output and restoration |
+
+There is no new numeric conversion, unit, default, omitted/None argument, public collection or XML placement rule. None/Some here are the existing private payload representation. Original accepted revision kinds, raw fallback, child order and depth admission remain exact. No new validator is introduced. Rendering and Word application behavior are final riders.
+
+## Dependency readiness
+
+No formal provider precedes F366. Canonical revision781a40f7 matches the diagnosed lower equality. The private diagnostic tree is an older Source union and contains Native/Field observers. It is not a shipping worker. Restore observers under an explicit phase before representative output qualification, then later claim the actual current canonical Base normally. Never port private Native/Field files wholesale. F359 requires this story's actual reviewed integrated genuine LOCAL completion, not a draft, prototype or reviewed-only status. Its repeat identity, collision and known67 expectations remain separately owned.
+
+## Acceptance criteria
+
+| ID | Setup | Expected observation | Local evidence | Final debt |
+| --- | --- | --- | --- | --- |
+| A1 | Exact bd589f2d live depth31 first rebuild | Preparation and supported first rebuild complete, one Nested heading entry and valid generated target, actual save/reopen | Same supervised public driver plus semantic output assertions | Integrated Native/Python/CLI and Word |
+| A2 | Original shallow depth0/1/2/4/8/12 corpus | Exact old/fixed equality booleans for clones and independent parses | Identical tests executed on actual original and fixed artifacts | Relevant union regressions |
+| A3 | Deep text/property/raw/ID/author/timestamp/content and legacy-only differences | Original inequality retained, including unchanged raw with changed typed projection | Discriminating private/public candidate controls | Current-model/source union |
+| A4 | Prefix order, values, default and multiplicity, require_author and excluded pending state | Exact original policy, no broad metadata omission/addition | Original/fixed controls | Source/namespace union |
+| A5 | False, true, directional, COW and independent paragraph pairs | Completed actual bool only, no pending or pointer-based success | Concrete private helper and call counters | No public/source authority claim |
+| A6 | Separate roots/threads, same-address mutation and unwind | Fresh context, no retained result or model after completion | Actual reset/lifetime tests | Final RSS/retained history |
+| A7 | Actual try_reserve error branch | Original bool and ordinary fallback, no new error/quota | cfg(test) reserve-size overflow override with named consumer | Existing backend behavior remains |
+| A8 | Deep active root with successful storage | At most one original full comparison per distinct directional paragraph pair, repeats are hits | Actual entered work and independently qualified pair inventory | Quiet final timing/RSS, no XML-linear claim |
+| A9 | Neighboring30/31/32/33 and ordinary save/output plus ins/moveTo/deletion/control neighbors | Existing admission/raw fallback/refusal and bytes, typed/current/source behavior preserved | Bounded risk-based semantic matrix | Final schema/Word/Source union |
+| A10 | Independent review and integrated provider | Strict scoped checks, clean actual reviews and genuine LOCAL gate before F359 claim | Approved gate below remains proposed | Full verification/review/delivery |
+
+## Test matrix
+
+| Case | Combination | Discriminator |
+| --- | --- | --- |
+| M1 | Zero/one/deep revisions, cloned and independent equal allocations | Same original bool without assuming shared storage |
+| M2 | Deep typed edit with raw unchanged, legacy-only edit | Reject skipped canonical or legacy projection |
+| M3 | Prefix reorder versus value/default/multiplicity edits | Keep exact existing prefix policy |
+| M4 | True/false repeated pair, swapped direction | Store evaluated bool, preserve directional work accounting |
+| M5 | Mutate a uniquely held paragraph allocation between root calls | Reject cross-root stale true reuse at the same address |
+| M6 | Nested recursion, separate threads, catch_unwind | No retained borrow, shared context or leaked metadata |
+| M7 | Forced actual reserve capacity error | No false result or new refusal due to metadata pressure |
+| M8 | Exact31 and neighboring source depths, accepted/excluded wrappers | Fix shared preparation without a new admission cap |
+| M9 | Source/Field/owner negative and byte-save controls | Equality result never becomes permission |
+
+## Rejected alternatives
+
+- Arc pointer success or adding Eq would assume reflexivity without the required contract.
+- Skipping legacy or private fields changes equality rather than avoiding repeated evaluation.
+- A retained document/opening cache outlives the compared facts and can return stale success.
+- Pending-pair success is not a completed comparison.
+- A depth cap, skipped fixture or quota change hides supported work.
+- A new whole-model API, generic comparator or graph clone expands the change unnecessarily.
+
+## Test plan
+
+**Test gate**: regression.
+
+First restore the original revision781a in the same private tree under a separate grant and add existing-module shallow tests using only existing members/APIs. Execute them on that actual original artifact. A copied old top-level helper whose descendants use the repair is not an old oracle. The identical corpus must pass on the candidate. Historical diagnostic timeouts remain noncompletion evidence, not semantic assertion RED.
+
+Then prototype the exact private scope, add concrete lifetime/false-result/work/fallback tests and run the original corpus unchanged. Restore all observers before output proof. Compile and run the exact live31 driver under the same bounded supervisor, with real report/title/target/page/marker/output/save-reopen assertions. Select neighboring depths independently. Preserve an existing justified refusal without inventing a new one. Any later F359-only failure remains explicit and cannot be relabeled a completed rebuild.
+
+The proposed genuine LOCAL provider gate requires old/fixed shallow semantics, actual successful scoped comparison work, false/reset/thread/unwind/reserve controls, exact nested31 ordinary save/preparation and first-rebuild output qualification, Source/Field/byte negatives, current canonical reconciliation, affected strict scoped checks, HLD impact and actual independent clean microscope. Approval of this exact gate and its current-source results is still pending. No oracle-only gate is represented as done. Do not run full suites per prototype.
+
+Meaningful proposed mutants include no reuse, false stored as true, cross-root retention, omitted legacy comparison, weakened prefix/private policy and a held metadata borrow during recursion. Each needs a compiled actual semantic/work kill and exact restoration. Pointer-self or reverse-folding variants may be equivalent on representable data. Report such equivalence honestly and select another meaningful discriminator. No fixed kill total is promised.
+
+Final integrated checks retain /verify --full, relevant whole-source regressions, Native/Python/CLI delegation, schema and Word session, immutable49 hash harness, three-host SemVer union, hosted CI and F286 NativeAll/PythonAll plus quiet RSS/timing on final Source. No performance threshold is invented. The diagnostic45-second bound controls supervision only, not final timing acceptance.
+
+## HLD impact
+
+- docs/hld/03-architecture.md
+- docs/hld/04-opc-and-packaging.md
+- docs/hld/10-bindings-spec.md
+- docs/hld/12-testing-strategy.md
+
+## Risk routing
+
+Matched performance/bounded-edit optimization: successful identified builds, entered comparison work beside final timing/RSS and explicit allocation-fallback limits. Matched cached facts/projections: current borrowed inputs, exact invalidation at root end, direct mutation and lifetime/thread/unwind negatives. Matched shared semantic behavior: same old/fixed models and Native prepare/output/rebuild consumers with exact private/source policy. Serializer adjacency adds existing OPC/Word preservation, namespace/schema and literal byte controls, with no parser/writer algorithm change. Read-only equality grants no Source or writer authority. No public API, crate graph, feature, font or unit rule changes. Final riders run once in the union.
+
+## Hash harness
+
+Expected49 entries unchanged, with no intentional XML or render delta. Existing sprint deltas retain their own owners. Never re-record a baseline. Literal final harness and independent delta reconciliation remain due.
+
+## Implementation checklist
+
+- [ ] Finish current reachable-model stability/type audit and independent contract closure.
+- [ ] Execute actual original shallow corpus and preserve source/artifact/outcomes.
+- [ ] Prove candidate bool/work/lifetime/fallback controls without diagnostics becoming policy.
+- [ ] Restore all observers and qualify actual public nested output.
+- [ ] Approve, claim and implement only through the normal lifecycle on current canonical Base.
+- [ ] Run meaningful mutants, scoped gates and actual independent microscope to0D0S0N.
+- [ ] Integrate and earn explicit genuine LOCAL provider before F359 claim.
+- [ ] Retain every final rider and write delivery records only after final acceptance.
+
+## Open questions
+
+| ID | Affected rows | Recommendation | State |
+| --- | --- | --- | --- |
+| Q-F366-1 | A2-A8 | Reuse completed original bool only within one revision root, preserve fallback and exclusions | INT-adopted draft direction under standing ruling, prototype and review pending |
+| Q-F366-2 | A1/A9/A10 and F359 | Keep exact supported depth/output rules and actual LOCAL provider boundary | INT direction adopted, gate execution and independent approval pending |
+
+No user permission question is pending. These are unresolved mechanism/evidence gates, not authority to start formal implementation. The plan remains draft.
