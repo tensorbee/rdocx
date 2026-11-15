@@ -9942,6 +9942,8 @@ Compute the existing story_xml_source_displacement once for this actual whole in
 
 F309's ordinary story-offset implementation is already integrated source, with its own retained final debt. F343 keeps its separately approved generated/style scope. This bounded table-template successor does not erase either history or claim their final acceptance. F362 must consume the actual approved LOCAL F363 checkpoint before claim and re-pin its proposed private carrier. A source-aware direct/public regression, actual predecessor RED/fixed GREEN, meaningful precise mutants, independent contract/microscope until0defects0smells0nitpicks and a separate labelled behavior commit remain required. The49entry hash baseline is expected unchanged and never re-recorded. Final integrated Source/binding/Word/native/risk/compatibility union remains pending.
 
+Q-S961-INT-98 registers implementation microscope pass1S1under existing F363A1: exact242byte original fixture43cf94ceand239byte plain partner e2b45d77are not yet asserted formally, despite the broader matrix. Keep physical134/141/147table/row/cell obligation. Adopt test-only exact-input independent boundaries and original-helper semanticRED/fixedGREEN, preserve all original five tests/fourmutants/evidence, and require actual clean independent pass2before integration/LOCAL. This is existing acceptance remediation, no new product scope, API, allowance or duplicate story. Final gate debt remains.
+
 ### F-X364, Use physical modeled namespace-owner spans in BOM parts
 
 **Sprint**: S96.1

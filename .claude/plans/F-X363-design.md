@@ -293,3 +293,33 @@ Source/resource/schema/binding/Python/CLI/WASM/Native/Word/hash49/hostedCI/
 three-hostSemVer/RSS/timing/risk/fullverify/sprintreview/delivery obligation stay
 pending. No current formal72run, final acceptance, ledger, baseline, push or tag
 follows approval. Mandatory approval-state policy follows this transaction.
+
+## Implementation microscope pass1, Q-S961-INT-98
+
+Independent nonauthor report85d950bfhas0defects1smell0nitpicks. The INT fully
+read the report and registers S1under the existing S96.1F363A1contract, as with
+the earlier exact-fixture coverage intake Q94. The exact registered242byte
+fixture43cf94ceand its239byte plain partner e2b45d77are absent from current
+formal assertions. Physical table/row/cell starts134/141/147are expressly owed.
+The broader matrix is not a waiver. No new product defect, API or scope outside
+this story is asserted and no duplicate feature is created.
+
+Adopt bounded TESTONLYremediation in the existing Native test module: preserve
+all original five test bodies and their actual evidence, add a separately
+selectable exact-fixture assertion constructed in Rust, authenticate both input
+hashes, independently locate whole-part table/row/cell/child boundaries and row
+flags, and compare applicable actual namespace/scoped/unscoped context. Require
+genuine original-helper20cbsemanticRED and fixed ea5aGREEN with compiler0and
+actual selected tests, without a new API or production repair unless an actual
+failure requires it. A separate sixth test keeps earlier selected mutation
+assertions unchanged and avoids claiming their old full358identity as current.
+
+Retain original Base33/final170manifests and every artifact unchanged. Exact
+temporary old-helper replay must freeze Source during Cargo and restore the
+shipping helper, all other357inputs and HLD intent exactly. Record new honest
+Source pins, final actualsixGREEN and affected fmt/check/strictClippy/prose/
+adapters/diff. Preserve earlier four-mutant applicability only at exact
+unchanged selected-function/product scope, never fabricate new executions.
+Independent pass2must reach0defects0smells0nitpicks before prepare or LOCAL.
+All current10/8/48+24/Source/atomicity observations remain true at their original
+boundary. No final acceptance, consumer unblocking, baseline or delivery claim.
