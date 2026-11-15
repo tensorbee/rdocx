@@ -102,7 +102,7 @@
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
 | F-X363 | Use physical template table-child offsets in BOM parts | S | pending | - |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
-| F-X365 | Return original qualified paragraph locations from template formatting | M | in-progress | codex |
+| F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
 
 ## Sequencing note
 
@@ -825,3 +825,9 @@ follows this metadata transaction.
 Claim bounded generated-settings-child namespace closure as codex after actualF340LOCALcompletion. Independent nonauthorcontract571bb1a7is0defects0smells0nitpicks and actualapprovalpolicy256tests2skippedpasses. Inherit current342360364source and all18F320pins, freshisolatedworker/target, no retiredprototypeTargetreuse orwholeoldNativecopy.
 
 ActualclaimedBasepublic/lower semanticRED mustprecede the bounded existingSettingshelper/fourcaller correction. Preserve retainednamespaces/opaquechildbytes/originalerrors/staging/callbackonce and currentSourcecontrols, all8AIDs/HLD10worklist, freshsemanticmutants/restores/scopedgates and independentimplementationmicroscope. No genuineLOCALproviderexception orF350dependency. Reviewedbatchintegration staysinprogress untilfinalacceptance. All finalSource/resource/binding/native/Word/hash49/CI/SemVer/RSS/risk/fullverification/review/deliveryremainpending. Bothclaim/runningmandatorypolicies andexplicitINTSourcegrant precedeSourceedits.
+
+## F-X365 genuine LOCAL original-callback provider checkpoint
+
+Actual integrated source58ba4556is byte-exact on all358compileinputs to independently reviewed formal3c298ab8. Existing formal compiled Base2PASS2FAIL/fixed21/restored21/sevenfreshsemanticmutants/strictscopedgates remain applicable, no unnecessary rebuild or target sharing. Thirteen new focused inherited342360364/F320writer/cache/physicalowner assertions pass using the authenticated exact-source executable1533dc27. Independent implementation microscopeec649022has0defects0smells0nitpicks. Reviewedstatuspolicy actual256tests2skipped0 in79.943s, elapsedprovenanceonly, no performanceclaim.
+
+The explicitly approved genuine LOCAL original-callback provider gate is satisfied after actual reviewed integration. Dependency status may be done/completed with activeowner cleared, while planapproved and every final acceptance obligation remains. FutureF363claim must inherit actual58ba4556source, actual331/364providers and run all48body+24related stronger original-location cases. A4current/cachedField and A5copiedField/new339composition, Source/resource/schema/F286/NativeAll/Python/bindings/CLI/WASM/Word16.115/hash49/hostedCI/three-hostSemVer/RSS/timing/risk/fullverification/sprintreview/delivery remainpending. No oracle or prospective363execution is claimed, no allowance/API/Source/baseline/ledger/push/tag change. Completedstatuspolicy follows exactmetadata.
