@@ -6,7 +6,7 @@
 **Depends on**: F-X331
 **Test gate**: regression
 
-This approved contract is implemented in the formal claimed worker on Base `f1f9cf4ad0dd349eaebae77510d080d03d46b49d`. The historical prospective-prototype sections retain their actual source and composition boundaries. Current formal implementation and independent pass2 evidence are recorded below. Preparation retains this plan as approved, with final sprint acceptance and the reviewed integrated LOCAL checkpoint still pending. No prospective composition is relabelled as current canonical Native qualification.
+This approved contract is implemented in the formal claimed worker on Base `f1f9cf4ad0dd349eaebae77510d080d03d46b49d`. The historical prospective-prototype sections retain their actual source and composition boundaries. Current formal implementation and independent pass2 evidence are recorded below. The actual reviewed integrated LOCAL checkpoint is recorded below. This plan stays approved with final sprint acceptance pending. No prospective composition is relabelled as current canonical Native qualification.
 
 ## Problem
 
@@ -149,7 +149,7 @@ Expected unchanged. For sample input without a leading signature the displacemen
 - [x] Actual independent contract closure and INT approval.
 - [x] Actual canonical F331 dependency repin, claimed worker and own target.
 - [x] Claim-Base RED, fixed local scoped gates, approved HLD04/HLD10 updates and independent implementation microscope pass2 with 0 defects, 0 smells and 0 nitpicks.
-- [ ] Exact reviewed integration and genuine LOCAL checkpoint before F363 claim, all final riders retained.
+- [x] Exact reviewed integration and genuine LOCAL checkpoint before F363 claim, all final riders retained.
 
 ## Open questions
 
@@ -213,8 +213,14 @@ The structured handoff uses `sprint-final-acceptance`, actual named LOCAL regres
 - [x] Source/test/HLD intent is reviewed and frozen, all local implementation items complete.
 - [x] Actual current scoped check, strict all-target/all-feature Clippy, fmt, prose, 26 adapters and diff checks pass.
 - [x] Independent implementation pass2 reports 0 defects, 0 smells and 0 nitpicks.
-- [ ] Reviewed integration and focused current-canonical interaction, then genuine LOCAL dependency-prefix policy/ancestor checkpoint.
+- [x] Reviewed integration and focused current-canonical interaction, then genuine LOCAL dependency-prefix policy/ancestor checkpoint.
 - [ ] F363 complete body48 and related24 public/source gate on the integrated actual provider ancestor.
 - [ ] Final integrated Source/resource/binding/Python/CLI/WASM/schema/native/Word qualification and all applicable risk riders.
 - [ ] Final integrated hash49, hosted CI, three-host SemVer, RSS/timing, full verification and sprint review.
 - [ ] Final delivery acceptance and plan completion.
+
+## Actual canonical genuine LOCAL provider checkpoint
+
+Reviewed sourcee0b10ade/prepared4dd65c20 integrates f42f75d3. Exact Native78edd7bd is unchanged, current neighboring providers retained, all approved HLD intent merged without semantic source conflict. Actual canonical build0 in632.905s, artifact48581836d0e966b894d1f0cd567c4140cea06af2a7c5b830316405e96f54d081, followed by13focused assertions across five direct, seven template Source and one namespace-copy-ledger control, allPASS. Every358input remains unchanged. Build/test elapsed values are orchestration provenance only, not performance qualification. Reviewed policy256tests2skipped0 in201.833s.
+
+The approved genuine LOCAL dependency-prefix gate is satisfied, with exact reviewed source an actual ancestor required in future F363 claims. LOCAL dependency status may complete with cleared active owner, while plan stays approved. F363 body48/related24 requires its actual F365 callback provider and full-location strong assertions. All named final Source/resource/binding/native/Word/hash49/CI/SemVer/RSS/timing/risk/verification/review/acceptance and delivery ledgers remain pending. Completed policy is separately recorded. No baseline or push.

@@ -101,7 +101,7 @@
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
 | F-X363 | Use physical template table-child offsets in BOM parts | S | pending | - |
-| F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | in-progress | codex |
+| F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
 | F-X365 | Return original qualified paragraph locations from template formatting | M | pending | - |
 
 ## Sequencing note
@@ -714,3 +714,11 @@ Fresh nonauthor contract report d0cfdb97 has0 defects,0 smells and0 nitpicks. Th
 ## F-X357 revision3 draft direction
 
 The INT fully read revision3 candidate7cab88d7 and HANDOVERd24a377a. Adopt the exact selected modeled-root lexical namespace-attribute exception and conservative-first, suffix-only append design direction. HLD14 now states that explicit preservation exception, including a redundant producer declaration, with all other bytes and unselected/foreign/opaque/Source/fragment forms preserved. Plan remains draft. The proposed additive public plan API is not approved until actual consumers, concrete selectors and operation/backend accounting are proven. B2 and B4 remain hard blockers. The read-only revision4 phase investigates those gaps, with no Source lease, prototype, API approval or final sample claim.
+
+## F-X364 genuine LOCAL provider checkpoint
+
+Reviewed sourcee0b10ade and prepared branch4dd65c20 integrate atf42f75d3, exact Native78edd7bd and HLD10 4460e8f3. HLD04 preserves newer F340/F361 intent plus the reviewed namespace-owner paragraph. The sole plan EOF metadata conflict retained all required A-ID observations and exact Q94 disposition. No product semantic conflict. Independent microscope pass2fce6990a has0defects0smells0nitpicks. Original Base4semanticFAIL, exact772A1 Base1semanticFAIL, fixed5PASS, six mutants and155controls retain their explicit source-prefix boundaries.
+
+Actual canonical build0 in632.905s, artifact48581836d0e966b894d1f0cd567c4140cea06af2a7c5b830316405e96f54d081, followed by13focused assertions across five direct, seven template Source and one namespace-copy-ledger control, allPASS. Every358input remains unchanged. Build/test elapsed values are orchestration provenance only, not performance qualification. Reviewed policy256tests2skipped0 in201.833s.
+
+The explicitly approved genuine LOCAL provider gate is satisfied. Dependency state may be done/completed with active owner cleared, while this approved plan and all final rider debt remain pending. F363 must consume this actual ancestor and F365 actual callback provider, then earn the full body48/related24 strong public gate before its own completion. No prospective72 proof is relabelled. Final Source/resources, bindings/Python/CLI/WASM/schema/native/Word, hash49, hosted CI, three-host SemVer, RSS/timing/risk/full verification/review and delivery acceptance remain. No AS_BUILT/tracker entry, baseline change, push or tag. Completed policy passes256tests2skipped0 in161.509s after this exact metadata transaction.
