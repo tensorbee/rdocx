@@ -831,3 +831,15 @@ ActualclaimedBasepublic/lower semanticRED mustprecede the bounded existingSettin
 Actual integrated source58ba4556is byte-exact on all358compileinputs to independently reviewed formal3c298ab8. Existing formal compiled Base2PASS2FAIL/fixed21/restored21/sevenfreshsemanticmutants/strictscopedgates remain applicable, no unnecessary rebuild or target sharing. Thirteen new focused inherited342360364/F320writer/cache/physicalowner assertions pass using the authenticated exact-source executable1533dc27. Independent implementation microscopeec649022has0defects0smells0nitpicks. Reviewedstatuspolicy actual256tests2skipped0 in79.943s, elapsedprovenanceonly, no performanceclaim.
 
 The explicitly approved genuine LOCAL original-callback provider gate is satisfied after actual reviewed integration. Dependency status may be done/completed with activeowner cleared, while planapproved and every final acceptance obligation remains. FutureF363claim must inherit actual58ba4556source, actual331/364providers and run all48body+24related stronger original-location cases. A4current/cachedField and A5copiedField/new339composition, Source/resource/schema/F286/NativeAll/Python/bindings/CLI/WASM/Word16.115/hash49/hostedCI/three-hostSemVer/RSS/timing/risk/fullverification/sprintreview/delivery remainpending. No oracle or prospective363execution is claimed, no allowance/API/Source/baseline/ledger/push/tag change. Completedstatuspolicy follows exactmetadata.
+
+## F-X363 revision2 design evidence adoption
+
+The INT fully read and adopts candidate29dac7df/HANDOVER67ef9857as draft,
+with repeated public test location normalized to actual existing Native module.
+Actual365LOCAL61750022/source58ba4556unblocks provider readiness only. Qualified
+strong48+24/wrong-originalM1/restoration retain exact representative producer
+scope,354of358inputs/24relevantNativefunctions/Template/lower77and66applicability.
+No formal current72execution or design approval follows. Independent nonauthor
+pass2mustclose S1/Q93before approval. Actual freshclaim/directRED/fixedall72/
+fourmutants/scopedmicro/HLD04and10/integratedLOCALbeforeF362and allfinaldebt
+remain. Featurepending/unowned, no Sourcelease, baseline/ledger/push/tag.

@@ -6,7 +6,7 @@
 **Depends on**: F-X331, F-X364, F-X365
 **Test gate**: regression
 
-Normal design by Codex INT under Q-S961-INT-87. Original registration had no fixed prototype. Later distinct F363 and F364 private phases below provide actual composed proof, with their exact source/artifact boundaries. No separately built canonical F363 result or genuine LOCAL completion is claimed. Another actual agent must independently review this plan.
+Revision2 read-only design/evidence reconciliation by Codex contract_360_fresh for the INT under Q-S961-INT-87 and Q-S961-INT-93. This private candidate preserves the original contract and historical observations while reconciling actual F364/F365 readiness and qualified full-original callback proof. It grants no product Source lease and claims no current formal F363 execution. Independent nonauthor contract pass2 and INT approval remain required.
 
 ## Problem
 
@@ -46,7 +46,7 @@ Keep the existing qualified modeled_story_event admission, namespace resolver, o
 
 The consumer may then join corrected keys/ranges to scan_story_owners, story_namespace_scopes_at and checked paragraph/row/cell owners. A correct numerical span is not Source authority. Existing current/original/generated role, selected owner/range, operation and sticky resource checks remain. Actual output/import/namespace/copy production remains charged. No allowance or new Source API is proposed.
 
-Tests belong in the existing document.rs module and existing regression entrypoint. No new module, file, crate, trait, generic, feature or public signature. Add the direct physical discriminator before the product edit, preserving all original assertion inputs when moving to fixed source.
+Direct and public fixture tests belong in the existing document.rs test module. Retain already owned integration/regression controls in their existing entrypoints. No new module, file, crate, trait, generic, feature or public signature. Add the direct physical discriminator before the product edit, preserving all original assertion inputs when moving to fixed source.
 
 ## Public compatibility
 
@@ -106,7 +106,7 @@ A8 Repeated inventory, actual template mutation, save/reopen and retry after ref
 
 ## Test plan
 
-Named direct test fx363_template_table_children_have_physical_source_coordinates in existing document.rs tests, plus public fx363_marked_table_templates_preserve_actual_owners in the existing regression entrypoint. Use existing admitted table template constructors. Public output is a separate observation from the private map assertion. Add exact physical tag/slice expectations before changing source and preserve actual claim-Base logs, source/config/artifact identities and positive controls.
+Named direct test fx363_template_table_children_have_physical_source_coordinates in existing document.rs tests, plus public fx363_marked_table_templates_preserve_actual_owners and fx363_related_table_templates_keep_actual_header_footer_callbacks in the same existing document.rs test module. Use existing admitted table template constructors. Public output is a separate observation from the private map assertion. Add exact physical tag/slice expectations before changing source and preserve actual claim-Base logs, source/config/artifact identities and positive controls.
 
 Representative design prototype can use the existing frozen private physical tree only after its F362 source phase ends and the lease explicitly switches. Capture all source before the F363-only hunk, retain its distinct diff/tests/artifacts, keep the original exclusive target tied to that same tree, and restore or compose it explicitly. No lower/Core/F353 field edit is allowed in this phase. Formal implementation later uses a new claimed canonical worker and its own target, with no shared target or old full-file overwrite.
 
@@ -139,7 +139,7 @@ Expected unchanged because displacement0 leaves the old helper arithmetic identi
 
 - [x] Separate private prototype lease after exact F362 freeze, direct/public matrix and physical consumer proof, actual differentiated outcomes and restoration. Full72private public composition requires its separately labeled F364 phase below.
 - [ ] Independent different-agent contract review and INT approval, including named LOCAL gate.
-- [ ] Actual F331 ancestry, canonical claim/policy/own target and direct semantic RED before product edit.
+- [ ] Actual F331/F364/F365 ancestry, canonical claim/policy/own target and direct semantic RED before product edit.
 - [ ] Minimal existing function displacement, exact admitted owner/source/namespace/refusal behavior, meaningful mutants and restored GREEN.
 - [ ] Listed HLD changes, affected scoped checks and independent implementation microscope until0defects0smells0nitpicks.
 - [ ] Normal prepare/integrate, byte identity and genuine LOCAL checkpoint before F362 claim, all final gate debt retained.
@@ -159,7 +159,7 @@ The concrete existing function, actual caller map, coordinate rule and direct/pu
 
 Standing user instruction resolves the INT directions without another question. It does not approve unverified evidence. Another actual agent must review this INT-authored design.
 
-## Downstream provider discovered during prototype
+## Historical downstream provider discovered during prototype
 
 Q-S961-INT-90 registers the separate F364 modeled namespace-owner whole-part span repair. Fixed F363 direct/scoped coordinates pass, but composed public body calls retain18marked namespace-marker refusals, with24plain and6marked successes. No public GREEN or provider completion is claimed. F364 now formally precedes F363. The existing genuine LOCAL gate still requires fixed direct/public/source GREEN and actual integrated F364 ancestry, with no acceptance waiver or consumer-side offset patch. The initial unmarked related whole-table fixture failures are nonadmitted test attempts and must be replaced by existing admitted row-loop controls. Prototype proofs remain separately attributed and the plan stays draft.
 
@@ -171,9 +171,9 @@ F363-only body outcomes24plainPASS/6markedPASS/18markedREFUSE are historical evi
 
 Inherited F353/F362 private scaffolding leaves full Native formatting1 and strict Clippy101 with the same21frozen lower diagnostics as the exact predecessor, stopping before Native. No strict NativePASS is claimed. Owned helper/tests formatting, actual all-target check and adapters pass. Actual canonical worker must clear real strict scoped gates without this inherited debt or copying scaffolding.
 
-F364 contract pass1 has0D0S1N and pass2 has0D0S0N after the exact review-label correction Q91. The INT approved F364 at5b97696f, then actually claimed it atf1f9cf4a after F331. F364 formal Source phase is now underway, no actual LOCAL completion yet. F363 may be contract-reviewed against that approved producer contract but cannot be claimed until actual reviewed F364 integration and its genuine LOCAL provider checkpoint. Its own full72public/source gate remains mandatory on that actual canonical ancestor, before F362 can claim. There is no dependency cycle or waiver. All final riders remain pending, no baseline write.
+F364 contract pass1 has0D0S1N and pass2 has0D0S0N after the exact review-label correction Q91. The INT approved F364 at5b97696f, then actually claimed it atf1f9cf4a after F331. At that historical checkpoint F364 formal Source was underway and no LOCAL completion existed. Actual F364 is now LOCALdone, as the revision2 readiness section records. This historical phase does not supply current implementation evidence. F363 full72public/source gate remains mandatory on the actual claimed provider ancestors, before F362 can claim. There is no dependency cycle or waiver. All final riders remain pending, no baseline write.
 
-## Independent contract pass1 remediation, Q-S961-INT-93
+## Historical independent contract pass1 remediation, Q-S961-INT-93
 
 Independent report651f9cf4 has0defects1smell0nitpicks. The INT fully read it and adopts S1under existing A5. All72private public calls remain actual successes at their asserted kind/part/JSONpath/occurrence/count/content/save-reopen boundary. Their previous original-callback wording does not establish full original ContentLocation identity. No production defect or new invariant is demonstrated.
 
@@ -181,8 +181,84 @@ Before approval, add a bounded assertion to the existing body-table and admitted
 
 Only after that exact observation and independent pass2reaching0defects0smells0nitpicks may the INT approve. Canonical actual F364ancestor and the normal actual worker LOCAL gate remain required. No Source lease is created by this text, no private whole-file port or acceptance waiver, no baseline change.
 
-## Stronger S1 observation and actual canonical provider F365
+## Historical initial stronger S1 observation and F365 registration
 
 The test-only private S1phase is ENDED at Doc0ec6a7af, no production change. Actual1PASS1FAIL includes24related full-location cases and8body successes, then bodycase9q/plain/no-declaration formatter fails fingerprint-only equality. Remaining body cases are unexecuted, not72strongerGREEN. The readonly canonical public consumerfe4243bc/library475bbecc independently confirms two q callbacks are stale against the unchanged original, while both w controls match and resolve, with408artifact/358Source guards equal.
 
 F365is registered under Q95afterF331 and formally precedes this story. Do not weaken full ContentLocation equality or replace the original qualifier with an internal raw-source hash. S1closure needs the actual provider repair and the same complete72case stronger composition with no exclusions, precise wrong-delivery negative and exact restoration, plus independent pass2. Approval requires approved F365contract, claim requires its actual LOCALdone ancestor together with F364. No F363three-line product repair, current Source authority or final gate is waived.
+
+
+## Revision2 actual dependency readiness
+
+F331 and F364 are actual LOCALdone providers, with their final rider debt retained. F365 contract is approved at45e6fb12. Formal F365implementation is independently reviewed at ec649022348673cf93aac293dc0040693ec88e4b5f008b8c82d32391379a3f50, integrated source58ba455650d35a382d6d4d194325bc7f22d2adbb and genuine LOCAL checkpoint6175002218385bcb3a15d567d5e794ead486ec39. Its owner is cleared and BACKLOG/CURRENT_SPRINT are done while its plan remains approved. Both reviewed and completed metadata policies actually pass256tests with2skipped and0failures, at79.943s and80.132s. Their original receipts and log hashes are recorded in READONLY-RECONCILIATION.json. Source integration remains separate from status completion.
+
+Current NativeDoc is7d30bfdd02ae4a8e99c5e69e39b0ea4571ee0faa9a1727916f57681efae02437 and Template isfe5af81c36e04d1b24c4ecf8d0c455eadf2865de774647f765e3fd4b4c9b05b2. Actual lower F342text77b779b1/pPr66decbf9 and intervening F360Field eeb39aad are retained. Formal F365whole-source evidence is preserved in durable codex-local-checkpoint1 under s961-f365-design-1. Its focused interaction controls and policy completion do not execute F363strong72or complete F363.
+
+This resolves the historical F364underway/F365pending source-readiness blockers. F363 remains draft and unclaimed. Future claim still verifies actual current committed provider ancestry, done/status policies, plan approval and a fresh exclusive worker/target. Any later relevant Source change invalidates affected observations and requires requalification. F362 remains a consumer, never a reverse dependency. No private whole Native, Field or Template transplant is authorized.
+
+## Revision2 full-original S1 evidence, proposed closure for pass2
+
+Pass1 report651f9cf4 correctly found that the old successful72did not discriminate complete original callback identity. Preserve that report, the weaker72and the initial stronger1PASS1FAIL as historical facts. Initial stronger body execution reaches8successes then fails the ninth q/plain/no-declaration formatter case, while all24related cases pass. Remaining initial body rows are unexecuted, never relabelled strongerGREEN.
+
+Actual qualified F365revision3later supplies complete stronger proof on its explicitly recorded producer. Read qualification-r3/HANDOVER first. Its138file manifest is30c94671a85d290290f67db5650c9be93d5372e40ef2a4cd0fec272e956b8f08, durable5546file custody manifest6ecd0405e56a7a6254547a34b146997ed0afac31c05b214c9f80c53632378d7a. The C4qualified NativeDoc isffd9dd9c470a7ca7666ae3303c8970b07422e3db8d83915c3a3b0542bd7ca253. It contains only the separately labelled prospective F363three-line table-child repair in addition to actual qualified365and corrected342, with no F353/F362bridge. Its separately retained fixture has SHA-256b018f7a7a1082869e97573e65ff8c043ef7285e8025e74e5cb3511fe2a1528f6. It was removed again before F365own-prefix completion.
+
+The body matrix is2marks by2declarations by2Word prefixes by2loop-only/scalar states by3Native routes, exactly48legs. The related matrix is2Header/Footer kinds by2marks by2prefixes by3routes, exactly24legs. There are no exclusions or accepted valid-input refusal observers. Actual qualified C4artifactedede872eaa55cec6cc6fab0f9cd7f29782f7c726c3b113d89e491cab33e628a executes all72successfully. It is representative design evidence, not a build or execution on the formal F363claimed Base.
+
+Before rendering, fx363_qualified_cell_locations obtains the actual qualified original through public stories/story_items, with nonzero fingerprint and non-end paragraph location. Both formatter callbacks compare complete ContentLocation equality with that original, including StoryId owner/fingerprint, item kind, index path and end state. The related fixture requires an original owner_index greater than0because a marker row precedes it. Both bodies also distinguish an expanded output owner from the original. Preserve the existing count2scalar/count0loop-only, one/two versus fixed text, path item.name, occurrence, table topology, namespace and save/reopen assertions. JSON path does not substitute for index_path. No internal raw hash or post-render qualifier replaces the independently captured original.
+
+Precise M1changes only formatter delivery from the checked public original to program.source.items[index].location. It compiles successfully and the actual23test campaign reports14PASS9semanticFAIL. The body assertion fails complete original identity with raw fingerprint1692625901607099267 versus public13937557180475538031, while other location axes and intended output behavior do not substitute for equality. The related fixture remains a positive control. This is an executed wrong-original-location discriminator, not a hypothetical failure or private-API compile error.
+
+All358qualified inputs restore exactly. The rebuilt restored artifact71391f8a23b72cb4b5caa3923c69819620b15e3bdb9248110f36ac861c95b633 executes the complete23test groupGREEN, including all48+24strong legs. This read-only reconciliation independently replays only the two fx363tests on original qualified, M1and restored executables. Outcomes are2PASS/all72,1PASS1FAIL with8body successes before the exact assertion plus24related successes, then2PASS/all72. These narrower replays do not invent full mutant row completion. Exact artifact/source/receipt/log and in-memory replay output hashes are retained in READONLY-RECONCILIATION.json.
+
+The conclusion proposed for independent pass2is that S1/Q93now has representative design evidence. This author does not close the review, approve the plan or supply the requested independent verdict. Nonauthor337remains eligible for actual pass2after INT adopts the candidate. No evidence blocker to presenting this design was identified within the authenticated boundary below.
+
+## Revision2 applicability to actual source58
+
+Independent comparison of all358compile inputs finds354identical between qualified C4and integrated source58. The four differing paths are NativeDoc, Field, Native integration tests and Native regression tests. This is not whole-source equality and does not relabel the old executable as current.
+
+Whole Template is byte-identical. Twenty-four relevant complete Native function bodies match exactly, including current/public writer and cache policy, first scoped factory, physical routes/rosters, qualified original projection, source selection and paragraph/public query paths. Their full hashes are in READONLY-RECONCILIATION.json. Current template_direct_table_children has original body hash20cb384f0f45b14eafe03575dd6cae0036eab3eb6c9395f7ce415b487fe48c18. Applying only the proposed displacement initialization and before/after translations in memory yields the exact qualified fixed body. No product bytes were written.
+
+F342text77b779b1/pPr66decbf9are exact on both producers. Native F320expectation/comment and regression expectation differences are test-only. Field88669238to eeb39aad changes the finite HYPERLINK reference-slot selector and its dispatch, with tests. The strong72fixtures contain scalar or fixed text, loop markers and table structure, with no Field, hyperlink, bookmark or reference instruction. That changed HYPERLINKbranch has no fixture input. This bounded applicability does not certify general Field/provider behavior, alter Source admission or waive actual current composition.
+
+The initial inherited full formatting1and strict Clippy101with21frozen lower errors remain historical prototype debt. Current formal F365strict checks actually pass on its own reviewed source. Neither statement qualifies new F363source, whose actual affected fmt/check/strictClippy and other scoped checks remain mandatory. The four original coordinate mutants retain their historical exact source/artifact and restoration identities. Formal F363must run applicable precise coordinate mutants after its own source change, never call historical artifacts current executions.
+
+## Revision2 callable and formal gate clarification
+
+Existing Rust operations remain render_template(&Value) -> Result<usize>, render_template_versioned(&Value, u32) -> Result<usize> and render_template_with_formatter(&Value, &mut dyn FnMut(&TemplateFormatContext<'_>, &mut MailMergeFormattedText) -> Result<()>) -> Result<usize>, each on &mut Document. Legacy/default grammar and explicit grammar1selection stay unchanged. Python's existing delegated optional grammar selection retains its final installed same-input qualification. No new CLI/WASM method, API, quota, Source role, admission or parameter is introduced.
+
+The prospective strong public fixture bodies can live in the existing Native document.rs test module, as the actual representative evidence does. Add no new module or binary. Use their actual names fx363_marked_table_templates_preserve_actual_owners and fx363_related_table_templates_keep_actual_header_footer_callbacks, with full equality assertions unchanged. The existing direct physical/scoped/refusal tests retain their A1-A4/A7-A8roles, and F362future parent/range composition remains A6.
+
+After actual independent pass2and INT approval, the proposed genuine LOCAL gate remains actual claim-Base direct coordinate semanticRED, fixed direct/scoped/unscoped/source/refusal/control matrixGREEN and all72strong public legs on the actual claimed provider ancestor, with no exclusions. Record actual public Base normalizing successes as controls, never manufacture publicRED. Require omit-before, omit-after, double and all-inputs3compiled semantic negatives with exact restoration/rebuiltGREEN, HLD04/HLD10, affected strict scoped checks and independent implementation microscope until0defects0smells0nitpicks. Only reviewed integration, source ancestry and passed status policies may complete provider dependency state before F362claim.
+
+Actual current strong72execution remains required in formal F363. Qualified representative evidence addresses design feasibility and S1discrimination only. All A1-A8, existing public/source/callback/atomicity contracts, final F362composition and Source/resource/schema/binding/Python/CLI/WASM/Native/Word/hash49/CI/three-hostSemVer/RSS/timing/risk/fullverify/review/delivery riders remain. AS_BUILT/SPRINT_TRACKER/final plan completion wait for real final acceptance. Never re-record the49entry baseline.
+
+## Revision2 rejected alternatives and phase boundary
+
+- Keep weaker kind/part/path-only assertions. They cannot distinguish the registered raw/public fingerprint fault.
+- Treat qualified strong72as formal execution on source58. Four compile inputs differ and no such formal F363run occurred.
+- Strip BOM, add3to all data or change fragment readers. This breaks the exact whole-input coordinate contract and plain/interior controls.
+- Copy a whole private Native/Field/Template image or revive inherited lint debt. Future claim uses actual providers and normal scoped gates.
+
+This is a read-only design/evidence candidate. No Source lease, Cargo, target, product, canonical plan/review/status, claim, preparation, commit or push was performed. Only new files in /private/tmp/s961-f363-design-2were written. Return ownership to INT for full read, adoption and actual independent nonauthor pass2. This author cannot supply that verdict.
+
+## INT revision2 adoption before independent pass2
+
+The INT fully read all242candidate lines and HANDOVER67ef9857, authenticated
+the complete private manifest and all358current source inputs, and preserves
+the immutable candidate plus pre-revision canonical plan in durable custody.
+Actual365LOCAL61750022/source58ba4556and actual331/364readiness are retained.
+Qualified strong48+24/M1wrong-original/restored48+24provide representative design
+evidence at their exact producer boundary. Four compile-input differences,
+24matching Native functions, exact Template/lower77/66and absent HYPERLINKfixture
+inputs limit applicability explicitly. No formal current72execution is claimed.
+
+Normalize repeated public-test entrypoint wording to actual existing document.rs
+test module, matching the representative bodies and later callable clarification.
+This adds no file or binary and changes no A1-A8or assertion. Independent
+NONAUTHOR contract pass2is next, neither current R2author nor prior prototype
+author may supply it. Plan remainsdraft, featurepending/unowned. Only an actual
+zero-finding independent review and INT approval can close design. Formal fresh
+claim/current direct semanticRED/all72strong public legs/fourprecise mutants/
+HLD04and10/scopedgates/implementationmicroscope/integration/LOCALgate and every
+named final acceptance obligation remain pending. No Source/API/allowance/
+admission/dependency/baseline/ledger/push/tag change follows this draft adoption.
