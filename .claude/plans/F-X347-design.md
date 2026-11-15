@@ -1,6 +1,6 @@
 # F-X347, Keep settings group children in the Word namespace
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X340
@@ -453,3 +453,31 @@ current342/360/364/365-adjacent source must be re-pinned instead of old whole
 Native or Field substitution. All final workspace/Source/resource/schema/risk/
 binding/Python/CLI/WASM/native/Word/hash49/CI/three-hostSemVer/RSS/timing/full
 verification/review/delivery obligations remain.
+
+## INT approval after independent contract pass1
+
+The INT fully read the complete contract and independent nonauthor report
+`571bb1a70b21adc27ba30a21ff5a2c9544f9ca0c1dff4c4175f75ce4555d52ee`,
+which reports0defects0smells0nitpicks. Both design/prototype authors are excluded
+from that review. Its actual authentication covers5414final records,5416durable
+custody records and358source inputs. Independent immutable executable replays
+preserve actual original lower1PASS3FAIL, public1PASS1FAIL/all16contexts, current
+fixed lower5/public2/staging1/Source5GREEN and all10compiled semantic mutants.
+Observer, lint, failed setup and receipt corrections retain their precise scope.
+
+Approve the bounded generated-child closure contract and HLD10work list.
+No public API, namespace admission, Source authority, allowance or dependency
+change is introduced. All8AIDs and original caller/namespace/preservation/error/
+atomicity/order/resource boundaries remain. This closes design only. Earlier
+draft statements describe their historical checkpoints, superseded by this
+approval. Fresh formal claim must inherit then-current committed providers,
+use a new exclusive target, demonstrate actual claimed-Base semantic RED and
+fixed GREEN, satisfy scoped gates and independent implementation microscope,
+then integrate the reviewed source. F340is actual LOCALdone, not finalqualified.
+
+No genuine LOCAL provider exception is adopted. Actual F350does not depend on
+F347. Reviewed batch integration retains in-progress status until actual final
+acceptance unless a later explicit valid provider gate is approved. All final
+workspace/Source/resource/schema/risk/binding/Python/CLI/WASM/native/Word16.115/
+hash49/CI/three-hostSemVer/RSS/timing/fullverification/review/delivery remain
+pending. No ledger, baseline, push or tag action follows this approval.

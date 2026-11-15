@@ -806,3 +806,16 @@ Own onlytenFieldscanners andstylesappendeligibility with existing8direct/50publi
 The INT fully read candidate2b1869eb and HANDOVERd853ca68, authenticated5414final/358source records and complete5416file custody4dc69119. Current original lower1PASS3FAIL/full64plus130options, Native16decisiveRED and fixed/restoredlower5/Native2/staging1/Source5GREEN retain their actual scope. All10shippingsemanticmutants compile and fail, exactrestores/currentstrictgates pass. URIobserver correction/testonlylint/failedsetups and receipt recoveries stay separatelyattributed. Actualrshadow4ID/header/opaquecontrol passes inheritedF340, no new rfinding.
 
 ExistingWord-shadowhelper/fourcallerplacements andHLD10worklist remainbounded, no publicAPI/Source/quota changes. RemoveonlyspeculativeF350prefixexample, actualF350doesnotdepend347. No provider-prefixexception adopted. Independent NONAUTHORcontract review comesnext, both337R2/334R3authors excluded. Planstilldraft/featurepending, freshformalclaim/currentSourceRED/HLD/code-microscope/integration/allfinaldebt due. No baseline/ledger/push/tag.
+
+## F-X347 independent contract approval
+
+The INT fully read independent nonauthor report571bb1a7,0defects0smells0nitpicks,
+and approves the bounded revision3generated-settings-child closure contract.
+All5414final/5416custody/358source identities and actual Base/fixed/mutant
+observations retain precise attribution. Planapproved, featurepending/unowned.
+Fresh formal claim/current-provider semantic RED, HLD10, scoped gates,
+independent implementation microscope and reviewed integration remain due.
+No genuine LOCAL provider exception and no F350dependency are introduced.
+All final Source/resource/binding/native/Word/hash49/CI/SemVer/RSS/risk/full
+verification/review/delivery remain pending. Mandatory approval-state policy
+follows this metadata transaction.
