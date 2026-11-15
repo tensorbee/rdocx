@@ -738,3 +738,7 @@ Independent implementation microscope pass1c5362bb9 reports2 defects0 smells0 ni
 ## F-X342 decoded-binding finding, Q-S961-INT-97
 
 The same independent report D2 finds decoded held URIs compared with raw lexical run-local declarations, missing equivalent character-reference spellings. Register within existing F342 held-binding contract and adopt decoded identity with unchanged required lexical declarations. Actual emitted literal/decimal/hex contexts, absent/different bindings and ordinary/story proof are required. F355 final-restored-scope work remains separate. Actual pre-remediation working-source semantic RED, fixed GREEN, precise negatives/restoration/scoped gates and independent microscope until0 defects0 smells0 nitpicks precede preparation. All final acceptance debt remains pending.
+
+## F-X347 revision2 actual-root draft
+
+The INT adopts the read-only r2 mechanism: fresh generated settings children gain Word closure only for local group shadowing, against the two caller chains actual checked final-root Word guarantee. An original alias/default root with no w gets no redundant child closure merely for that absence. Exact caller origin excludes retained twins, root-error order and all A1-A8 preserve current contract. Actual F340 is LOCALdone, but Source/prototype/error/work/mutant/review and final proof are unperformed. Plan stays draft with no Source or API approval.
