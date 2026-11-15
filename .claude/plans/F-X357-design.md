@@ -6,7 +6,11 @@
 **Depends on**: F-X342
 **Test gate**: regression
 
-Private revision3 normal design candidate. No source/prototype/build/test execution or independent approval is supplied. R1 and partial R2 remain immutable. This revision recommends an explicit preservation exception and an additive concrete public seam for INT consideration. Neither is approved by writing this candidate. B1-B4 below distinguish a proposed mechanism from the actual evidence still required before approval.
+Private revision5 normal design candidate. The appended r5 mechanism and material-amendment recommendations govern reservation/API details. Q-F357-2a is INT-adopted direction only, not numerical allowance, Source/API or design approval.
+
+Private revision4 historical candidate body follows. The appended r4 source investigation governs the admission and selector details below. INT adopted B1 and B3 as draft directions only, not API, Source or design approval. The r3 public signatures remain proposals. This revision incorporates r3 byte-for-byte apart from this opening label and this appended continuation. R3 remains immutable.
+
+Private revision3 historical candidate body follows. No source/prototype/build/test execution or independent approval is supplied. R1 and partial R2 remain immutable. This revision recommends an explicit preservation exception and an additive concrete public seam for INT consideration. Neither is approved by writing this candidate. B1-B4 below distinguish a proposed mechanism from the actual evidence still required before approval.
 
 ## Problem
 
@@ -203,6 +207,282 @@ B1 has a concrete recommended exception, not a solved provenance inference. B2 h
 
 The user standing ruling permits INT to adopt recommendations without another user question. This author supplies no independent review or approval and must not review its own F357 design.
 
+
+## Revision4, real backend and selector investigation
+
+This is a normal READ-ONLY continuation, not a review. No implementation, Cargo, probe, target, canonical record or Source grant is supplied. R3 SHA2567cab88d79e2f5b10bc88a4ee3ce3fc271197c8e00d87523fe5eaddc5f59de9c8 and its handoverd24a377a remain unchanged. SOURCE-PINS.json governs current applicability. Native now includes actual F36478edd7bd. The old r3 Native709f7324 pin is historical. Never replace a current whole file from either revision.
+
+INT adopted B1's exact selected-root lexical exception and B3's conservative-first/suffix-only mechanism as draft directions. Their tests remain unperformed. The additive plan API, new concrete recording sink, work mechanism and full contract remain unapproved. This section supersedes any reading of r3 as establishing a callable same-operation styles admission backend or an all-purpose child-LAST selector.
+
+### Existing admission mechanisms, exact domain and limitation
+
+| Existing seam | Actual input/work and refusal domain | Why it is not the missing styles admission bridge |
+|---|---|---|
+| ScopedWordOperation at lower document.rs:6052 | Original part views, current paragraph/text/Field membership, template datum identities, capture maps and one field_work | Its frozen model roots are Body/Paragraph/Field. No CT_Styles member or selected style source/plan owner exists in that registry. A borrowed styles part is not thereby a Field input. |
+| reserve_template_text_copy at lower document.rs:6392 | Debits TemplateCopyWork after sticky Field refusal check | Its allowances are admitted JSON scalar occurrences or validated external callbacks at :6350 and :6372. Styles markup/metadata cannot be charged as selected scalar text or used to create scalar input. |
+| WordOperationWork at text.rs:3057 | Constructor/normalization allowance, actual selected current/retained/stored Field facts, field origin map and output ledger | No styles catalogue or generated styles Vec is an admitted owner in this type. It is not a generic allocator budget. |
+| reserve_source_publication_copy at text.rs:4152 | Actual WordSourceMap plus actual copied Field ranges and byte demand | Requires proven physical Field correspondence and role membership. A style-root deletion plan supplies neither. Do not construct a fake WordSourceMap or register styles bytes as Original Word/Field input. |
+| reserve_publication_copy at text.rs:4843 | Forces an enabled Field output debit but grants no input | A forced debit without actual selected Field allowance is not a styles work budget. It can refuse unrelated valid style publication or borrow another Field's allowance. |
+| FieldXmlEmission::reserve_inner_xml at text.rs:6150 | Enabled Field output only. Disabled returns false without charging | Calling it with an inactive emission is free work, not admission. Existing merge_*_in accepts an emission for actual Field paths, but ordinary styles invoke emission=None. |
+| CT_Styles::from_xml at styles.rs:1702 | Existing Reader and actual typed parse, debug enter_word_part_parse(row2) | enter_word_part_parse at lower document.rs:201 is cfg(debug_assertions), can be inactive, records counts and has no refusal result. It is observation, not runtime reservation. |
+| Native TemplateMainWriter at document.rs:11154 | The template route owns its real ScopedWordOperation | flush_to_package_in:32244 shares styles_differ_from_part:32265 with ordinary saves, which have no TemplateMainWriter. No implicit ordinary-style operation exists here. |
+
+These facts establish a missing bridge, not an independent current product bug. No new Source finding or intake is asserted. The r3 statement that all styles plan work already has fallible same-operation admission must remain a hard blocker. Neither debug counters, a Vec capacity bound nor a disabled meter discharge it.
+
+### Smallest resource contract recommendation
+
+Do NOT add a new public Source/Field method merely to make this optimization look admitted. Preserve the existing Source/Field input set, finite allowance, foreign/sticky rejection and exact selected-output copies. Those mechanisms continue to guard their actual Word paths. A style normalization record or generated byte buffer must grant zero Original/current/Field/callback authority and cannot renew any allowance.
+
+The smallest feasible direction is an explicitly approved STYLE-DOMAIN execution contract, owned by the already proposed operation-local StylesPublicationPlan and used by its two real consumers: low-level CT_Styles::to_xml and Native ordinary/template flush. Its bounded work is separately attributable to actual styles input/emission and actual selected roots, never credited into Source/Field. This would be a new private work mechanism and a clarified contract, not an existing callable backend. No additional public method or new public Source carrier is recommended at this point. Existing proposed Result-returning full_publication_plan/into_namespace_plan can carry checked arithmetic, allocation or actual approved domain-admission failure without inventing a stage error enum.
+
+That recommendation does NOT yet discharge the stricter r3 all-work admission obligation. Before approval INT must explicitly decide whether this domain separation satisfies the unchanged source/resource contract. If it requires the same ScopedWordOperation ledger to admit styles materialization, current APIs cannot do it. A genuine new selected-styles-input/operation-work design would then be necessary, with frozen CT_Styles/current part identity, ordinary and template consumers, exact invalidation and no copied-output-as-input bootstrap. It cannot be silently supplied by F357, a fake Field or a template scalar. No exact new Source signature is approved or represented as implemented by this draft. Merely adding reserve_styles_work(bytes) would be insufficient because it has no input owner or allowance derivation.
+
+Proposed domain mechanism, conditional on that explicit contract decision:
+
+1. The existing conservative serializer still executes first in its original order. Observe actual writes/selected emission events through the private recorder. Do not move a new styles Source parse ahead of an existing writer/root error.
+2. The plan owns one actual generated Vec and a finite emitted owner list. Grow a record only for an actual emitted selected opening, checked against the actual successful output cursor. No payload clone or emitted-record allocation for opaque descendants. Store physical ranges/indices, not one copied XML Vec per ancestor. Temp merge records remain local and rebase once when their actual output is appended.
+3. Charge or otherwise enforce the approved style-domain reservation before each NEW metadata/namespace/deletion buffer allocation and new copy. Derive shape bounds from actual input/emitted events and exact finite pass count. Never call this Source input credit. Do not derive a quadratic allowance from cumulative output, or derive a larger budget by repeatedly normalizing/re-reading the same candidate.
+4. Keep separate actual counters for conservative serialization, root replay, owner recording, opening/header scans, namespace decode/lookup, exact root prefix/tail comparison, omission planning, compaction and final/reference/append actual read/proof. They count real work and real retained memory. Counters alone are not admission, so a prototype must show the actual checked allocation/refusal seam if the approved contract requires one.
+5. Preserve the r3 ownership lifetime: after actual Native root replay, consuming into_namespace_plan drops the old full Vec and selection-only metadata before model growth. Apply each omission once and release its list after compaction. Drop conservative parsed state after append classification when no longer needed. Reference and append parses coexist only for real equality. Reuse only the exact already parsed bytes/model, not an authored snapshot.
+6. A finite constant-pass scan over owned openings and one exact body comparison is the goal, not a proved runtime bound. Namespace map cloning or repeatedly scanning all ancestor subtrees can become quadratic. The prototype must instrument actual cursor/lookup visits and payload copies on growing independent styles/default/property counts before any complexity claim. Use one scope stack and update/undo actual declarations at ordered enter/exit points. Do not clone a complete scope vector for every descendant.
+
+No numeric coefficient, capacity reservation, allocation limit or new admission refusal has been selected or measured. A promised valid root cannot be skipped because the unproved work mechanism is inconvenient. Best-effort lexical fallback remains only for the existing ambiguous/raw acceptance boundary. A changed valid-input acceptance or first-error order requires a separately reviewed explicit decision. This work-domain direction is not a permission to ship unmetered work under the old claim that it was paid. Until these facts are executed and adopted, B2 stays blocked.
+
+### Reusable property selection, exact source correction
+
+There are four different things: typed assignment winner, surviving raw attribute carrier, retained duplicate replay, and physical output ordering. They must not be collapsed into a single FIRST/LAST rule. The following actual helpers can be reused or factored in existing files. Proposed signatures below are private/crate-private helpers, not present public APIs.
+
+| Owner | Existing computation and source | Concrete reuse/refactor for the plan |
+|---|---|---|
+| Style scalar | preserved_modeled_xml:2455 uses find on rank | Keep FIRST rank exactly. Record the chosen emitted scalar root at write_style_string/toggle/priority, not all raw rank entries. Qualified eligibility is additional omission proof only, not parser admission. |
+| Style pPr/rPr group | style_property_bytes:192 walks qualified source groups, retaining LAST index | Extract that exact computation into one private selected_style_property_source function returning Option<usize>. Both existing merge/write and recorder use it. Earlier copied groups get no F357 record. |
+| Defaults wrappers/properties | merge_defaults_source:1622 and merge_defaults_property_wrapper:1575 assign the last qualified index | Factor the exact direct optional-child selection into concrete functions for these actual two consumers. Preserve Start/Empty and no-owner insertion/clear policy, including wrapper/unknown ordering. |
+| rPr style scalar projection | parse_style_rpr:903 has a real finite set of leaves projected via an empty-header form, with all other children copied | Factor this existing leaf predicate and use it both in parse_style_rpr and recorded unchanged/changed style-rPr ownership. Do not replace it with every known run-property local name. A known broader CT_RPr field is not automatically one of this particular style merge's projected leaves. |
+| Changed pPr/rPr root | merge_defaults_property_root:1378 builds previous/supplied/order/changed and LAST direct source index per qualified name | Extract one private qualified direct-source selection map and share with unchanged retained root classification. Apply actual property-parser slot ownership as well. Map membership alone is not typed projection: defaults_owned_child_name accepts any qualified Word local name. |
+| pPr border/tabs carrier | modeled_source_index:1381 in paragraph_properties.rs reverse-selects flagged carrier indices. write_ppr_raw_before:2340 treats border merge, selected tabs, unselected tabs and other retained raw differently | Reuse exact actual selected indices and branch identity. Earlier unselected tabs/borders keep their F357 bytes. A selected merge's output root/selected descendants can record local spans. Existing clear/update behavior is not changed by merely adding a record. |
+| Modeled toggle carriers | properties.rs:305 record_modeled_toggle_candidate turns older carriers into duplicate flags before installing the new carrier. replay_modeled_toggle_raw:297 and modeled_toggle_attributes:375 decide which raw bytes replay and which attributes feed the generated event | Use these existing flags/functions. Normally parsed states have one surviving attribute carrier. effective_ppr_raw_position:2399 and effective_rpr_raw_position:2729 find the first carrier as an output anchor. That is NOT proof that semantic values select the first physical duplicate. Public hand-constructed metadata still gets today's exact behavior. Record the actual selected generated event, not a swallowed attribute carrier or replayed duplicate. |
+| Paragraph border semantic edges | style_border_semantic_key:1203 collapses start/left and end/right. write_style_border_source:1257 builds last semantic key positions for insertion logic | Share that key/last-index map. During the actual source loop preserve existing merge/deletion arguments. Its current changed-edge branch passes selected=true while updating multiple physical edges, so that flag is NOT a sufficient F357 membership oracle. Enumerate actual source indices and record only the selected semantic physical owner without altering the preexisting updates to other edges. |
+| Direct border object | CT_BorderEdge::write_xml_in at borders.rs:294 merges actual selected source through styles helpers and emits the resulting event | Attach recorder to actual existing merge/output, preserving the old required Start-form source guard. Do not normalize every border-looking raw element or broaden Empty/source admission. |
+| Base tblPr | styles.rs:663 uses table_properties_original/model equality, then raw table_properties_xml or actual typed writer. parse_style_table_properties:2195 delegates the real tblPr reader | Record raw selected root only if that actual branch emits it. For descendants reuse the parser's real typed assignments, not tbl_pr_raw_boundary ranks alone. Table extra_xml/revision_xml remain literal unless an existing actual typed child branch proves selected modeled membership. |
+| trPr/tcPr | table.rs:1744/:2178 delegate role-specific write_xml_role_in. write_extras_at:215 just copies literal raw payload | Add recorder only to concrete typed event/root branches. Never infer ownership from an extra_xml insertion slot, local name or schema ordering. Source-role methods stay conservative. |
+| Conditional regions | styles.rs:2241 parse_conditional_style_properties visits Start direct layer assignments only. Repeated assignments replace the layer. serialize_conditional_table_style:2290 returns all raw bytes for unknown region and unchanged known regions | On unchanged known raw replay, use the same actual selected direct-layer projection with optional physical observation. Do not claim Empty layers were projected by that Start-only parser. On changed output, record actual typed emitted layers. Unknown region remains fully opaque. |
+
+Important correction to r3: preserve unselected/opaque XML relative to the actual conservative provider writer, not by changing what the existing model writer already emits. For example, a changed conditional writer currently removes known projected raw layer children and writes typed layers, while unknown extras replay. F357 records only actual resulting emitted owners. It does not restore or delete additional duplicates to make the recorder easier.
+
+### Concrete shared extraction shape, still unimplemented
+
+Do not add a trait, generic ownership visitor, AST, global side table, model field or public slot enum. For the styles-only helpers, use private concrete functions in styles.rs. An illustrative exact internal seam for the existing group selection is:
+
+```rust
+fn selected_style_property_source(
+    sources: &[&Vec<u8>],
+    local: &[u8],
+) -> Result<Option<usize>>;
+```
+
+It computes exactly today's qualified LAST selection and nothing else. The existing style_property_bytes and publication recorder are its two actual consumers. This is a proposed function, not an existing callable. A slice-of-slice implementation may instead borrow &[u8] where the real caller can avoid an extra Vec, but must retain identical qualification/error order. Do not allocate a new source inventory merely to satisfy the signature.
+
+For lower property/table parsers, extend the existing private parsing core with optional concrete observation of physical direct modeled-owner spans. Existing entry points continue passing None. Style plan classification uses Some while parsing the actual raw fragment the real emitter is about to replay. The observation is written only on the ACTUAL branch that assigns a typed field or retains the selected carrier. Overwrite the relevant index on later actual assignment, keep first/last flags exactly as existing code dictates, and record coordinates from the actual reader. Empty/Start differences remain those of that parser. Observing a branch cannot validate an input previously accepted as opaque or force a new schema rule.
+
+The existing from_xml_with_property_observation in paragraph_properties.rs:805 and run_properties.rs:1034 observes only ordinary style-reference ranges, not this complete styles publication owner inventory. It cannot be falsely presented as the already implemented generic solution. A new optional concrete observer has to be added to a shared existing private core or a distinct focused observation helper. If that requires traversing/parsing a retained fragment again, its actual parse/projection/work is additional and must be admitted under the chosen domain contract. Do not run CT_RPr::from_xml on a synthetic closed snippet and call it a read of the original bytes.
+
+Reuse actual ppr_modeled_slot/ppr_toggle_slot (paragraph_properties.rs:2601/:2668), existing RPR positions/flags and the existing table is_word_element assignment branches to define projection. A table boundary helper records schema insertion positions, including unknown payload, so it is not a modeled-child selector. Add a concrete known-branch classifier only if both the real parser and recorder call it today. A disconnected new list risks divergence and fails this design.
+
+This extraction must preserve reader trim state, owner namespace bindings, event consumption, duplicate flags, parser errors and scalar fallback. Added observation may collect offsets, not grant Original/current identity. Foreign/unqualified raw children and descendants of unknown regions/extras produce no selected record. For malformed/raw output accepted by the old standalone writer, failed optional observation means exact conservative output, not a new refusal. Valid promised typed owners must have actual positive coverage and may not be silently skipped.
+
+### Scope and proof consequences
+
+Potential product files now explicitly include existing styles.rs, paragraph_properties.rs, run_properties.rs, properties.rs, table.rs, borders.rs and Native document.rs, only where an actual shared selector/emitter hook proves needed. This is a proposed existing-file inventory, not permission to alter all of them. The representative source phase should first prove whether the existing style merge hooks can cover an owner without a new lower edit. Any actual added file scope and public API difference needs contract/HLD acknowledgement before implementation. No source edit is authorized by this read-only candidate.
+
+Carry all A1-A10 and the original full consumer/mutation matrix. Add precise controls for Start versus Empty conditional layers, flagged toggle carrier versus retained duplicate, public manually constructed position vectors, namespace-qualified start/left and end/right duplicates, unselected raw table slots and an opaque Word-looking nested property. Make recorder-disabled conservative output exactly equal the true provider writer, including failed raw states and current writer errors. Recorder-enabled full output may differ ONLY by the approved deletion ranges. Changing owner selection, conditional admission or source exceptions is a failed control, not a new expected output.
+
+For work, compare growth in actual styles/default/group/selected-leaf counts and independent opaque payload size. Include many siblings, deep qualified modeled parents and long namespace aliases. Track both actual visit/copy counts and peak live buffers, including conservative/reference/append models. A no-op or no-deletion path must not reclassify an actual Source refusal as success, reset sticky state or renew Original roles. A Source/Field allowance cannot be made larger merely because styles work is present. No new allowance coefficient is selected from an observation after it runs.
+
+HLD03 must name the chosen work domain and lifetime, HLD04 must keep Source/Field authority unchanged and define only the narrow selected-root byte exception, HLD10 must preserve existing public style operations, and HLD14 must adopt the explicit B1 exception before approval. If a genuine new public Source operation surface becomes necessary, the plan/API/risk/HLD impact must be revised explicitly before source work. The r3 additive plan API remains proposed, with final SemVer union/F321 pending.
+
+### Closure status at this phase end
+
+B1 and B3 are adopted draft directions, still without product proof. B2 is now factually bounded: no existing general styles admission bridge exists in the inspected entry points, and exact selector reuse must respect assignment/carrier/replay/order distinctions. The recommended smallest direction is a style-domain execution contract inside the proposed plan, while existing Source/Field meters retain their exact owners. That direction requires explicit INT adoption and concrete checked backend proof. If same-ledger Source admission remains mandatory, this proposal is blocked pending a real new selected-styles-input design. There is no invented callable or disabled meter closure.
+
+No prototype, RED/GREEN, mutant, allocation test, copy profile, sample/harness run or source/provider composition was performed. B4 exact additional sample effects and every final rider remain due. This is an actionable mechanism/extraction recommendation with precise hard blockers, not an approved design or a successful contract review. This author must not independently review F357.
+
+
+### Revision4 decision IDs
+
+| Stable ID | Recommendation and acceptance consequence | Status |
+|---|---|---|
+| Q-F357-1 | Explicit selected-root producer namespace exception, unchanged other bytes and conservative forms | INT-adopted draft direction only |
+| Q-F357-3 | Conservative classification, suffix-only append normalization and actual reference/reread proof | INT-adopted draft direction only |
+| Q-F357-2a | Keep Source/Field domains exact. Prefer a separately specified style-domain execution bound inside the proposed plan. If same-ledger admission is required, stop for a real selected-styles-input design, do not borrow Field or JSON credit | Proposed resource-contract refinement, unapproved and unproved |
+| Q-F357-2b | Share actual parser/emitter selection and observation in existing files. Separate typed winner, carrier, duplicate replay and output order. Keep all five property layers/known merges and exact source/error behavior | Proposed private extraction, prototype/approval pending |
+| Q-F357-4 | Actual provider/candidate sample effects and independent expected-delta review | Unperformed, baseline49unchanged |
+
+
+## Revision5, concrete style-domain execution and reservation contract
+
+Normal READ-ONLY design, no Source grant or implementation. INT adopts Q-F357-2a style-domain work as a draft direction only, keeping all Source/Field identities and allowances unchanged. Q-F357-2b shared selectors are still proposals. R3/r4 API shapes and resource phrases below are historical where this revision gives a more precise replacement. Neither this proposal nor checked prose constitutes API/design approval or executed reservation proof.
+
+### What reservation means, and the smallest necessary material amendment
+
+Three distinct things must be recorded truthfully:
+
+1. MEMORY reservation: before a NEW F357-owned Vec/String/hash-table growth, check size arithmetic and call its fallible capacity reservation. Failure means the actual allocation is not attempted and a pending optimization failure is retained. Existing serialize/read library allocations are not made prepaid merely by a caller counter.
+2. EXECUTION reservation: before a NEW normalization-specific scan, copy or parse invocation, claim its exact one-shot phase/input occurrence or disjoint span. This establishes the finite recipe. It is neither Source input nor a numerical output allowance. There is no reserve_bytes(amount) interface, constant multiplier or refund/replenishment.
+3. Existing Source/Field admission: remains exactly the current owner/operation/physical correspondence rules. Neither kind above grants, increases, resets or substitutes for that permission.
+
+The current CT_Styles::from_xml at styles.rs:1702 and quick-xml attribute decoding expose no caller hook to reserve all their internal Vec/String allocations. Full styles parsing calls namespace closure/capture/projection routines with their current allocation behavior. Therefore a universal claim that every transitive allocation has been checked before a new parse is FALSE with current APIs. A phase counter cannot change that fact.
+
+Recommend the smallest material resource-contract amendment: require fallible pre-growth reservations for all NEW F357-owned plan/map/deletion buffers, exact preclaimed finite execution phases for all NEW invocations/copies/scans, and retain the EXISTING allocation/error behavior of the reused XML reader/decoder/model writer. Record their actual executions and measured memory, but do not call their internal allocations prepaid or globally admitted. No new numerical allowance, Source API, XML validator or fallible general parsing framework is introduced. If INT instead requires universal transitive preallocation admission, this design stays blocked: a genuinely allocator-aware parser/decoder backend would be needed and is outside the current approved provider/API surface. This draft does not silently waive that stronger requirement.
+
+Standard fallible allocation is available through Vec::try_reserve, already used in Native document.rs:24757 and OPC code. Official [Vec reservation documentation](https://doc.rust-lang.org/std/vec/struct.Vec.html#method.try_reserve) describes allocation/capacity failure separately from successful reservation. This is allocator capacity admission, not a product work quota. Preserve amortized growth where it exists rather than try_reserve_exact(1) on every append, which can force repeated payload copying. Record actual capacity changes and moved metadata in the prototype.
+
+### Precise owner and input identities
+
+For direct CT_Styles::to_xml, Rust's &self borrow freezes the actual model during plan construction. Existing public style/default/property fragment calls never create a full plan. The plan's private selected-input occurrence descriptor identifies an actual field/vector position in that borrowed model, its actual retained byte buffer and the specific writer branch. Same-valued models/bytes are not interchangeable input owners. Distinct copied occurrences remain distinct even if their contents match. No raw pointer is dereferenced after its owner goes away.
+
+The returned opaque plan owns the actual conservative emission and recorded selected ranges. After construction, it need not retain the model or expose its address: it never applies facts to another model. Its only optional alternate publication is the exact root-only replacement guarded by conservative prefix/tail equality. The plan is non-Clone/non-Copy, has private fields and is consumed once. Owning that value establishes the publication task's identity without a global ID/history or heap identity token. Moving it does not create another input occurrence or another execution permit.
+
+For Native changed styles, after styles_differ_from_part:32083 succeeds, hold an Arc clone of the exact current authored self.styles for the whole pending publication. The existing code already keeps this authored snapshot for emitted_model. Keep an Arc of the exact relationship-resolved source part when it exists, and the classifier's actual source_model/cache pair. Preserve the existing cache.bytes Arc::ptr_eq guard. An equal unrelated model does not establish a source relationship, and a matching path/name does not establish allocation identity. Replaced part bytes still take the existing mandatory reader, malformed styles still fail there, and typed equality is used only for its existing comparison/append meaning.
+
+The ordinary and template branch use this SAME changed-styles block and these exact Arcs. Do not create a ScopedWordOperation for ordinary saves, a fake frozen Word input for styles, or a new ledger on each parse. No callbacks occur inside styles flush, and candidate self.styles mutation/cache install happen only after the final proof. A mutable acquisition that changes the authored Arc before publication would invalidate this pending task rather than make a new plan from equal bytes. This is a local publication invariant, not a public handle/version API. No generation counter or persistent cache is added.
+
+### Private mechanism and no heap-only cursor
+
+Proposed private StylesPublicationSteps stores:
+
+- The current exclusive phase and one-shot completion flags.
+- Actual occurrence IDs and byte ranges for selected model raw records, with local offsets into their actual existing owned buffers.
+- Actual emission root ranges and local-to-parent rebases produced by the recorder.
+- The first pending optimization failure as a small private enum, with no allocating error message while the legacy writer is still running.
+
+This is an execution recipe, not an input/output credit ledger. It has no remaining_allowance field, scalar/Field origin table, input registration, numeric quota coefficient or renewal path. Phase methods take the exact task input/view, not a caller-reported byte amount. Re-entering a completed phase, overlapping a one-pass span claim or presenting a different buffer is an internal planning failure, not permission to run again. Actual parsers and mutations still perform their old semantic checks.
+
+Replace the r3 heap-shared cursor proposal with a stack Cell<usize> borrowed by a private concrete StylesPublicationOutput and its recorder. The sink owns the already-needed conservative Vec, and updates the cell from that Vec's actual length after a successful write. Nested temporary merge writers have their own stack cell/local records, then rebase records when their real bytes are copied/moved. No Rc/Arc allocation is needed just to observe an offset. No trait/generic type parameter or public cursor is added. Existing generic property writers remain generic as today, with an optional concrete recorder through the shared private bodies only where actually needed.
+
+The new sink must preserve the current conservative Vec writer behavior. It does not turn baseline writer bytes into new Source input, and cannot duplicate an entire element merely to measure its size. Metadata reservation failures disable further metadata collection while preserving the first pending failure, but the conservative writer must continue its original work/error path. A valid output is never silently published with incomplete records: a successful legacy path later surfaces that pending failure. The implementation is still unperformed.
+
+### Exact reservations at each NEW allocating owner
+
+| New task | Identity/extent and check before work | Reservation/failure behavior |
+|---|---|---|
+| Selected input or emission record | The actual current model occurrence/branch. Physical start/end must be checked and inside the actual writer/input buffer | Vec::try_reserve(1) before pushing. Check slot-count/byte arithmetic. No source XML clone per record. Store pending allocation/overflow failure rather than early return that hides an old writer error. |
+| Local-to-parent record transfer | Actual temporary output being appended, exact parent start plus each local range | Checked_add and containment first, then reserve destination slots. Each record moves/rebases once, no nested copy of descendant record vectors. No repeated record funding from copied output. |
+| Namespace scope map insertion | One declared prefix on an actual recorded ancestor/root opening | Borrow raw names/values where the existing decoder allows, fallibly reserve a new hash entry before insertion and an undo-frame slot before push. Decode each needed declaration once. Decoder-owned allocations remain under the explicit material amendment, not falsely prepaid. |
+| Undo frame and namespace state | Exact enter/exit boundary of the actual ordered emitted owner tree | Reserve only for declarations that actually change the map. Restore previous values on exit. Do not clone the entire inherited namespace vector at every level. Frame order/containment must be checked. |
+| Deletion record | Exact qualified selected-root attribute/key/value/delimiter/separator bounds | Check containment, sorted order and nonoverlap, then Vec::try_reserve(1) before push. No copy of the attribute or surrounding tag is needed. Lexical ambiguity retains bytes rather than creating parser refusal. |
+| Any F357-owned decoded/escaped scratch | Actual lexical input slice and exact needed length from a nonallocating length computation, where available | checked_add/mul before try_reserve and write. No allocating format/to_owned call before reservation. Where an existing decoder owns the allocation, classify it honestly under the material amendment and record it. |
+| Namespace omission compaction | The selected owned Vec and its complete disjoint deletion list | Check total removed length and every source/destination interval before copy_within. Length only shrinks. No new payload Vec or grow reservation is needed. One forward copy pass, then truncate. |
+| Append assembly | Actual current source Arc, qualified insertion and generated suffix, with conservative length proof | Recheck arithmetic/ranges, reserve the one-shot copy phase, use the existing in-place copy_within/copy_from_slice/truncate. No extra capacity, padding, payload clone or width change. |
+| NEW model read or writer proof invocation | Exact owned selected/reference/append Vec view and its named one-shot phase | Claim the phase before calling the SAME existing reader/writer. Call once for that exact byte identity. This bounds the invocation, not its internal allocator. No synthetic wrapper or authored-model substitute. |
+
+Vec/hash capacity is memory capacity, not demand credit. Derived conservative/normalized output supplies the actual byte slice to the next finite phase, NEVER additional Original/current/Field allowance or another pool of permitted copies. The algorithm may not enlarge its recipe or repeat a phase because a generated Vec is longer, an assertion failed, or a copy was just performed. Checked counters record actual bytes/records/passes and fail on overflow. There is no magic coefficient chosen after a test.
+
+Use a private allocation/overflow failure representation and convert to existing OxmlError at the specified propagation point. A recoverable new plan allocation failure must be Err, not a best-effort skip on valid modeled roots. Do not use allocation of a long formatted String as a prerequisite to recording an out-of-memory failure. The proposed error carrier is OxmlError::Io(std::io::ErrorKind::OutOfMemory.into()) for reservation failure, subject to pinned-toolchain proof. Official [io::Error documentation](https://doc.rust-lang.org/std/io/struct.Error.html#method.new) distinguishes heap-allocating custom payload construction from ErrorKind conversion without payload or allocation. No error-format String is needed to retain the pending enum. [ErrorKind documentation](https://doc.rust-lang.org/std/io/enum.ErrorKind.html#variant.OutOfMemory) marks OutOfMemory stable since1.54, below MSRV1.93. This is not a claim that every global allocator failure is recoverable. Exact error kind/text for new infrastructure failures needs prototype/API review, without changing established document-invalid errors.
+
+### Minimum public API amendment for truthful first-error ordering
+
+R3 proposed Result<(Vec<u8>, Vec<Range<usize>>)> from into_namespace_plan. That shape drops the selected buffer on a new planning Err. Native could no longer run its old mandatory conservative read/classifier, so a new metadata failure could hide the preexisting document error. The consuming lifetime improvement is retained, but recommend this exact replacement signature:
+
+```rust
+impl StylesPublicationPlan {
+    pub fn conservative_xml(&self) -> &[u8];
+    pub fn into_namespace_plan(
+        self,
+        publication: Option<Vec<u8>>,
+    ) -> (Vec<u8>, Result<Vec<std::ops::Range<usize>>>);
+}
+```
+
+CT_Styles::full_publication_plan(&self) -> Result<StylesPublicationPlan> remains proposed. The outer Result there covers the existing conservative writer errors. New recorder-only failures remain private pending state, so the writer completes and its old failure wins. None still moves the original Vec. Some still owns actual Native root-replayed bytes and requires exact root-only prefix/tail/delta qualification. The selected Vec is returned unchanged even if omission planning failed. Old full bytes and selection-only metadata are released before caller parsing, as far as actual comparison permits. No new public Source method, lifetime generic, stage-error enum or work-credit type is proposed.
+
+Two actual consumers justify the changed seam. Low-level to_xml has no mandatory final parser today: after the original writer succeeds, it propagates the omission-planning Result and compacts successful ranges. Do NOT add full CT_Styles::from_xml there or validate previously accepted raw writer output. Native runs its original root replay, conservative read, old serializability semantics and append classifier on the returned unchanged buffer FIRST, then propagates pending optimization errors before any normalization/install. An old writer error wins over root error, root error wins over mandatory conservative parse error, and each original stage retains its relative order. This is a proposed additive API replacing another UNAPPROVED proposal, not an existing callable or approved API revision.
+
+An old Unserializable cache proof is not the same as a new plan-allocation failure. Native must stop using an undifferentiated new public to_xml().is_ok() to turn a new resource/planning error into a persistent semantic proof. Reuse the two stages internally: failure of the existing conservative writer remains the old Unserializable result. A successful conservative writer plus a pending/new optimization failure must be propagated at its allowed point, not cached as Unserializable or installed as Serializable. Consume that probe's exact namespace plan and compact only on success. Keep its actual writer execution/count, no duplicate extra probe. Discard all provisional parsed/cache state when an optimization failure is later propagated. This is a necessary source/API distinction, not a Source allowance change.
+
+### Finite pass recipe, no numerical allowance
+
+The phase reservation is a checked one-shot right to execute the named task on the exact frozen input/derived byte view. It does not make the view an input to Source work. The following sequence is fixed before execution and does not grow with demand:
+
+| Phase | Existing or NEW | Maximum invocation per current publication and preservation obligation |
+|---|---|---|
+| Cache/source classifier | Existing | Existing styles_differ_from_part, including its cache/source read/proof behavior. No plan created if it decides unchanged. |
+| Conservative actual writer | Existing writer, NEW recording | One publication writer, with actual branch/offset records. Existing property merge/capture passes retain their old count/role. |
+| Native root replay | Existing, Native only | One existing replay, current escaping/error behavior. A present source is its actual retained Arc, not a same-name guessed part. |
+| Root/body qualification and scope planning | NEW | One exact prefix/tail comparison, one ordered opening-tag/scope pass and one deletion-list construction. No opaque descendant cleanup or whole subtree rescans per owner. |
+| Conservative model read and serializability probe | Existing, Native only | Once as currently required. Plan-only failures stay separate from semantic writer failure. Full byte view is the actual conservative final-root buffer. |
+| Append classifier | Existing | Once before any deletion, unchanged current count/root/model/source/length tests and current F343 behavior. |
+| Full branch with no deletion | Existing result reused | No new final parse/proof. Use the actual already read conservative model/proof. |
+| Full branch with deletion | NEW | One compacting byte pass, one actual final model read, one actual serializability probe, no second full reference or package staging buffer. |
+| Append with no suffix deletion | Existing | Reuse actual conservative reference model/proof, assemble the current append in place and actually reread it once as today. |
+| Append with suffix deletion | NEW reference plus existing append | Compact suffix-contained deletions once, one actual suffix-normalized full reference read/probe, assemble append in place, one actual append reread. Equality permits carrying the reference proof, without another append writer probe. |
+| Commit | Existing | Only after actual reads/equality/accepted planning results, install package/cache/model. Failure installs none. |
+
+Old source/parsed-model proof attempts can still have their original internal reads/writes. The table counts phase invocations, not a false total of all recursive parser calls. Any reuse must pin the exact byte identity/result it reuses. F357's additional reference/final model read is an actual read with existing parser behavior, not a permission token or counters-only proof.
+
+### Linear passes and dictionary qualification
+
+Let I be actual retained model source bytes visited at selected input occurrences, H the sum of physically examined eligible/ancestor opening headers, R actual recorded roots and D examined declarations. These measure execution inputs/operations, not allowance. Recorder work is one event/record observation at each existing emitter decision, local rebasing once, and no new capture clone. Optional source-owner observation must piggyback the existing actual parser/merge decision wherever it already runs. For a current raw shortcut with no such decision, perform one qualified observation of that exact raw occurrence, skip unknown subtrees and carry its descendant observations upward. Never invoke a full property parser separately for each overlapping ancestor slice.
+
+The NEW XML work is finite linear passes through these actual views: selected input observation, ordered output opening tags, exact root body comparison and final compaction. Hash-map insertion/lookup/undo count is bounded by examined declarations and selected namespace attributes, with no full-map cloning. Expected dictionary behavior is not a proved worst-case wall-clock bound. Do not claim unconditional O(N) time for hashing, escaping, the existing complete writer or the existing namespace-closure parser. In particular existing parser closure materializations can depend on real inherited namespace context. F357 must not advertise a new bound for those unchanged routines just because invocation count is fixed.
+
+The prototype must show each nested input observation is disjoint or piggybacked, not merely report an aggregate visit counter of1at entry. Actual prefix/URI bytes hashed/decoded, frame changes, copied payload, allocation attempts/capacity and emitted record count need their own real counters. Independent growth axes are selected sibling style count, defaults groups, property children, namespace declaration length/depth and unrelated opaque payload. If extra visits/copies become quadratic, revise the implementation rather than grant a quadratic budget or silently decline valid normalization. No time/RSS result or coefficient is claimed in this read-only phase.
+
+### Peak lifetimes and exact model/cache proof
+
+- During construction: the frozen authored model/current inputs, existing conservative output Vec and NEW metadata. The cursor cell is stack-owned. Existing temporary merge buffers live only for their actual existing computation and record transfer.
+- During Native root replay: the plan's original Vec and the actual root-replayed Vec coexist, as the original helper already allocated a replacement. No third conservative clone. Compute exact root-delta/omission plan, consume/drop original bytes and selection-only records before model growth when possible.
+- During conservative parse/proof/classification: one selected Vec, actual current source/model Arcs and real parsed model. Pending omission ranges/failure are operation-local. Temporary probe Vec/plan is released after actual proof, no retained serialization history.
+- After classification: drop the conservative parsed model if a distinct normalized reference will replace it and no other use remains. For no deletion reuse it instead of inventing a parse.
+- Full changed bytes: the same Vec compacts, then one actual final model/proof becomes cache. Authored emitted_model remains only under its existing semantics and is not a genuine parse.
+- Append: suffix-only-normalized full reference model and actual append reread coexist for equality. The payload Vec is reused in place, length shrinks. On success reread becomes self.styles/parsed, emitted_model=None, reference/provisional model released. On failure all prospective state is discarded.
+
+The existing source Arc and parsed source model may remain live because existing append comparison needs them. Arc clones are sharing, not new XML copies or parser executions. All newly live allocations must be observed and reserved at their actual owning F357 allocation. Existing parser/writer inner allocations remain the explicit material-contract limitation. No saved style/source or model-address cache is introduced.
+
+### Preserved errors, refusals and accepted raw states
+
+Best-effort lexical qualification means no omission for an unproved/malformed raw owner, not success after an allocation/phase violation. A valid selected modeled root is required to produce its complete applicable omission plan or an explicit new optimization failure. It cannot be silently dropped from the promised matrix.
+
+Existing malformed XML/attribute, foreign fixed w/r, stale cache/source, invalid modeled value, unsavable source, root-escape and graph failures keep their original stage/kind. No extra global Source refusal check is inserted before styles work merely to manufacture stronger first-error behavior. Existing Source/Field sticky/foreign/generated checks stay at their actual existing callers. Style work cannot clear them or produce a receipt that makes a later Word writer succeed. A failed style normalization never publishes package/cache/model, never retries with a larger allowance and never treats a generated buffer as Original input.
+
+NEW checked allocation/internal phase failures are explicit behavior for added optimization work, not previously observed document-invalid failures. Their error mapping, combination priority and rollback need actual injected-failure tests. Standard process-wide allocation aborts are not claimed recoverable. No raw-admission narrowing or schema cleanup is authorized.
+
+### Prototype obligations and necessary contract decisions
+
+Q-F357-2a is adopted only as style-domain direction. This revision recommends two exact subordinate material amendments for INT decision:
+
+- Q-F357-2a-M1: reservation covers NEW F357-owned buffers plus one-shot exact execution tasks. Reused XML reader/decoder/writer allocations retain existing behavior, with actual measurements. Do not describe them as universally prepaid. If universal allocation admission remains mandatory, block for a real allocator-aware backend design.
+- Q-F357-2a-M2: change the UNAPPROVED consuming API to return the selected Vec and a separate planning Result. Defer optimization failures past the original Native conservative read/proof/classifier. Distinguish semantic Unserializable from a new planning/resource failure in Native proof construction. No public Source method or new stage enum.
+
+Both are concrete proposed contract/API refinements, NOT approval supplied by this author. All current Source identities/allowances are unchanged. The finite recipe is fixed without a numerical allowance. Shared selectors remain proposed, no closure from reading them.
+
+Future authorized proof must inject record/map/deletion reservation failure before each growth, duplicate-phase/different-input/overlapping-span misuse, temporary rebase overflow and first-error combinations with old writer/root/read failures. Assert no partial install and no sticky-role change. Observe true owner/selector coverage, actual reference/append equality and all actual private/API consumer paths on current F342 composition. Verify no-deletion/no-op paths add no new final read and no conservative plan is retained across model growth. R5 adds no execution credit to prior tables.
+
+HLD03/HLD04 must describe the exact reservation versus execution distinction and preserve Source/Field permission, HLD10 saved-byte/public behavior stays bounded, and HLD14 selected-root exception remains a draft amendment. Additional low-level public surface and error behavior go through independent API/contract review and final SemVer union/F321. B4 samples, source/backend instrumentation and every final rider remain unperformed. This normal phase ends at its explicit handoff. The designer must not independently review F357.
+
+
+### Explicit failure and fallback table
+
+| Condition | Required path, without changing earlier existing errors |
+|---|---|
+| New recorder allocation/overflow failure during a later-failing old writer | Save first private optimization failure, stop all NEW metadata allocations, continue the exact existing conservative writer. Return its actual old writer error if it fails. No partial successful plan escapes. |
+| New recorder failure, writer succeeds, Native old root/read/classifier fails | Keep the full conservative/root-replayed Vec through the separate planning Result. Run each old required stage in its previous order, return the first actual old error. Do not discard its bytes first. |
+| Old mandatory stages succeed but any new record/map/deletion/phase reservation fails | Return the pending/new optimization error before mutation/cache install. No silent no-normalization success and no retry with more credit. |
+| Well-proved valid selected root with no redundant same-prefix/URI attribute | Successful zero omissions is the correct result, not an error or failure to normalize. No extra final read if bytes did not change. |
+| Existing unsafe/unproved/malformed raw replay that the standalone writer accepts | Retain its exact bytes without a new XML validity error. This does not waive positive proof on admitted valid modeled roots. Native retains its original mandatory parser/refusal. |
+| Supplied optional publication does not have the exact root-only shape | The public helper may return unchanged supplied bytes with no omissions under its documented conservative boundary. In the actual Native root-only replay path, an unexpected body mismatch is a failed internal proof and blocks claimed normalization. It must be surfaced or diagnosed, not silently called a valid-root pass. No new Source authority follows either way. |
+| Existing Field/Source sticky or foreign/generated refusal | Leave its actual existing stage/error intact. Never clear it, register replacement input or use a style execution task as a successful Word receipt. |
+| New normalized-final/reference parser or equality failure after the old stages pass | Return that actual error/atomic equality refusal, install nothing. Do not restore a larger output-as-input budget or re-pin wrong model state. |
+
+The failure-deferral mechanism itself must be instrumented and tested. No implementation of a pending-error path exists in this phase, and no assertion above establishes it by inspection. It is the exact proposed error contract needed before source work can be approved.
+
 ## INT revision3 draft disposition
 
 The INT fully read revision3 and HANDOVERd24a377a. Adopt B1 as the recommended exact selected-root namespace-attribute exception and B3 as the proposed conservative-first, suffix-only append mechanism. This replaces generated-origin inference as the draft direction. The proposed opaque public plan API remains a proposal until its two actual consumers, shared selectors and real operation/backend admission are proven. No Source phase or implementation approval is granted here. B2 actual selector/backend accounting and B4 exact samples remain HARD blockers. A separate read-only continuation investigates them before any prototype authorization. All proposed execution and API/output obligations stay pending.
+
+## INT revision5 draft disposition
+
+The INT fully read r4 HANDOVER3cb50c22 and amendment5adc8619, then r5 HANDOVERcf2ca471 and complete amendmentaaf15e8e. The full revision chain is authenticated against unchanged r3 and exact appended r4/r5 bodies. Draft custody15files manifestd4c41b17 is retained. B1 selected-root exception is already explicit in current HLD14 and B3 remains the adopted conservative-first/suffix-only direction.
+
+Adopt Q-F357-2a-M1 as the recommended resource contract: pre-growth reservations for all NEW plan-owned buffers, exact one-shot execution tasks, and truthful existing allocation behavior for reused reader/decoder/writer internals. No universal transitive-prepayment claim, numerical allowance, Source/Field authority or output-as-input credit. Adopt M2 as the proposed replacement of the unapproved consuming API: retain the selected Vec alongside the separate planning Result, defer recorder-only failures while the exact old writer continues, preserve Native mandatory root/read/proof/classifier order, and never cache a planning failure as semantic Unserializable. Both concrete consumers and every pending-error path must still be demonstrated. This is draft mechanism adoption, no public API or implementation approval.
+
+Actual shared selector/recorder integration, allocation/phase failure injection, measured visits/copies/peak lifetimes, actual F342-composed publication/error/Source proof and B4 sample effects remain HARD unproved gates. Plan stays draft. No Source phase is granted. A representative prototype must be separately authorized after the actual provider and writer-resource preflight, and independently reviewed before any design approval or formal claim. All named final riders remain pending.
