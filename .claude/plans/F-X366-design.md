@@ -6,7 +6,7 @@
 **Depends on**: F-X367
 **Test gate**: regression
 
-Normal design under Q-S961-INT-100. INT approves the private completed-result mechanism and exact genuine LOCAL contract below after actual original/candidate proof, representative public completion and independent contract readiness0defects0smells0nitpicks. Normal current-Base claim and worker-local implementation are now qualified by the actual formal checkpoint below. Current integrated reconciliation and genuine LOCAL qualification remain INT-owned and pending. No provider or final product completion is inferred.
+Normal design under Q-S961-INT-100. INT approves the private completed-result mechanism and exact genuine LOCAL contract below after actual original/candidate proof, representative public completion and independent contract readiness0defects0smells0nitpicks. Normal current-Base claim and worker-local implementation are now qualified by the actual formal checkpoint below. Current integrated reconciliation and the INT genuine LOCAL qualification now pass as recorded below. No provider or final product completion is inferred.
 
 ## Problem
 
@@ -133,7 +133,7 @@ First restore the original revision781a in the same private tree under a separat
 
 Then prototype the exact private scope, add concrete lifetime/false-result/work/fallback tests and run the original corpus unchanged. Restore all observers before output proof. Compile and run the exact live31 driver under the same bounded supervisor, with real report/title/target/page/marker/output/save-reopen assertions. Select neighboring depths independently. Preserve an existing justified refusal without inventing a new one. Any later F359-only failure remains explicit and cannot be relabeled a completed rebuild.
 
-The INT-approved genuine LOCAL provider gate requires old/fixed shallow semantics, actual successful scoped comparison work, false/reset/thread/unwind/reserve controls, exact nested31 ordinary save/preparation and first-rebuild output qualification, Source/Field/byte negatives, current canonical reconciliation, affected strict scoped checks, HLD impact and actual independent clean microscope. INT explicitly approves this exact gate. Its actual current-worker results are qualified below. Integrated provider qualification remains pending. No oracle-only gate is represented as done. Do not run full suites per prototype.
+The INT-approved genuine LOCAL provider gate requires old/fixed shallow semantics, actual successful scoped comparison work, false/reset/thread/unwind/reserve controls, exact nested31 ordinary save/preparation and first-rebuild output qualification, Source/Field/byte negatives, current canonical reconciliation, affected strict scoped checks, HLD impact and actual independent clean microscope. INT explicitly approves this exact gate. Its actual current-worker results are qualified below. Integrated provider qualification is recorded below, final acceptance remains pending. No oracle-only gate is represented as done. Do not run full suites per prototype.
 
 Meaningful proposed mutants include no reuse, false stored as true, cross-root retention, omitted legacy comparison, weakened prefix/private policy and a held metadata borrow during recursion. Each needs a compiled actual semantic/work kill and exact restoration. Pointer-self or reverse-folding variants may be equivalent on representable data. Report such equivalence honestly and select another meaningful discriminator. No fixed kill total is promised.
 
@@ -162,7 +162,7 @@ Expected49 entries unchanged, with no intentional XML or render delta. Existing 
 - [x] Restore all observers and qualify actual public nested output.
 - [x] Approve, claim and implement only through the normal lifecycle on current canonical Base.
 - [x] Run meaningful mutants, scoped gates and actual independent microscope to0D0S0N.
-- [ ] Integrate and earn explicit genuine LOCAL provider before F359 claim.
+- [x] Integrate and earn explicit genuine LOCAL provider before F359 claim.
 - [ ] Retain every final rider and write delivery records only after final acceptance.
 
 ## Open questions
@@ -170,9 +170,9 @@ Expected49 entries unchanged, with no intentional XML or render delta. Existing 
 | ID | Affected rows | Recommendation | State |
 | --- | --- | --- | --- |
 | Q-F366-1 | A2-A8 | Reuse completed original bool only within one revision root, preserve fallback and exclusions | INT-approved mechanism, actual formal45 rows and lifetime/fallback/work controls PASS, final union pending |
-| Q-F366-2 | A1/A9/A10 and F359 | Keep exact supported depth/output rules and actual LOCAL provider boundary | Exact genuine LOCAL gate INT-approved, actual current worker execution PASS, integrated qualification pending |
+| Q-F366-2 | A1/A9/A10 and F359 | Keep exact supported depth/output rules and actual LOCAL provider boundary | Exact genuine LOCAL gate INT-approved, actual current worker execution and integrated genuine LOCAL PASS, final union pending |
 
-No user permission question is pending. Mechanism and exact provider gate are approved. Formal implementation followed the normal claim on Base4f1cdc1d with completed F367 ancestry. Actual integrated LOCAL and final acceptance remain pending.
+No user permission question is pending. Mechanism and exact provider gate are approved. Formal implementation followed the normal claim on Base4f1cdc1d with completed F367 ancestry. Actual integrated LOCAL is recorded below. Final acceptance remains pending.
 
 ## Separate owner-facts provider, Q-S961-INT-101
 
@@ -210,4 +210,14 @@ Eight fresh mutants each compile0 and fail their intended semantic assertion101,
 
 Actual independent nonauthor implementation microscope pass1 is0defects0smells0nitpicks, reportde8942a22f3956951544ff001bd7f964a8e35fd6ad2bb76a88b3e0802d3c81e5. Final lower0b149688, regression6843dfe4, all358 inputs, four HLD files and full patch69b83f4d remain exact reviewed snapshot1. Later execution is separately attributed, not claimed as reviewer execution. Sealed actual evidence is /private/tmp/s961-f366-formal-evidence/HANDOVER.md SHA76c9867c,528members manifest3ac8caf2. Retained output-parser/preflight errors are supplemental harness attempts, not failed or rerun product tests.
 
-This closes only actual local implementation/readiness items. Status stays approved. Actual integrated genuine LOCAL qualification and the F359 dependency unblock remain INT-owned and pending. Final /verify --full, relevant whole-source regressions, Native/Python/CLI delegation, Word16.115/schema/Source union, immutable49 hash harness expected unchanged, three-host SemVer union, hosted CI, F286 NativeAll/PythonAll and quiet final RSS/timing, /sprint-review and delivery remain pending. Never re-record a baseline or infer timing acceptance from the45-second supervisor.
+This closes only actual local implementation/readiness items. Status stays approved. Actual integrated genuine LOCAL qualification and the F359 dependency unblock are recorded below. Final /verify --full, relevant whole-source regressions, Native/Python/CLI delegation, Word16.115/schema/Source union, immutable49 hash harness expected unchanged, three-host SemVer union, hosted CI, F286 NativeAll/PythonAll and quiet final RSS/timing, /sprint-review and delivery remain pending. Never re-record a baseline or infer timing acceptance from the45-second supervisor.
+
+## Actual integrated genuine LOCAL staged-output provider
+
+Actual source integration9c4bc6187b46775583ba2ee1198657600f0fde15 consumes behavior7004f17d and prepared66e3b8fe. Handoff6b21b71b is durably preserved in s961-f366-formal-integration and absent from the integration commit. All358 integrated compile inputs, four HLD changes, independent reportde8942a2 and acknowledged contract match the final reviewed worker. Canonical neighbors were F344/F357/F368 documentation and tracker metadata only. The squash had no conflicts or semantic reconciliation, so actual worker evidence remains applicable without a redundant product run.
+
+Actual original5 and45Boolean rows pass, with genuine original work255/8 RED. Fixed and final-restored13 pass with45identical tuples and8comparisons/8pairs. Current public5, privateSource7 and existingpublic3 tests pass, including exact1815first report1/1, save/fresh Native reopen/unique_Toc1 target text/full title-page-target vectors/mainXML equality,30/32supported and33existing atomic refusal/no-op boundaries, wrapper and current-edit controls. Eight fresh compiled mutants assert101 and restore exact358. Fmt, both affected crates all-target/all-feature check and warnings-denied Clippy, prose,26adapters and diff pass. Actual independent microscope0defects0smells0nitpicks applies to exact final code/HLD/patch69b83f4d. Root authenticated all528final evidence members manifest3ac8caf2. Reviewed-state policy passes256tests2skipped.
+
+INT confirms the explicitly approved genuine LOCAL staged-output provider gate is satisfied on this integrated prefix. Dependency status may be completed/done and its active owner cleared. Plan remains approved. Formal F359 must inherit actual9c4bc618source and this completed provider checkpoint plus F343, then close its own approved contract and repeat/index/known67 acceptance. No old private Field/Native file, output repin or borrowed Source authority is authorized by this completion.
+
+All final /verifyfull/relevant whole regressions/NativePythonCLI/Word16.115/schema/Source/hash49/three-hostSemVer/hostedCI/F286NativeAllPythonAll/quietRSS-timing/sprintreview/delivery remain pending. Baseline49SHAa15fbb00 is unchanged. No AS_BUILT/SPRINT_TRACKER entry, final plan completion, application/oracle acceptance, push, main merge or tag. Completed-status policy must pass against these exact metadata changes.

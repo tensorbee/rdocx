@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 393 | 336 | 25 | 28 |
-| **Total** | **724** | **618** | **25** | **77** |
+| X, Cross-cutting | 393 | 337 | 24 | 28 |
+| **Total** | **724** | **619** | **24** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -947,7 +947,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X365 | Return original qualified paragraph locations from template formatting | S96.1 | M | done |
 
-| F-X366 | Bound staged output preparation through nested revisions | S96.1 | M | in-progress |
+| F-X366 | Bound staged output preparation through nested revisions | S96.1 | M | done |
 
 | F-X367 | Bound shared-owner reuse checks | S96.1 | M | done |
 

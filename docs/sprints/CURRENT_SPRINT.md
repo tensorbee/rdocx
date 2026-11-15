@@ -103,7 +103,7 @@
 | F-X363 | Use physical template table-child offsets in BOM parts | S | done | - |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
 | F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
-| F-X366 | Bound staged output preparation through nested revisions | M | in-progress | codex |
+| F-X366 | Bound staged output preparation through nested revisions | M | done | - |
 | F-X367 | Bound shared-owner reuse checks | M | done | - |
 | F-X368 | Close Markdown import error priority contract | S | in-progress | codex |
 
@@ -1011,3 +1011,13 @@ Normal design and independent review must resolve supported pairs, unmatched exa
 Actual canonical documentation source c1db45fb records the HLD14 priority contract and normal in-progress/codex status. Independent affected contract15623100 and documentation microscope0319054c each report0defects0smells0nitpicks. The reviewed HLD14 input and sole F344 priority rule remain exact. Scoped policy/prose/diff and adapters26 pass. Reviewed-state policy passes256tests2skipped with an authenticated log/receipt. No product crate, API, test source, allowance or baseline changed.
 
 F368 is reviewed in run state and stays in-progress/codex in shared delivery records. Its plan remains approved. No LOCAL dependency exception, done status, AS_BUILT, SPRINT_TRACKER or final plan completion is recorded. F344 remains draft and owns all15runtime priority cases,23core cases,all14current writer spaces, both independent judges, nine mutants and Native/Python/CLI/template/file/resource/final qualification. Documentary S1 closure supplies no product GREEN. Final integrated metadata/fullverification/review/delivery remains pending.
+
+## F-X366 genuine LOCAL staged-output provider checkpoint
+
+Actual source integration9c4bc6187b46775583ba2ee1198657600f0fde15 consumes behavior7004f17d and prepared66e3b8fe. Handoff6b21b71b is durably preserved in s961-f366-formal-integration and absent from the integration commit. All358 integrated compile inputs, four HLD changes, independent reportde8942a2 and acknowledged contract match the final reviewed worker. Canonical neighbors were F344/F357/F368 documentation and tracker metadata only. The squash had no conflicts or semantic reconciliation, so actual worker evidence remains applicable without a redundant product run.
+
+Actual original5 and45Boolean rows pass, with genuine original work255/8 RED. Fixed and final-restored13 pass with45identical tuples and8comparisons/8pairs. Current public5, privateSource7 and existingpublic3 tests pass, including exact1815first report1/1, save/fresh Native reopen/unique_Toc1 target text/full title-page-target vectors/mainXML equality,30/32supported and33existing atomic refusal/no-op boundaries, wrapper and current-edit controls. Eight fresh compiled mutants assert101 and restore exact358. Fmt, both affected crates all-target/all-feature check and warnings-denied Clippy, prose,26adapters and diff pass. Actual independent microscope0defects0smells0nitpicks applies to exact final code/HLD/patch69b83f4d. Root authenticated all528final evidence members manifest3ac8caf2. Reviewed-state policy passes256tests2skipped.
+
+INT confirms the explicitly approved genuine LOCAL staged-output provider gate is satisfied on this integrated prefix. Dependency status may be completed/done and its active owner cleared. Plan remains approved. Formal F359 must inherit actual9c4bc618source and this completed provider checkpoint plus F343, then close its own approved contract and repeat/index/known67 acceptance. No old private Field/Native file, output repin or borrowed Source authority is authorized by this completion.
+
+All final /verifyfull/relevant whole regressions/NativePythonCLI/Word16.115/schema/Source/hash49/three-hostSemVer/hostedCI/F286NativeAllPythonAll/quietRSS-timing/sprintreview/delivery remain pending. Baseline49SHAa15fbb00 is unchanged. No AS_BUILT/SPRINT_TRACKER entry, final plan completion, application/oracle acceptance, push, main merge or tag. Completed-status policy must pass against these exact metadata changes.
