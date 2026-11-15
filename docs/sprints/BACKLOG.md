@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 390 | 333 | 25 | 28 |
-| **Total** | **721** | **615** | **25** | **77** |
+| X, Cross-cutting | 390 | 334 | 24 | 28 |
+| **Total** | **721** | **616** | **24** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -922,7 +922,7 @@ HLD14 contract before adopting contributor changes.
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S96.1 | S | done |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S96.1 | S | pending |
 | F-X342 | Write retained run content without redundant namespace declarations | S96.1 | S | done |
-| F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S96.1 | S | in-progress |
+| F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S96.1 | S | done |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S96.1 | S | pending |
 | F-X345 | Write ruby text in Markdown conversion | S96.1 | S | pending |
 | F-X346 | Expand template ranges that hold legacy form fields | S96.1 | S | pending |

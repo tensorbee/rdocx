@@ -157,7 +157,7 @@ The standing user ruling adopts INT recommendations without another question. Ex
 - [x] Claim only after actual F334/F340 provider completion, reconcile current F331/F337 source and run actual assertion RED/GREEN.
 - [x] Implement the approved HLD intent and obtain actual independent code microscope with0defects0smells0nitpicks.
 - [x] Prepare a validated sprint-final-acceptance handoff.
-- [ ] Integrate as reviewed and qualify the approved genuine LOCAL provider checkpoint through INT.
+- [x] Integrate as reviewed and qualify the approved genuine LOCAL provider checkpoint through INT.
 - [ ] Final whole integrated/risk/binding/oracle/compatibility acceptance and delivery ledgers.
 
 Every original operation has its own A-ID and the newly confirmed consumer inventory is explicit. The INT approves the contract after independent pass2 closes every finding. F357 and F359 are separately registered outside findings. F359 owns the retained T5 bookmark growth confirmed by repeated updates, without weakening this story's unchanged-repeat comparison.
@@ -239,3 +239,13 @@ The nonauthor implementation microscope pass1 reports0defects0smells0nitpicks. I
 Preparation consumes the existing actual Base/fixed/restored, direct8/public50/full586part and exact byte-factorization, twoT5main-part67byte repeat debt,13fresh mutation, Source/caller and scoped strict evidence. The inert comment-only357/358applicability remains explicit. No product/test/HLD intent changed, no Cargo or target rebuild ran, and all current358compile inputs and34executable bytes remain exact. HLD04/HLD10 stay frozen and HLD14 dependency/ownership intent remains idempotently correct.
 
 The structured handoff records sprint-final-acceptance, actual claim Base and actual Source Head, with named local regression checks passed and all final riders pending. The Head is the existing Source ancestor, never a predicted metadata SHA. Current F365 Native/Template and F347 Settings composition is not reviewed or credited by this worker. INT alone qualifies the actual integrated interaction and any approved genuine LOCAL prefix after focused checks and status policies. Source presence and this prepared handoff do not mark done or write delivery ledgers. Plan stays approved, all12A-ID rows remain exact and all final checklist items stay unticked.
+
+## Actual integrated genuine LOCAL provider checkpoint
+
+Actual canonical source integration b431addb1e7066bfc774d008a8190a6f47297853 composes the reviewed F343 repair with current F365 and F347. Exact disjoint three-way reconciliation and reversal preserve all prior Native bytes and HLD intent. Field and regression source match the prepared worker. The actual canonical compiler exits0 and41focused positive functions pass: seven direct scanner guards, qualified styles append with original declines, the public50case test with586parts per mode, complete F365own21, F347staging, five inherited F364and five Source/caller controls. All358inputs remain exact. Public byte decomposition remains497equal,52BOM-only,37BOM-plus-declaration and zero other. Both repeated modes retain exactly the two known T5main-part67byte changes under F359. This is not idempotence acceptance.
+
+Applicable formal Base8semantic failures, fixed/restored assertions,13fresh semantic mutants with precise direct/inherited attribution and strict affected scoped checks remain preserved. Actual independent nonauthor code microscope e3db6b0a reports0defects0smells0nitpicks. Reviewed status policy passes256tests with2skipped in73.704s. Elapsed times identify orchestration and do not qualify performance.
+
+The INT confirms the explicitly approved genuine LOCAL regression provider gate is satisfied after reviewed integration and earned interaction checks. Dependency status may be done/completed with its active owner cleared. The plan remains approved. A future F359claim must include this actual source ancestor. F357full styles publication and F359repeat bookmark growth remain separately owned.
+
+All final A12/workspace/Source/resource/schema/native Word16.115/installed Python/bindings/CLI/WASM/F286NativeAll/PythonAll/RSS/timing/hash49/risk/hosted CI/three-host SemVer/full verify/sprint review and delivery acceptance remain pending. No oracle, final application qualification, new Source authority, allowance or baseline change is claimed. AS_BUILT, SPRINT_TRACKER and final plan completion wait for actual final acceptance. The completed-status policy follows these exact metadata changes.

@@ -80,7 +80,7 @@
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | done | - |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | pending | - |
 | F-X342 | Write retained run content without redundant namespace declarations | S | done | - |
-| F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | in-progress | codex |
+| F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | done | - |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | pending | - |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
@@ -922,3 +922,13 @@ unchanged selected-function/product scope, never fabricate new executions.
 Independent pass2must reach0defects0smells0nitpicks before prepare or LOCAL.
 All current10/8/48+24/Source/atomicity observations remain true at their original
 boundary. No final acceptance, consumer unblocking, baseline or delivery claim.
+
+## F-X343 genuine LOCAL marked-content provider checkpoint
+
+Actual canonical source integration b431addb1e7066bfc774d008a8190a6f47297853 composes the reviewed F343 repair with current F365 and F347. Exact disjoint three-way reconciliation and reversal preserve all prior Native bytes and HLD intent. Field and regression source match the prepared worker. The actual canonical compiler exits0 and41focused positive functions pass: seven direct scanner guards, qualified styles append with original declines, the public50case test with586parts per mode, complete F365own21, F347staging, five inherited F364and five Source/caller controls. All358inputs remain exact. Public byte decomposition remains497equal,52BOM-only,37BOM-plus-declaration and zero other. Both repeated modes retain exactly the two known T5main-part67byte changes under F359. This is not idempotence acceptance.
+
+Applicable formal Base8semantic failures, fixed/restored assertions,13fresh semantic mutants with precise direct/inherited attribution and strict affected scoped checks remain preserved. Actual independent nonauthor code microscope e3db6b0a reports0defects0smells0nitpicks. Reviewed status policy passes256tests with2skipped in73.704s. Elapsed times identify orchestration and do not qualify performance.
+
+The INT confirms the explicitly approved genuine LOCAL regression provider gate is satisfied after reviewed integration and earned interaction checks. Dependency status may be done/completed with its active owner cleared. The plan remains approved. A future F359claim must include this actual source ancestor. F357full styles publication and F359repeat bookmark growth remain separately owned.
+
+All final A12/workspace/Source/resource/schema/native Word16.115/installed Python/bindings/CLI/WASM/F286NativeAll/PythonAll/RSS/timing/hash49/risk/hosted CI/three-host SemVer/full verify/sprint review and delivery acceptance remain pending. No oracle, final application qualification, new Source authority, allowance or baseline change is claimed. AS_BUILT, SPRINT_TRACKER and final plan completion wait for actual final acceptance. The completed-status policy follows these exact metadata changes.
