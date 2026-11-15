@@ -6,8 +6,7 @@
 **Depends on**: F-X340
 **Test gate**: regression
 
-Private revision 2 mechanism proposal by Codex agent `/root/contract_337`, derived from the pinned canonical draft. This complete candidate supersedes the r1 mechanism and stale provider-readiness text only in private. The canonical draft and original evidence remain untouched. No prototype, semantic execution, independent verdict, API approval or fixed GREEN is claimed. The designer cannot independently review this contract.
-
+Canonical revision3 design draft adopted by the INT after full423line candidate/HANDOVER read and complete source/evidence authentication. Normal prototype author `/root/contract_334` continues revision2 by `/root/contract_337`. INT explicitly granted this bounded private Source phase before design approval. Current actual proof below supersedes R2 pending-execution wording only. The canonical plan and earlier private evidence remain unchanged. This is draft, with independent nonauthor contract review and INT approval required. Neither author may perform that independent review. No formal claim, implementation completion or final qualification is supplied.
 ## Problem
 
 settings.rs:3222 rewrite_group_children and :3327 rewrite_child_in_raw insert generated fixed-prefix w children beneath an existing group start tag. They calculate that group's scope for selecting existing children, but do not qualify the generated fragment for that scope. If a qualified Word group binds w to a foreign URI, new modeled children and their w attributes land in the foreign namespace. In-memory getters can succeed before save, while reopened values disappear. The registered Q-S961-INT-59 is F347, not a new finding.
@@ -24,9 +23,9 @@ Original F340 review Outside1:315-350 gives actual FV1 document-variable loss an
 
 ## Dependency readiness
 
-Current docs/sprints/BACKLOG.md:922 lists F340 done and :929 lists F347 pending. INT reports F340 source integration 2ca7ce3b and LOCAL checkpoint 7090e485. That resolves the historical provider implementation blocker, not F347 design approval, claim or proof. Current settings and numbering sources remain exactly the r1 pins, while Native document/field sources have changed since r1. SOURCE-PINS.json authenticates this actual snapshot. Re-pin all actual source/config inputs again at any authorized prototype or implementation, preserving current F334/Q88, F331, F337, F340 and later integrated repairs. No old full prototype file overwrite or retired target reuse.
+F340 is actual LOCALdone at source2ca7ce3b/checkpoint7090e485, while F347 remains pending with this draft. That resolves the old provider blocker, not design approval or formal implementation. The exact R3 snapshot and all current Source/config pins are recorded below in EXPORT.json and ORIGINAL-358.json. R2 SOURCE-PINS.json belongs to its immutable design-2 package, not this new producer.
 
-Historical F340 contract1 describes actual probe observations, saved wrong-namespace elements and reopened missing values. Retained r2-proto-probe.log contains FW2/FV2 residual outputs. R1 inspected those source/log records. R2 reused that attributed observation and reread the original contract without compiling, invoking a library or making a new Base/fix execution. Current defect applicability is source-traced, not a current product GREEN. No dependencies on a retired Cargo target are introduced.
+Historical F340 Outside1 and retained FW2/FV2 outputs remain attributed to their original producer. R3 additionally executes the real current-provider Base/fixed consumers. A future formal claim must re-pin then-current committed F334/Q88/F331/F337/F340/F361/F364 and other integrated providers, preserving their actual code. No old whole prototype transplant or retired target reuse.
 
 ## Approach
 
@@ -50,12 +49,12 @@ Proposed algorithm:
 1. Empty children return borrowed immediately. For nonempty children, determine the effective final w binding at the actual group Start or Empty event using word_prefixes_at with the final-root Word binding as the inherited seed. Preserve the original inherited_prefixes computation separately for selecting existing modeled children. The final seed is justified only because both concrete callers run the checked outer root writer after group rebuilding. A comment at the helper and both calls must name that invariant. No earlier root preflight is added.
 2. If the group's local declarations leave w bound to Word, borrow children unchanged. This includes alias/default original roots lacking w, local correct w, and no local declaration. An explicit group binding of w to another URI requires child-local closure. Compare decoded namespace URI identity through existing word_prefixes_at, not raw strings. Original namespace readers and their malformed/duplicate policy remain authoritative, with no new general validation.
 3. For a shadowing group, read only the fresh generated fragment with quick_xml, keeping top-level depth. Each top-level generated w child must bind w to Word locally before placement, thereby qualifying its w attributes and nested generated elements. Reuse ensure_fixed_word_prefix on the generated top-level BytesStart. Preserve an already correct local declaration and retain its raw spelling. Refuse an explicit conflicting declaration rather than overwrite it. Current typed producers never emit namespace attributes, so that fault is a private precondition control, not a newly observed public failure.
-4. Preserve every generated byte except the needed top-level declaration additions. Reuse the existing event writer with unchanged raw BytesStart attribute payload, never decode/reconstruct value attributes. Top-level Empty and Start roots each get their own declaration, nested children inherit. Assert exact byte identity outside those insertions. Returning a Cow avoids an extra fragment copy when no insertion is needed.
+4. Preserve every generated byte except the needed top-level declaration additions. Reuse the existing event writer with unchanged raw BytesStart attribute payload, never decode/reconstruct value attributes. Top-level Empty and Start roots each get their own declaration, nested children inherit. Assert exact byte identity outside those insertions. The no-shadow Cow fast path avoids an extra fragment copy. A shadowed private already-closed fragment is inspected and can use a temporary buffer before returning the original borrowed slice, with no claimed allocation-count measurement.
 5. Both consumers compute the qualified replacement once after the existing group-root scope calculation, before any use of that replacement. Add the same calculation to the actual Empty-root insertion branches. Use that one slice at all existing insertion points. Keep each removal-only branch, repeated-group policy, ordering, old child selection and unknown-event transport unchanged. No blanket changes to rewrite_ordered_child, OfficeMath or root prefixes.
 
 The physical group start, alias/default spelling, foreign xmlns:w and producer attributes remain unchanged. A retained ns0:docVars with local foreign w keeps that binding while its generated w:docVar receives a local Word binding. Fresh groups and correctly bound groups gain no extra child declarations. Root-conflicting w still refuses through the old outer writer, after its old preceding group work. Do not move that refusal ahead of earlier raw/group parsing failures. Malformed or unproved raw fragments do not acquire a new accepted route.
 
-A retained child can spell exactly the same `<w:docVar xmlns:w="..." .../>` as a generated child. XML syntax, bytes, a namespace declaration, successful parsing or equality to generated output does not prove origin. The helper is never invoked on captured producer children, arbitrary source_xml, dataSource/headerSource/odso payloads or raw fragments. Its proof is the call graph from the exact typed writers listed below. Modeled children intentionally replaced by those setters keep their existing canonical replacement behavior, while unselected producer bytes retain their existing preservation boundary.
+A retained child can spell exactly the same `<w:docVar xmlns:w="..." .../>` as a generated child. XML syntax, bytes, a namespace declaration, successful parsing or equality to generated output does not prove origin. The helper is never invoked on captured producer children, arbitrary source_xml, dataSource/headerSource/odso payloads or raw fragments. Its proof is the call graph from the exact typed writers listed below, plus the actual current public and lower callers in revision3. Modeled children intentionally replaced by those setters keep their existing canonical replacement behavior, while unselected producer bytes retain their existing preservation boundary.
 
 ## Consumer map
 
@@ -85,10 +84,10 @@ Intentional output repair: child-local Word declarations only under groups whose
 
 | Contract | Exact boundary | Evidence status |
 |---|---|---|
-| Generated closure | Actual retained group local scope against checked final-root binding, every top-level generated Word child, both element/attributes | Historical FV1/FV2/FW2, revised current Base/fix pending |
-| Source preservation | Retain group prefix, foreign mapping and opaque children, do not rewrite root scope | Current two-helper source trace, actual byte assertions pending |
-| Read/edit/reopen | Existing Native variables/compat/mailmerge values agree after reopen | Historical silent-loss reproduction, current composition pending |
-| Refusal/no-op | Existing root-conflict and malformed refusal, empty removal and no-op behavior | Explicit controls required, no new root support or public API |
+| Generated closure | Actual retained group local scope against checked final-root binding, every top-level generated Word child, both element/attributes | Actual current Base namespace/getter RED, fixed and restored GREEN, historical fixtures remain attributed |
+| Source preservation | Retain group prefix, foreign mapping and opaque children, do not rewrite root scope | Both actual helpers and group forms, complete retained twins/raw bytes, no-op and no-w controls pass |
+| Read/edit/reopen | Existing Native variables/compat/mailmerge values agree after reopen | Actual16 Native contexts, same getters/snapshot and reopened values, normal/alternate settings owners |
+| Refusal/no-op | Existing root-conflict and malformed refusal, empty removal and no-op behavior | Actual unchanged root/entity error order, empty/removal/missing controls and staged rollback, no new root support/API |
 
 ## Test matrix
 
@@ -112,7 +111,9 @@ A8 no-op saves are exact retained-source byte comparisons, canonical good-input 
 
 ## Test plan
 
-A representative design prototype requires a separate explicit Source lease on this concrete proposal. Actual prototype proof and independent nonauthor contract review precede design approval and formal claim, with no approval-before-proof cycle. F340 is now LOCAL complete, but no F347 prototype or current composition has executed. Use actual current integrated sources, never the old custody prototype as shipping source. Authenticate explicit cwd/manifests/complete inputs/config and unique target per tree. Base tests compile and fail qualified namespace/reopen assertions for docVars/mailMerge/compat while correctly bound controls pass. Fixed same tests pass. Add lower tests in existing settings.rs module and Native asserting regression in existing regression_test.rs or existing integration_test.rs, no new test binary/file.
+The INT granted revision3 representative proof on the exact snapshot below. Actual prototype Base/fixed observations now exist and independent nonauthor review remains required before approval. A future formal claim must re-pin current committed providers, use its own fresh target and earn actual claim-Base RED/GREEN. No historical prototype replaces that work.
+
+Tests are in the existing settings.rs module and integration_test.rs. INT separately adopted ONE cfg(test) function in the existing Native document.rs test module for actual once-only staging and rollback. That file has test-only changes, with unchanged production. No new shipping file/module/test binary.
 
 Concrete discriminating mutants: parent-root scope instead of group scope, skip qualification in list writer, skip qualification in single-child writer, treat any prefix named w as Word regardless URI, qualify elements but not w attrs via wrong prefix strategy, qualify only first generated sibling, hoist Word declaration onto group overwriting foreign w, emit redundant declaration under correct parent, namespace scope leak from self-closing sibling, drop unknown child/alter insertion order. Each must compile and fail a named semantic/preservation assertion. If an impossible generated fragment mutation cannot reach an actual caller, do not count it as a kill. Source/target restored sequentially with receipts. A mutation comparing namespace by URI identity is necessary, simple output prefix assertions are insufficient.
 
@@ -128,16 +129,19 @@ Parser/serializer: HLD04 preservation/qualified ownership and HLD06 sequence rul
 
 ## Implementation checklist
 
-- [ ] Confirm recorded F340 LOCAL checkpoint and re-pin actual composition before claim, authenticate current shared lower settings source and own exclusive targets.
-- [ ] Actual compiled BaseRED/fixedGREEN for variables/mailmerge/compat and both splice paths, good-bound controls unchanged.
-- [ ] Add one semantic fragment-qualification helper in existing settings.rs, actual group local shadowing against the checked final-root guarantee, no outer canonical prefix rewrite.
-- [ ] Qualified element/attr, source/foreign unknown order/no-op preservation, callback/staged-getter/save/reopen and removal controls.
-- [ ] Meaningful compiled mutants and exact restore, no duplicate baseline repins.
-- [ ] HLD10 bounded edits, earned scoped checks, independent contract/code microscope until0D0S0N, integrated final riders retained.
+- [x] Actual F340 LOCAL checkpoint and new current-provider prototype export, own exclusive target, complete358 guards.
+- [x] Genuine compiled original-producer RED and fixed/restored GREEN for all fresh families, both splice writers and both group forms, with no-w controls.
+- [x] Minimal private helper and four caller placements, original owner selection and final-root guarantee preserved, shipping settings.rs only.
+- [x] Qualified elements/attributes, all65 compatibility options,13 mailMerge members, retained twins/raw references, no-op/removal/error and actual Native staging proofs.
+- [x] Ten meaningful compiled semantic mutants, exact restoration and real post-restore rebuilds. Failed setups retain no semantic credit.
+- [x] Current strict affected all-target/all-feature checks, formatting, prose,26 adapters and real diff check, no baseline write.
+- [ ] Independent nonauthor design contract review and INT approval of this candidate.
+- [ ] Fresh formal claim/start on actual current committed providers, actual formal RED/GREEN and scoped evidence, HLD10 edits and independent code microscope.
+- [ ] Reviewed integration and all named final acceptance/delivery riders.
 
 ## Contract closure
 
-Source inventory identifies exactly two generated group-splice helpers and all consumers. Q59 is already registered, historical observations retained and not reclassified as current execution. No code prototype, new BaseRED/fixedGREEN, mutant or gate ran here. F340 actual LOCAL completion is distinct from F347 readiness. F347 remains draft with all representative proof and independent approval pending. No truly new outside finding asserted.
+All eight original A-ID promises above remain intact. Actual producer origin is the concrete typed caller graph, not byte/declaration similarity. No public API or Source policy is added. Two existing splice writers retain original owner selection, and their checked final-root guarantee bounds the new closure. The complete actual proof and earlier failed attempts are separately identified below. This draft does not self-approve, supply a formal claim or complete a provider.
 
 ## Open questions
 
@@ -163,7 +167,7 @@ settings.rs holds source_xml:551, records it on parse:828 and returns its clone 
 
 The proposed helper adds one group-local namespace inspection and, only for a shadowed destination, one linear generated-fragment pass plus a generated output buffer. Existing group and outer settings scans remain. Its additional output is exactly the sum of required declaration insertions across top-level generated roots. Use checked length arithmetic for any new preallocation, consistent with existing allocation/error conventions, with no padding or numerical quota change. The qualified Cow lives for one group rewrite and drops before the outer complete settings rewrite where possible. No cross-operation cache or extra complete source clone is introduced. This is a finite complexity proposal, not measured instrumentation, proof of free work or a change in Source/Field resource contracts. Actual allocation/error transport, exact output lengths and applicability to current Native publication must be proved in the separately authorized prototype before approval.
 
-## R2 finite discriminating proof recipe
+## R2 finite discriminating proof recipe, retained contract
 
 Use existing settings.rs tests for a table over docVars, compatSetting, compatibility-toggle and mailMerge list/member paths. For each family run zero/one/three generated children where admitted, Start-End and Empty group forms, root w/alias/default and group Word alias/default forms. Destination modes are local foreign w, local Word w, no local w under a root already binding w, and no local w under an original alias/default root lacking w. A namespace resolver must inspect expanded element AND attribute names after mutation. A literal prefix count alone is insufficient. The no-w alias/default cases must assert the outer writer's one root declaration and zero new child declarations. Local URI character references resolving exactly to Word are positive no-insertion controls.
 
@@ -173,10 +177,279 @@ Producer-preservation twins must include an opaque retained Word child and forei
 
 Keep the original ten named mutant intents. Strengthen the redundant-declaration mutant with the original alias/default-no-w case. A mutant using original root scope without the group's local shadow must fail expanded-name assertions, while one treating any missing original w as requiring a child declaration must fail exact output. Add no extra count claims: each variant earns semantic credit only after actual compile, identified binary and named assertion failure. A private generated-conflict guard is a fault control rather than an unreachable shipping mutation kill.
 
-Hard pending gates are the actual Base RED for current silent-loss fixtures and good controls, fixed output/reopen GREEN, both Empty/Start call paths, all fresh families, current Native F340 and retained/source boundary comparisons, meaningful mutants, exact source restore, checked allocation/error behavior and independent nonauthor contract review. No prototype, direct binary, native application, schema validator or runtime measurement ran in this read-only phase. Final suites, Python/WASM, 49-entry hash check, source union, Word/hosted CI/three-host SemVer and other applicable sprint riders remain the integrated gate. Never rerecord a baseline.
+Those proof obligations were pending in the R2 read-only phase. The actual R3 proof below discharges bounded prototype correctness and scoped checks, with independent contract review still pending. R2 itself ran no prototype or application. Final suites, Python/WASM, 49-entry hash check, source union, Word/hosted CI/three-host SemVer and other applicable sprint riders remain the integrated gate. Never rerecord a baseline.
 
-## INT revision2 draft disposition
+## INT revision2 mechanism adoption
 
-The INT fully read HANDOVER618fffd9 and all176candidate lines, verified exact source/candidate pins and preserved the complete private phase in new custody. Adopt the concrete group-local shadowing mechanism for prototype consideration. Both actual caller chains supply final root w=Word through rewrite_ordered_child, so an original alias/default root missing w does not justify redundant child declarations. Actual caller-generated provenance remains mandatory, byte-identical retained twins stay outside this helper. Preserve old root-error order, original owner selection scopes and all A1-A8/source/unknown/staged/final gates.
+Before R3, the INT adopted the group-local shadowing mechanism for prototype consideration after reading R2. Both actual parent chains guarantee final root w=Word or their old late error. Missing original w alone requires no child declaration, and retained origin is never inferred from bytes. That disposition approved neither a plan nor a fixed result. The original full R2 disposition remains in its unchanged canonical/private package. R3 actual outcomes below now replace only its earlier pending-execution state. Independent contract review and INT design approval remain required.
 
-This supersedes the original draft mechanism/readiness wording and fixes the prototype/approval sequencing text only. No Source or public API approval, runtime/GREEN or independent verdict is supplied. Actual current F340 provider composition, real Base/fixed/mutant/restoration/error/allocation proof and independent contract closure remain HARD pending. Plan stays draft, HLD10 remains the work list and all final riders/immutable49baseline remain.
+## Revision3 actual provider snapshot and provenance
+
+One new physical tree `/private/tmp/s961-f347-design-3/tree` and its exclusive
+`/private/tmp/s961-f347-design-3/target` are used sequentially. CanonicalHEAD is
+733c35ef531c317b45e7db415faf55286155a808 plus the actual staged reviewed F342
+providers. This is explicitly a working-source provider composition, not a
+committed claim Base. All5007 tracked source files match canonical before and
+after export. No .git, untracked360 review, target or held worktree is copied.
+ORIGINAL-358.json hashes to55628966b93bf93cf622aa8cb25ba85bf9b15f00a2d64b1b41895d2a77e67526.
+Original Field88669238, Templatef8c1710f, NativeDocd7bb10a0 and lower77b779b1/
+66decbf9 preserve current F334/Q88/F331/F337/F340/F361/F364 and18 F320 pins.
+Later canonical F360 integration does not retroactively change this snapshot.
+Original integration source is archived from the matching733c35ef Git object.
+
+All Cargo runs use pinned Rust1.97.1, locked/offline/jobs2, stack8388608 and
+consistent DEV/TESTopt1 semantic profiles. Absolute UVPython3.12.13 orchestrates
+and generic Python is pinned ahead of system paths. Exact features and profile
+are in actual artifact receipts. No NativeAll, Word, rendering or performance
+qualification is inferred.
+
+## Existing public contract, defaults and unchanged policy
+
+No new public signature or default. Actual Native calls remain:
+
+| Existing callable | Exact boundary |
+|---|---|
+| document_variable(name: &str) -> Option<&str> | Borrowed value, missing None, no new collection getter |
+| set_document_variable(name: &str, value: &str) -> Result<()> | Existing key replacement, empty string distinct from removal |
+| remove_document_variable(name: &str) -> Result<Option<String>> | Missing None, unchanged no-op policy |
+| compatibility_settings() -> &[CompatibilitySetting] | Existing ordered model values |
+| set_compatibility_setting(name: &str, uri: &str, value: &str) -> Result<()> | Existing compound key and selective removal policy |
+| remove_compatibility_setting(name: &str, uri: &str) -> Result<Option<CompatibilitySetting>> | Existing absence/ambiguity policy |
+| compatibility_option(option: CompatibilityOption) -> Option<bool> | Absence distinct from false |
+| set_compatibility_option(option: CompatibilityOption, enabled: bool) -> Result<()> | Existing true/false encoding and schema slot |
+| remove_compatibility_option(option: CompatibilityOption) -> Result<Option<bool>> | Missing None, no namespace addition for empty replacement |
+| mail_merge_settings() -> Option<&MailMerge> and set_mail_merge_settings(value: MailMerge) -> Result<()> | Same13 optional members and existing narrow semantics |
+| remove_mail_merge_settings() -> Result<Option<MailMerge>> | Existing retained-opaque-group policy |
+| mail_merge_package(&self) -> Result<Option<MailMergePackageOptions>> | Actual immutable graph/snapshot getter, not an invented snapshot type |
+| set_mail_merge_package(options: MailMergePackageOptions) -> Result<()> | Existing graph/source validation and staged commit |
+| remove_mail_merge_package() -> Result<bool> | Actual Boolean result, not Option |
+
+No numeric conversion, rounding, unit, accepted owner, parameter omission or
+handle-lifetime policy changes. Existing MailMerge Option fields keep their
+prior defaults and bounds. Lower error partial-model behavior remains its old
+policy. Native staging owns atomic publication. No public callback is added.
+Python same-input binding qualification remains final. No CLI/WASM entrypoint
+is added, and final compatibility union remains authoritative.
+
+## Actual A-ID evidence map and local discriminator names
+
+| A-ID | Actual bounded evidence | Remaining boundary |
+|---|---|---|
+| A1 | Lower matrix variables, Kept/ProbeVar/empty escaped UTF8 values, repeated lists/removal, Native variable getter/update/reopen at both owners | Formal current-claim and final binding/Word |
+| A2 | All13 actual lower modeled members and order, Native package full settings/snapshot/reopen and relationships | Formal claim and final schema/Word |
+| A3 | All65 CompatibilityOption variants with both Boolean values, remove/missing controls, compatibility list and Native actual first group | Formal claim and final binding |
+| A4 |64 rows across w/q/default root/group, local foreign/correct/missing w, charref root URI and local URI, both group forms | Final integrated Source/schema union |
+| A5 | Complete retained twins/comments/CDATA/PI/group lexical bytes, raw dataSource/headerSource/odso, opaque part and relationship ownership | Final complete integrated preservation corpus |
+| A6 | Both list/single splices and Empty/Start group branches, multiple fresh children, no-w child-declaration0 controls, original self-closing sibling scope | Fresh formal Source re-pin |
+| A7 |16 Native contexts normal/alternate owner, actual once-only stage success and mutation-then-Err complete byte/model rollback | Installed Python and final current-provider union |
+| A8 | Exact retained no-op bytes, borrowed no-shadow fragments, original canonical-module controls and expected unchanged49 | Actual final hash49 and native qualification |
+
+Five lower tests are fx347_generated_settings_groups_preserve_values_and_actual_namespaces,
+fx347_every_compatibility_option_roundtrips_and_removes,
+fx347_original_owner_scope_empty_groups_and_error_order_stay_distinct,
+fx347_repeated_lists_and_raw_merge_members_keep_their_original_scope and
+fx347_fresh_closure_borrows_without_shadow_and_bounds_insertions.
+The last is a post-introduction private helper guard, absent from original
+producer builds rather than falsely labelled compile RED. Its Start fragment
+and impossible conflicting namespace are private transport/fault controls,
+not admitted public arbitrary-XML inputs or shipping-caller mutation kills.
+
+Native integration functions are
+fx347_public_settings_and_merge_keep_values_at_actual_relationship_owner and
+fx347_relationship_shadow_keeps_closed_source_leaves_and_foreign_payload.
+The actual Native test-module function is
+fx347_settings_staging_invokes_once_and_rolls_back_after_prior_change.
+The five real upstream Source tests exercise foreign producing rejection,
+generated roles/sticky failure, current writer-source/copy ledger, related
+picture source and recursive selected-note/glossary source. No fake payment,
+new Source authority or disabled meter is introduced.
+
+## Actual original and fixed outcomes
+
+Final original lower producer prefix is byte-identical to the export before
+new tests. Its corrected four Base assertions run with build0 and1PASS3FAIL,
+all64 rows and130 option observations reached. The helper-only fifth test is
+not present. The fixed and post-restoration lower five tests pass. An affected
+settings-module immutable replay gives original33PASS3FAIL and current37PASS,
+no ignores. All32 existing settings tests are preserved and pass.
+
+The actual unchanged Native producer completes all16 final contexts with its
+successful build before assertion101. All four family mutations lose reopened
+values/qualification under a true first-owner wshadow, at normal and alternate
+settings paths. The mailmerge package can reparse output before returning, so
+its live getter also fails. Correct no-w cases pass. Fixed and restored actual
+builds pass all16 and both Native tests. The Native once-only/rollback test and
+all five actual Source controls pass on both sources.
+
+Relationship-prefix challenge is inherited F340 behavior, not another F347
+repair. The original graph with locally closed r:id leaves is actually admitted
+before mutation under group r=urn:foreign-r. The actual package setter and
+reopen succeed, all4 relationship IDs resolve the actual relationship URI,
+retained headerSource bytes remain exact and an opaque r:flag stays foreign.
+field.rs placed_merge_element at24166 closes fresh used bindings. headerSource
+at23881 is Keep, with no fresh headerSource authoring route. No new r defect,
+intake or extra F347 namespace policy is inferred.
+
+## Failed attempts and observer/lint transport
+
+Initial raw-string formatting error has no semantic credit. First Native build
+fails on a test-only bool/Option misuse. The next Native build fails only on
+the new staging test assuming a nonexistent Native collection getter, corrected
+to the actual private settings model accessor. Both compile failures remain
+separate. Later11-row public execution stops at an actual live mailmerge getter
+failure, then the carrier accumulates it and completes16. A default first compat
+group initially made later appended-shadow compat a valid repeated-group
+positive. The final fixture shadows the real first owner. Earlier evidence is
+not relabelled as the decisive Native shadow test.
+
+The first fixed lower outcome is4PASS1FAIL solely because its observer compared
+raw namespace URI spelling in ctx7. Pinned quick-xml0.41 name.rs:339-357 explicitly
+states Namespace is non-normalized and entity references remain unexpanded.
+Only the independent test observer is corrected to expand URI references.
+The exact original lower producer is rebuilt/re-executed with the corrected
+assertions before restoring fixed GREEN. Root URI character-reference coverage
+is also explicit. Production namespace policy is unchanged by observer work.
+
+Ten mutation attempts are real semantic kills after successful builds. An
+initial variant-construction lookup failure occurs before mutation. M7 first
+fails compilation on unsupported FromUtf8Error conversion, with no kill credit.
+The corrected M7 really compiles and fails the retained foreign group-start
+assertion. A continuation then reads the wrong older receipt after that actual
+completion. Metadata is corrected against the real new source/exe/log/receipt,
+without rerunning a completed criterion or crediting the compile failure.
+
+First scoped check0 and strict Clippy101 are preserved. The sole lint is an
+unused mut in the new rshadow integration getter. Only that one token changes,
+all357 other inputs and every shipping/lower assertion byte remain exact.
+TEST-LINT-APPLICABILITY.json retains old/new full manifests and precise ten
+lower-mutant applicability. No old full358 execution is relabelled. Actual
+postlint rebuilt current GREEN and all current scoped checks follow.
+
+## Ten actual meaningful compiled mutants and restoration
+
+| ID | Real shipping fault | Actual named failure domain |
+|---|---|---|
+| M1 | Final-root scope substituted for local group shadow | Real namespace/getter/options/raw caller assertions |
+| M2 | List writer skips fresh closure | Variables and compatibility lists |
+| M3 | Individual writer skips closure | Compatibility options and mailMerge |
+| M4 | Prefix name w treated as Word regardless URI | Actual foreign-w child/attribute/getter failures |
+| M5 | Element gets a separate Word prefix while w attrs stay foreign | Actual typed getter/attribute contract |
+| M6 | Only first generated sibling closed | Real multiple-variable/compatSetting caller |
+| M7 | Group foreign-w binding overwritten instead of closing children | Exact retained group start3/false/variables |
+| M8 | Always close even where final parent already supplies w | Canonical and original alias/default no-w declaration controls |
+| M9 | Empty sibling scope leaks into later owner selection | Actual original-owner scope isolation |
+| M10 | Unknown retained child dropped by single-child writer | Real retained twins/raw-member preservation |
+
+Each of10 compiles0, executes actual shipping caller assertions and exits101.
+No mutation is credited solely from a private helper fault control. Some tests
+abort at their decisive preservation assertion, so no all64-mutant completion
+is invented. M1-M6, M7 and M8-M10 have separate authenticated continuation roots.
+Every variant restores its exact358 Gold. After the one test-only lint token,
+shipping/lower-source applicability remains exact and current full358 rebuilds
+are separate. MUTANTS-VERIFIED.json records actual source, executed artifact,
+profile, failure and restoration provenance.
+
+## Finite work and actual Source boundary
+
+No-shadow and empty replacement return the original Cow slice. Only a genuine
+group-local shadow inspects generated fragment events and owns one output
+buffer, initially allocated to the known original fragment length. No unchecked
+new length sum is used for that allocation. Added top-root start-tag lengths
+and total projected output growth use checked subtraction/addition. Typed2
+and private Start/Empty tests prove exact added declaration bytes, unchanged
+other bytes and nested inheritance. Existing Vec allocation conventions remain,
+with no OOM measurement or fabricated quota payment. No runtime overflow/OOM
+claim is made from finite fixtures. Actual code and tests establish the finite
+one-pass mechanism and bounded output growth, not RSS/timing acceptance.
+
+Only actual caller-generated fragments enter this helper. It has no Work,
+FieldXmlEmission, grant, Source identity or Original-role parameter. The actual
+upstream Source tests pass without any new authority, budget or meter change.
+No preserved source is normalized or routed through generated-fragment closure.
+Native complete-byte/model rollback is distinct from lower setter error policy.
+
+## Current scoped gates and future qualification
+
+Current affected rdocx-oxml/rdocx all-target/all-feature check and strict Clippy,
+workspace formatting, prose,26 adapters and whitespace check all exit0 after
+postlint rebuilt GREEN. The export carries no .git. Adapter check uses the
+unchanged existing explicit-root check/expected_files functions. Prose receives
+all original gated tracked Markdown paths explicitly. A private baseline index
+built from exact original three source files supplies a real git diff --check
+with raw0, without canonical Git state or any repository commit. No CLI failure
+is relabelled successful. Source/config358 guards match over each command.
+
+A future formal implementation must re-pin actual committed current providers,
+repeat genuine claim-Base RED/fixed GREEN, implement the exact HLD10 work list,
+refresh earned scoped checks and obtain independent code microscope. The
+bounded regression is the local correctness gate, not native application or
+schema qualification. Any actual future provider-prefix exception requires its own explicitly approved
+genuine LOCAL gate, real formal consumer, reviewed source ancestor, focused
+interactions and passed status policies, with final debt retained. F350 is not
+a declared F347 consumer. No prefix exception or completion is adopted here.
+
+Full workspace/Source/resource/schema/risk, installed Python/bindings, CLI/WASM,
+Word16.115/native/oracles, hash49, hosted CI, three-host SemVer, RSS/timing and
+final verify/review/delivery remain pending. No sample generation, baseline
+rewrite, formal claim/status/commit or canonical plan write occurs here.
+
+## Rejected alternatives
+
+- Hoist or rename the retained group: changes producer scope and opaque bytes.
+- Close on missing original w: redundant children under the checked final root.
+- Normalize all imported fragments: declaration spelling is no origin proof.
+- Repair r or Source quotas here: actual inherited r control already passes,
+  and this helper has no authority or payment surface.
+- Rewrite whole Native/old prototype files: loses actual integrated providers.
+
+## HLD10 proposed intent for formal implementation
+
+Generated docVar/compatSetting/compatibility-toggle and bounded mailMerge child
+roots bind Word locally only when their actual retained group shadows final w.
+The group QName, producer declaration and opaque children stay untouched. A
+successful outer settings writer supplies root w or preserves its old error.
+Missing original w alone needs no child declaration. Existing Native getters
+and relationship-owned settings publication retain corrected values through
+save/reopen, with unchanged staged graph/error behavior. Raw relationships and
+retained headerSource/odso/dataSource keep their actual namespace context.
+HLD04 already specifies preserved namespace intent, no extra HLD file selected.
+
+## Final phase boundary
+
+Shipping source, tests and HLD intent are frozen. Product Source lease returned
+to INT after actual current gates. Only private evidence/candidate/HANDOVER
+metadata follows. Draft status remains. Actual independent nonauthor contract
+review and INT approval are still HARD pending. Both R2 and R3 authors are
+excluded from supplying that independent verdict. No Source/target hold is
+needed after the final evidence handoff.
+
+## INT revision3 adoption before independent contract review
+
+The INT fully read all423private candidate lines and HANDOVERd853ca68, including
+actual caller/origin/error/work proof, all8AIDs,10compiledshippingmutants and
+failed setup/URI-observer/lint/receipt transport boundaries. All5414final files
+and358source identities authenticate. Complete5416file durable custody manifest
+`4dc69119eb64534a0eec0f18f38a7a287c6f89ae6e02821607fcc7dbece6f46f`
+preserves the whole frozen private source/evidence before this adoption.
+
+Adopt the bounded existing Settings helper and four caller placements for
+independent contract consideration. Actual inherited F340relationship closure
+passes its rshadow challenge, no new rpolicy or outside finding. Corrected
+original Base namespace/getter assertions and fixed/restored outputs retain
+their exact source/artifact attribution. The single test-only lint correction
+changes no shipping/lower-mutant boundary, without relabelling historical full
+manifests. Both normal authors remain excluded from independent review.
+
+The speculative F350prefix example is removed because no such formal dependency
+exists. Actual formal implementation still needs a fresh then-current committed
+Base, tests-first semantic RED, fixed focused regression/Source/error/preservation
+controls, HLD10 work list, strict scoped gates and independent implementation
+microscope. Reviewed integration in batch retains approved plan and final
+acceptance debt. No provider-prefix exception is approved by this draft.
+
+Plan remains draft and feature pending. No API, namespace admission, Source
+authority, work allowance, dependency or baseline change is approved. Actual
+current342/360/364/365-adjacent source must be re-pinned instead of old whole
+Native or Field substitution. All final workspace/Source/resource/schema/risk/
+binding/Python/CLI/WASM/native/Word/hash49/CI/three-hostSemVer/RSS/timing/full
+verification/review/delivery obligations remain.
