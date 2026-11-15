@@ -730,3 +730,11 @@ The INT adopts the read-only r5 M1/M2 recommendations as draft direction only: r
 ## F-X358 revision2 concrete consumer draft
 
 The INT adopts the read-only r2 consumer/index/Field/source/geometry clarifications, preserving the entire original contract and all hard B1-B4 gates. Direct, accepted, content-item and Ruby ordinals are distinct. Owned base text cannot be a borrowed-str aggregate, outer inheritance needs the real resolver, and current Field completion must precede first serialization. Nested Ruby, raw required slots/private fact equality and positive geometry continuity remain explicit unresolved mechanisms. No model/API/unsupported-input/geometry policy is approved. Actual Source/prototype/independent closure, F345 and final F286/binding/native/Word/hash/SemVer/risk gates remain pending.
+
+## F-X342 Source-frame finding, Q-S961-INT-96
+
+Independent implementation microscope pass1c5362bb9 reports2 defects0 smells0 nitpicks. D1 is registered within existing F342 Source/Publication acceptance: its retained-property helper sees a Source paragraph's own emitted frame and can delete a retained declaration despite Source role. The INT adopts role-preserving replay and real source_model_paragraph/nested Source regression proof. New runtime cases are unexecuted. This is an introduced implementation correction, no duplicate F-ID or Source-credit policy change.
+
+## F-X342 decoded-binding finding, Q-S961-INT-97
+
+The same independent report D2 finds decoded held URIs compared with raw lexical run-local declarations, missing equivalent character-reference spellings. Register within existing F342 held-binding contract and adopt decoded identity with unchanged required lexical declarations. Actual emitted literal/decimal/hex contexts, absent/different bindings and ordinary/story proof are required. F355 final-restored-scope work remains separate. Actual pre-remediation working-source semantic RED, fixed GREEN, precise negatives/restoration/scoped gates and independent microscope until0 defects0 smells0 nitpicks precede preparation. All final acceptance debt remains pending.
