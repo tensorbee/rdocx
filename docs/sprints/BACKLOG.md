@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 391 | 335 | 23 | 29 |
-| **Total** | **722** | **617** | **23** | **78** |
+| X, Cross-cutting | 392 | 335 | 23 | 30 |
+| **Total** | **723** | **617** | **23** | **79** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -949,6 +949,8 @@ HLD14 contract before adopting contributor changes.
 
 | F-X366 | Bound staged output preparation through nested revisions | S96.1 | M | pending |
 
+| F-X367 | Bound shared-owner reuse checks | S96.1 | M | pending |
+
 <!-- AUTOGEN:backlog-MX END -->
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
@@ -1131,3 +1133,7 @@ F365owns the actual canonical q-prefix callback Story::Stale fault. Two w callba
 ## Staged preparation noncompletion, Q-S961-INT-100
 
 F366owns bounded nested-revision preparation investigation and repair. The exact1815-byte depth31 public rebuild times out in both current F359prototype and its pre-index predecessor. Literal markers narrow the predecessor to Native preparation before TOC scanning or layout. No inner cause or final performance threshold is claimed. F359formally follows F366's actual integrated LOCAL gate. Preserve all Source/resource, supported-input and atomicity contracts. Design and repair remain pending.
+
+## Shared-owner reuse checks, Q-S961-INT-101
+
+F367 owns the separate current borrowed-owner predicate work selected by diagnostic6. Actual normal comparison and alignment return before owner_facts_reusable_by_value is entered without return on block2 in the second serialization. The first serialization's predicate calls return. Preserve the cumulative45-second boundary and unmeasured inner work distinction. The unchanged lower document27d5427f matches canonical source. Adopt bounded repeated-owner handling for design with exact Boolean/refusal/raw/Source/resource behavior. F366 follows F367's independent genuine LOCAL predicate provider completion and retains its full public output gate. No repair, approval, claim, baseline or final performance credit.

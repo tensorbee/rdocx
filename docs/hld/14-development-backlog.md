@@ -9982,7 +9982,7 @@ Actual normal design and independent contract closure, claimed canonical semanti
 
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: none
+**Depends on**: F-X367
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md staged publication, Source and resource boundaries, 10-bindings-spec.md supported revision owners and staged TOC rebuilding, 12-testing-strategy.md authenticated bounded observations.
 
@@ -9991,3 +9991,17 @@ Q-S961-INT-100 owns investigation and repair of staged Native preparation on a s
 The discriminator is the exact1815-byte fixturebd589f2d with31nested revisions. Actual current F359prototype and its exact pre-index predecessor both construct the document, enter first public rebuild and fail to return within the same45-second supervisor bound. A literal-marker-only predecessor diagnostic completes cloning and enters prepare_staged_package(None), without returning before the bound. XML capture, TOC scanning, layout and fragment indexing are unreached. Complete prepare_staged_package_in body234ae1cb equals current canonical source. This is bounded noncompletion and static applicability, not a fresh canonical execution, identified inner cause, infinite-loop proof or final performance measurement.
 
 Normal design must identify the actual inner stage and causal rule, then name all affected public consumers and current-model/source states. Preserve the existing fixture and historical failed runs. Require actual predecessor discrimination, repaired expected output or existing justified refusal, neighboring depths and owner shapes, semantic work controls, relevant strict scoped checks and meaningful mutants. Independent contract and microscope passes until0defects0smells0nitpicks, a separate labeled behavior commit and genuine integrated LOCAL provider gate precede F359claim. All final Native/Python/Word/Source/hash49/CI/SemVer/RSS/timing riders remain pending. No public API, module, file or allowance change is approved. Never re-record the49-entry baseline.
+
+### F-X367, Bound shared-owner reuse checks
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md immutable owner sharing, 04-opc-and-packaging.md current owner and Source proof boundaries, 10-bindings-spec.md staged Native publication, 12-testing-strategy.md authenticated semantic and work evidence.
+
+Q-S961-INT-101 owns investigation and repair of repeated owner-facts work selected during staged publication. Diagnostic6 on the unchanged1815-byte nested31 input completes model equality and reaches BodyContent::owner_facts_reusable_by_value on block2 in the second serialization, without returning before the whole probe's45-second deadline. Both serializer entries have kept=true and template=false. All alignment comparisons return true. The first serializer's owner-fact calls also return. There are no per-stage timings or internal visit counts, so this does not establish the time of one call or an exact complexity theorem. Actual compiler0, verified own child termination/reap and immutable manifest43db2fb2 preserve that distinction.
+
+The complete lower document27d5427f is identical to current canonical source. Its predicate uses a pending owner stack and traverses typed revision paragraphs plus legacy nested revisions. Repeated shared-owner traversal is a source-supported cause to discriminate, not yet a measured work total. Adopt the INT recommendation for bounded operation-local handling of repeated borrowed owners while preserving the exact original Boolean, field/bookmark/tab refusal, raw acceptance and early-return policy. An identity key may describe a current borrowed owner and never grants Source, writer, role or work authority. No persistent cache, guessed success, new depth cap, quota, validator, payload clone or input refusal is selected.
+
+Normal design must prove the concrete safe owner graph, original semantics, direct mutation and lifetime boundaries, checked metadata allocation/fallback and actual entered work. Use the existing predicate as the genuine LOCAL provider consumer, with deterministic original/fixed shallow semantics, deep work discrimination, false and late-false owners, shared and independent graphs, relevant Source/current-model negatives, meaningful mutants, strict scoped checks and independent contract/microscope passes until0defects0smells0nitpicks. Full staged first-rebuild/output composition remains required by F366 after this provider, with no reverse dependency on F366's comparator. Registration does not approve a mechanism or complete a gate. All final Source/Native/Python/Word/hash49/CI/SemVer/F286/RSS/timing riders remain pending. Never re-record baselines.

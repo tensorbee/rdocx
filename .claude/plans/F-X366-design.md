@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: none
+**Depends on**: F-X367
 **Test gate**: regression
 
 Normal design under Q-S961-INT-100. This plan is not approval, a claim or a repair. The INT adopts the completed-result direction below for representative proof under the standing ruling. Independent contract review, current-source reconciliation and explicit LOCAL approval remain required.
@@ -85,7 +85,7 @@ There is no new numeric conversion, unit, default, omitted/None argument, public
 
 ## Dependency readiness
 
-No formal provider precedes F366. Canonical revision781a40f7 matches the diagnosed lower equality. The private diagnostic tree is an older Source union and contains Native/Field observers. It is not a shipping worker. Restore observers under an explicit phase before representative output qualification, then later claim the actual current canonical Base normally. Never port private Native/Field files wholesale. F359 requires this story's actual reviewed integrated genuine LOCAL completion, not a draft, prototype or reviewed-only status. Its repeat identity, collision and known67 expectations remain separately owned.
+F367 is the independent owner-facts provider required before F366 can complete its full staged public gate. Its approved contract and integrated genuine LOCAL completion remain pending. Canonical revision781a40f7 matches the diagnosed lower equality. The private diagnostic tree is an older Source union and contains Native/Field observers. It is not a shipping worker. Restore observers under an explicit phase before representative output qualification, then later claim the actual current canonical Base normally. Never port private Native/Field files wholesale. F359 requires this story's actual reviewed integrated genuine LOCAL completion, not a draft, prototype or reviewed-only status. Its repeat identity, collision and known67 expectations remain separately owned.
 
 ## Acceptance criteria
 
@@ -173,3 +173,9 @@ Expected49 entries unchanged, with no intentional XML or render delta. Existing 
 | Q-F366-2 | A1/A9/A10 and F359 | Keep exact supported depth/output rules and actual LOCAL provider boundary | INT direction adopted, gate execution and independent approval pending |
 
 No user permission question is pending. These are unresolved mechanism/evidence gates, not authority to start formal implementation. The plan remains draft.
+
+## Separate owner-facts provider, Q-S961-INT-101
+
+Diagnostic6 observes both comparison calls returning and all aligned block comparisons returning true. The remaining selected unreturned boundary is owner_facts_reusable_by_value on block2 in the second serialization. Both entries retain actual cached blocks, and the first serialization completes its predicate calls. The45-second bound is cumulative, with no per-stage timing or internal visit count. Manifest43db2fb2 and unchanged canonical lower document27d5427f preserve actual source applicability. No full public output or provider gate passed.
+
+F367 now owns the separate borrowed-owner visit/work investigation and repair with no reverse dependency. F366 follows its actual integrated genuine LOCAL predicate gate before claiming complete staged public acceptance. Keep F366's narrow comparator mechanism and every A1-A10 requirement. No opaque Source permission, supported-input reduction or waived rebuild/save/target assertion follows this dependency. Both plans remain unapproved until their actual contract closure.
