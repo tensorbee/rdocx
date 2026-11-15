@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 87 registered stories comprise 43 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 88 registered stories comprise 44 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -108,6 +108,7 @@
 | F-X368 | Close Markdown import error priority contract | S | in-progress | codex |
 | F-X369 | Close scoped Markdown break failure-priority contract | S | in-progress | codex |
 | F-X370 | Keep plain whitespace outside Markdown emphasis spans | S | in-progress | codex |
+| F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | pending | - |
 
 ## Sequencing note
 
@@ -1069,3 +1070,11 @@ Reviewed-state policy actually passes256tests2skipped in the unchanged escalated
 INT confirms the explicitly approved genuine LOCAL six-tag provider gate actually passes on the integrated source. Dependency status may now be completed/done with owner cleared, while the plan stays approved. Formal F351 must inherit actual04c9697esource and this completed provider checkpoint before implementation. Reviewed status alone was not treated as completion, and no pending oracle-only gate was substituted.
 
 Full14actual producer spaces through BOTH external readers, fullNative import-reexport and exclusions, seven samples/hash49, workspace suites, installed Python/WASM/CLI/bindings, Word/schema/Source/resources, three-hostSemVer/hostedCI/F286NativeAllPythonAll/quietRSS-timing/fullverify/sprintreview/delivery remain pending. Baseline49a15fbb00 is unchanged and never re-recorded. No AS_BUILT/SPRINT_TRACKER entry, final plan completion, application/oracle acceptance, push, main merge or tag. Completed-status policy must pass against these exact metadata changes before F351 claim.
+
+## F-X371 TOC registry permutation intake, Q-S961-INT-105
+
+Actual authentic predecessor07841600 public control9 compiles0 and fails101 after admitted ordinary headings and two independently bounded TOCs requesting reverse physical heading order. First rebuild reports2entries,2newtargets,0diagnostics and first save succeeds with exact title/style/anchor/PAGEREF/page premises. One unchanged LIVE rebuild then refuses ambiguous duplicate bookmarks at frozen regression_test.rs:423309. No second save or downstream stability result is claimed. Complete389member manifest8c352378 and executed artifactab6f962e preserve the exact producer, public sequence and waited outcome. Failed control8 compiler101 remains separately retained, and all358PI7inputs were restored after both attempts.
+
+Earlier qualified PI7 causal observations separately show simultaneous model remap1to2/2to1 but sequential registry removal/insertion loses membership. Current Native document.rs:28030-28102 has the exact same canonicalize_toc_bookmark_ids function as the authentic predecessor, including the destructive per-entry registry loop at28079-28100. The public error has several inspect return sites, so the uninstrumented control does not identify its exact internal refusal site. This is outside F359 fragment selection/reuse and requires its own current-source RED and causal/fixed proof. Register F371 in S96.1 and adopt collision-safe simultaneous registry remapping, preserving actual names, marker pairs, role membership, public save/rebuild, allocation/exhaustion, Source budgets and staged atomicity. Do not replace live acceptance with reopen, erase targets/PAGEREF, force page values or change F359 known67 under this story.
+
+Normal design must audit the actual three identifier sets and all canonicalization callers, qualify permutations/chains/identity/empty/mixed imported and authored owners, preserve unrelated role members and existing error order, and choose the smallest existing-file repair. Require current Base RED/fixed GREEN, independent contract and implementation review, meaningful compiled mutants, exact source restoration and strict scoped gates. All full Native/Source/resource/Python/CLI/Word/schema/hash49/CI/SemVer/F286/final verification/review/delivery remain pending. No Source repair, approval, claim, LOCAL exception, ledger, baseline repin, push or tag follows intake.
