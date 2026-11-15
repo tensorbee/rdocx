@@ -1,6 +1,6 @@
 # F-X360, Preserve unquoted UNC hyperlink locations in copied references
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331
@@ -283,3 +283,9 @@ The INT fully read all277lines and the complete ended prototype HANDOVER11a72f3a
 The LOCAL grammar gate remains distinct from the final provider-composed Source/event union, with actual responsible providers and no dependency cycle. F353D2alreadyowns the collector's Text/CData versus GeneralRef reconstruction at HLD14:9803-9807, while same-part related range work is F336and fresh copied OPC-part work remains F333. The two actual diagnostic backtraces do not prove every shared-message refusal's cause. No assertion is allowed to turn wrong output into desired behavior.
 
 No Root Source/API/allowance or callback-identity fix is added by adoption. F365nowowns the separately confirmed canonical original callback fingerprint fault, unrelated to this finite selector. Claim must re-pin current integrated providers and original F331/F329 expectations, preserve all other code and the full final debt. Independent contract approval is still required. Plan remains draft, no Source lease or formal implementation is supplied here.
+
+## INT independent contract approval
+
+The INT fully read fresh nonauthor contract report d0cfdb97. It reports 0 defects, 0 smells and 0 nitpicks, independently authenticates all5000 tracked and358 compile inputs, and replays the two role tests, original32 public assertion, failed EXT40 and all15 semantic mutant variants. The INT approves the bounded finite selector contract and its genuine LOCAL grammar gate. Earlier draft/readiness language above records the historical prototype phase, superseded only by this approval. No formal claim, Source lease, implementation approval or feature completion follows.
+
+Claim must re-pin actual current providers and preserve F331/F329 controls. Actual claim-Base semantic RED, fixed GREEN, strict scoped gates, HLD04/HLD10, independent implementation microscope and reviewed integration remain due. EXT40 remains failed with8 Source refusals and1 F353D2 output error. F336/F333/F353 provider-composed checks and the separately owned F365 callback identity remain pending. Final resource, bindings, Python, CLI, WASM, Word, risk, hash49, hosted CI, three-host SemVer and sprint acceptance are unchanged.
