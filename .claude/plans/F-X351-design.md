@@ -1,12 +1,12 @@
 # F-X351, Import the line breaks emitted in Markdown headings and cells
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X344
 **Test gate**: regression
 
-Normal design drafted by Codex agent `/root/contract_337`, adopted as canonical draft by the INT after the full candidate and relevant handovers were read. The private phase wrote no product, Cargo, canonical status or commit. The INT supplies explicit machine-template tables below. Neither author may independently review this contract. No F-X351 prototype or fixed GREEN is claimed, and the draft remains unapproved.
+Normal design drafted by Codex agent `/root/contract_337`, adopted as canonical draft by the INT after the full candidate and relevant handovers were read. The private phase wrote no product, Cargo, canonical status or commit. The INT supplies explicit machine-template tables below. Neither author may independently review this contract. Independent full and affected closure plus INT approval are recorded below. No F-X351 prototype or fixed GREEN is claimed.
 
 ## Problem
 
@@ -124,11 +124,11 @@ Parser/grammar/shared semantics: exact event text plus actual container/image co
 
 ## Contract closure
 
-Actual21parser cases and nine pre/post identity checks are complete. Writer/source/importer lifecycle is inspected and cited. F344 contract is approved and its formal implementation is running. Actual completed provider and351Base/fix/prototype/mutants/judges/lifecycle remain pending. Exact scoped form/imagealt exclusion recommendation is concrete, no public API addition or silent allbr syntax expansion. No Source authority or template error weakening. This remains draft, notreadyforclaim or selfapproval.
+Actual21parser cases and nine pre/post identity checks are complete. Writer/source/importer lifecycle is inspected and cited. F344 contract is approved and its formal implementation is running. Actual completed provider and351Base/fix/prototype/mutants/judges/lifecycle remain pending. Exact scoped form/imagealt exclusion recommendation is concrete, no public API addition or silent allbr syntax expansion. No Source authority or template error weakening. Independent closure and INT approval are recorded below. Claim remains blocked on actual F344 completion.
 
 ## Open questions
 
-Q1 exactform/context: recommend only byteidenticalInlineHtml br inside actualHeading/TableCell, image_depth0, no aliases/attrs/body/blockHTML. Q2 Native representation: existingHardBreak->HTMLbr->nativeLineBreak, no new output/refusal path. Q3 diagnostics/resources: consumeoriginal source budgets thenconvert, preserveallotherdiagnostics/sourceorder/F344pairing. Q4 providerreadiness: use the independently approved canonical F344 contract, actual integrated genuine LOCALdone required before claim. Q5 judges: break-aware two-reader expectation, no whitespace-blind loss waiver. Recommendations await INT and independent design review, not a user question or selfapproval.
+Q1 exactform/context: recommend only byteidenticalInlineHtml br inside actualHeading/TableCell, image_depth0, no aliases/attrs/body/blockHTML. Q2 Native representation: existingHardBreak->HTMLbr->nativeLineBreak, no new output/refusal path. Q3 diagnostics/resources: consumeoriginal source budgets thenconvert, preserveallotherdiagnostics/sourceorder/F344pairing. Q4 providerreadiness: use the independently approved canonical F344 contract, actual integrated genuine LOCALdone required before claim. Q5 judges: break-aware two-reader expectation, no whitespace-blind loss waiver. INT adopts these recommendations after the independent closure recorded below, with no user question or selfapproval.
 
 ## Current provider and local-final reconciliation
 
@@ -152,3 +152,9 @@ Independent full contract pass1 report70bbc68a records0defects1smell0nitpicks. I
 Actual implementation first proves these pinned-parser premises. A failed event classification or charge premise is retained and corrected as a fixture premise, never called desired semantic RED. Observe actual original-event visitation in local unit instrumentation if required to distinguish suffix scanning, using only the existing html.rs test/loop locations, no new public API, parser, callback or changed production policy. Record the entered ordinal/range and first failing event before returning, with no full-input preliminary classification credited as early-exit proof. Whole-input bytes remain checked first. Exact instrumentation and restoration are retained for review.
 
 Add a distinct compiled mutant that marks only admitted eligible buffered br events as definite drops during hard-cut arbitration. BRP1/BRP2/BRP4 must reject it with the diagnostic-versus-retained-error discriminator. Keep the completed-pair and noneligible/image-alt controls so a global diagnostic suppression cannot pass. A second targeted variant may process the failing br before its original guard or visit the suffix. Every claimed kill needs actual compiler0, named semantic assertion and exact restoration, not a failed compile or an ordinary missing-break mutant. All existing mutants and A1-A8 remain due. No proposed result or static ordinal is execution credit.
+
+## INT scoped-break design approval
+
+Actual independent fullpass1 report70bbc68a records0defects1smell0nitpicks. S1 is registered as Q103/F369 and the sole plan adds BRP1-BRP6 plus the dedicated cut-arbitration mutant without changing its original137line contract. Actual affectedpass2 reporta9c9083a records0defects0smells0nitpicks, statically closing S1 while preserving every A1-A8, parser premise, mutant and final reader/native obligation. INT read both full reports and authenticates exact reviewed input82a29b77 and unchanged approved F34446fbf475/current writerb639. Approve this scoped contract under the standing ruling. Documentary F369 approval is separate and supplies no runtime result.
+
+No source implementation or actual parser/BRP suffix observation is inferred by approval. Claim still requires actual integrated genuine LOCAL F344 completion, a fresh current Base/exclusive target, normal tests-first semantic RED/GREEN and independent implementation microscope. Current F344 is running, not a completed provider. Preserve all original resource/template/source-location/current-F337 contracts and the exact scoped six-tag/br division. Both break-aware readers, Native import/reexport and every final union rider remain pending. No LOCAL exception, done status, ledger, baseline repin, push or tag is authorized by this design approval.
