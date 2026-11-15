@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 84 registered stories comprise 40 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 85 registered stories comprise 41 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -105,6 +105,7 @@
 | F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
 | F-X366 | Bound staged output preparation through nested revisions | M | pending | - |
 | F-X367 | Bound shared-owner reuse checks | M | done | - |
+| F-X368 | Close Markdown import error priority contract | S | pending | - |
 
 ## Sequencing note
 
@@ -996,3 +997,11 @@ Formal original6 and38Boolean rows pass, with genuine original CHECKS47against20
 INT confirms the explicitly approved genuine LOCAL owner-fact provider gate is satisfied on the integrated prefix. Provider dependency status may be completed/done and its active owner cleared. Plan remains approved. F366 must inherit actual e4402085 source in its formal Base and still prove complete public rebuild/report/save/reopen/target output. Its comparator candidate is not implemented by F367. No equality, Source authority, allowance or permanent history follows from visited keys.
 
 All final Source/Native/Python/binding/CLI/WASM/schema/Word16.115/hash49/hosted CI/three-host SemVer/F286NativeAll/PythonAll/quietRSS/timing/full verification/sprint review and delivery riders remain pending. Baseline49 SHAa15fbb00 is unchanged. No AS_BUILT or SPRINT_TRACKER entry, final plan completion, application qualification, push, main merge or tag. Completed-status policy must pass against these exact metadata changes.
+
+## Markdown import error-priority contract, Q-S961-INT-102
+
+Q-S961-INT-102 registers independent F344 contract review S1,0defects1smell0nitpicks, report8fb9df5d. The draft defers raw HTML diagnostics while existing retained-text, event and depth checks run earlier. Its competing-failure priority is unspecified. At current html.rs:610 and:636 the retained-byte check for an original event precedes its immediate unsupported diagnostic. Static input `<b>x</b>abcdefghij` with diagnostics0 and retained_text8 distinguishes an early unsupported diagnostic from a later retained-text failure. No new probe was executed and no shipping regression is claimed.
+
+Adopt the INT recommendation to preserve established failure precedence for unaffected inputs and explicitly specify any necessary changed precedence for the six newly recognized candidate tags. This story owns the narrow documentation contract closure, concrete original-order audit and independent clean re-review, with callable control flow and exact small-limit discriminators. F344 retains actual product, original/fixed assertions, mutants and all consumer/resource qualification. No duplicate implementation, speculative API, broader budget policy, new allowance or waived test is selected. Missing runtime evidence remains pending rather than becoming a passing contract assertion.
+
+Normal design and independent review must resolve supported pairs, unmatched exact candidates, unsupported tags, input/event/retained-text/depth/diagnostic/output bounds and their observable messages/locations. Preserve public combined-diagnostic and atomic template behavior. Keep the sole F344 plan and review records, no second design for that implementation. This new story's own plan records only S1 closure. All final union and F344 implementation gates remain required. Registration is not approval, completion, a Source grant or baseline change.

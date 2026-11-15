@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 392 | 336 | 23 | 29 |
-| **Total** | **723** | **618** | **23** | **78** |
+| X, Cross-cutting | 393 | 336 | 23 | 30 |
+| **Total** | **724** | **618** | **23** | **79** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -951,6 +951,8 @@ HLD14 contract before adopting contributor changes.
 
 | F-X367 | Bound shared-owner reuse checks | S96.1 | M | done |
 
+| F-X368 | Close Markdown import error priority contract | S96.1 | S | pending |
+
 <!-- AUTOGEN:backlog-MX END -->
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
@@ -1137,3 +1139,11 @@ F366owns bounded nested-revision preparation investigation and repair. The exact
 ## Shared-owner reuse checks, Q-S961-INT-101
 
 F367 owns the separate current borrowed-owner predicate work selected by diagnostic6. Actual normal comparison and alignment return before owner_facts_reusable_by_value is entered without return on block2 in the second serialization. The first serialization's predicate calls return. Preserve the cumulative45-second boundary and unmeasured inner work distinction. The unchanged lower document27d5427f matches canonical source. Adopt bounded repeated-owner handling for design with exact Boolean/refusal/raw/Source/resource behavior. F366 follows F367's independent genuine LOCAL predicate provider completion and retains its full public output gate. No repair, approval, claim, baseline or final performance credit.
+
+## Markdown import error-priority contract, Q-S961-INT-102
+
+Q-S961-INT-102 registers independent F344 contract review S1,0defects1smell0nitpicks, report8fb9df5d. The draft defers raw HTML diagnostics while existing retained-text, event and depth checks run earlier. Its competing-failure priority is unspecified. At current html.rs:610 and:636 the retained-byte check for an original event precedes its immediate unsupported diagnostic. Static input `<b>x</b>abcdefghij` with diagnostics0 and retained_text8 distinguishes an early unsupported diagnostic from a later retained-text failure. No new probe was executed and no shipping regression is claimed.
+
+Adopt the INT recommendation to preserve established failure precedence for unaffected inputs and explicitly specify any necessary changed precedence for the six newly recognized candidate tags. This story owns the narrow documentation contract closure, concrete original-order audit and independent clean re-review, with callable control flow and exact small-limit discriminators. F344 retains actual product, original/fixed assertions, mutants and all consumer/resource qualification. No duplicate implementation, speculative API, broader budget policy, new allowance or waived test is selected. Missing runtime evidence remains pending rather than becoming a passing contract assertion.
+
+Normal design and independent review must resolve supported pairs, unmatched exact candidates, unsupported tags, input/event/retained-text/depth/diagnostic/output bounds and their observable messages/locations. Preserve public combined-diagnostic and atomic template behavior. Keep the sole F344 plan and review records, no second design for that implementation. This new story's own plan records only S1 closure. All final union and F344 implementation gates remain required. Registration is not approval, completion, a Source grant or baseline change.
