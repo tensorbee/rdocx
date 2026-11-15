@@ -9960,7 +9960,7 @@ F364 is a separate provider before F363's actual LOCAL public gate and therefore
 
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: F-X331
+**Depends on**: F-X331, F-X364
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md Native template formatter original-paragraph contract, 04-opc-and-packaging.md checked story identity and Source/publication boundaries.
 
