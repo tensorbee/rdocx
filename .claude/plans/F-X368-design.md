@@ -72,9 +72,9 @@ Documentation-only contract closure, no runtime/public signature change in this 
 ## Implementation checklist
 
 - [x] Approve this narrow documentation contract after independent closure.
-- [ ] Start normally and reconcile the sole F344 draft without a product edit.
-- [ ] Independent documentation microscope reaches0D0S0N on the exact diff.
-- [ ] Actual affected metadata/prose/diff gates pass, all unexecuted product rows remain pending.
+- [x] Start normally and reconcile the sole F344 draft without a product edit.
+- [x] Independent documentation microscope reaches0D0S0N on the exact diff.
+- [x] Actual affected metadata/prose/diff gates pass, all unexecuted product rows remain pending.
 - [ ] Prepare/integrate or checkpoint normally and retain final acceptance debt.
 
 ## Open questions
@@ -86,3 +86,15 @@ Q-F368-1 selects streaming diagnostics with bounded unresolved segments and the 
 Actual independent pass1 d7d29def records0defects0smells1nitpick with S1 mechanism closed. Three specific citation entries were corrected with an exact inverse to the reviewed16b63before-image. Actual affected pass2 report15623100 independently verifies those ranges and records0defects0smells0nitpicks. The full F344rev3 priority mechanism, compatibility exception and pending execution remained unchanged. Draft policy passes256tests2skipped, with actual intake and registration-refresh policies also retained. INT approves this documentation scope and no product scope.
 
 Start normally, record the documented S1 disposition in HLD14 and existing progress, then obtain an actual independent documentation microscope before the reviewed checkpoint. Keep F344 draft, all15priority cases unexecuted, all14current writer spaces/nine mutants/consumer/resource and final gates pending. This story has no LOCAL dependency exception. No delivery ledgers or final plan completion before final acceptance.
+
+## Actual documentation implementation checkpoint
+
+Normal canonical start at92fa6019 sets this story in-progress/codex without a product-source writer or new test file. HLD14 now states the approved streaming/segment/cut/EOF rule as current requirements, removing the superseded unresolved registration narrative. The sole F344rev3 priority contract is unchanged from independent review. Existing signature, numeric limits, unsupported early exit, explicit candidate cutoff consequence, real public/template obligations and no Source authority are preserved.
+
+No executable assertion or F344 runtime GREEN is invented for a documentation change. The actual nonzero review observations and clean affected contract pass remain the documentary discriminator. Independent documentation microscope and current running-state metadata policy now pass as recorded below. Final acceptance debt remains unchanged.
+
+## Actual scoped documentation evidence
+
+Actual independent documentation microscope pass1 report0319054c records0defects0smells0nitpicks on immutable micro-input1, WORKING.patch015dec02 and exact HLD14/status/plan preimage. The reviewer did not author Root's HLD translation and consumed independent334 contract closure for the mechanism. Root authenticated every reviewed input against current files before recording this evidence. No product diff exists. Running-state policy passes256tests2skipped, authenticated log and receipt retained in progress. Prose/diff pass and generated adapter drift is checked at the scoped checkpoint.
+
+This supplies local documentation evidence only. The normal reviewed checkpoint and final union remain pending. F344's15priority runtime cases,23core cases,all14current writer spaces, both judges, nine mutants, Native/Python/CLI/template/file/resource and every final rider remain due. There is no LOCAL dependency completion, final plan completion or delivery ledger entry.

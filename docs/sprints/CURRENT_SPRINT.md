@@ -105,7 +105,7 @@
 | F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
 | F-X366 | Bound staged output preparation through nested revisions | M | in-progress | codex |
 | F-X367 | Bound shared-owner reuse checks | M | done | - |
-| F-X368 | Close Markdown import error priority contract | S | pending | - |
+| F-X368 | Close Markdown import error priority contract | S | in-progress | codex |
 
 ## Sequencing note
 

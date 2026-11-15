@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 393 | 336 | 24 | 29 |
-| **Total** | **724** | **618** | **24** | **78** |
+| X, Cross-cutting | 393 | 336 | 25 | 28 |
+| **Total** | **724** | **618** | **25** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -951,7 +951,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X367 | Bound shared-owner reuse checks | S96.1 | M | done |
 
-| F-X368 | Close Markdown import error priority contract | S96.1 | S | pending |
+| F-X368 | Close Markdown import error priority contract | S96.1 | S | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 
