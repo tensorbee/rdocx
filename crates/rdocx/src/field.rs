@@ -15537,48 +15537,98 @@ fn instruction_words(instruction: &str) -> Option<Vec<ReferenceWord>> {
     Some(words)
 }
 
-/// Use parsed option arity, but keep the reference operand's physical span.
-/// An unquoted local switch operand is owned here even when the general field
-/// parser records an unknown switch's unquoted operand as a positional value.
+/// Select the local HYPERLINK operand without mistaking a UNC filename
+/// for a switch, or an actual option operand for a filename.
+fn hyperlink_reference_slot(words: &[ReferenceWord]) -> Option<usize> {
+    let is_switch = |word: &ReferenceWord| {
+        !word.quoted
+            && word
+                .value
+                .strip_prefix('\\')
+                .is_some_and(|name| !name.is_empty() && !name.starts_with('\\'))
+    };
+    let mut selected = None;
+    let mut filename = false;
+    let mut at = 1;
+    while let Some(word) = words.get(at) {
+        if !is_switch(word) {
+            filename = true;
+            at += 1;
+            continue;
+        }
+        let switch = &word.value[1..];
+        let local = switch.eq_ignore_ascii_case("l");
+        let required = local
+            || ["o", "t", "*", "#", "@"]
+                .iter()
+                .any(|name| switch.eq_ignore_ascii_case(name));
+        let operand = words.get(at + 1).is_some_and(|next| !is_switch(next));
+        if required {
+            if !operand {
+                return None;
+            }
+            if local && selected.is_none() {
+                selected = Some(at + 1);
+            }
+            at += 2;
+        } else if ["r", "s", "d", "b", "f"]
+            .iter()
+            .any(|name| switch.eq_ignore_ascii_case(name))
+        {
+            // Preserve the general parser's inherited optional-operand roles.
+            at += 1 + usize::from(operand);
+        } else if switch.eq_ignore_ascii_case("m") || switch.eq_ignore_ascii_case("n") {
+            at += 1;
+        } else {
+            // Unknown switches own only an explicit quoted operand.
+            at += 1 + usize::from(words.get(at + 1).is_some_and(|next| next.quoted));
+        }
+    }
+    if filename { None } else { selected }
+}
+
+/// Use finite HYPERLINK roles or the other fields' parsed option arity,
+/// retaining the selected operand's physical source span.
 fn reference_instruction_target(instruction: &str) -> Option<(std::ops::Range<usize>, String)> {
     let field = Field::new(instruction, "");
     let slot = reference_field_slot(&field.instruction.name)?;
     let words = instruction_words(instruction)?;
-    let mut switches = field.instruction.switches.iter();
-    let mut first_argument = None;
-    let mut selected = None;
-    let mut at = 1;
-    while let Some(word) = words.get(at) {
-        let switch = (!word.quoted)
-            .then(|| word.value.strip_prefix('\\'))
-            .flatten()
-            .filter(|name| !name.is_empty());
-        if let Some(switch) = switch {
-            let parsed = switches.next()?;
-            if !parsed.name.eq_ignore_ascii_case(switch) {
-                return None;
+    let index = if field.instruction.name == "HYPERLINK" {
+        hyperlink_reference_slot(&words)?
+    } else {
+        let mut switches = field.instruction.switches.iter();
+        let mut first_argument = None;
+        let mut selected = None;
+        let mut at = 1;
+        while let Some(word) = words.get(at) {
+            let switch = (!word.quoted)
+                .then(|| word.value.strip_prefix('\\'))
+                .flatten()
+                .filter(|name| !name.is_empty());
+            if let Some(switch) = switch {
+                let parsed = switches.next()?;
+                if !parsed.name.eq_ignore_ascii_case(switch) {
+                    return None;
+                }
+                let owned = slot.is_some_and(|name| name.eq_ignore_ascii_case(switch));
+                let has_argument = (parsed.argument.is_some() || owned)
+                    && words
+                        .get(at + 1)
+                        .is_some_and(|next| next.quoted || !next.value.starts_with('\\'));
+                if owned && has_argument && selected.is_none() {
+                    selected = Some(at + 1);
+                }
+                at += 1 + usize::from(has_argument);
+            } else {
+                first_argument.get_or_insert(at);
+                at += 1;
             }
-            let owned = slot.is_some_and(|name| name.eq_ignore_ascii_case(switch));
-            let has_argument = (parsed.argument.is_some() || owned)
-                && words
-                    .get(at + 1)
-                    .is_some_and(|next| next.quoted || !next.value.starts_with('\\'));
-            if owned && has_argument && selected.is_none() {
-                selected = Some(at + 1);
-            }
-            at += 1 + usize::from(has_argument);
-        } else {
-            first_argument.get_or_insert(at);
-            at += 1;
         }
-    }
-    if field.instruction.name == "HYPERLINK" && first_argument.is_some() {
-        return None;
-    }
-    let index = match slot {
-        None => first_argument,
-        Some(_) => selected,
-    }?;
+        match slot {
+            None => first_argument,
+            Some(_) => selected,
+        }?
+    };
     let word = words.into_iter().nth(index)?;
     Some((word.span, word.value))
 }
@@ -25278,6 +25328,380 @@ mod tests {
         assert_eq!(actual, expected);
     }
 
+    #[test]
+    fn fx360_hyperlink_reference_roles_preserve_exact_operands() {
+        let mut cases: Vec<(String, String, Option<String>)> = vec![
+            (
+                "unc-before".into(),
+                r"HYPERLINK \\server\share\file.docx \l Loop".into(),
+                None,
+            ),
+            (
+                "unc-after".into(),
+                r"HYPERLINK \l Loop \\server\share\file.docx".into(),
+                None,
+            ),
+            (
+                "quoted-unc".into(),
+                r#"HYPERLINK "\\server\share\file.docx" \l Loop"#.into(),
+                None,
+            ),
+            (
+                "url".into(),
+                r"HYPERLINK https://example.com/Loop \l Loop".into(),
+                None,
+            ),
+            (
+                "local".into(),
+                r"HYPERLINK \l Loop".into(),
+                Some("Loop".into()),
+            ),
+            (
+                "flag-m-file".into(),
+                r#"HYPERLINK \m "file.docx" \l Loop"#.into(),
+                None,
+            ),
+            (
+                "flag-n-file".into(),
+                r#"HYPERLINK \n "file.docx" \l Loop"#.into(),
+                None,
+            ),
+            (
+                "flag-only-local".into(),
+                r"HYPERLINK \m \n \l Loop".into(),
+                Some("Loop".into()),
+            ),
+            (
+                "unknown-quoted".into(),
+                r#"HYPERLINK \future "\\server\opaque" \l Loop"#.into(),
+                Some("Loop".into()),
+            ),
+            (
+                "unknown-bare".into(),
+                r"HYPERLINK \future opaque \l Loop".into(),
+                None,
+            ),
+            (
+                "unknown-unc".into(),
+                r"HYPERLINK \future \\server\opaque \l Loop".into(),
+                None,
+            ),
+            (
+                "empty-filename".into(),
+                r#"HYPERLINK "" \l Loop"#.into(),
+                None,
+            ),
+            (
+                "unicode-escape".into(),
+                "hYpErLiNk\u{2003}\\o\u{2003}\"say \\\" \\l Loop \\\" end\"\u{2003}\\l\u{2003}Loop"
+                    .into(),
+                Some("Loop".into()),
+            ),
+            (
+                "repeated-l".into(),
+                r"HYPERLINK \l Loop \l Other".into(),
+                Some("Loop".into()),
+            ),
+            (
+                "long-unknown".into(),
+                r#"HYPERLINK \location "Loop" \l Other"#.into(),
+                Some("Other".into()),
+            ),
+            ("bare-slash".into(), r"HYPERLINK \ \l Loop".into(), None),
+            (
+                "malformed-quote".into(),
+                r#"HYPERLINK \o "bad \l Loop"#.into(),
+                None,
+            ),
+            (
+                "malformed-mixture".into(),
+                r#"HYPERLINK \o pre"bad" \l Loop"#.into(),
+                None,
+            ),
+            (
+                "keyword-ref".into(),
+                " REF REF \\h ".into(),
+                Some("REF".into()),
+            ),
+            (
+                "keyword-noteref".into(),
+                " NOTEREF REF \\h ".into(),
+                Some("REF".into()),
+            ),
+        ];
+        for option in ["l", "o", "t", "*", "#", "@"] {
+            for (suffix, operand) in [
+                ("plain", "legacy"),
+                ("quoted", "\"legacy\""),
+                ("unc", r"\\server\share\opaque"),
+                ("empty", "\"\""),
+            ] {
+                let (instruction, expected) = if option == "l" {
+                    (
+                        format!("HYPERLINK \\l {operand}"),
+                        Some(
+                            match suffix {
+                                "quoted" => "legacy",
+                                "empty" => "",
+                                _ => operand,
+                            }
+                            .to_owned(),
+                        ),
+                    )
+                } else {
+                    (
+                        format!("HYPERLINK \\{option} {operand} \\l Loop"),
+                        Some("Loop".into()),
+                    )
+                };
+                cases.push((format!("required-{option}-{suffix}"), instruction, expected));
+            }
+            cases.push((
+                format!("required-{option}-trailing"),
+                format!("HYPERLINK \\l Loop \\{option}"),
+                None,
+            ));
+            cases.push((
+                format!("required-{option}-before-switch"),
+                format!("HYPERLINK \\{option} \\l Loop"),
+                None,
+            ));
+        }
+        for option in ["r", "s", "d", "b", "f"] {
+            for operand in ["legacy", "\"legacy\"", r"\\server\share\opaque"] {
+                cases.push((
+                    format!("inherited-{option}-{operand}"),
+                    format!("HYPERLINK \\{option} {operand} \\l Loop"),
+                    Some("Loop".into()),
+                ));
+            }
+            cases.push((
+                format!("inherited-{option}-missing-before"),
+                format!("HYPERLINK \\{option} \\l Loop"),
+                Some("Loop".into()),
+            ));
+            cases.push((
+                format!("inherited-{option}-missing-after"),
+                format!("HYPERLINK \\l Loop \\{option}"),
+                Some("Loop".into()),
+            ));
+            cases.push((
+                format!("inherited-{option}-unc-positional"),
+                format!(r"HYPERLINK \{option} legacy \\server\file.docx \l Loop"),
+                None,
+            ));
+            cases.push((
+                format!("inherited-{option}-unc-after"),
+                format!(r#"HYPERLINK \{option} "legacy" \l Loop \\server\file.docx"#),
+                None,
+            ));
+        }
+        let names = std::collections::BTreeMap::from([
+            ("Loop".to_owned(), "MailMerge1".to_owned()),
+            ("Other".to_owned(), "MailMerge2".to_owned()),
+            ("REF".to_owned(), "MailMerge3".to_owned()),
+        ]);
+        let mut failures = Vec::new();
+        for (name, instruction, expected) in &cases {
+            let actual = super::reference_instruction_target(instruction);
+            let found = super::reference_field_name(instruction);
+            let expected_span = expected.as_ref().map(|value| {
+                // Every selected actual operand is the unique first l value,
+                // or the second REF word. Do not reuse the implementation lexer.
+                if instruction.contains("REF REF") {
+                    let start = instruction.find("REF REF").unwrap() + 4;
+                    start..start + 3
+                } else {
+                    let at = instruction
+                        .to_ascii_lowercase()
+                        .find("\\l ")
+                        .map(|p| p + 3)
+                        .or_else(|| instruction.find("\\l\u{2003}").map(|p| p + 5))
+                        .unwrap();
+                    let start = at + usize::from(instruction.as_bytes()[at] == b'"');
+                    start..start + value.len()
+                }
+            });
+            // Escaped tooltip contains a fake l. For this unique fixture the
+            // actual final operand is independently the last literal Loop.
+            let expected_span = if name == "unicode-escape" {
+                Some(instruction.rfind("Loop").unwrap()..instruction.len())
+            } else {
+                expected_span
+            };
+            let expected_updated =
+                expected
+                    .as_ref()
+                    .and_then(|value| names.get(value))
+                    .map(|replacement| {
+                        let mut text = instruction.clone();
+                        text.replace_range(expected_span.clone().unwrap(), replacement);
+                        text
+                    });
+            let updated = super::remap_reference_instruction(instruction, &names);
+            eprintln!(
+                "F360 ROLE {name} input={instruction:?} actual={actual:?} expected={expected:?} expected_span={expected_span:?} remap={updated:?}"
+            );
+            if found != *expected
+                || actual.as_ref().map(|(span, _)| span) != expected_span.as_ref()
+                || updated != expected_updated
+            {
+                failures.push(name.clone());
+            }
+        }
+        assert!(failures.is_empty(), "F360 role failures {failures:?}");
+        eprintln!("F360 ROLE TOTAL {}", cases.len());
+    }
+
+    #[test]
+    fn fx360_preserved_helper14_and_role17_are_real_assertions() {
+        let mut failures = Vec::new();
+        let cases14 = [
+            (
+                "unc-original",
+                "HYPERLINK \\\\server\\\\share\\\\file.docx \\l Loop",
+                false,
+            ),
+            (
+                "unc-conventional",
+                "HYPERLINK \\\\server\\share\\file.docx \\l Loop",
+                false,
+            ),
+            (
+                "unc-after-local",
+                "HYPERLINK \\l Loop \\\\server\\share\\file.docx",
+                false,
+            ),
+            (
+                "unc-after-tooltip",
+                "HYPERLINK \\o \"tooltip\" \\\\server\\share\\file.docx \\l Loop",
+                false,
+            ),
+            (
+                "unc-before-tooltip",
+                "HYPERLINK \\\\server\\share\\file.docx \\o \"tooltip\" \\l Loop",
+                false,
+            ),
+            (
+                "unc-quoted",
+                "HYPERLINK \"\\\\server\\share\\file.docx\" \\l Loop",
+                false,
+            ),
+            (
+                "unc-quoted-after",
+                "HYPERLINK \\l Loop \"\\\\server\\share\\file.docx\"",
+                false,
+            ),
+            (
+                "url-before",
+                "HYPERLINK https://example.com/file.docx \\l Loop",
+                false,
+            ),
+            (
+                "url-after",
+                "HYPERLINK \\l Loop https://example.com/file.docx",
+                false,
+            ),
+            ("local", "HYPERLINK \\l Loop", true),
+            ("local-tooltip", "HYPERLINK \\o \"tooltip\" \\l Loop", true),
+            ("ref", "REF Loop \\h", true),
+            ("ref-quoted", "REF \"Loop\" \\h", true),
+            ("ordinary-filename", "HYPERLINK file.docx \\l Loop", false),
+        ];
+        for (id, input, expected) in cases14 {
+            let selected = super::reference_instruction_target(input);
+            eprintln!(
+                "F360 ORIGINAL14 {id} input={input:?} selected={selected:?} expected_local={expected}"
+            );
+            if selected.is_some() != expected {
+                failures.push(id);
+            }
+        }
+        let cases17 = [
+            (
+                "unc-tooltip-operand",
+                "HYPERLINK \\o \\\\server\\share\\tip \\l Loop",
+                Some("Loop"),
+            ),
+            (
+                "unc-frame-operand",
+                "HYPERLINK \\t \\\\server\\share\\frame \\l Loop",
+                Some("Loop"),
+            ),
+            (
+                "unc-local-operand",
+                "HYPERLINK \\l \\\\server\\share\\location",
+                Some("\\\\server\\share\\location"),
+            ),
+            (
+                "unquoted-tooltip",
+                "HYPERLINK \\o tooltip \\l Loop",
+                Some("Loop"),
+            ),
+            (
+                "unquoted-frame",
+                "HYPERLINK \\t _blank \\l Loop",
+                Some("Loop"),
+            ),
+            (
+                "m-flag-quoted-file",
+                "HYPERLINK \\m \"file.docx\" \\l Loop",
+                None,
+            ),
+            (
+                "n-flag-quoted-file",
+                "HYPERLINK \\n \"file.docx\" \\l Loop",
+                None,
+            ),
+            ("m-flag-local", "HYPERLINK \\m \\l Loop", Some("Loop")),
+            ("n-flag-local", "HYPERLINK \\n \\l Loop", Some("Loop")),
+            (
+                "format-local",
+                "HYPERLINK \\* MERGEFORMAT \\l Loop",
+                Some("Loop"),
+            ),
+            (
+                "format-then-UNC",
+                "HYPERLINK \\* MERGEFORMAT \\\\server\\share\\file.docx \\l Loop",
+                None,
+            ),
+            (
+                "unknown-quoted-UNC-operand",
+                "HYPERLINK \\future \"\\\\server\\share\\opaque\" \\l Loop",
+                Some("Loop"),
+            ),
+            (
+                "unknown-bare-value",
+                "HYPERLINK \\future opaque \\l Loop",
+                None,
+            ),
+            (
+                "unknown-before-UNC",
+                "HYPERLINK \\future \\\\server\\share\\file.docx \\l Loop",
+                None,
+            ),
+            ("missing-tooltip", "HYPERLINK \\o \\l Loop", None),
+            ("missing-local", "HYPERLINK \\l", None),
+            (
+                "quoted-switchlike-tooltip",
+                "HYPERLINK \\o \"\\\\l Loop\" \\l Loop",
+                Some("Loop"),
+            ),
+        ];
+        for (id, input, expected) in cases17 {
+            let selected = super::reference_instruction_target(input);
+            eprintln!(
+                "F360 ROLE17 {id} input={input:?} selected={selected:?} expected={expected:?}"
+            );
+            if selected.as_ref().map(|(_, v)| v.as_str()) != expected {
+                failures.push(id);
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "F360 retained14/17 failures {failures:?}"
+        );
+    }
     #[test]
     fn reference_switches_are_whole_words_and_a_hyperlink_target_is_not_followed() {
         let names =

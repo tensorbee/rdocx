@@ -2936,6 +2936,13 @@ from outside the range resolve to it, and later iterations receive fresh names.
 Reference instruction remapping preserves the keyword, quoting, whitespace and
 unrelated options, changing only the named operand. An external HYPERLINK target
 remains external when it follows options.
+An unquoted UNC filename remains positional unless a complete option consumes
+it. Copied HYPERLINK selection uses required `\l`, `\o`, `\t`, `\*`, `\#` and
+`\@` operands, zero-operand `\m` and `\n`, inherited optional `\r`, `\s`, `\d`,
+`\b` and `\f`, and quoted-only operands for unknown options. Missing required
+operands suppress remapping of the whole instruction. Lexical spelling and
+unrelated bytes remain unchanged, with the same selector for collection and
+publication and no new Source or Field authority.
 Native modeled namespace-owner reads used by ordinary mutation and template staging use physical byte ranges into the exact input, including a retained leading UTF-8 signature. Child eligibility and complete namespace span composition use the same physical coordinates with one child-relative translation. Namespace replay receives complete original tag fragments. Existing partition, current-context, Source and paid-output checks remain authoritative.
 `Document::render_template_versioned(&Value, u32)` admits only grammar 1.
 `Document::render_template` keeps the legacy grammar.

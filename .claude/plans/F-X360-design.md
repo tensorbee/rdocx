@@ -289,3 +289,85 @@ No Root Source/API/allowance or callback-identity fix is added by adoption. F365
 The INT fully read fresh nonauthor contract report d0cfdb97. It reports 0 defects, 0 smells and 0 nitpicks, independently authenticates all5000 tracked and358 compile inputs, and replays the two role tests, original32 public assertion, failed EXT40 and all15 semantic mutant variants. The INT approves the bounded finite selector contract and its genuine LOCAL grammar gate. Earlier draft/readiness language above records the historical prototype phase, superseded only by this approval. No formal claim, Source lease, implementation approval or feature completion follows.
 
 Claim must re-pin actual current providers and preserve F331/F329 controls. Actual claim-Base semantic RED, fixed GREEN, strict scoped gates, HLD04/HLD10, independent implementation microscope and reviewed integration remain due. EXT40 remains failed with8 Source refusals and1 F353D2 output error. F336/F333/F353 provider-composed checks and the separately owned F365 callback identity remain pending. Final resource, bindings, Python, CLI, WASM, Word, risk, hash49, hosted CI, three-host SemVer and sprint acceptance are unchanged.
+
+## Formal claimed implementation checkpoint
+
+The actual worker is work/f-x360-codex, claimed on Base
+`4af5f1fc51751ab24ed2ed3f7cbe7f8330a14ae5`, with its own exclusive target
+`/private/tmp/rdocx-s961-f360-codex-target`. Tests-only commit36121195
+preserves the original Field production and ports the reviewed assertions into
+the existing lib and integration entrypoints. The shipping correction changes
+only the private finite HYPERLINK selector and its dispatch. Other reference
+fields retain their original parsed-arity loop. No public API, Source policy,
+allowance, module, dependency or hash baseline changes. HLD04 and HLD10 document
+the reviewed role choices. All358 compile inputs are authenticated.
+
+Actual original-product compilation succeeds before both role assertions and
+the32-call public consumer fail semantically. All91 grammar,14 inherited and17
+role-control rows are attempted. The public consumer reaches all32 calls, with
+16 wrong UNC outputs and16 correct controls. Fixed source compiles and passes
+both role assertions and all32 public calls. The16 existing reference, factory,
+foreign, Source, sticky-failure and atomic controls pass on each source.
+
+The extended40-case assertion remains literal exit101 on fixed source, with
+eight Source refusals and one entity-event wrong output owned by F353D2. Its
+remaining admitted rows do not imply whole40GREEN. F353/F336/F333/F365 and final
+Source/event/callback qualification remain pending. Those residuals are never
+converted to ignores, weakened assertions or LOCAL grammar acceptance.
+
+All14 mutation IDs,15 variants with K9A and K9B, compile successfully and fail
+the intended semantic role assertion. K1 and K10 also compile and fail the
+actual32-call public consumer. Every variant has exact source, executable,
+profile and log receipts. Exact full358 restoration is followed by a successful
+rebuild and both role assertions plus all32 public calls passing. This is the
+actual formal worker campaign, distinct from the preserved design prototype.
+
+After that restoration, all six scoped checks pass: whole-workspace formatting,
+rdocx all-target/all-feature check, affected strict all-target/all-feature Clippy,
+prose,26 generated adapters and whitespace. All358 inputs remain exact. Cargo
+uses pinned Rust1.97.1, locked/offline/jobs2, stack8388608 and semantic DEV/TESTopt1.
+Orchestration uses absolute UV Python3.12.13. No performance measurement follows.
+
+The evidence root is `/private/tmp/rdocx-s961-f360-codex-evidence`. Actual Base,
+fixed, controls, mutations and restored receipts are separate. Setup and guard
+failures, the stopped quadratic comparison helper and initial tool-label
+corrections remain disclosed with no semantic credit. The earlier prototype
+and formal Base evidence are durably archived and never reused as this target.
+
+The implementation now awaits independent microscope. This checkpoint is not
+a prepared handoff, approval of implementation, LOCAL completion or final
+acceptance. Plan stays approved. Full Source/resource/schema/binding/Python/CLI/
+WASM/native/Word16.115/hash49/hosted-CI/three-host-SemVer/RSS/timing/risk and sprint
+verification/review/delivery obligations remain pending. The unchanged49-entry
+baseline is never re-recorded.
+
+## Metadata-only final acceptance preparation
+
+The INT fully read independent formal implementation microscope1, SHA-256
+`9fc51a74c9d50419746d9598b28b6bfd898a8514f34c2c7d4b9c3b86299841eb`,
+with zero defects, zero smells and zero nitpicks, and authorized preparation.
+The exact report is included unchanged. Earlier prototype/draft checklists
+retain their historical boundary. Current formal readiness is recorded here.
+The prototype author performs only this metadata preparation and supplies no
+independent review or Source implementation in this phase.
+
+- [x] Actual claimed Base4af5f1fc and tests-only36121195 before finite correction.
+- [x] Successful formal Base builds, genuine role/public32 semantic RED, identical fixed/restored assertions GREEN.
+- [x] Two role assertions covering91 grammar rows and preserved14/17 rows, public32, and16 actual controls on each source.
+- [x] All14 mutation IDs as15 actual compiled semantic-failing variants, K1/K10 public failure controls, exact358 restoration and rebuilt GREEN.
+- [x] Approved HLD04/HLD10 and all six actual scoped checks, exact reviewed source/test/HLD bytes and baseline49.
+- [x] Independent formal implementation microscope0defects0smells0nitpicks and metadata-only preparation.
+- [ ] Reviewed integration and any approved actual LOCAL provider-prefix checkpoint.
+- [ ] F353/F336/F333/F365 provider-composed event/Source/callback closure, literal EXT40 still101.
+- [ ] Every final workspace/Source/resource/schema/risk/binding/Python/CLI/WASM/native/Word/hash49/CI/three-host/RSS/timing/verify/review/delivery obligation.
+
+SourceHead727d9c2e30fddbbdf190621c9daf1c98099ee432 is the actual committed
+reviewed producer. Only metadata follows it. No Cargo, target or Source change
+occurs during preparation. The handoff checkpoint is sprint-final-acceptance.
+Plan stays approved and feature stays in-progress. No LOCALdone or shared ledger
+update is made. Formal gate evidence is consumed, not rerun or borrowed from the
+prototype. The genuine LOCAL grammar boundary is the two role assertions,
+original32 public calls,16 paired existing controls and precise restored-source
+checks. Literal EXT40 remains101 with eight Source refusals and one F353D2
+entity-slot wrong output. It is never a whole40GREEN or ignored acceptance.
+All existing provider ownership and final acceptance boundaries remain binding.

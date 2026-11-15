@@ -2257,6 +2257,14 @@ quotes and backslashes inside quoted operands. Remapping changes only the
 selected operand's source span, retaining the keyword and every unrelated byte.
 A HYPERLINK positional target can follow options and names a bookmark in that
 target, so its anchor is left alone.
+The copied-reference selector treats an unquoted UNC word as a positional
+filename unless an option consumes it. HYPERLINK options `\l`, `\o`, `\t`,
+`\*`, `\#` and `\@` require one instruction word. `\m` and `\n` consume none.
+Inherited `\r`, `\s`, `\d`, `\b` and `\f` retain one optional operand and their
+missing-operand behavior. Unknown options consume only an explicitly quoted
+next word. A missing required operand leaves the whole instruction unchanged.
+Collection and remapping share this selection and preserve physical source
+spans. Other reference field kinds keep their existing option grammar.
 A header or footer that only the first copy's kept names reference is not copied.
 
 Cross-document block fragments carry their source package so retained XML stays

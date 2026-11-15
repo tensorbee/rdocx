@@ -52441,3 +52441,615 @@ fn fx308_feature_consumers_have_exact_surface() {
         "default Native features include render and html-import"
     );
 }
+
+#[test]
+fn template_unc_hyperlink_reference_roles_follow_original_operands() {
+    use oxml_opc::OpcPackage;
+    fn written(p: &OpcPackage) -> Vec<u8> {
+        let mut b = std::io::Cursor::new(Vec::new());
+        p.write_to(&mut b).unwrap();
+        b.into_inner()
+    }
+    fn facts(xml: &[u8]) -> (Vec<String>, Vec<String>) {
+        use quick_xml::{
+            events::Event,
+            name::{Namespace, ResolveResult},
+            reader::NsReader,
+        };
+        const W: &[u8] = b"http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let mut r = NsReader::from_reader(xml);
+        let mut instructions = Vec::new();
+        let mut bookmarks = Vec::new();
+        loop {
+            let (ns, e) = r.read_resolved_event().unwrap();
+            match e {
+                Event::Start(e) | Event::Empty(e) if matches!(ns,ResolveResult::Bound(Namespace(n)) if n==W) => {
+                    for a in e.attributes() {
+                        let a = a.unwrap();
+                        let (ans, local) = r.resolver().resolve_attribute(a.key);
+                        if matches!(ans,ResolveResult::Bound(Namespace(n)) if n==W) {
+                            if e.local_name().as_ref() == b"fldSimple" && local.as_ref() == b"instr"
+                            {
+                                instructions.push(
+                                    a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                                        .unwrap()
+                                        .into_owned(),
+                                );
+                            }
+                            if e.local_name().as_ref() == b"bookmarkStart"
+                                && local.as_ref() == b"name"
+                            {
+                                bookmarks.push(
+                                    a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                                        .unwrap()
+                                        .into_owned(),
+                                );
+                            }
+                        }
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        (instructions, bookmarks)
+    }
+    let cases = [
+        (
+            "unc-before",
+            r"HYPERLINK \\server\share\file.docx \l Loop",
+            false,
+        ),
+        (
+            "unc-after",
+            r"HYPERLINK \l Loop \\server\share\file.docx",
+            false,
+        ),
+        (
+            "unc-tooltip-before",
+            r#"HYPERLINK \o "tooltip" \\server\share\file.docx \l Loop"#,
+            false,
+        ),
+        (
+            "unc-tooltip-after",
+            r#"HYPERLINK \\server\share\file.docx \o "tooltip" \l Loop"#,
+            false,
+        ),
+        (
+            "unc-quoted",
+            r#"HYPERLINK "\\server\share\file.docx" \l Loop"#,
+            false,
+        ),
+        (
+            "url",
+            r"HYPERLINK https://example.com/file.docx \l Loop",
+            false,
+        ),
+        ("local", r"HYPERLINK \l Loop", true),
+        ("ref", r"REF Loop \h", true),
+    ];
+    let mut failures = Vec::new();
+    let mut total = 0;
+    for (name, instruction, local) in cases {
+        for route in ["v1", "legacy", "formatter", "rich"] {
+            let seed = Document::new().to_bytes().unwrap();
+            let mut package = OpcPackage::from_reader(std::io::Cursor::new(seed)).unwrap();
+            let escaped = instruction.replace('&', "&amp;").replace('"', "&quot;");
+            let paragraph = format!(
+                r#"<w:p><w:bookmarkStart w:id="1" w:name="Loop"/><w:r><w:t>{}</w:t></w:r><w:bookmarkEnd w:id="1"/><w:fldSimple w:instr="{escaped}"><w:r><w:t>jump</w:t></w:r></w:fldSimple></w:p>"#,
+                if route == "rich" {
+                    "mark"
+                } else {
+                    "{{ item }}"
+                }
+            );
+            let body = if route == "rich" {
+                paragraph
+            } else {
+                format!(
+                    r#"<w:p><w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p>{paragraph}<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p>"#
+                )
+            };
+            package.set_part("/word/document.xml",format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}<w:sectPr/></w:body></w:document>"#).into_bytes());
+            let mut doc = Document::from_bytes(&written(&package)).unwrap();
+            let mut callbacks = 0;
+            if route == "rich" {
+                let data = rdocx::MailMergeData {
+                    records: vec![
+                        rdocx::MailMergeRecord::default(),
+                        rdocx::MailMergeRecord::default(),
+                    ],
+                    sources: Default::default(),
+                };
+                doc = doc.mail_merge_sections_rich(&data, None).unwrap();
+            } else {
+                let data = serde_json::json!({"items":["one","two"]});
+                let count = match route {
+                    "v1" => doc.render_template_versioned(&data, 1),
+                    "legacy" => doc.render_template(&data),
+                    _ => doc.render_template_with_formatter(&data, &mut |_, _| {
+                        callbacks += 1;
+                        Ok(())
+                    }),
+                }
+                .unwrap();
+                assert_eq!(count, 2);
+                assert_eq!(callbacks, if route == "formatter" { 2 } else { 0 });
+            }
+            let bytes = doc.to_bytes().unwrap();
+            Document::from_bytes(&bytes).unwrap();
+            let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+            let (actual, bookmarks) = facts(package.get_part("/word/document.xml").unwrap());
+            let second = if local {
+                instruction.replacen("Loop", "MailMerge1", 1)
+            } else {
+                instruction.to_owned()
+            };
+            let expected = vec![instruction.to_owned(), second];
+            eprintln!(
+                "F360 PUBLIC {name} {route} actual={actual:?} expected={expected:?} bookmarks={bookmarks:?}"
+            );
+            if actual != expected || bookmarks != ["Loop", "MailMerge1"] {
+                failures.push(format!("{name}/{route}"));
+            }
+            total += 1;
+        }
+    }
+    assert_eq!(total, 32);
+    assert!(failures.is_empty(), "F360 Native32 failures {failures:?}");
+}
+
+#[test]
+fn fx360_public_owner_event_and_copy_routes_keep_reference_identity() {
+    use oxml_opc::OpcPackage;
+    use quick_xml::{
+        events::Event,
+        name::{Namespace, ResolveResult},
+        reader::NsReader,
+    };
+    use std::collections::BTreeMap;
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    fn encode(s: &str) -> String {
+        s.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    }
+    fn bytes(p: &OpcPackage) -> Vec<u8> {
+        let mut b = std::io::Cursor::new(Vec::new());
+        p.write_to(&mut b).unwrap();
+        b.into_inner()
+    }
+    fn facts(xml: &[u8]) -> (Vec<String>, Vec<String>, usize, usize) {
+        let mut reader = NsReader::from_reader(xml);
+        let mut fields = Vec::new();
+        let mut marks = Vec::new();
+        let mut instruction = String::new();
+        let mut in_instruction = false;
+        let mut caches = 0;
+        let mut bold = 0;
+        loop {
+            let (ns, event) = reader.read_resolved_event().unwrap();
+            let word = matches!(ns,ResolveResult::Bound(Namespace(n)) if n==W.as_bytes());
+            match event {
+                Event::Start(e) | Event::Empty(e) if word => {
+                    let local = e.local_name();
+                    if local.as_ref() == b"b" {
+                        bold += 1;
+                    }
+                    if local.as_ref() == b"instrText" {
+                        in_instruction = true;
+                    }
+                    for a in e.attributes() {
+                        let a = a.unwrap();
+                        let (ans, name) = reader.resolver().resolve_attribute(a.key);
+                        if !matches!(ans,ResolveResult::Bound(Namespace(n)) if n==W.as_bytes()) {
+                            continue;
+                        }
+                        let value = a
+                            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                            .unwrap();
+                        if local.as_ref() == b"fldSimple" && name.as_ref() == b"instr" {
+                            fields.push(value.into_owned());
+                        } else if local.as_ref() == b"bookmarkStart" && name.as_ref() == b"name" {
+                            marks.push(value.into_owned());
+                        } else if local.as_ref() == b"fldChar" && name.as_ref() == b"fldCharType" {
+                            match value.as_ref() {
+                                "begin" => instruction.clear(),
+                                "separate" => fields.push(std::mem::take(&mut instruction)),
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+                Event::End(e) if word && e.local_name().as_ref() == b"instrText" => {
+                    in_instruction = false
+                }
+                Event::Text(t) if in_instruction => instruction.push_str(&t.decode().unwrap()),
+                Event::CData(t) if in_instruction => instruction.push_str(&t.decode().unwrap()),
+                Event::GeneralRef(t) if in_instruction => {
+                    if let Some(c) = t.resolve_char_ref().unwrap() {
+                        instruction.push(c);
+                    } else {
+                        let name = t.decode().unwrap();
+                        instruction.push_str(match name.as_ref() {
+                            "amp" => "&",
+                            "quot" => "\"",
+                            "apos" => "'",
+                            "lt" => "<",
+                            "gt" => ">",
+                            _ => panic!("unexpected entity"),
+                        });
+                    }
+                }
+                Event::Text(t) if t.decode().unwrap() == "jump" => caches += 1,
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        (fields, marks, caches, bold)
+    }
+    fn field(instruction: &str, form: &str) -> String {
+        if form == "simple" {
+            return format!(
+                r#"<w:fldSimple w:instr="{}"><w:r><w:rPr><w:b/></w:rPr><w:t>jump</w:t></w:r></w:fldSimple>"#,
+                encode(instruction).replace('"', "&quot;")
+            );
+        }
+        let split = instruction.find("\\l").unwrap_or(instruction.len() / 2);
+        let (left, right) = instruction.split_at(split);
+        let text = |s: &str| match form {
+            "cdata" => format!("<![CDATA[{s}]]>"),
+            "entity" => encode(s).replace('\\', "&#92;"),
+            _ => encode(s),
+        };
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve">{}</w:instrText></w:r><w:r><w:instrText xml:space="preserve">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>jump</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+            text(left),
+            text(right)
+        )
+    }
+    fn fixture(instruction: &str, form: &str, owner: &str, style: &str) -> Document {
+        let mut seed = Document::new();
+        seed.add_paragraph("body unchanged");
+        if owner == "header" {
+            seed.set_header("seed");
+        }
+        if owner == "footer" {
+            seed.set_footer("seed");
+        }
+        let mut p =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let scalar = if style == "template" {
+            "{{ item }}"
+        } else {
+            "mark"
+        };
+        let field_paragraph = format!("<w:p>{}</w:p>", field(instruction, form));
+        let item = format!(
+            r#"<w:p><w:bookmarkStart w:id="1" w:name="Loop"/><w:r><w:t>{scalar}</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>{}"#,
+            if owner == "header" || owner == "footer" {
+                ""
+            } else {
+                &field_paragraph
+            }
+        );
+        let body = match style {
+            "template" => format!(
+                r#"<w:p><w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p>{item}<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p>"#
+            ),
+            "region" => format!(
+                r#"<w:p><w:fldSimple w:instr=" MERGEFIELD TableStart:Items "><w:r><w:t>s</w:t></w:r></w:fldSimple></w:p>{item}<w:p><w:fldSimple w:instr=" MERGEFIELD TableEnd:Items "><w:r><w:t>e</w:t></w:r></w:fldSimple></w:p>"#
+            ),
+            _ => item,
+        };
+        let prefix =
+            "<w:p><w:r><w:t>prefix1</w:t></w:r></w:p><w:p><w:r><w:t>prefix2</w:t></w:r></w:p>";
+        let main = if owner == "header" || owner == "footer" {
+            let old =
+                String::from_utf8(p.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+            let start = old.rfind("<w:sectPr").unwrap();
+            let end = old.rfind("</w:body>").unwrap();
+            let (part, root) = if owner == "header" {
+                ("/word/header1.xml", "hdr")
+            } else {
+                ("/word/footer1.xml", "ftr")
+            };
+            p.set_part(
+                part,
+                format!(r#"<w:{root} xmlns:w="{W}">{field_paragraph}</w:{root}>"#).into_bytes(),
+            );
+            format!("{prefix}{body}{}", &old[start..end])
+        } else if owner == "cell" {
+            format!(
+                r#"{prefix}<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>siblingcell0</w:t></w:r></w:p></w:tc><w:tc>{body}</w:tc></w:tr></w:tbl><w:sectPr/>"#
+            )
+        } else {
+            format!("{prefix}{body}<w:sectPr/>")
+        };
+        p.set_part("/word/document.xml",format!(r#"<w:document xmlns:w="{W}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{main}</w:body></w:document>"#).into_bytes());
+        Document::from_bytes(&bytes(&p)).unwrap()
+    }
+    let cases = [
+        (
+            "external",
+            r"HYPERLINK \\server\share\file.docx \l Loop",
+            false,
+        ),
+        (
+            "external-after",
+            r#"HYPERLINK \o "Loop" \l Loop \\server\share\file.docx"#,
+            false,
+        ),
+        (
+            "tooltip-unc",
+            r"HYPERLINK \o \\server\share\opaque \l Loop",
+            true,
+        ),
+        ("tooltip-bare", r"HYPERLINK \o tooltip \l Loop", true),
+        (
+            "flag-external",
+            r#"HYPERLINK \m "file.docx" \l Loop"#,
+            false,
+        ),
+        ("legacy-optional", r"HYPERLINK \r \l Loop", true),
+    ];
+    let selected: &[&str] = &[
+        "external/simple/body/0/v1",
+        "external/simple/body/1/v1",
+        "external/simple/body/3/v1",
+        "external-after/split/body/3/v1",
+        "external-after/cdata/body/3/legacy",
+        "external-after/entity/body/3/formatter",
+        "tooltip-unc/split/body/3/formatter",
+        "tooltip-unc/cdata/body/1/v1",
+        "tooltip-unc/entity/body/3/legacy",
+        "tooltip-bare/cdata/body/3/formatter",
+        "flag-external/simple/body/3/legacy",
+        "legacy-optional/entity/body/3/v1",
+        "external/simple/header/3/v1",
+        "external-after/split/header/3/legacy",
+        "tooltip-unc/cdata/header/3/formatter",
+        "external/entity/header/3/v1",
+        "tooltip-bare/simple/header/1/formatter",
+        "legacy-optional/simple/header/0/legacy",
+        "external/simple/footer/3/v1",
+        "external-after/split/footer/3/legacy",
+        "tooltip-unc/cdata/footer/3/formatter",
+        "external/entity/footer/3/v1",
+        "tooltip-bare/simple/footer/1/formatter",
+        "legacy-optional/simple/footer/0/legacy",
+        "external/split/body/3/rich-region",
+        "tooltip-unc/entity/body/3/rich-region",
+        "flag-external/cdata/body/1/rich-region",
+        "legacy-optional/simple/body/0/rich-region",
+        "external/entity/body/3/rich-sections",
+        "tooltip-unc/cdata/body/3/rich-sections",
+        "external-after/simple/body/1/rich-sections",
+        "flag-external/simple/body/0/rich-sections",
+        "external/split/body/3/flat-sections",
+        "tooltip-unc/simple/body/3/flat-sections",
+        "external/simple/body/0/flat-sections",
+        "external/entity/body/3/flat-per-record",
+        "tooltip-unc/simple/body/1/flat-per-record",
+        "external/cdata/body/0/flat-per-record",
+        "external/simple/cell/3/formatter",
+        "tooltip-unc/simple/cell/3/formatter",
+    ];
+    let mut failures = Vec::new();
+    let mut total = 0;
+    for (label, instruction, local) in cases {
+        for form in ["simple", "split", "cdata", "entity"] {
+            for owner in ["body", "header", "footer", "cell"] {
+                for count in [0usize, 1, 3] {
+                    let routes: &[&str] = if owner == "body" {
+                        &[
+                            "v1",
+                            "legacy",
+                            "formatter",
+                            "rich-region",
+                            "rich-sections",
+                            "flat-sections",
+                            "flat-per-record",
+                        ]
+                    } else {
+                        &["v1", "legacy", "formatter"]
+                    };
+                    for &route in routes {
+                        let key = format!("{label}/{form}/{owner}/{count}/{route}");
+                        if !selected.contains(&key.as_str()) {
+                            continue;
+                        }
+                        let style = match route {
+                            "rich-region" => "region",
+                            "rich-sections" | "flat-sections" | "flat-per-record" => "plain",
+                            _ => "template",
+                        };
+                        let mut doc = fixture(instruction, form, owner, style);
+                        let mut callbacks = 0;
+                        let mut callback_locations = Vec::new();
+                        let original_location = if route == "formatter" {
+                            let candidates = doc
+                                .story_range_paragraphs()
+                                .unwrap()
+                                .into_iter()
+                                .filter(|(loc, xml)| {
+                                    loc.story().part_name() == "/word/document.xml"
+                                        && xml
+                                            .windows(b"{{ item }}".len())
+                                            .any(|s| s == b"{{ item }}")
+                                        && loc.story().kind()
+                                            == if owner == "cell" {
+                                                rdocx::StoryKind::TableCell
+                                            } else {
+                                                rdocx::StoryKind::Body
+                                            }
+                                })
+                                .collect::<Vec<_>>();
+                            assert_eq!(candidates.len(), 1);
+                            let location = candidates[0].0.clone();
+                            assert!(location.index_path().iter().any(|&n| n > 0));
+                            if owner == "cell" {
+                                assert_eq!(location.story().owner_index(), 1);
+                            }
+                            Some(location)
+                        } else {
+                            None
+                        };
+                        let result: rdocx::Result<Vec<Document>> = match route {
+                            "rich-region" => {
+                                let mut record = rdocx::MailMergeRecord::default();
+                                record.regions.insert(
+                                    "Items".into(),
+                                    vec![rdocx::MailMergeRecord::default(); count],
+                                );
+                                doc.mail_merge_rich(
+                                    &rdocx::MailMergeData {
+                                        records: vec![record],
+                                        sources: Default::default(),
+                                    },
+                                    None,
+                                )
+                            }
+                            "rich-sections" => doc
+                                .mail_merge_sections_rich(
+                                    &rdocx::MailMergeData {
+                                        records: vec![rdocx::MailMergeRecord::default(); count],
+                                        sources: Default::default(),
+                                    },
+                                    None,
+                                )
+                                .map(|d| vec![d]),
+                            "flat-sections" => doc
+                                .mail_merge_sections(&vec![BTreeMap::new(); count])
+                                .map(|d| vec![d]),
+                            "flat-per-record" => doc.mail_merge(&vec![BTreeMap::new(); count]),
+                            _ => {
+                                let data = serde_json::json!({"items":(0..count).map(|i|format!("v{i}")).collect::<Vec<_>>()});
+                                let r = match route {
+                                    "v1" => doc.render_template_versioned(&data, 1),
+                                    "legacy" => doc.render_template(&data),
+                                    _ => doc.render_template_with_formatter(
+                                        &data,
+                                        &mut |context, _| {
+                                            callbacks += 1;
+                                            callback_locations.push((
+                                                context.location.clone(),
+                                                context.path.to_owned(),
+                                                context.occurrence,
+                                            ));
+                                            Ok(())
+                                        },
+                                    ),
+                                };
+                                r.map(|n| {
+                                    assert_eq!(n, count);
+                                    assert_eq!(
+                                        callbacks,
+                                        if route == "formatter" { count } else { 0 }
+                                    );
+                                    if route == "formatter" {
+                                        let expected = (0..count)
+                                            .map(|n| {
+                                                (
+                                                    original_location.clone().unwrap(),
+                                                    "item".to_owned(),
+                                                    n,
+                                                )
+                                            })
+                                            .collect::<Vec<_>>();
+                                        assert_eq!(
+                                            callback_locations, expected,
+                                            "full original ContentLocation {key}"
+                                        );
+                                    }
+                                    vec![doc]
+                                })
+                            }
+                        };
+                        if count == 0
+                            && ["rich-sections", "flat-sections", "flat-per-record"]
+                                .contains(&route)
+                        {
+                            assert!(result.is_err());
+                            eprintln!(
+                                "F360 EXT {label}/{form}/{owner}/{count}/{route} empty-record-refusal"
+                            );
+                            total += 1;
+                            continue;
+                        }
+                        let mut outputs = match result {
+                            Ok(d) => d,
+                            Err(e) => {
+                                failures.push(format!(
+                                    "{label}/{form}/{owner}/{count}/{route} REFUSE {e}"
+                                ));
+                                total += 1;
+                                continue;
+                            }
+                        };
+                        let expected_outputs = if route == "flat-per-record" { count } else { 1 };
+                        assert_eq!(outputs.len(), expected_outputs);
+                        for (index, doc) in outputs.iter_mut().enumerate() {
+                            let data = doc.to_bytes().unwrap();
+                            Document::from_bytes(&data).unwrap();
+                            let package =
+                                OpcPackage::from_reader(std::io::Cursor::new(data)).unwrap();
+                            let part = match owner {
+                                "header" => "/word/header1.xml",
+                                "footer" => "/word/footer1.xml",
+                                _ => "/word/document.xml",
+                            };
+                            let (actual, marks, caches, bold) =
+                                facts(package.get_part(part).unwrap());
+                            let passive = owner == "header" || owner == "footer";
+                            let expected_count = if route == "flat-per-record" || passive {
+                                1
+                            } else {
+                                count
+                            };
+                            let expected = if passive {
+                                vec![instruction.to_owned()]
+                            } else {
+                                marks
+                                    .iter()
+                                    .map(|mark| {
+                                        if local {
+                                            let at = instruction.rfind("Loop").unwrap();
+                                            format!(
+                                                "{}{}{}",
+                                                &instruction[..at],
+                                                mark,
+                                                &instruction[at + 4..]
+                                            )
+                                        } else {
+                                            instruction.to_owned()
+                                        }
+                                    })
+                                    .collect::<Vec<_>>()
+                            };
+                            let distinct = marks
+                                .iter()
+                                .collect::<std::collections::BTreeSet<_>>()
+                                .len();
+                            if actual != expected
+                                || marks.len() != if passive { 0 } else { expected_count }
+                                || distinct != marks.len()
+                                || caches != expected_count
+                                || bold != expected_count
+                            {
+                                failures.push(format!("{label}/{form}/{owner}/{count}/{route}/{index} actual={actual:?} marks={marks:?} expected={expected:?} caches={caches}"));
+                            }
+                            eprintln!(
+                                "F360 EXT {label}/{form}/{owner}/{count}/{route}/{index} actual={actual:?} marks={marks:?} caches={caches}"
+                            );
+                        }
+                        total += 1;
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("F360 EXT TOTAL {total}");
+    assert_eq!(total, 40);
+    assert!(failures.is_empty(), "F360 EXT failures {failures:?}");
+}
