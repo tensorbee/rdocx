@@ -79,7 +79,7 @@
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | done | - |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | pending | - |
-| F-X342 | Write retained run content without redundant namespace declarations | S | in-progress | codex |
+| F-X342 | Write retained run content without redundant namespace declarations | S | done | - |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | pending | - |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | pending | - |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
@@ -752,3 +752,13 @@ Independent nonauthor pass2 report7bd35696 has0 defects0 smells0 nitpicks and cl
 The INT fully read actual independent nonauthor report9fc51a74,0defects0smells0nitpicks, against formal Source727d9c2e after tests-only36121195 on Base4af5f1fc. Actual reviewed diff,358inputs,15compiledsemanticmutants and immutable Base/restored replays authenticate. Two role assertions and public32 pass on fixed/restored source,16paired controls and allsixscoped checks pass. This is bounded finite HYPERLINK grammar closure, not full feature or final acceptance.
 
 The literal EXT40 assertion remains101 with8Source refusals and1F353D2entity-event wrong output. F353/F336/F333/F365 keep the named current Source/event/callback/range obligations. No failed row is ignored or relabelled GREEN, no Source policy or allowance changes. The INT authorizes metadata-only preparation after this clean review, actual tip2b869eaa and handofffe18adbc, without Source/test/HLD changes. Reviewed integration, the approved genuine LOCAL grammar checkpoint and every whole/Source/resource/schema/binding/Python/CLI/WASM/native/Word/hash49/CI/three-host SemVer/RSS/timing/risk/verification/review/final-delivery gate remain pending. Planapproved, featureinprogress, no ledgers/baseline/push/tag.
+
+## F-X342 genuine LOCAL provider checkpoint
+
+Reviewed source644b3f7f and prepared tipe4743137 integrate at0b24731dd37d4d2bf0543679e3db387e692dd4dc. Independent implementation microscope pass2report7bd35696 has0defects0smells0nitpicks and closes Q96/Q97. The exact canonical INT fragment is retained. The only conflict consists of two empty-HEAD metadata insertion arms in this plan, resolved to the fully read worker facts. No product/HLD semantic conflict. Actual current F364Native is preserved alongside the18reviewed F320 expectation rows and comment, with exact lower77b779b1/pPr66decbf9 and current F340Field/Bibliography/Template intent retained.
+
+Actual merged canonical Source is authenticated by all358 inputs. Both builds0, all24 focused assertions pass: four lower role/URI/frame guards, public120/1205parts/32orders, three lexical/border/URI tests, allthree F320 tests, five F364 and eight current Source/copy-ledger controls. Reviewed policy256tests2skipped0 in72.968s. No elapsed value is performance qualification.
+
+The explicitly approved genuine LOCAL namespace provider gate is satisfied. Existing dependency state may be done/completed with active owner cleared, while this plan remains approved with every A11/current Source/resource/binding/Python/CLI/WASM/schema/native/Word16.115/hash49/hostedCI/three-host-SemVer/RSS/timing/risk/full verification/review/final-delivery obligation pending. F354/F355/F357 retain separate acceptance. The literal hash checker is not GREEN, the two reviewed sample XML declaration deltas are intentional and every49baseline entry is immutable. No AS_BUILT/tracker entry, baseline replacement, push or tag. Completed policy follows this exact metadata transaction.
+
+Actual LOCAL completed-state policy passes256tests with2skipped, exit0 in79.759s, after reviewed-state policy passes256with2skipped in72.968s. Source358 remains unchanged. These elapsed values are orchestration provenance, not RSS/timing qualification. Final debt and approved-plan status remain as stated.
