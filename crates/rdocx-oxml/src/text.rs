@@ -11202,14 +11202,22 @@ fn run_xml_root_in<'emission>(
                 };
                 if let Some(prefix) = prefix {
                     let value = std::str::from_utf8(&attribute.value)?.to_owned();
-                    if let Some((_, spelling)) =
-                        lexical.iter_mut().find(|(existing, _)| existing == prefix)
+                    // Identity is decoded, while a required declaration keeps its
+                    // original spelling. raw_namespace_declarations above already
+                    // validates these same namespace values with this decoder.
+                    let identity = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, record.decoder())?
+                        .into_owned();
+                    if let Some((_, spelling, decoded)) = lexical
+                        .iter_mut()
+                        .find(|(existing, _, _)| existing == prefix)
                     {
                         if source_local {
                             *spelling = value;
+                            *decoded = identity;
                         }
                     } else {
-                        lexical.push((prefix.to_owned(), value));
+                        lexical.push((prefix.to_owned(), value, identity));
                     }
                     if source_local {
                         local.insert(prefix.to_owned());
@@ -11246,7 +11254,7 @@ fn run_xml_root_in<'emission>(
             r_writer |= anchor.chart_rel_id.is_none();
         }
     }
-    for (prefix, value) in &lexical {
+    for (prefix, value, _) in &lexical {
         let generated = match prefix.as_str() {
             "w" => Some(crate::namespace::W_NS),
             "wp" if wp_writer => Some(WP_NS),
@@ -11269,7 +11277,15 @@ fn run_xml_root_in<'emission>(
         plan.merge_run_root(&mut root, &record, &prefixes, role)?;
     }
     let guarantees = ROOT_BINDINGS.with(Cell::get);
-    for (prefix, value) in &lexical {
+    // A publication run sits under start tags the writer has already emitted.
+    // A binding one of them holds with the same URI needs no declaration here.
+    let emitted = emitted_bindings();
+    let held = if role == XmlWriteRole::Publication {
+        emitted.bindings()
+    } else {
+        Vec::new()
+    };
+    for (prefix, value, identity) in &lexical {
         if (prefix == "w" && role == XmlWriteRole::Publication)
             || localized.iter().any(|(bound, _)| bound == prefix)
         {
@@ -11282,7 +11298,10 @@ fn run_xml_root_in<'emission>(
                 "wp" => guarantees & ROOT_WP_BINDING != 0 && value == WP_NS,
                 _ => false,
             };
-        if guaranteed {
+        let held = held
+            .iter()
+            .any(|(bound, namespace)| *bound == prefix.as_str() && *namespace == identity.as_str());
+        if guaranteed || held {
             continue;
         }
         let present = root.element().attributes().any(|attribute| {
@@ -30752,6 +30771,88 @@ fn external_binding_indices_used_by_raw(
 
     required.sort_unstable();
     Ok(required)
+}
+
+/// `raw` without an `xmlns:w` of WordprocessingML on its root start tag, when
+/// the writer emits it under a Publication `w:` parent. That parent's own
+/// name already binds `w` there, so the retained child's parse-time closure
+/// repeats it. Any other declaration may be the child's own, under a parent
+/// whose source declarations are restored after the writer, so it stays.
+pub(crate) fn without_publication_word_declaration(
+    raw: &[u8],
+    role: XmlWriteRole,
+) -> Result<Cow<'_, [u8]>> {
+    let emitted = emitted_bindings();
+    // Source paragraphs install their own emitted frames too. Only the actual
+    // Publication role may remove a retained child's parse-time closure.
+    if role != XmlWriteRole::Publication
+        || emitted.0.is_none()
+        || emitted.has_foreign_word_binding()
+    {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let mut reader = Reader::from_reader(raw);
+    let (start, begin) = loop {
+        let begin = reader.buffer_position() as usize;
+        match reader.read_event()? {
+            Event::Start(start) | Event::Empty(start) => break (start, begin),
+            Event::Eof => return Ok(Cow::Borrowed(raw)),
+            _ => {}
+        }
+    };
+    let end = reader.buffer_position() as usize;
+    if !start.name().as_ref().starts_with(b"w:") {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let mut dropped = false;
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        if attribute.key.as_ref() == b"xmlns:w"
+            && attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?
+                .as_ref()
+                == crate::namespace::W_NS
+        {
+            dropped = true;
+        }
+    }
+    if !dropped {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let tag = &raw[begin..end];
+    let value = lexical_attribute_value_range(tag, b"xmlns:w").ok_or_else(|| {
+        OxmlError::InvalidValue("retained Word declaration bounds are missing".into())
+    })?;
+    // Locate only this attribute's key, equals sign, delimiters and one
+    // separating whitespace byte. Leave every other producer byte intact.
+    let mut key_end = value.start - 1;
+    while key_end > 0 && tag[key_end - 1].is_ascii_whitespace() {
+        key_end -= 1;
+    }
+    if key_end == 0 || tag[key_end - 1] != b'=' {
+        return Err(OxmlError::InvalidValue(
+            "retained Word declaration separator is missing".into(),
+        ));
+    }
+    key_end -= 1;
+    while key_end > 0 && tag[key_end - 1].is_ascii_whitespace() {
+        key_end -= 1;
+    }
+    let key_start = key_end.checked_sub(b"xmlns:w".len()).ok_or_else(|| {
+        OxmlError::InvalidValue("retained Word declaration key is missing".into())
+    })?;
+    if key_start == 0
+        || &tag[key_start..key_end] != b"xmlns:w"
+        || !tag[key_start - 1].is_ascii_whitespace()
+    {
+        return Err(OxmlError::InvalidValue(
+            "retained Word declaration span is invalid".into(),
+        ));
+    }
+    let mut output = Vec::with_capacity(raw.len());
+    output.extend_from_slice(&raw[..begin + key_start - 1]);
+    output.extend_from_slice(&raw[begin + value.end + 1..]);
+    Ok(Cow::Owned(output))
 }
 
 pub(crate) fn raw_namespace_declarations(
@@ -51193,6 +51294,388 @@ mod tests {
                 .runs
                 .is_empty(),
             "owned view never rewrites the stored field cache"
+        );
+    }
+
+    #[test]
+    fn fx342_lexical_bytes_and_frames() {
+        use super::*;
+        let _clear = root_binding_scope(0);
+        let w = crate::namespace::W_NS;
+        for (name, raw, declaration) in [
+            (
+                "single-opposite",
+                format!(
+                    r#"<w:opaque xmlns:w="{w}" producer='a "quoted" &amp; b'><w:payload/></w:opaque>"#
+                ),
+                format!(r#" xmlns:w="{w}""#),
+            ),
+            (
+                "double-opposite",
+                format!(r#"<w:opaque producer="it's &quot;quoted&quot;" xmlns:w='{w}' />"#),
+                format!(" xmlns:w='{w}'"),
+            ),
+            (
+                "spaces",
+                format!(
+                    "<w:tabs  xmlns:w = '{w}'  producer='plain' ><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs>"
+                ),
+                format!(" xmlns:w = '{w}'"),
+            ),
+            (
+                "after-attribute",
+                format!(
+                    "<w:pBdr producer='plain'\txmlns:w\t=\t'{w}'\n><w:top w:val=\"single\"/></w:pBdr>"
+                ),
+                format!("\txmlns:w\t=\t'{w}'"),
+            ),
+            (
+                "nested",
+                format!(
+                    r#"<w:opaque xmlns:w="{w}"><w:payload xmlns:w="{w}" producer='a "quoted"'/></w:opaque>"#
+                ),
+                format!(r#" xmlns:w="{w}""#),
+            ),
+        ] {
+            assert_eq!(
+                without_publication_word_declaration(raw.as_bytes(), XmlWriteRole::Publication)
+                    .unwrap()
+                    .as_ref(),
+                raw.as_bytes(),
+                "no frame {name}"
+            );
+            {
+                let mut parent = BytesStart::new("w:pPr");
+                parent.push_attribute(("xmlns:w", "urn:foreign"));
+                let _scope = emitted_binding_scope(&parent, true, false).unwrap();
+                assert_eq!(
+                    without_publication_word_declaration(raw.as_bytes(), XmlWriteRole::Publication)
+                        .unwrap()
+                        .as_ref(),
+                    raw.as_bytes(),
+                    "foreign {name}"
+                );
+            }
+            let mut parent = BytesStart::new("w:pPr");
+            parent.push_attribute(("xmlns:w", w));
+            let _scope = emitted_binding_scope(&parent, true, false).unwrap();
+            let expected = raw.replacen(&declaration, "", 1);
+            assert_eq!(
+                without_publication_word_declaration(raw.as_bytes(), XmlWriteRole::Publication)
+                    .unwrap()
+                    .as_ref(),
+                expected.as_bytes(),
+                "publication {name}"
+            );
+        }
+    }
+    #[test]
+    fn fx342_source_property_children_keep_their_closure() {
+        use super::*;
+        let _clear = root_binding_scope(0);
+        let w = crate::namespace::W_NS;
+        for child in [
+            format!(
+                r#"<w:opaque xmlns:w="{w}" producer='a "quoted" &amp; b'><w:payload/></w:opaque>"#
+            ),
+            format!(
+                r#"<w:tabs xmlns:w="{w}" producer='a "quoted" &amp; b'><w:tab w:val="left" w:pos="720"/></w:tabs>"#
+            ),
+            format!(
+                r#"<w:pBdr xmlns:w="{w}" producer='a "quoted" &amp; b'><w:top w:val="single"/></w:pBdr>"#
+            ),
+        ] {
+            let xml = format!(r#"<w:pPr xmlns:w="{w}">{child}</w:pPr>"#);
+            let mut reader = Reader::from_reader(xml.as_bytes());
+            reader.read_event().unwrap();
+            let ppr = crate::paragraph_properties::CT_PPr::from_xml(&mut reader).unwrap();
+            let mut writer = Writer::new(Vec::new());
+            ppr.write_xml_role(&mut writer, XmlWriteRole::Source, None)
+                .unwrap();
+            assert!(
+                String::from_utf8(writer.into_inner())
+                    .unwrap()
+                    .contains(&child),
+                "Source child changed: {child}"
+            );
+        }
+    }
+
+    #[test]
+    fn fx342_m1_source_paragraph_frames_keep_complete_property_children() {
+        use super::*;
+        let w = crate::namespace::W_NS;
+        let mut failures = Vec::new();
+        for (name, child, foreign) in [
+            (
+                "opaque",
+                format!(
+                    r#"<w:opaque xmlns:w="{w}" producer='keep "quoted" &amp; b'><w:payload/></w:opaque>"#
+                ),
+                false,
+            ),
+            (
+                "tabs",
+                format!(
+                    r#"<w:tabs xmlns:w="{w}" producer="tabs"><w:tab w:val="left" w:pos="720"/></w:tabs>"#
+                ),
+                false,
+            ),
+            (
+                "border",
+                format!(
+                    r#"<w:pBdr xmlns:w="{w}" producer="border"><w:top w:val="single"/></w:pBdr>"#
+                ),
+                false,
+            ),
+            (
+                "duplicate-tabs",
+                format!(
+                    r#"<w:tabs xmlns:w="{w}" producer="first"><w:tab w:val="left" w:pos="720"/></w:tabs><w:tabs xmlns:w="{w}" producer="last"><w:tab w:val="right" w:pos="1440"/></w:tabs>"#
+                ),
+                false,
+            ),
+            (
+                "duplicate-border",
+                format!(
+                    r#"<w:pBdr xmlns:w="{w}" producer="first"><w:top w:val="single"/></w:pBdr><w:pBdr xmlns:w="{w}" producer="last"><w:top w:val="dotted"/></w:pBdr>"#
+                ),
+                false,
+            ),
+            (
+                "foreign",
+                r#"<w:opaque xmlns:w="urn:foreign" producer="foreign"><w:payload/></w:opaque>"#
+                    .to_owned(),
+                true,
+            ),
+        ] {
+            let xml = format!(
+                r#"<w:p xmlns:w="{w}"><w:pPr>{child}</w:pPr><w:r><w:t>text</w:t></w:r></w:p>"#
+            );
+            if name.starts_with("duplicate-") {
+                assert!(
+                    CT_P::from_xml_fragment_checked(xml.as_bytes()).is_err(),
+                    "existing checked-input duplicate-known-property refusal {name}"
+                );
+                println!("F342 M1 SOURCE existing-checked-input-refusal {name}");
+                continue;
+            }
+            let paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+            let mut operation =
+                crate::document::ScopedWordOperation::with_inputs(Vec::new(), vec![&paragraph])
+                    .unwrap();
+            let (_, source) = operation.source_model_paragraph(&paragraph).unwrap();
+            let saved = String::from_utf8_lossy(source.as_bytes());
+            println!("F342 M1 SOURCE frozen {name} {saved}");
+            if !saved.contains(&child) {
+                failures.push(format!("frozen {name}"));
+            }
+            let xml = format!(r#"<w:tbl xmlns:w="{w}"><w:tr><w:tc>{xml}</w:tc></w:tr></w:tbl>"#);
+            let table = crate::table::CT_Tbl::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+            let mut writer = Writer::new(Vec::new());
+            table
+                .write_xml_role(&mut writer, XmlWriteRole::Source, None)
+                .unwrap();
+            let nested = String::from_utf8(writer.into_inner()).unwrap();
+            println!("F342 M1 SOURCE nested {name} {nested}");
+            if !nested.contains(&child) {
+                failures.push(format!("nested {name}"));
+            }
+            let xml = format!(
+                r#"<w:hdr xmlns:w="{w}"><w:p><w:pPr>{child}</w:pPr><w:r><w:t>text</w:t></w:r></w:p></w:hdr>"#
+            );
+            let header = crate::header_footer::CT_HdrFtr::from_xml(xml.as_bytes()).unwrap();
+            let output = header.to_xml_header().unwrap();
+            let published = String::from_utf8_lossy(&output);
+            let expected = if foreign {
+                child.clone()
+            } else {
+                child.replace(&format!(r#" xmlns:w="{w}""#), "")
+            };
+            println!("F342 M1 PUBLICATION {name} {published}");
+            assert!(
+                published.contains(&expected),
+                "Publication/foreign {name}: {published}"
+            );
+        }
+        assert!(
+            failures.is_empty(),
+            "F342 M1 Source-role failures {failures:?}"
+        );
+    }
+
+    #[test]
+    fn fx342_m1_drawing_binding_identity_uses_decoded_uri_and_keeps_required_spelling() {
+        use super::*;
+        use std::collections::BTreeMap;
+        const URI: &str = "urn:lexical/producer";
+        const RAW: &str = r#"<wp:inline><wp:docPr id="1"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="urn:producer"><x:opaque producer='keep "quoted" &amp; b'/></a:graphicData></a:graphic></wp:inline>"#;
+        fn observed(xml: &[u8]) -> (String, Option<String>, String) {
+            use super::*;
+            let mut reader = Reader::from_reader(xml);
+            let mut stack = vec![BTreeMap::<String, String>::new()];
+            let mut run = None;
+            let mut result = Vec::new();
+            loop {
+                match reader.read_event().unwrap() {
+                    Event::Start(e) | Event::Empty(e) => {
+                        let empty = xml[(reader.buffer_position() as usize).saturating_sub(2)
+                            ..reader.buffer_position() as usize]
+                            .ends_with(b"/>");
+                        let mut scope = stack.last().unwrap().clone();
+                        let parent_x = scope.get("x").cloned();
+                        for a in e.attributes() {
+                            let a = a.unwrap();
+                            if let Some(prefix) = a.key.as_ref().strip_prefix(b"xmlns:") {
+                                scope.insert(
+                                    String::from_utf8(prefix.to_vec()).unwrap(),
+                                    a.decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        e.decoder(),
+                                    )
+                                    .unwrap()
+                                    .into_owned(),
+                                );
+                            }
+                        }
+                        if e.name().as_ref() == b"w:r" {
+                            run = Some((String::from_utf8(e.to_vec()).unwrap(), parent_x));
+                        }
+                        if e.name().as_ref() == b"x:opaque" {
+                            let (tag, parent) = run.clone().unwrap();
+                            result.push((tag, parent, scope.get("x").unwrap().clone()));
+                        }
+                        if !empty {
+                            stack.push(scope);
+                        }
+                    }
+                    Event::End(e) => {
+                        if e.name().as_ref() == b"w:r" {
+                            run = None;
+                        }
+                        stack.pop();
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            assert_eq!(result.len(), 1, "actual admitted retained drawing");
+            result.pop().unwrap()
+        }
+        let forms = [URI, "urn:lexical&#47;producer", "urn:lexical&#x2F;producer"];
+        let mut failures = Vec::new();
+        let mut cases = Vec::new();
+        for (i, root) in forms.iter().enumerate() {
+            for (j, local) in forms.iter().enumerate() {
+                cases.push((
+                    format!("equivalent-{i}-{j}"),
+                    format!(r#" xmlns:x="{root}""#),
+                    String::new(),
+                    *local,
+                    Some(URI),
+                    true,
+                ));
+            }
+        }
+        for (name, root, paragraph, parent) in [
+            ("absent", String::new(), String::new(), None),
+            (
+                "different",
+                r#" xmlns:x="urn:other""#.to_owned(),
+                String::new(),
+                Some("urn:other"),
+            ),
+            (
+                "case-distinct",
+                r#" xmlns:x="urn:lexical/Producer""#.to_owned(),
+                String::new(),
+                Some("urn:lexical/Producer"),
+            ),
+            (
+                "percent-distinct",
+                r#" xmlns:x="urn:lexical%2Fproducer""#.to_owned(),
+                String::new(),
+                Some("urn:lexical%2Fproducer"),
+            ),
+            (
+                "other-prefix",
+                format!(r#" xmlns:y="{URI}""#),
+                String::new(),
+                None,
+            ),
+            (
+                "rebound",
+                format!(r#" xmlns:x="{URI}""#),
+                r#" xmlns:x="urn:other""#.to_owned(),
+                Some("urn:other"),
+            ),
+        ] {
+            cases.push((name.to_owned(), root, paragraph, forms[2], parent, false));
+        }
+        for (name, root, paragraph, local, parent, omit) in cases {
+            let saved = if name == "rebound" {
+                let xml = format!(
+                    r#"<w:document xmlns:w="{}" xmlns:wp="{WP_NS}"{root}><w:body><w:sdt{paragraph}><w:sdtContent><w:p><w:r xmlns:x="{local}" xmlns:wp="{WP_NS}"><w:drawing>{RAW}</w:drawing></w:r></w:p></w:sdtContent></w:sdt><w:sectPr/></w:body></w:document>"#,
+                    crate::namespace::W_NS
+                );
+                crate::document::CT_Document::from_xml(xml.as_bytes())
+                    .unwrap()
+                    .to_xml()
+                    .unwrap()
+            } else {
+                let xml = format!(
+                    r#"<w:hdr xmlns:w="{}" xmlns:wp="{WP_NS}"{root}><w:p{paragraph}><w:r xmlns:x="{local}" xmlns:wp="{WP_NS}"><w:drawing>{RAW}</w:drawing></w:r></w:p></w:hdr>"#,
+                    crate::namespace::W_NS
+                );
+                crate::header_footer::CT_HdrFtr::from_xml(xml.as_bytes())
+                    .unwrap()
+                    .to_xml_header()
+                    .unwrap()
+            };
+            let (run, actual_parent, identity) = observed(&saved);
+            assert_eq!(
+                actual_parent.as_deref(),
+                parent,
+                "real emitted parent boundary {name}"
+            );
+            assert_eq!(identity, URI, "expanded payload namespace {name}");
+            assert!(
+                String::from_utf8_lossy(&saved).contains(RAW),
+                "opaque drawing bytes {name}"
+            );
+            let declaration = format!(r#"xmlns:x="{local}""#);
+            println!("F342 M1 URI header {name} parent={actual_parent:?} omit={omit} run={run}");
+            if run.contains("xmlns:x=") == omit {
+                failures.push(name.clone());
+            }
+            if !omit {
+                assert!(
+                    run.contains(&declaration),
+                    "required lexical spelling {name}: {run}"
+                );
+            }
+        }
+        for (i, local) in forms.iter().enumerate() {
+            let xml = format!(
+                r#"<w:p xmlns:w="{}" xmlns:wp="{WP_NS}"><w:r xmlns:x="{local}" xmlns:wp="{WP_NS}"><w:drawing>{RAW}</w:drawing></w:r></w:p>"#,
+                crate::namespace::W_NS
+            );
+            let paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+            let mut operation =
+                crate::document::ScopedWordOperation::with_inputs(Vec::new(), vec![&paragraph])
+                    .unwrap();
+            let (_, source) = operation.source_model_paragraph(&paragraph).unwrap();
+            let (run, _, identity) = observed(source.as_bytes());
+            assert_eq!(identity, URI);
+            assert!(
+                run.contains(&format!(r#"xmlns:x="{local}""#)),
+                "Source lexical preservation {i}: {run}"
+            );
+            println!("F342 M1 URI Source {i} {run}");
+        }
+        assert!(
+            failures.is_empty(),
+            "F342 M1 decoded identity failures {failures:?}"
         );
     }
 }

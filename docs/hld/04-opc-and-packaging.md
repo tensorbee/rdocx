@@ -430,30 +430,31 @@ inserted, each declaration on the start tag of a placed top-level element that
 repeats a binding its parent or owner already holds is dropped, so the story
 saves the bytes the writer saves for an equal model. A run inside the placed
 element likewise declares a binding only when the part scope there does not
-already supply it. The exception is a run holding retained content, such as a
-`w:pict` or `w:object` run, a VML group, a legacy control or a foreign child.
-On a model save the writer declares on that run each binding its content uses
-in an element or attribute name, other than its root bindings `w`, `r`, `mc`
-and `wp`, even when the part root already holds it. A binding used only as an
-`mc` token, such as `wps` in `Requires`, is not declared. The story editor
-declares none of them, so a paragraph holding such a run saves bytes that
-depend on whether a story edit or a model edit came last. F-X342 removes this
-exception. A binding the position lacks stays local, and other declarations
-below that start tag are untouched. In the main part the `r`, `mc` and `wp`
-bindings the writer's root always declares count as held, and the root declares
-any of them the part uses, each before the first root declaration the writer
-would emit after it, so the saved bytes do not depend on the order of edits,
-apart from the retained-run exception. Same-owner moves retain its exact bytes,
-and clones rewrite document identities before insertion. Relationship
-references can move or clone only when their original owner scope is unchanged
-and complete. Content-control fragments validate the complete serialized block
-grammar by expanded name, including retained root slots and raw direct Word
-children. Foreign raw subtrees stay opaque. Invalid locations, relationships,
-identities, XML, and reopen results discard the staged candidate without
-changing the live document. Direct body inventory recognizes section properties
-only among preserved nodes, so ordinary paragraphs and tables do not repeat
-namespace-prefix scans. One clone still performs one identity-freshening pass
-and one complete staged reopen.
+already supply it. The model writer follows the same rule for a run holding
+retained content, such as a `w:pict` or `w:object` run, a VML group, a legacy
+control or a foreign child, and for a retained paragraph property child's
+WordprocessingML binding, so a story edit and a model edit save the same bytes
+in either order. This omission is limited to the actual Publication role.
+Source paragraphs can install emitted frames, but their retained property
+children keep complete producer bytes and declarations. Same-prefix namespace
+identity uses decoded URI values. When a declaration remains required, its
+original lexical value, including character references, stays unchanged.
+A binding the position lacks stays local, and other
+declarations below that start tag are untouched. In the main part the `r`, `mc`
+and `wp` bindings the writer's root always declares count as held, and the root
+declares any of them the part uses, each before the first root declaration the
+writer would emit after it, so the saved bytes do not depend on the order of
+edits. Same-owner moves retain its exact bytes, and clones rewrite document
+identities before insertion. Relationship references can move or clone only
+when their original owner scope is unchanged and complete. Content-control
+fragments validate the complete serialized block grammar by expanded name,
+including retained root slots and raw direct Word children. Foreign raw
+subtrees stay opaque. Invalid locations, relationships, identities, XML, and
+reopen results discard the staged candidate without changing the live document.
+Direct body inventory recognizes section properties only among preserved nodes,
+so ordinary paragraphs and tables do not repeat namespace-prefix scans. One
+clone still performs one identity-freshening pass and one complete staged
+reopen.
 
 Python HTML insertion resolves a required live paragraph to its physical story
 and direct-child boundary. Foreign, stale and unsupported owners refuse before

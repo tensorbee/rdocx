@@ -59482,10 +59482,9 @@ mod tests {
             captions = Document::from_bytes(&saved).unwrap();
         }
         // A paragraph holding a retained `w:pict` run under a root binding
-        // `v`, with a story edit and `add_paragraph` in each order. The model
-        // writer declares `v` on the retained run and the story editor does
-        // not, so the saved bytes depend on which edit comes last. These legs
-        // pin both orders until F-X342 makes them equal.
+        // `v`, with a story edit and `add_paragraph` in each order. Neither the
+        // model writer nor the story editor declares `v` on the retained run,
+        // so both orders save the same bytes (F-X342).
         let pict = format!(
             r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:r="{FX320_R_NS}" xmlns:v="urn:schemas-microsoft-com:vml"><w:body><w:p><w:r><w:t>text</w:t></w:r><w:r><w:pict><v:shape/></w:pict></w:r></w:p><w:sectPr/></w:body></w:document>"#
         );
@@ -59893,7 +59892,7 @@ mod tests {
         ),
         (
             "A10 pict edit_story_paragraph then add_paragraph",
-            "639 2476c58d item-xmlns 1 unresolved []",
+            "599 d57e5544 item-xmlns 0 unresolved []",
         ),
         (
             "A10 pict edit_story_paragraph after add_paragraph",
@@ -59901,7 +59900,7 @@ mod tests {
         ),
         (
             "A10 pict add_story_bookmark then add_paragraph",
-            "678 b7a2c6be item-xmlns 1 unresolved []",
+            "638 18b6617b item-xmlns 0 unresolved []",
         ),
         (
             "A10 pict add_story_bookmark after add_paragraph",
@@ -59965,27 +59964,27 @@ mod tests {
         ),
         (
             "A20 tracked body then box",
-            "2946 0029104a item-xmlns 2 unresolved [] package a00ea62e",
+            "2887 ad201517 item-xmlns 0 unresolved [] package f6eea485",
         ),
         (
             "A20 tracked box then body",
-            "2946 0029104a item-xmlns 2 unresolved [] package a00ea62e",
+            "2887 ad201517 item-xmlns 0 unresolved [] package f6eea485",
         ),
         (
             "A20 tracked pair box picture body insert forward",
-            "1716 c4dc64bc item-xmlns 2 unresolved [] package 2055d2cb",
+            "1657 ae83fb87 item-xmlns 0 unresolved [] package 7650cce1",
         ),
         (
             "A20 tracked pair box insert body picture forward",
-            "1716 a2af9617 item-xmlns 2 unresolved [] package 2a9f14ce",
+            "1657 ac0d4334 item-xmlns 0 unresolved [] package 5e647d07",
         ),
         (
             "A20 tracked pair box picture body insert reverse",
-            "1716 c4dc64bc item-xmlns 2 unresolved [] package 2055d2cb",
+            "1657 ae83fb87 item-xmlns 0 unresolved [] package 7650cce1",
         ),
         (
             "A20 tracked pair box insert body picture reverse",
-            "1716 a2af9617 item-xmlns 2 unresolved [] package 2a9f14ce",
+            "1657 ac0d4334 item-xmlns 0 unresolved [] package 5e647d07",
         ),
         (
             "A20 tracked single body picture",
@@ -59993,7 +59992,7 @@ mod tests {
         ),
         (
             "A20 tracked single body mc",
-            "897 f0c96443 item-xmlns 2 unresolved [] package a9f19b8e",
+            "838 cc49d264 item-xmlns 0 unresolved [] package 3dfd98b5",
         ),
         (
             "A20 tracked single box picture",
@@ -60001,31 +60000,31 @@ mod tests {
         ),
         (
             "A20 tracked single box mc",
-            "897 c3a8b7dc item-xmlns 2 unresolved [] package 63f36216",
+            "838 f90d8948 item-xmlns 0 unresolved [] package f48c6631",
         ),
         (
             "A20 producer body then box",
-            "2946 0029104a item-xmlns 2 unresolved [] package a00ea62e",
+            "2887 ad201517 item-xmlns 0 unresolved [] package f6eea485",
         ),
         (
             "A20 producer box then body",
-            "2946 0029104a item-xmlns 2 unresolved [] package a00ea62e",
+            "2887 ad201517 item-xmlns 0 unresolved [] package f6eea485",
         ),
         (
             "A20 producer pair box picture body insert forward",
-            "1716 c4dc64bc item-xmlns 2 unresolved [] package 2055d2cb",
+            "1657 ae83fb87 item-xmlns 0 unresolved [] package 7650cce1",
         ),
         (
             "A20 producer pair box insert body picture forward",
-            "1716 a2af9617 item-xmlns 2 unresolved [] package 2a9f14ce",
+            "1657 ac0d4334 item-xmlns 0 unresolved [] package 5e647d07",
         ),
         (
             "A20 producer pair box picture body insert reverse",
-            "1716 c4dc64bc item-xmlns 2 unresolved [] package 2055d2cb",
+            "1657 ae83fb87 item-xmlns 0 unresolved [] package 7650cce1",
         ),
         (
             "A20 producer pair box insert body picture reverse",
-            "1716 a2af9617 item-xmlns 2 unresolved [] package 2a9f14ce",
+            "1657 ac0d4334 item-xmlns 0 unresolved [] package 5e647d07",
         ),
         (
             "A20 producer single body picture",
@@ -60033,7 +60032,7 @@ mod tests {
         ),
         (
             "A20 producer single body mc",
-            "897 f0c96443 item-xmlns 2 unresolved [] package a9f19b8e",
+            "838 cc49d264 item-xmlns 0 unresolved [] package 3dfd98b5",
         ),
         (
             "A20 producer single box picture",
@@ -60041,7 +60040,7 @@ mod tests {
         ),
         (
             "A20 producer single box mc",
-            "897 c3a8b7dc item-xmlns 2 unresolved [] package 63f36216",
+            "838 f90d8948 item-xmlns 0 unresolved [] package f48c6631",
         ),
     ];
 

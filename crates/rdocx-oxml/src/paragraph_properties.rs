@@ -1460,7 +1460,7 @@ impl CT_PPr {
                 self.write_modeled_record(&mut generated, role, source_context, None)?;
                 generated.into_inner()
             };
-            return write_ppr_with_positioned_raw(writer, &generated, self, emission);
+            return write_ppr_with_positioned_raw(writer, &generated, self, role, emission);
         }
 
         let mut buf = itoa::Buffer::new();
@@ -2226,6 +2226,7 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
     writer: &mut Writer<W>,
     generated: &[u8],
     ppr: &CT_PPr,
+    role: crate::text::XmlWriteRole,
     emission: Option<&crate::text::FieldXmlEmission>,
 ) -> Result<()> {
     let mut raw_order = (0..ppr.revision_xml.len())
@@ -2267,6 +2268,7 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                     &raw_order,
                     &mut raw_index,
                     (slot, occurrences[slot as usize]),
+                    role,
                     emission,
                 )?;
                 let end = crate::text::generated_subtree_end(&mut reader, element.name().as_ref())?;
@@ -2285,6 +2287,7 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                     &raw_order,
                     &mut raw_index,
                     (slot, occurrences[slot as usize]),
+                    role,
                     emission,
                 )?;
                 let attributes = crate::properties::modeled_toggle_attributes(
@@ -2306,6 +2309,7 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                     &raw_order,
                     &mut raw_index,
                     (PPR_END_SLOT, 0),
+                    role,
                     emission,
                 )?;
                 while let Some(index) = raw_order.get(raw_index).copied() {
@@ -2343,6 +2347,7 @@ fn write_ppr_raw_before<W: std::io::Write>(
     raw_order: &[usize],
     raw_index: &mut usize,
     before: (u8, usize),
+    role: crate::text::XmlWriteRole,
     emission: Option<&crate::text::FieldXmlEmission>,
 ) -> Result<()> {
     while let Some(index) = raw_order.get(*raw_index).copied() {
@@ -2361,6 +2366,7 @@ fn write_ppr_raw_before<W: std::io::Write>(
                 selected_index == index,
                 emission,
             )?;
+            let raw = crate::text::without_publication_word_declaration(&raw, role)?;
             let _transport = emission
                 .map(|emission| emission.prepaid_xml_transport(&raw))
                 .transpose()?;
@@ -2375,15 +2381,26 @@ fn write_ppr_raw_before<W: std::io::Write>(
                     None,
                     emission,
                 )?;
+                let raw = crate::text::without_publication_word_declaration(&raw, role)?;
                 let _transport = emission
                     .map(|emission| emission.prepaid_xml_transport(&raw))
                     .transpose()?;
                 writer.get_mut().write_all(&raw)?;
             } else {
-                writer.get_mut().write_all(&ppr.revision_xml[index])?;
+                writer
+                    .get_mut()
+                    .write_all(&crate::text::without_publication_word_declaration(
+                        &ppr.revision_xml[index],
+                        role,
+                    )?)?;
             }
         } else {
-            writer.get_mut().write_all(&ppr.revision_xml[index])?;
+            writer
+                .get_mut()
+                .write_all(&crate::text::without_publication_word_declaration(
+                    &ppr.revision_xml[index],
+                    role,
+                )?)?;
         }
         *raw_index += 1;
     }

@@ -6,7 +6,7 @@
 **Depends on**: F-X320
 **Test gate**: regression
 
-Draft revision 3 of 2026-11-14, continued under `/design --draft` by the Codex designer for the INT. The original revision 1, SHA-256 `0f21e60b`, and its stopped observations are retained unchanged. This successor is a private design draft, not approval or implementation. Revision 3 addresses independent contract pass 1 (2 defects, 0 smells, 1 nitpick), preserving revision 2 and its actual evidence. It does not promote revision 2 observations to revised-source results. Design evidence lives in `~/rdocx-temp-custody-20261112/s961-f342-design-1` (`DESIGN`). The prototype is evidence only and is not a product change. `R3/` is `DESIGN/codex-r3/`, the appended revision 3 custody package. `SCRATCH3/` is `/private/tmp/s961-f342-codex-design/r3/`, where the preserved target-artifact archives remain available for read-only review.
+Approved revision 3 contract, now implemented in the formal claimed worker on Base `a76009fc92116a84a3e9ad875007984f50716237`. The historical design/prototype sections preserve their original source and qualification boundaries. Current formal evidence and the four actual provider-pin reconciliations are recorded below. This plan stays approved. Independent implementation microscope pass2 reports0defects0smells0nitpicks. Reviewed integration and named final sprint acceptance remain pending. `DESIGN` means `~/rdocx-temp-custody-20261112/s961-f342-design-1`, `R3` its codex-r3 package. Those sources and archived artifacts are historical evidence, not this worker's Cargo target.
 
 Pins: canonical `sprint/s96.1` at 353320b4, which integrates F-X320 (2523a3af, checkpoint 353320b4) and F-X329. The design Base is canonical itself: `rdocx-oxml/src/text.rs` 893dc32e, `rdocx-oxml/src/paragraph_properties.rs` 9691f6d3, `rdocx/src/document.rs` 070bdd12 (sha256 prefixes, `DESIGN/logs/pins.txt`). Every line cited below is a line of this Base unless it names the prototype. The preserved revision 2 prototype changes `text.rs` (314ef2ba) and `paragraph_properties.rs` (2f9c8f81), diff `DESIGN/proto/f342-proto.diff` (803c3048, 82 added and 3 removed lines), with copies `text.f342.rs` and `paragraph_properties.f342.rs`. Revision 3 uses clean product `text.rs` 2ca14aeb and `paragraph_properties.rs` 64f21c68, with exact test-carrier identities and revised-source results below. The original probe, mutant and partial whole runs used the revision 2 files before `rustfmt` rewrapped three expressions (`text.f342.prefmt.rs` a2205f8b, `paragraph_properties.f342.prefmt.rs` 3972c491, `f342-proto.prefmt.diff` 66d29e3e). The difference is line breaks and one trailing comma (`DESIGN/logs/fmt-only.diff`). The original custody runs used `git archive 353320b4` exports under `/private/tmp/s961-f342-*`, each with its own `CARGO_TARGET_DIR`, toolchain 1.97.1, `--locked --offline --jobs 2`, `RUST_MIN_STACK=8388608` and the pinned oracle bin first on `PATH`, removed with `rm -r` afterwards (`DESIGN/logs/cleanup.txt`).
 
@@ -88,7 +88,7 @@ pub(crate) fn without_publication_word_declaration(raw: &[u8]) -> Result<Cow<'_,
 ### Limits
 
 - A paragraph's own declarations reach the main part only through the post-writer restoration. Where a paragraph declares a binding the root lacks, a retained run under it still declares it (V4), and a retained child's own declaration that equals the root's is kept (V6 to V9). Both orders still save the same bytes (O-V4), so the HLD 04 equal-bytes promise holds. Making the writer see those declarations is Q-F342-2.
-- `rebuild_toc`'s own bookmark markers (T1, T2) are F-X334's.
+- Historical `rebuild_toc` bookmark markers (T1, T2) belonged to F-X334. The actual claim Base includes that completed provider and the corresponding four current TOC pins are recorded below.
 
 ### Semver and outputs
 
@@ -113,7 +113,7 @@ pub(crate) fn without_publication_word_declaration(raw: &[u8]) -> Result<Cow<'_,
 
 ## Dependency readiness
 
-The backlog declares `**Depends on**: F-X320` (`docs/hld/14-development-backlog.md:9670`). F-X320 is integrated at 2523a3af and checkpointed at 353320b4. This is the design Base. Before claim, re-pin against the actual integrated source and refresh only affected local evidence. A historical design Base does not itself establish future claim readiness. F-X342 changes only `rdocx-oxml`, and reads F-X320's story editor behaviour through public API. It moves 18 legs of one F-X320 test, the 2 A10 pict legs and 16 A20 text box legs (Test plan, re-pins). F-X334 (approved revision 4 provider contract, actual integrated readiness still pending) changes `rdocx/src/field.rs`, `bibliography.rs` and `document.rs`, none of which F-X342 edits. Its TOC legs here run on canonical, so T1 and T2 keep `rebuild_toc`'s marker declarations and T-ns0 keeps the Base refusal, which F-X334 removes. F-X342 can be claimed before or after F-X334. F-X343 depends on F-X334 and touches neither file.
+The backlog declares `**Depends on**: F-X320` (`docs/hld/14-development-backlog.md:9670`). F-X320 is integrated at 2523a3af and checkpointed at 353320b4. This is the design Base. Before claim, re-pin against the actual integrated source and refresh only affected local evidence. A historical design Base does not itself establish future claim readiness. F-X342 changes only `rdocx-oxml`, and reads F-X320's story editor behaviour through public API. It moves 18 legs of one F-X320 test, the 2 A10 pict legs and 16 A20 text box legs (Test plan, re-pins). F-X334 (approved revision 4 provider, actually integrated and present in the claim Base) changes `rdocx/src/field.rs`, `bibliography.rs` and `document.rs`, none of which F-X342 edits. Historical design TOC legs kept marker declarations and the ns0 refusal. The actual claim Base already contains the F334 repair, and only its four changed TOC expectation blocks are reconciled in the formal evidence below. F-X342 can be claimed before or after F-X334. F-X343 depends on F-X334 and touches neither file.
 
 ## Acceptance criteria
 
@@ -126,7 +126,7 @@ Fixtures are the probe's, written by the new test with public API only. Producer
 | A3 | The 13 O cases by 2 routes | Every pair equal. The A10 fixture saves 599 d57e5544 after `edit_story_paragraph` and 638 18b6617b after `add_story_bookmark` in both orders, the bytes F-X320 pinned for the later order | Edit order | Same test | none |
 | A4 | V1, V5 and C1 | V1 843 7a9ce6e6, as M-S1. V5 572 1042ccba. C1 `comments.xml` 981 c931a23f, each clean | Producer run declaration, A10 fixture, comments part | Same test | none |
 | A5 | Q1, Q2, Q3, H1 and G1 | 870 c6d4d68e, 943 1460c8dc, 933 34400767, `header1.xml` 523 9335cdc1 and 915 86db8f15, each clean. O-Q1 and O-Q2 equal in both orders | Retained paragraph property child | Same test | none |
-| A6 | T2-w and T2-ns0 | T2-w 1871 bfe7edc3, its two `w:tabs` bare, the four marker declarations left for F-X334. T2-ns0 972 7db47d69, clean | Rebuilt TOC then a model edit | Same test | none |
+| A6 | T2-w and T2-ns0 on the actual claim providers | T2-w 1587 83dd7586 and T2-ns0 1676 418e379a, clean. F334 already removes the old marker declarations and ns0 refusal. F342 removes only the retained redundant run/tabs declarations demonstrated below | Rebuilt TOC then a model edit | Same test | none |
 | A7 | Controls: P-S1 to P-S11, M-C1, M-C2, V2, V3, H2, T1, T-ns0, F1 | Byte-equal on both trees | Unchanged routes | Same test | none |
 | A8 | V4 and V6 to V9 | V4 612 5c16a8e5 and V6 883 6aecf017 and V8 945 e2205a3b equal on both trees. V7 907 b368832f and V9 969 9a64d671 lose only their `w:tabs xmlns:w`. Each keeps one declaration that a restored paragraph declaration makes necessary or repeats, and every name keeps its namespace | Restored paragraph declarations | Same test | Q-F342-2 |
 | A9 | Every saved XML part of every leg, 1205 parts | After removing redundant declarations from both trees, all 1205 are byte-equal | Only declarations change | `DESIGN/probes/strip_compare.py`, `DESIGN/logs/strip-compare.log` | none |
@@ -200,16 +200,16 @@ The user prohibits baseline re-recording. Keep all 49 entries at SHA-256 `a15fbb
 
 ## Implementation checklist
 
-- [ ] Claim on the canonical Base (F-X320 integrated). Re-pin `text.rs` and `paragraph_properties.rs` by content
-- [ ] Predecessor RED with the new test only, own target
-- [ ] Product: Approach 1 and 2
-- [ ] GREEN, then K1 to K4 with sha256 and restore
-- [ ] The F-X320 A10 and A20 re-pins, with predecessor and fixed evidence
-- [ ] Whole `rdocx-oxml` lib, rdocx lib, `integration_test` and `regression_test` outcomes against the predecessor
+- [x] Actual claim Base, F320 ancestry and exact original lower-source re-pin.
+- [x] Genuine original-product semantic RED with asserting public cases and exact18 F320 expectations, exclusive own target.
+- [x] Approved run-root held bindings and surgical helper on all four retained pPr paths.
+- [x] Public and direct GREEN, actual K1 to K4 plus B1, complete source/artifact/log identities and exact358 restoration with rebuilt GREEN.
+- [x] Exactly2 A10 and16 A20 re-pins with semantic Base RED, fixed all3 tests GREEN and no other NativeDoc changes.
+- [ ] Final A11 whole-library/integration/regression union. Historical paired runs remain attributed, no new per-worker whole campaign.
 - [ ] Authenticate and independently review both exact `feature_showcase` and `report` XML deltas, preserve all 49 baseline entries unchanged, and retain the literal check outcome separately from final expected-delta accounting
-- [ ] HLD 04 sentences and the F-X320 plan note
-- [ ] Independent `/microscope` review
-- [ ] Labelled behaviour commit `F-X342, write retained run content without redundant namespace declarations`, with `Tests,` and `Harness, expected feature_showcase and report document.xml deltas, four tabs and four border declarations removed, baseline unchanged` trailer lines
+- [x] Approved HLD04 writer-rule paragraph and exact historical F320 S1 annotation.
+- [x] Independent `/microscope` review, pass2 reports0defects0smells0nitpicks
+- [x] Labelled behaviour commit `F-X342, write retained run content without redundant namespace declarations`, with `Tests,` and `Harness, expected feature_showcase and report document.xml deltas, four tabs and four border declarations removed, baseline unchanged` trailer lines
 
 ## Contract closure
 
@@ -321,6 +321,49 @@ The restored oxml test artifact differs in bytes from the initial whole-test art
 
 The INT approves this contract after independent pass2 reports0defects0smells0nitpicks, report SHA-256 `6c78124181c4165234df1fba8ead8c266b64a176493d92cd046ee7ce4040af29`. Q-S961-INT-68 and Q-S961-INT-69 are closed for design remediation, with actual shipping implementation and its own microscope still required. The exact two-leaf feature_showcase/report declaration is adopted under the standing user ruling and independently reviewed here. Keep all49baseline entries unchanged, retain the actual checker exit1, and fail every additional unexplained delta. This is contract approval, not completed implementation, a provider checkpoint or final acceptance. Claim-Base re-pin and all stated local and final gates remain due. The pending public-authoring conformance caller is not covered by the passing self-test or chart-pixel caller.
 
+## Actual claim-Base provider reconciliation
+
+The formal worker is work/f-x342-codex at claim Basea76009fc92116a84a3e9ad875007984f50716237, with actual F320 completion and current F334/Q88/F337/F340/F361 providers. All358 original inputs matched the claim preflight. Lower text893dc32e and pPr9691f6d3 exactly match the approved original product. Historical numeric corpus pins above belong to their stated design Base. The actual claim repeats all120 input legs, all1205 parts and all32 order verdicts with identical original raw XML literals.
+
+The actual claim Base differs from the historical Base only in four TOC legs because the integrated providers already removed bookmark declarations and repaired ns0 TOC resolution. Their separate current Base/fixed vectors are retained in PROVIDER-PIN-UPDATE.json. Only those four expected leg blocks are re-pinned. All other116 leg expectations, every original fixture and all32 order expectations remain unchanged. No failure is converted into desired output.
+
+| Current leg | Actual claim Base main bytes/hash | Actual F342 fixed main bytes/hash | Attribution |
+|---|---|---|---|
+| T1-toc-w |1332 d83a365a, clean |1332 d83a365a, clean | Already integrated provider, unchanged by F342 |
+| T2-toc-then-add-w |1729 cbb6903c, two redundant tabs declarations |1587 83dd7586, clean | Existing provider bookmark cleanup plus actual F342 tabs deletion |
+| T1-toc-ns0 |1495 17718d88, successful2entries and clean |1495 17718d88, successful2entries and clean | Already integrated provider fixes former refusal, unchanged by F342 |
+| T2-toc-then-add-ns0 |2110 eac0fa9d, four redundant run aliases and two tabs declarations |1676 418e379a, clean | Current provider admits output, actual F342 removes only six redundant declarations |
+
+Actual original-product public assertions are semantic RED after a successful build. Fixed initial product compiles successfully, all five public lexical cases, all16 border cases and all three F320 tests pass. F320's failing Base test differs in exactly18 of61 rows and its other two controls pass. All68 changed corpus parts differ only by deleting declarations inherited at that exact position, independently checked across all1205 parts, with1137 byte-equal. All32 fixed order verdicts are equal. The initial fixed corpus assertion retains only these four stale historical-provider mismatches. Actual post-pin GREEN and the two new direct guard tests remain separate observations, not invented results.
+
+One initial test-port build failed before any semantic execution because three normalized_value calls omitted the pinned quick-xml0.41 XmlVersion argument. Only those test arguments were corrected to Implicit1_0 after inspecting the old deprecated delegate. Original failed logs/inputs are retained without RED credit. The replacement actual Base build and semantic results have their own artifact and source identities. No product code changed before that genuine Base observation.
+
+HLD04's approved retained-run exception is removed and the exact shared writer rule is documented. The approved historical F320 S1 annotation is appended without changing its completed historical evidence. This plan remains approved. Independent implementation review, actual scoped final source checks, mutants/restoration and every final integrated rider remain required. No broad/harness/native/oracle or baseline qualification is inferred from these local observations.
+
+## Formal local gate and frozen Source handback
+
+All local observations below are actual formal-worker executions. Cargo uses the pinned Rust1.97.1 toolchain, absolute UV Python3.12.13 with generic python3 verified3.12.13, pinned oracles, locked/offline/jobs2, stack8388608 and consistent semantic DEV/TESTopt1. No timing/RSS, rendering, installed binding or native Word acceptance follows. The physical worker owns only `/private/tmp/rdocx-s961-f342-codex-target`, never an old prototype or archive target.
+
+Successful current Base build is followed by semantic assertion101 on the original120-leg corpus, all five lexical and16 border cases and the re-pinned F320 test. Exactly18 of61 F320 rows differ, while its other two tests pass. Twelve Word-border cases reject redundant declarations and four foreign controls preserve their required binding. The separate initial test-port compilation failure has no semantic credit.
+
+The repaired source passes all120 public legs, five lexical cases,16 border cases and both direct guard/Source tests. All1205 parts are equal after redundant-declaration removal and independently differ only by a subset of declarations inherited at their exact positions, with1137 already byte-equal and68 changed. Every32 order verdict is equal. All40 original raw XML literals remain exact. The source formatter changes no lower production prefix, pPr source, NativeDoc18-pin source or input literal. Only the four explicitly proved current-provider blocks are updated, all other116 leg expectations unchanged.
+
+All-target/all-feature check and strict Clippy for both affected crates pass. Full fmt check, prose,26adapters and diff check pass. These actual source-bound receipts precede the mutation window, and their complete358 compile inputs are restored byte-for-byte afterward. Final metadata prose/diff is checked separately. No unaffected broad suite is repeated.
+
+| Actual shipping-source negative | Actual semantic observation |
+|---|---|
+| K1, ignore held run bindings | Build0, asserting public test101, exact52 changed legs |
+| K2, disable the property helper | Build0, asserting public test101, exact17 changed legs: historical16 plus newly admitted current-provider T2-ns0 tabs |
+| K3, strip every held binding | Build0, asserting public test101, exact2 namespace-meaning failures |
+| K4, remove no-frame/foreign guard | Public corpus0 with zero changed legs. Direct build0 and asserting two-test group101,0passed/2failed |
+| B1, bypass only border helper | Old public corpus0 with zero changed legs. New asserting border test101 with all12 Word cases failing and all4 foreign controls passing |
+| Exact restore | All358 inputs match the fixed source. Actual rebuilt public corpus and lexical/border tests0, separately rebuilt direct two-test group0 |
+
+The initial fixed Native F320 artifact remains applicable at its exact unchanged NativeDoc and lower-production prefix boundary. It is not relabelled as an execution of the later full358 test-source manifest after formatting and provider-only regression pins. Post-pin, direct and final-restored artifacts have their own source/profile/executable/log receipts. No compilation failure, observer wrapper0 or unchanged public K4/B1 corpus is called a mutant kill.
+
+The original expected two sample XML deltas were independently reviewed and adopted during design. Their full byte-deletion definitions remain in Hash harness. All49 baseline bytes remain unchanged. Actual final integrated checker/accounting, A11 whole suites, Source/resource/schema/risk, Python/CLI/WASM/bindings, native/Word16.115, hosted CI, three-host SemVer, RSS/timing and full sprint verification/review remain pending. F354/F355/F357 keep separate actual acceptance. No status, ledger, baseline, commit, push, prepare or independent review is performed by this Source handback.
+
+
 ## Implementation microscope pass1, Q-S961-INT-96 and Q-S961-INT-97
 
 Independent nonauthor report c5362bb9 has2 defects,0 smells and0 nitpicks. The INT fully read the report and adopts both recommendations under the existing F342 Publication/Source and same-prefix/decoded-URI contracts. No duplicate feature or new Source/API/allowance scope is created. New runtime challenges are UNEXECUTED, static findings are not semantic RED. Preparation and LOCAL completion are blocked until remediation and repeated independent microscope reach0 defects0 smells0 nitpicks.
@@ -332,3 +375,108 @@ Q97 is code-microscope D2: held frames contain decoded URIs while run-local draw
 Before either correction, earn compiled semantic RED against the actual reviewed bad working producer7ee7ccc3/64f21c68 plus new assertions. The original claim Base predates these introduced defects and must not be falsely labelled failing these new guards. Preserve all initial358 identities, original120/1205/32 and40raw fixtures/116unaffected expectations, exact18F320 rows and four proven provider re-pins. Record actual per-boundary outcomes and new precise negative controls, restore exact final358 and rebuild. Refresh only earned affected gates. Existing valid prior proofs retain their exact applicability, never relabelled as a changed full358 execution.
 
 HLD04 must state Source-role conservatism despite an emitted frame and decoded identity with preserved required lexical declarations. No additional HLD file or public API is selected. The two reviewed sample XML deltas, immutable49baseline, pending literal checker, all A11/current Source/resource/binding/Python/CLI/WASM/schema/native/Word/CI/SemVer/RSS/risk/final verification/review/delivery obligations remain. No broad per-worker final rerun or baseline write.
+
+### Normal remediation1 implementation checkpoint
+
+The exact INT Q96/Q97 fragment above remains binding. The two existing private
+positioned-property replay functions now carry `XmlWriteRole` to all four
+calls of the existing deletion helper. Its additional private role argument
+protects Source even beneath an actual emitted paragraph frame. This is an
+internal transport correction, with no new public API or Source authority.
+Run-local namespace tuples retain both lexical spelling and decoded identity.
+The same namespace attributes were already decoded by their existing validator.
+The held-parent comparison uses decoded identity, while required declarations
+keep their original spelling and the existing validation/refusal policy.
+
+New assertions are in the existing lower text test module and existing Native
+regression entrypoint only. No additional test file or module is selected.
+Actual reviewed-BAD builds succeeded before semantic RED. All six Word Source
+outputs lose their own declaration on BAD, across frozen-input paragraph and
+nested table Source callers. Foreign Source and intended Publication controls
+remain valid. Duplicate known property profiles are explicitly refused by the
+existing checked-input parser, rather than claimed as semantic defect RED.
+
+Q97 tests observe actual emitted scopes, including an SDT-owned rebind to
+`urn:other`. A p-owned requested rebind was dropped by the existing supplier,
+so that failed setup is retained and supplies no rebind proof. All nine URI
+spelling combinations are observed. Six nonliteral-local equivalents fail in
+the lower writer and ordinary Native consumer on BAD. The story consumer was
+already correct on these cases. Source URI closure remains unchanged. These
+are distinct actual per-boundary outcomes, never a claim that every row was
+initially failing. Remediation receipts, failed setups and immutable artifacts
+remain separately under the formal evidence `remediation-1` directory.
+
+The new lower and Native assertions pass on the corrected shipping source.
+Original corpus, exact pins, precise shipping mutants, final restoration and
+scoped gates are now observed below. Independent microscope pass2 is clean. Reviewed integration remains
+required. All final riders and reviewed baseline/delta conditions remain pending.
+
+### Normal remediation1 frozen local evidence
+
+- [x] Reviewed BAD production preserved exactly before new tests, actual successful lower and Native builds followed by the new semantic failures.
+- [x] Source role retained through all four property replay branches, complete six Source byte assertions, foreign and intended Publication controls.
+- [x] All nine equivalent URI contexts, six required-binding controls including actual SDT rebinding, three Source URI closures and both Native consumers pass. Story equivalents retain their already-correct attribution.
+- [x] All original120 assertions and1205 serialized parts,32 order verdicts, five lexical and16 border cases, plus all three F320 tests pass without any expectation edit. Every one of1205 parts equals the initially reviewed restored output byte for byte.
+- [x] Actual full shipping R1 Source-role and R2 raw-URI negative controls compile and fail precise semantic assertions. Refreshed K4 preserves the role guard and fails the old lexical/frame guard test. Every variant restores all358 inputs exactly.
+- [x] After restoration, successful Cargo artifact production and execution: lower all four tests, original public corpus, lexical/border/new public assertions and all three F320 tests pass. Current affected all-target/all-feature check and strict Clippy, formatting, prose,26 adapters and diff check pass.
+- [x] Independent implementation microscope pass2, with zero defects, zero smells and zero nitpicks.
+- [ ] Reviewed integration and every original final acceptance rider.
+
+R1 and R2 each run all four lower assertions with three passing and one failing.
+R1 fails exactly opaque/tabs/border through both Source callers. R2 fails six
+nonliteral-local URI equivalents. Its actual Native rebuild fails the same six
+ordinary equivalents while story and required-binding controls pass. The new
+K4 frame-only mutation has three passing and one failing lower test. The initial
+K4 zero-pass/two-fail outcome stays historical. It is not repeated at current
+source, where the new independent role guard protects Source.
+
+Historical K1/K2/K3/B1 shipping observations retain only their stated policy and
+fixture applicability, not a claim of current full358 execution. K1 concerns
+the held-binding omission for the unchanged literal-URI fixtures. Their decoded
+identity equals their lexical identity, and the property-only role correction
+does not change its run decision. K2's helper bypass returns the same raw bytes
+before either old or new role checks. K3's decisive V7/V9 ordinary Publication
+cases retain their own foreign binding and live property declarations. B1's
+selected border bypass already retained the source carrier in either version,
+so the role correction adds no new behavior to that bypass. The corresponding
+initial sources, binaries,52/17/2 changed public sets and12 Word border failures
+remain immutable. Current fixed all1205 part equality and unchanged original
+fixture/expectation prefix are additional applicability checks, not new mutation
+runs. New D1/D2 states and the affected K4 guard are tested freshly above.
+
+Normal remediation is addressed with local evidence and independent pass2
+closure of Q96/Q97 implementation. Plan remains approved, feature remains in-progress and no
+LOCAL integration checkpoint is claimed. The full workspace/A11, current Source
+and resource union, bindings/Python/CLI/WASM/schema/native/Word/hash49/CI/three-host
+SemVer/RSS/risk and final verification/review/delivery obligations remain pending.
+The literal hash checker is not credited as green and the49-entry baseline is
+unchanged. The two reviewed sample XML deltas remain the only permitted deltas.
+
+## Final acceptance preparation
+
+The INT fully read independent code microscope2, SHA-256
+`7bd356965e64c48ba00cb7394fbdcf70c0c2197a8698b668f5e465971045e293`,
+and authorized metadata-only preparation. Its actual zero defects, zero smells
+and zero nitpicks close Q96/Q97 implementation. The reviewed source/test/HLD
+bytes and all358 compile inputs remain unchanged. Applicable scoped observations
+are consumed without new Cargo, target, sample or broad test runs.
+
+The genuine LOCAL regression evidence is public120/1205parts/32order verdicts,
+four lower guards,30 URI rows, five lexical and16 border cases, and all three
+F320 tests. Reviewed BAD semantic RED, original claim RED, current fixed and
+restored GREEN and precise shipping controls remain separately attributed.
+Historical K1/K2/K3/B1 domain applicability and refreshed K4 three-pass/one-fail
+are preserved exactly. This preparation is sprint-final-acceptance, with no
+completed status, LOCAL integration checkpoint or delivery ledger claim.
+
+Plan remains approved. All A11/current integrated Source/resource/risk/native/
+Word/bindings/Python/CLI/WASM/schema/hash49/CI/three-host SemVer/RSS and full
+verification/review/final-delivery debt stays pending. Hash49 is immutable and
+its literal checker is not GREEN. Only the reviewed two sample XML deltas are
+declared, feature_showcase four tabs plus three borders and report one border.
+
+The actual reviewed implementation commit is `644b3f7ff29218bfa8112470523d9f70fda8606c` with subject
+`F-X342, omit redundant retained namespace declarations` and the required
+Tests and Harness trailers. The structured handoff Head names this ancestor.
+Only preparation metadata follows it. Source/test/HLD bytes remain exact to
+independent pass2. Reviewed integration and all named final debt remain pending.
