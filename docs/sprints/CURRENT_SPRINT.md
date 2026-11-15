@@ -80,7 +80,7 @@
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | done | - |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | pending | - |
 | F-X342 | Write retained run content without redundant namespace declarations | S | done | - |
-| F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | pending | - |
+| F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | in-progress | codex |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | pending | - |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
@@ -794,3 +794,9 @@ No Sourcegrant orCargo followsclaim alone. Actualclaimedpublic4compiler0/w2PASS/
 The INT fully read completeR6candidate732ac5c8 and HANDOVER083c409e, plus fullR3/R4/R5proposals and source-bound handovers. One coherent draft replaces obsolete preferred deepSnapshot/genericFieldcompleter mechanisms, with all18AIDrows/14mutantrows exact and all original/historical evidence preserved. PrivateCOWcurrent/baseline, exactsourcecomparison/structuralbase pieces and explicit contextualreset direction are adopted for prototype consideration only. Same-valueNoneassignment remainssemanticno-op, newNone-request transaction resets withoutdirtyhistory. OrdinarymutCOWallocations do not invent Sourceprecharge, actualSource-stagework/identity/refusal remainsreal.
 
 All publicRust breaks/accessors/baseedit/helper/three proposedlifecycle surfaces remain UNAPPROVED/unexecuted. Actualsharedcrosscrate selector mayrequireexplicitinventoryrevision, neverhiddenfourthAPI or divergentlookup. B1-B4allhard, allA1-A18/nested/legal/legacy/positivegeometry/Source/F286/binding/export/finalriders retained. SizeL/depsnone remain asregistered. No claim, Sourcegrant, approval, providercompletion, version/baseline or outsidefinding fromthis draft adoption.
+
+## F-X343 formal claim after actual providers
+
+Claim approvedb6f6228e/independentpass3c588c181contract as codex after actual334/340/364LOCALdone. Current342and360source are actualancestors. ExactcurrentNative d7bb10a0/Field eeb39aad/lower77b779b1/66decbf9mustsurvive. Inherit actualQ8SourceXmlparse from340and completephysical-child-stateQ9modeled-ownerproducer from364, no duplicatehunk orfictionalBaseRED. F365is aseparateNative/Templateworker, notanassumedcompletedprovider.
+
+Own onlytenFieldscanners andstylesappendeligibility with existing8direct/50publicassertions, current-providervectors, Source/related/namespace/byte decomposition and13precisemutants. PreserveF359two-part67bytegrowth andF357fullstyleswriterdebt. No oldwholeField/Native transplant, no unsupported-owner/newAPI/quota/baseline change. Freshworker/Target andbothstatuspolicies precedeexplicitSourcelease, atmost2productwriters. All12AIDs/HLD04/HLD10/HLD14and fullfinalSource/binding/native/Word/hash49/CI/SemVer/RSS/risk/verify/review/delivery remain.
