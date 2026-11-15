@@ -1401,8 +1401,8 @@ fn render_inline(pieces: &[(String, Marks)]) -> String {
             .get(boundary)
             .map_or(Marks::default(), |(_, marks)| *marks);
         // Spans nest, so a mark that ends closes every span opened after it,
-        // and a hard boundary closes them all.
-        let ending = if hard[boundary] {
+        // and a hard boundary or nonempty gap closes them all.
+        let ending = if hard[boundary] || !gaps[boundary].is_empty() {
             Some(0)
         } else {
             stack.iter().position(|&span| !wanted.has(spans[span].mark))
@@ -1420,14 +1420,15 @@ fn render_inline(pieces: &[(String, Marks)]) -> String {
             .collect();
         // The longest lasting mark goes outermost, so it need not be closed
         // and reopened when a shorter one ends. Every mark ends at the next
-        // hard boundary.
+        // hard boundary or nonempty gap.
         starting.sort_by_key(|&mark| {
             Reverse(
                 cores[boundary..]
                     .iter()
                     .enumerate()
                     .take_while(|&(at, (_, marks))| {
-                        marks.has(mark) && (at == 0 || !hard[boundary + at])
+                        marks.has(mark)
+                            && (at == 0 || (!hard[boundary + at] && gaps[boundary + at].is_empty()))
                     })
                     .count(),
             )
@@ -1806,4 +1807,118 @@ fn emit_chart_table(out: &mut String, chart: &crate::ChartTable) {
         }
     }
     out.push('\n');
+}
+
+#[cfg(test)]
+#[test]
+fn f370_plain_gaps_end_every_mark_before_their_exact_bytes() {
+    fn marks(bits: u8) -> Marks {
+        Marks {
+            bold: bits & 1 != 0,
+            italic: bits & 2 != 0,
+            strike: bits & 4 != 0,
+            code: false,
+        }
+    }
+    let forms = [
+        (0, "a", "b"),
+        (1, "**a**", "**b**"),
+        (2, "*a*", "*b*"),
+        (3, "***a***", "***b***"),
+        (4, "~~a~~", "~~b~~"),
+        (5, "**~~a~~**", "**~~b~~**"),
+        (6, "*~~a~~*", "*~~b~~*"),
+        (7, "***~~a~~***", "***~~b~~***"),
+    ];
+    let mut wrong = Vec::new();
+    for (bits, left, right) in forms {
+        for gap in [" ", "  ", "\t", " \t "] {
+            let actual = render_inline(&[
+                ("a".into(), marks(bits)),
+                (gap.into(), Marks::default()),
+                ("b".into(), marks(bits)),
+            ]);
+            let expected = format!("{left}{gap}{right}");
+            eprintln!(
+                "F370_DIRECT bits={bits} gap={gap:?} expected={expected:?} actual={actual:?}"
+            );
+            if actual != expected {
+                wrong.push((bits, gap, expected, actual));
+            }
+        }
+    }
+    let partial = render_inline(&[
+        ("a".into(), marks(3)),
+        (" ".into(), Marks::default()),
+        ("b".into(), marks(6)),
+    ]);
+    eprintln!(
+        "F370_PARTIAL actual={partial:?} expected={:?}",
+        "***a*** *~~b~~*"
+    );
+    assert_eq!(partial, "***a*** *~~b~~*");
+    assert!(wrong.is_empty(), "plain gap mark/byte mismatches {wrong:?}");
+}
+
+#[cfg(test)]
+#[test]
+fn f370_internal_code_empty_and_real_hard_boundaries_keep_their_contract() {
+    let bold = Marks {
+        bold: true,
+        ..Marks::default()
+    };
+    let code = Marks {
+        code: true,
+        ..Marks::default()
+    };
+    for (name, pieces, expected) in [
+        (
+            "empty gap joins",
+            vec![("a".into(), bold), ("b".into(), bold)],
+            "**ab**",
+        ),
+        (
+            "internal marked core",
+            vec![("a b".into(), bold)],
+            "**a b**",
+        ),
+        (
+            "code internal bytes",
+            vec![("a  b\tc".into(), code)],
+            "`a  b\tc`",
+        ),
+        (
+            "touching code",
+            vec![("a".into(), code), ("b".into(), code)],
+            "`ab`",
+        ),
+        (
+            "code across real hard marker",
+            vec![
+                ("a".into(), code),
+                (String::new(), Marks::default()),
+                ("b".into(), code),
+            ],
+            "`ab`",
+        ),
+        (
+            "actual hard marker",
+            vec![
+                ("a".into(), bold),
+                (String::new(), Marks::default()),
+                ("b".into(), bold),
+            ],
+            "**a**__b__",
+        ),
+        (
+            "piece edge whitespace",
+            vec![(" a ".into(), bold)],
+            " **a** ",
+        ),
+        ("whitespace only", vec![(" \t".into(), bold)], " \t"),
+    ] {
+        let actual = render_inline(&pieces);
+        eprintln!("F370_CONTROL {name} expected={expected:?} actual={actual:?}");
+        assert_eq!(actual, expected, "{name}");
+    }
 }

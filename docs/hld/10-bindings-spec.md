@@ -5341,7 +5341,11 @@ to the characters and delimiters actually written beside them, also across a
 field, content control or tracked change boundary, or a hyperlink whose text
 writes nothing, where each side keeps its own span. Where `*` cannot open or
 close, bold and italic are written with `__` or `_`, and where neither can, as
-`<strong>`, `<em>` or `<del>`. A heading keeps a `#` run it ends
+`<strong>`, `<em>` or `<del>`. Leading and trailing whitespace and
+whitespace-only pieces stay outside emphasis and strikethrough. A nonempty
+gap between text cores closes their spans before its bytes and opens new spans
+after them. Whitespace inside one text core or code span retains its existing
+content and formatting. A heading keeps a `#` run it ends
 with, and a list item drops a page break it starts with, so it stays a list
 item. Dollar math, bare autolinks, definition lists and superscript are
 outside the target dialect.

@@ -6,7 +6,7 @@
 **Depends on**: F-X337
 **Test gate**: regression
 
-Normal INT design under Q-S961-INT-104. The actual independent outside-writer finding is registered, not repaired. This is the sole F370 plan. F344 importer Source is suspended, with its passed exact-tag/resource controls and every unfinished gate retained. No Source grant or product success is supplied here.
+Normal INT design under Q-S961-INT-104. At design intake the actual independent outside-writer finding was registered and not repaired. The feature-local implementation checkpoint below now records its reviewed repair, with integrated qualification and final acceptance still pending. This is the sole F370 plan. F344 importer Source is suspended, with its passed exact-tag/resource controls and every unfinished gate retained. No Source grant or product success is supplied here.
 
 ## Problem and actual evidence
 
@@ -109,14 +109,14 @@ Shared semantic writer and parser/serializer output earns same-input Native/bind
 
 ## Open questions
 
-Q-F370-1 adopts closing emphasis/strike before nonempty gaps and respecting that ending in lookahead, preserving the existing undecorated-gap versus internal-core/code distinction. Q-F370-2 proposes the genuine LOCAL Native writer gate above. INT adopts the recommendation for independent closure under the standing ruling, no user question. Actual independent closure and INT approval are recorded below, with claim and product proof pending.
+Q-F370-1 adopts closing emphasis/strike before nonempty gaps and respecting that ending in lookahead, preserving the existing undecorated-gap versus internal-core/code distinction. Q-F370-2 proposes the genuine LOCAL Native writer gate above. INT adopts the recommendation for independent closure under the standing ruling, no user question. Actual independent closure and INT approval are recorded below. Claim and local product proof are recorded in the preparation checkpoint, with integrated qualification and final riders pending.
 
 ## Implementation checklist
 
 - [x] Independent contract closure and INT design/LOCAL approval.
-- [ ] Normal current-Base claim and genuine old-source Native writer gap RED.
-- [ ] Smallest existing-writer fix, current gap/context/code GREEN and HLD10.
-- [ ] Meaningful compiled mutations/restoration, strict scoped gates and independent microscope0D0S0N.
+- [x] Normal current-Base claim and genuine old-source Native writer gap RED.
+- [x] Smallest existing-writer fix, current gap/context/code GREEN and HLD10.
+- [x] Meaningful compiled mutations/restoration, strict scoped gates and independent microscope0D0S0N.
 - [ ] Normal prepare/integrate and actual approved LOCAL qualification if earned, final riders retained.
 - [ ] Full integrated14space/two-reader/Native source parity/sample/hash/binding/Word/risk union and final delivery.
 
@@ -130,10 +130,22 @@ Actual independent fullpass1 reportc896729a records0defects1smell0nitpicks. S1 i
 
 The initial affected pin inventory is the D1-derived exact form at canonical regression_test.rs:406928, whose space stays inside strong/del, and the exotic form at:406937, whose U+0085 gap stays inside del. Their containment assertion at:406941 must receive only independently justified expected-form changes caused by the approved gap-ending rule. Retain literal old bytes and actual fixed bytes, original producer inputs, independent source-gap policy and direct placement proof as a separately labelled F370 delta. Establish actual new literals during implementation rather than inventing unexecuted outputs here. If another exact-form pin changes, identify its precise gap cause and obtain INT disposition before updating that expectation. Unrelated exact forms remain unchanged. No baseline recording, corpus skip, broad repin or lost expected character is permitted.
 
-For multiple spaces/tabs, assert exact WRITER bytes. The existing Markdown/HTML importer may collapse ordinary whitespace and is not a lexical whitespace oracle. The decisive Native old/fixed gap assertion uses the single ASCII space in the actual s fixture. The existing markdown.rs module has no unit-test submodule, so add only direct cfg(test) functions in that existing file/test binary, with no new module or visibility seam. Actual current Native gap failure is still unexecuted readiness, predicted italic-only2 under old raw-tag-dropping import, not borrowed fixed-F3446 proof. Independent affected closure and all product/local/final gates remain pending.
+For multiple spaces/tabs, assert exact WRITER bytes. The existing Markdown/HTML importer may collapse ordinary whitespace and is not a lexical whitespace oracle. The decisive Native old/fixed gap assertion uses the single ASCII space in the actual s fixture. The existing markdown.rs module has no unit-test submodule, so add only direct cfg(test) functions in that existing file/test binary, with no new module or visibility seam. At contract pass1, the current Native gap failure was unexecuted readiness, predicted italic-only2 under old raw-tag-dropping import, not borrowed fixed-F3446 proof. The actual formal Base and fixed observations are recorded in the preparation checkpoint below. Independent affected closure and all product/local/final gates remain pending.
 
 ## INT design and genuine LOCAL approval
 
 INT consumes actual independent fullpass1 c896729a,0defects1smell0nitpicks, and affectedpass2 80d904db,0defects0smells0nitpicks. The exact-form inventory and direct cfg(test) placement corrections close S1 without changing the two-condition mechanism, Native writer gate, original source/character/mark expectations or final obligations. Root read both entire reports and authenticated reviewed ef912a39. Draft/intake policies each pass256tests2skipped.
 
 Approve this contract and its exact genuine LOCAL Native writer-provider gate under the standing ruling. Actual Native writer old/fixed/source-gap proof, bounded complete local matrix, precise affected-form disposition, meaningful compiled mutants/restoration, affected strict checks/HLD10 and independent clean implementation microscope must actually pass on the current claimed worker and integrated source before any provider checkpoint. Final14spaces/both-reader/full composed Native parity and every named final rider remain pending, with planapproved/no delivery ledgers at a qualified prefix. No product success, Source lease, waiver, baseline change, push or tag is supplied by approval. Normal fresh current-Base claim precedes implementation. F344 remains suspended until the separate reviewed writer repair is composed.
+
+## Feature-local preparation checkpoint
+
+Normal formal worker work/f-x370-codex uses actual claim Base fcdc609c4b5c5412e178bd431458680c785000a9. Behavior commit 801226c4438d13a9daeadf5381d60ee9af7cef91 contains only the reviewed writer, existing regression entrypoint and HLD10. Source/test/HLD match independent microscope304605e10f568b0389a45e345d3b2cc078b686f77e995be814c4191b18c7c998, actual0defects0smells0nitpicks. This preparation updates feature-local metadata only. Status stays approved and shared delivery records stay unchanged.
+
+Actual Base3 compiler0 reaches the desired-gap assertion in all7 admitted Native modes and fails there. Exact-s source gaps are plain0, old current legacy import decorates the second gap italic2. Fixed2 compiler0 gives gap0 in all7 modes, preserves full visible text/code/package bytes, and passes all original22800 semantic rows plus18 form pins. Only the two inventoried literals change after actual fixed output and independent placement proof. Both F337 and five F203/line-ending controls pass. The separate legacy raw-tag loss is not claimed repaired or qualified as full nonwhite parity.
+
+Six actual shipping-source mutations compile0 and execute named semantic failures. The lookahead-only variant passes these fixtures and receives no kill credit or global equivalence claim. Full5046 inputs restore exactly and shipping HTML rebuilds GREEN. Two final comment-only changes have explicit source applicability, not false whole-catalog identity. Final HTML freshly rebuilds2PASS plus five existing affected controlsPASS. Check and strict Clippy for both affected crates with all targets/features, fmt, prose,26 adapters and diff checks all pass. Rust1.97.1, locked/offline/jobs2, stack8388608 and DEV/TEST opt1 are semantic evidence only, with no timing/RSS/native claim.
+
+Immutable implementation evidence remains /private/tmp/rdocx-s961-f370-codex-evidence, HANDOVERc70fcf21 and313-member manifest44e14b574867b572cb215760c99c80e2e6fedae9fd5a0758f47b2e3a46b7da20. Failed compiler/premise/format setup stages remain distinct. Final reviewed source catalog bff85679 and complete diff525b2b05 remain exact. No product tests or Cargo rerun is earned by this metadata preparation.
+
+The structured handoff uses sprint-final-acceptance and actual behavior Head801226c4. INT alone may integrate, execute affected current-composition checks and qualify the approved genuine LOCAL writer-provider prefix. Preparation supplies neither integration nor LOCAL completion. Full14 spaces/both external readers/full F344-composed Native parity and reexport, seven samples/hash49, installed Python/WASM/CLI, Word/schema/Source/bindings/resources, hosted CI/three-host SemVer/F286/RSS/full verify/sprint review/final delivery remain pending. The49 baseline a15fbb00 remains unchanged and is never re-recorded. Any actual final Markdown sample delta requires review under this named plain-gap behavior owner.

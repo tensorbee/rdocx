@@ -406907,6 +406907,14 @@ fn markdown_emphasis_reads_as_emphasis_beside_every_neighbour() {
         &wrong[..wrong.len().min(12)]
     );
 
+    for ((name, expected), actual) in cases.iter().zip(&written) {
+        if name == "italic reopening after a strikethrough tag"
+            || (name.starts_with("named ") && expected.iter().any(|(c, _)| *c == '\u{20ac}'))
+        {
+            eprintln!("F370_FORM name={name:?} nonwhite={expected:?} actual={actual:?}");
+        }
+    }
+
     // The writer's own forms for the shapes the story names: a bold `&` in a
     // field before a letter, where no delimiter can close, bold and bold
     // italic on both sides of a field, which alternate `**` and `__`,
@@ -406925,7 +406933,7 @@ fn markdown_emphasis_reads_as_emphasis_beside_every_neighbour() {
         "***c***___x___***c***",
         "*i*_x_",
         "**~~x~~**<del>s</del>",
-        "**a**_&_<strong><del><em>&</em> a</del></strong>",
+        "**a**_&_***~~&~~*** **~~a~~**",
         "**~~*a*a~~**",
         "**a**__b__",
         "*a*_b_",
@@ -406934,7 +406942,7 @@ fn markdown_emphasis_reads_as_emphasis_beside_every_neighbour() {
         "***a***<strong>a</strong>a",
         "a\u{2028}<strong>&</strong>",
         "**a**<strong>b</strong>\u{2028}c",
-        "<del><strong>\u{20ac}</strong>\u{85}\u{2c2}</del>",
+        "<strong><del>\u{20ac}</del></strong>\u{85}<del>\u{2c2}</del>",
         "a<strong>\u{24b6}</strong>a",
         "<del>_\\*_<strong>\u{24d0}</strong>b</del>",
     ] {
@@ -423230,4 +423238,199 @@ fn f366_public_n5_current_edit_held_owner_and_fresh_save() {
         )]
     );
     assert_eq!(reopened.to_bytes().unwrap(), changed_bytes);
+}
+
+#[test]
+#[cfg(feature = "html-import")]
+fn f370_physical_plain_gaps_stay_undecorated_in_current_native_markdown() {
+    fn run(text: &str, bits: u8) -> String {
+        let mut properties = String::new();
+        if bits & 1 != 0 {
+            properties.push_str("<w:b/>");
+        }
+        if bits & 2 != 0 {
+            properties.push_str("<w:i/>");
+        }
+        if bits & 4 != 0 {
+            properties.push_str("<w:strike/>");
+        }
+        if bits & 8 != 0 {
+            properties.push_str("<w:rStyle w:val=\"HTMLCode\"/>");
+        }
+        let properties = if properties.is_empty() {
+            String::new()
+        } else {
+            format!("<w:rPr>{properties}</w:rPr>")
+        };
+        format!(
+            "<w:r>{properties}<w:t xml:space=\"preserve\">{}</w:t></w:r>",
+            text.replace('&', "&amp;").replace('<', "&lt;")
+        )
+    }
+    let gap = run(" ", 0);
+    let empty = concat!(
+        "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r>",
+        "<w:r><w:instrText xml:space=\"preserve\"> AUTHOR </w:instrText></w:r>",
+        "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>",
+        "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+    );
+    let s = format!(
+        "{}{empty}{}{gap}{empty}{}{empty}{}{gap}{}{empty}{}",
+        run("*", 7),
+        run("*", 7),
+        run("a", 1),
+        run("a&", 7),
+        run("c", 14),
+        run("a&", 7)
+    );
+    let simple = format!("{}{gap}{}", run("a", 1), run("b", 1));
+    let mut failures = Vec::new();
+    for mode in [
+        "exact-s",
+        "body",
+        "simple-field",
+        "complex-field",
+        "content-control",
+        "insertion",
+        "hyperlink",
+    ] {
+        let stage = std::cell::Cell::new("physical-source");
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut original = Document::new();
+            let link = original.add_hyperlink_relationship("https://example.com/f370");
+            let content = match mode {
+                "exact-s" => s.clone(),
+                "simple-field" => {
+                    format!("<w:fldSimple w:instr=\" AUTHOR \">{simple}</w:fldSimple>")
+                }
+                "complex-field" => format!(
+                    "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> AUTHOR </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{simple}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+                ),
+                "content-control" => format!(
+                    "<w:sdt><w:sdtPr><w:tag w:val=\"F370\"/></w:sdtPr><w:sdtContent>{simple}</w:sdtContent></w:sdt>"
+                ),
+                "insertion" => format!("<w:ins w:id=\"370\" w:author=\"Fixture\">{simple}</w:ins>"),
+                "hyperlink" => format!("<w:hyperlink r:id=\"{link}\">{simple}</w:hyperlink>"),
+                _ => simple.clone(),
+            };
+            let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+                original.to_bytes().unwrap(),
+            ))
+            .unwrap();
+            let main = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                .unwrap();
+            let start = main.find("<w:body>").unwrap() + "<w:body>".len();
+            let end = main.find("<w:sectPr").unwrap();
+            let input = format!("{}<w:p>{content}</w:p>{}", &main[..start], &main[end..]);
+            assert!(input.contains(&gap));
+            package.set_part("/word/document.xml", input.as_bytes().to_vec());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            let mut source = Document::from_bytes(bytes.get_ref()).unwrap();
+            let before = source.to_bytes().unwrap();
+            let source_chars = source.paragraph(0).unwrap().text();
+            assert_eq!(
+                source_chars,
+                if mode == "exact-s" {
+                    "** aa& ca&"
+                } else {
+                    "a b"
+                }
+            );
+            if mode == "exact-s" {
+                let paragraph = source.paragraph(0).unwrap();
+                let runs = paragraph.runs().collect::<Vec<_>>();
+                let gaps = runs.iter().filter(|r| r.text() == " ").collect::<Vec<_>>();
+                assert_eq!(gaps.len(), 2);
+                for run in gaps {
+                    assert_eq!(
+                        (
+                            run.bold_value(),
+                            run.italic_value(),
+                            run.strike_value(),
+                            run.style_id()
+                        ),
+                        (None, None, None, None)
+                    );
+                }
+                let code = runs.iter().find(|r| r.text() == "c").unwrap();
+                assert_eq!(
+                    (
+                        code.bold_value(),
+                        code.italic_value(),
+                        code.strike_value(),
+                        code.style_id()
+                    ),
+                    (None, Some(true), Some(true), Some("HTMLCode"))
+                );
+            }
+            stage.set("current-writer-import");
+            let markdown = source.to_markdown();
+            assert_eq!(
+                source.to_bytes().unwrap(),
+                before,
+                "export must preserve source package"
+            );
+            let imported = Document::from_markdown(&markdown).unwrap();
+            let observed = imported
+                .document
+                .paragraph(0)
+                .unwrap()
+                .runs()
+                .flat_map(|run| {
+                    let bits = u8::from(run.is_bold())
+                        | u8::from(run.is_italic()) << 1
+                        | u8::from(run.is_strike()) << 2
+                        | u8::from(run.style_id() == Some("HTMLCode")) << 3;
+                    run.text()
+                        .chars()
+                        .map(move |c| (c, bits))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>();
+            eprintln!(
+                "F370_NATIVE mode={mode} input={input:?} source={source_chars:?} markdown={markdown:?} observed={observed:?} diagnostics={:?}",
+                imported.diagnostics
+            );
+            assert_eq!(
+                observed.iter().map(|(c, _)| *c).collect::<String>(),
+                source_chars,
+                "complete current text, no whitespace filtering"
+            );
+            if mode == "exact-s" {
+                assert!(markdown.contains("`c`"));
+                let c = observed.iter().find(|(c, _)| *c == 'c').unwrap();
+                assert_ne!(
+                    c.1 & 8,
+                    0,
+                    "current code consumer remains code, legacy emphasis loss recorded separately"
+                );
+            }
+            stage.set("desired-gap-zero");
+            let gaps = observed
+                .iter()
+                .enumerate()
+                .filter(|(_, (c, _))| *c == ' ')
+                .map(|(index, (_, bits))| (index, *bits))
+                .collect::<Vec<_>>();
+            let expected = if mode == "exact-s" {
+                vec![(2, 0), (6, 0)]
+            } else {
+                vec![(1, 0)]
+            };
+            assert_eq!(gaps, expected, "{mode} independently plain physical gap");
+        }));
+        eprintln!(
+            "F370_NATIVE_ROW mode={mode} stage={} passed={}",
+            stage.get(),
+            outcome.is_ok()
+        );
+        if outcome.is_err() {
+            failures.push(format!("{mode}/{}", stage.get()));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "Native plain gap outcomes {failures:?}"
+    );
 }
