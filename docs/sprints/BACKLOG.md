@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 390 | 330 | 23 | 33 |
-| **Total** | **721** | **612** | **23** | **82** |
+| X, Cross-cutting | 390 | 330 | 24 | 32 |
+| **Total** | **721** | **612** | **24** | **81** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -939,7 +939,7 @@ HLD14 contract before adopting contributor changes.
 | F-X357 | Write full styles parts without redundant generated namespace declarations | S96.1 | M | pending |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | S96.1 | L | pending |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | S96.1 | M | pending |
-| F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S96.1 | S | pending |
+| F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S96.1 | S | in-progress |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S96.1 | S | in-progress |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | S96.1 | M | pending |
 | F-X363 | Use physical template table-child offsets in BOM parts | S96.1 | S | pending |
