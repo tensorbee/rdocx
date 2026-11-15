@@ -1,12 +1,12 @@
 # F-X367, Bound shared-owner reuse checks
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none
 **Test gate**: regression
 
-Normal design under Q-S961-INT-101. The INT adopts the existing typed-owner key and checked local visited-set direction for representative proof. This is not API approval, a formal claim or implementation completion.
+Normal design under Q-S961-INT-101. The INT approves the existing typed-owner key, checked local visited mechanism and exact genuine LOCAL gate after actual original/fixed proof and independent contract review. Formal claim, current implementation and gate execution remain required. No public API changes.
 
 ## Problem
 
@@ -38,7 +38,7 @@ No new public type, method, module, trait, generic parameter, feature or setter.
 
 On owner pop, a key already successfully recorded may skip re-expansion. Otherwise checked try_reserve(1) precedes insertion. Reservation failure leaves the key unrecorded and executes the original checks and successors. All previously recorded keys remain usable. There is no new error, false result, product cap or input quota. Allocation pressure may retain original repeated work. The existing pending Vec allocation behavior is unchanged, and no universal runtime guarantee is claimed under fallback.
 
-A first visit still executes every original local false check and schedules every original edge in its original order. The set records scheduling, not a completed recursive Boolean. Because this is a pure universal forbidden-owner predicate over a concrete borrowed safe DAG, a later alias cannot hide a distinct forbidden owner. Any false terminates the entire call. Prove this premise from the actual compared and traversed types, including stored-original controls and shared paragraphs, before approval. Do not transplant F366's completed-comparison mechanism or assume equality/reflexivity.
+A first visit still executes every original local false check and schedules every original edge in its original order. The set records scheduling, not a completed recursive Boolean. Because this is a pure universal forbidden-owner predicate over a concrete borrowed safe DAG, a later alias cannot hide a distinct forbidden owner. Any false terminates the entire call. The independent contract audit pins this premise to the actual canonical types, stored-original controls and shared paragraphs. Future graph changes require reconciliation. Do not transplant F366's completed-comparison mechanism or assume equality/reflexivity.
 
 Keys retain no Arc, model, Source or registry. All roots and owned descendants remain borrowed and alive during the call. Role tags prevent equal-address different-type collisions. The set drops on return/unwind and is never retained across mutation, COW, threads or later calls. No Source, writer, provenance, delivery history, resource credit or callback authority follows from an address or true result.
 
@@ -77,7 +77,7 @@ Prototype caller lines in Native625b include picture_free_block_ranges11337, cac
 
 Use risk-based combinations of zero/one/many owners, direct/nested controls/tables/drawings, shared and duplicate-looking distinct owners, old and changed current models. Do not combine every axis. A local-name or role-only key must fail a distinct good/bad owner case. Opaque accepted raw must remain accepted. No invented field setter or private mutation API is selected to construct a fixture.
 
-## Test plan and genuine LOCAL provider gate
+## Test plan
 
 First add existing-module tests and inert work observation to actual original document27d. Execute that original artifact before the visited-set candidate. Do not use a copied old helper whose descendants call a repaired helper. Avoid deep CT_Document or CT_Revision equality as setup validation because F366 is still pending. Use actual admitted models and directly assert observable owners/values.
 
@@ -87,7 +87,9 @@ Then prototype local checked metadata in this one predicate, replay the exact or
 
 Proposed meaningful mutants are no visited reuse, role-only keys, persistent history across calls, missing legacy/stored-original/bookmark/tab edges, reserve-error false on a true graph and opaque parsing/rejection. Require actual asserting semantic/work kills, successful mutant builds and exact restoration, or disclose equivalence/unrepresentability. Do not promise a fixed kill count from inspection.
 
-The genuine LOCAL provider gate is the actual existing predicate's complete original/fixed Boolean and work/lifetime/fallback contract on current integrated source, focused Native direct-block/caller negatives, applicable strict scoped checks, HLD impact and actual independent contract/microscope with0defects0smells0nitpicks. Explicit approval of this gate remains pending. It does not depend on F366's comparator. F366 still must qualify complete public rebuild/save/reopen/target output after this provider. There is no reverse dependency or reduction of F366 A1.
+### Genuine LOCAL provider gate
+
+The approved genuine LOCAL provider gate is the actual existing predicate's complete original/fixed Boolean and work/lifetime/fallback contract on current integrated source, focused Native direct-block/caller negatives, applicable strict scoped checks, HLD impact and actual independent contract/microscope with0defects0smells0nitpicks. The INT explicitly approves this exact gate, with actual claimed/current-source execution and integrated qualification still pending. It does not depend on F366's comparator. F366 still must qualify complete public rebuild/save/reopen/target output after this provider. There is no reverse dependency or reduction of F366 A1.
 
 Final integrated /verify --full, affected source/native/binding/CLI/WASM/schema/Word/hash49/hosted CI/three-host SemVer, F286 NativeAll/PythonAll and quiet final timing/RSS, sprint review and delivery remain pending. No per-prototype full suite or favorable timing retry.
 
@@ -120,7 +122,15 @@ Expected49 baseline entries unchanged and no intentional XML/render delta. Exist
 
 | ID | Affected rows | INT recommendation | State |
 | --- | --- | --- | --- |
-| Q-F367-1 | A1-A7/A9 | Existing typed key with local checked visited metadata, exact original checks/edges and fallback | Adopted draft direction, actual proof/review pending |
-| Q-F367-2 | A8/A10 and F366 | Direct predicate genuine LOCAL before dependent full rebuild composition | Draft gate adopted for proof, explicit approval and execution pending |
+| Q-F367-1 | A1-A7/A9 | Existing typed key with local checked visited metadata, exact original checks/edges and fallback | INT-approved after original/candidate proof and independent contract closure, implementation gates pending |
+| Q-F367-2 | A8/A10 and F366 | Direct predicate genuine LOCAL before dependent full rebuild composition | Exact genuine LOCAL gate INT-approved, actual current integrated execution pending |
 
-No user question is pending. Evidence, independent contract closure and formal implementation readiness remain unresolved. Status stays draft.
+No user question is pending. The approved mechanism and provider gate now proceed through normal claim, implementation, microscope, scoped verification and current integration. No implementation completion or final acceptance is inferred.
+
+## Approval evidence and retained debt
+
+INT approval follows actual independent Codex334 contractpass1 b68d101f and affectedpass2 5c7b399c with0defects0smells0nitpicks. The only spec-reference nit is corrected. Current canonical lower document27d5427f, Native3adf3458 and Python e6ba9c7a supply the pinned graph/caller audit. This is actual independent review, not an author impersonating a reviewer or a clean implementation microscope.
+
+Original1 manifestc89faa80 authenticates391 files and an actual original comparator/predicate artifact. Six new tests plus the existing control pass, with38 expected Boolean rows. Depth12 executes12287 original checks over104 inventoried keys. Candidate1 manifest0d93897a authenticates29 files and actual compiler0, original6/new4/existing1PASS with all38 original booleans and original assertions unchanged. Separate candidate counters show170pending pops,104expanded checks,66skips and169successor pushes on that true graph. Actual all-failure reserves preserve old true47 and late-false768 counts. Partial fallback retains earlier successful keys. No original sequence equality is claimed because it was not saved.
+
+Those are representative lower-library proofs in an older private Native export, not the current claimed worker. Its revision comparator is original781a with no F366 dependency. The normal additional1 branch, current Native exact1815-byte constructor/direct predicate, caller/context/Source/Field negatives, meaningful mutants, strict scoped checks, HLD impact, actual independent implementation microscope and integrated provider qualification remain required. F366 still owns complete public rebuild/report/save/reopen/target acceptance after this provider. All final riders and immutable49baseline obligations remain unchanged.
