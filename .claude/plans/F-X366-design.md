@@ -14,6 +14,12 @@ Native `opened_main_still_serializes` compares its retained model with the curre
 
 `crates/rdocx-oxml/src/revision.rs:373-395` compares both `content_paragraph` and legacy `nested_revisions`. Construction at revision.rs:590-614 retains the typed paragraph, while source-fact cloning at :202-204 and typed retention at text.rs:21896/21915 create shared descendant paths. Diagnostic4 preserves the original comparisons and observes over 268 million revision-equality calls with 31 recorded paragraph-pair keys, no map overflow and repeated entries whose original comparisons had already completed true. These are intermediate lower bounds, not a final total or complexity theorem. The timed-out child was verified and reaped. No semantic failure result, output or final performance acceptance is inferred from termination.
 
+## Current representative evidence
+
+The actual original artifact passes all five shallow aggregates and all 45 comparison rows. The candidate passes the identical corpus and four additional lifetime, false-result, reserve-fallback and work tests. Its distinct lower 1330-byte depth-31 fixture records 31 full paragraph comparisons and 465 hits, with no retained root entries. These are lower-unit observations, not public output qualification.
+
+Native1 restores complete same-tree Native278014d5 and Fieldd3a3f9f9 files without observers, preserving candidate3edc07ff, driver107d2861 and the exact 1815-byte fixture. The normal lower dependency compiles successfully. The public probe still times out inside first rebuild after 45 seconds and its own verified child is reaped with SIGTERM. All report, save and XML target assertions remain unreached. With inner diagnostics removed, this run identifies no current inner helper. Candidate unit success does not establish A1, public output or the genuine LOCAL gate. A separately authorized literal tracing pass must identify the remaining active boundary before another repair.
+
 ## Spec reference
 
 - `docs/hld/03-architecture.md`, current main-part staging, immutable COW owner sharing and separation of model equality from source and writer proofs.
@@ -43,7 +49,7 @@ impl RevisionComparisonScope {
 }
 ```
 
-One private TLS context contains nesting depth and a map from ordered CT_P address pairs to completed booleans. The first revision-equality scope starts an empty context. Nested revision equality joins that context. Its last successfully joined guard drops all metadata on normal return or unwind. An inactive guard never consults another context. TLS initialization or borrow failure uses the original operand. No metadata borrow crosses recursive comparison. No allocation, source model or registry is retained through a key.
+One private TLS context contains nesting depth and a map from ordered CT_P address pairs to completed booleans. The first revision-equality scope starts an empty context. Nested revision equality joins that context. Its last successfully joined guard drops all metadata on normal return or unwind. An inactive guard never consults another context. Unavailable TLS access reported by try_with, depth overflow or metadata borrow failure uses the original operand. The prototype does not catch an arbitrary panic in the TLS initializer. Ordinary panic propagation and guard cleanup remain unchanged. No metadata borrow crosses recursive comparison. No allocation, source model or registry is retained through a key.
 
 None/Some shape cases keep the original comparison. Some/Some checks the directional pair for a previously completed result. A miss executes the original paragraph comparison exactly once, with no pending entry. Only after it returns does the helper reborrow metadata, call try_reserve immediately before insertion, and store its actual boolean, including false. A reserve failure returns that already computed result without inserting. Later misses retain ordinary comparison, so allocation failure can retain the old expensive work. No universal runtime guarantee or new refusal is claimed under that fallback.
 
