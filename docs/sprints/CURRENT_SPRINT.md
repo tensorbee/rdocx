@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 85 registered stories comprise 41 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 86 registered stories comprise 42 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -106,6 +106,7 @@
 | F-X366 | Bound staged output preparation through nested revisions | M | done | - |
 | F-X367 | Bound shared-owner reuse checks | M | done | - |
 | F-X368 | Close Markdown import error priority contract | S | in-progress | codex |
+| F-X369 | Close scoped Markdown break failure-priority contract | S | pending | - |
 
 ## Sequencing note
 
@@ -1021,3 +1022,11 @@ Actual original5 and45Boolean rows pass, with genuine original work255/8 RED. Fi
 INT confirms the explicitly approved genuine LOCAL staged-output provider gate is satisfied on this integrated prefix. Dependency status may be completed/done and its active owner cleared. Plan remains approved. Formal F359 must inherit actual9c4bc618source and this completed provider checkpoint plus F343, then close its own approved contract and repeat/index/known67 acceptance. No old private Field/Native file, output repin or borrowed Source authority is authorized by this completion.
 
 All final /verifyfull/relevant whole regressions/NativePythonCLI/Word16.115/schema/Source/hash49/three-hostSemVer/hostedCI/F286NativeAllPythonAll/quietRSS-timing/sprintreview/delivery remain pending. Baseline49SHAa15fbb00 is unchanged. No AS_BUILT/SPRINT_TRACKER entry, final plan completion, application/oracle acceptance, push, main merge or tag. Completed-status policy must pass against these exact metadata changes.
+
+## Scoped break priority contract, Q-S961-INT-103
+
+Q-S961-INT-103 registers independent F351 contract pass1 S1,0defects1smell0nitpicks, report70bbc68a. The adopted scoped break rule composes with F344 unresolved emphasis at an original resource cut, but its draft lacks a named composed discriminator and mutation. Successful break counts and unchanged F344 priority literals cannot distinguish an eligible buffered break mistakenly classified as a definite raw-HTML drop during failure arbitration. This is a documentation/test-contract gap, not an executed shipping defect.
+
+Adopt the INT recommendation to name heading and table-cell unresolved-emphasis cases with actual parser/range/count premises, a later retained-text cut and a cut on the original break event. The admitted exact br contributes no definite drop, retains original event and byte charges, does not retire the opener, and cannot authorize reading the suffix. Preserve completed-pair positives, noneligible spelling and image-alt controls. A meaningful mutant marks only eligible buffered breaks as definite drops at the cut and must fail the new runtime assertions. Candidate literals and counts remain explicitly unexecuted until F351 proves their premises.
+
+This story owns narrow documentation closure, the sole F351 plan's A4/A5 composed fixture/mutant mapping and independent clean contract/implementation review with affected workflow policy. F351 owns actual product, RED/GREEN, exact source locations, resource/atomicity proofs, every compiled mutation and all original A1-A8 acceptance. F344 retains its entire protected priority rule and runtime obligations. No new parser, quota, API, Source/Field credit, suffix pass, scope reduction, second implementation plan or provider exception is selected. Final Native/Python/CLI/Word/schema/Source/hash49/CI/SemVer/F286/fullverification/review/delivery remain due. Registration supplies no Source grant, approval, product success or completion.

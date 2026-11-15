@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 393 | 337 | 25 | 27 |
-| **Total** | **724** | **619** | **25** | **76** |
+| X, Cross-cutting | 394 | 337 | 25 | 28 |
+| **Total** | **725** | **619** | **25** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -953,6 +953,8 @@ HLD14 contract before adopting contributor changes.
 
 | F-X368 | Close Markdown import error priority contract | S96.1 | S | in-progress |
 
+| F-X369 | Close scoped Markdown break failure-priority contract | S96.1 | S | pending |
+
 <!-- AUTOGEN:backlog-MX END -->
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
@@ -1147,3 +1149,11 @@ Q-S961-INT-102 registers independent F344 contract review S1,0defects1smell0nitp
 Adopt the INT recommendation to preserve established failure precedence for unaffected inputs and explicitly specify any necessary changed precedence for the six newly recognized candidate tags. This story owns the narrow documentation contract closure, concrete original-order audit and independent clean re-review, with callable control flow and exact small-limit discriminators. F344 retains actual product, original/fixed assertions, mutants and all consumer/resource qualification. No duplicate implementation, speculative API, broader budget policy, new allowance or waived test is selected. Missing runtime evidence remains pending rather than becoming a passing contract assertion.
 
 Normal design and independent review must resolve supported pairs, unmatched exact candidates, unsupported tags, input/event/retained-text/depth/diagnostic/output bounds and their observable messages/locations. Preserve public combined-diagnostic and atomic template behavior. Keep the sole F344 plan and review records, no second design for that implementation. This new story's own plan records only S1 closure. All final union and F344 implementation gates remain required. Registration is not approval, completion, a Source grant or baseline change.
+
+## Scoped break priority contract, Q-S961-INT-103
+
+Q-S961-INT-103 registers independent F351 contract pass1 S1,0defects1smell0nitpicks, report70bbc68a. The adopted scoped break rule composes with F344 unresolved emphasis at an original resource cut, but its draft lacks a named composed discriminator and mutation. Successful break counts and unchanged F344 priority literals cannot distinguish an eligible buffered break mistakenly classified as a definite raw-HTML drop during failure arbitration. This is a documentation/test-contract gap, not an executed shipping defect.
+
+Adopt the INT recommendation to name heading and table-cell unresolved-emphasis cases with actual parser/range/count premises, a later retained-text cut and a cut on the original break event. The admitted exact br contributes no definite drop, retains original event and byte charges, does not retire the opener, and cannot authorize reading the suffix. Preserve completed-pair positives, noneligible spelling and image-alt controls. A meaningful mutant marks only eligible buffered breaks as definite drops at the cut and must fail the new runtime assertions. Candidate literals and counts remain explicitly unexecuted until F351 proves their premises.
+
+This story owns narrow documentation closure, the sole F351 plan's A4/A5 composed fixture/mutant mapping and independent clean contract/implementation review with affected workflow policy. F351 owns actual product, RED/GREEN, exact source locations, resource/atomicity proofs, every compiled mutation and all original A1-A8 acceptance. F344 retains its entire protected priority rule and runtime obligations. No new parser, quota, API, Source/Field credit, suffix pass, scope reduction, second implementation plan or provider exception is selected. Final Native/Python/CLI/Word/schema/Source/hash49/CI/SemVer/F286/fullverification/review/delivery remain due. Registration supplies no Source grant, approval, product success or completion.
