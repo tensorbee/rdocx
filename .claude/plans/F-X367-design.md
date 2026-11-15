@@ -8,13 +8,21 @@
 
 Normal design under Q-S961-INT-101. The INT adopts the existing typed-owner key and checked local visited-set direction for representative proof. This is not API approval, a formal claim or implementation completion.
 
-## Problem and spec reference
+## Problem
 
 Diagnostic6 completes normal candidate model equality and all aligned block equality calls, then enters BodyContent::owner_facts_reusable_by_value on block2 in the second kept-block serialization without returning before the whole45-second deadline. The first serialization completes its predicate calls. There are no per-call timestamps or internal visit counts. Manifest43db2fb2 and HND1bb45ce0 authenticate the actual compiler0, exact1815-byte fixture, verified own child and termination/reap. Never attribute the entire deadline to the final call.
 
 The complete lower document27d5427f is identical to current canonical source. Its predicate at document.rs:10176 traverses typed revision paragraphs plus legacy content and nested revisions, revisiting shared owners. Actual work and its cause must be measured before claiming a bound or repair.
 
-Read HLD03 immutable COW sharing, HLD04 current-owner and Source/resource proof, HLD10 staged Native publication and binding delegation, HLD12 authenticated semantic/work evidence, and HLD14 F367 scope. Existing predicate semantics and all caller guards remain authoritative.
+## Spec reference
+
+- [HLD03, Owned publication and causal paths](../../docs/hld/03-architecture.md#owned-publication-and-causal-paths) and [Shared Word document operations](../../docs/hld/03-architecture.md#shared-word-document-operations): immutable shared models, COW mutation and independent block qualification.
+- [HLD04, Checked Word operation source ownership](../../docs/hld/04-opc-and-packaging.md#checked-word-operation-source-ownership): current owner, Field, namespace, admission and Source guards remain separate from the predicate.
+- [HLD10, Native Word facade stability](../../docs/hld/10-bindings-spec.md#native-word-facade-stability): staged publication and existing public rebuild/save behavior, with no callable or grammar change.
+- [HLD12, Styles and cell edit performance contract](../../docs/hld/12-testing-strategy.md#styles-and-cell-edit-performance-contract) and [Test taxonomy](../../docs/hld/12-testing-strategy.md#test-taxonomy): actual work beside semantic and build/artifact evidence. [The hash harness](../../docs/hld/12-testing-strategy.md#the-hash-harness) keeps the49-entry baseline immutable.
+- [HLD14, F-X367, Bound shared-owner reuse checks](../../docs/hld/14-development-backlog.md#f-x367-bound-shared-owner-reuse-checks): independent predicate provider before F366's complete staged public gate.
+
+Existing predicate semantics and all caller guards remain authoritative.
 
 ## Approach and callable boundary
 
