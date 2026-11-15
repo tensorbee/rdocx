@@ -523,3 +523,33 @@ workspace/Source/resource/schema/risk/installedPython/bindings/CLI/WASM/
 NativeAll/Word16.115/oracles/hash49/hostedCI/three-hostSemVer/RSS/timing/fullverify/
 sprintreview/delivery pending. Shared status/runstate/ledgers belong to INT and
 are untouched here. No baseline re-recording, push, tag or final claim.
+
+## F-X347 actual reviewed integration, final acceptance pending
+
+Reviewed Source8084e377/preparedc3df1313integrate at
+8e2b2cf6c8bd179b249b9907ef3806012c77fe2f. Actual current365production and its
+existing tests remain byte-exact after removing only the reviewed44line Native
+settings cfgtest. Templatefe5af81cremains unchanged. Settingsfcf880b3and public
+append are exact reviewed worker bytes. HLD10disjoint merge retains both actual
+365original-callback intent and reviewed347settings/mailmerge intent. No semantic
+conflict or new Source behavior was introduced by reconciliation.
+
+Actual canonical build0and29focused positive functions pass, including public
+all16/rshadow, staged once/rollback, complete365own21and5Source controls. All358
+inputs remain exact across compilation and execution. Lower5/settings37and
+strictfloor retain their exact unchanged lower/dependency scope, without an
+unnecessary lower rebuild. The633second build compiled only the two required
+Native/public binaries, with no suite/oracle/risk expansion. Elapsed time is
+orchestration provenance, not performance qualification.
+
+Claim287e1435inherited an offset-repair phrase in its commit body. That is a
+historical bookkeeping error. The approved contract and actual Source always
+cover generated settings-child namespace closure. No F343offset scope or
+unrelated dependency is adopted and history is not rewritten.
+
+Planapproved, featureinprogress and all8AIDs/final acceptance debt retained.
+There is NOgenuineLOCALprovider exception and no F350edge. Actual workspace/
+Source/resource/schema/risk/installedPython/bindings/CLI/WASM/NativeAll/Word16.115/
+oracles/hash49/hostedCI/three-hostSemVer/RSS/timing/fullverify/sprintreview/delivery
+remain pending. No completion ledger, baseline recording, push or tag follows.
+Reviewedstatuspolicy is separately recorded after this metadata transaction.
