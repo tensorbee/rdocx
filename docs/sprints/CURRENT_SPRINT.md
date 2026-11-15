@@ -84,7 +84,7 @@
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | pending | - |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
-| F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | pending | - |
+| F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | in-progress | codex |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | pending | - |
 | F-X349 | Keep no-break and soft hyphens in field result text | M | pending | - |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S | pending | - |
@@ -819,3 +819,9 @@ No genuine LOCAL provider exception and no F350dependency are introduced.
 All final Source/resource/binding/native/Word/hash49/CI/SemVer/RSS/risk/full
 verification/review/delivery remain pending. Mandatory approval-state policy
 follows this metadata transaction.
+
+## F-X347 formal claim after approved contract
+
+Claim bounded generated-settings-child namespace closure as codex after actualF340LOCALcompletion. Independent nonauthorcontract571bb1a7is0defects0smells0nitpicks and actualapprovalpolicy256tests2skippedpasses. Inherit current342360364source and all18F320pins, freshisolatedworker/target, no retiredprototypeTargetreuse orwholeoldNativecopy.
+
+ActualclaimedBasepublic/lower semanticRED mustprecede the bounded existingSettingshelper/fourcaller correction. Preserve retainednamespaces/opaquechildbytes/originalerrors/staging/callbackonce and currentSourcecontrols, all8AIDs/HLD10worklist, freshsemanticmutants/restores/scopedgates and independentimplementationmicroscope. No genuineLOCALproviderexception orF350dependency. Reviewedbatchintegration staysinprogress untilfinalacceptance. All finalSource/resource/binding/native/Word/hash49/CI/SemVer/RSS/risk/fullverification/review/deliveryremainpending. Bothclaim/runningmandatorypolicies andexplicitINTSourcegrant precedeSourceedits.

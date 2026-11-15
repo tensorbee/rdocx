@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 390 | 332 | 24 | 30 |
-| **Total** | **721** | **614** | **24** | **79** |
+| X, Cross-cutting | 390 | 332 | 25 | 29 |
+| **Total** | **721** | **614** | **25** | **78** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -926,7 +926,7 @@ HLD14 contract before adopting contributor changes.
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S96.1 | S | pending |
 | F-X345 | Write ruby text in Markdown conversion | S96.1 | S | pending |
 | F-X346 | Expand template ranges that hold legacy form fields | S96.1 | S | pending |
-| F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S96.1 | S | pending |
+| F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S96.1 | S | in-progress |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S96.1 | S | pending |
 | F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | M | pending |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S96.1 | S | pending |
