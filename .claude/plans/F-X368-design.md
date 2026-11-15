@@ -75,7 +75,7 @@ Documentation-only contract closure, no runtime/public signature change in this 
 - [x] Start normally and reconcile the sole F344 draft without a product edit.
 - [x] Independent documentation microscope reaches0D0S0N on the exact diff.
 - [x] Actual affected metadata/prose/diff gates pass, all unexecuted product rows remain pending.
-- [ ] Prepare/integrate or checkpoint normally and retain final acceptance debt.
+- [x] Prepare/integrate or checkpoint normally and retain final acceptance debt.
 
 ## Open questions
 
@@ -98,3 +98,9 @@ No executable assertion or F344 runtime GREEN is invented for a documentation ch
 Actual independent documentation microscope pass1 report0319054c records0defects0smells0nitpicks on immutable micro-input1, WORKING.patch015dec02 and exact HLD14/status/plan preimage. The reviewer did not author Root's HLD translation and consumed independent334 contract closure for the mechanism. Root authenticated every reviewed input against current files before recording this evidence. No product diff exists. Running-state policy passes256tests2skipped, authenticated log and receipt retained in progress. Prose/diff pass and generated adapter drift is checked at the scoped checkpoint.
 
 This supplies local documentation evidence only. The normal reviewed checkpoint and final union remain pending. F344's15priority runtime cases,23core cases,all14current writer spaces, both judges, nine mutants, Native/Python/CLI/template/file/resource and every final rider remain due. There is no LOCAL dependency completion, final plan completion or delivery ledger entry.
+
+## Actual reviewed documentation checkpoint
+
+Actual canonical documentation source c1db45fb records the HLD14 priority contract and normal in-progress/codex status. Independent affected contract15623100 and documentation microscope0319054c each report0defects0smells0nitpicks. The reviewed HLD14 input and sole F344 priority rule remain exact. Scoped policy/prose/diff and adapters26 pass. Reviewed-state policy passes256tests2skipped with an authenticated log/receipt. No product crate, API, test source, allowance or baseline changed.
+
+F368 is reviewed in run state and stays in-progress/codex in shared delivery records. Its plan remains approved. No LOCAL dependency exception, done status, AS_BUILT, SPRINT_TRACKER or final plan completion is recorded. F344 remains draft and owns all15runtime priority cases,23core cases,all14current writer spaces, both independent judges, nine mutants and Native/Python/CLI/template/file/resource/final qualification. Documentary S1 closure supplies no product GREEN. Final integrated metadata/fullverification/review/delivery remains pending.
