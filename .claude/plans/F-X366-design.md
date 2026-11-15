@@ -1,12 +1,12 @@
 # F-X366, Bound staged output preparation through nested revisions
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X367
 **Test gate**: regression
 
-Normal design under Q-S961-INT-100. This plan is not approval, a claim or a repair. The INT adopts the completed-result direction below for representative proof under the standing ruling. Independent contract review, current-source reconciliation and explicit LOCAL approval remain required.
+Normal design under Q-S961-INT-100. INT approves the private completed-result mechanism and exact genuine LOCAL contract below after actual original/candidate proof, representative public completion and independent contract readiness0defects0smells0nitpicks. Normal current-Base claim, implementation, current-source reconciliation and actual LOCAL gate execution remain required. No product or provider completion is inferred.
 
 ## Problem
 
@@ -22,11 +22,11 @@ Native1 restores complete same-tree Native278014d5 and Fieldd3a3f9f9 files witho
 
 ## Spec reference
 
-- `docs/hld/03-architecture.md`, current main-part staging, immutable COW owner sharing and separation of model equality from source and writer proofs.
+- `docs/hld/03-architecture.md`, Owned publication and causal paths and Shared Word document operations, immutable COW roots and separate model/source/writer qualifications.
 - `docs/hld/04-opc-and-packaging.md`, Checked Word operation source ownership, complete payload equality and mandatory source/writer/resource guards.
-- `docs/hld/10-bindings-spec.md`, existing Native/Python TOC rebuilding and checked output publication, including exact retained-field diagnostics and deterministic page targets.
-- `docs/hld/12-testing-strategy.md`, authenticated build/artifact/semantic outcomes, bounded-work controls and accepted wrapper TOC boundary coverage.
-- `docs/hld/14-development-backlog.md`, F366 M/regression scope, F367 provider dependency and F359 consumer edge.
+- `docs/hld/10-bindings-spec.md`, Native Word facade stability, its TOC rebuild and retained-field paragraphs, existing Native/Python output and deterministic target rules.
+- `docs/hld/12-testing-strategy.md`, Styles and cell edit performance contract and Test taxonomy, actual build/artifact/outcome identity and bounded-work controls.
+- `docs/hld/14-development-backlog.md`, F-X366 Bound staged output preparation through nested revisions, F-X367 Bound shared-owner reuse checks and F-X359 Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild, exact scope and dependency edges.
 
 ## Approach
 
@@ -133,7 +133,7 @@ First restore the original revision781a in the same private tree under a separat
 
 Then prototype the exact private scope, add concrete lifetime/false-result/work/fallback tests and run the original corpus unchanged. Restore all observers before output proof. Compile and run the exact live31 driver under the same bounded supervisor, with real report/title/target/page/marker/output/save-reopen assertions. Select neighboring depths independently. Preserve an existing justified refusal without inventing a new one. Any later F359-only failure remains explicit and cannot be relabeled a completed rebuild.
 
-The proposed genuine LOCAL provider gate requires old/fixed shallow semantics, actual successful scoped comparison work, false/reset/thread/unwind/reserve controls, exact nested31 ordinary save/preparation and first-rebuild output qualification, Source/Field/byte negatives, current canonical reconciliation, affected strict scoped checks, HLD impact and actual independent clean microscope. Approval of this exact gate and its current-source results is still pending. No oracle-only gate is represented as done. Do not run full suites per prototype.
+The INT-approved genuine LOCAL provider gate requires old/fixed shallow semantics, actual successful scoped comparison work, false/reset/thread/unwind/reserve controls, exact nested31 ordinary save/preparation and first-rebuild output qualification, Source/Field/byte negatives, current canonical reconciliation, affected strict scoped checks, HLD impact and actual independent clean microscope. INT explicitly approves this exact gate. Its actual current-source results and integrated provider qualification remain pending. No oracle-only gate is represented as done. Do not run full suites per prototype.
 
 Meaningful proposed mutants include no reuse, false stored as true, cross-root retention, omitted legacy comparison, weakened prefix/private policy and a held metadata borrow during recursion. Each needs a compiled actual semantic/work kill and exact restoration. Pointer-self or reverse-folding variants may be equivalent on representable data. Report such equivalence honestly and select another meaningful discriminator. No fixed kill total is promised.
 
@@ -156,7 +156,7 @@ Expected49 entries unchanged, with no intentional XML or render delta. Existing 
 
 ## Implementation checklist
 
-- [ ] Finish current reachable-model stability/type audit and independent contract closure.
+- [x] Finish current reachable-model stability/type audit and independent contract closure.
 - [ ] Execute actual original shallow corpus and preserve source/artifact/outcomes.
 - [ ] Prove candidate bool/work/lifetime/fallback controls without diagnostics becoming policy.
 - [ ] Restore all observers and qualify actual public nested output.
@@ -169,10 +169,10 @@ Expected49 entries unchanged, with no intentional XML or render delta. Existing 
 
 | ID | Affected rows | Recommendation | State |
 | --- | --- | --- | --- |
-| Q-F366-1 | A2-A8 | Reuse completed original bool only within one revision root, preserve fallback and exclusions | INT-adopted draft direction under standing ruling, prototype and review pending |
-| Q-F366-2 | A1/A9/A10 and F359 | Keep exact supported depth/output rules and actual LOCAL provider boundary | INT direction adopted, gate execution and independent approval pending |
+| Q-F366-1 | A2-A8 | Reuse completed original bool only within one revision root, preserve fallback and exclusions | INT-approved after actual original/candidate and representative proof plus independent current graph/callable closure, formal controls pending |
+| Q-F366-2 | A1/A9/A10 and F359 | Keep exact supported depth/output rules and actual LOCAL provider boundary | Exact genuine LOCAL gate INT-approved, actual current formal execution and integrated qualification pending |
 
-No user permission question is pending. These are unresolved mechanism/evidence gates, not authority to start formal implementation. The plan remains draft.
+No user permission question is pending. Mechanism and exact provider gate are approved. Formal implementation proceeds only after normal claim on a current Base with completed F367 ancestry. Actual acceptance remains pending.
 
 ## Separate owner-facts provider, Q-S961-INT-101
 
@@ -191,3 +191,11 @@ The private predicate candidate is not byte-identical to actual shipping lower38
 INT read the complete combined-public1 handover0ad7a243 and authenticated all386 manifest members c3bf914fc607043a8f04954f39cc740517bceed2d65152b77e9edfb87315a7d4. Exact2restores and other356inputs remained frozen. One selected compiler returned0 and actual preserved regression artifacta159ce7e ran the unchanged1815-byte driver once. Actual membership1PASS0FAIL, child79180/parent79178 verified and waited0, no timeout or signal. First rebuild returned entry_count1/bookmark_count1. Save returned5879bytes. Existing OPC read-back/XML assertions reached Nested heading plus tab plus page1 and both anchor/PAGEREF_Toc1, finalPASS. Elapsed times are provenance only, without final timing qualification.
 
 The driver emits no separate ZIP/XML file and its package read-back is not Native Document reopen. Historical timeouts remain their attributed observations. This proves one representative combined output path in an older private union, with document151b rather than actual shipping3863. Current-source reconciliation, exact model/type/private comparison audit, every unperformed A1-A10 slice, Native reopen, true-result reserve failure, lifetime/unwind/thread controls, neighbors/SourceField/atomicity, meaningful mutants, strict scoped checks, HLD, independent reviews and normal approved claim/current implementation/integrated genuine LOCAL remain due before F359 dependency completion. No allowance, output expectation, baseline or public contract was changed.
+
+## INT approval and normal current-source scope
+
+INT approval consumes actual independent readiness pass3 report045af9c8 and seal9b7234b8,0defects0smells0nitpicks, plus unchanged contract passes1/2. Current concrete borrowed graph, original private equality policy, stable stored keys and exact private callable contract are closed by source audit. Original45Boolean observations, candidate9 and one unchanged representative publicPASS justify selecting the mechanism. They are not current public acceptance. The report explicitly permits the remaining named execution in a normal current-Base worker instead of another old-private Native build.
+
+Claim only after actual F367 source e4402085 and completed LOCALad8f1809 are ancestors of the worker Base. Production change is limited to the existing lower revision.rs paragraph-comparison operand and its concrete private context, preserving every other field/order/short circuit and allocation fallback. Existing-module lower tests and the existing Native regression entrypoint carry formal old-source work discrimination, unchanged Boolean corpus, true/false reserve fallback, lifetime/reset/thread/unwind controls, actual current1815first rebuild/save/Native reopen/title/page/target, separately observed neighboring depths, relevant Source/Field/byte/atomicity controls and meaningful compiled mutants. No private Native/Field export is ported. No Source credit, writer permission, guessed equality, new public API, depth/quota/validator, fixture skip or output repin.
+
+Current Native F363 physical displacement and current Fielda90e materially differ from the older private representative union. The actual claimed/current Native path must execute. A successful old-private save is not Native reopen. Existing guards and expected opaque boundaries remain authoritative, with no assumption that depth33 emits the same heading. Formal original-source assertions must be real, and runtime failures remain failures rather than desired refusals. Batch affected cases by existing artifacts, consume unchanged applicable evidence and run only earned checks. Scoped gates, four HLD files, independent implementation microscope until0D0S0N and current integrated genuine LOCAL must pass before F359 formal dependency completion. Every final rider remains pending.
