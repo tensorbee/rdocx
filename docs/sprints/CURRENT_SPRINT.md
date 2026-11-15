@@ -100,7 +100,7 @@
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | done | - |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
-| F-X363 | Use physical template table-child offsets in BOM parts | S | in-progress | codex |
+| F-X363 | Use physical template table-child offsets in BOM parts | S | done | - |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
 | F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
 
@@ -962,3 +962,13 @@ normal claim/implementation review and every final gate remain pending. The
 existing F343known67repeat expectation changes only as an explicit F359-owned
 behavior correction after actual proof, retaining its first50vectors and
 586part-byte/namespace comparisons. No baseline recording or final acceptance.
+
+## F-X363 genuine LOCAL physical-coordinate provider checkpoint
+
+Actual canonical Source integration116c3ced76f37496e8f4186991f3bfa36d6e1e9b preserves the exact reviewed F363three-line helper and778line test block in the current F343/F347/F365union. Reversing only those owned changes restores every prior Native byte. The acknowledged approved-plan preimage and all8acceptance paragraphs are exact, with only reviewed preparation metadata added. HLD04/HLD10compose disjointly and HLD14intake remains unchanged.
+
+Actual independent nonauthor implementation pass2at3314a11e closes Q98/S1with0defects0smells0nitpicks. Independent composition microscope21b88955also reports0defects0smells0nitpicks after the explicit test-insertion and plan-metadata reconciliation. The actual current-source compiler exits0 and46positive functions pass, including all six F363tests, direct10/scoped8/body48+related24/exact242byte43cfand239bytee2bfixtures/atomic/paid-repeat controls, current365own21,343seven/styles1,347staging,364five and five Source controls. All358inputs remain exact. Applicable formal Base, original-helper semantic RED, four precise mutant observations and strict scoped proof retain their actual boundaries, without invented current whole358mutation runs. Reviewed status policy passes256tests with2skipped in76.767s. Elapsed times identify orchestration only.
+
+The INT confirms the explicitly approved genuine LOCAL physical-coordinate provider gate is satisfied after actual reviewed integration and earned current-source qualification. Dependency status may be done/completed with its active owner cleared. The plan remains approved. A formal F362claim must inherit actual116c3cedSource and completed F331ancestry. Its actual A6parent/range representation, physical translations, callback and no-duplicate-work composition must still execute on that consumer. No prototype substitutes for those future observations.
+
+All final A1-A8/workspace/Source/resource/schema/native Word16.115/installed Python/bindings/CLI/WASM/F286NativeAll/PythonAll/RSS/timing/hash49/risk/hosted CI/three-host SemVer/full verify/sprint review and delivery remain pending. Existing grammar, original locations, Source authority, allowances and49baseline bytes are unchanged. No final oracle or application qualification is claimed. AS_BUILT, SPRINT_TRACKER and final plan completion wait for actual final acceptance. The completed-status policy follows these exact metadata changes.
