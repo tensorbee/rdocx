@@ -88,6 +88,8 @@ remain unchanged.
 
 ## Styles and cell edit performance contract
 
+Revision equality controls pair real original and fixed Boolean observations with actual paragraph-operand entries, completed hits and independent pair inventories. True and false capacity-error fallback, directional pairs, same-address edits, COW, roots, threads and unwind remain distinct from public preparation and output. Public controls include first rebuild, saved entry/page/targets and fresh Native reopen. Metadata pressure can retain ordinary repeated work, so deterministic successful-storage counts do not promise a universal runtime bound.
+
 Typed owner-fact work controls distinguish pending pops, actual local checks, scheduled successors and duplicate skips. Independent restricted typed-owner inventories qualify successful growth. Original Boolean controls, actual reserve-error fallback on true and false graphs, mutation, COW, fresh calls and threads remain distinct from final timing and memory acceptance.
 
 Same-operation metadata regressions compare two actual complete preparations

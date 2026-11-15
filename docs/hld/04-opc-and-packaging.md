@@ -2485,6 +2485,8 @@ DrawingML text watermark compatibility preserves one WPS choice and a real VML t
 
 ## Checked Word operation source ownership
 
+Revision comparison metadata lends no Source, writer, Field or owner authority. Namespace, current-source, byte, resource and publication guards remain separate from equality. Cache misses execute the original paragraph operand without holding metadata borrows. Checked storage refusal returns that computed Boolean and leaves ordinary later comparison available, without a new error or input allowance.
+
 A successful typed owner-fact predicate remains separate from current Source, frame, namespace, Field and byte qualification. Its local visited keys identify only borrowed typed owners for that predicate call. They cannot admit input, suppress a required reader or authorize reuse on another operation.
 
 Related paragraph text publication derives its fragment from the current

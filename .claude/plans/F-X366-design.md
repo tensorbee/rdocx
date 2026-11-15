@@ -6,7 +6,7 @@
 **Depends on**: F-X367
 **Test gate**: regression
 
-Normal design under Q-S961-INT-100. INT approves the private completed-result mechanism and exact genuine LOCAL contract below after actual original/candidate proof, representative public completion and independent contract readiness0defects0smells0nitpicks. Normal current-Base claim, implementation, current-source reconciliation and actual LOCAL gate execution remain required. No product or provider completion is inferred.
+Normal design under Q-S961-INT-100. INT approves the private completed-result mechanism and exact genuine LOCAL contract below after actual original/candidate proof, representative public completion and independent contract readiness0defects0smells0nitpicks. Normal current-Base claim and worker-local implementation are now qualified by the actual formal checkpoint below. Current integrated reconciliation and genuine LOCAL qualification remain INT-owned and pending. No provider or final product completion is inferred.
 
 ## Problem
 
@@ -14,7 +14,7 @@ Native `opened_main_still_serializes` compares its retained model with the curre
 
 `crates/rdocx-oxml/src/revision.rs:373-395` compares both `content_paragraph` and legacy `nested_revisions`. Construction at revision.rs:590-614 retains the typed paragraph, while source-fact cloning at :202-204 and typed retention at text.rs:21896/21915 create shared descendant paths. Diagnostic4 preserves the original comparisons and observes over 268 million revision-equality calls with 31 recorded paragraph-pair keys, no map overflow and repeated entries whose original comparisons had already completed true. These are intermediate lower bounds, not a final total or complexity theorem. The timed-out child was verified and reaped. No semantic failure result, output or final performance acceptance is inferred from termination.
 
-## Current representative evidence
+## Historical representative evidence
 
 The actual original artifact passes all five shallow aggregates and all 45 comparison rows. The candidate passes the identical corpus and four additional lifetime, false-result, reserve-fallback and work tests. Its distinct lower 1330-byte depth-31 fixture records 31 full paragraph comparisons and 465 hits, with no retained root entries. These are lower-unit observations, not public output qualification.
 
@@ -73,13 +73,13 @@ The reachable compared graph is concrete owned data and immutable paragraph Arcs
 
 ## Behavior contracts and evidence
 
-| Boundary | Required behavior | Source or evidence | Pending proof |
+| Boundary | Required behavior | Source or evidence | Local evidence and remaining proof |
 | --- | --- | --- | --- |
-| Original equality | Same bool, fields, short circuits and private policy | Pristine revision781a40f7, lines373-395 | Actual original and fixed shallow corpus |
-| Repeated pair | Reuse only its completed bool within the active root | Diagnostic4 manifest0d557d7e, actual repeated completed entries | Successful fixed work counts |
-| Lifetime | No stale result, retained model or cross-thread sharing | Concrete owned graph and COW accessors | Root/thread/unwind/same-address edit controls |
-| Allocation failure | Original bool and ordinary fallback, no admission/refusal change | Proposed checked metadata growth | Actual capacity-overflow reserve-error discriminator |
-| XML and public APIs | Existing output, namespace, schema, Field and handle contracts | Existing source/writer checks | Actual staged/public output and restoration |
+| Original equality | Same bool, fields, short circuits and private policy | Pristine revision781a40f7, lines373-395 | Actual formal original/fixed45 rows match, final union pending |
+| Repeated pair | Reuse only its completed bool within the active root | Diagnostic4 manifest0d557d7e, actual repeated completed entries | Actual formal255/8 RED and8/8 GREEN plus restored13 PASS |
+| Lifetime | No stale result, retained model or cross-thread sharing | Concrete owned graph and COW accessors | Actual root/thread/unwind/same-address and roots-held borrow controls PASS, final RSS pending |
+| Allocation failure | Original bool and ordinary fallback, no admission/refusal change | Proposed checked metadata growth | Actual true/false capacity-overflow fallback PASS, no universal fallback bound |
+| XML and public APIs | Existing output, namespace, schema, Field and handle contracts | Existing source/writer checks | Actual public15 and strict restoration PASS, integrated/final qualification pending |
 
 There is no new numeric conversion, unit, default, omitted/None argument, public collection or XML placement rule. None/Some here are the existing private payload representation. Original accepted revision kinds, raw fallback, child order and depth admission remain exact. No new validator is introduced. Rendering and Word application behavior are final riders.
 
@@ -100,7 +100,7 @@ F367 is the independent owner-facts provider required before F366 can complete i
 | A7 | Actual try_reserve error branch | Original bool and ordinary fallback, no new error/quota | cfg(test) reserve-size overflow override with named consumer | Existing backend behavior remains |
 | A8 | Deep active root with successful storage | At most one original full comparison per distinct directional paragraph pair, repeats are hits | Actual entered work and independently qualified pair inventory | Quiet final timing/RSS, no XML-linear claim |
 | A9 | Neighboring30/31/32/33 and ordinary save/output plus ins/moveTo/deletion/control neighbors | Existing admission/raw fallback/refusal and bytes, typed/current/source behavior preserved | Bounded risk-based semantic matrix | Final schema/Word/Source union |
-| A10 | Independent review and integrated provider | Strict scoped checks, clean actual reviews and genuine LOCAL gate before F359 claim | Approved gate below remains proposed | Full verification/review/delivery |
+| A10 | Independent review and integrated provider | Strict scoped checks, clean actual reviews and genuine LOCAL gate before F359 claim | Actual worker-local floor and independent000, integrated provider qualification pending | Full verification/review/delivery |
 
 ## Test matrix
 
@@ -133,7 +133,7 @@ First restore the original revision781a in the same private tree under a separat
 
 Then prototype the exact private scope, add concrete lifetime/false-result/work/fallback tests and run the original corpus unchanged. Restore all observers before output proof. Compile and run the exact live31 driver under the same bounded supervisor, with real report/title/target/page/marker/output/save-reopen assertions. Select neighboring depths independently. Preserve an existing justified refusal without inventing a new one. Any later F359-only failure remains explicit and cannot be relabeled a completed rebuild.
 
-The INT-approved genuine LOCAL provider gate requires old/fixed shallow semantics, actual successful scoped comparison work, false/reset/thread/unwind/reserve controls, exact nested31 ordinary save/preparation and first-rebuild output qualification, Source/Field/byte negatives, current canonical reconciliation, affected strict scoped checks, HLD impact and actual independent clean microscope. INT explicitly approves this exact gate. Its actual current-source results and integrated provider qualification remain pending. No oracle-only gate is represented as done. Do not run full suites per prototype.
+The INT-approved genuine LOCAL provider gate requires old/fixed shallow semantics, actual successful scoped comparison work, false/reset/thread/unwind/reserve controls, exact nested31 ordinary save/preparation and first-rebuild output qualification, Source/Field/byte negatives, current canonical reconciliation, affected strict scoped checks, HLD impact and actual independent clean microscope. INT explicitly approves this exact gate. Its actual current-worker results are qualified below. Integrated provider qualification remains pending. No oracle-only gate is represented as done. Do not run full suites per prototype.
 
 Meaningful proposed mutants include no reuse, false stored as true, cross-root retention, omitted legacy comparison, weakened prefix/private policy and a held metadata borrow during recursion. Each needs a compiled actual semantic/work kill and exact restoration. Pointer-self or reverse-folding variants may be equivalent on representable data. Report such equivalence honestly and select another meaningful discriminator. No fixed kill total is promised.
 
@@ -157,11 +157,11 @@ Expected49 entries unchanged, with no intentional XML or render delta. Existing 
 ## Implementation checklist
 
 - [x] Finish current reachable-model stability/type audit and independent contract closure.
-- [ ] Execute actual original shallow corpus and preserve source/artifact/outcomes.
-- [ ] Prove candidate bool/work/lifetime/fallback controls without diagnostics becoming policy.
-- [ ] Restore all observers and qualify actual public nested output.
-- [ ] Approve, claim and implement only through the normal lifecycle on current canonical Base.
-- [ ] Run meaningful mutants, scoped gates and actual independent microscope to0D0S0N.
+- [x] Execute actual original shallow corpus and preserve source/artifact/outcomes.
+- [x] Prove candidate bool/work/lifetime/fallback controls without diagnostics becoming policy.
+- [x] Restore all observers and qualify actual public nested output.
+- [x] Approve, claim and implement only through the normal lifecycle on current canonical Base.
+- [x] Run meaningful mutants, scoped gates and actual independent microscope to0D0S0N.
 - [ ] Integrate and earn explicit genuine LOCAL provider before F359 claim.
 - [ ] Retain every final rider and write delivery records only after final acceptance.
 
@@ -169,10 +169,10 @@ Expected49 entries unchanged, with no intentional XML or render delta. Existing 
 
 | ID | Affected rows | Recommendation | State |
 | --- | --- | --- | --- |
-| Q-F366-1 | A2-A8 | Reuse completed original bool only within one revision root, preserve fallback and exclusions | INT-approved after actual original/candidate and representative proof plus independent current graph/callable closure, formal controls pending |
-| Q-F366-2 | A1/A9/A10 and F359 | Keep exact supported depth/output rules and actual LOCAL provider boundary | Exact genuine LOCAL gate INT-approved, actual current formal execution and integrated qualification pending |
+| Q-F366-1 | A2-A8 | Reuse completed original bool only within one revision root, preserve fallback and exclusions | INT-approved mechanism, actual formal45 rows and lifetime/fallback/work controls PASS, final union pending |
+| Q-F366-2 | A1/A9/A10 and F359 | Keep exact supported depth/output rules and actual LOCAL provider boundary | Exact genuine LOCAL gate INT-approved, actual current worker execution PASS, integrated qualification pending |
 
-No user permission question is pending. Mechanism and exact provider gate are approved. Formal implementation proceeds only after normal claim on a current Base with completed F367 ancestry. Actual acceptance remains pending.
+No user permission question is pending. Mechanism and exact provider gate are approved. Formal implementation followed the normal claim on Base4f1cdc1d with completed F367 ancestry. Actual integrated LOCAL and final acceptance remain pending.
 
 ## Separate owner-facts provider, Q-S961-INT-101
 
@@ -199,3 +199,15 @@ INT approval consumes actual independent readiness pass3 report045af9c8 and seal
 Claim only after actual F367 source e4402085 and completed LOCALad8f1809 are ancestors of the worker Base. Production change is limited to the existing lower revision.rs paragraph-comparison operand and its concrete private context, preserving every other field/order/short circuit and allocation fallback. Existing-module lower tests and the existing Native regression entrypoint carry formal old-source work discrimination, unchanged Boolean corpus, true/false reserve fallback, lifetime/reset/thread/unwind controls, actual current1815first rebuild/save/Native reopen/title/page/target, separately observed neighboring depths, relevant Source/Field/byte/atomicity controls and meaningful compiled mutants. No private Native/Field export is ported. No Source credit, writer permission, guessed equality, new public API, depth/quota/validator, fixture skip or output repin.
 
 Current Native F363 physical displacement and current Fielda90e materially differ from the older private representative union. The actual claimed/current Native path must execute. A successful old-private save is not Native reopen. Existing guards and expected opaque boundaries remain authoritative, with no assumption that depth33 emits the same heading. Formal original-source assertions must be real, and runtime failures remain failures rather than desired refusals. Batch affected cases by existing artifacts, consume unchanged applicable evidence and run only earned checks. Scoped gates, four HLD files, independent implementation microscope until0D0S0N and current integrated genuine LOCAL must pass before F359 formal dependency completion. Every final rider remains pending.
+
+## Formal local implementation checkpoint
+
+Actual claimed Base4f1cdc1de6554614eac608d66d3f85cae9e20c8a inherits completed F367. The formal original comparator compiled and passed allfive original tests and45Boolean observations. Its separate current work discriminator failed by assertion with255 actual operand entries against8 independently inventoried directional pairs. Fixed and final-restored lower13 tests pass with the identical45 observations and8 full comparisons for8 pairs. The distinct1330-byte lower depth31 control observes31 full comparisons and465 hits.
+
+Actual current Native15 selected test functions pass: five owned public N1-N5, seven existing private Source/Field/current guards and three existing public controls. Exact1815-byte bd589f2d first rebuild reports1entry/1bookmark, saves, freshly reopens as NativeDocument, resolves exactly one _Toc1 bookmark to Nested heading and preserves title/page/full entry vectors and complete ordinary mainXML resave bytes. Separate30/32 admissions,33 unchanged refusal/no-op boundaries, six accepted/excluded/control wrappers, current edit with independently held original, cached-display preservation and complete failure-byte atomicity pass. No second TOC rebuild is used as F359 repeat acceptance.
+
+Eight fresh mutants each compile0 and fail their intended semantic assertion101, with exact358 restoration after each. They cover omitted reuse, false stored as true, retained root history, omitted legacy projection, weakened prefix multiplicity, omitted require_author, recursive metadata borrowing and false invented on reserve error. Final restoration rebuild and positives pass. Strict scoped evidence is0 for whole-workspace format, both changed crates all-target/all-feature check and warnings-denied Clippy, prose,26 generated adapters and diff. No passing gate is rerun for preparation paperwork.
+
+Actual independent nonauthor implementation microscope pass1 is0defects0smells0nitpicks, reportde8942a22f3956951544ff001bd7f964a8e35fd6ad2bb76a88b3e0802d3c81e5. Final lower0b149688, regression6843dfe4, all358 inputs, four HLD files and full patch69b83f4d remain exact reviewed snapshot1. Later execution is separately attributed, not claimed as reviewer execution. Sealed actual evidence is /private/tmp/s961-f366-formal-evidence/HANDOVER.md SHA76c9867c,528members manifest3ac8caf2. Retained output-parser/preflight errors are supplemental harness attempts, not failed or rerun product tests.
+
+This closes only actual local implementation/readiness items. Status stays approved. Actual integrated genuine LOCAL qualification and the F359 dependency unblock remain INT-owned and pending. Final /verify --full, relevant whole-source regressions, Native/Python/CLI delegation, Word16.115/schema/Source union, immutable49 hash harness expected unchanged, three-host SemVer union, hosted CI, F286 NativeAll/PythonAll and quiet final RSS/timing, /sprint-review and delivery remain pending. Never re-record a baseline or infer timing acceptance from the45-second supervisor.

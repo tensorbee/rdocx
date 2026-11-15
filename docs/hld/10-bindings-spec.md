@@ -1432,6 +1432,8 @@ direct modes. These getter reads create no owner nodes or scope generations.
 
 ## Native Word facade stability
 
+Staged model equality reuses only actual completed results for concrete paragraph pairs within one immutable revision comparison. Existing Field/private payload, prefix multiplicity and pending-state exclusion policy remains unchanged. The optional metadata does not outlive its comparison or change Native, Python or CLI callables, TOC output rules or supported revision depth.
+
 Native owner-fact reuse preserves the existing Boolean policy and all independent caller guards. Shared immutable owners are checked once per predicate call when checked metadata reservation succeeds. Allocation failure keeps the ordinary repeated checks without a new refusal. There is no persistent owner history or public callable change.
 
 New runs from all three Paragraph hyperlink constructors reference character

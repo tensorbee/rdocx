@@ -3196,6 +3196,8 @@ clone occurs on the qualified path.
 
 ## Shared Word document operations
 
+Recursive revision equality keeps completed paragraph-pair results only within its active borrowed revision root. Ordered actual paragraph addresses identify a prior evaluated Boolean, including false, and never supply pointer-based success. Every original revision field and private comparison remains authoritative. Root return or unwind drops the metadata, and later roots and threads start independently.
+
 Typed owner-fact eligibility uses one local set of existing role-and-address keys per borrowed graph walk. A recorded owner executes its original checks and schedules its original successors once. Checked reservation failure leaves that owner unrecorded and executes the original walk. The set retains no model or Source and confers no publication authority.
 
 Validated Related paragraph text handles use one checked publication. This

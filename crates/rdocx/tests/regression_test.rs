@@ -423000,3 +423000,234 @@ LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed 
         "F343 complete public vector mismatches: {mismatches:#?}"
     );
 }
+
+const F366_DEPTH31_SOURCE: &str = r#####"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o &quot;1-1&quot; \h</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p><w:p><w:r><w:t>cache</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t>Nested heading</w:t></w:r></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:p></w:body></w:document>"#####;
+
+// F-X366 compares public output and fresh-owner resolution without rebuilding twice.
+fn f366_assert_saved_reopened_toc(document: &mut Document, title: &str) {
+    let saved = document.to_bytes().unwrap();
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    let expected = vec![(
+        format!("{title}\t1"),
+        "TOC1".to_owned(),
+        Some("_Toc1".to_owned()),
+        Some("_Toc1".to_owned()),
+    )];
+    assert_eq!(toc_entry_signatures(xml), expected);
+    let mut reopened = Document::from_bytes(&saved).unwrap();
+    let bookmarks = reopened.bookmarks();
+    let targets = bookmarks
+        .iter()
+        .filter(|bookmark| bookmark.name() == Some("_Toc1"))
+        .collect::<Vec<_>>();
+    assert_eq!(targets.len(), 1);
+    assert_eq!(targets[0].text(), title);
+    let resaved = document_xml(&mut reopened);
+    assert_eq!(toc_entry_signatures(&resaved), expected);
+    assert_eq!(
+        resaved, xml,
+        "ordinary fresh reopen/save preserves the complete main part"
+    );
+    println!(
+        "F366_PUBLIC reopened title={title:?} target=_Toc1 page=1 main_bytes={}",
+        xml.len()
+    );
+}
+
+fn f366_neighbor_source(depth: usize) -> String {
+    let opening = "<w:ins w:id=\"81\" w:author=\"Fixture\">";
+    let mut input = F366_DEPTH31_SOURCE.to_owned();
+    if depth < 31 {
+        for _ in depth..31 {
+            input = input.replacen(opening, "", 1).replacen("</w:ins>", "", 1);
+        }
+    } else {
+        for _ in 31..depth {
+            input = input
+                .replacen(opening, &format!("{opening}{opening}"), 1)
+                .replacen("</w:ins>", "</w:ins></w:ins>", 1);
+        }
+    }
+    assert_eq!(input.matches(opening).count(), depth);
+    assert_eq!(input.matches("Nested heading").count(), 1);
+    input
+}
+
+#[test]
+fn f366_public_n1_exact31_fresh_native_reopen() {
+    assert_eq!(F366_DEPTH31_SOURCE.len(), 1815);
+    assert_eq!(f366_neighbor_source(31), F366_DEPTH31_SOURCE);
+    let mut document = document_with_field_parts(F366_DEPTH31_SOURCE, None, None);
+    let report = document.rebuild_toc().unwrap();
+    assert_eq!((report.entry_count, report.bookmark_count), (1, 1));
+    f366_assert_saved_reopened_toc(&mut document, "Nested heading");
+}
+
+#[test]
+fn f366_public_n2_neighbor_depths_and_ordinary_no_toc() {
+    for depth in [30, 32] {
+        let mut document = document_with_field_parts(&f366_neighbor_source(depth), None, None);
+        let report = document.rebuild_toc().unwrap();
+        assert_eq!(
+            (report.entry_count, report.bookmark_count),
+            (1, 1),
+            "depth={depth}"
+        );
+        f366_assert_saved_reopened_toc(&mut document, "Nested heading");
+        println!("F366_PUBLIC depth={depth} admitted=true");
+    }
+    let mut document = document_with_field_parts(&f366_neighbor_source(33), None, None);
+    let before = document.to_bytes().unwrap();
+    assert_eq!(
+        document.rebuild_toc().unwrap_err().to_string(),
+        "table of contents field is missing its end marker"
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    println!("F366_PUBLIC depth=33 existing_missing_end_atomic=true");
+    let mut ordinary = Document::new();
+    ordinary.add_paragraph("Ordinary unchanged");
+    let before = ordinary.to_bytes().unwrap();
+    assert_eq!(ordinary.rebuild_toc().unwrap(), TocRebuildReport::default());
+    assert_eq!(ordinary.to_bytes().unwrap(), before);
+    let mut reopened = Document::from_bytes(&before).unwrap();
+    assert_eq!(document_xml(&mut reopened), document_xml(&mut ordinary));
+}
+
+const F366_COMPLETE_TOC: &str = r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o "1-1" \h</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p><w:p><w:r><w:t>cache</w:t></w:r></w:p><w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
+
+#[test]
+fn f366_public_n3_accepted_excluded_and_control_wrappers() {
+    for (label, open, payload, close, expected) in [
+        (
+            "ins",
+            r#"<w:ins w:id="5" w:author="Fixture">"#,
+            "<w:r><w:t>Included</w:t></w:r>",
+            "</w:ins>",
+            "Visible Included",
+        ),
+        (
+            "moveTo",
+            r#"<w:moveTo w:id="5" w:author="Fixture">"#,
+            "<w:r><w:t>Included</w:t></w:r>",
+            "</w:moveTo>",
+            "Visible Included",
+        ),
+        (
+            "del",
+            r#"<w:del w:id="5" w:author="Fixture">"#,
+            "<w:r><w:delText>Excluded</w:delText></w:r>",
+            "</w:del>",
+            "Visible ",
+        ),
+        (
+            "moveFrom",
+            r#"<w:moveFrom w:id="5" w:author="Fixture">"#,
+            "<w:r><w:t>Excluded</w:t></w:r>",
+            "</w:moveFrom>",
+            "Visible ",
+        ),
+        (
+            "hyperlink",
+            r#"<w:hyperlink w:anchor="existing">"#,
+            "<w:r><w:t>Included</w:t></w:r>",
+            "</w:hyperlink>",
+            "Visible Included",
+        ),
+        (
+            "control",
+            "<w:sdt><w:sdtPr/><w:sdtContent>",
+            "<w:r><w:t>Included</w:t></w:r>",
+            "</w:sdtContent></w:sdt>",
+            "Visible Included",
+        ),
+    ] {
+        let body = format!(
+            r#"{F366_COMPLETE_TOC}<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t xml:space="preserve">Visible </w:t></w:r>{open}{payload}{close}</w:p>"#
+        );
+        let mut document = document_with_field_parts(&wrap_word_body(&body), None, None);
+        let report = document.rebuild_toc().unwrap();
+        assert_eq!(
+            (report.entry_count, report.bookmark_count),
+            (1, 1),
+            "{label}"
+        );
+        f366_assert_saved_reopened_toc(&mut document, expected);
+        println!("F366_PUBLIC wrapper={label} admitted=true");
+    }
+}
+
+#[test]
+fn f366_public_n4_original_failure_atomicity() {
+    let malformed = r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o "1-1"</w:instrText></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Heading</w:t></w:r></w:p>"#;
+    let duplicate = format!(
+        r#"{F366_COMPLETE_TOC}<w:p><w:bookmarkStart w:id="7" w:name="duplicate"/><w:bookmarkStart w:id="8" w:name="duplicate"/><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="8"/><w:bookmarkEnd w:id="7"/></w:p>"#
+    );
+    let exhausted = format!(
+        r#"{F366_COMPLETE_TOC}<w:p><w:bookmarkStart w:id="{}" w:name="prior"/><w:r><w:t>Prior</w:t></w:r><w:bookmarkEnd w:id="{}"/></w:p><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Heading</w:t></w:r></w:p>"#,
+        i32::MAX,
+        i32::MAX
+    );
+    for (label, body, expected) in [
+        ("missing_end", malformed.to_owned(), "table of contents"),
+        ("duplicate", duplicate, "table of contents"),
+        ("exhausted", exhausted, "bookmark ID range"),
+    ] {
+        let mut document = document_with_field_parts(&wrap_word_body(&body), None, None);
+        let before = document.to_bytes().unwrap();
+        let error = document.rebuild_toc().unwrap_err();
+        assert!(error.to_string().contains(expected), "{label}: {error}");
+        assert_eq!(document.to_bytes().unwrap(), before, "{label}");
+        println!("F366_PUBLIC atomic={label} error={error}");
+    }
+}
+
+#[test]
+fn f366_public_n5_current_edit_held_owner_and_fresh_save() {
+    let body = format!(
+        r#"{F366_COMPLETE_TOC}<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Original heading</w:t></w:r></w:p>"#
+    );
+    let mut document = document_with_field_parts(&wrap_word_body(&body), None, None);
+    assert_eq!(document.rebuild_toc().unwrap().entry_count, 1);
+    let original_bytes = document.to_bytes().unwrap();
+    let mut held = Document::from_bytes(&original_bytes).unwrap();
+    let indexes = document
+        .paragraphs()
+        .iter()
+        .enumerate()
+        .filter_map(|(index, p)| (p.text() == "Original heading").then_some(index))
+        .collect::<Vec<_>>();
+    assert_eq!(indexes.len(), 1);
+    document
+        .paragraph_mut(indexes[0])
+        .unwrap()
+        .run_mut(0)
+        .unwrap()
+        .set_text("Changed heading");
+    let changed_bytes = document.to_bytes().unwrap();
+    assert_ne!(changed_bytes, original_bytes);
+    assert_eq!(held.to_bytes().unwrap(), original_bytes);
+    let mut reopened = Document::from_bytes(&changed_bytes).unwrap();
+    assert!(
+        reopened
+            .paragraphs()
+            .iter()
+            .any(|p| p.text() == "Changed heading")
+    );
+    assert!(
+        !reopened
+            .paragraphs()
+            .iter()
+            .any(|p| p.text() == "Original heading")
+    );
+    assert_eq!(
+        toc_entry_signatures(&document_xml(&mut reopened)),
+        [(
+            "Original heading\t1".to_owned(),
+            "TOC1".to_owned(),
+            Some("_Toc1".to_owned()),
+            Some("_Toc1".to_owned())
+        )]
+    );
+    assert_eq!(reopened.to_bytes().unwrap(), changed_bytes);
+}
