@@ -81,7 +81,7 @@
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | pending | - |
 | F-X342 | Write retained run content without redundant namespace declarations | S | done | - |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | done | - |
-| F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | in-progress | codex |
+| F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | done | - |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | in-progress | codex |
@@ -1057,3 +1057,15 @@ Actual current Native7 modes show genuine old gap RED and fixed gap0, preserving
 The approved integrated local Native writer gate is satisfied. F370 remains reviewed/in-progress/codex with planapproved until final acceptance. No formal dependency completion exception or done/owner-clear record is used for this newly found composition repair. F344 already has its formal F335 provider and must actually compose this separate writer Source before its strict Native14/local gate. That composition remains pending, with no expected gap repin/filter or final-parity claim.
 
 Every full14space/both-reader/F344-composed Native mark parity/reexport/sample/hash49/Python/WASM/CLI/Word/schema/Source/resource/hostedCI/three-hostSemVer/F286/quietRSS-timing/fullverify/sprintreview/delivery obligation remains pending. No final plan completion, AS_BUILT, SPRINT_TRACKER, push, main merge or tag. Baseline49a15fbb00 is exact and never re-recorded.
+
+## F-X344 genuine LOCAL six-tag provider checkpoint
+
+Actual source integration04c9697ec8d1845a3e68d67a8095f30e18ee649e consumes behavior8695596e and preparede7988a8a. Original claim Base116b688c remains distinct from ordinary reviewed composition prefix5f1c8214. Handoff9789068c is durably consumed in s961-f344-formal-integration and absent from the source commit. All358 integrated compiler inputs, listed HLD10, acknowledged plan and actual independent full microscopebdf5300a match the reviewed worker. Canonical neighbors changed planning/review metadata only. The squash had no conflict or semantic reconciliation, so exact scoped evidence remains applicable without another product run.
+
+Actual Base semantic RED discriminates six-tag marked import, A12 and newly admitted depth refusal. Applicable current core23/priority15/resource/byte-range/container/file/image/template cases pass. Composed Native14 all14, current22800 rows with22380qualified accepts plus420exact provenanced XML11/document-part refusals, all18form pins/A12, F370Native7 and F337/F203 controls pass. Nine planned mutation mechanisms compile0 and fail named semantic assertions101 with exact restores. Original N4 survivor0 is preserved without credit, N4B supplies its real slot. Final fmt/all-target/all-feature check/strict Clippy/prose/26adapters/diff pass. Two test-only lints and their first failure remain preserved. Final Source receives actual fresh options/file/template, retirement-cut and core23 success. Root authenticated all238explicit-evidence-root members and all5048 final worker inputs. Actual full independent microscope reports0defects0smells0nitpicks.
+
+Reviewed-state policy actually passes256tests2skipped in the unchanged escalated retry, log4ac4ab0c. The first sandboxed attempt remains a failed environment execution: six blocked ps process checks and one DNS failure, not product findings. No expectation or policy code changed. The original retry receipt's shorthand reason is corrected by the separate factual note without replacing its actual exit/log identity.
+
+INT confirms the explicitly approved genuine LOCAL six-tag provider gate actually passes on the integrated source. Dependency status may now be completed/done with owner cleared, while the plan stays approved. Formal F351 must inherit actual04c9697esource and this completed provider checkpoint before implementation. Reviewed status alone was not treated as completion, and no pending oracle-only gate was substituted.
+
+Full14actual producer spaces through BOTH external readers, fullNative import-reexport and exclusions, seven samples/hash49, workspace suites, installed Python/WASM/CLI/bindings, Word/schema/Source/resources, three-hostSemVer/hostedCI/F286NativeAllPythonAll/quietRSS-timing/fullverify/sprintreview/delivery remain pending. Baseline49a15fbb00 is unchanged and never re-recorded. No AS_BUILT/SPRINT_TRACKER entry, final plan completion, application/oracle acceptance, push, main merge or tag. Completed-status policy must pass against these exact metadata changes before F351 claim.
