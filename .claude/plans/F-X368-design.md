@@ -1,12 +1,12 @@
 # F-X368, Close Markdown import error priority contract
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none
 **Test gate**: independent contract review and workflow metadata regression.
 
-Normal documentation contract closure under Q-S961-INT-102. INT adopts its recommendation without a user question. This draft does not approve product implementation or complete this finding. The sole F344 design remains the implementation contract, with actual product and runtime qualification owned by F344.
+Normal documentation contract closure under Q-S961-INT-102. INT approves this narrow documentation contract after actual independent affected pass2 reports0defects0smells0nitpicks. This does not approve F344 product implementation or complete its runtime qualification. The sole F344 design remains the implementation contract, with actual product and runtime qualification owned by F344.
 
 ## Problem and original evidence
 
@@ -71,7 +71,7 @@ Documentation-only contract closure, no runtime/public signature change in this 
 
 ## Implementation checklist
 
-- [ ] Approve this narrow documentation contract after independent closure.
+- [x] Approve this narrow documentation contract after independent closure.
 - [ ] Start normally and reconcile the sole F344 draft without a product edit.
 - [ ] Independent documentation microscope reaches0D0S0N on the exact diff.
 - [ ] Actual affected metadata/prose/diff gates pass, all unexecuted product rows remain pending.
@@ -79,4 +79,10 @@ Documentation-only contract closure, no runtime/public signature change in this 
 
 ## Open questions
 
-Q-F368-1 selects streaming diagnostics with bounded unresolved segments and the explicit unresolved-at-cut exception. INT adopts that recommendation under the standing ruling. Independent closure remains required. No user question or Source grant is pending.
+Q-F368-1 selects streaming diagnostics with bounded unresolved segments and the explicit unresolved-at-cut exception. INT approves that recommendation under the standing ruling after actual independent closure. Normal documentation implementation, microscope and affected metadata checks remain required. No user question or F344 Source grant is pending.
+
+## INT documentation approval
+
+Actual independent pass1 d7d29def records0defects0smells1nitpick with S1 mechanism closed. Three specific citation entries were corrected with an exact inverse to the reviewed16b63before-image. Actual affected pass2 report15623100 independently verifies those ranges and records0defects0smells0nitpicks. The full F344rev3 priority mechanism, compatibility exception and pending execution remained unchanged. Draft policy passes256tests2skipped, with actual intake and registration-refresh policies also retained. INT approves this documentation scope and no product scope.
+
+Start normally, record the documented S1 disposition in HLD14 and existing progress, then obtain an actual independent documentation microscope before the reviewed checkpoint. Keep F344 draft, all15priority cases unexecuted, all14current writer spaces/nine mutants/consumer/resource and final gates pending. This story has no LOCAL dependency exception. No delivery ledgers or final plan completion before final acceptance.
