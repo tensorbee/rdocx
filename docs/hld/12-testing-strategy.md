@@ -88,6 +88,8 @@ remain unchanged.
 
 ## Styles and cell edit performance contract
 
+Typed owner-fact work controls distinguish pending pops, actual local checks, scheduled successors and duplicate skips. Independent restricted typed-owner inventories qualify successful growth. Original Boolean controls, actual reserve-error fallback on true and false graphs, mutation, COW, fresh calls and threads remain distinct from final timing and memory acceptance.
+
 Same-operation metadata regressions compare two actual complete preparations
 with their receipt-disabled reference. Actual parser constructor calls and
 qualified successful-repeat hits are distinct observations. Cold, changed-key,

@@ -10132,6 +10132,31 @@ pub(crate) fn admit_word_reader(
     }
 }
 
+#[cfg(test)]
+#[derive(Default, Clone)]
+struct F367CandidateObservation {
+    active: bool,
+    expanded: Vec<(u8, usize)>,
+    events: Vec<(u8, (u8, usize))>,
+    skips: usize,
+    reserve_errors: usize,
+    completed_expansions: usize,
+    successors: usize,
+    invalid_pending_growth: bool,
+}
+#[cfg(test)]
+thread_local! {
+    static F367_CANDIDATE_OBSERVATION: std::cell::RefCell<F367CandidateObservation> = std::cell::RefCell::new(F367CandidateObservation::default());
+    // (all capacity errors, single capacity error after this many attempts).
+    static F367_RESERVE_FAILURE: std::cell::Cell<(bool, Option<usize>)> = const { std::cell::Cell::new((false, None)) };
+}
+
+#[cfg(test)]
+thread_local! {
+    static F367_CHECK_OBSERVATION: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    static F367_ORIGINAL_OWNER_OBSERVATION: std::cell::RefCell<(bool, Vec<(u8, usize)>)> = const { std::cell::RefCell::new((false, Vec::new())) };
+}
+
 /// Content that can appear in a document body (paragraphs and tables).
 ///
 /// Each child is boxed. A direct-body removal then shifts pointers instead of
@@ -10185,7 +10210,81 @@ impl BodyContent {
             BodyContent::RawXml(_) => return true,
         };
         let mut pending = vec![root];
+        let mut seen = std::collections::HashSet::<(u8, usize)>::new();
         while let Some(owner) = pending.pop() {
+            #[cfg(test)]
+            F367_ORIGINAL_OWNER_OBSERVATION.with(|state| {
+                let mut state = state.borrow_mut();
+                if state.0 {
+                    state.1.push(owner.key());
+                }
+            });
+            let key = owner.key();
+            if seen.contains(&key) {
+                #[cfg(test)]
+                F367_CANDIDATE_OBSERVATION.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if state.active {
+                        state.skips += 1;
+                        state.events.push((2, key));
+                    }
+                });
+                continue;
+            }
+            #[cfg(not(test))]
+            let additional = 1;
+            #[cfg(test)]
+            let additional = F367_RESERVE_FAILURE.with(|mode| {
+                let (all, next) = mode.get();
+                if all {
+                    return usize::MAX;
+                }
+                match next {
+                    Some(0) => {
+                        mode.set((false, None));
+                        usize::MAX
+                    }
+                    Some(left) => {
+                        mode.set((false, Some(left - 1)));
+                        1
+                    }
+                    None => 1,
+                }
+            });
+            if seen.try_reserve(additional).is_ok() {
+                seen.insert(key);
+                #[cfg(test)]
+                F367_CANDIDATE_OBSERVATION.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if state.active {
+                        state.events.push((1, key));
+                    }
+                });
+            } else {
+                #[cfg(test)]
+                F367_CANDIDATE_OBSERVATION.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if state.active {
+                        state.reserve_errors += 1;
+                        state.events.push((3, key));
+                    }
+                });
+            }
+            #[cfg(test)]
+            let f367_pending_before = pending.len();
+            #[cfg(test)]
+            F367_CANDIDATE_OBSERVATION.with(|state| {
+                let mut state = state.borrow_mut();
+                if state.active {
+                    state.expanded.push(key);
+                }
+            });
+            #[cfg(test)]
+            F367_CHECK_OBSERVATION.with(|count| {
+                if let Some(value) = count.get() {
+                    count.set(Some(value + 1));
+                }
+            });
             match owner {
                 WordOwner::Body(body) => {
                     for child in &body.content {
@@ -10335,6 +10434,17 @@ impl BodyContent {
                     }
                 }
             }
+            #[cfg(test)]
+            F367_CANDIDATE_OBSERVATION.with(|state| {
+                let mut state = state.borrow_mut();
+                if state.active {
+                    state.completed_expansions += 1;
+                    match pending.len().checked_sub(f367_pending_before) {
+                        Some(added) => state.successors += added,
+                        None => state.invalid_pending_growth = true,
+                    }
+                }
+            });
         }
         true
     }
@@ -33797,5 +33907,616 @@ mod tests {
         let (work, invalid) = super::end_document_writer_observation().unwrap();
         assert_eq!(work, [[0; 4]; 8]);
         assert!(!invalid);
+    }
+
+    fn f367_body_xml(body: &str) -> BodyContent {
+        let xml = format!("<w:document xmlns:w=\"{W_NS}\"><w:body>{body}</w:body></w:document>");
+        let mut document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        assert_eq!(document.body.content.len(), 1, "one admitted body owner");
+        std::sync::Arc::unwrap_or_clone(document.body.content.pop().unwrap())
+    }
+
+    fn f367_original_query(label: &str, block: &BodyContent, expected: bool) -> Vec<(u8, usize)> {
+        F367_ORIGINAL_OWNER_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            state.0 = true;
+            state.1.clear();
+        });
+        let actual = block.owner_facts_reusable_by_value();
+        let keys = F367_ORIGINAL_OWNER_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            state.0 = false;
+            state.1.clone()
+        });
+        let unique: std::collections::BTreeSet<_> = keys.iter().copied().collect();
+        eprintln!(
+            "F367_ORIGINAL case={label} actual={actual} expected={expected} processed={} distinct={} completed_edges={}",
+            keys.len(),
+            unique.len(),
+            if actual {
+                keys.len().saturating_sub(1).to_string()
+            } else {
+                "unmeasured_early_return".into()
+            }
+        );
+        assert_eq!(actual, expected, "{label}");
+        keys
+    }
+
+    // Restricted fixture inventory, not an eligibility implementation. Only
+    // explicit paragraph/run/revision slots are admitted to this reference.
+    fn f367_restricted_keys(
+        block: &BodyContent,
+    ) -> (std::collections::BTreeSet<(u8, usize)>, usize) {
+        fn record(
+            owner: WordOwner<'_>,
+            keys: &mut std::collections::BTreeSet<(u8, usize)>,
+            aliases: &mut usize,
+        ) {
+            if !keys.insert(owner.key()) {
+                *aliases += 1;
+                return;
+            }
+            match owner {
+                WordOwner::Paragraph(paragraph) => {
+                    assert!(paragraph.content_controls.is_empty() && paragraph.rubies.is_empty());
+                    for run in &paragraph.runs {
+                        record(WordOwner::Run(run), keys, aliases);
+                    }
+                    for (_, _, revision) in &paragraph.revisions {
+                        record(WordOwner::Revision(revision), keys, aliases);
+                    }
+                }
+                WordOwner::Run(run) => {
+                    assert!(run.content.iter().all(|child| matches!(
+                        child,
+                        crate::text::RunContent::Text(_)
+                            | crate::text::RunContent::DeletedText(_)
+                            | crate::text::RunContent::Tab
+                            | crate::text::RunContent::Break(_)
+                    )));
+                }
+                WordOwner::Revision(revision) => {
+                    if let Some(paragraph) = revision.content_paragraph() {
+                        record(WordOwner::Paragraph(paragraph), keys, aliases);
+                    }
+                    match revision.content() {
+                        crate::revision::RevisionContent::Runs(runs) => {
+                            for run in runs {
+                                record(WordOwner::Run(run), keys, aliases);
+                            }
+                        }
+                        crate::revision::RevisionContent::Marker => {}
+                        _ => panic!("outside restricted insertion fixture"),
+                    }
+                    for (_, nested) in revision.nested_revisions() {
+                        record(WordOwner::Revision(nested), keys, aliases);
+                    }
+                }
+                _ => panic!("outside restricted owner family"),
+            }
+        }
+        let BodyContent::Paragraph(paragraph) = block else {
+            panic!("paragraph fixture");
+        };
+        let mut keys = std::collections::BTreeSet::new();
+        let mut aliases = 0;
+        record(WordOwner::Paragraph(paragraph), &mut keys, &mut aliases);
+        (keys, aliases)
+    }
+
+    fn f367_depth_xml(depth: usize) -> String {
+        let mut xml = "<w:p>".to_owned();
+        for index in 0..depth {
+            xml.push_str(&format!("<w:ins w:id=\"{index}\" w:author=\"A\">"));
+        }
+        xml.push_str("<w:r><w:t>visible</w:t></w:r>");
+        for _ in 0..depth {
+            xml.push_str("</w:ins>");
+        }
+        xml.push_str("</w:p>");
+        xml
+    }
+
+    #[test]
+    fn f367_original_predicate_shared_and_independent_work() {
+        for depth in [0, 1, 2, 4, 8, 12] {
+            let xml = f367_depth_xml(depth);
+            let first = f367_body_xml(&xml);
+            let independent = f367_body_xml(&xml);
+            let (inventory, aliases) = f367_restricted_keys(&first);
+            let (other_inventory, _) = f367_restricted_keys(&independent);
+            assert!(inventory.is_disjoint(&other_inventory));
+            let actual = f367_original_query(&format!("depth{depth}_shared"), &first, true);
+            assert_eq!(
+                actual
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>(),
+                inventory
+            );
+            if depth >= 2 {
+                assert!(aliases > 0);
+                assert!(actual.len() > inventory.len());
+            }
+            let actual =
+                f367_original_query(&format!("depth{depth}_independent"), &independent, true);
+            assert_eq!(
+                actual
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>(),
+                other_inventory
+            );
+            eprintln!(
+                "F367_INVENTORY depth={depth} bytes={} recorded_keys={} shared_alias_edges={aliases}",
+                xml.len(),
+                inventory.len()
+            );
+        }
+    }
+
+    #[test]
+    fn f367_original_predicate_parsed_positive_and_false_policy() {
+        for (label, body, expected) in [
+            ("plain", "<w:p><w:r><w:t>plain</w:t></w:r></w:p>", true),
+            (
+                "ordinary_tab",
+                "<w:p><w:r><w:t>a</w:t><w:tab/><w:t>b</w:t></w:r></w:p>",
+                true,
+            ),
+            (
+                "comments",
+                "<w:p><w:commentRangeStart w:id=\"7\"/><w:r><w:t>plain</w:t></w:r><w:commentRangeEnd w:id=\"7\"/><w:r><w:commentReference w:id=\"7\"/></w:r></w:p>",
+                true,
+            ),
+            (
+                "bookmark",
+                "<w:p><w:bookmarkStart w:id=\"7\" w:name=\"Here\"/><w:r><w:t>plain</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:p>",
+                false,
+            ),
+            (
+                "tabstop",
+                "<w:p><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs></w:pPr><w:r><w:t>plain</w:t></w:r></w:p>",
+                false,
+            ),
+            (
+                "clear_tabstop",
+                "<w:p><w:pPr><w:tabs><w:tab w:val=\"clear\" w:pos=\"720\"/></w:tabs></w:pPr><w:r><w:t>plain</w:t></w:r></w:p>",
+                false,
+            ),
+            (
+                "nested_bookmark",
+                "<w:p><w:ins w:id=\"1\" w:author=\"A\"><w:bookmarkStart w:id=\"7\" w:name=\"Here\"/><w:r><w:t>plain</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:ins></w:p>",
+                false,
+            ),
+            (
+                "table_plain",
+                "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"720\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:r><w:t>plain</w:t></w:r></w:p></w:tc></w:tr></w:tbl>",
+                true,
+            ),
+            (
+                "table_cell_tabs",
+                "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"720\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs></w:pPr></w:p></w:tc></w:tr></w:tbl>",
+                false,
+            ),
+            (
+                "control_plain",
+                "<w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>plain</w:t></w:r></w:p></w:sdtContent></w:sdt>",
+                true,
+            ),
+            (
+                "control_bookmark",
+                "<w:sdt><w:sdtPr/><w:sdtContent><w:p><w:bookmarkStart w:id=\"7\" w:name=\"Here\"/><w:r><w:t>plain</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:p></w:sdtContent></w:sdt>",
+                false,
+            ),
+        ] {
+            let block = f367_body_xml(body);
+            assert!(
+                !matches!(block, BodyContent::RawXml(_)),
+                "typed fixture {label}"
+            );
+            f367_original_query(label, &block, expected);
+        }
+        for (label, raw) in [
+            (
+                "opaque_plain",
+                b"<x:opaque xmlns:x='urn:opaque'/>".as_slice(),
+            ),
+            (
+                "opaque_field_looking",
+                b"<w:fldSimple w:instr='DATE'/>".as_slice(),
+            ),
+        ] {
+            f367_original_query(label, &BodyContent::RawXml(Box::new(raw.to_vec())), true);
+        }
+    }
+
+    fn f367_field_paragraph(field: crate::text::Field) -> crate::text::CT_P {
+        let mut paragraph = crate::text::CT_P::new();
+        let mut run = crate::text::CT_R::new("");
+        run.content = vec![crate::text::RunContent::Field(field)];
+        paragraph.runs.push(run);
+        paragraph
+    }
+
+    #[test]
+    fn f367_original_predicate_typed_fields_late_false_and_shapes() {
+        use crate::text::{CT_R, Field, FieldForm, RunContent};
+        for (label, form) in [
+            ("simple_field", FieldForm::Simple),
+            ("complex_field", FieldForm::Complex),
+        ] {
+            let field = Field::from_raw("DATE", form, vec![CT_R::new("same")]).unwrap();
+            f367_original_query(
+                label,
+                &BodyContent::Paragraph(Box::new(f367_field_paragraph(field))),
+                false,
+            );
+        }
+        let mut late = f367_body_xml(&f367_depth_xml(8));
+        let BodyContent::Paragraph(paragraph) = &mut late else {
+            panic!("paragraph");
+        };
+        let field_run = f367_field_paragraph(Field::new("DATE", "same"))
+            .runs
+            .remove(0);
+        paragraph.runs.push(field_run);
+        let keys = f367_original_query("late_field_after_shared_revisions", &late, false);
+        assert_eq!(keys.last().map(|key| key.0), Some(2));
+        assert!(
+            keys.len()
+                > keys
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len()
+        );
+        let mut ruby = crate::text::CT_P::new();
+        ruby.runs.push(CT_R::new("base"));
+        ruby.rubies.push(crate::ruby::CT_Ruby {
+            ruby_text: f367_field_paragraph(Field::new("DATE", "same")).runs,
+            base_start: 0,
+            base_end: 1,
+            ..Default::default()
+        });
+        f367_original_query(
+            "ruby_annotation_field",
+            &BodyContent::Paragraph(Box::new(ruby)),
+            false,
+        );
+        for body in [false, true] {
+            let mut anchor = crate::drawing::CT_Anchor::background("rId1", 720, 720);
+            let bad = f367_field_paragraph(Field::new("DATE", "same"));
+            let mut shape = crate::drawing::CT_Shape::default();
+            if body {
+                let mut inner = CT_Body::new();
+                inner
+                    .content
+                    .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(bad))));
+                shape.text_body = Some(inner);
+            } else {
+                shape.text.push(bad);
+            }
+            anchor.shape = Some(shape);
+            let mut run = CT_R::new("");
+            run.content = vec![RunContent::Drawing(crate::drawing::CT_Drawing {
+                inline: None,
+                anchor: Some(anchor),
+            })];
+            let mut paragraph = crate::text::CT_P::new();
+            paragraph.runs.push(run);
+            f367_original_query(
+                if body {
+                    "anchor_body_field"
+                } else {
+                    "anchor_legacy_text_field"
+                },
+                &BodyContent::Paragraph(Box::new(paragraph)),
+                false,
+            );
+        }
+    }
+
+    #[test]
+    fn f367_original_predicate_stored_original_control() {
+        let mut block = f367_body_xml(
+            "<w:p><w:sdt><w:sdtPr/><w:sdtContent><w:fldSimple w:instr=\"DATE\"><w:r><w:t>same</w:t></w:r></w:fldSimple></w:sdtContent></w:sdt></w:p>",
+        );
+        let BodyContent::Paragraph(paragraph) = &mut block else {
+            panic!("paragraph");
+        };
+        assert_eq!(
+            paragraph.content_controls.len(),
+            1,
+            "actual typed inline control"
+        );
+        let control = &mut paragraph.content_controls[0].3;
+        assert!(
+            control.original_resource_runs().any(|run| run
+                .content
+                .iter()
+                .any(|value| matches!(value, crate::text::RunContent::Field(_)))),
+            "retained original actually contains Field"
+        );
+        control.content.clear();
+        control.revisions.clear();
+        paragraph.runs.clear();
+        f367_original_query("control_original_field_after_current_clear", &block, false);
+    }
+
+    #[test]
+    fn f367_original_predicate_legacy_prior_tabs_existing_accessor() {
+        let raw = format!(
+            "<w:ins xmlns:w=\"{W_NS}\" w:id=\"1\" w:author=\"A\"><w:pPrChange w:id=\"2\" w:author=\"A\"><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs></w:pPr></w:pPrChange></w:ins>"
+        );
+        let mut revision = crate::revision::CT_Revision::from_raw(raw.into_bytes(), &[]).unwrap();
+        assert!(revision.nested_revisions().iter().any(|(_, child)| matches!(child.content(), crate::revision::RevisionContent::PriorParagraphProperties(properties) if properties.tabs.as_ref().is_some_and(|tabs| !tabs.tabs.is_empty()))), "actual legacy prior-tab projection");
+        let paragraph = revision.physical_content_paragraph_mut().unwrap().unwrap();
+        paragraph.runs.clear();
+        paragraph.revisions.clear();
+        paragraph.content_controls.clear();
+        paragraph.bookmark_markers.clear();
+        paragraph.rubies.clear();
+        paragraph.properties = None;
+        f367_original_query(
+            "cleared_canonical_projection",
+            &BodyContent::Paragraph(Box::new(paragraph.clone())),
+            true,
+        );
+        let mut outer = crate::text::CT_P::new();
+        outer.revisions.push((0, 0, revision));
+        f367_original_query(
+            "legacy_prior_tabs_only",
+            &BodyContent::Paragraph(Box::new(outer)),
+            false,
+        );
+    }
+
+    #[test]
+    fn f367_original_predicate_mutation_and_cow_fresh_queries() {
+        use crate::text::Field;
+        let mut unique = f367_body_xml("<w:p><w:r><w:t>same</w:t></w:r></w:p>");
+        let BodyContent::Paragraph(before) = &unique else {
+            panic!("paragraph");
+        };
+        let key = WordOwner::Paragraph(before).key();
+        f367_original_query("unique_before", &unique, true);
+        let BodyContent::Paragraph(paragraph) = &mut unique else {
+            panic!("paragraph");
+        };
+        paragraph
+            .runs
+            .extend(f367_field_paragraph(Field::new("DATE", "same")).runs);
+        assert_eq!(WordOwner::Paragraph(paragraph).key(), key);
+        f367_original_query("same_address_after_field", &unique, false);
+        let original = std::sync::Arc::new(f367_body_xml("<w:p><w:r><w:t>same</w:t></w:r></w:p>"));
+        let mut changed = std::sync::Arc::clone(&original);
+        let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(&mut changed) else {
+            panic!("paragraph");
+        };
+        paragraph
+            .runs
+            .extend(f367_field_paragraph(Field::new("DATE", "same")).runs);
+        f367_original_query("cow_original", &original, true);
+        f367_original_query("cow_changed", &changed, false);
+    }
+
+    #[test]
+    fn f367_each_shared_owner_expands_once() {
+        let block = f367_body_xml(&f367_depth_xml(4));
+        let (inventory, aliases) = f367_restricted_keys(&block);
+        assert!(aliases > 0);
+        F367_CHECK_OBSERVATION.with(|count| count.set(Some(0)));
+        let _pops = f367_original_query("shared_owner_expansion", &block, true);
+        let checks = F367_CHECK_OBSERVATION.with(|count| count.replace(None).unwrap());
+        assert_eq!(
+            checks,
+            inventory.len(),
+            "each owner must execute its original checks once"
+        );
+    }
+
+    fn f367_candidate_query(
+        label: &str,
+        block: &BodyContent,
+        expected: bool,
+    ) -> (F367CandidateObservation, Vec<(u8, usize)>) {
+        F367_CANDIDATE_OBSERVATION.with(|state| {
+            *state.borrow_mut() = F367CandidateObservation {
+                active: true,
+                ..Default::default()
+            }
+        });
+        let pops = f367_original_query(label, block, expected);
+        let work = F367_CANDIDATE_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            state.active = false;
+            state.clone()
+        });
+        assert_eq!(pops.len(), work.expanded.len() + work.skips);
+        assert!(!work.invalid_pending_growth);
+        if expected {
+            assert_eq!(work.completed_expansions, work.expanded.len());
+            assert_eq!(work.successors, pops.len().saturating_sub(1));
+        }
+        eprintln!(
+            "F367_CANDIDATE case={label} pops={} expanded={} skips={} reserve_errors={} completed_expansions={} successors={} early_false_edges_unmeasured={}",
+            pops.len(),
+            work.expanded.len(),
+            work.skips,
+            work.reserve_errors,
+            work.completed_expansions,
+            work.successors,
+            !expected
+        );
+        (work, pops)
+    }
+
+    #[test]
+    fn f367_candidate_expanded_keys_match_independent_inventory() {
+        for depth in [0, 1, 2, 4, 8, 12] {
+            let block = f367_body_xml(&f367_depth_xml(depth));
+            let (inventory, aliases) = f367_restricted_keys(&block);
+            let (work, _) = f367_candidate_query(&format!("inventory_depth{depth}"), &block, true);
+            assert_eq!(
+                work.expanded
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>(),
+                inventory
+            );
+            assert_eq!(work.expanded.len(), inventory.len());
+            assert_eq!(work.skips, aliases);
+            assert_eq!(work.successors, inventory.len() + aliases - 1);
+            assert_eq!(work.reserve_errors, 0);
+        }
+    }
+
+    #[test]
+    fn f367_candidate_deep_neighbor_constructor_classification() {
+        for depth in [30, 31, 32, 33] {
+            let body = f367_depth_xml(depth);
+            let xml =
+                format!("<w:document xmlns:w=\"{W_NS}\"><w:body>{body}</w:body></w:document>");
+            match CT_Document::from_xml(xml.as_bytes()) {
+                Ok(mut document) => {
+                    assert_eq!(document.body.content.len(), 1);
+                    let block =
+                        std::sync::Arc::unwrap_or_clone(document.body.content.pop().unwrap());
+                    let BodyContent::Paragraph(paragraph) = &block else {
+                        panic!("paragraph neighbor");
+                    };
+                    let typed = paragraph.revisions.len();
+                    let raw = paragraph.extra_xml.len();
+                    let (inventory, aliases) = f367_restricted_keys(&block);
+                    let (work, _) =
+                        f367_candidate_query(&format!("neighbor_depth{depth}"), &block, true);
+                    assert_eq!(work.expanded.len(), inventory.len());
+                    assert_eq!(
+                        work.expanded
+                            .iter()
+                            .copied()
+                            .collect::<std::collections::BTreeSet<_>>(),
+                        inventory
+                    );
+                    assert_eq!(work.skips, aliases);
+                    eprintln!(
+                        "F367_ADMISSION depth={depth} source_bytes={} admitted=true typed_revision_roots={typed} raw_children={raw} inventory_keys={} alias_edges={aliases}",
+                        xml.len(),
+                        work.expanded.len()
+                    );
+                }
+                Err(error) => eprintln!(
+                    "F367_ADMISSION depth={depth} source_bytes={} admitted=false error={error} predicate_unexecuted=true",
+                    xml.len()
+                ),
+            }
+        }
+    }
+
+    #[test]
+    fn f367_candidate_reserve_errors_true_false_and_partial() {
+        // Saved original artifact12a00e33: depth4 shared=true with47checks.
+        let good = f367_body_xml(&f367_depth_xml(4));
+        F367_RESERVE_FAILURE.with(|mode| mode.set((true, None)));
+        let (work, pops) = f367_candidate_query("all_reserve_errors_true", &good, true);
+        F367_RESERVE_FAILURE.with(|mode| mode.set((false, None)));
+        assert_eq!(
+            (
+                pops.len(),
+                work.expanded.len(),
+                work.skips,
+                work.reserve_errors
+            ),
+            (47, 47, 0, 47)
+        );
+        // Saved original artifact12a00e33: same late Field graph=false,768checks.
+        let mut bad = f367_body_xml(&f367_depth_xml(8));
+        let BodyContent::Paragraph(paragraph) = &mut bad else {
+            panic!("paragraph");
+        };
+        paragraph.runs.push(
+            f367_field_paragraph(crate::text::Field::new("DATE", "same"))
+                .runs
+                .remove(0),
+        );
+        F367_RESERVE_FAILURE.with(|mode| mode.set((true, None)));
+        let (work, pops) = f367_candidate_query("all_reserve_errors_late_false", &bad, false);
+        F367_RESERVE_FAILURE.with(|mode| mode.set((false, None)));
+        assert_eq!(
+            (
+                pops.len(),
+                work.expanded.len(),
+                work.skips,
+                work.reserve_errors
+            ),
+            (768, 768, 0, 768)
+        );
+        F367_RESERVE_FAILURE.with(|mode| mode.set((false, Some(8))));
+        let (work, _) = f367_candidate_query("partial_reserve_error", &good, true);
+        F367_RESERVE_FAILURE.with(|mode| mode.set((false, None)));
+        assert_eq!(work.reserve_errors, 1);
+        let error = work.events.iter().position(|event| event.0 == 3).unwrap();
+        let recorded_before: std::collections::BTreeSet<_> = work.events[..error]
+            .iter()
+            .filter(|event| event.0 == 1)
+            .map(|event| event.1)
+            .collect();
+        assert!(!recorded_before.is_empty());
+        assert!(
+            work.events[error + 1..]
+                .iter()
+                .any(|event| event.0 == 2 && recorded_before.contains(&event.1)),
+            "an earlier successfully recorded owner still skips after allocation error"
+        );
+    }
+
+    #[test]
+    fn f367_candidate_distinct_bad_owner_and_fresh_local_lifetime() {
+        let table = f367_body_xml(
+            "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"720\"/><w:gridCol w:w=\"720\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs></w:pPr><w:r><w:t>same</w:t></w:r></w:p></w:tc><w:tc><w:tcPr/><w:p><w:r><w:t>same</w:t></w:r></w:p></w:tc></w:tr></w:tbl>",
+        );
+        let (work, _) = f367_candidate_query("distinct_equal_text_bad_cell", &table, false);
+        assert!(work.expanded.iter().filter(|key| key.0 == 6).count() >= 2);
+        let mut unique = f367_body_xml("<w:p><w:r><w:t>same</w:t></w:r></w:p>");
+        let BodyContent::Paragraph(before) = &unique else {
+            panic!("paragraph");
+        };
+        let address = WordOwner::Paragraph(before).key();
+        f367_candidate_query("fresh_same_address_before", &unique, true);
+        let BodyContent::Paragraph(paragraph) = &mut unique else {
+            panic!("paragraph");
+        };
+        paragraph
+            .runs
+            .extend(f367_field_paragraph(crate::text::Field::new("DATE", "same")).runs);
+        assert_eq!(WordOwner::Paragraph(paragraph).key(), address);
+        f367_candidate_query("fresh_same_address_after", &unique, false);
+        let original = std::sync::Arc::new(f367_body_xml(&f367_depth_xml(4)));
+        let count = std::sync::Arc::strong_count(&original);
+        for _ in 0..2 {
+            let (inventory, _) = f367_restricted_keys(&original);
+            let (work, _) = f367_candidate_query("fresh_shared_root", &original, true);
+            assert_eq!(work.expanded.len(), inventory.len());
+            assert_eq!(std::sync::Arc::strong_count(&original), count);
+        }
+        let mut cow = std::sync::Arc::clone(&original);
+        let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(&mut cow) else {
+            panic!("paragraph");
+        };
+        paragraph
+            .runs
+            .extend(f367_field_paragraph(crate::text::Field::new("DATE", "same")).runs);
+        f367_candidate_query("cow_original_local", &original, true);
+        f367_candidate_query("cow_changed_local", &cow, false);
+        std::thread::spawn(|| {
+            let block = f367_body_xml(&f367_depth_xml(4));
+            let (inventory, _) = f367_restricted_keys(&block);
+            let (work, _) = f367_candidate_query("thread_local_call", &block, true);
+            assert_eq!(work.expanded.len(), inventory.len());
+        })
+        .join()
+        .unwrap();
     }
 }

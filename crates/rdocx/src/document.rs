@@ -102370,6 +102370,158 @@ mod tests {
             "cold deterministic Engine constructions"
         );
     }
+
+    #[test]
+    fn f367_native_original_fixture_direct_predicate_and_neighbors() {
+        const INPUT: &str = r#####"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o &quot;1-1&quot; \h</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p><w:p><w:r><w:t>cache</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:ins w:id="81" w:author="Fixture"><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t>Nested heading</w:t></w:r></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:ins></w:p></w:body></w:document>"#####;
+        assert_eq!(INPUT.len(), 1815);
+        for depth in [30, 31, 32, 33] {
+            let xml = match depth {
+                30 => INPUT
+                    .replacen("<w:ins w:id=\"81\" w:author=\"Fixture\">", "", 1)
+                    .replacen("</w:ins>", "", 1),
+                31 => INPUT.to_owned(),
+                value => INPUT
+                    .replacen(
+                        "<w:r><w:fldChar w:fldCharType=\"end\"/>",
+                        &format!(
+                            "{}<w:r><w:fldChar w:fldCharType=\"end\"/>",
+                            "<w:ins w:id=\"81\" w:author=\"Fixture\">".repeat(value - 31)
+                        ),
+                        1,
+                    )
+                    .replacen(
+                        "</w:p></w:body>",
+                        &format!("{}</w:p></w:body>", "</w:ins>".repeat(value - 31)),
+                        1,
+                    ),
+            };
+            let mut seed = Document::new();
+            let bytes = seed.to_bytes().unwrap();
+            let mut package = OpcPackage::from_reader(Cursor::new(bytes)).unwrap();
+            package.set_part("/word/document.xml", xml.as_bytes().to_vec());
+            let mut zip = Cursor::new(Vec::new());
+            package.write_to(&mut zip).unwrap();
+            let document = Document::from_bytes(zip.get_ref()).unwrap();
+            assert_eq!(document.body_children().len(), 3);
+            let before = document
+                .package
+                .get_part("/word/document.xml")
+                .unwrap()
+                .to_vec();
+            let third = &document.body_children()[2];
+            let BodyContent::Paragraph(paragraph) = third.as_ref() else {
+                panic!("third physical block is a paragraph");
+            };
+            assert!(third.owner_facts_reusable_by_value());
+            if depth == 31 {
+                assert!(
+                    !paragraph.revisions.is_empty(),
+                    "exact fixture actually retains typed revisions"
+                );
+            }
+            assert_eq!(
+                document.package.get_part("/word/document.xml").unwrap(),
+                before
+            );
+            eprintln!(
+                "F367_NATIVE depth={depth} input_bytes={} typed_revisions={} raw_children={} direct_predicate=true",
+                xml.len(),
+                paragraph.revisions.len(),
+                paragraph.extra_xml.len()
+            );
+        }
+    }
+
+    #[test]
+    fn f367_native_true_predicate_keeps_frame_field_and_byte_guards() {
+        let document = writer_comparison_document(&issue407_runs(1), true);
+        let (_, normal) = document.canonical_source().unwrap();
+        let normal = normal.unwrap();
+        let left = BodyBlockScan::from_source(normal.blocks[0].bytes.clone());
+        let right = BodyBlockScan::from_source(normal.blocks[0].bytes.clone());
+        let item = &document.body_children()[0];
+        let reusable = item.owner_facts_reusable_by_value();
+        eprintln!(
+            "F367_NATIVE_GUARD item_reusable={reusable} left_fields={} right_fields={}",
+            left.holds_field_words, right.holds_field_words
+        );
+        assert!(reusable);
+        assert!(scoped_normalization_reuse_allowed(
+            &normal, &normal, &left, &right, item
+        ));
+        let mut changed = normal.clone();
+        changed.head.extend_from_slice(b"<!-- fldSimple -->");
+        assert!(!scoped_normalization_reuse_allowed(
+            &changed, &normal, &left, &right, item
+        ));
+        eprintln!(
+            "F367_NATIVE_GUARD changed_head_field_words={}",
+            holds_field_words(&changed.head)
+        );
+        assert!(!scoped_normalization_reuse_allowed(
+            &normal, &changed, &left, &right, item
+        ));
+        let mut changed_tail = normal.clone();
+        changed_tail.tail.extend_from_slice(b"<!-- fldSimple -->");
+        eprintln!(
+            "F367_NATIVE_GUARD changed_tail_field_words={}",
+            holds_field_words(&changed_tail.tail)
+        );
+        assert!(!scoped_normalization_reuse_allowed(
+            &changed_tail,
+            &normal,
+            &left,
+            &right,
+            item
+        ));
+        assert!(!scoped_normalization_reuse_allowed(
+            &normal,
+            &changed_tail,
+            &left,
+            &right,
+            item
+        ));
+        let field = BodyBlockScan::from_source(b"<w:fldChar w:fldCharType=\"begin\"/>".to_vec());
+        eprintln!(
+            "F367_NATIVE_GUARD field_block_words={}",
+            field.holds_field_words
+        );
+        assert!(
+            field.holds_field_words,
+            "actual lexical Field marker premise"
+        );
+        assert!(!scoped_normalization_reuse_allowed(
+            &normal, &normal, &field, &right, item
+        ));
+        assert!(!scoped_normalization_reuse_allowed(
+            &normal, &normal, &left, &field, item
+        ));
+        let context = scoped_normalization_context(&document.document, &normal, &normal).unwrap();
+        let left = Arc::new(left);
+        let different = Arc::new(BodyBlockScan::from_source(
+            String::from_utf8(right.bytes.clone())
+                .unwrap()
+                .replace("run 0", "different")
+                .into_bytes(),
+        ));
+        eprintln!(
+            "F367_NATIVE_GUARD left_bytes={} different_bytes={} equal={}",
+            left.bytes.len(),
+            different.bytes.len(),
+            left.bytes == different.bytes
+        );
+        assert_ne!(left.bytes, different.bytes);
+        assert!(!scoped_children_correspond(
+            &document.document,
+            &normal,
+            &normal,
+            (&left, &different),
+            &context,
+            None,
+            None
+        ));
+    }
 }
 
 #[cfg(test)]

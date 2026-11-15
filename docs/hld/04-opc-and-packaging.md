@@ -2485,6 +2485,8 @@ DrawingML text watermark compatibility preserves one WPS choice and a real VML t
 
 ## Checked Word operation source ownership
 
+A successful typed owner-fact predicate remains separate from current Source, frame, namespace, Field and byte qualification. Its local visited keys identify only borrowed typed owners for that predicate call. They cannot admit input, suppress a required reader or authorize reuse on another operation.
+
 Related paragraph text publication derives its fragment from the current
 source-qualified snapshot and its actual paragraph reader. The checked
 continuation preserves inherited namespace closure, physical owner metadata,

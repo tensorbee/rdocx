@@ -1432,6 +1432,8 @@ direct modes. These getter reads create no owner nodes or scope generations.
 
 ## Native Word facade stability
 
+Native owner-fact reuse preserves the existing Boolean policy and all independent caller guards. Shared immutable owners are checked once per predicate call when checked metadata reservation succeeds. Allocation failure keeps the ordinary repeated checks without a new refusal. There is no persistent owner history or public callable change.
+
 New runs from all three Paragraph hyperlink constructors reference character
 style id `Hyperlink` and preserve later direct formatting. Shared staged
 preparation adds a missing definition with colour `0563C1` and single underline

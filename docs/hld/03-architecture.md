@@ -3196,6 +3196,8 @@ clone occurs on the qualified path.
 
 ## Shared Word document operations
 
+Typed owner-fact eligibility uses one local set of existing role-and-address keys per borrowed graph walk. A recorded owner executes its original checks and schedules its original successors once. Checked reservation failure leaves that owner unrecorded and executes the original walk. The set retains no model or Source and confers no publication authority.
+
 Validated Related paragraph text handles use one checked publication. This
 includes rich main-body and physical-cell handles obtained from story items.
 Their text setter skips the speculative selected-table publisher, executes the
