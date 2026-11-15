@@ -6,7 +6,7 @@
 **Depends on**: F-X331
 **Test gate**: regression
 
-Private revision 2 by Codex `/root/contract_334` after the ended F340 implementation review. This is a normal design phase and neither its original designer nor this reviser may independently review the resulting contract. The canonical draft remains unchanged and unapproved. No modified helper, product prototype, Cargo, export, worktree, target or fixed GREEN exists from this phase. INT has adopted the finite known roles, legacy inherited roles, missing-operand and unknown quoted-operand choices described below. Actual prototype proof and independent review remain required.
+Private revision 3 by Codex `/root/contract_334`, normal design-prototype phase authorized by INT. This remains a private draft, not an approved canonical plan. Neither its author nor this reviser may independently review it. The revision 2 candidate and its read-only handover remain historical and unchanged. Actual prototype evidence uses one physical export of canonical `2ca7ce3b7208db24b52fcecca6177bc470fa88a0` and its own exclusive target. The production change is only the existing field.rs private helper and HYPERLINK dispatch. No lower policy, public API, module, dependency or credit change is selected. Normal implementation still requires independent contract closure, approval and actual claim/start.
 
 ## Problem
 
@@ -26,7 +26,7 @@ A global anyword-starts-UNC exemption is wrong: current canonical helper correct
 
 ## Dependency readiness
 
-F331 is actually LOCALdone. Historical fieldb8 belongs to the original observation. Current source pins and exact helper applicability appear below. Claim/start still follows INT lifecycle and source lease. F353 formally depends on F331, F360 and F362 and must re-pin the repaired slot policy before its approval/claim. F360 must NOT depend on F353 and create a cycle. The F353 designer may continue a clearly labelled prototype, but its private guard is not a shipping repair for today's Native consumers.
+F331 is actually LOCALdone. Historical fieldb8 belongs to the original observation. The historical source pins and exact current-export applicability appear below. Claim/start still follows INT lifecycle and source lease. F353 formally depends on F331, F360 and F362 and must re-pin the repaired slot policy before its approval/claim. F360 must NOT depend on F353 and create a cycle. The F353 designer may continue a clearly labelled prototype, but its private guard is not a shipping repair for today's Native consumers.
 
 No new public/shared provider API is needed here. F360 corrects existing Native grammar in field.rs and its tests. F353's already planned copied-field provider independently adopts the exact reviewed finite policy after F360 actualdone, with its entity/event Source/Field obligations intact. F333 later consumes actual providers under its own end-to-end contract. Do not increase credit budgets or redefine origin/copy allowances to hide disagreement.
 
@@ -36,7 +36,7 @@ Original investigation /private/tmp/s961-f331-unc-investigation-codex/INVESTIGAT
 
 This phase extends ONLY unmodified canonical function observations. role-probe.rs copies the exact same current canonical private functions and links actual matching lower library from F356's readonly target. Compiler1.97.1 exit0, actualchild0,17role cases. All397source/dependency inputs identical pre/post, separate ROLE-PREFLIGHT/POSTGUARD. Root was notified before dependency use and explicitly released afterward. No modified candidate function or product build ran.
 
-Actual role observations: UNC used as unquoted o/t operand still selects separate Loop, positive controls that reject a global UNC exemption. Plain unquoted o/t operand wrongly becomes a positional filename under the current generic fallback, while m/n followed by quotedfilename wrongly consumes that filename as an option argument. StarMERGEFORMAT by itself correctly leaves localLoop eligible, but starformat plus actualUNC filename still misclassifies the filename. Unknown quoted UNC operand retains existing opaque-operand role, unknown bare value is conservatively positional. Missing known operand and UNC used directly as local-location text are additional candidate-boundary controls. Inherited r/s/d/b/f controls are newly required by revision 2 and have not been executed. The17case comparison has8differences against stated candidate expectations, but those two boundary decisions are not relabelled as independently confirmed Native failures. Actual public failure credit remains the preserved32/16 evidence, not17newNative cases.
+Actual role observations: UNC used as unquoted o/t operand still selects separate Loop, positive controls that reject a global UNC exemption. Plain unquoted o/t operand wrongly becomes a positional filename under the current generic fallback, while m/n followed by quotedfilename wrongly consumes that filename as an option argument. StarMERGEFORMAT by itself correctly leaves localLoop eligible, but starformat plus actualUNC filename still misclassifies the filename. Unknown quoted UNC operand retains existing opaque-operand role, unknown bare value is conservatively positional. Missing known operand and UNC used directly as local-location text are additional candidate-boundary controls. Inherited r/s/d/b/f controls were newly required by revision 2. They are now covered by the 91-role paired assertion corpus described in the actual prototype checkpoint below. The17case comparison has8differences against stated candidate expectations, but those two boundary decisions are not relabelled as independently confirmed Native failures. Actual public failure credit remains the preserved32/16 evidence, not17newNative cases.
 
 ## Approach and exact finite algorithm
 
@@ -77,8 +77,8 @@ No Word navigation/execution result is inferred from the syntax documentation or
 
 | Path | Actual selector consumer | Required comparison |
 |---|---|---|
-| Body copy identity inventory | collect_reference_field_name -> reference_field_name at15126 | externalUNC not collected as local, actualoptionroles and source coordinates |
-| Body/copy edit plan | remap_reference_instruction at15884 | only genuine local operand follows copy, externalfilename/location bytes unchanged |
+| Body copy identity inventory | collect_reference_field_name -> reference_field_name at fixed field.rs:15445-15464 | externalUNC not collected as local, actualoptionroles and source coordinates |
+| Body/copy edit plan | remap_reference_instruction at fixed field.rs:16268 | only genuine local operand follows copy, externalfilename/location bytes unchanged |
 | Versioned/legacy/formatter template | shared identity collector/patcher, first-copy and related closure | current3routes,0/1/3copies, before/inside/after selected range |
 | Rich per-record and sections | same body/companion identity utilities | actualrecords and later copied body/header/footer parts, no active template syntax required |
 | Simple and complex fields | same lexical instruction policy reached from attributes or event text | entity/split/Text/CData/GeneralRef boundaries and preserved raw output/capture authority |
@@ -90,11 +90,11 @@ Existing Native API signatures, defaults, return types and mutable-handle lifeti
 
 | Contract | Exact boundary | Evidence status |
 |---|---|---|
-| Known operand roles | l/o/t and general formatting consume one lexical word, m/n consume none | Pinned primary syntax plus17 unchanged-helper observations, fixed proof pending |
-| Filename presence | Unconsumed positional UNC/quoted/plain filename anywhere prevents local rewrite | Actual current Native32calls/16wrong, modified prototype pending |
-| Local selection | UNC used as option operand is not a filename, first local slot only | Positive actual helper controls, full current public matrix pending |
+| Known operand roles | l/o/t and general formatting consume one lexical word, m/n consume none | Actual paired91-role and preserved14/17 assertions, fixed GREEN |
+| Filename presence | Unconsumed positional UNC/quoted/plain filename anywhere prevents local rewrite | Actual current Base32/16wrong and identical fixed32 GREEN |
+| Local selection | UNC used as option operand is not a filename, first local slot only | Actual private span/collector/remapper controls and admitted bounded public rows |
 | Unknown/missing roles | Preserve explicit opaque-quoted policy and conservative no-rewrite boundary | Candidate boundary expectations distinguished from Native findings |
-| Source bytes | Shared collection/remapping result, only selected physical span changes | Actual331 source invariant retained, current event/slot/mutant checks pending |
+| Source bytes | Shared collection/remapping result, only selected physical span changes | Actual F331126/28 and F32970 unchanged, separate D2 and Source final debt retained |
 
 ## Test matrix
 
@@ -111,15 +111,14 @@ A1 retain original14helper/32Native witnesses. Exact reported UNC spelling and c
 A2 mandatory operand controls: unquotedUNC used as o tooltip or t frame is consumed there, separate localLoop follows copied bookmark. UNC used as l location stays that selected operand, not positional filename. Actual filename elsewhere still suppresses local rewrite. Quoted switch-like tooltip/target/location and escaped quote/backslash source spans preserve exact other bytes. No global anyUNC exemption.
 A3 m/n flags consume no argument, following quoted/unquoted/UNC filename is external. Flags with only local l remain local. Plain unquoted o/t operands are consumed, starMERGEFORMAT and existing hash/at format operands are not spurious filenames. Keyword/switch case and Unicode whitespace retain current lexical behavior. Required missing operands retain conservative no-remap boundary, no new public parse exception.
 A4 unknown quoted opaque operands stay operands with exact bytes. unknown bare values retain conservative positional behavior. Unknown option followed by unquotedUNC remains no local rewrite when target role is unproved, rather than invented arity. Empty quoted filename, multiple positional words, repeated l first-selection, malformed quoted/unquoted mix and nested instruction unsupported controls preserve documented boundary and existing source refusal. No valid known option is silently downgraded to unknown.
-A5 versioned/legacy/formatter, rich per-record and rich sections, actualsimple + split/entity complex inputs in body/header/footer, activecopy and no-copy/outside control. Source owner relationship names and old shared-vs-copied header policy unchanged. Assert field instruction raw strings, real bookmark identities, local slot target and unaffected cache text/properties independently after save/reopen. No Word navigation claim from reopen.
+A5 versioned/legacy/formatter, rich per-record and rich sections, actual simple plus split/entity complex inputs in body/header/footer, active-copy and no-copy/outside control. The LOCAL grammar boundary and the retained final provider-composed boundary are distinguished in the checkpoint below. Known Source refusal and F353 D2 failures are never changed into desired successful output or claimed GREEN. Source owner relationship names and old shared-vs-copied header policy unchanged. Assert field instruction raw strings, real bookmark identities, local slot target and unaffected cache text/properties independently after save/reopen. No Word navigation claim from reopen.
 A6 F331 original126 and28slot assertions, current F32970rows/exact44repins and relevant reference-switch units unchanged except explicitly new labelled F360 cases. Every other reference kind and non-template name-retention rule retains actual behavior. No whole aggregate baseline replacement.
 A7 both collector and remapper follow same repaired selection, no Source/Field budget widening, capture/replay/physical-event unit mismatch hidden, unchecked unknown origin or stale helper adoption. F353 must authenticate exact reviewed successor policy after actualF360, preserving its separate D2 entity/event credit tests.
 A8 actual no-op/refusal/emptycopy/template callback-error preserves existing atomic candidate and held-handle behavior, no external file/source access. Expected49hash unchanged, no rerecord. Scoped tests and final integration riders remain distinct.
 
 ## Test plan
 
-No product-source grant or Cargo/export/target creation is authorized in this phase. Representative proof, meaningful mutants, scoped gates and independent review remain pending. When INT grants a separate design source phase, use exactly one fresh physical export and its own exclusive target sequentially for unchanged Base, candidate, variants and exact restoration. Copy and hash the actual Base executable before rebuilding candidate. Recheck current Base and full source manifest before each mutation. Do not use two fresh targets or another physical tree's target. Actual implementation still requires subsequent independent contract approval and normal claim/start lifecycle. Existing standalone observations are factual design evidence, not fixed source credit.
-
+INT granted the separate normal design-prototype Source phase against actual canonical `2ca7ce3b`. Use only `/private/tmp/s961-f360-design-1/tree` and its own `/private/tmp/s961-f360-design-1/target`, sequentially for actual Base, candidate, mutants and restoration. Actual Base executables were copied and hashed before rebuild. Every build snapshots the complete 358-input keyset and checks unchanged source while Cargo executes. No installed-library substitution or target reuse across physical trees is allowed. Design prototype evidence does not replace the future actual claimed Base RED/GREEN or independent implementation microscope.
 Tests belong in existing field.rs unit module and existing integration_test.rs/regression_test.rs. Extend exact reference_switches_are_whole_words_and_a_hyperlink_target_is_not_followed with operand-aware table and add public asserting copies using the existing F331 fixture infrastructure. Base semanticRED must include real16wrong observations, while originalquoted/URL/local/REF and UNC-as-option-operand controls remain positive. Fixed actualGREEN includes required current consumer matrix and exact old expectations. Use no new shipping file/module or tests binary.
 
 Meaningful mutants: treatUNCasunknownswitch again. globalanyUNCexemption. omitunquoted o/t operand consumption. treatm/n asargument-taking. letMERGEFORMAT befilename. consumequotedfilename afterunknownflag differently from established opaque policy. losefilenameafteroptions. changeallmatchingwordoccurrences ratherthanselectedspan. ignorequotedescape or UTF8 offsets. collection-only or remapper-only divergence. Each must compile and fail a named semantic test, with exact source restoration in the original physical export and its exclusive target. Equivalent controls are reported honestly, not calledkills.
@@ -134,27 +133,27 @@ Update docs/hld/10-bindings-spec.md Native template paragraph at2912-2948 and ad
 
 Shared parser/grammar: same selector two actual collector/patcher consumers and every copy route, known/unknown/malformed/zeroone-many controls. Source serialization: HLD04 original event/byte spans and HLD06 sequence preservation, no wholeinstruction normalization or allowances. Public behavioral correction: signatures unchanged, final SemVer union. Cached/shared policy: actualF353provider repin afterdone360, preserve origin/copy accounting and independently reviewed event credit. Compatibility source: officialWord syntax and explicit unverified native boundaries, no actual Word claim. No new API/crate/module/trait/generic/flag/dependency, font/layout/unit/performance change.
 
-## Current source applicability and minimal prototype proposal
+## Current source applicability and prototype seam
 
-Observed canonical HEAD f1f9cf4ad0dd349eaebae77510d080d03d46b49d is a read-only source pin, not a reserved future Base. Canonical metadata may move while INT works. No unrelated untracked plan is modified.
+Actual exported Base is canonical `2ca7ce3b7208db24b52fcecca6177bc470fa88a0`. It includes F334/Q88, F337, F340 and F361. F331 field policy and template lineage remain preserved. `BASE-INPUTS.json` captures the complete 358 compile inputs before assertion installation. The initial export helper captured only 246 extension-selected paths, retained honestly as `INITIAL-246-INPUTS.json`, and is not called complete input closure.
 
-| Source | SHA-256 |
+| Original Base source | SHA-256 |
 | --- | --- |
-| field.rs | 29e6911be6ce6296dbcfc335b2fb16c526301cfaf49a69dc6ff807408b0d82f0 |
+| field.rs | 88669238ec6db68d709190a2fa177c980904423c42230de0c9876f9811546482 |
 | document.rs | 709f732489652aea1b9259b260c6f934cd974f78f79ef93ae9bcb7e48ed52fc7 |
 | template.rs | f8c1710f6cbc6f2cee5ad20938a030a587d1329698d1a7ff167050073a344bf8 |
 | lower text.rs | 893dc32e01eeef901e235f57334c9f2031ef5c3b373366359e06e37d17a1cfbf |
-| Complete slot/lexer/selector region | a3ef29fd068d8667d460d11b9192b63d2aa635d457d1da335fefd37c5c83cce1 |
+| Complete retained slot/lexer/selector region | a3ef29fd068d8667d460d11b9192b63d2aa635d457d1da335fefd37c5c83cce1 |
 
-Current field.rs:15312 reference_field_slot, :15322 reference_field_name, :15334 instruction_words, :15402 reference_instruction_target and :16077 remap_reference_instruction are the concrete production seams. The entire retained region is byte-identical to the original canonical-functions.rs.txt, not merely similar function names. Lower generic arity at text.rs:31444 is unchanged. Full-file differences from historical b8 are not old observation qualification for the combined current source. F334/Q88/F337/F361 changes must survive future export and integration.
+The original region digest is authenticated separately in the preflight receipts. Source hashes in each build receipt, rather than the historical line numbers below, decide actual producer applicability. The final reviewed-source manifest pins the restored candidate and exact full diff. No old full document/template file is substituted.
 
-Smallest prototype hunks: one private helper and the HYPERLINK dispatch in existing field.rs, then extend the existing reference_switches_are_whole_words_and_a_hyperlink_target_is_not_followed unit and existing integration tests. The current template_reference_slots_preserve_instruction_spelling supplies 28 exact slot rows, and template_range_first_copy_keeps_its_bookmark_names supplies the 126-leg corpus. Add a named template_unc_hyperlink_reference_roles_follow_original_operands test to that same integration file, with no new file/module/binary. The public fixture must use package XML and actual Document APIs. Existing regression_test F329 70-row/44-change pins remain unmodified, run as a focused existing test.
+Existing field.rs seams are `reference_field_name`, `instruction_words`, `reference_instruction_target`, `remap_reference_instruction` and the new private `hyperlink_reference_slot`. `reference_field_name` and remapping still call the same selector. Other field kinds retain the complete original generic loop. The source-backed body instruction reconstruction remains unchanged and therefore still has its separately registered F353 event limitations.
 
-Requested future paths are physical `/private/tmp/s961-f360-design-1/tree` with only its own `/private/tmp/s961-f360-design-1/target`. These paths do not exist from this phase. After source grant, export the actual then-current canonical commit, capture all 358 compile inputs and exact product/test hashes, install only assertions and run semantic Base before any product correction. Preserve immutable Base binary, selected source snapshots, successful build command, actual child status and per-case outcome. Then apply the two small production hunks and compare the identical asserted fixtures. Cargo uses pinned Rust1.97.1, locked/offline/jobs2, stack8388608, pinned oracle PATH, opt1 consistent semantic profile only. Do not introduce a temporary product test accessor, installed library substitution or shared target.
+Actual assertions live in the existing field.rs test module and integration_test.rs. The original 14 and 17 literal arrays are copied exactly from custody probe sources. The original 32 public input rows remain unchanged. No shipping file, module or binary was added. The original F331 28/126 assertions and F329 70-row/44-change pins were not rewritten.
 
-### Mandatory previously unexecuted inherited-role controls
+### Mandatory inherited-role controls
 
-For EACH r/s/d/b/f, assert both reference_field_name and remap_reference_instruction on these exact lexical roles. Record old selected span/value, candidate selected span/value and raw remapped instruction, not merely booleans. These are required future observations, not results in this draft.
+For EACH r/s/d/b/f, assert both reference_field_name and remap_reference_instruction on these exact lexical roles. Record old selected span/value, candidate selected span/value and raw remapped instruction, not merely booleans. These are actual paired span/value, collector and remapper assertions in the 91-role corpus. Base and fixed logs retain their individual actual outputs, including already-correct controls.
 
 | Instruction pattern, with R replaced by each exact inherited switch | Required candidate behavior |
 | --- | --- |
@@ -178,7 +177,7 @@ Assert namespace-qualified saved instructions, exact nontarget source bytes at t
 
 Run the existing actual Source/factory controls scoped_template_namespace_target_replay_uses_actual_writer_source_and_copy_ledger, scoped_template_returned_field_preparation_uses_same_operation_before_next_writer, scoped_template_cached_reader_uses_actual_factory_before_returned_model_write and applicable related source controls. Instrument no credit constants. Preserve real observed source-parent/physical reference and actual factory ownership, foreign operation/sticky/generated rejection and exact copy allowance. F353's unapproved event/allocation mechanism is not a substitute for this shipping Native proof or an opportunity to widen quotas.
 
-### Precise future mutations
+### Precise semantic mutations
 
 | ID | Wrong change | Semantic killer |
 | --- | --- | --- |
@@ -201,28 +200,86 @@ Each variant must compile the real shipping source, execute a named asserting te
 
 ## Hash harness
 
-Expected unchanged serialized outputs for the 49 sample entries, with no baseline write or rerecord. This phase ran no harness or generator and claims no new match. At prototype inspect exact sample applicability, and keep the final integrated hash49 gate due. Any unexpected affected output is triaged under the story contract and never hidden by replacing expected hashes. Source equality and old observations qualify only their actual input boundary.
+Expected unchanged serialized outputs for the 49 sample entries, with no baseline write or rerecord. This phase ran no harness or generator and claims no new match. Keep the final integrated hash49 gate due. Any unexpected affected output is triaged under the story contract and never hidden by replacing expected hashes. Source equality and old observations qualify only their actual input boundary.
 
 ## Implementation checklist
 
-- [ ] Obtain a separately authorized design-prototype source lease, actual Base proof and independent contract review before approval.
+- [x] Separate design-prototype Source lease and actual Base proof.
+- [ ] Independent contract review before approval.
 - [ ] After approval, claim exact actualdone331 provider through the normal lifecycle and authenticate implementation inputs/own target.
-- [ ] Preserve baseline actual14/32witnesses and extended17role observations, source-bound asserting BaseRED/fixedGREEN.
-- [ ] Finite HYPERLINK operand-aware selection only, otherfieldkindspolicy/rawspans unchanged, no globalUNCguard.
+- [x] Preserve actual14/32 witnesses and extended17 plus91 role controls, asserting Base RED/fixed GREEN.
+- [x] Private prototype finite HYPERLINK selector only, other field kinds and raw spans unchanged. Normal claimed implementation remains due.
 - [ ] All actualconsumer/optionoperand/unknown/format/source-event/atomic controls, currentF331/F329 assertions.
 - [ ] Meaningful compiled mutants and exact restoration, bounded HLD04/10 changes and earned scoped checks.
 - [ ] Independent microscope until0D0S0N, prepare/integrate, F353 actualpolicy adoption after360done, finalriderspending.
 
 ## Contract closure
 
-Registered scope, primary roles, five inherited legacy roles and exact missing/unknown boundaries are concrete. Current wrong behavior has exact canonical helper and actualNative proof, source/artifact pre/post guards, plus additional unmodifiedrole observations. This draft contains NO modified canonical helper/prototype or shipping source. It does not claim fixedGREEN/mutants/gates or nativeWord parity. Fixed representative proof and independent contract closure are prerequisites to approval. The sizeS contract stays within existingfile bounded selector/caller tests and HLD statements, no newAPI justified.
+Finite roles and the bounded shared selector are concrete. Actual Base RED and fixed GREEN cover the original 32 public witnesses, 91 role rows and preserved 14/17 private controls. The broader event/copy exploration remains failed on inherited provider debt, as itemized below. This is not a Source authority or physical-event repair. Independent contract review and future actual claimed implementation remain required. No native Word, timing or final integrated gate is inferred.
 
 ## Open questions
 
-INT has adopted Q1 finite known roles before filename classification, Q2 unknown quoted-next opaque and bare-next positional, Q3 unchanged other-field/lower/Source contracts and provider topology, Q4 required missing operands mean no rewrite without a new public error, and Q5 preservation of the exact five inherited generic roles with optional missing operands. There is no unresolved product choice in this revision. Actual Base/candidate span controls for Q5 and all prototype obligations remain unperformed and block approval. Do not turn that lack of proof into a new product finding or an invented compatibility pass. No user question or selfapproval.
+INT has adopted Q1 finite known roles before filename classification, Q2 unknown quoted-next opaque and bare-next positional, Q3 unchanged other-field/lower/Source contracts and provider topology, Q4 required missing operands mean no rewrite without a new public error, and Q5 preservation of the exact five inherited generic roles with optional missing operands. There is no unresolved product choice in this revision. Actual paired Q5 span controls are retained. Any remaining prototype obligations and independent contract review still block approval. Do not turn that lack of proof into a new product finding or an invented compatibility pass. No user question or selfapproval.
 
-## INT revision 2 adoption and distinct prototype authority
+## Actual prototype checkpoint and gate partition
 
-The INT fully read revision2candidate72365d87, HANDOVERb9fff257 and PREFLIGHTabbaf825. Adopt the exact finite documented roles, explicitly inheritedr/s/d/b/f optional roles, required-missing no-rewrite and unknown quoted-only boundaries as repository compatibility decisions. No new user question, API or Source allowance is selected. This remains draft, with actual fixed representative proof and independent contract review still required.
+This section records actual executions in this private export. Build receipt exit 0 means compilation succeeded. A test exit 101 means an actual assertion failed and is never labelled GREEN. The first Base orchestration used Homebrew Python 3.14.7. Its Rust child used pinned Rust 1.97.1, locked/offline/jobs2, stack 8388608 and the same DEV/TEST opt-level 1 profile as subsequent stages. `BASE-ORCHESTRATOR-CLARIFICATION.json` preserves the interpreter distinction. All subsequent build drivers use absolute UV Python 3.12.13. No test is repeated solely to relabel orchestration provenance.
 
-A distinct normal design-prototype Source lease is granted to authorcontract_334 for one fresh physical private export of actual canonical2ca7ce3b and its own exclusive target. This Base includes reviewed F340namespace publishers and F361Sourcehelpers. Current full field88669238 differs from earlier29e6911b by F340only. Re-pin the complete source and exact selector region before assertions, preserving every newer provider and collecting actual Base outcomes before product hunks. No canonical Source write, formal claim, approval or final acceptance is granted. All original and added matrix/mutant/scoped requirements remain. The earlier ended read-only phase receives no retroactive prototype credit.
+| Stage | Actual result and applicability |
+| --- | --- |
+| `runs/base` | Build 0, 91-role test 101 with 30 wrong expectations, original public32 test 101 with exactly 16 wrong UNC outputs and 16 passing controls. Immutable executed binaries retained before rebuild. |
+| `runs/base-expanded` | Build 0, preserved 14/17 assertions and role assertions 101, original32 101. All 936 exploratory tuples executed. Overall 101 with 414 unmet expectations: 72 wrong successful outputs and 342 Source refusals. These are exploratory fixture observations, not 936 admitted behavior promises. |
+| `diagnostic` | Separately authorized temporary diagnostic-only Base, build 0 and two actual refusing tuples 101. No guard, allowance or returned error changed. All 358 original inputs restored exactly afterward. Instrumented evidence is not untouched Base credit. |
+| `runs/base-bounded40` | Clean Base rebuilt after exact diagnostic restoration, build 0. Same original32 RED and role/preserved RED. All 40 selected tuples attempted, 101 with 6 wrong successful outputs and 8 Source refusals. |
+| `runs/fixed-first` | Build 0, both role tests 0 covering 91 plus original14/17, original32 0. Bounded40 remains 101 with 8 inherited Source refusals and 1 existing F353 D2 wrong output. Five successful wrong grammar rows are corrected. |
+| `runs/fixed-postlint` | Actual rebuilt build 0 after the sole equivalent test lint correction, roles 0 and original32 0. Bounded40 retains exactly the same 9 unmet expectations. |
+| `controls/RESULTS.json` | 20 actual one-test successes: 10 named original reference/F331/F329/Source/factory/related controls on Base and fixed artifacts. Original F331126/28 and F32970 expectations remain unchanged. |
+| `atomic-controls/RESULTS.json` | Eight actual one-test successes: four existing scalar, empty-cell, invalid property and late copied-note callback atomicity tests on each Base/fixed artifact. Actual late callback returns an error after earlier mutation, and byte equality confirms rollback. |
+| `authority-controls/RESULTS.json` | Four actual one-test successes: foreign no-op transport does not grant production and generated no-op transport does not renew Original roles or clear sticky failure, on both Base/fixed artifacts. |
+| `gates` and `gates-2` | Check 0. First strict Clippy 101 on a new test-only `and_then` returning `Ok`, then exact `map` equivalent correction. Corrected strict all-target/all-feature Clippy 0, formatting 0 and all 26 adapters in sync. `TEST-LINT-APPLICABILITY.json` keeps the before/after test boundary explicit. Assertions, fixtures and production bytes are unchanged by that correction. |
+
+### Exact admitted matrix and retained provider debt
+
+`EXT40-INVENTORY.json` pins the 40 explicit tuples and omitted-axis rationale. It replaces the Cartesian execution plan, not the original 32 witnesses. Named pairs cover each selected route, body/header/footer owner, simple/split/CData/entity event shape, zero/one/three copy count and risky option interaction. Passive header/footer references stay outside the copied body range. They are admitted no-copy controls, not a new promise that copied related scalar-plus-field owners succeed. Rich per-record has an actual repeat region, while independent flat per-record outputs are explicitly no-copy controls.
+
+Selected formatter rows compare the full original pre-render `ContentLocation` from the qualified original scalar paragraph, plus path and occurrence. The body paragraph is nonzero. The decisive table row has a real sibling cell 0 and original scalar cell 1, and pins owner index 1. Passing full-location rows are actual producer results, not a constructed replacement context or weakened fingerprint comparison.
+
+The fixed bounded test intentionally continues to assert the correct desired references for every row. Its nine failures are retained without asserting wrong output as desired:
+
+- `external/simple/cell/3/formatter`, Source refusal.
+- `external-after/split/body/3/v1`, Source refusal.
+- `external-after/cdata/body/3/legacy`, Source refusal.
+- `external-after/entity/body/3/formatter`, Source refusal.
+- `tooltip-unc/split/body/3/formatter`, Source refusal.
+- `tooltip-unc/entity/body/3/legacy`, Source refusal.
+- `tooltip-unc/entity/body/3/rich-region`, successful output incorrectly leaves `Loop` while actual copies own `MailMerge1` through `MailMerge3`.
+- `tooltip-bare/cdata/body/3/formatter`, Source refusal.
+- `legacy-optional/entity/body/3/v1`, Source refusal.
+
+The exact Source refusal is `normalized result exceeds its preflight source work`. Its cause is not inferred from that shared message. The separately authorized diagnostic run records the actual first reservation guard and backtrace for two original Base tuples. Same-part header range `external/simple/header/3/v1` reaches `compose_sources -> apply_fragment_xml_edits -> import_fragment_content_with_state -> template_import_repeated_blocks -> replay_program_blocks`, with emitted 127, demanded 127 and allowance 127 at `reserve_source_publication_copy`, added 0. This is F336 same-part local range work, not F333 new OPC-part event ownership. Complex body `external/split/body/3/v1` reaches final `repeat_source -> set_story_source_xml_in -> template_publish_program_source -> render_grammar`, with emitted 34101, demanded 1041 and allowance 34786. This is final Source publication within existing F353 per-Field output/copy scope. The evidence does not prove every other refusal has the identical route or numeric cause.
+
+The successful entity wrong output has a distinct source fact: current `body_identity_edits` collects Text and CData instruction fragments and has no GeneralRef arm. Numeric encoded slashes are absent before the shared selector. INT authenticated HLD14 F353 D2 as the existing owner of this physical event/slot reconstruction invariant. F360 does not repair the importer, lower work or quotas. F353 must adopt the actual reviewed finite selector and resolve its own event-source contract, and F336/F333 retain their appropriate final range/related closure. There is no new F360 dependency on those consumers or new admission claim.
+
+The genuine LOCAL grammar gate is original32 admitted public assertions, both role tables, the named original F331/F329 controls, admitted full-context formatter cases and the actual Source/factory/atomicity controls above, plus the source-restored mutant and scoped lint checks. The raw bounded40 overall result is still failed and is never a LOCAL whole-matrix GREEN. The final integrated provider-composed union must discharge the named event and Source debt through the actual responsible providers. Workspace, bindings, Python/CLI/WASM, native Word, source/risk checks, hash49, CI and three-host SemVer remain pending. No acceptance rider is silently waived.
+
+### Mutation evidence boundary
+
+The actual variants edit the real field.rs shipping functions in this one physical tree. Each variant is rebuilt before its named assertions execute. Unit-only variants use both real selector/collector/remapper assertions, never an extracted helper substitute. K1 and K10 additionally execute the original32 public assertion. K9A removes the five inherited operand roles, while K9B independently makes absent inherited operands required. These are two actual variants of one mutation ID, not 15 distinct contract obligations. Per-variant complete358 input manifests, full field source, actual executed binary hashes, profile, build status, assertion exit and logs are preserved in `mutants`. The final semantic summary records exact failed labels where the assertion accumulates them, and records panic/result evidence without inventing a vector when execution stops earlier.
+
+No mutation of Source roles, lower parsing, allowance accounting or event reconstruction is part of this campaign. The separately authorized lower diagnostic instrumentation is restored, not a mutation kill. All provider debt described above remains pending.
+
+### Frozen final prototype outcome
+
+All 14 mutation IDs completed as 15 actual variants, each build 0 and semantic assertion exit101. K9A and K9B are the distinct inherited-role controls. The 91-role failed-label counts in ID order are K1 19, K2 11, K3 4, K4 2, K5 12, K6 12, K7 2, K8 2, K9A 10, K9B 10, K10 26, K11 1, K12 3, K13 1 and K14 30. Preserved14/17 assertions independently fail for K1 through K8 and K10, while the other variants have one passing preserved test and one failing91-role test. K1 and K10 additionally fail the original32 public assertion. Exact failed labels and result lines are in `mutants/SEMANTIC-SUMMARY.json`, not inferred from totals.
+
+The final shipping candidate was restored exactly across all358 inputs, then actually rebuilt with build0. Both role tests pass, and the original32 public test passes. `REVIEW-SOURCE.json` pins all5000 tracked paths, the complete358 compile input manifest, exact two-file diff and production-only diff. Field source is `eeb39aad50c78ba13d9a6c11e6efb50d70469f80e9925d8519ca610e3cd94652`. Integration source is `3a6716208e2c260ef6b79194d92bfffd1c6f7f5e372bb8f723c1d3451f7bc4e4`. Document, template and lower source remain the original exact provider hashes above. The prototype is frozen and its Source lease is returned.
+
+The literal `git diff --no-index --check` between old/new snapshots exits1 with empty output because files differ. This is recorded as raw1, not relabelled exit0. There are no whitespace diagnostics. Private candidate/HANDOVER/progress prose check reports0 violations. No baseline, generated adapter or tracked Markdown was modified in the prototype. Independent contract review, normal claim/start and every named final rider remain pending.
+
+## INT revision3 adoption before independent closure
+
+The INT fully read all277lines and the complete ended prototype HANDOVER11a72f3a. This draft adopts the exact finite selector, preserved inherited roles and actual evidence partition under existing Q82. The original32and91plus14/17assertions are genuine fixed/restored GREEN, all14IDs/15variants are compiled semantic failures, and the32paired focused controls retain their actual execution/environment boundaries. The raw EXT40is still101with31desired-boundary rows,8inherited Source refusals and1F353D2wrong output. No full40or Source/event repair is claimed.
+
+The LOCAL grammar gate remains distinct from the final provider-composed Source/event union, with actual responsible providers and no dependency cycle. F353D2alreadyowns the collector's Text/CData versus GeneralRef reconstruction at HLD14:9803-9807, while same-part related range work is F336and fresh copied OPC-part work remains F333. The two actual diagnostic backtraces do not prove every shared-message refusal's cause. No assertion is allowed to turn wrong output into desired behavior.
+
+No Root Source/API/allowance or callback-identity fix is added by adoption. F365nowowns the separately confirmed canonical original callback fingerprint fault, unrelated to this finite selector. Claim must re-pin current integrated providers and original F331/F329 expectations, preserve all other code and the full final debt. Independent contract approval is still required. Plan remains draft, no Source lease or formal implementation is supplied here.
