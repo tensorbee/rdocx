@@ -88,7 +88,7 @@
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | pending | - |
 | F-X349 | Keep no-break and soft hyphens in field result text | M | pending | - |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S | pending | - |
-| F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | pending | - |
+| F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | in-progress | codex |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | pending | - |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S | pending | - |

@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 395 | 338 | 26 | 27 |
-| **Total** | **726** | **620** | **26** | **76** |
+| X, Cross-cutting | 395 | 338 | 27 | 26 |
+| **Total** | **726** | **620** | **27** | **75** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -930,7 +930,7 @@ HLD14 contract before adopting contributor changes.
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S96.1 | S | pending |
 | F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | M | pending |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S96.1 | S | pending |
-| F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | pending |
+| F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | in-progress |
 | F-X352 | Render nested template ranges whose inner array is empty | S96.1 | S | pending |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | S96.1 | M | pending |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | pending |
