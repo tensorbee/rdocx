@@ -100,7 +100,7 @@
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | done | - |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
-| F-X363 | Use physical template table-child offsets in BOM parts | S | pending | - |
+| F-X363 | Use physical template table-child offsets in BOM parts | S | in-progress | codex |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
 | F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
 
@@ -856,3 +856,9 @@ implementationmicroscope/reviewedintegration/statuspolicies remain due before
 F362unblocks. Planapproved, featurepending/unowned, no Sourcelease fromapproval.
 All A1-A8and named final Source/resource/binding/native/Word/hash49/CI/SemVer/RSS/
 risk/fullverification/review/delivery remainpending. No baseline/ledger/push/tag.
+
+## F-X363 fresh formal claim after actual provider prefix
+
+Claim independently approved bounded physical template-table-child coordinates as codex after actual331364365LOCALdone. Current365source58ba4556andLOCAL61750022arecommittedancestors, alongwith342360andall18F320pins. Independentnonauthorpass2 9ae6a768has0defects0smells0nitpicks, approvalstatepolicy256tests2skipped0. Freshworker/targetonly, no retiredprototype/formalTargetreuse oroldwholeNative/bridgeport.
+
+Actualclaimeddirectphysicalcoordinate semanticRED beforeminimal3lineproducerfix, all72currentbody48+related24full-originalpubliccases anddirect/scoped/source/refusal/atomiccontrolsGREEN, fourfreshprecisecoordinatemutants/exactrestores/rebuiltGREEN, HLD04and10/strictscopedgates/actualnonauthorimplementationmicroscope/reviewedintegration andapprovedgenuineLOCALcheckpoint remainmandatorybeforeF362claim. ExistingpublicBasenormalizedsuccessesarecontrols, nofabricatedRED. No newSource/API/Fieldquota/admission/baseline changes. AllA1-A8and finalSource/resource/binding/native/Word/hash49/hostedCI/threehostSemVer/RSS/timing/risk/fullverify/sprintreview/deliveryremainpending. No Sourcegrant followsclaim: bothclaim/runningmandatorypolicies andexplicitINTlease/max2Sourcewriters precedeedits.

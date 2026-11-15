@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 390 | 333 | 24 | 29 |
-| **Total** | **721** | **615** | **24** | **78** |
+| X, Cross-cutting | 390 | 333 | 25 | 28 |
+| **Total** | **721** | **615** | **25** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -942,7 +942,7 @@ HLD14 contract before adopting contributor changes.
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S96.1 | S | done |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S96.1 | S | in-progress |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | S96.1 | M | pending |
-| F-X363 | Use physical template table-child offsets in BOM parts | S96.1 | S | pending |
+| F-X363 | Use physical template table-child offsets in BOM parts | S96.1 | S | in-progress |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S96.1 | S | done |
 
 | F-X365 | Return original qualified paragraph locations from template formatting | S96.1 | M | done |
