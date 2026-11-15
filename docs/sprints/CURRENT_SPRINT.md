@@ -71,13 +71,13 @@
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S | done | - |
 | F-X332 | Make the CI gate fail when any required CI job fails | S | done | - |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | pending | - |
-| F-X334 | Write field results without a redundant run-level w namespace | M | done | codex |
+| F-X334 | Write field results without a redundant run-level w namespace | M | done | - |
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | done | - |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | done | - |
 | F-X338 | Expand template ranges owned by a text box | S | pending | - |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
-| F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | in-progress | codex |
+| F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | done | - |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | pending | - |
 | F-X342 | Write retained run content without redundant namespace declarations | S | pending | - |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | pending | - |
@@ -671,3 +671,13 @@ Independent contract pass1 report9c66cd82 has0defects0smells1nitpick. Its N1 cit
 ## F-X364 bounded contract approval
 
 Independent contract pass2 report4f9abc1a closes N1and reaches0defects0smells0nitpicks, all138frozen inputs unchanged. The INT approves the exact physical-span and pre-child-state correction plus the named actual canonical genuine LOCAL gate. Actual claimed canonical Base RED/GREEN, strict scoped checks, HLD04/HLD10, independent implementation microscope and reviewed integration remain required before F363can consume the completed provider. Private15control/all72public/sixmutant proof is not actual canonical qualification, and inherited prototype Clippy/formatting limits remain explicit. Final union and delivery records remain pending.
+
+## F-X340 genuine LOCAL provider checkpoint
+
+Reviewed sourcef8bda06d and validating handoffb1ca27db integrate at2ca7ce3b, preserving F361document709f7324 and exact F340field/bibliography/assertion bytes. HLD04 is the exact reviewed addition merged with current F361intent, without semantic conflict. Corrected committed Base differs33of40legs, fixed/restored40GREEN and11precise semantic variants are detected. Initial raw-literal transport failure remains invalid evidence. The one-token lint fix retains exact357other inputs and all16raw fixtures/expected vector, with actual post-lint strict checks and GREEN. Independent microscopea05fdfb2 is0defects0smells0nitpicks.
+
+Actual combined canonical build succeeds in244.234s and the complete40leg public assertion passes in18.476s, artifact506b2d74, with all358inputs unchanged. The genuine LOCAL provider gate approved at plan338-340 is satisfied. Set F340done only for dependency-prefix implementation, with actual source ancestor required in F343and F347claim Bases. Plan stays approved and all whole current A17/hash49/Python/CLI/Source/schema/native/Word/oracle/CI/three-host/risk/final delivery debt remains. No AS_BUILT or SPRINT_TRACKER entry, baseline write, push, main merge, tag or publication. Reviewed policy passes256tests2skipped0, actual95.205s. Completed policy passes256tests2skipped0, actual93.760s, after the bounded metadata transaction.
+
+## F-X334 checkpoint owner reconciliation, Q-S961-INT-92
+
+The earlier completed provider checkpoint6221ac5d left its owner codex in CURRENT_SPRINT and run state, although the worker was cleanly retired. The INT clears both active owner labels under existing F334completion metadata, preserving branch/base/head/history and every final rider. This is an existing-story factual bookkeeping correction, with no duplicate feature or product change. Other historical pre-takeover completed-owner labels remain final delivery metadata to reconcile at final acceptance, not active Source leases. Completed-state policy passes256tests2skipped0 with the current checkpoint records.

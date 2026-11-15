@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 389 | 328 | 24 | 33 |
-| **Total** | **720** | **610** | **24** | **82** |
+| X, Cross-cutting | 389 | 329 | 23 | 33 |
+| **Total** | **720** | **611** | **23** | **82** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -919,7 +919,7 @@ HLD14 contract before adopting contributor changes.
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S96.1 | S | done |
 | F-X338 | Expand template ranges owned by a text box | S96.1 | S | pending |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S96.1 | S | pending |
-| F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S96.1 | S | in-progress |
+| F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S96.1 | S | done |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S96.1 | S | pending |
 | F-X342 | Write retained run content without redundant namespace declarations | S96.1 | S | pending |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S96.1 | S | pending |
