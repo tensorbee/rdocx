@@ -103,7 +103,7 @@
 | F-X363 | Use physical template table-child offsets in BOM parts | S | done | - |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
 | F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
-| F-X366 | Bound staged output preparation through nested revisions | M | pending | - |
+| F-X366 | Bound staged output preparation through nested revisions | M | in-progress | codex |
 | F-X367 | Bound shared-owner reuse checks | M | done | - |
 | F-X368 | Close Markdown import error priority contract | S | pending | - |
 
