@@ -81,7 +81,7 @@
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | pending | - |
 | F-X342 | Write retained run content without redundant namespace declarations | S | done | - |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | done | - |
-| F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | pending | - |
+| F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | in-progress | codex |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | in-progress | codex |
