@@ -9756,6 +9756,147 @@ pub(crate) fn namespace_scopes_at(
     Ok(found)
 }
 
+/// The scope inside the element whose start tag spans `start..start_tag_end`
+/// of `xml`: the scope in effect at `start` plus the element's own
+/// declarations. It holds for an empty element too, which may gain children.
+pub(crate) fn element_inner_scope(
+    xml: &[u8],
+    start: usize,
+    start_tag_end: usize,
+) -> Result<BTreeMap<String, String>> {
+    let mut scope = namespace_scopes_at(xml, [start])?
+        .remove(&start)
+        .unwrap_or_default();
+    let tag = xml
+        .get(start..start_tag_end)
+        .ok_or_else(|| Error::Other("generated part element start is outside its XML".into()))?;
+    let mut reader = quick_xml::Reader::from_reader(tag);
+    let mut buffer = Vec::new();
+    let element = match reader
+        .read_event_into(&mut buffer)
+        .map_err(|error| Error::Other(format!("invalid generated part element: {error}")))?
+    {
+        Event::Start(element) | Event::Empty(element) => element,
+        _ => {
+            return Err(Error::Other(
+                "generated part element has no start tag".into(),
+            ));
+        }
+    };
+    for attribute in element.attributes() {
+        let attribute = attribute
+            .map_err(|error| Error::Other(format!("invalid generated part namespace: {error}")))?;
+        let key = attribute.key.as_ref();
+        let prefix = if key == b"xmlns" {
+            Some(String::new())
+        } else {
+            key.strip_prefix(b"xmlns:")
+                .map(|prefix| String::from_utf8_lossy(prefix).into_owned())
+        };
+        if let Some(prefix) = prefix {
+            let value = attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                .map_err(|error| {
+                    Error::Other(format!("invalid generated part namespace: {error}"))
+                })?;
+            if value.is_empty() {
+                scope.remove(&prefix);
+            } else {
+                scope.insert(prefix, value.into_owned());
+            }
+        }
+    }
+    Ok(scope)
+}
+
+/// Declare on each top-level element of `fragment` each binding of
+/// `available` whose prefix a name in that element's subtree uses and that
+/// `scope`, the scope where the fragment is placed, does not hold.
+pub(crate) fn close_used_namespaces(
+    fragment: &[u8],
+    available: &BTreeMap<String, String>,
+    scope: &BTreeMap<String, String>,
+) -> Result<Vec<u8>> {
+    fn note(element: &BytesStart<'_>, used: &mut BTreeSet<String>) -> Result<()> {
+        let mut record = |name: &[u8]| {
+            if let Some(at) = name.iter().position(|byte| *byte == b':') {
+                used.insert(String::from_utf8_lossy(&name[..at]).into_owned());
+            }
+        };
+        record(element.name().as_ref());
+        for attribute in element.attributes() {
+            let attribute = attribute.map_err(|error| {
+                Error::Other(format!("invalid generated part attribute: {error}"))
+            })?;
+            let key = attribute.key.as_ref();
+            if key != b"xmlns" && !key.starts_with(b"xmlns:") {
+                record(key);
+            }
+        }
+        Ok(())
+    }
+    let mut reader = quick_xml::Reader::from_reader(fragment);
+    reader.config_mut().trim_text(false);
+    let mut buffer = Vec::new();
+    let mut output = Vec::with_capacity(fragment.len());
+    let mut cursor = 0usize;
+    let mut depth = 0usize;
+    let mut root = 0usize;
+    let mut used = BTreeSet::new();
+    loop {
+        let before = reader.buffer_position() as usize;
+        let event = reader
+            .read_event_into(&mut buffer)
+            .map_err(|error| Error::Other(format!("invalid generated part fragment: {error}")))?;
+        let after = reader.buffer_position() as usize;
+        let complete = match &event {
+            Event::Start(element) | Event::Empty(element) => {
+                if depth == 0 {
+                    root = before;
+                    used.clear();
+                }
+                note(element, &mut used)?;
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                    false
+                } else {
+                    depth == 0
+                }
+            }
+            Event::End(_) => {
+                depth = depth
+                    .checked_sub(1)
+                    .ok_or_else(|| Error::Other("unbalanced generated part fragment".into()))?;
+                depth == 0
+            }
+            Event::Eof => break,
+            _ => false,
+        };
+        if complete {
+            let missing = available
+                .iter()
+                .filter(|(prefix, namespace)| {
+                    used.contains(*prefix) && scope.get(*prefix) != Some(namespace)
+                })
+                .map(|(prefix, namespace)| (prefix.clone(), namespace.clone()))
+                .collect::<BTreeMap<_, _>>();
+            output.extend_from_slice(&fragment[cursor..root]);
+            output.extend_from_slice(&xml_fragment_with_namespaces(
+                &fragment[root..after],
+                &missing,
+                "generated part element",
+            )?);
+            cursor = after;
+        }
+        buffer.clear();
+    }
+    if depth != 0 {
+        return Err(Error::Other("unclosed generated part fragment".into()));
+    }
+    output.extend_from_slice(&fragment[cursor..]);
+    Ok(output)
+}
+
 /// Declare on each top-level element of `fragment` the bindings of `bindings`
 /// that `scope`, the scope where the fragment is placed, does not hold.
 fn close_field_result_namespaces(
@@ -23597,35 +23738,46 @@ fn splice_mail_children(
     options: &MailMergePackageOptions,
 ) -> Result<Vec<u8>> {
     let settings = &options.settings;
+    // Generated children of `w:mailMerge` declare only what its scope lacks.
+    let scope = element_inner_scope(xml, region.start, region.start_tag_end)?;
     let mut pending = Vec::new();
     queue_text(
         &mut pending,
         &region.children,
         b"connectString",
         settings.connect_string.as_deref(),
+        &scope,
     )?;
     queue_text(
         &mut pending,
         &region.children,
         b"query",
         settings.query.as_deref(),
+        &scope,
     )?;
     if let Some(id) = source_id {
         let mut bytes = Vec::new();
         push_relationship_element(&mut bytes, "dataSource", id)?;
-        queue_absent(&mut pending, &region.children, b"dataSource", bytes);
+        queue_absent(
+            &mut pending,
+            &region.children,
+            b"dataSource",
+            placed_merge_element(&bytes, &scope)?,
+        );
     }
     queue_text(
         &mut pending,
         &region.children,
         b"addressFieldName",
         settings.address_field_name.as_deref(),
+        &scope,
     )?;
     queue_text(
         &mut pending,
         &region.children,
         b"mailSubject",
         settings.mail_subject.as_deref(),
+        &scope,
     )?;
     if !region
         .children
@@ -23634,7 +23786,10 @@ fn splice_mail_children(
     {
         pending.push(PendingInsert {
             local: b"odso",
-            bytes: synthetic_odso(source_id, recipient_id, options)?,
+            bytes: placed_merge_element(
+                &synthetic_odso(source_id, recipient_id, options)?,
+                &scope,
+            )?,
         });
     }
     let (content_start, content_end) = if region.start_tag_end == region.end {
@@ -23648,7 +23803,7 @@ fn splice_mail_children(
         content_end,
         &region.children,
         rdocx_oxml::settings::MAIL_MERGE_ORDER,
-        |child| mail_child_action(xml, child, source_id, recipient_id, options),
+        |child| mail_child_action(xml, child, source_id, recipient_id, options, &scope),
         pending,
     )
 }
@@ -23659,6 +23814,7 @@ fn mail_child_action(
     source_id: Option<&str>,
     recipient_id: Option<&str>,
     options: &MailMergePackageOptions,
+    scope: &BTreeMap<String, String>,
 ) -> Result<ChildAction> {
     if !child.word {
         return Ok(ChildAction::Keep);
@@ -23668,7 +23824,7 @@ fn mail_child_action(
             Some(id) => {
                 let mut bytes = Vec::new();
                 push_relationship_element(&mut bytes, "dataSource", id)?;
-                Ok(ChildAction::Replace(bytes))
+                Ok(ChildAction::Replace(placed_merge_element(&bytes, scope)?))
             }
             None => Ok(ChildAction::Drop),
         },
@@ -23680,15 +23836,22 @@ fn mail_child_action(
             recipient_id,
             options,
         )?)),
-        b"connectString" => {
-            text_action(options.settings.connect_string.as_deref(), "connectString")
-        }
-        b"query" => text_action(options.settings.query.as_deref(), "query"),
+        b"connectString" => text_action(
+            options.settings.connect_string.as_deref(),
+            "connectString",
+            scope,
+        ),
+        b"query" => text_action(options.settings.query.as_deref(), "query", scope),
         b"addressFieldName" => text_action(
             options.settings.address_field_name.as_deref(),
             "addressFieldName",
+            scope,
         ),
-        b"mailSubject" => text_action(options.settings.mail_subject.as_deref(), "mailSubject"),
+        b"mailSubject" => text_action(
+            options.settings.mail_subject.as_deref(),
+            "mailSubject",
+            scope,
+        ),
         _ => Ok(ChildAction::Keep),
     }
 }
@@ -23716,6 +23879,7 @@ fn rebuild_odso(
         source_id,
         recipient_id,
         options,
+        &element_inner_scope(xml, child.start, child.start_tag_end)?,
     )?;
     if child.start_tag_end == child.end {
         expand_empty_element(&xml[child.start..child.end], &inner)
@@ -23732,13 +23896,17 @@ fn synthetic_odso(
     recipient_id: Option<&str>,
     options: &MailMergePackageOptions,
 ) -> Result<Vec<u8>> {
-    let inner = splice_odso_children(b"", 0, 0, &[], source_id, recipient_id, options)?;
-    let mut out = format!("<w:odso xmlns:w=\"{W_NS}\">").into_bytes();
+    // The children are bare, and the caller declares on `w:odso` what the
+    // `w:mailMerge` scope lacks.
+    let held = merge_bindings();
+    let inner = splice_odso_children(b"", 0, 0, &[], source_id, recipient_id, options, &held)?;
+    let mut out = b"<w:odso>".to_vec();
     out.extend(inner);
     out.extend_from_slice(b"</w:odso>");
     Ok(out)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn splice_odso_children(
     xml: &[u8],
     content_start: usize,
@@ -23747,18 +23915,30 @@ fn splice_odso_children(
     source_id: Option<&str>,
     recipient_id: Option<&str>,
     options: &MailMergePackageOptions,
+    scope: &BTreeMap<String, String>,
 ) -> Result<Vec<u8>> {
-    let maps = field_map_elements(&options.mappings)?;
+    // Generated children of `w:odso` declare only what its scope lacks.
+    let maps = placed_merge_element(&field_map_elements(&options.mappings)?, scope)?;
     let mut pending = Vec::new();
     if let Some(id) = source_id {
         let mut bytes = Vec::new();
         push_relationship_element(&mut bytes, "src", id)?;
-        queue_absent(&mut pending, children, b"src", bytes);
+        queue_absent(
+            &mut pending,
+            children,
+            b"src",
+            placed_merge_element(&bytes, scope)?,
+        );
     }
     if let Some(id) = recipient_id {
         let mut bytes = Vec::new();
         push_relationship_element(&mut bytes, "recipientData", id)?;
-        queue_absent(&mut pending, children, b"recipientData", bytes);
+        queue_absent(
+            &mut pending,
+            children,
+            b"recipientData",
+            placed_merge_element(&bytes, scope)?,
+        );
     }
     queue_absent(&mut pending, children, b"fieldMapData", maps.clone());
     let mut replaced_maps = false;
@@ -23777,7 +23957,7 @@ fn splice_odso_children(
                     Some(id) => {
                         let mut bytes = Vec::new();
                         push_relationship_element(&mut bytes, "src", id)?;
-                        Ok(ChildAction::Replace(bytes))
+                        Ok(ChildAction::Replace(placed_merge_element(&bytes, scope)?))
                     }
                     None => Ok(ChildAction::Drop),
                 },
@@ -23793,7 +23973,7 @@ fn splice_odso_children(
                     Some(id) => {
                         let mut bytes = Vec::new();
                         push_relationship_element(&mut bytes, "recipientData", id)?;
-                        Ok(ChildAction::Replace(bytes))
+                        Ok(ChildAction::Replace(placed_merge_element(&bytes, scope)?))
                     }
                     None => Ok(ChildAction::Drop),
                 },
@@ -23872,6 +24052,7 @@ fn queue_text(
     children: &[MergeChild],
     local: &'static [u8],
     value: Option<&str>,
+    scope: &BTreeMap<String, String>,
 ) -> Result<()> {
     let Some(value) = value else {
         return Ok(());
@@ -23882,7 +24063,12 @@ fn queue_text(
         std::str::from_utf8(local).unwrap_or("value"),
         value,
     )?;
-    queue_absent(pending, children, local, bytes);
+    queue_absent(
+        pending,
+        children,
+        local,
+        placed_merge_element(&bytes, scope)?,
+    );
     Ok(())
 }
 
@@ -23902,24 +24088,41 @@ fn queue_absent(
     pending.push(PendingInsert { local, bytes });
 }
 
-fn text_action(value: Option<&str>, local: &str) -> Result<ChildAction> {
+fn text_action(
+    value: Option<&str>,
+    local: &str,
+    scope: &BTreeMap<String, String>,
+) -> Result<ChildAction> {
     match value {
         Some(value) => {
             let mut bytes = Vec::new();
             push_valued_element(&mut bytes, local, value)?;
-            Ok(ChildAction::Replace(bytes))
+            Ok(ChildAction::Replace(placed_merge_element(&bytes, scope)?))
         }
         None => Ok(ChildAction::Drop),
     }
 }
 
+/// The bindings generated mail-merge settings elements use.
+fn merge_bindings() -> BTreeMap<String, String> {
+    BTreeMap::from([
+        ("w".to_owned(), W_NS.to_owned()),
+        ("r".to_owned(), R_NS.to_owned()),
+    ])
+}
+
+/// Declare on each top-level generated element of `bytes` the mail-merge
+/// bindings it uses and `scope`, where it is placed, lacks.
+fn placed_merge_element(bytes: &[u8], scope: &BTreeMap<String, String>) -> Result<Vec<u8>> {
+    close_used_namespaces(bytes, &merge_bindings(), scope)
+}
+
+/// Write a bare valued element. The caller declares what its placement lacks.
 fn push_valued_element(output: &mut Vec<u8>, local: &str, value: &str) -> Result<()> {
     oxml_core::xml::reject_non_xml_characters("mail-merge setting", value)?;
     output.extend_from_slice(b"<w:");
     output.extend_from_slice(local.as_bytes());
-    output.extend_from_slice(b" xmlns:w=\"");
-    output.extend_from_slice(W_NS.as_bytes());
-    output.extend_from_slice(b"\" w:val=\"");
+    output.extend_from_slice(b" w:val=\"");
     push_merge_attribute(output, value);
     output.extend_from_slice(b"\"/>");
     Ok(())
@@ -23929,11 +24132,7 @@ fn push_relationship_element(output: &mut Vec<u8>, local: &str, id: &str) -> Res
     oxml_core::xml::reject_non_xml_characters("mail-merge relationship", id)?;
     output.extend_from_slice(b"<w:");
     output.extend_from_slice(local.as_bytes());
-    output.extend_from_slice(b" xmlns:w=\"");
-    output.extend_from_slice(W_NS.as_bytes());
-    output.extend_from_slice(b"\" xmlns:r=\"");
-    output.extend_from_slice(R_NS.as_bytes());
-    output.extend_from_slice(b"\" r:id=\"");
+    output.extend_from_slice(b" r:id=\"");
     push_merge_attribute(output, id);
     output.extend_from_slice(b"\"/>");
     Ok(())
@@ -23942,7 +24141,7 @@ fn push_relationship_element(output: &mut Vec<u8>, local: &str, id: &str) -> Res
 fn field_map_elements(mappings: &[MailMergeFieldMapping]) -> Result<Vec<u8>> {
     let mut output = Vec::new();
     for role in MERGE_FIELD_ROLES {
-        output.extend_from_slice(format!("<w:fieldMapData xmlns:w=\"{W_NS}\">").as_bytes());
+        output.extend_from_slice(b"<w:fieldMapData>");
         if let Some(mapping) = mappings.iter().find(|item| item.mapped_name == role) {
             oxml_core::xml::reject_non_xml_characters(
                 "mail-merge field name",

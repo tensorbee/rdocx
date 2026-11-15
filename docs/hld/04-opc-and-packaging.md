@@ -48,7 +48,7 @@ owner and schema particle checks precede publication. Unmodeled members,
 namespace scopes, repeated producer values, raw LCID and RefOrder occurrences
 and unrelated package parts remain preserved. Duplicate or ambiguous identities,
 malformed graphs, referenced deletion and stale paths refuse atomically.
-No-op source replacement retains identical source bytes.
+No-op source replacement retains identical source bytes. Authored and replaced source elements declare the bibliography namespace only where their parent's scope does not bind it to that namespace, once on each placed element, and retained producer elements keep their own declarations. A collection part that starts with a byte order mark is edited at its physical offsets and keeps the mark.
 
 Citation and bibliography cache updates use a staged package and only publish
 after every eligible owner succeeds. One recognized unfinished standard branch
@@ -74,7 +74,7 @@ candidate part.
 
 Mail-merge package writes use that same staged package. Settings, the owned
 custom XML store, and at most one recipient-data part are prepared together
-and reopened before the live document changes. Identical bytes do not publish.
+and reopened before the live document changes. Identical bytes do not publish. Generated settings and recipient elements declare only the bindings they use that their parent's scope lacks, a binding counting as held only with the same namespace, once on each placed element.
 A refused graph leaves the previous bytes in place. Embedded table text is
 escaped into the versioned store. The encoded store, including markup, is
 capped at 16 MiB, 1024 columns, and 100000 rows before a large allocation.

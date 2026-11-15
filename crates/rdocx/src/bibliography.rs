@@ -480,14 +480,16 @@ impl SourceXml {
         let mut nodes: Vec<SourceXmlNode> = Vec::new();
         let mut stack: Vec<usize> = Vec::new();
         let mut roots = 0;
+        // Physical offsets: the reader skips a leading byte order mark.
+        let displacement = crate::document::story_xml_source_displacement(xml);
         loop {
-            let start = reader.buffer_position() as usize;
+            let start = displacement + reader.buffer_position() as usize;
             let (namespace, event) = reader
                 .read_resolved_event_into(&mut buffer)
                 .map_err(|error| bibliography_error(format!("invalid source XML: {error}")))?;
             let namespace = namespace_value(namespace)?;
             let event = event.into_owned();
-            let end = reader.buffer_position() as usize;
+            let end = displacement + reader.buffer_position() as usize;
             match event {
                 Event::Start(element) | Event::Empty(element) => {
                     let empty = xml.get(end.saturating_sub(2)..end) == Some(b"/>");
@@ -597,7 +599,7 @@ impl SourceXml {
                     }
                 }
                 Event::DocType(_) => return Err(bibliography_error("DOCTYPE is unsupported")),
-                Event::Decl(_) if start == 0 && roots == 0 => {}
+                Event::Decl(_) if start == displacement && roots == 0 => {}
                 Event::Decl(_) => return Err(bibliography_error("misplaced XML declaration")),
                 Event::Eof => break,
             }
@@ -1480,10 +1482,24 @@ fn source_text_xml(value: &str) -> String {
     quick_xml::escape::escape(value).replace('\r', "&#13;")
 }
 
+/// A bare authored source element. `place_source_xml` declares `b` where its
+/// placement lacks it.
 fn source_element(name: &str, text: &str) -> String {
-    format!(
-        "<b:{name} xmlns:b=\"{BIB_NS}\">{}</b:{name}>",
-        source_text_xml(text)
+    format!("<b:{name}>{}</b:{name}>", source_text_xml(text))
+}
+
+/// Declare `b` on each top-level element of `fragment` when the scope inside
+/// `node`, where the fragment is placed, lacks it.
+fn place_source_xml(xml: &[u8], node: &SourceXmlNode, fragment: &[u8]) -> Result<Vec<u8>> {
+    let start_tag_end = if node.empty {
+        node.full.end
+    } else {
+        node.content.start
+    };
+    crate::field::close_used_namespaces(
+        fragment,
+        &BTreeMap::from([("b".to_owned(), BIB_NS.to_owned())]),
+        &crate::field::element_inner_scope(xml, node.full.start, start_tag_end)?,
     )
 }
 
@@ -1491,7 +1507,7 @@ fn contributor_value_xml(value: &BibliographyAuthor) -> String {
     match value {
         BibliographyAuthor::Corporate(value) => source_element("Corporate", value),
         BibliographyAuthor::People(people) => {
-            let mut xml = format!("<b:NameList xmlns:b=\"{BIB_NS}\">");
+            let mut xml = "<b:NameList>".to_owned();
             for person in people {
                 xml.push_str("<b:Person>");
                 for (name, values) in [
@@ -1514,13 +1530,13 @@ fn contributor_value_xml(value: &BibliographyAuthor) -> String {
 fn contributor_xml(contributor: &BibliographyContributor) -> String {
     let name = contributor.role.xml_name();
     format!(
-        "<b:{name} xmlns:b=\"{BIB_NS}\">{}</b:{name}>",
+        "<b:{name}>{}</b:{name}>",
         contributor_value_xml(&contributor.value)
     )
 }
 
 fn authored_source_xml(source: &BibliographySource) -> String {
-    let mut xml = format!("<b:Source xmlns:b=\"{BIB_NS}\">");
+    let mut xml = "<b:Source>".to_owned();
     xml.push_str(&source_element("Tag", &source.tag));
     xml.push_str(&source_element("SourceType", source.kind.xml_name()));
     xml.push_str(&source_element("Guid", &source.guid));
@@ -1786,7 +1802,11 @@ fn replace_source_xml(
                     }
                     edits.push((
                         node.content.clone(),
-                        contributor_value_xml(&new.value).into_bytes(),
+                        place_source_xml(
+                            &collection.xml,
+                            node,
+                            contributor_value_xml(&new.value).as_bytes(),
+                        )?,
                     ));
                 } else {
                     edits.push((node.full.clone(), Vec::new()));
@@ -1794,7 +1814,7 @@ fn replace_source_xml(
             }
         }
         if replacement_index < source.contributors.len() {
-            appended.push_str(&format!("<b:Author xmlns:b=\"{BIB_NS}\">"));
+            appended.push_str("<b:Author>");
             for contributor in &source.contributors[replacement_index..] {
                 appended.push_str(&contributor_xml(contributor));
             }
@@ -1802,10 +1822,11 @@ fn replace_source_xml(
         }
     }
     if !appended.is_empty() {
+        let node = &parsed.nodes[index];
         edits.push(append_to_source_node(
             &collection.xml,
-            &parsed.nodes[index],
-            appended.as_bytes(),
+            node,
+            &place_source_xml(&collection.xml, node, appended.as_bytes())?,
         )?);
     }
     apply_source_edits(&collection.xml, edits)
@@ -1946,10 +1967,15 @@ impl Document {
         }) {
             return Err(bibliography_error("source identity already exists"));
         }
+        let root = &collection.parsed.nodes[0];
         let edit = append_to_source_node(
             &collection.xml,
-            &collection.parsed.nodes[0],
-            authored_source_xml(source).as_bytes(),
+            root,
+            &place_source_xml(
+                &collection.xml,
+                root,
+                authored_source_xml(source).as_bytes(),
+            )?,
         )?;
         candidate.package.set_part(
             &collection.part,
