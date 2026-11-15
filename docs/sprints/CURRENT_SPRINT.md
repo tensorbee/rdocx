@@ -681,3 +681,11 @@ Actual combined canonical build succeeds in244.234s and the complete40leg public
 ## F-X334 checkpoint owner reconciliation, Q-S961-INT-92
 
 The earlier completed provider checkpoint6221ac5d left its owner codex in CURRENT_SPRINT and run state, although the worker was cleanly retired. The INT clears both active owner labels under existing F334completion metadata, preserving branch/base/head/history and every final rider. This is an existing-story factual bookkeeping correction, with no duplicate feature or product change. Other historical pre-takeover completed-owner labels remain final delivery metadata to reconcile at final acceptance, not active Source leases. Completed-state policy passes256tests2skipped0 with the current checkpoint records.
+
+## F-X363 callback-location coverage, Q-S961-INT-93
+
+Independent design pass1report651f9cf4has0defects1smell0nitpicks. S1cites planA5and the retained body/related assertion bodies: they compare TableCell kind/part/JSONpath/occurrence but not complete original ContentLocation identity. The INT adopts bounded pre-render original-location capture and full callback equality in both existing fixtures, with a discriminating nonzero/different cell index, then actual execution and independent pass2. Existing72private successes remain limited to their actually asserted boundary. This is existingF363A5evidence remediation, not a new production defect or duplicate feature. All canonical/F364LOCAL/final gates remain due.
+
+## F-X343 modeled-owner provider coordination
+
+Q90registered F364's more complete physical modeled-owner and child-state producer repair. F343will inherit that actual integrated helper rather than independently implementing the same producer. Its formal dependency list now includes F364alongside actualdoneF334/F340. Claim remains held pending F364LOCALdone and independent review of this factual ownership refinement. All existing F343acceptance/public/Source/style/related-field behavior remains, with Q8inheritedF340and Q9inheritedF364 evidence distinguished from new F343repair credit.

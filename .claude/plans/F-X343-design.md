@@ -3,7 +3,7 @@
 **Status**: approved
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X334, F-X340
+**Depends on**: F-X334, F-X340, F-X364
 **Test gate**: regression
 
 Revision2 continues the stopped draft under /run-sprint. The draft phase claimed no approval or integrated implementation. The INT approval below follows actual independent closure. The original custody draft a11a7a8b and its results remain historical. The author is Codex INT. An independent agent must review the completed candidate.
@@ -42,7 +42,7 @@ Each affected whole-part scanner computes story_xml_source_displacement once and
 5. whole_paragraph_bookmark_ids.
 6. toc_paragraph_insertions.
 7. word_txbx_paragraph_spans.
-8. modeled_owner_piece_spans.
+8. modeled_owner_piece_spans, inherited from actual F364 provider, no second F343-owned hunk.
 9. legacy_story_paragraphs.
 10. bound_field_source_has_typed_ancestors.
 11. field_source_has_typed_ancestors.
@@ -108,13 +108,13 @@ Port the50case observation vector and every-part comparisons into the existing r
 | Q6 | TOC insertion positions lose displacement | Original public TOC cases and exact insertion, actual unit failures1/8, public changed records14/50 |
 | Q7 | Text-box paragraph positions lose displacement | Physical whole-part paragraph span, actual unit failures2/8, public changed records0/50 |
 | Q8 | Inherited SourceXml offset repair removed | F340 N11 provider control, not a second F343-owned product repair |
-| Q9 | Modeled-owner spans lose displacement | Original nested namespace/public save cases, actual unit failures0/8, public changed records16/50 |
+| Q9 | Inherited F364 modeled-owner spans lose displacement | Original nested namespace/public save cases, actual unit failures0/8, public changed records16/50 |
 | Q10 | Styles append declines mark or loses physical insertion | Valid positive append proof plus every original decline control, actual unit failures1/8, public changed records21/50 |
 | Q79a | Related legacy paragraph scan loses displacement | Header/footer marked enumeration and mutation, actual unit failures1/8, public changed records0/50 |
 | Q79b | Bound ancestor check loses displacement | Actual legacy setter, actual unit failures1/8, public changed records0/50 |
 | Q79c | Typed ancestor check loses displacement | Actual REF cache mutation, actual unit failures1/8, public changed records0/50 |
 
-Historical Q2/Q3/Q4/Q5/Q7 zero-change public observations do not prove equivalence. The direct physical assertions now supply discriminators. A mutant killed only by a direct guard must be labelled that way. Keep compile failures separate from semantic RED and retain each mutant's exact source, logs, binary and restoration proof. All13 current variants compiled successfully and have actual semantic discriminators. Q4/Q5/Q7/Q79a/Q79b/Q79c are direct-guard-only kills. Q8 is inherited F340 evidence, not an F343-owned repair. Q9 is public-only. Every variant retains source, actual unit/public artifacts, logs and exact restoration.
+Historical Q2/Q3/Q4/Q5/Q7 zero-change public observations do not prove equivalence. The direct physical assertions now supply discriminators. A mutant killed only by a direct guard must be labelled that way. Keep compile failures separate from semantic RED and retain each mutant's exact source, logs, binary and restoration proof. All13 current variants compiled successfully and have actual semantic discriminators. Q4/Q5/Q7/Q79a/Q79b/Q79c are direct-guard-only kills. Q8 is inherited F340 evidence, not an F343-owned repair. Q9 is public-only at its historical prototype and now inherits the actual F364 producer rather than a second owned repair. Every variant retains source, actual unit/public artifacts, logs and exact restoration.
 
 ## Test plan
 
@@ -129,6 +129,8 @@ Test gate remains regression. No external oracle is substituted for the byte or 
 
 - docs/hld/04-opc-and-packaging.md: revise pure styles append to allow qualified UTF8 BOM, retaining every other condition and generated-length bound. State physical whole-part coordinates for field/generated/style source edits and prefix preservation. Do not impose physical offsets on local fragment scanners.
 - docs/hld/10-bindings-spec.md: state that supported generated-content and existing related field operations retain admitted behavior with a UTF8 mark. Keep original owner/payload admission, staging and no-new-binding boundaries. Do not promise all header/footer TOCs merely because some scanner reads related parts.
+
+- docs/hld/14-development-backlog.md: sequence after actual F364 modeled-owner provider and state that this helper is inherited without a second implementation.
 
 ## Risk routing
 
@@ -187,3 +189,15 @@ Independent report .claude/reviews/F-X343-design-contract-pass-1.md records0defe
 The INT approves revision2 after independent contract pass2, report921f1404ed663ed24273442caecdc089e4b018e6a9d7c6f0e6d6daf64df09dde, closes N1 with0defects0smells0nitpicks. Q-S961-INT-85 is closed for documentation remediation. The reviewer independently authenticated all4960inputs, all13mutant source/artifact/restoration records, final outputs and precise existing guard replays. The approved contract supplies no actual provider completion or integrated implementation credit.
 
 Claim remains prohibited until actual F334 and F340 implementation checkpoints. At claim reconcile the current integrated F331/F337 sources, run the committed asserting regression against the real predecessor, implement exactly HLD04/HLD10, and obtain a separate independent implementation microscope. Source/risk/binding/Word/hash/CI/three-host final gates remain pending. No provider allowance, supported owner kind or baseline changes through this approval.
+
+## Provider ownership reconciliation before claim
+
+F334is actualLOCALdone at6221ac5d/source8497011c and F340at7090e485/source2ca7ce3b. Historical draft/provider paragraphs above retain their actual old evidence boundary. F364contract is approved at5b97696f and formal implementation is frozen for review, not yet LOCALdone. It owns the same modeled_owner_piece_spans producer in historical F343item8/Q9, with the additional required correction before physical child-state comparisons. F343therefore formally follows F364, preserving its actual reviewed helper exactly and reclassifying Q9as inherited provider evidence. F340SourceXmlQ8remains inherited too. Neither already-fixed producer supplies fictional claim-Base RED or a new F343product hunk. Current actual baseline/fixed assertions and remaining owned scanner/append diffs must be authenticated anew after all actual provider checkpoints. No old Native/Field whole file may overwrite F331/F337/F361/F364or Q88.
+
+This factual ownership/dependency refinement and the following explicit LOCAL gate require independent pass3closure before claim. Earlier independent pass2and INT approval remain historical approval of the stated output/API scope, which is unchanged. No new API, accepted owner, output family, quota or required native rider is introduced or removed. HLD14dependency/ownership metadata is the additional listed impact alongside HLD04/HLD10.
+
+## Explicit genuine LOCAL provider gate
+
+For F359and any formal consumer, require actual canonical claim-Base committed50case regression and direct owned scanner/style semantic RED, with inherited Q8/Q9already-green controls honestly labeled. Fixed committed public50/physical guards/marked append plus original decline controls, every-part namespace and byte decomposition, related marked legacy/REF mutation, applicable current Source/caller controls and exact precise mutants/restoration must pass. Retain known T5two-part67byte repeat growth under F359, rather than calling this idempotence success. HLD04/HLD10intent and HLD14provider metadata must match, strict affected all-target/all-feature checks/fmt/prose/adapters pass, and independent implementation microscope reaches0defects0smells0nitpicks.
+
+Only actual reviewed integration and focused earned interaction qualification, with consumer Base containing this Source ancestor and passed status policies, may use provider-prefix done/completed. Keep this plan approved with all named final workspace/whole A12/Source/resource/binding/Python/CLI/schema/native/Word/oracle/hash49/risk/CI/three-host debt pending. Delivery ledgers and final plan completion wait for actual final acceptance. Independent review and INT confirmation of this named gate are still required, not supplied by this proposed section.

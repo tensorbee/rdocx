@@ -9688,13 +9688,15 @@ After any model edit, the writer saves a run holding retained content with a dec
 
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X334, F-X340
+**Depends on**: F-X334, F-X340, F-X364
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md fields and generated content, 04-opc-and-packaging.md scoped publication.
 
 `rebuild_toc` refuses a main part that starts with a UTF-8 byte order mark with `table of contents instruction XML has no start tag` or `simple heading TOC paragraph has no start tag`, `rebuild_generated_tables` refuses one with `invalid namespace owner marker`, and the bibliography style insertion refuses a `styles.xml` that starts with one with `bibliography: incomplete XML root`, although the same parts without the mark rebuild and save. Found by the F-X334 design contract pass 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-54 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make every field, generated-content and style publisher account for a leading byte order mark the way the story source readers already do, in main, header and footer parts and in `styles.xml`, on `w` and non-default prefix roots, with every saved part scanned. Independent review and its own labelled commit. The hash harness is expected unchanged.
 
 Q-S961-INT-79 records another consumer of the same physical-offset invariant: legacy_story_paragraphs still records uncorrected whole related-part positions (`crates/rdocx/src/field.rs:19678`, `:19719`, `:19725`, `:19815` on the successor prototype). Actual admitted unmarked header/footer text-box form fields enumerate and update, while the marked controls fail enumeration with XmlAttr ExpectedEq74 before the already corrected text-box span reader can complete. Close this in-contract BOM reader gap with the other F-X343 readers. An unqualified formula control and an out-of-generated-length styles fixture are invalid setup evidence, not product findings. Preserve the existing length bound and its fallback, and prove a separate valid marked append fixture.
+
+The modeled-owner whole-part coordinate producer is supplied by F-X364, including physical child entry/exit state. Consume that actual reviewed integrated provider without a second implementation. The other F-X343 field and styles scanners retain this story's physical-coordinate and public behavior contract.
 
 ### F-X344, Import the inline HTML emphasis that Markdown conversion writes
 
