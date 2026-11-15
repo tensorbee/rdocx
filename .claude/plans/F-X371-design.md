@@ -1,6 +1,6 @@
 # F-X371, Preserve bookmark registry membership during TOC ID permutations
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X343
@@ -154,3 +154,11 @@ INT read the complete final candidate9aceef42, handover09189663 and authenticate
 INT corrects proposed numeric fixture premises before execution. An unrelated occupied99 would make the existing allocator start100, invalidating low-ID cycle/chain examples. Use unrelated occupied0 for those actual fixtures and independently assert the generated map before expected role images. Other unrelated nonbookmark fields may still use99. Physical0,1 maps1,2 under existing policy. No original executed value or acceptance expectation changes. Exact spec sections/lines are supplied above and worker HLD impact is exactly the three listed files, with HLD14 dependency/intake owned by INT metadata. Actual current Base semantic RED/fixed GREEN, normal and scoped error premises, ten meaningful compiled kills, independent clean implementation review and strict gates remain due.
 
 The proposed genuine LOCAL provider checkpoint is not yet approved by draft adoption. It requires independent contract closure and explicit INT approval, then actual current A1saved-repeat pipeline and role/COW/Source/error controls, scoped gates, clean microscope and integrated source ancestor. F359 still retains every own fragment/property/geometry/known67 and final obligation. No full workspace/oracle/final rider or delivery is performed or waived here.
+
+## INT contract and genuine LOCAL provider gate approval
+
+Actual independent full pass1 by nonauthor334 is report0e927ef2, zero defects, zero smells and zero nitpicks. INT read it fully and authenticates exact reviewed draftffe27a8c, ten sealed contract inputs and358unchanged current compiler inputs. No confirmation pass is required. Approve the simultaneous original-member role-image contract and the explicitly attributed O1/numeric fixture premise corrections. Existing signatures, original selection/allocation/writer stages, Source authority and all final riders remain unchanged. No implementation result is supplied by this approval.
+
+Explicitly approve A12as a genuine LOCAL provider checkpoint ONLY after current Base post-admission public/direct RED, fixed complete saved-repeat A1and all A2-A9 role/context/error/COW controls, ten meaningful compiled kills or independently justified actual replacements, exact restoration/rebuilt GREEN, listed three HLD changes, strict scoped gates and actual independent implementation microscope0defects0smells0nitpicks. Integrate through the normal validated prepared handoff. Authenticate source/evidence applicability and perform only affected focused canonical reconciliation, including actual ordinary saved-repeat and scoped/role obligations when integration changed their inputs. The completed provider source must be an ancestor of F359consumer Base. No unresolved current public or real Source/error premise may qualify as a passed gate.
+
+Only after that genuine gate passes may INT set existing run state completed and BACKLOG/CURRENT done, clearing owner while this plan stays approved and named final debt remains pending. No AS_BUILT, SPRINT_TRACKER, final plan completion, oracle/fullworkspace/Word/CI/F286/measurement/SemVer claim follows this prefix exception. F359 retains every own fragment/property/geometry/known67 and B1-B3 obligation. Claim still requires current clean preconditions, actual doneF343, fresh exclusive worktree/target and approved-status policy. No Source continuation is implicit before the explicit normal worker grant.
