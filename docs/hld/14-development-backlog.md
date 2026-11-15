@@ -9882,7 +9882,7 @@ Q-S961-INT-80 records the second confirmed schema cause inside F-X358: fresh add
 
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: F-X343, F-X366
+**Depends on**: F-X343, F-X366, F-X371
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md supported TOC rebuild and no-op publication, 12-testing-strategy.md exact surviving boundary-fragment bookmarks and repeat/reopen.
 
@@ -9891,6 +9891,8 @@ Repeated rebuild of unchanged supported TOC end-heading inputs retains another b
 Qualify and deterministically reuse existing complete bookmark pairs that exactly enclose the selected surviving heading fragment under its actual accepted owner and physical field boundaries. Preserve whole-paragraph strictness, source/namespace accounting, duplicate/malformed/crossing rules and all original or already retained markers. No prefix-based deletion, guessed text equality or borrowed owner coordinate. After the first required repair, unchanged eligible fragment rebuild/reopen must keep target and marker count stable with zero new allocations, and retain valid hyperlink/PAGEREF references. Cover begin/end boundaries, aliases/BOM, wrapped markers, multiple exact pairs and TOCs, changed fragments, partial/foreign/refused controls and original marker preservation. Keep current hyperlink+PAGEREF, hyperlink-only and target-free policy. Normal design, actual RED/GREEN, discriminating reuse/strictness mutants, independent review and its own labelled behavior commit are required. The49entry hash baseline remains unchanged and must never be re-recorded. No new public API is selected by registration.
 
 Q-S961-INT-99 belongs to existing F359A12/A5/B3. Unchanged live and reopened rebuilds both retain admitted page-target behavior and stable fragment identity. Resolve current-source, model and authored-name reservation correspondence without replacing live acceptance, removing PAGEREF or changing Source budgets. The distinct actual live unresolved-target refusal remains required remediation alongside reopened repeated growth.
+
+The separately qualified Native registry permutation refusal is owned by Q105/F371. This consumer requires its actual reviewed genuine LOCAL completed source ancestor before claim. Existing fragment eligibility, retained markers, page references, Source work and all original live/reopened acceptance remain unchanged.
 
 ### F-X360, Preserve unquoted UNC hyperlink locations during copied-reference remapping
 
