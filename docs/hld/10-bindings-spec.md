@@ -1533,6 +1533,13 @@ each element they generate, in the story parts and in `styles.xml`, only the
 namespace bindings its position lacks, and declare `w` once on a main part
 root that lacks it. Retained source elements keep their own declarations.
 These are additive pre-1.0 APIs with no Python, WASM or CLI additions.
+Supported generated-content operations and existing related header/footer
+legacy form and field-cache updates retain their admitted owner and payload
+rules on qualified UTF-8 source that starts with a byte order mark. Whole-part
+positions include the mark's physical bytes, while local fragments stay
+relative. Supported scoped updates preserve the source prefix and unrelated
+producer bytes through the existing atomic staging. This does not admit every
+related-part TOC or a broader bibliography payload.
 
 Authority category `None` inserts separate numbered fields for every populated
 category in native order and returns the first checked location. It never

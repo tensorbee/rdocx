@@ -1730,6 +1730,8 @@ fn word_txbx_paragraph_spans(
     inherited: &[(String, String)],
 ) -> Result<Vec<(usize, usize)>> {
     let mut reader = quick_xml::Reader::from_reader(xml);
+    // Physical offsets: the reader skips a leading byte order mark.
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut scopes = vec![inherited.to_vec()];
@@ -1742,7 +1744,7 @@ fn word_txbx_paragraph_spans(
     let mut open = Vec::new();
     let mut spans = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let event = reader
             .read_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid text box drawing XML: {error}")))?;
@@ -1961,12 +1963,13 @@ fn bound_field_source_has_typed_ancestors(
     inherited: &[(String, String)],
 ) -> Result<bool> {
     let mut reader = quick_xml::Reader::from_reader(xml);
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut scopes = vec![inherited.to_vec()];
     let mut ancestors = Vec::<(usize, bool, Vec<u8>)>::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let event = reader
             .read_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid text box field XML: {error}")))?;
@@ -10076,6 +10079,8 @@ fn scan_dynamic_table_spans(
     generated: DynamicOwnerPolicy,
 ) -> Result<Vec<DynamicTocSpan>> {
     let mut reader = NsReader::from_reader(xml);
+    // Physical offsets: the reader skips a leading byte order mark.
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut elements = Vec::<DynamicXmlElement>::new();
@@ -10088,12 +10093,12 @@ fn scan_dynamic_table_spans(
     let mut instruction_depth = None;
 
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid table of contents XML: {error}")))?;
         let word = namespace_is_word(&namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         match event {
             Event::Start(element) => {
                 let local = local_name(element.name().as_ref()).to_vec();
@@ -10511,6 +10516,8 @@ fn simple_heading_toc_edit(
         return Ok(None);
     };
     let mut reader = NsReader::from_reader(xml);
+    // Physical offsets: the reader skips a leading byte order mark.
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     // Qualified ancestor identity, and the finite child-order bits of each node.
@@ -10518,12 +10525,12 @@ fn simple_heading_toc_edit(
     let mut body_bindings = BTreeMap::new();
     let mut candidate: Option<SimpleHeadingTocCandidate> = None;
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid simple heading TOC XML: {error}")))?;
         let word = namespace_is_word(&namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         match event {
             Event::Start(ref element) | Event::Empty(ref element) => {
                 let empty = matches!(event, Event::Empty(_));
@@ -10867,17 +10874,19 @@ fn simple_heading_toc_instruction(raw: &str) -> bool {
 
 fn collect_simple_toc_diagnostics(xml: &[u8]) -> Result<Vec<(usize, String)>> {
     let mut reader = NsReader::from_reader(xml);
+    // Physical offsets: the reader skips a leading byte order mark.
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut elements = Vec::<DynamicXmlElement>::new();
     let mut simple_toc_starts = Vec::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid table of contents XML: {error}")))?;
         let word = namespace_is_word(&namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         match event {
             Event::Start(element) => {
                 let local = local_name(element.name().as_ref()).to_vec();
@@ -12104,18 +12113,20 @@ enum TocParagraphToken {
 
 fn toc_bookmark_marker_offsets(xml: &[u8]) -> Result<HashMap<(i32, bool), usize>> {
     let mut reader = NsReader::from_reader(xml);
+    // Physical offsets: the reader skips a leading byte order mark.
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut elements = Vec::<DynamicXmlElement>::new();
     let mut offsets = HashMap::new();
     let mut paragraph_count = 0usize;
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid table of contents XML: {error}")))?;
         let word = namespace_is_word(&namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         match event {
             Event::Start(element) => {
                 let local = local_name(element.name().as_ref()).to_vec();
@@ -12251,17 +12262,19 @@ fn toc_bookmark_marker_offsets(xml: &[u8]) -> Result<HashMap<(i32, bool), usize>
 
 fn whole_paragraph_bookmark_ids(xml: &[u8]) -> Result<HashSet<i32>> {
     let mut reader = NsReader::from_reader(xml);
+    // Physical offsets: the reader skips a leading byte order mark.
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut elements = Vec::<DynamicXmlElement>::new();
     let mut paragraphs = Vec::<Vec<TocParagraphToken>>::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid table of contents XML: {error}")))?;
         let word = namespace_is_word(&namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         match event {
             Event::Start(element) => {
                 let local = local_name(element.name().as_ref()).to_vec();
@@ -13323,17 +13336,19 @@ fn insert_toc_bookmarks_xml(
 
 fn toc_paragraph_insertions(xml: &[u8]) -> Result<Vec<TocParagraphInsertion>> {
     let mut reader = NsReader::from_reader(xml);
+    // Physical offsets: the reader skips a leading byte order mark.
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut elements = Vec::<DynamicXmlElement>::new();
     let mut paragraphs = Vec::<TocParagraphInsertion>::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid table of contents XML: {error}")))?;
         let word = namespace_is_word(&namespace);
-        let after = reader.buffer_position() as usize;
+        let after = source_displacement + reader.buffer_position() as usize;
         match event {
             Event::Start(element) => {
                 let local = local_name(element.name().as_ref()).to_vec();
@@ -19871,6 +19886,7 @@ fn legacy_story_paragraphs(
 ) -> Result<Vec<LegacyStoryParagraph>> {
     validate_story_document_declarations_and_doctype(xml)?;
     let mut reader = NsReader::from_reader(xml);
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut stack = Vec::<LegacyStoryElementKind>::new();
@@ -19888,7 +19904,7 @@ fn legacy_story_paragraphs(
         PackageStoryKind::Comments | PackageStoryKind::Document => false,
     };
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid package story XML: {error}")))?;
@@ -19929,13 +19945,13 @@ fn legacy_story_paragraphs(
                             Error::Other(format!("invalid package story paragraph: {error}"))
                         })?;
                 } else if kind.is_none() && word && local == b"p" {
-                    let start_after = reader.buffer_position() as usize;
+                    let start_after = source_displacement + reader.buffer_position() as usize;
                     reader
                         .read_to_end_into(element.name(), &mut Vec::new())
                         .map_err(|error| {
                             Error::Other(format!("invalid package story paragraph: {error}"))
                         })?;
-                    let end = reader.buffer_position() as usize;
+                    let end = source_displacement + reader.buffer_position() as usize;
                     let fragment = paragraph_fragment_with_bindings(
                         &xml[before..end],
                         start_after - before,
@@ -20025,7 +20041,7 @@ fn legacy_story_paragraphs(
                     )
                     .is_none()
                 {
-                    let end = reader.buffer_position() as usize;
+                    let end = source_displacement + reader.buffer_position() as usize;
                     let fragment = paragraph_fragment_with_bindings(
                         &xml[before..end],
                         end - before,
@@ -20891,11 +20907,12 @@ fn field_source_has_typed_ancestors(
     paragraph_start: usize,
 ) -> Result<bool> {
     let mut reader = NsReader::from_reader(xml);
+    let source_displacement = crate::document::story_xml_source_displacement(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut ancestors = Vec::<(usize, bool, Vec<u8>)>::new();
     loop {
-        let before = reader.buffer_position() as usize;
+        let before = source_displacement + reader.buffer_position() as usize;
         let (namespace, event) = reader
             .read_resolved_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid package paragraph XML: {error}")))?;
@@ -25278,6 +25295,226 @@ fn decode_merge_table(xml: &[u8]) -> Result<MailMergePackageSource> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fx343_marked_control_heading_reuses_its_whole_paragraph_bookmark() {
+        let toc = issue289_simple("", "", r#" TOC \o "1-3" \h "#, "<w:r><w:t>old</w:t></w:r>");
+        let heading = r#"<w:sdt><w:sdtPr/><w:sdtContent><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:bookmarkStart w:id="7" w:name="Whole"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p></w:sdtContent></w:sdt>"#;
+        for prefix in ["", "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>"] {
+            let mut seed = issue289_document(&format!("{toc}{heading}"));
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+            let raw = format!(
+                r#"{prefix}<w:document xmlns:w="{W_NS}"><w:body>{toc}{heading}<w:sectPr/></w:body></w:document>"#
+            );
+            package.set_part("/word/document.xml", raw.into_bytes());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+            let report = document.rebuild_toc().unwrap();
+            assert_eq!(report.entry_count, 1, "{prefix:?}");
+            let saved = document.to_bytes().unwrap();
+            let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+            let xml = package.get_part("/word/document.xml").unwrap();
+            assert!(xml.starts_with(prefix.as_bytes()));
+            assert!(String::from_utf8_lossy(xml).contains("w:anchor=\"Whole\""));
+            let mut reopened = Document::from_bytes(&saved).unwrap();
+            assert_eq!(reopened.rebuild_toc().unwrap().entry_count, 1);
+        }
+    }
+
+    #[test]
+    fn fx343_marked_related_textboxes_support_legacy_and_cached_field_updates() {
+        let mut failures = Vec::new();
+        for (root, relation, part, content_type) in [
+            (
+                "hdr",
+                "header",
+                "/word/header.xml",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            ),
+            (
+                "ftr",
+                "footer",
+                "/word/footer.xml",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+            ),
+        ] {
+            for marked in [false, true] {
+                for legacy in [false, true] {
+                    let case = format!("{root} marked={marked} legacy={legacy}");
+                    let observed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        let result = if legacy {
+                            fx298_form("slot")
+                        } else {
+                            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF Target </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>old</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#.to_owned()
+                        };
+                        let drawing = fx298_text_box(73, &format!("<w:p>{result}</w:p>"));
+                        let prefix = if marked {
+                            "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                        } else {
+                            ""
+                        };
+                        let related = format!(
+                            r#"{prefix}<w:{root} xmlns:w="{W_NS}">{drawing}<w:p><w:r><w:t>keep</w:t></w:r></w:p></w:{root}>"#
+                        );
+                        let mut seed = Document::new();
+                        let mut package =
+                            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                                .unwrap();
+                        package.get_or_create_part_rels("/word/document.xml").add_with_id("rIdStory", &format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{relation}"), &part[6..]);
+                        package.content_types.add_override(part, content_type);
+                        package.set_part(part, related.into_bytes());
+                        let main = format!(
+                            r#"<w:document xmlns:w="{W_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:bookmarkStart w:id="8" w:name="Target"/><w:r><w:t>target-new</w:t></w:r><w:bookmarkEnd w:id="8"/></w:p><w:sectPr><w:{relation}Reference w:type="default" r:id="rIdStory"/></w:sectPr></w:body></w:document>"#
+                        );
+                        package.set_part("/word/document.xml", main.into_bytes());
+                        let mut bytes = std::io::Cursor::new(Vec::new());
+                        package.write_to(&mut bytes).unwrap();
+                        let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+                        if legacy {
+                            let fields = document.legacy_form_fields().unwrap();
+                            assert_eq!(fields.len(), 1, "{case}");
+                            assert_eq!(fields[0].name.as_deref(), Some("slot"));
+                            let updated = document
+                                .set_legacy_form_field_value(
+                                    part,
+                                    fields[0].ordinal,
+                                    LegacyFormFieldValue::Text("new".into()),
+                                )
+                                .unwrap();
+                            assert_eq!(updated.value, LegacyFormFieldValue::Text("new".into()));
+                        } else {
+                            let context = FieldEvaluationContext {
+                                now: Some(FieldDateTime {
+                                    year: 2026,
+                                    month: 11,
+                                    day: 14,
+                                    hour: 12,
+                                    minute: 34,
+                                    second: 56,
+                                }),
+                                ..Default::default()
+                            };
+                            document.update_fields(&context).unwrap();
+                        }
+                        let saved = document.to_bytes().unwrap();
+                        let package =
+                            OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+                        let raw = package.get_part(part).unwrap();
+                        assert!(raw.starts_with(prefix.as_bytes()), "{case}");
+                        let text = String::from_utf8_lossy(raw);
+                        assert!(text.contains("keep"), "{case}: {text}");
+                        let reopened = Document::from_bytes(&saved).unwrap();
+                        if legacy {
+                            assert_eq!(
+                                reopened.legacy_form_fields().unwrap()[0].value,
+                                LegacyFormFieldValue::Text("new".into())
+                            );
+                        } else {
+                            assert!(text.contains(">target-new</w:t>"), "{case}: {text}");
+                            assert!(!text.contains(">old</w:t>"), "{case}: {text}");
+                        }
+                    }));
+                    if observed.is_err() {
+                        failures.push(case);
+                    }
+                }
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "failed actual Native cases: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn fx343_diagnostics_report_physical_offsets_without_using_the_edit_reader() {
+        let paragraph =
+            issue289_simple("", "", r#" TOC \o "1-3" \h "#, "<w:r><w:t>old</w:t></w:r>");
+        for prefix in ["", "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>"] {
+            let xml = format!(
+                r#"{prefix}<w:document xmlns:w="{W_NS}"><w:body>{paragraph}</w:body></w:document>"#
+            );
+            let expected = xml.find("<w:fldSimple").unwrap();
+            let diagnostics = collect_simple_toc_diagnostics(xml.as_bytes()).unwrap();
+            assert_eq!(diagnostics.len(), 1);
+            assert_eq!(diagnostics[0].0, expected, "{prefix:?}");
+        }
+    }
+
+    #[test]
+    fn fx343_simple_heading_edits_accept_independently_located_physical_targets() {
+        let paragraph =
+            issue289_simple("", "", r#" TOC \o "1-3" \h "#, "<w:r><w:t>old</w:t></w:r>");
+        for prefix in ["", "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>"] {
+            let xml = format!(
+                r#"{prefix}<w:document xmlns:w="{W_NS}"><w:body>{paragraph}</w:body></w:document>"#
+            );
+            let start = xml.find("<w:fldSimple").unwrap();
+            let end = xml.find("</w:fldSimple>").unwrap() + "</w:fldSimple>".len();
+            let edit =
+                simple_heading_toc_edit(xml.as_bytes(), &[(start, "independent target".into())])
+                    .unwrap()
+                    .unwrap();
+            assert_eq!((edit.start, edit.end), (start, end));
+            let mut changed = xml.as_bytes().to_vec();
+            changed.splice(edit.start..edit.end, edit.replacement.clone());
+            assert_eq!(&changed[..start], &xml.as_bytes()[..start]);
+            assert_eq!(
+                &changed[start + edit.replacement.len()..],
+                &xml.as_bytes()[end..]
+            );
+            assert_eq!(
+                scan_dynamic_table_spans(&changed, DynamicOwnerPolicy::Toc)
+                    .unwrap()
+                    .len(),
+                1
+            );
+        }
+    }
+
+    #[test]
+    fn fx343_bookmark_markers_report_physical_source_bytes() {
+        let inner = r#"<w:p><w:bookmarkStart w:id="7" w:name="Whole"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p>"#;
+        for prefix in ["", "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>"] {
+            let xml = format!(
+                r#"{prefix}<w:document xmlns:w="{W_NS}"><w:body>{inner}</w:body></w:document>"#
+            );
+            let markers = toc_bookmark_marker_offsets(xml.as_bytes()).unwrap();
+            assert_eq!(markers.len(), 2);
+            assert_eq!(markers[&(7, true)], xml.find("<w:bookmarkStart").unwrap());
+            assert_eq!(markers[&(7, false)], xml.find("<w:bookmarkEnd").unwrap());
+        }
+    }
+
+    #[test]
+    fn fx343_whole_paragraph_bookmarks_validate_the_actual_marked_control_slice() {
+        let inner = r#"<w:sdt><w:sdtPr/><w:sdtContent><w:p><w:bookmarkStart w:id="7" w:name="Whole"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p></w:sdtContent></w:sdt>"#;
+        for prefix in ["", "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>"] {
+            let xml = format!(
+                r#"{prefix}<w:document xmlns:w="{W_NS}"><w:body>{inner}</w:body></w:document>"#
+            );
+            let ids = whole_paragraph_bookmark_ids(xml.as_bytes()).unwrap();
+            assert_eq!(ids, std::collections::HashSet::from([7]), "{prefix:?}");
+        }
+    }
+
+    #[test]
+    fn fx343_textbox_paragraph_spans_index_the_actual_whole_part() {
+        let paragraph = "<w:p><w:r><w:t>inside</w:t></w:r></w:p>";
+        let drawing = fx298_text_box(71, paragraph);
+        for prefix in ["", "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>"] {
+            let xml = format!(r#"{prefix}<w:hdr xmlns:w="{W_NS}">{drawing}</w:hdr>"#);
+            let spans = word_txbx_paragraph_spans(xml.as_bytes(), &[]).unwrap();
+            let start = xml.find(paragraph).unwrap();
+            let end = start + paragraph.find("</w:p>").unwrap();
+            assert_eq!(spans, vec![(start, end)], "{prefix:?}");
+            assert_eq!(
+                &xml.as_bytes()[spans[0].0..spans[0].1],
+                &paragraph.as_bytes()[..paragraph.len() - "</w:p>".len()]
+            );
+        }
+    }
 
     #[test]
     fn reference_switches_keep_operand_spans_and_lexical_bytes() {

@@ -420490,3 +420490,2513 @@ fn fx342_m1_drawing_uri_identity_agrees_in_model_and_story_publication() {
         "F342 M1 public decoded-identity failures {failures:?}"
     );
 }
+
+#[test]
+fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
+    use std::collections::BTreeMap;
+    struct Observation {
+        vector: String,
+        parts: BTreeMap<String, Vec<u8>>,
+        packages: BTreeMap<String, Vec<u8>>,
+    }
+    use std::io::Cursor;
+
+    use quick_xml::events::{BytesStart, Event};
+    use rdocx::Document;
+    use sha2::{Digest, Sha256};
+
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+
+    fn sha8(bytes: &[u8]) -> String {
+        let digest = Sha256::digest(bytes);
+        digest.iter().take(4).map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// Each start tag below the root that declares a binding it already inherits.
+    fn redundant(xml: &[u8]) -> Vec<String> {
+        let mut reader = quick_xml::Reader::from_reader(xml);
+        let mut stack: Vec<BTreeMap<String, String>> = vec![BTreeMap::new()];
+        let mut found = Vec::new();
+        let mut depth = 0usize;
+        let mut visit = |element: &BytesStart<'_>,
+                         stack: &mut Vec<BTreeMap<String, String>>,
+                         depth: usize,
+                         push: bool| {
+            let inherited = stack.last().unwrap().clone();
+            let mut scope = inherited.clone();
+            let name = String::from_utf8_lossy(element.name().as_ref()).into_owned();
+            for attribute in element.attributes() {
+                let attribute = attribute.unwrap();
+                let key = String::from_utf8_lossy(attribute.key.as_ref()).into_owned();
+                let prefix = if key == "xmlns" {
+                    Some(String::new())
+                } else {
+                    key.strip_prefix("xmlns:").map(str::to_owned)
+                };
+                if let Some(prefix) = prefix {
+                    let value = attribute
+                        .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                        .unwrap()
+                        .into_owned();
+                    if depth > 0 && inherited.get(&prefix) == Some(&value) {
+                        found.push(format!("{name} {key}"));
+                    }
+                    scope.insert(prefix, value);
+                }
+            }
+            if push {
+                stack.push(scope);
+            }
+        };
+        loop {
+            match reader.read_event().unwrap() {
+                Event::Start(element) => {
+                    visit(&element, &mut stack, depth, true);
+                    depth += 1;
+                }
+                Event::Empty(element) => visit(&element, &mut stack, depth, false),
+                Event::End(_) => {
+                    stack.pop();
+                    depth -= 1;
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        found
+    }
+
+    /// The namespace each `keep` attribute resolves to, in document order.
+    fn keep_namespaces(xml: &[u8]) -> Vec<String> {
+        let mut reader = quick_xml::reader::NsReader::from_reader(xml);
+        let mut found = Vec::new();
+        loop {
+            match reader.read_event() {
+                Ok(Event::Start(element)) | Ok(Event::Empty(element)) => {
+                    for attribute in element.attributes() {
+                        let attribute = attribute.unwrap();
+                        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                        if local.as_ref() == b"keep" {
+                            found.push(format!("{namespace:?}"));
+                        }
+                    }
+                }
+                Ok(Event::Eof) | Err(_) => break,
+                _ => {}
+            }
+        }
+        found
+    }
+
+    /// Every element or attribute prefix, and every `mc` token prefix, that no
+    /// in-scope declaration binds.
+    fn unresolved(xml: &[u8]) -> Vec<String> {
+        let mut reader = quick_xml::Reader::from_reader(xml);
+        let mut stack: Vec<BTreeMap<String, String>> =
+            vec![BTreeMap::from([("xml".to_owned(), "x".to_owned())])];
+        let mut missing = Vec::new();
+        let mut visit =
+            |element: &BytesStart<'_>, stack: &mut Vec<BTreeMap<String, String>>, push: bool| {
+                let mut scope = stack.last().unwrap().clone();
+                let mut attributes = Vec::new();
+                for attribute in element.attributes() {
+                    let attribute = attribute.unwrap();
+                    let key = String::from_utf8(attribute.key.as_ref().to_vec()).unwrap();
+                    let value = attribute
+                        .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                        .unwrap()
+                        .into_owned();
+                    if key == "xmlns" {
+                        scope.insert(String::new(), value);
+                    } else if let Some(prefix) = key.strip_prefix("xmlns:") {
+                        scope.insert(prefix.to_owned(), value);
+                    } else {
+                        attributes.push((key, value));
+                    }
+                }
+                let name = String::from_utf8(element.name().as_ref().to_vec()).unwrap();
+                let element_mc = name
+                    .split_once(':')
+                    .is_some_and(|(p, _)| scope.get(p).map(String::as_str) == Some(MC));
+                if let Some((prefix, _)) = name.split_once(':')
+                    && !scope.contains_key(prefix)
+                {
+                    missing.push(format!("element {name}"));
+                }
+                for (key, value) in attributes {
+                    let local = match key.split_once(':') {
+                        Some((prefix, local)) => {
+                            if !scope.contains_key(prefix) {
+                                missing.push(format!("attribute {key}"));
+                            }
+                            let is_mc = scope.get(prefix).map(String::as_str) == Some(MC);
+                            if is_mc { Some(local.to_owned()) } else { None }
+                        }
+                        None => (element_mc && key == "Requires").then(|| key.clone()),
+                    };
+                    if matches!(
+                        local.as_deref(),
+                        Some("Ignorable" | "ProcessContent" | "MustUnderstand" | "Requires")
+                    ) {
+                        for token in value.split_whitespace() {
+                            let prefix = token.split_once(':').map_or(token, |(p, _)| p);
+                            if !scope.contains_key(prefix) {
+                                missing.push(format!("value {key}={token}"));
+                            }
+                        }
+                    }
+                }
+                if push {
+                    stack.push(scope);
+                }
+            };
+        loop {
+            match reader.read_event() {
+                Ok(Event::Start(element)) => visit(&element, &mut stack, true),
+                Ok(Event::Empty(element)) => visit(&element, &mut stack, false),
+                Ok(Event::End(_)) => {
+                    stack.pop();
+                }
+                Ok(Event::Eof) => break,
+                Err(error) => {
+                    missing.push(format!("parse error {error}"));
+                    break;
+                }
+                _ => {}
+            }
+        }
+        missing
+    }
+
+    /// Every element or attribute name whose conventional prefix (`w`, `r`, `b`,
+    /// `mc`, `wp`) resolves to a namespace other than its OOXML one.
+    fn foreign(xml: &[u8]) -> Vec<String> {
+        const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        const B: &str = "http://schemas.openxmlformats.org/officeDocument/2006/bibliography";
+        const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+        let expected = |prefix: &str| match prefix {
+            "w" => Some(W),
+            "r" => Some(R),
+            "b" => Some(B),
+            "mc" => Some(MC),
+            "wp" => Some(WP),
+            _ => None,
+        };
+        let mut reader = quick_xml::Reader::from_reader(xml);
+        let mut stack: Vec<BTreeMap<String, String>> = vec![BTreeMap::new()];
+        let mut found = Vec::new();
+        let mut visit =
+            |element: &BytesStart<'_>, stack: &mut Vec<BTreeMap<String, String>>, push: bool| {
+                let mut scope = stack.last().unwrap().clone();
+                let mut names = vec![String::from_utf8_lossy(element.name().as_ref()).into_owned()];
+                for attribute in element.attributes() {
+                    let attribute = attribute.unwrap();
+                    let key = String::from_utf8_lossy(attribute.key.as_ref()).into_owned();
+                    if let Some(prefix) = key.strip_prefix("xmlns:") {
+                        scope.insert(
+                            prefix.to_owned(),
+                            attribute
+                                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                                .unwrap()
+                                .into_owned(),
+                        );
+                    } else if key != "xmlns" {
+                        names.push(key);
+                    }
+                }
+                for name in names {
+                    if let Some((prefix, _)) = name.split_once(':')
+                        && let (Some(want), Some(have)) = (expected(prefix), scope.get(prefix))
+                        && have != want
+                    {
+                        found.push(name);
+                    }
+                }
+                if push {
+                    stack.push(scope);
+                }
+            };
+        loop {
+            match reader.read_event() {
+                Ok(Event::Start(element)) => visit(&element, &mut stack, true),
+                Ok(Event::Empty(element)) => visit(&element, &mut stack, false),
+                Ok(Event::End(_)) => {
+                    stack.pop();
+                }
+                Ok(Event::Eof) | Err(_) => break,
+                _ => {}
+            }
+        }
+        found
+    }
+
+    /// In marked mode, return the part as a producer writing a UTF-8 byte order
+    /// mark and an XML declaration would store it.
+    fn marked(xml: &[u8], mark: bool) -> Vec<u8> {
+        if !mark || xml.starts_with(b"\xEF\xBB\xBF") {
+            return xml.to_vec();
+        }
+        let mut out = b"\xEF\xBB\xBF".to_vec();
+        if !xml.starts_with(b"<?xml") {
+            out.extend_from_slice(br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#);
+        }
+        out.extend_from_slice(xml);
+        out
+    }
+
+    fn package_with(mark: bool, document: &mut Document, parts: &[(&str, String)]) -> Document {
+        let bytes = document.to_bytes().unwrap();
+        let mut package = oxml_opc::OpcPackage::from_reader(Cursor::new(bytes)).unwrap();
+        // F-X343: in the marked mode the main part and `styles.xml` carry the
+        // mark even when the leg does not replace them.
+        for name in ["/word/document.xml", "/word/styles.xml"] {
+            if !parts.iter().any(|(part, _)| *part == name)
+                && let Some(xml) = package.get_part(name).map(<[u8]>::to_vec)
+            {
+                package.set_part(name, marked(&xml, mark));
+            }
+        }
+        for (name, xml) in parts {
+            package.set_part(name, marked(xml.as_bytes(), mark));
+        }
+        let mut out = Cursor::new(Vec::new());
+        package.write_to(&mut out).unwrap();
+        Document::from_bytes(out.get_ref()).unwrap()
+    }
+
+    fn report(
+        name: &str,
+        outcome: String,
+        document: &mut Document,
+        dump: &std::cell::RefCell<Observation>,
+    ) {
+        use std::fmt::Write;
+        let bytes = document.to_bytes().unwrap();
+        assert!(
+            dump.borrow_mut()
+                .packages
+                .insert(name.to_owned(), bytes.clone())
+                .is_none()
+        );
+        let reopen = match Document::from_bytes(&bytes) {
+            Ok(_) => "reopens".to_owned(),
+            Err(error) => format!("reopen error {error}"),
+        };
+        let package = oxml_opc::OpcPackage::from_reader(Cursor::new(bytes)).unwrap();
+        let mut names = package
+            .zip_entries()
+            .unwrap()
+            .into_iter()
+            .map(|(name, bytes)| {
+                (
+                    format!("/{}", name.trim_start_matches('/')),
+                    bytes.into_owned(),
+                )
+            })
+            .filter(|(part, _)| part.ends_with(".xml") || part.ends_with(".rels"))
+            .collect::<Vec<_>>();
+        names.sort();
+        let mut dump = dump.borrow_mut();
+        writeln!(dump.vector, "LEG {name} | {outcome} | {reopen}").unwrap();
+        for (part, xml) in names {
+            writeln!(
+                dump.vector,
+                "  PART {part} {} {} redundant={} {:?} unresolved={:?} keep={:?} foreign={}",
+                xml.len(),
+                sha8(&xml),
+                redundant(&xml).len(),
+                redundant(&xml),
+                unresolved(&xml),
+                keep_namespaces(&xml),
+                foreign(&xml).len()
+            )
+            .unwrap();
+            assert!(dump.parts.insert(format!("{name}|{part}"), xml).is_none());
+        }
+    }
+
+    fn source(tag: &str, last: &str, title: &str, year: &str) -> rdocx::BibliographySource {
+        rdocx::BibliographySource {
+            tag: tag.into(),
+            guid: format!(
+                "{{F334AD00-0000-4000-8000-0000000000{}}}",
+                &tag[tag.len() - 2..]
+            ),
+            kind: rdocx::BibliographySourceKind::Book,
+            locale: None,
+            contributors: vec![rdocx::BibliographyContributor {
+                role: rdocx::BibliographyContributorRole::Author,
+                value: rdocx::BibliographyAuthor::People(vec![rdocx::BibliographyPerson {
+                    last: vec![last.into()],
+                    first: vec!["Ada".into()],
+                    middle: Vec::new(),
+                }]),
+            }],
+            properties: vec![
+                rdocx::BibliographyProperty {
+                    field: rdocx::BibliographySourceField::Title,
+                    value: title.into(),
+                },
+                rdocx::BibliographyProperty {
+                    field: rdocx::BibliographySourceField::Year,
+                    value: year.into(),
+                },
+            ],
+        }
+    }
+
+    fn with_sources() -> Document {
+        with_style(rdocx::BibliographyStyle::ApaSixthEdition)
+    }
+
+    fn with_style(style: rdocx::BibliographyStyle) -> Document {
+        let mut document = Document::new();
+        document
+            .add_bibliography_source(&source("SRC01", "Lovelace", "Engines", "1843"))
+            .unwrap();
+        document
+            .add_bibliography_source(&source("SRC02", "Babbage", "Passages", "1864"))
+            .unwrap();
+        document
+            .set_bibliography_options(&rdocx::BibliographyOptions {
+                style,
+                locale: None,
+                locale_filter: None,
+                tags: Vec::new(),
+            })
+            .unwrap();
+        document
+    }
+
+    fn body(prefix: &str, root_ns: &str, inner: &str) -> String {
+        format!(
+            r#"<{prefix}:document xmlns:{prefix}="{W}"{root_ns}><{prefix}:body>{inner}<{prefix}:sectPr/></{prefix}:body></{prefix}:document>"#
+        )
+    }
+
+    fn complex(prefix: &str, instruction: &str, cache: &str) -> String {
+        let p = prefix;
+        format!(
+            r#"<{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> {instruction} </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r>{cache}<{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r>"#
+        )
+    }
+
+    fn headings(p: &str) -> String {
+        ["Alpha", "Beta", "Gamma"]
+        .iter()
+        .map(|text| {
+            format!(r#"<{p}:p><{p}:pPr><{p}:pStyle {p}:val="Heading1"/></{p}:pPr><{p}:r><{p}:t>{text}</{p}:t></{p}:r></{p}:p>"#)
+        })
+        .collect()
+    }
+
+    fn captions(p: &str) -> String {
+        ["One", "Two"]
+        .iter()
+        .enumerate()
+        .map(|(index, text)| {
+            format!(
+                r#"<{p}:p><{p}:pPr><{p}:pStyle {p}:val="Caption"/></{p}:pPr><{p}:r><{p}:t xml:space="preserve">Figure </{p}:t></{p}:r>{}<{p}:r><{p}:t xml:space="preserve">: {text}</{p}:t></{p}:r></{p}:p>"#,
+                complex(p, "SEQ Figure \\* ARABIC", &format!(r#"<{p}:r><{p}:t>{}</{p}:t></{p}:r>"#, index + 1))
+            )
+        })
+        .collect()
+    }
+
+    fn outcome<T: std::fmt::Debug>(result: rdocx::Result<T>) -> String {
+        match result {
+            Ok(value) => format!("ok {value:?}"),
+            Err(error) => format!("err {error}"),
+        }
+    }
+
+    fn run(mark: bool) -> Observation {
+        let dump = std::cell::RefCell::new(Observation {
+            vector: String::new(),
+            parts: BTreeMap::new(),
+            packages: BTreeMap::new(),
+        });
+        let main = "/word/document.xml";
+
+        // T1. Dynamic TOC through insert_toc and rebuild_toc.
+        let mut document = Document::new();
+        document.add_paragraph("Alpha").style("Heading1");
+        document.add_paragraph("Beta").style("Heading2");
+        document.insert_toc(0, 2).unwrap();
+        let mut document = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+        report("T1-toc-dynamic", result, &mut document, &dump);
+
+        // T2. Producer TOC whose begin and end paragraphs are entries: the entry
+        // boundary path reuses their roots and writes new entry paragraphs.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p><{p}:pPr><{p}:pStyle {p}:val="TOC1"/></{p}:pPr><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old one</{p}:t></{p}:r></{p}:p><{p}:p><{p}:pPr><{p}:pStyle {p}:val="TOC1"/></{p}:pPr><{p}:r><{p}:t>Old two</{p}:t></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
+                headings(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+            let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+            report(
+                &format!("T2-toc-entry-boundary-{p}"),
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+
+        // T3. Simple heading TOC, converted to a complex field and rebuilt.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p><{p}:fldSimple {p}:instr="TOC \o &quot;1-3&quot; \h"><{p}:r><{p}:t>stored toc</{p}:t></{p}:r></{p}:fldSimple></{p}:p>{}"#,
+                headings(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+            let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+            report(
+                &format!("T3-toc-simple-heading-{p}"),
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+
+        // T4. Dynamic TOC with a separate end paragraph, producer XML.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
+                headings(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+            let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+            report(&format!("T4-toc-generic-{p}"), result, &mut document, &dump);
+        }
+
+        // T5. Dynamic TOC whose end paragraph is itself a heading, so that
+        // heading's bookmark start is written as an end boundary start.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old</{p}:t></{p}:r></{p}:p><{p}:p><{p}:pPr><{p}:pStyle {p}:val="Heading1"/></{p}:pPr><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r><{p}:r><{p}:t>Omega</{p}:t></{p}:r></{p}:p>{}"#,
+                headings(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+            let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+            report(
+                &format!("T5-toc-end-heading-{p}"),
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+
+        // G5. Simple table of figures in a paragraph that rebinds a prefix its
+        // parent binds, with a cache attribute in that prefix.
+        {
+            let p = "w";
+            let inner = format!(
+                r#"<w:p xmlns:x="urn:fx334:paragraph"><w:fldSimple w:instr="TOC \h \c &quot;Figure&quot;"><w:r><w:rPr><w:rStyle x:keep="1" w:val="Strong"/></w:rPr><w:t>old</w:t></w:r></w:fldSimple></w:p>{}"#,
+                captions(p)
+            );
+            let mut document = package_with(
+                mark,
+                &mut Document::new(),
+                &[(main, body(p, r#" xmlns:x="urn:fx334:root""#, &inner))],
+            );
+            let result = outcome(
+                document
+                    .rebuild_generated_tables()
+                    .map(|r| (r.figure_entries, r.diagnostics)),
+            );
+            report("G5-tof-simple-rebound-prefix", result, &mut document, &dump);
+        }
+
+        // G1. Complex table of figures over two complex SEQ captions.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p>{}</{p}:p><{p}:p><{p}:r><{p}:t>after</{p}:t></{p}:r></{p}:p>{}"#,
+                complex(
+                    p,
+                    r#"TOC \h \c "Figure""#,
+                    &format!(r#"<{p}:r><{p}:t>old figures</{p}:t></{p}:r>"#)
+                ),
+                captions(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+            let result = outcome(
+                document
+                    .rebuild_generated_tables()
+                    .map(|r| (r.figure_entries, r.diagnostics)),
+            );
+            report(&format!("G1-tof-complex-{p}"), result, &mut document, &dump);
+        }
+
+        // G2. Simple table of figures, normalized to a complex owner then rebuilt.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p><{p}:fldSimple {p}:instr="TOC \h \c &quot;Figure&quot;"><{p}:r><{p}:t>old simple figures</{p}:t></{p}:r></{p}:fldSimple></{p}:p>{}"#,
+                captions(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+            let result = outcome(
+                document
+                    .rebuild_generated_tables()
+                    .map(|r| (r.figure_entries, r.diagnostics)),
+            );
+            report(&format!("G2-tof-simple-{p}"), result, &mut document, &dump);
+        }
+
+        // G3. Simple table of figures whose field declares its own binding.
+        {
+            let p = "w";
+            let inner = format!(
+                r#"<w:p><w:fldSimple xmlns:x="urn:fx334:producer" w:instr="TOC \h \c &quot;Figure&quot;"><w:r><w:t>old</w:t></w:r><w:r><w:rPr><w:rStyle x:keep="1" w:val="Strong"/></w:rPr><w:t>x</w:t></w:r></w:fldSimple></w:p>{}"#,
+                captions(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, "", &inner))]);
+            let result = outcome(
+                document
+                    .rebuild_generated_tables()
+                    .map(|r| (r.figure_entries, r.diagnostics)),
+            );
+            report("G3-tof-simple-own-binding", result, &mut document, &dump);
+        }
+
+        // B1. Complex citations, one and two sources.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p><{p}:r><{p}:t xml:space="preserve">See </{p}:t></{p}:r>{}<{p}:r><{p}:t xml:space="preserve"> and </{p}:t></{p}:r>{}</{p}:p>"#,
+                complex(
+                    p,
+                    r#"CITATION SRC01 \l 1033"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD1</{p}:t></{p}:r>"#)
+                ),
+                complex(
+                    p,
+                    r#"CITATION SRC01 \l 1033 \m SRC02"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD2</{p}:t></{p}:r>"#)
+                ),
+            );
+            let mut document =
+                package_with(mark, &mut with_sources(), &[(main, body(p, "", &inner))]);
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(&format!("B1-citation-{p}"), result, &mut document, &dump);
+        }
+
+        // B2. Citation with a MERGEFORMAT cache.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p>{}</{p}:p>"#,
+                complex(
+                    p,
+                    r#"CITATION SRC01 \l 1033 \m SRC02 \* MERGEFORMAT"#,
+                    &format!(
+                        r#"<{p}:r><{p}:rPr><{p}:lang {p}:val="en-US"/></{p}:rPr><{p}:t>OLD</{p}:t></{p}:r>"#
+                    )
+                ),
+            );
+            let mut document = package_with(
+                mark,
+                &mut with_style(rdocx::BibliographyStyle::Ieee),
+                &[(main, body(p, "", &inner))],
+            );
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(
+                &format!("B2-citation-mergeformat-{p}"),
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+
+        // B3. Complex bibliography in one paragraph, two entries, trailing text.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p>{}<{p}:r><{p}:t>AFTER</{p}:t></{p}:r></{p}:p>"#,
+                complex(
+                    p,
+                    r#"BIBLIOGRAPHY \l 1033"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD BIBLIOGRAPHY</{p}:t></{p}:r>"#)
+                ),
+            );
+            let mut document =
+                package_with(mark, &mut with_sources(), &[(main, body(p, "", &inner))]);
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(
+                &format!("B3-bibliography-one-paragraph-{p}"),
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+
+        // B4. Complex bibliography over two paragraphs, first paragraph with its
+        // own paragraph properties.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p><{p}:pPr><{p}:jc {p}:val="center"/></{p}:pPr><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> BIBLIOGRAPHY \l 1033 </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>OLD ONE</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:t>OLD TWO</{p}:t></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>"#,
+            );
+            let mut document =
+                package_with(mark, &mut with_sources(), &[(main, body(p, "", &inner))]);
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(
+                &format!("B4-bibliography-two-paragraphs-{p}"),
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+
+        // B5. One-paragraph bibliography whose paragraph declares a binding its
+        // trailing content uses.
+        {
+            let p = "w";
+            let inner = format!(
+                r#"<w:p xmlns:x="urn:fx334:producer">{}<w:r><w:rPr><w:rStyle x:keep="1" w:val="Strong"/></w:rPr><w:t>AFTER</w:t></w:r></w:p>"#,
+                complex(p, r#"BIBLIOGRAPHY \l 1033"#, r#"<w:r><w:t>OLD</w:t></w:r>"#),
+            );
+            let mut document =
+                package_with(mark, &mut with_sources(), &[(main, body(p, "", &inner))]);
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(
+                "B5-bibliography-paragraph-own-binding",
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+
+        // B6. Simple bibliography, normalized then rebuilt.
+        for p in ["w", "ns0"] {
+            let inner = format!(
+                r#"<{p}:p><{p}:fldSimple {p}:instr="BIBLIOGRAPHY \l 1033"><{p}:r><{p}:t>OLD SIMPLE</{p}:t></{p}:r></{p}:fldSimple></{p}:p>"#,
+            );
+            let mut document =
+                package_with(mark, &mut with_sources(), &[(main, body(p, "", &inner))]);
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(
+                &format!("B6-bibliography-simple-{p}"),
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+
+        // B7. Repeat: a second update of B4's output.
+        {
+            let p = "w";
+            let inner = format!(
+                r#"<{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> BIBLIOGRAPHY \l 1033 </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>OLD ONE</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:t>OLD TWO</{p}:t></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>"#,
+            );
+            let mut document =
+                package_with(mark, &mut with_sources(), &[(main, body(p, "", &inner))]);
+            let first_result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| r.rebuilt_bibliographies),
+            );
+            if first_result.starts_with("err") {
+                println!("LEG B7-bibliography-repeat-first | {first_result} | not saved");
+            }
+            let first = document.to_bytes().unwrap();
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            let same = document.to_bytes().unwrap() == first;
+            report(
+                &format!("B7-bibliography-repeat-same={same}"),
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+
+        // H1. Citation in a header whose root binds w, and in one whose root
+        // binds the Word namespace only to ns0.
+        for p in ["w", "ns0"] {
+            let mut seed = with_sources();
+            seed.add_paragraph("Body");
+            seed.set_header("Header");
+            let header = format!(
+                r#"<{p}:hdr xmlns:{p}="{W}"><{p}:p>{}{}</{p}:p></{p}:hdr>"#,
+                complex(
+                    p,
+                    r#"CITATION SRC01 \l 1033"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD1</{p}:t></{p}:r>"#)
+                ),
+                complex(
+                    p,
+                    r#"CITATION SRC01 \l 1033 \m SRC02"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD2</{p}:t></{p}:r>"#)
+                ),
+            );
+            let mut document = package_with(mark, &mut seed, &[("/word/header1.xml", header)]);
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(
+                &format!("H1-header-citation-{p}"),
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+
+        // X1 to X5. A part whose root binds Word only as ns0, with an earlier
+        // paragraph that binds `w` itself, so the story wrapper's root scope
+        // binds `w` while the bibliography paragraph's ancestors do not.
+        let lead = format!(r#"<w:p xmlns:w="{W}"><w:r><w:t>Intro</w:t></w:r></w:p>"#);
+        let p = "ns0";
+        let b4 = format!(
+            r#"<{p}:p><{p}:pPr><{p}:jc {p}:val="center"/></{p}:pPr><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> BIBLIOGRAPHY \l 1033 </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>OLD ONE</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:t>OLD TWO</{p}:t></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>"#
+        );
+        {
+            let mut document = package_with(
+                mark,
+                &mut with_sources(),
+                &[(main, body(p, "", &format!("{lead}{b4}")))],
+            );
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(
+                "X1-bibliography-two-paragraphs-ns0-lead",
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+        {
+            let b3 = format!(
+                r#"<{p}:p><{p}:pPr><{p}:jc {p}:val="center"/></{p}:pPr>{}<{p}:r><{p}:t>AFTER</{p}:t></{p}:r></{p}:p>"#,
+                complex(
+                    p,
+                    r#"BIBLIOGRAPHY \l 1033"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD</{p}:t></{p}:r>"#)
+                ),
+            );
+            let mut document = package_with(
+                mark,
+                &mut with_sources(),
+                &[(main, body(p, "", &format!("{lead}{b3}")))],
+            );
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(
+                "X2-bibliography-one-paragraph-own-properties-ns0-lead",
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+        {
+            let mut seed = with_sources();
+            seed.add_paragraph("Body");
+            seed.set_header("Header");
+            let header = format!(r#"<{p}:hdr xmlns:{p}="{W}">{lead}{b4}</{p}:hdr>"#);
+            let mut document = package_with(mark, &mut seed, &[("/word/header1.xml", header)]);
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(
+                "X3-header-bibliography-ns0-lead",
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+        {
+            let toc = format!(
+                r#"<{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
+                headings(p)
+            );
+            let mut document = package_with(
+                mark,
+                &mut Document::new(),
+                &[(main, body(p, "", &format!("{lead}{toc}")))],
+            );
+            let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+            report("X4-toc-generic-ns0-lead", result, &mut document, &dump);
+            let begin_binds_w =
+                toc.replacen(&format!("<{p}:p>"), &format!(r#"<{p}:p xmlns:w="{W}">"#), 1);
+            let mut document = package_with(
+                mark,
+                &mut Document::new(),
+                &[(main, body(p, "", &begin_binds_w))],
+            );
+            let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+            report(
+                "X4b-toc-generic-ns0-begin-binds-w",
+                result,
+                &mut document,
+                &dump,
+            );
+        }
+        {
+            let tof = format!(
+                r#"<{p}:p>{}</{p}:p><{p}:p><{p}:r><{p}:t>after</{p}:t></{p}:r></{p}:p>{}"#,
+                complex(
+                    p,
+                    r#"TOC \h \c "Figure""#,
+                    &format!(r#"<{p}:r><{p}:t>old figures</{p}:t></{p}:r>"#)
+                ),
+                captions(p)
+            );
+            let mut document = package_with(
+                mark,
+                &mut Document::new(),
+                &[(main, body(p, "", &format!("{lead}{tof}")))],
+            );
+            let result = outcome(
+                document
+                    .rebuild_generated_tables()
+                    .map(|r| (r.figure_entries, r.diagnostics)),
+            );
+            report("X5-tof-complex-ns0-lead", result, &mut document, &dump);
+        }
+
+        // B8 and B9. The Bibliography style inserted into a styles part whose
+        // root binds Word only as ns0, with content and empty.
+        for (name, styles) in [
+            (
+                "B8-bibliography-styles-ns0",
+                format!(
+                    r#"<ns0:styles xmlns:ns0="{W}"><ns0:style ns0:type="paragraph" ns0:default="1" ns0:styleId="Normal"><ns0:name ns0:val="Normal"/></ns0:style></ns0:styles>"#
+                ),
+            ),
+            (
+                "B9-bibliography-styles-ns0-empty",
+                format!(r#"<ns0:styles xmlns:ns0="{W}"/>"#),
+            ),
+        ] {
+            let p = "w";
+            let inner = format!(
+                r#"<{p}:p>{}<{p}:r><{p}:t>AFTER</{p}:t></{p}:r></{p}:p>"#,
+                complex(
+                    p,
+                    r#"BIBLIOGRAPHY \l 1033"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD BIBLIOGRAPHY</{p}:t></{p}:r>"#)
+                ),
+            );
+            let mut document = package_with(
+                mark,
+                &mut with_sources(),
+                &[(main, body(p, "", &inner)), ("/word/styles.xml", styles)],
+            );
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(name, result, &mut document, &dump);
+        }
+
+        // BOM legs (pass 2 D1). The probe's fixtures with a UTF-8 byte order mark
+        // and an XML declaration before the root.
+        let bom = "\u{FEFF}<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
+        for p in ["w", "ns0"] {
+            let b1 = format!(
+                r#"<{p}:p><{p}:r><{p}:t xml:space="preserve">See </{p}:t></{p}:r>{}<{p}:r><{p}:t xml:space="preserve"> and </{p}:t></{p}:r>{}</{p}:p>"#,
+                complex(
+                    p,
+                    r#"CITATION SRC01 \l 1033"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD1</{p}:t></{p}:r>"#)
+                ),
+                complex(
+                    p,
+                    r#"CITATION SRC01 \l 1033 \m SRC02"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD2</{p}:t></{p}:r>"#)
+                ),
+            );
+            let mut document = package_with(
+                mark,
+                &mut with_sources(),
+                &[(main, format!("{bom}{}", body(p, "", &b1)))],
+            );
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(&format!("BOM-B1-{p}"), result, &mut document, &dump);
+            let b4 = format!(
+                r#"<{p}:p><{p}:pPr><{p}:jc {p}:val="center"/></{p}:pPr><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> BIBLIOGRAPHY \l 1033 </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>OLD ONE</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:t>OLD TWO</{p}:t></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>"#
+            );
+            let mut document = package_with(
+                mark,
+                &mut with_sources(),
+                &[(main, format!("{bom}{}", body(p, "", &b4)))],
+            );
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(&format!("BOM-B4-{p}"), result, &mut document, &dump);
+            let mut seed = with_sources();
+            seed.add_paragraph("Body");
+            seed.set_header("Header");
+            let header = format!(r#"{bom}<{p}:hdr xmlns:{p}="{W}">{b1}</{p}:hdr>"#);
+            let mut document = package_with(mark, &mut seed, &[("/word/header1.xml", header)]);
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report(&format!("BOMH-H1-{p}"), result, &mut document, &dump);
+        }
+        // BOM controls: the pre-existing TOC and simple-table refusals (F-X343).
+        {
+            let p = "w";
+            let toc = format!(
+                r#"<{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
+                headings(p)
+            );
+            let mut document = package_with(
+                mark,
+                &mut Document::new(),
+                &[(main, format!("{bom}{}", body(p, "", &toc)))],
+            );
+            let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+            report("BOM-T4-toc-generic-w", result, &mut document, &dump);
+        }
+
+        // FW legs (pass 2 S2). A main part whose root binds `w` to a foreign
+        // namespace and Word only as ns0, so the writer-root guarantee is empty.
+        let fw = r#" xmlns:w="urn:fx334:foreign""#;
+        {
+            let p = "ns0";
+            let b1 = format!(
+                r#"<{p}:p><{p}:r><{p}:t xml:space="preserve">See </{p}:t></{p}:r>{}<{p}:r><{p}:t xml:space="preserve"> and </{p}:t></{p}:r>{}</{p}:p>"#,
+                complex(
+                    p,
+                    r#"CITATION SRC01 \l 1033"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD1</{p}:t></{p}:r>"#)
+                ),
+                complex(
+                    p,
+                    r#"CITATION SRC01 \l 1033 \m SRC02"#,
+                    &format!(r#"<{p}:r><{p}:t>OLD2</{p}:t></{p}:r>"#)
+                ),
+            );
+            let mut document = package_with(mark, &mut with_sources(), &[(main, body(p, fw, &b1))]);
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report("FW-B1-citation", result, &mut document, &dump);
+            let b4 = format!(
+                r#"<{p}:p><{p}:pPr><{p}:jc {p}:val="center"/></{p}:pPr><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> BIBLIOGRAPHY \l 1033 </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>OLD ONE</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:t>OLD TWO</{p}:t></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>"#
+            );
+            let mut document = package_with(mark, &mut with_sources(), &[(main, body(p, fw, &b4))]);
+            let result = outcome(
+                document
+                    .update_bibliography()
+                    .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+            );
+            report("FW-B4-bibliography", result, &mut document, &dump);
+            let entry = format!(
+                r#"<{p}:p><{p}:pPr><{p}:pStyle {p}:val="TOC1"/></{p}:pPr><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old one</{p}:t></{p}:r></{p}:p><{p}:p><{p}:pPr><{p}:pStyle {p}:val="TOC1"/></{p}:pPr><{p}:r><{p}:t>Old two</{p}:t></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
+                headings(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, fw, &entry))]);
+            let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+            report("FW-T2-toc-entry-boundary", result, &mut document, &dump);
+            let simple = format!(
+                r#"<{p}:p><{p}:fldSimple {p}:instr="TOC \o &quot;1-3&quot; \h"><{p}:r><{p}:t>stored toc</{p}:t></{p}:r></{p}:fldSimple></{p}:p>{}"#,
+                headings(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, fw, &simple))]);
+            let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+            report("FW-T3-toc-simple-heading", result, &mut document, &dump);
+            let generic = format!(
+                r#"<{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="begin"/></{p}:r><{p}:r><{p}:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </{p}:instrText></{p}:r><{p}:r><{p}:fldChar {p}:fldCharType="separate"/></{p}:r><{p}:r><{p}:t>Old</{p}:t></{p}:r></{p}:p><{p}:p><{p}:r><{p}:fldChar {p}:fldCharType="end"/></{p}:r></{p}:p>{}"#,
+                headings(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, fw, &generic))]);
+            let result = outcome(document.rebuild_toc().map(|r| r.entry_count));
+            report("FW-T4-toc-generic", result, &mut document, &dump);
+            let tof = format!(
+                r#"<{p}:p><{p}:fldSimple {p}:instr="TOC \h \c &quot;Figure&quot;"><{p}:r><{p}:t>old simple figures</{p}:t></{p}:r></{p}:fldSimple></{p}:p>{}"#,
+                captions(p)
+            );
+            let mut document =
+                package_with(mark, &mut Document::new(), &[(main, body(p, fw, &tof))]);
+            let result = outcome(
+                document
+                    .rebuild_generated_tables()
+                    .map(|r| (r.figure_entries, r.diagnostics)),
+            );
+            report("FW-G2-tof-simple", result, &mut document, &dump);
+        }
+        dump.into_inner()
+    }
+
+    const EXPECTED_PLAIN: &str = r####"LEG T1-toc-dynamic | ok 2 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1877 f495a975 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6622 ccd09559 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T2-toc-entry-boundary-w | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1678 ca7fc7cd redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1877 ff8b07f4 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T3-toc-simple-heading-w | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1680 b0c75d8e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1827 c220013c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T4-toc-generic-w | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1700 cdf88d1b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T4-toc-generic-ns0 | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1883 76aaf7ea redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T5-toc-end-heading-w | ok 4 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2135 f20552ff redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T5-toc-end-heading-ns0 | ok 4 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2334 8b854213 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2544 a755a6f5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6563 c4362843 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G1-tof-complex-w | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2549 ea653521 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6563 c4362843 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G1-tof-complex-ns0 | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2734 c33e062e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6563 c4362843 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G2-tof-simple-w | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6563 c4362843 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G2-tof-simple-ns0 | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2672 d53751bb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6563 c4362843 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G3-tof-simple-own-binding | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6563 c4362843 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B1-citation-w | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 964 351255f7 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B1-citation-ns0 | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1131 9ad5a83d redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B2-citation-mergeformat-w | ok (1, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 478 2c39f8f1 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B2-citation-mergeformat-ns0 | ok (1, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 597 1fc23669 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B3-bibliography-one-paragraph-w | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B3-bibliography-one-paragraph-ns0 | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1442 261ba95d redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B4-bibliography-two-paragraphs-w | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1284 5c930c28 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B4-bibliography-two-paragraphs-ns0 | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1411 d3a10363 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B5-bibliography-paragraph-own-binding | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1421 fdb17aae redundant=0 [] unresolved=[] keep=["Bound(Namespace(\"urn:fx334:producer\"))"] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B6-bibliography-simple-w | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1282 6ace21f5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B6-bibliography-simple-ns0 | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1373 d9096d9b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B7-bibliography-repeat-same=true | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1284 5c930c28 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG H1-header-citation-w | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/header1.xml 831 0d773a3a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG H1-header-citation-ns0 | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/header1.xml 1189 34625e7b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X1-bibliography-two-paragraphs-ns0-lead | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1520 4b772b1c redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X2-bibliography-one-paragraph-own-properties-ns0-lead | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1600 1e4a51b6 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/header1.xml 1902 3309ac2e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X4-toc-generic-ns0-lead | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1992 e8e4bda5 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1954 565d53c4 redundant=1 ["ns0:p xmlns:w"] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X5-tof-complex-ns0-lead | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2772 7b383adf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6563 c4362843 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B8-bibliography-styles-ns0 | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 467 59be97d8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B9-bibliography-styles-ns0-empty | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 358 f8a387a9 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOM-B1-w | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOM-B4-w | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOMH-H1-w | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/header1.xml 984 d7f6ea9f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOM-B1-ns0 | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOM-B4-ns0 | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/header1.xml 1358 aca9c5e0 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOM-T4-toc-generic-w | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-B1-citation | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1372 c8e6e28e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-B4-bibliography | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1865 ad897669 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6655 8e6c5bb5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-T2-toc-entry-boundary | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2899 b5e9cf38 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-T3-toc-simple-heading | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2920 935e84b9 redundant=1 ["w:r xmlns:w"] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-T4-toc-generic | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2479 d712f827 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed `w` namespace | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1217 82c08755 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+"####;
+    const EXPECTED_MARKED: &str = r####"LEG T1-toc-dynamic | ok 2 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1877 f495a975 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6622 ccd09559 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T2-toc-entry-boundary-w | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1736 5db0dbc9 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1935 d5d4a600 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T3-toc-simple-heading-w | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1738 7c684313 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1885 01c4fd74 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T4-toc-generic-w | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T4-toc-generic-ns0 | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1941 bd8a715e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T5-toc-end-heading-w | ok 4 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2193 df8cfbdc redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG T5-toc-end-heading-ns0 | ok 4 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2392 f0d0b39e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2544 a755a6f5 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6566 5998c571 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G1-tof-complex-w | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2549 ea653521 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6566 5998c571 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G1-tof-complex-ns0 | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2734 c33e062e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6566 5998c571 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G2-tof-simple-w | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6566 5998c571 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G2-tof-simple-ns0 | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2672 d53751bb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6566 5998c571 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG G3-tof-simple-own-binding | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6566 5998c571 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B1-citation-w | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B1-citation-ns0 | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B2-citation-mergeformat-w | ok (1, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 536 6eb88f80 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B2-citation-mergeformat-ns0 | ok (1, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 655 1f2b4058 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B3-bibliography-one-paragraph-w | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1369 2d17bd1a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B3-bibliography-one-paragraph-ns0 | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1500 5e987fb4 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B4-bibliography-two-paragraphs-w | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B4-bibliography-two-paragraphs-ns0 | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B5-bibliography-paragraph-own-binding | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1479 8b0276f8 redundant=0 [] unresolved=[] keep=["Bound(Namespace(\"urn:fx334:producer\"))"] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B6-bibliography-simple-w | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1340 bff3ab75 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B6-bibliography-simple-ns0 | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1431 14b53a2c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B7-bibliography-repeat-same=true | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG H1-header-citation-w | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/header1.xml 889 ff4dddf9 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG H1-header-citation-ns0 | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/header1.xml 1247 7c931e00 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X1-bibliography-two-paragraphs-ns0-lead | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1578 05d6f0db redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X2-bibliography-one-paragraph-own-properties-ns0-lead | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1658 2f13017a redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/header1.xml 1960 5f4abf23 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X4-toc-generic-ns0-lead | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2050 a593aff3 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2012 6944560e redundant=1 ["ns0:p xmlns:w"] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG X5-tof-complex-ns0-lead | ok (2, []) | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2772 7b383adf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6566 5998c571 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B8-bibliography-styles-ns0 | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1369 2d17bd1a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 525 9e436d35 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG B9-bibliography-styles-ns0-empty | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1369 2d17bd1a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 416 9ae018d4 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOM-B1-w | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOM-B4-w | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOMH-H1-w | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/header1.xml 984 d7f6ea9f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOM-B1-ns0 | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOM-B4-ns0 | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/header1.xml 1358 aca9c5e0 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG BOM-T4-toc-generic-w | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-B1-citation | ok (2, 0, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1430 d8c18cca redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-B4-bibliography | ok (0, 1, []) | reopens
+  PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1923 775eaaca redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6658 50113eeb redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-T2-toc-entry-boundary | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2957 c47d20e1 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-T3-toc-simple-heading | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2978 f70e573a redundant=1 ["w:r xmlns:w"] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-T4-toc-generic | ok 3 | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 2537 15acd2dc redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6547 fdb6ed0a redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed `w` namespace | reopens
+  PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1275 1d828a2c redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6469 aaf587f2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
+"####;
+
+    let plain = run(false);
+    let marked = run(true);
+    println!(
+        "F343 PLAIN VECTOR\n{}F343 MARKED VECTOR\n{}",
+        plain.vector, marked.vector
+    );
+    assert_eq!(
+        plain
+            .vector
+            .lines()
+            .filter(|line| line.starts_with("LEG "))
+            .count(),
+        50
+    );
+    assert_eq!(
+        marked
+            .vector
+            .lines()
+            .filter(|line| line.starts_with("LEG "))
+            .count(),
+        50
+    );
+    assert_eq!(
+        plain.parts.keys().collect::<Vec<_>>(),
+        marked.parts.keys().collect::<Vec<_>>()
+    );
+    let mut mismatches = Vec::new();
+    for (mode, actual, expected) in [
+        ("plain", &plain.vector, EXPECTED_PLAIN),
+        ("marked", &marked.vector, EXPECTED_MARKED),
+    ] {
+        for (index, (actual, expected)) in actual.lines().zip(expected.lines()).enumerate() {
+            if actual != expected {
+                mismatches.push(format!(
+                    "{mode} row{index}: actual={actual} expected={expected}"
+                ));
+            }
+        }
+        assert_eq!(
+            actual.lines().count(),
+            expected.lines().count(),
+            "complete every-part vector {mode}"
+        );
+    }
+    let mut decomposition = [0usize; 3];
+    let declaration = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
+    for (key, plain_part) in &plain.parts {
+        let marked_part = &marked.parts[key];
+        let relation = if marked_part == plain_part {
+            Some(0)
+        } else if marked_part.strip_prefix(b"\xEF\xBB\xBF") == Some(plain_part.as_slice()) {
+            Some(1)
+        } else if marked_part
+            .strip_prefix(b"\xEF\xBB\xBF")
+            .and_then(|p| p.strip_prefix(declaration))
+            == Some(plain_part.as_slice())
+        {
+            Some(2)
+        } else {
+            None
+        };
+        if let Some(relation) = relation {
+            decomposition[relation] += 1;
+        } else {
+            mismatches.push(format!("non-prefix byte delta {key}"));
+        }
+    }
+    println!("F343 BYTE DECOMPOSITION {decomposition:?}");
+    assert_eq!(plain.parts.len(), 586);
+    if decomposition != [497, 52, 37] {
+        mismatches.push(format!("byte decomposition {decomposition:?}"));
+    }
+    for (mode, observation) in [("plain", &plain), ("marked", &marked)] {
+        let mut repeat_deltas = BTreeMap::new();
+        let mut checked = 0;
+        for (leg, bytes) in &observation.packages {
+            let mut document = Document::from_bytes(bytes).unwrap();
+            let result = if leg.contains("-toc") {
+                outcome(document.rebuild_toc().map(|r| r.entry_count))
+            } else if leg.contains("-tof") {
+                outcome(
+                    document
+                        .rebuild_generated_tables()
+                        .map(|r| (r.figure_entries, r.diagnostics)),
+                )
+            } else {
+                outcome(
+                    document
+                        .update_bibliography()
+                        .map(|r| (r.updated_citations, r.rebuilt_bibliographies, r.diagnostics)),
+                )
+            };
+            let repeated = std::cell::RefCell::new(Observation {
+                vector: String::new(),
+                parts: BTreeMap::new(),
+                packages: BTreeMap::new(),
+            });
+            report(leg, result, &mut document, &repeated);
+            let repeated = repeated.into_inner();
+            assert_eq!(
+                repeated.parts.keys().collect::<Vec<_>>(),
+                observation
+                    .parts
+                    .keys()
+                    .filter(|key| key.starts_with(&format!("{leg}|")))
+                    .collect::<Vec<_>>(),
+                "re-update part membership {mode} {leg}"
+            );
+            for (key, next) in &repeated.parts {
+                checked += 1;
+                let original = &observation.parts[key];
+                if next != original {
+                    repeat_deltas
+                        .insert(key.clone(), next.len() as isize - original.len() as isize);
+                }
+            }
+            let first_line = observation
+                .vector
+                .lines()
+                .find(|line| line.starts_with(&format!("LEG {leg} | ")))
+                .unwrap();
+            assert_eq!(
+                repeated.vector.lines().next().unwrap().contains(" | ok "),
+                first_line.contains(" | ok "),
+                "same admitted re-update {mode} {leg}"
+            );
+        }
+        println!("F343 REUPDATE {mode} parts={checked} deltas={repeat_deltas:?}");
+        assert_eq!(checked, 586);
+        let known = BTreeMap::from([
+            (
+                "T5-toc-end-heading-ns0|/word/document.xml".to_owned(),
+                67isize,
+            ),
+            (
+                "T5-toc-end-heading-w|/word/document.xml".to_owned(),
+                67isize,
+            ),
+        ]);
+        if repeat_deltas != known {
+            mismatches.push(format!("re-update {mode}: {repeat_deltas:?}"));
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "F343 complete public vector mismatches: {mismatches:#?}"
+    );
+}

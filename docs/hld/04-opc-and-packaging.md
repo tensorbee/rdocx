@@ -2342,12 +2342,19 @@ removal deletes every definition with that ID. A newly introduced defect, or
 an additional occurrence of an existing defect, rejects the candidate. Strict
 whole-graph validation remains available to report producer defects.
 
+Whole-part field, generated-content and styles source positions count physical
+bytes, including a leading UTF-8 byte order mark. Local fragment positions stay
+relative. Supported scoped updates preserve the source prefix and unrelated
+producer bytes. Existing owner, payload, namespace and atomic staging rules
+remain in force.
+
 Styles-part publication preserves original bytes for a proved pure append,
 including TOC entry styles, public style addition and other appended styles.
 The predicate requires unchanged defaults, opaque children and every old style
 record in both the authored and generated models, one explicit canonical
 `w:styles` root with identical decoded namespace declarations in source and
-generated output, no byte order mark or non-UTF-8 declaration, and direct
+generated output, UTF-8 bytes with an optional leading byte order mark and no
+non-UTF-8 declaration, and direct
 `w:style` spans whose counts match both parsed models. Root aliases, locally
 rescoped or alias-spelled direct styles, root text, a root child after the
 style run and nonappend edits keep the exact full-writer result. Insertion

@@ -3033,10 +3033,13 @@ fn appended_styles_source_ranges(
         note_style_append_extent(probe, bytes.len());
         #[cfg(not(test))]
         let _ = (probe, advance);
-        if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) || std::str::from_utf8(bytes).is_err() {
+        if std::str::from_utf8(bytes).is_err() {
             return Ok(None);
         }
         let mut reader = quick_xml::Reader::from_reader(bytes);
+        // Physical offsets: the reader skips a leading byte order mark, which
+        // stays in place before the declaration.
+        let source_displacement = story_xml_source_displacement(bytes);
         let mut buffer = Vec::new();
         let scanned = (|| -> Result<Option<StylesScan>> {
             let mut root: Option<Vec<(String, String)>> = None;
@@ -3050,12 +3053,14 @@ fn appended_styles_source_ranges(
                 let Ok(before) = usize::try_from(reader.buffer_position()) else {
                     return Ok(None);
                 };
+                let before = source_displacement + before;
                 let event = reader
                     .read_event_into(&mut buffer)
                     .map_err(rdocx_oxml::OxmlError::from)?;
                 let Ok(after) = usize::try_from(reader.buffer_position()) else {
                     return Ok(None);
                 };
+                let after = source_displacement + after;
                 match event {
                     Event::Decl(declaration) if root.is_none() => {
                         if let Some(encoding) = declaration.encoding() {
@@ -63310,6 +63315,74 @@ mod tests {
         for (name, (counts, _, invalid)) in observations {
             assert_eq!((counts, invalid), ([1, 0, 1, 0, 0], false), "{name}");
         }
+        // The original plain Normal-only mark remains a length-domain decline.
+        // This separate retained-property case makes a valid append shorter than full emission.
+        let normal = normal.replace("</w:style>", "<w:pPr><w:keepNext/></w:pPr></w:style>");
+        let source = format!("\u{feff}{declaration}{opening}{normal}</w:styles>");
+        let mut document = style_append_document(source.as_bytes());
+        document
+            .add_style(StyleBuilder::paragraph(
+                "AppendedUnproved",
+                "Appended Unproved",
+            ))
+            .unwrap();
+        let generated = style_append_full_writer(&document, source.as_bytes());
+        let generated_model = CT_Styles::from_xml(&generated).unwrap();
+        let suffix = style_append_generated_suffix(&generated, 1);
+        let insertion = source.rfind("</w:style>").unwrap() + "</w:style>".len();
+        let expected = [
+            &source.as_bytes()[..insertion],
+            suffix.as_slice(),
+            &source.as_bytes()[insertion..],
+        ]
+        .concat();
+        assert!(
+            expected.len() <= generated.len(),
+            "marked fixture must remain inside the existing generated-length domain"
+        );
+        assert!(rdocx_oxml::document::begin_word_part_parse_observation());
+        assert!(begin_style_append_observation());
+        FX282_STYLES_WORK.set([0, 0]);
+        document.flush_to_package(None).unwrap();
+        let work = FX282_STYLES_WORK.get();
+        let observed = end_style_append_observation().unwrap();
+        let parses = rdocx_oxml::document::end_word_part_parse_observation().unwrap();
+        let published = style_append_published(&document);
+        assert_eq!(
+            published, expected,
+            "marked source prefix, declaration, Normal style and root tail stay literal"
+        );
+        let cache = document.styles_part_cache.as_ref().unwrap();
+        assert_eq!(*cache.parsed, generated_model);
+        assert!(cache.emitted_model.is_none());
+        let (old, full, moved) = (
+            style_append_u64(source.len()),
+            style_append_u64(generated.len()),
+            style_append_u64(suffix.len()),
+        );
+        assert_eq!(work, [2, 2]);
+        assert_eq!(
+            observed,
+            (
+                [1, 1, 0, 0, 0],
+                [old, full, old - 3, full, moved, old, 2],
+                false
+            )
+        );
+        assert_eq!(parses.0[2], [2, 2, 0, 0]);
+        assert_eq!(parses.1[2], full + old + moved);
+        assert!(!parses.2);
+        FX282_STYLES_WORK.set([0, 0]);
+        document.flush_to_package(None).unwrap();
+        assert_eq!(FX282_STYLES_WORK.get(), [0, 0]);
+        assert_eq!(style_append_published(&document), expected);
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        assert_eq!(
+            reopened.package.get_part("/word/styles.xml"),
+            Some(expected.as_slice())
+        );
+        assert_eq!(*reopened.styles, *document.styles);
     }
 
     #[test]
