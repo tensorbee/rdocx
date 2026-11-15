@@ -1,12 +1,12 @@
 # F-X344, Import the writer's inline emphasis
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X335
 **Test gate**: regression
 
-Normal design revision5 organized by INT after independent documentary S1 closure and current-Base readiness4. It reconciles specific citations, normal local-versus-final execution and a proposed genuine LOCAL provider gate for F351. It remains draft, not approved. No product edits or Cargo execution in this drafting phase. A coordinated Source lease in the selected normal or explicitly bounded prototype route precedes executable work. This designer cannot independently review this design or implementation.
+Normal design revision5 organized by INT after independent documentary S1 closure and current-Base readiness4. It reconciles specific citations, normal local-versus-final execution and a proposed genuine LOCAL provider gate for F351. INT now approves this contract and the exact genuine LOCAL provider gate after independent full and affected closure0defects0smells0nitpicks. No product edit, execution or acceptance is inferred. A coordinated Source lease in the selected normal or explicitly bounded prototype route precedes executable work. This designer cannot independently review this design or implementation.
 
 ## Contract and source pin
 
@@ -190,9 +190,9 @@ Run the nine precise mutations sequentially with successful compiler, named actu
 
 After Source is stable, affected fmt/check/strict Clippy, Native/local cases, prose/adapters/diff, HLD10 and actual independent implementation microscope until0D0S0N supply scoped evidence. Consume applicable passing observations, do not repeat broad/native/oracle checks for paperwork. Final delivery still requires the actual final union.
 
-### Proposed genuine LOCAL provider gate before F351
+### INT-approved genuine LOCAL provider gate before F351
 
-F351 formally depends on F344 and must inherit its actual integrated source. Proposed genuine LOCAL gate is the current claimed six-tag implementation's complete local mark/drop/pairing/priority/resource/direct-file-template contract above, exact current F337 guards, bounded current-writer native composition, nine meaningful mutations, affected strict scoped checks, HLD10 and actual independent clean contract/microscope. This gate is an actual Native regression gate and contains no unperformed external oracle. It must pass and be integrated before a provider checkpoint can record done/completed for the formal F351 edge. Reviewed-only status is insufficient. INT approval of this exact gate is still pending independent full contract closure.
+F351 formally depends on F344 and must inherit its actual integrated source. The INT-approved genuine LOCAL gate is the current claimed six-tag implementation's complete local mark/drop/pairing/priority/resource/direct-file-template contract above, exact current F337 guards, bounded current-writer native composition, nine meaningful mutations, affected strict scoped checks, HLD10 and actual independent clean contract/microscope. This gate is an actual Native regression gate and contains no unperformed external oracle. It must pass and be integrated before a provider checkpoint can record done/completed for the formal F351 edge. Reviewed-only status is insufficient. INT explicitly approves this exact gate after independent full and affected contract closure. Its actual execution and integrated qualification remain pending.
 
 At that explicitly approved prefix exception, plan stays approved and all named final riders stay pending, with no AS_BUILT or SPRINT_TRACKER entry. The complete14space/both-reader/Native import-reexport campaign can then run once on final Source containing the separately labelled F351br and F349 projection repairs. This ordering removes no acceptance: every14space row, expected character/mark, code exclusion and sample/hash result remains due. F344 does not implement br. Any later changed expectation belongs to F351's intentional reviewed change and final composition, not a silent F344 repin. No oracle-only dependency gate or new quota is substituted.
 
@@ -231,8 +231,16 @@ No Source lease is granted by this revision. Existing Base/fix, all14current spa
 
 INT read complete normal readiness4 handover6e880bae and recipe, manifestb2ad7530, as author advice rather than independent closure. Current citations and normal test placement are repinned, the independent F368 priority closure remains exact, and all14counts/criteria remain unchanged. The real public combined-limit fixture is proposed and unexecuted, with no new API seam selected. The original old custody candidate and all prior observations remain preserved.
 
-Q-F344-6 recommends the proposed genuine LOCAL native provider gate plus once-final full oracle/corpus routing, so F351 can follow an actually completed six-tag provider without a circular requirement for its own br repair first. INT adopts this direction for independent contract review. The plan remains draft and the exact gate remains unapproved until that closure. No Source lease, claim or product success is supplied by revision4. Every runtime row, mutant, full campaign and final rider remains pending beyond its exact earlier evidence.
+Q-F344-6 recommends the proposed genuine LOCAL native provider gate plus once-final full oracle/corpus routing, so F351 can follow an actually completed six-tag provider without a circular requirement for its own br repair first. INT adopts this direction for independent contract review. The independent closure and INT approval are recorded below. Actual original/fixed/scoped/integrated provider qualification remains pending. No Source lease, claim or product success is supplied by revision4. Every runtime row, mutant, full campaign and final rider remains pending beyond its exact earlier evidence.
 
 ## Revision5 canonical contract mapping
 
-Independent full revision4 reviewf195dc26 reports0defects0smells1nitpick, N1 requiring canonical machine-consumed sections and explicit mappings. Revision5 organizes the already reviewed consumers/behavior/dependencies/A1-A9 and core/priority/resource/corpus evidence under those headings. All A1-A9 text, protected priority rule,14space rows/counts, nine mutants and proposed LOCAL/final gate requirements remain unchanged. The canonical P1-P15 table mirrors the existing static priority note and its wrong-implementation obligations, with no executed result or new API. Independent affected closure and INT approval remain pending.
+Independent full revision4 reviewf195dc26 reports0defects0smells1nitpick, N1 requiring canonical machine-consumed sections and explicit mappings. Revision5 organizes the already reviewed consumers/behavior/dependencies/A1-A9 and core/priority/resource/corpus evidence under those headings. All A1-A9 text, protected priority rule,14space rows/counts, nine mutants and proposed LOCAL/final gate requirements remain unchanged. The canonical P1-P15 table mirrors the existing static priority note and its wrong-implementation obligations, with no executed result or new API. Actual affected closure and INT approval are recorded below. Runtime and provider qualification remain pending.
+
+## INT design and genuine LOCAL approval
+
+INT approval consumes independent full pass2 f195dc26,0defects0smells1nitpick, and actual affected pass3 ae8e9afa,0defects0smells0nitpicks. Required consumer/behavior/dependency/acceptance/matrix mappings are closed. Exact A1-A9, priority rule, full14space inventory, nine mutants and local/final gate remain unchanged across the mapping correction. Earlier F368 documentary closure is not runtime evidence. The proposed real public combined-limit fixture remains unexecuted with explicit premises, and no new API seam is selected.
+
+Normal current-Base claim may proceed only with actual done335 and current337 source ancestry, a fresh worktree/exclusive target and an available product Source slot. Production remains html.rs's exact six-tag segmented implementation. Tests stay in existing html.rs unit module and regression entrypoint. Execute actual original/fixed unique local controls and meaningful mutations, scoped strict checks/HLD10 and independent clean microscope. Do not port uncompiled custody fixes, change writer output, admit F351br, waive Source/resource/template/offset rules or substitute old library evidence.
+
+Only after this exact genuine LOCAL gate actually passes on the integrated source may the normal approved provider-prefix exception set F344done/completed for F351. Plan remains approved with every final14space/two-reader/Native import-reexport/sample/hash49/binding/CLI/Word/schema/Source/SemVer/CI/F286/fullverify/review/delivery rider pending, no delivery ledgers. No Source grant or provider completion is supplied by this approval record alone.
