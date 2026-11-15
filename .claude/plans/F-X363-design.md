@@ -1,6 +1,6 @@
 # F-X363, Use physical template table-child offsets in BOM parts
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331, F-X364, F-X365
@@ -262,3 +262,34 @@ claim/current direct semanticRED/all72strong public legs/fourprecise mutants/
 HLD04and10/scopedgates/implementationmicroscope/integration/LOCALgate and every
 named final acceptance obligation remain pending. No Source/API/allowance/
 admission/dependency/baseline/ledger/push/tag change follows this draft adoption.
+
+## INT approval after independent contract pass2
+
+The INT fully read independent nonauthor report
+`9ae6a76821d1f3fe2bdd11a264df9077b463b277435263298107a4f18156e6fe`,
+which reports0defects0smells0nitpicks. Prior S1/Q93is addressed by the actual
+qualified complete-original72matrix, meaningful wrong-original semantic negative
+and restoration, at their exact representative producer boundary. Independent
+authentication,24matching Native bodies/Template/lower77and66/current360fixture
+scope and all four disclosed compile-input differences remain precise. Neither
+the representative author nor original prototype author supplied this verdict.
+
+Approve the bounded three-line physical table-child coordinate contract and
+its explicitly named genuine LOCAL provider gate. Actual331/364/365LOCAL
+source ancestors must precede fresh formal claim and its exclusive target.
+Claimed-Base direct semanticRED, fixed direct/scoped/source/refusal matrix and
+every actual current48body+24related stronger public leg, all four fresh precise
+coordinate semantic mutants/restoration/rebuiltGREEN, HLD04and10, strict scoped
+checks, independent implementation microscope and reviewed integration remain
+mandatory. Existing normalized public Base successes remain positive controls.
+No Source/API/allowance/admission change or private whole-file port is approved.
+
+This closes design only. Earlier draft/pending statements record historical
+checkpoints and are superseded by this approval. Featurepending/unowned until
+actual claim. Only the actual approved LOCAL implementation gate and source
+ancestor may later complete dependency state before F362claim. Planremains
+approved through that checkpoint. A1-A8and F362composition plus every named
+Source/resource/schema/binding/Python/CLI/WASM/Native/Word/hash49/hostedCI/
+three-hostSemVer/RSS/timing/risk/fullverify/sprintreview/delivery obligation stay
+pending. No current formal72run, final acceptance, ledger, baseline, push or tag
+follows approval. Mandatory approval-state policy follows this transaction.

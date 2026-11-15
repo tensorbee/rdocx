@@ -843,3 +843,16 @@ No formal current72execution or design approval follows. Independent nonauthor
 pass2mustclose S1/Q93before approval. Actual freshclaim/directRED/fixedall72/
 fourmutants/scopedmicro/HLD04and10/integratedLOCALbeforeF362and allfinaldebt
 remain. Featurepending/unowned, no Sourcelease, baseline/ledger/push/tag.
+
+## F-X363 independent pass2 contract approval
+
+The INT fully read independent nonauthor report9ae6a768,0defects0smells0nitpicks.
+S1/Q93is addressed by qualified complete-original72/wrong-original semantic
+negative/restoration at the exact representative scope, never currentformal
+execution. Approve the three-line physical-coordinate contract and explicit
+genuine LOCAL provider gate. Actual331/364/365done ancestors exist, but fresh
+claim/currentdirectRED/fixedall72/fourmutants/HLD04and10/scopedgates/independent
+implementationmicroscope/reviewedintegration/statuspolicies remain due before
+F362unblocks. Planapproved, featurepending/unowned, no Sourcelease fromapproval.
+All A1-A8and named final Source/resource/binding/native/Word/hash49/CI/SemVer/RSS/
+risk/fullverification/review/delivery remainpending. No baseline/ledger/push/tag.
