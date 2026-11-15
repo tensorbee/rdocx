@@ -726,3 +726,7 @@ The explicitly approved genuine LOCAL provider gate is satisfied. Dependency sta
 ## F-X357 revision5 resource and error draft
 
 The INT adopts the read-only r5 M1/M2 recommendations as draft direction only: reserve NEW-owned metadata buffers and exact finite tasks, retain truthful reused parser allocation behavior, and keep conservative bytes plus separate planning errors so old writer/root/read/proof/classifier precedence remains. No Source/Field allowance or public API is approved. Actual selectors, allocation/error injection, current F342 composition, samples and independent closure remain hard gates. Full candidates/handovers/source guards are preserved in15file custody manifestd4c41b17. No runtime or prototype credit follows from prose.
+
+## F-X358 revision2 concrete consumer draft
+
+The INT adopts the read-only r2 consumer/index/Field/source/geometry clarifications, preserving the entire original contract and all hard B1-B4 gates. Direct, accepted, content-item and Ruby ordinals are distinct. Owned base text cannot be a borrowed-str aggregate, outer inheritance needs the real resolver, and current Field completion must precede first serialization. Nested Ruby, raw required slots/private fact equality and positive geometry continuity remain explicit unresolved mechanisms. No model/API/unsupported-input/geometry policy is approved. Actual Source/prototype/independent closure, F345 and final F286/binding/native/Word/hash/SemVer/risk gates remain pending.
