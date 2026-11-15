@@ -9932,7 +9932,7 @@ Normal design must name every Program/Item caller, current model/storage invalid
 
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X331, F-X364
+**Depends on**: F-X331, F-X364, F-X365
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md exact-input BOM displacement and preserved Source, 10-bindings-spec.md checked template body/related/table owners and staged rendering.
 
@@ -9955,3 +9955,21 @@ modeled_owner_piece_spans (`crates/rdocx/src/document.rs:3660-3795`) records bar
 Compute the existing story_xml_source_displacement once for the exact whole input and translate every start/end used as physical ranges or child entry/exit coordinates. Preserve modeled owner/body/child eligibility, alias/rebinding/opaque/declaration rules, namespace markers and logical snapshots, parser errors and actual paid source work. Fragment-relative readers keep their current coordinates. Do not strip a leading mark, add3to every input, adjust only a slicing consumer or repair owner correspondence by text/part-name equality. Independently assert exact physical owner slices against original bytes for Start/Empty/End, nested owners, plain/marked declaration/alias/multibyte/interior FEFF and head-child-tail projection. Keep invalid/ineligible child controls and original raw/XML/snapshot semantics. Prove namespace-marker discovery and admitted public template mutation/save/reopen routes with the actual F363 composition while retaining ordinary marked document/owner controls. Invalid unmarked Base fixtures confer no new admission.
 
 F364 is a separate provider before F363's actual LOCAL public gate and therefore before F362 claim. F363 still owns only its table-child scanner. Approval needs actual prototype proof, meaningful precise mutants/restoration and independent contract review. Implementation needs actual claimed canonical Base RED/GREEN, scoped checks, HLD04/HLD10 and independent microscope until0defects0smells0nitpicks. A genuine LOCAL provider checkpoint must be explicitly approved and integrated as the consumer ancestor. Existing F309/F343 histories stay intact, all final Source/binding/native/Word/hash49/compatibility riders remain due, and no baseline may be re-recorded.
+
+### F-X365, Return original qualified paragraph locations from template formatting
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X331
+**Test gate**: regression
+**Spec reference**: 10-bindings-spec.md Native template formatter original-paragraph contract, 04-opc-and-packaging.md checked story identity and Source/publication boundaries.
+
+Q-S961-INT-95 registers a confirmed canonical callback defect found while adding F363A5's missing full original ContentLocation assertion. Actual plain/no-declaration main input with a q Word prefix renders two table-cell values and two callbacks successfully, but both callback locations differ from the qualified original paragraph and resolve as Story::Stale on the unchanged initial document. The w control returns the original full location and both lookups succeed. Public stories/story_items project the canonical modeled w owner, while first template inventory retains raw q ingress. Both identities name the same physical original cell, but raw-byte fingerprints differ. Existing helper correspondence and callback delivery must preserve the public checked original identity, not leak a different internal source-view identity.
+
+The real public consumerfe4243bc and original library475bbecc are bound to the actual canonical F340/F361 source build. Compilation and execution both exit0 as an observation carrier, not semantic GREEN for the two bad q callbacks. All408catalog artifact and358Source hashes match before/after. Full original13937557180475538031 versus returned1692625901607099267 is observed for both q callbacks, with all other location axes matching. The initial original snapshot resolves and contains the original scalar text, rendered content/count/path/occurrence remain correct. This proof uses unchanged canonical public APIs and is distinct from the private F353/F362 composition.
+
+Adopt the bounded INT recommendation: retain the actual original document's qualified ContentLocation before first template ingress/publication and transport it through checked correspondence to each formatter delivery for that physical paragraph. Cover main body, cell and any admitted nested or checked owner reached by the same rule, plus related-story positive controls. Compare full equality and actual original-document lookup, across aliases, namespace/declaration forms, applicable marks, zero/one/many expansion and direct/current-model mutation states. Preserve final physical order, path/occurrence, output text/properties, atomic callback failure and all nonformatter behavior. Current known Source refusals keep their separate named owners.
+
+Do not zero fingerprints, weaken stale-owner validation, normalize raw XML to change the test, guess owner by equal text or part name, recover Original source from byte equality, or grant callback metadata Source/writer authority. Identify the smallest existing Native seam and actual physical-owner/model correspondence, with no assumed new API or broad cache. Any additional serialization/read work must be explicit and bounded, with actual Source/resource roles and copy allowances unchanged. F365 does not depend on its F363/F362/F353 consumers.
+
+Actual normal design and independent contract closure, claimed canonical semantic RED/fixed GREEN, meaningful physical-owner/callback/state mutants, affected strict scoped checks, HLD impact and independent microscope until0defects0smells0nitpicks remain required. F363 must consume the actual reviewed integrated genuine LOCAL provider before claiming its full original-callback gate. No plan is approved or fix claimed by registration. Saved sample bytes and49hash baseline are expected unchanged, no baseline re-recording. All final Source/binding/native/Word/CI/SemVer/risk gates remain pending.

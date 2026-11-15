@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 81 registered stories comprise 40 S, 24 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 82 registered stories comprise 40 S, 25 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -102,6 +102,7 @@
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
 | F-X363 | Use physical template table-child offsets in BOM parts | S | pending | - |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | in-progress | codex |
+| F-X365 | Return original qualified paragraph locations from template formatting | M | pending | - |
 
 ## Sequencing note
 
@@ -688,7 +689,7 @@ Independent design pass1report651f9cf4has0defects1smell0nitpicks. S1cites planA5
 
 ## F-X343 modeled-owner provider coordination
 
-Q90registered F364's more complete physical modeled-owner and child-state producer repair. F343will inherit that actual integrated helper rather than independently implementing the same producer. Its formal dependency list now includes F364alongside actualdoneF334/F340. Claim remains held pending F364LOCALdone and independent review of this factual ownership refinement. All existing F343acceptance/public/Source/style/related-field behavior remains, with Q8inheritedF340and Q9inheritedF364 evidence distinguished from new F343repair credit.
+Q90registered F364's more complete physical modeled-owner and child-state producer repair. F343will inherit that actual integrated helper rather than independently implementing the same producer. Its formal dependency list now includes F364alongside actualdoneF334/F340. Independent pass3c588c181is clean and the INT confirms the ownership refinement and LOCAL gate. Claim remains held pending actual F364LOCALdone. All existing F343acceptance/public/Source/style/related-field behavior remains, with Q8inheritedF340and Q9inheritedF364 evidence distinguished from new F343repair credit.
 
 ## F-X342 claimed implementation preparation
 
@@ -699,3 +700,9 @@ Current lowertext893dc32e and paragraph-properties9691f6d3equal approved Base. R
 ## F-X364 exact accepted-input regression, Q-S961-INT-94
 
 Independent implementation microscope pass1report04fa2138has0defects1smell0nitpicks. S1cites approved A1and the actual four formal fixture constructors, which omit the exact registered772byte accepted reproducer. The INT adopts a bounded literal in the existing test owner, exact plain1f94b7feand only-BOMd3d92c3a inputs, independent physical ranges/slices and actual marker discovery/replay. Require original-producer semantic RED and fixed canonical GREEN, unchanged reviewed product and independent pass2. Actual4+155controls/sixmutants retain their source boundaries, no algorithm defect or duplicate feature is claimed. No prepare/integration/LOCALdone yet.
+
+## Canonical original callback identity, Q-S961-INT-95
+
+The stronger F363S1private test passes32cases then fails bodycase9on a fingerprint-only original-location mismatch. The separate public consumerfe4243bc against actual unchanged canonical library475bbecc confirms it without private source: both q/plain/no-declaration table-cell callbacks return1692625901607099267instead of qualified original13937557180475538031and both are Story::Stale on the unchanged initial document. Both w callbacks match/resolve. The original snapshot, outputone/two/count2/path/occurrence are correct. Actual compile0/run0 observations are not semantic GREEN for the q contract. All408catalog artifacts and358Source inputs match before/after.
+
+Register F365sizeM afterF331 and beforeF363, adopting actual original public qualified ContentLocation transport through checked physical-owner/model correspondence. Preserve every fingerprint/stale guard and Source role, no equality/name recovery, zeroing or raw XML normalization. Normal design/reviews/actual implementation/LOCAL/final riders remain, no fix or approval. F363S1cannot close on the previous weak72successes or relaxed fingerprint equality. The original silent compiler wait completed before recovery, no retry or artifact-copy variant ran. Only verified lingering sample71616was stopped, no unrelated process or canonical target write.

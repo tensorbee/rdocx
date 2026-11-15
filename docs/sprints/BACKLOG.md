@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 389 | 329 | 24 | 32 |
-| **Total** | **720** | **611** | **24** | **81** |
+| X, Cross-cutting | 390 | 329 | 24 | 33 |
+| **Total** | **721** | **611** | **24** | **82** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -945,6 +945,8 @@ HLD14 contract before adopting contributor changes.
 | F-X363 | Use physical template table-child offsets in BOM parts | S96.1 | S | pending |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S96.1 | S | in-progress |
 
+| F-X365 | Return original qualified paragraph locations from template formatting | S96.1 | M | pending |
+
 <!-- AUTOGEN:backlog-MX END -->
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
@@ -1119,3 +1121,7 @@ Q78 registers F-X358 for the confirmed core ruby parent and import-text fault, a
 ## F-X358 required properties, Q-S961-INT-80
 
 Fresh public Ruby authoring also omits the required rubyPr and its five mandatory geometry/language children. Actual XML and pinned official SDK3.0.1 generated particles confirm this separate cause inside F-X358's schema-valid-authoring acceptance. The INT registers and adopts its repair with no duplicate feature. Default/materialization policy and exact lower-model compatibility remain design blockers. Preserve complete imported properties and qualified geometry, and declare any required implicit-default delta before review. No arbitrary constants, implementation or native approval is inferred.
+
+## Original formatter callback identity, Q-S961-INT-95
+
+F365owns the actual canonical q-prefix callback Story::Stale fault. Two w callbacks match and resolve, two q callbacks differ only in owner fingerprint and fail original-document lookup, with count/content/path/occurrence correct. This is independent canonical consumer proof with408artifact/358Source guards, not a new success from private composition. The INT adopts original public qualified identity carried through checked physical-owner correspondence, preserving stale checks, Source authority and all final gates. F363 now formally follows this provider as well as F331/F364, with no reverse dependency.

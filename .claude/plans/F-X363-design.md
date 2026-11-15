@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X331, F-X364
+**Depends on**: F-X331, F-X364, F-X365
 **Test gate**: regression
 
 Normal design by Codex INT under Q-S961-INT-87. Original registration had no fixed prototype. Later distinct F363 and F364 private phases below provide actual composed proof, with their exact source/artifact boundaries. No separately built canonical F363 result or genuine LOCAL completion is claimed. Another actual agent must independently review this plan.
@@ -180,3 +180,9 @@ Independent report651f9cf4 has0defects1smell0nitpicks. The INT fully read it and
 Before approval, add a bounded assertion to the existing body-table and admitted related-row formatter fixtures. Select each actual qualified original paragraph location before rendering from the known physical fixture owner, compare both callbacks with that complete ContentLocation, and include a nonzero original cell/index whose identity differs from an expanded output location. Assert StoryId including owner index/fingerprint, item kind, index path and end state through actual full equality, not independently guessed numeric constants or another post-render producer. Keep every existing72case count/value/path/occurrence/namespace/save-reopen assertion. Preserve old source/artifacts and execute the same actual fixed composition with these stronger assertions, with a concrete wrong-original-location negative discriminator.
 
 Only after that exact observation and independent pass2reaching0defects0smells0nitpicks may the INT approve. Canonical actual F364ancestor and the normal actual worker LOCAL gate remain required. No Source lease is created by this text, no private whole-file port or acceptance waiver, no baseline change.
+
+## Stronger S1 observation and actual canonical provider F365
+
+The test-only private S1phase is ENDED at Doc0ec6a7af, no production change. Actual1PASS1FAIL includes24related full-location cases and8body successes, then bodycase9q/plain/no-declaration formatter fails fingerprint-only equality. Remaining body cases are unexecuted, not72strongerGREEN. The readonly canonical public consumerfe4243bc/library475bbecc independently confirms two q callbacks are stale against the unchanged original, while both w controls match and resolve, with408artifact/358Source guards equal.
+
+F365is registered under Q95afterF331 and formally precedes this story. Do not weaken full ContentLocation equality or replace the original qualifier with an internal raw-source hash. S1closure needs the actual provider repair and the same complete72case stronger composition with no exclusions, precise wrong-delivery negative and exact restoration, plus independent pass2. Approval requires approved F365contract, claim requires its actual LOCALdone ancestor together with F364. No F363three-line product repair, current Source authority or final gate is waived.
