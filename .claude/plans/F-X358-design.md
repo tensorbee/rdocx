@@ -6,9 +6,7 @@
 **Depends on**: none
 **Test gate**: regression
 
-Private revision2 normal read-only continuation by Codex agent /root/contract_337. The appended revision2 section governs current source refinements and precise blockers. The following canonical draft body is retained for the complete contract, not promoted to approval.
-
-Normal design by Codex agent /root/contract_337, adopted as canonical draft by the INT after reading both handovers and the full candidate. Earlier FEASIBILITY and checkpoint evidence remains unchanged. The private phase wrote no product, Cargo, probe, target or canonical status/commit. The INT adopts the listed directions for prototype consideration, without approving public types, APIs, geometry or unverified source policy. B1-B4 remain hard approval blockers and a different actual agent must review this contract.
+Canonical coherent revision6 draft adopted by the INT after full623line candidate/HANDOVER read. Normal designer `/root/contract_337` synthesized the immutable private candidate. INT has adopted the described COW/comparator/structural-text and concrete Field lifecycle directions for draft/prototype consideration only. No model/API/default/geometry/Source change is approved. No Source lease, product/test/probe/Cargo/target/canonical/review/status/commit write or new semantic execution occurs here. A different actual author must independently review this design. B1-B4 below remain hard before approval. This is one complete candidate, not an append-only amendment or second canonical delivery record.
 
 ## Problem
 
@@ -18,10 +16,10 @@ Preserve the physical outer run, outer properties/attributes, mixed neighboring 
 
 ## Spec reference
 
-- docs/hld/14-development-backlog.md:9861-9875, F358 L/no dependencies/regression and Q-S961-INT-78/80, plus F345 at9707-9717.
-- docs/hld/04-opc-and-packaging.md:1803-1829 currently states the incorrect paragraph ownership and typed/raw boundary. Lines2627 and2861-2874 describe nested owner/resource/capture rules that must compose with actual Ruby constructors.
+- docs/hld/14-development-backlog.md:9865-9879, F358 L/no dependencies/regression and Q-S961-INT-78/80, plus the F345 provider clause at its named heading.
+- docs/hld/04-opc-and-packaging.md:1808-1826 currently states the incorrect paragraph ownership and typed/raw boundary. Lines2652-2665 and2886-2901 describe nested owner/resource/capture rules that must compose with actual Ruby constructors.
 - docs/hld/08-rendering-spec.md:3162-3181 describes annotation/base measurement, baseline, distribution, base-only extraction and explicit geometry. Its flat span description must change with ownership.
-- docs/hld/10-bindings-spec.md, existing paragraph/run edit, text/export and checked publication contracts. F345's canonical draft explicitly depends on actual F337/F358 and chooses BASE followed by ASCII space and parenthesized annotation, with empty cases separately defined.
+- docs/hld/10-bindings-spec.md:101-178, total current paragraph/run access, actual owner/handle invalidation and staged publication, plus the named Word HTML/Markdown conversion sections and their exact existing consumer routes. F345's canonical draft explicitly depends on actual F337/F358 and chooses BASE followed by ASCII space and parenthesized annotation, with empty cases separately defined.
 - [SDK Ruby remarks, view3.0.1](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.ruby?view=openxml-3.0.1) identify run parents, not p. WordprocessingML r is the implemented route. Math r is a separate grammar and remains explicitly unsupported/preserved here.
 - SDK release v3.0.1 commit77bd9e991740fe4f2efb4fc1c8f85c91de3cf2ac, immutable [WordprocessingML schema JSON](https://raw.githubusercontent.com/dotnet/Open-XML-SDK/77bd9e991740fe4f2efb4fc1c8f85c91de3cf2ac/data/schemas/schemas_openxmlformats_org_wordprocessingml_2006_main.json), SHA-256b29e60a07afc3e0a4695eecca6c2a7a35070eb81f53a2f11033c6df6f946212b,1852316bytes.
 - Same commit's immutable [generated particle source](https://raw.githubusercontent.com/dotnet/Open-XML-SDK/77bd9e991740fe4f2efb4fc1c8f85c91de3cf2ac/generated/DocumentFormat.OpenXml/DocumentFormat.OpenXml.Generator/DocumentFormat.OpenXml.Generator.OpenXmlGenerator/schemas_openxmlformats_org_wordprocessingml_2006_main.g.cs), SHA-256145e7fb557b25e3b4a7924f9867ee5fbf7c58a4b34aed43b4759360d5dc99971.
@@ -34,7 +32,8 @@ This pins structural/numeric rules, not Word behavior or full schema validation 
 
 The immutable custody HANDOVER was read first at s961-f358-feasibility-codex-1/HANDOVER.md. Existing FEASIBILITY/CANDIDATE-CHECKPOINT, raw sources, outputs, SDK files and SHA256.json remain unchanged.
 
-Current source hashes are ruby.rs5b8e46db8906c8a40b99fbb4c4a759a56867ae43ffb5ba534ef820d4ad6a2e21, lower text893dc32e01eeef901e235f57334c9f2031ef5c3b373366359e06e37d17a1cfbf, Native paragraph0346648860ff22a0f37f6ab830ead67379ac903069a2e4d46af2fa73ea9c4b7a, run73d631cabd37b8a05b35aaafc7afe34da93f9cf0c0e47a2ad9c6d0843a319fd9, layout engine d8bdf35196a489855f7e7458f055ec2b865f3497aca9c6b228e2c688fd5bbd7f and run_properties06428c148e4032f0ede58ef8dd0c316729a5a45744a5a8589ea15ff3b00dccfb. Re-pin actual current source before prototype and claim, rather than applying an old whole file.
+SOURCE-PINS.json records the actual R6 canonical files, including current F342 namespace and F360 Field integration bytes. The canonical source was initially staged by INT for F360, and was not clean. That state is recorded without being changed by this designer. Earlier source hashes in R2 remain historical at their own snapshot, never promoted to current full-file identity. Re-pin complete actual sources/configuration before any authorized prototype or claim.
+
 
 The parent public probe and this agent's11import shapes/authoring/split campaign use authenticated initial F343 prototype libraries, not final current Native. Relevant Ruby/text/paragraph sources match the canonical source boundary. Valid run, alias, hyperlink, accepted insertion, inline control and simple/complex field-result imports retain XML but omit BASE from current text. Mixed L/R/two-Ruby source omits both bases while retaining other text. Deleted content stays excluded. Legacy paragraph-sibling input produces BASE and one typed annotation. An attribute-bearing Ruby remains opaque. Outer properties/producer attributes/order retain expanded identities, not a claimed byte-verbatim/schema/native result.
 
@@ -42,17 +41,20 @@ Actual authoring outputs LBASER and old range1..2. Base split offset2 produces o
 
 The separate deterministic layout campaign has three nominal default cases11/13.5/24pt. It observes base/annotation/raise11/5.5/9.625,13.5/6.75/11.8125 and24/12/21pt. Actual executablea756c326/logd7d5ea0e and compiler/child0 are in GEOMETRY-RESULT.json, with a separate initial field-name compile error retained. These are existing qualified observations, not new runs, timings or an actual fixed geometry result. All dependencies from those campaigns were released and no current target availability is assumed.
 
+
+Historical evidence lives in /private/tmp/s961-f358-feasibility-codex and durable custody s961-f358-feasibility-codex-1. R2 source/consumer inventory and HANDOVER are in /private/tmp/s961-f358-design-2. R3 exact comparator/text proposal, R4 COW feasibility and R5 Field reachability/API proposals remain immutable in /private/tmp/s961-f358-design-3, -4 and -5, each with its HANDOVER and hashes. INT adopted their stated draft directions only. SOURCE-PINS.json authenticates these exact inputs. R6 replaces obsolete active preferences with one coherent contract: no eager deep snapshot, universal generic Field completer, unearned layout Field mutator or universal ordinary-mutation Source precharge. None is retained as a preferred mechanism below.
+
 ## Dependency readiness
 
-No formal dependencies, as registered. F345 cannot approve/claim until the actual F358 contract/provider closes and later completes with its required integrated LOCAL evidence. Actual F337 is the other F345 provider. F349's pending field-display work, F353/F362 current Source changes and F334 namespace work are neighboring source, not implicit formal prerequisites. Before editing any shared projection, acknowledge current approved contracts and affected workers through INT and re-pin sources. Add a demonstrated dependency only through normal central reconciliation, never a private bypass or an invented completed provider.
+No formal dependencies, as registered. F345 cannot approve/claim until the actual F358 contract/provider closes and later completes with its required integrated LOCAL evidence. Actual F337 is the other F345 provider. F349's field-display work, F353/F362 Source work and F334 namespace work are neighboring source, not implicit formal prerequisites. Before editing any shared projection, acknowledge current approved contracts and affected workers through INT and re-pin sources. Add a demonstrated dependency only through normal central reconciliation, never a private bypass or an invented completed provider.
 
 F286 Source/resource overlay must compose with the resulting actual source. Its final NativeAll/PythonAll/RSS/timing are not prerequisites for F358 design/local implementation, preventing a measurement cycle. No held F286 worktree is read. Historical worker56a40621/m21ab1c4906/m22focused evidence and all13owner identities keep their original boundaries, never new-source credit.
 
 ## Approach
 
-Use existing ruby.rs/text.rs and existing Native/layout/export files only. Add RunContent::Ruby(CT_Ruby). CT_Ruby owns properties, ruby_text:Vec<CT_R>, base_runs:Vec<CT_R> and existing retained inner children, with actual source facts kept only by the qualified source machinery. CT_R retains outer rPr, root attributes, mixed content, positioned unknown children and source order. Remove CT_P.rubies, CT_Ruby.base_start/base_end/base_range and every flat-span remapper/fingerprint assumption. Do not copy outer rPr into base rPr or hide outer facts in CT_Ruby.raw_xml.
+Use existing lower ruby.rs/text.rs/document.rs and actual Native/layout/export files only. Add exhaustive RunContent::Ruby(CT_Ruby) at the qualified Word run owner. Its current owned base/rt/properties/raw values live in the substantive private COW state below. CT_R keeps outer rPr, root attributes, mixed content and positioned unknown children. Remove CT_P.rubies, CT_Ruby.base_start/base_end/base_range and only their flat-span remappers. Preserve all independent hyperlink/control/revision/marker/raw/equation remapping. No second physical owner, paragraph sidevector, public Source API, new crate/module/file or trait/generic framework.
 
-Explicit lower Rust breaks are a new exhaustive RunContent variant, removed public CT_P field, removed CT_Ruby range fields/method, added owned base_runs and changed struct-literal construction. Preferred signed-raise proposal below also changes CT_RubyPr.hps_raise's Rust type. Any private retained-source fields actually required by prototype make external struct literals unavailable and require an explicit Default-plus-field-assignment migration. Their exact shape is not silently approved now. No new public opaque source accessor is selected.
+The implementation must change actual RunChildAction/parser/writer, Ruby child actions, paragraph legacy handling, admitted_word_child, WordOwner/resource/source constructors and clone correspondence together. RunContent has no Ruby today, and the old grammar allows the wrong paragraph/fldSimple placement. Correcting that predicate alone does not prove raw legacy no-op capture still works. Qualified owner identity, actual physical ranges and the existing typed/raw constructor policy remain separate proofs.
 
 Native Paragraph.add_ruby remains `(&mut self, base:&str, phonetic:&str)->usize`, creates one actual outer run with one Ruby, one base run and one annotation run and returns a direct-Ruby ordinal. Empty strings remain admitted, with existing actual nonpaint behavior when no visible base. Paragraph.rubies/ruby/ruby_mut keep their exact iterator/reference signatures. ParagraphRef.rubies/ruby keep immutable signatures. They enumerate direct annotations in their actual paragraph's physical runs, in run/content order. Ruby in a distinct revision/control/Field paragraph belongs to that actual owner, not a cloned global side vector. Accepted nested runs remain accessible through existing accepted run paths and item accessors.
 
@@ -81,23 +83,24 @@ RubyPosition is descriptive current coordinates, not a stable handle, version to
 
 Migration is exact: old base_range consumers obtain RubyPosition and base_runs indices. Old paragraph.run(base_start) edits select the actual outer owner then ruby_base_run_mut in the existing checked edit_run transaction. Old paragraph.split_run(base_start,offset) uses the new checked base split. Ordinary paragraph run indices remain physical outer runs. Outer split counts only ordinary literal text, with Ruby a zero-width nonliteral item under existing split rules, never text inside the base. Run.set_text replaces all actual outer content, including its Ruby, exactly as its existing replace-content contract. Remove/clone/move of an outer run moves/removes its complete Ruby owner. No old flat-index alias may overwrite L/M/R or another annotation.
 
-Low-level Field cached-base editing uses existing Field.cached_result_runs, a cloned actual selected run and Field.set_cached_runs(Vec<CT_R>)->Result<()>, with the existing checked parent transaction. FieldRef gains no invented mutable Ruby handle. Incomplete low-level new Ruby requires explicit properties when that context-free setter validates attachment. Native current publication completes only the actual selected emitted owners before any newly introduced incomplete-property writer refusal, while preserving existing Field error ordering. This source/current-cache ordering is a hard prototype gate.
 
-These additions/variant and semantics are real public Rust compatibility changes even if doc-hidden. No Python/WASM Ruby authoring/position/base-edit method, new stub type or CLI Ruby command is proposed. Existing binding text/run/save/export calls must execute against the changed core, including installed Python and WASM checks. Do not hide these items in F353's unrelated API count or select a version now. The final three-host union/F321 includes every actual public addition/removal/type change.
+The eight COW state accessors below replace direct lower field access in these operations. Native mutable base factories keep Option returns under the existing ordinary mutation contract. Existing direct Ruby reference lifetimes remain tied to the actual paragraph/run owner. They never point into an owned Field projection temporary. Field default/clear operations have their own concrete contract below. Every proposed signature remains UNAPPROVED.
 
 ## Parse, source and preservation contract
 
 Move typed recognition/publication to qualified Word run content. Keep rPr before run content and exact mixed Ruby/text/raw order. A typed Ruby writes exactly rubyPr,rt,rubyBase in schema sequence. No paragraph-owned wrapper, duplicate base output or reordering of neighboring raw content. Update lower admitted_word_child, source constructors, WordOwner resource/copy walks, namespace frames, source predicates and Field result paths at the same physical parent. Equal local names in foreign or math namespaces do not authorize Word typing.
 
-Existing only-runs supported RubyContent remains the typed boundary until independently proved expansion. Unsupported legal wrappers/content, attribute-bearing Ruby/unsupported property syntax and unmodeled lexical data remain one whole raw owner. Do not parse opaque bytes again through an exporter or layout shortcut. Preserve unknown/unsupported producer source bytes and their original scopes, with only existing necessary capture namespace completion permitted. No claim that preserving a raw owner makes its unsupported base/annotation visible.
+Existing only-runs supported RubyContent remains the typed boundary until independently proved expansion. Legal wrappers/content and attribute-bearing Ruby that the CURRENT reader already leaves opaque remain one whole raw owner. A required-name unit/duplicate/missing property form that the old reader instead retains INSIDE a typed Ruby must not silently become wholly raw or lose its existing typed base visibility/qualified geometry merely to simplify default completion. Do not parse opaque bytes again through an exporter or layout shortcut. Preserve unknown/unsupported producer source bytes and their original scopes, with only existing necessary capture namespace completion permitted. No claim that preserving a raw owner makes its unsupported base/annotation visible.
 
 Legacy p-owned Ruby remains whole raw at its existing physical location on no-op save, without silent migration into an r. It is not admitted as a new correctly typed owner merely to retain a false span. Its changed former typed projection/index behavior is an explicit compatibility consequence requiring reviewed tests, not a schema-valid fixture. Existing qualified complete-property geometry controls are recreated through correct new Native authoring/imported run owners and must retain geometry. Any former legacy-input visibility/geometry expectation in actual tests requires explicit classification before approval, never deletion or a hidden baseline update.
 
-Do not lose currently parsed explicit properties when the representation changes. Read, no-op preservation, meaningful edit and checked refusal are separate. Current source-backed unsupported owners must retain whole raw XML without a second mutable physical owner. If exact source-aware distinction requires a private retained fact, prototype must name its concrete layout, producer, baseline equality and metered copies before approval. A boolean unchanged flag, value hash, part name or raw_xml misuse is not proof. B3 remains blocking until this works for the complete old domain below.
+Preserve every currently parsed explicit property and old-domain source/geometry case. Read/no-op preservation, a meaningful edit, explicit reset intent and checked refusal are distinct. The COW fact and exact comparison below select only a retained lexical candidate under the actual writer's existing authority. They do not grant Source identity or transform unsupported raw input into a typed owner. Existing CT_RubyPr::read_child assigns known parsed values and keeps unknown/missing/unit children in raw_xml. For such already-typed legacy owners, preserve the current typed state/base projection together with the complete captured owner on qualified no-op, without generating duplicate required slots. A meaningful edit or explicit reset that cannot faithfully represent the retained required-slot grammar needs its exact reviewed disposition. That full-domain preservation/typing/geometry/edit proof remains B3 hard, rather than a newly selected broad whole-raw fallback.
+
+Legal RubyContent is wider than only runs, and a run inside base/rt can itself contain Ruby. The existing supported only-runs boundary is not a statement that other legal wrappers/controls/fields/custom XML are off-schema. Preserve unsupported whole owners without raw layout/export parsing. Within the proposed recursive typed run model, flattening nested Ruby to GlyphRun is not an implementation of nested annotation geometry. No new raw fallback or admission reduction for nested cases is approved. Actual nested parser/geometry/source closure remains B1/B2 before approval.
 
 ## Required properties and numeric/default policy
 
-Native publication completes missing required properties only on its private staged current candidate. Partial Some properties retain every explicit field and fill missing fields. properties=None resets all missing values from current publication context. Clearing one optional property means reset that missing component, not omit a required XML child. Successfully published/reopened materialized values are explicit stored values. Later style changes do not silently reset them. Callers request contextual recompletion by clearing the desired field/whole properties again.
+Fresh Native publication and explicit reset operations complete missing required properties only on their private staged current candidate. Fact-qualified unchanged imported legacy/incomplete owners retain their B3 source no-op policy and are not automatically recompleted merely because a field is None. Partial Some properties retain every explicit field and fill missing fields. properties=None resets all missing values from current publication context. Clearing one optional property means reset that missing component, not omit a required XML child. Successfully published/reopened materialized values are explicit stored values. Later style changes do not silently reset them. Callers request contextual recompletion by clearing the desired field/whole properties again.
 
 The complete explicit supported geometry path does not load fonts merely to rewrite values or recalculate defaults. New/materially edited typed low-level owners without required data have no document context and must refuse checked serialization/attachment, not emit invalid defaults. Imported incomplete/unmodeled owners retain qualified raw no-op preservation. There is no ambient language, system-font or arbitrary fixed raise shortcut.
 
@@ -130,7 +133,7 @@ For generated missing raise, use max visible base ascent plus phonetic descent u
 
 Preferred explicit raise storage is `CT_RubyPr.hps_raise: Option<i64>`, measured in signed half-points, replacing Option<HalfPoint>. It retains every currently parsed0..u32MAX value and represents legal signed i16 imports without a cast/clamp. New/edited schema-checked raises must fit-32768..32767, meaning-16384..16383.5pt. Existing imported legacy unsigned values32768..u32MAX remain readable, retain their existing positive geometry and require exact source-backed no-op preservation. They are not silently declared valid Int16. A material change with such an out-of-domain value must refuse before publication until the caller assigns a valid raise. That intentional edit/refusal and struct-field migration must be reviewed, not hidden as all supported values unchanged. Source-backed low-level no-op proof is B3, not an implemented cache here. Reject Option<i16> plus opaque fallback as a solution that would erase previously typed explicit geometry.
 
-Signed layout uses true signed offset r=halfpoints/2. With base ascent/descent Ab/Db and annotation At/Dt, top=max(Ab,r+At,0), bottom=max(Db,Dt-r,0), height=top+bottom, base baseline=top and annotation baseline=top-r. A negative raise places annotation below the base and grows lower extent as needed. Do not convert back to unsigned or clamp it to0. Positive qualified existing cases retain their geometry under this formula. No current negative Native/Word failure or successful new signed rendering has been executed.
+Signed layout uses true signed offset r=halfpoints/2. With base ascent/descent Ab/Db and annotation At/Dt, top=max(Ab,r+At,0), bottom=max(Db,Dt-r,0), height=top+bottom, base baseline=top and annotation baseline=top-r. A negative raise places annotation below the base and grows lower extent as needed. Do not convert back to unsigned or clamp it to0. For existing nonnegative explicit r, the old bottom=Db equals this formula only when Dt-r<=Db. Zero/small raise with large phonetic descent must be tested. Existing qualified positive geometry remains a hard preservation obligation: if the formula changes any accepted explicit vector, INT and independent review must resolve the exact preservation or intentional-delta contract before approval. Algebra and the three historical nominal cases do not prove all positive geometry unchanged. No current negative Native/Word failure or successful new signed rendering has been executed.
 
 Missing language uses actual CT_RPr.language/language_east_asia/language_bidi resolved from current styles/outer/base. Select the existing actual font/script slot: East Asian prefers east_asia then language, complex script bidi then language, Latin/high-ANSI language. No selected nonempty value yields explicit neutral und. An explicitly empty inherited selection also yields und rather than reviving a shadowed default. Generated values must be XML-safe and at most84characters. No cultural guess or claim of full BCP47 validation. Preserve explicit Ruby language values with their current spelling, including existing empty/legacy states on no-op, and classify out-of-domain meaningful edits under B3.
 
@@ -140,10 +143,273 @@ Missing language uses actual CT_RPr.language/language_east_asia/language_bidi re
 | Fresh properties=None or partial | Not a missing-data validity certificate | Native fills actual missing required fields, low-level context-free publication refuses incomplete | Declared quantized/default geometry change |
 | Legal negative signed raise | Typed signed value under proposed new type | Preserve valid signed value, no unsigned conversion | Actual negative baseline/lower extent prototype due |
 | Parsed legacy raise above32767, zero/large numeric sizes, Other align or legacy language/property spellings | Preserve all current explicit states/source and prior geometry, not silently drop | New/edited unsupported state needs exact checked refusal or existing preserved-source disposition, never invented normalization | B3 exact full-domain source/read/edit proof blocks approval |
-| Legal unsupported unit strings/children/attributes | Whole raw owner, no speculative typed conversion | Unchanged stays raw, unsupported edit retains existing refusal/preservation | No base extraction/render promise for opaque owner |
+| Legal unsupported unit strings/children/attributes | Preserve actual existing typed-with-raw-property versus whole-opaque classification, with source fact and old projection/geometry domain | No extra generated required child beside a retained required-name raw slot. Unchanged source retained, unsupported edit has an explicit reviewed refusal/preservation boundary | Already opaque owner has no new extraction promise. Previously typed base/geometry must not be silently lost |
 | Legacy p-owned Ruby | Whole raw at original location | No automatic move or typed flat-range compatibility | Explicit old projection/index compatibility delta must be reviewed |
 
 B3 includes current zero/u32MAX HalfPoint states, align Other, missing/duplicate properties and source variants, not merely the easy positive i16 subset. Retaining a full numeric value in i64 is necessary but insufficient source preservation proof. No waiver of existing qualified explicit geometry is granted by this table.
+
+
+Missing align becomes Center, matching current distribute_ruby_line's default at engine.rs:18171. Preserve explicit align, including Other on qualified old no-op source. dirty remains optional: preserve explicit Some(false)/Some(true) and leave absent dirty absent rather than invent a required sixth property.
+
+The actual current AnnotationContext at engine.rs:18060 lacks outer-run rPr. measure_annotation_line:18073 skips empty/hidden text and builds GlyphRun vectors. Refactor the real style chain assembly, not a duplicated resolver: current style_resolver::resolve_run_properties merges defaults/table/paragraph then character style. The new outer character/direct context must precede actual base character/direct context, not be merged after a fully resolved base. Annotation owns its own properties. Metrics-only empty/hidden completion and recursive inline Ruby groups are not already implemented.
+
+Native build_layout_input is a full layout assembly and not the save completion seam. Reuse actual narrow extract_embedded_fonts/load_embedded_fonts with existing per-font/aggregate checks only when actual selected missing properties require it. One deterministic completion manager per pass can coexist with caller-font painting. Never one manager per Ruby, a full pagination pass, unrelated story/media traversal or an ambient system scan merely to save. New geometry/default/error and measurement behavior remain unexecuted.
+
+Explicit reset intent is carried by the proposed contextual Document::set_ruby_properties transaction below. Its None properties argument requests recompletion even when imported baseline properties are already None, with field_index=None for the paragraph view or Some(index) for a selected current Field. This REPLACES the earlier Field-only Native setter, keeping three proposed lifecycle methods, not adding a ninth COW accessor. No persistent intent flag is needed: compute detached reset values and install only complete Some properties on success.
+
+Ordinary equal-value assignment or a no-op mutable borrow remains a semantic no-op and must retain fact-qualified source. Do not infer reset intent from Arc detachment, mutable history or an equal None value. A materialized Some changed to None is an actual changed current state and remains eligible for Native completion. Earlier A9/A12 wording that callers can request defaults by clearing must be read as this explicit contextual reset operation for the indistinguishable baseline-None case, not an impossible promise to detect the assignment itself. All positive clear/reset cases remain, with separate assertions for None paragraph/Some Field selection. Q-F358-8b exposes this candidate contract decision for independent review, no current API or behavior approval.
+
+## COW current state and retained source fact
+
+A natural Ruby can use one substantive private COW state with these exact proposed internal fields in existing ruby.rs:
+
+```rust
+struct RubyState {
+    properties: Option<CT_RubyPr>,
+    ruby_text: Vec<CT_R>,
+    base_runs: Vec<CT_R>,
+    raw_xml: Vec<Vec<u8>>,
+}
+struct RubySourceFact {
+    raw: std::sync::Arc<Vec<u8>>,
+    word_prefixes: Vec<String>,
+    baseline: std::sync::Arc<RubyState>,
+}
+pub struct CT_Ruby {
+    state: std::sync::Arc<RubyState>,
+    source_fact: Option<std::sync::Arc<RubySourceFact>>,
+}
+```
+
+The qualified reader constructs the single actual current state from its existing owned values, creates its Arc once, and shares THAT SAME Arc as fact.baseline. It does not clone the runs/properties for the baseline. A new authored Ruby has state and no source_fact. Clone copies the two Arc handles only. An immutable getter borrows the actual current state. The baseline is private comparison data, never another physical Ruby/base owner or input inventory. There is no CT_P sidevector, separate emitted base, public source accessor, generic wrapper, trait or flag.
+
+This is not a forwarding-only shell: CT_Ruby owns current versus captured state, enforces detachment before mutation, decides exact retained-source versus current writing under real admission and owns Ruby parsing/serialization/base semantics. The private RubyState merely groups the four values that must detach together so no mutable subreference can alias a frozen baseline. It is not a new framework or a general model container.
+
+As long as current and baseline share one immutable allocation, pointer equality proves those particular immutable values are identical. It proves neither Original source identity nor publication permission. After detachment, use the separate exact comparator below to compare current state with baseline. Away/back assignment may match again. Do not replace it with a dirty flag, content hash, source byte equality, public PartialEq or baseline pointer as authority. Source/Field replay admission remains separately mandatory.
+
+Semantic CT_Ruby equality and layout fingerprints read only current state, ignoring fact history and allocation identity. They may compare immutable payload values, with a pointer fast path valid solely for payload equality, as actual DocumentModel does at Native document.rs:8384. They do not grant writer/cache authority. The exact nested Field comparison requirements below remain unchanged. A source fact must not enter model equality or fingerprints indirectly through a derived equality on RubyState.
+
+## Exact public shape consequence, not selected
+
+Current ruby.rs:390 exposes mutable fields. That exposure is incompatible with enforcing private COW detachment: preserving those same public Vec/Option fields would either duplicate mutable state or let assignments bypass the COW owner. An immutable source fact alone cannot intercept them. Do not claim field or struct-literal compatibility.
+
+The smallest explicit shape recommendation is to make these four state fields private and expose concrete borrowed read/mutation accessors. Proposed signatures, all additions/breaks subject to review:
+
+```rust
+impl CT_Ruby {
+    pub fn properties(&self) -> Option<&CT_RubyPr>;
+    pub fn ruby_text(&self) -> &[CT_R];
+    pub fn base_runs(&self) -> &[CT_R];
+    #[doc(hidden)]
+    pub fn raw_xml(&self) -> &[Vec<u8>];
+    pub fn properties_mut(&mut self) -> &mut Option<CT_RubyPr>;
+    pub fn ruby_text_mut(&mut self) -> &mut Vec<CT_R>;
+    pub fn base_runs_mut(&mut self) -> &mut Vec<CT_R>;
+    #[doc(hidden)]
+    pub fn raw_xml_mut(&mut self) -> &mut Vec<Vec<u8>>;
+}
+```
+
+These accessors preserve the present ordinary model-mutation allocation/error domain. Existing public vectors/properties and ordinary Native COW may allocate without a live Source operation. No approved rule was found requiring precharged Source work for every ordinary mutable borrow. The accessors therefore need not acquire a fabricated ledger or gain a new Result return solely for COW. Allocation failure retains Rust's current ordinary allocation behavior, with actual finite copy work measured. No public RubyState, DerefMut, builder, generalized callback or Arc handle escapes. Default creates one fresh empty state.
+
+Native Paragraph.ruby_mut keeps `(&mut self, index: usize) -> Option<&mut CT_Ruby>` as proposed in the full draft. Returning the outer owner alone does not detach state. A caller changes geometry with `ruby.properties_mut().get_or_insert_with(Default::default)` and then assigns a property. Clearing uses `*ruby.properties_mut() = None`. Reading `.ruby_text` becomes `.ruby_text()`, and base/annotation/raw vector edits use their concrete mutable accessor. The proposed Native base factories may keep their Option return under that ordinary model-edit contract. A checked Source-internal materialization cannot silently use this ordinary route to escape its actual operation's reservations, identity or sticky failure policy. The concrete B4 methods remain separately unapproved.
+
+The existing range fields/method and CT_P.rubies were already proposed removals. Privatizing properties/ruby_text/raw_xml and using accessors is an ADDITIONAL Rust source break. Existing clients using struct literals or direct fields must migrate to Default and accessors. Native add_ruby/rubies/ruby/ruby_mut signatures can remain, but the concrete authoring implementation must initialize a fresh private state without unnecessary detach. No Python/WASM/stub/CLI Ruby APIs are added. Public declarations, including doc-hidden raw accessors, enter actual final three-host SemVer/F321 if selected. No release version is chosen.
+
+## Actual mutation/copy call sites and payment limits
+
+| Actual current path | What exists | What is not proved |
+|---|---|---|
+| Native Paragraph at paragraph.rs:886 and ruby_mut:1105 | Borrows a mutable CT_P and returns &mut CT_Ruby directly | No operation ledger or checked copy reservation accompanies that reference |
+| Document::paragraph_mut at document.rs:42373 | Invalidates layout, descends current model | Ordinary mutable API, not a live Source-copy entry |
+| DocumentModel::DerefMut at document.rs:8377 and nth_paragraph_in_body:23896 | Real existing Arc::make_mut detaches the document/selected body slot | Existing COW precedent, not proof that a new baseline-pinned Ruby copy has been charged |
+| Paragraph::edit_run at paragraph.rs:1262 | Clones selected run, invokes unit callback, checked replacement | Ordinary callback carries no Source operation, so do not impose a new Source-refusal return on it |
+| Document::edit_story_paragraph at document.rs:40244 | Snapshot, parse, callback, ContentFragment construction, checked replacement | Later fragment admission does not retroactively reserve an earlier Ruby detach |
+| ScopedWordOperation::source_model_paragraph at lower document.rs:6403 | Verifies ingress-frozen owner, admits model, registers fields/properties, clones and normalizes with actual field_work | A private in-operation Ruby detach could carry this actual work, but no current Ruby-specific reservation exists |
+| template_paragraph_clone_pairs at lower document.rs:5489 | Walks actual old/new model children and retained raw pointers after a real clone | Sharing Ruby state changes pointer relationships. Baseline-only children must never join those pairs or earn duplicate identity |
+| compose_sources/repeat_source at lower document.rs:8387/8409 | Reserve real mapped output copies before byte growth | Their serialized-output demand does not pay a Rust run/property COW clone |
+
+Existing note_model_clone at lower document.rs:69 and Native staging/clone observations around document.rs:8973 are diagnostic counters. They do not reserve work or refuse a copy. Merely adding a counter is necessary observation, not a payment seam. Native clone_for_staging:27699 shares DocumentModel and body payloads already, so a new Ruby Arc would fit that storage organization, but its first actual mutable detachment remains real work.
+
+There are two resource domains, not a universal precharged-mutation rule:
+
+- Ordinary public low-level fields/Native edits already permit allocations and clones without live Source work. document.rs:42373, paragraph.rs:1105/:1262 and DocumentModel:8377 are direct evidence. No mandatory current contract was found that makes a new COW clone in such an ordinary edit require a Source carrier. Its actual copy cost and peak retention must still be bounded by the selected current state and measured. This is not a Source-credit claim, and no later admission is described as retroactive payment.
+- A library copy/materialization inside an actual live checked Source operation retains that operation's real existing work/error/identity contract. COW does not waive it. source_model_paragraph:6403 provides an actual operation and original/current registration followed by a model clone. The whole-model clone becomes shallower when Ruby states share, but any later detach in field normalization or a factory remains a distinct real copy. If such a detach occurs, its real existing producer/copy path must carry and account it. Do not count the baseline as another input owner or renew work.
+
+No generic Source-stage Ruby mutation is currently present because the natural Ruby owner itself is still proposed. Immutable Ruby writing needs no state detach, and Native required-property completion is intended before Source freeze. Source normalization that retires a whole overridden Ruby drops a handle rather than modifying its base. These cases must be traced in the prototype before assuming that an in-operation detach exists or declaring a missing carrier a universal blocker.
+
+For any actual Source-stage detach, a private checked entry such as `state_mut_in(&mut self, work: &mut WordOperationWork) -> Result<&mut RubyState>` may be needed to preserve real refusal propagation. No exact whole-state clone reservation method has yet been identified on that work. `reserve_template_text_copy` pays text allocations and source-publication reservation pays mapped emitted bytes. Neither is a general Rust state-clone budget. Source clone-pair maps need the actual current children and their real addresses after COW, never fact.baseline. Existing ordinary clone observations must record the actual deferred CT_R/property clones at the detachment site rather than falsely report zero copies.
+
+Recommendation: COW is structurally feasible and avoids eager baseline duplication under the current ordinary mutation contract. Prefer it for B3 prototype consideration, with private fields/accessor compatibility explicit. Keep only the demonstrated or actually encountered Source-context copy/identity/accounting and peak-growth obligations hard pending, alongside the exact replay comparison. No new numeric allowance, public Source API or universal transitive allocation contract is proposed. If a required Source-stage detach cannot use its proper existing producer/copy path, report that precise path before proposing an amendment. Neither ordinary accessors nor Arc pointer equality may hide it.
+
+## Parse construction without another read
+
+The current typed Ruby reader at ruby.rs:417 receives a captured owner byte slice and builds properties/base/rt. It completes raw property/owner fragments before returning at:524. Its original paragraph caller at text.rs:21746 captures one owned Vec with capture_element and then lends that slice to the reader. The proposed run-owned parser should reuse that ONE capture and actual mapped WordFieldInput, not reparse the saved bytes to build a comparison snapshot.
+
+A concrete private ownership seam in ruby.rs can move that existing capture into the fact on typed success and return it intact on raw fallback:
+
+```rust
+enum RubyRead {
+    Typed(CT_Ruby),
+    Raw(Vec<u8>),
+}
+fn from_captured_with_texts(
+    raw: Vec<u8>,
+    word_prefixes: &[String],
+    input: Option<&crate::document::WordFieldInput>,
+    text_facts: Option<&mut crate::text::WordParagraphTextFacts>,
+) -> Result<RubyRead>;
+```
+
+This private two-outcome result has real typed/raw parser branches and preserves ownership without a clone-on-fallback or impossible self reference. Existing reading and namespace completion finish before the state is shared. Move parsed fields into RubyState, allocate its Arc, construct the fact with `baseline: Arc::clone(&state)` and `raw: Arc::new(raw)`, and move the already-owned effective scope where available. Arc<Vec<u8>> deliberately preserves the existing byte allocation: converting Vec into Arc<[u8]> can allocate/copy the byte payload and must not be described as a free move. Fact/Arc allocation and any necessary scope copy remain real metadata work. No second XML read, source constructor or deep run clone is needed solely to retain the baseline.
+
+Ordinary and checked constructors still use their existing limits, qualified action/read policy and actual source mapping. Update the real run-owned Ruby grammar/resource paths as already required by B1/A15, not by treating the baseline as a second Ruby. Existing weighted depth and retained raw completion limits do not disappear. Actual parser counters and source-map identities must prove this one-read/move claim on the representative implementation. The private signature, enum and field shape remain proposals, not callable evidence.
+
+## Peak memory and equality lifecycle
+
+At parse/no-op/read, one state allocation is shared by current and baseline, plus fact.raw/scope and Arc bookkeeping. Whole captured raw bytes still require real ownership/storage and source capture work. This option removes the eager second run/property graph from the eager historical R3 snapshot, not all capture memory. Cloning an owner creates no new run graph solely to record a baseline.
+
+The baseline always holds a strong reference. Thus the first mutable state accessor must clone even if only one CT_Ruby owner exists. A no-op mutable properties borrow can incur that clone even when no value changes. Source preservation after it depends on exact value/source comparison, not Arc equality. A later accessor on a uniquely owned detached current state need not clone again. Actual held/staged model clones may keep the current state shared and force another copy on another edit.
+
+For k edited live copies the baseline can remain once while up to k distinct current states survive, plus captured bytes, caller-held old states and transient preparation buffers. Peak memory is not always two states, and old original Field/source Arcs can keep transitive allocations alive. Drop the fact only with its owner and actual remaining shares. Do not erase it on every edit if away/back/source no-op preservation relies on it. No full snapshot is traversed as physical content or granted source credit to cover this retention.
+
+Nested Ruby COW state and nested Field Arcs need the same real weighted ownership/copy analysis. It is unsafe to claim that only the outer state length bounds recursively shared model memory. Actual F28613owner overlay, constructor/clone observations and final quiet-window RSS/timing must account this shape, with no final-measurement dependency cycle. The B4 obligations and positive geometry requirements remain unchanged.
+
+## Semantic equality and exact replay comparison
+
+Use two different comparisons:
+
+1. `CT_Ruby::PartialEq` compares current properties, actual base_runs/ruby_text and actual raw_xml, recursively using the current semantic model comparisons. It ignores source_fact. Layout/cache fingerprints similarly observe the current semantic content and geometry, never the private baseline's history. Equal public current values do not become unequal just because one was captured and the other authored. This equality is never consulted as replay permission.
+2. A separate private replay comparison checks current state against every baseline state field and its exact nested retained-source state. Proposed concrete internal signatures are `fn ruby_source_matches(ruby: &CT_Ruby, fact: &RubySourceFact) -> bool` in ruby.rs and `pub(crate) fn ruby_run_source_state_eq(left: &CT_R, right: &CT_R) -> bool` in text.rs. The latter is substantive exact run/Field comparison, not a forwarding alias to PartialEq.
+
+The exact replay comparison must cover CT_R properties/content/extra_xml/encoded positions/alt_drawings. Text/deletion strings, break/special/reference values, raw carrier bytes and positions compare directly. Nested Ruby compares current fields plus its retained fact identity/state. For a nested Field, ordinary PartialEq is insufficient: text.rs:8652 deliberately allows cross-form projection equality and excludes source identity. The source comparator must also compare instruction structure and actual source identities, cached_result/dirty/lock, legacy data/parse/reset/text-default/published/author state, derived_parent_cache, nested encounter order, cached child ranges/fields, all simple/typed/parsed run carriers, annotation ranges, checked payload sizes, ordered paragraph/source_range/normalized_xml/normalized_cache/pending flags and span carrier. FieldSource form, retained bytes/scope/IDs and original facts must match, with nested source identity checked recursively. Model-derived mutable values are checked even if their source Arc is shared. The inert Weak operation receipt is not promoted into authority or semantic equality. Existing field_source_identity_eq:27839 alone checks too little, and Field::is_unchanged:8046 alone is relative to each Field's own baseline, so neither substitutes for this comparison.
+
+This explicit comparison frontier must be kept beside the actual Field type at text.rs:1713 and covered when that type gains a publisher-relevant field. A bounded iterative walk may reuse actual existing work-frontier practice. No recursive unbounded stack or new generic comparison framework is proposed. The exact comparator must itself be measured/accounted, not a hidden deep-copy or byte serialization. In particular it must not serialize incomplete current Ruby merely to decide whether source replay is allowed.
+
+Replay requires BOTH a matching fact and the real current writer's retained-source/owner/namespace/copy admission. A match only chooses the retained lexical candidate. It grants no Original range, generated-input credit, destination permission or expired/sticky recovery. Reuse existing retained-root namespace placement and actual emission/source maps for the captured whole owner, once. Moving to a different parent can still require allowed scope completion or refusal. Never write the fact.raw Vec directly around the existing emission machinery. A mismatch takes checked typed publication or the already agreed unsupported-state refusal. It does not reset the fact, manufacture a new baseline or silently normalize an old unsupported required property.
+
+A no-op mutable borrow and a complete assignment restored to the exact original state may match again. A new semantically equal Field with a different source owner must not match. A generated clone with the same values does not gain Original status. For the old u32 raise domain, raw required-name children, duplicates, Other align, empty/legacy language and incomplete properties, actual read/no-op versus meaningful-edit/refusal behavior still needs A10/A14 proof. Source-preserving raw legacy paragraph Ruby remains at its old physical location, with no typed or exporter bypass.
+
+## Current text needs structural base pieces
+
+The current CT_R::content_text returns &str at text.rs:10007 and has nine textual occurrences including its definition. Actual call lines are8184,8225,8551,8600,8943,8960,10000 and15395, plus the definition itself. This is eight call occurrences plus one definition, not nine callers. It cannot borrow one aggregate multi-run base String. Do not add an owned cached aggregate to CT_Ruby or infer currentness from semantic equality.
+
+Concrete private text proposal in text.rs:
+
+```rust
+fn append_ruby_base_text(ruby: &CT_Ruby, output: &mut String);
+fn append_run_content_text(content: &RunContent, output: &mut String);
+```
+
+The former visits only actual base runs in order, excluding rt, and delegates actual current nested Field policy through the existing current-run append route. The latter handles the Ruby and current complex Field cases substantively and delegates scalar leaves to content_text. CT_R::text is one actual consumer. cached_run_display:8953 and the complex-result builder at15395 are the other concrete consumers, retaining their own Field display and page/column break rules. Their projections are not replaced with one universal literal walk. cached_runs_display_eq:8936 must compare the same structural base pieces without constructing a second aggregate String. Ordinary literal_text/split width remains unchanged and excludes Ruby.
+
+Borrowed segment APIs keep their existing signatures. In cached_display_field_segments:8166 and nested_effective_segments, a Ruby expands to ordered borrowed leaves from its actual base runs, each retaining its real CT_RPr and enclosing/current Field owner. Nested Field leaves use the existing Field selection first. Multiple leaves are valid, not a temporary String reference. Effective segment APIs may use their already supported Cow when their current scalar policy requires ownership. Do not return annotation text or flatten nested geometry into GlyphRun as a supposed layout fix. This is still an uncompiled proposal, and the exact source/work cost of every new Vec/String growth remains due.
+
+Current parent override predicates and ordered owner selection must run BEFORE descending a cache's Ruby pieces. stored_ordered_result is not currentness proof. Parsing a stored raw Ruby or walking every physical cached run would resurrect overridden text. Preserve F349's separate special-character policy and named losses, without treating F358 as that provider.
+
+## Current Field callable inventory and publication boundary
+
+| Current path | Actual access and first validation | Reachable incomplete current Field Ruby? |
+|---|---|---|
+| Field::new, text.rs:6369 | Takes instruction and scalar text, initializes private cached carriers empty | No typed Ruby input |
+| Field::from_raw / from_instruction, text.rs:6405/:6421 | Takes owned typed runs, calls validate_cached_field_runs at6440 before Field installation | Under the proposed new required-property rule an incomplete authored Ruby correctly refuses here. A missing helper is not a contradiction |
+| Field::set_cached_runs, text.rs:6485 | Checked replacement validates supplied runs before installing them | Same correct context-free refusal. Caller-owned runs may be edited first, but failed attachment does not create an admitted incomplete live cache |
+| set_cached_runs_with_comment_ranges, text.rs:6556 | Validates ranges and runs, then stages/maps the result | No bypass for incomplete Ruby, and annotation ranges cannot supply font context |
+| cached_result_runs / cached_result_physical_runs, text.rs:7331/:7359 | Return Option<&[CT_R]>, with actual scalar/current predicates | Immutable cache, no property-clear reference |
+| stored_ordered_result, text.rs:7323 | Returns Option<&CT_P> to stored owner, without currentness proof | Immutable and not authoritative current selection |
+| cached_result_owner_projection, text.rs:6670 | Returns owned Option<CT_P>, potentially normalizing first | The returned copy can be changed, but no current setter accepts that whole modified owner. Flattening into set_cached_runs is a checked replacement with different ordered-owner constraints |
+| cached_field_mut, text.rs:7756 | Returns &mut Field for an actual nested Field, never &mut CT_R or Ruby | Supports instruction/scalar/lock/nested Field changes, not a Ruby property-clear bypass |
+| Field public members, text.rs:1713 | instruction/cached_result/dirty/legacy_form are public, all typed/simple/parsed/ordered caches private | Scalar override is reachable, but does not make an old Ruby's property slot mutable |
+| Native Paragraph::ruby_mut, paragraph.rs:1105 | Returns &mut CT_Ruby in direct paragraph.rubies today | Not a cached Field Ruby reference. Its proposed run-owned replacement also explicitly enumerates direct paragraph annotations, not Field cache descendants |
+| Native Run::add_field_value / Document::insert_field, run.rs:521 / field.rs:642 | Validate complete Field before attachment, insertion stages afterward | No Native deferred-incomplete Field constructor |
+| Native FieldRef, run.rs:277-327 | Immutable metadata and display segment reads | No mutable current Ruby handle |
+
+No existing public admitted producer or callback found in this inventory installs an incomplete NEW current typed Field Ruby and then permits a Native save to rescue it before its first validation. RunContent::Ruby is not implemented in current source at all. Every new-variant argument is therefore a proposal, not an actual current semantic failure. The old paragraph-owned Ruby inside caches is a different model, with flattened base runs and no correct physical run-owned annotation reference. Do not use that old shape as proof of a new mutable cache API.
+
+A caller can clone borrowed cached runs or the projected paragraph and mutate the owned copy. Calling the existing checked setter afterward may correctly fail before installation when required properties are missing. The caller has not obtained a reference to the actual Field cache. Native Paragraph::ruby_mut cannot extend its lifetime into that immutable cache or refer to an owned temporary. An iterator over cloned Ruby values would not preserve its `&mut CT_Ruby` contract.
+
+## Imported source and current overrides
+
+Qualified unchanged imported Ruby with missing/legacy required property forms may use the proposed B3 retained-source disposition. That is an explicit read/no-op preservation case, not a fresh missing-default request. No font completion must be inferred merely because a legacy source property is None. A source-preserving read/projection can therefore occur before a later explicit edit without requiring the broad completion hook earlier considered.
+
+Public scalar cache assignments and cached_field_mut child updates are genuinely reachable. Existing effective_display and cached display predicates select current overrides, and normalize_cached_result_owner enforces their actual structured result. They are not Ruby property-clear operations. The required new Ruby scalar-retirement branch in replace_ordered_result_text remains necessary when the new variant becomes text-bearing, but does not prove a current pre-validation incomplete-Ruby failure. That branch is a future A7 implementation discriminator.
+
+The earlier source trace identified early serialization at validate_cached_field_runs:8980 and child normalization before scalar override at6780. A universal mutation contradiction is NOT established for these existing callables. No generic Field-wide completion API is proposed. The existing fresh-layout route at engine.rs:13578 reads effective_display_field_segments and has no demonstrated need to mutate a Field cache's required properties. It is not an earned second consumer for that new generic. Ordinary implicit Ruby painting/default computation remains B2 and can use the same narrow measurement helper without a generic Field mutation API.
+
+## Actual existing Native producer to adapt separately
+
+There is a real typed-copy producer, not a public mutable-cache reference. Native update_fields at field.rs:3406 stages, evaluates and calls update_fields_with_policy:4043. REF with the formatting switch obtains ref_bookmark_runs:17791, which selects current bookmark ranges and calls append_ref_target_paragraph:17688. append_ref_cached_run:17605 clones ordinary actual runs at17680. It may also prepare existing Field cache owners through prepared_current_field:16396. The resulting runs are checked on a candidate by set_cached_runs_with_comment_ranges at4278, and later installed through apply_updates_to_field:21036.
+
+After the future natural RunContent::Ruby change, this SAME producer can potentially carry a fresh pending Native Ruby from a bookmarked body run into the new typed Field result before the checked setter. That reachability has not executed or been fully qualified: current flat paragraph Ruby is not copied as such a run item, existing evaluation calls build_layout_input at field.rs:3191, and bookmark/physical preparation may already serialize/materialize relevant owners. Do not claim an actual current failure or that the full new chain definitely reaches the setter incomplete.
+
+The representative B4 prototype must resolve that exact chain: create/import the bookmark first, make the adopted fresh/cleared Ruby edit afterward without an intervening successful publication, then call REF formatting update. Record first actual producer/write, actual destination context and whether source/fact-qualified explicit or fresh pending properties arrive. If an incomplete NEW Ruby reaches the candidate setter, Native must complete the owned copied runs using that destination's actual context BEFORE calling the existing low-level checked setter. That is a private Native producer adaptation at its real creation point, not a reason to permit invalid low-level attachment or create a universal Field completer. Other current typed update producers, including reference copies/note/comment payloads, need the same actual caller inventory when the new variant is introduced.
+
+## Explicit contextual reset for paragraph and current Field Ruby
+
+Current Paragraph::ruby_mut keeps its actual direct reference contract, and existing immutable Field caches do not become mutable references. To preserve A7/A9/A12 reset/default coverage INCLUDING imported baseline-None, propose one NEW atomic Native contextual operation, generalized in place of the earlier Field-only setter, and a narrow lower complete-property installer. Exact signatures, unapproved:
+
+```rust
+impl Document {
+    pub fn set_ruby_properties(
+        &mut self,
+        paragraph: &ContentLocation,
+        field_index: Option<usize>,
+        ruby_index: usize,
+        properties: Option<CT_RubyPr>,
+    ) -> Result<()>;
+}
+impl Field {
+    #[doc(hidden)]
+    pub fn set_cached_ruby_properties(
+        &mut self,
+        ruby_index: usize,
+        properties: CT_RubyPr,
+    ) -> crate::error::Result<()>;
+}
+```
+
+These are two NEW public Rust methods, including the doc-hidden lower installer. No public Field path/state/guard, trait, generic, flag or persistent reset marker is introduced. Combined with the fresh-cache factory below, there are THREE proposed lifecycle methods total. They are not existing calls, APIs approved under F353 or Python/WASM/stub/CLI additions.
+
+The new operation's finite current-view traversal is distinct from existing direct paragraph rubies/ruby/ruby_mut enumeration. Preserve those existing direct contracts exactly. Resolve ContentLocation to its actual paragraph and then:
+
+- With field_index=None, walk this paragraph's actual accepted run paths in their existing order, resolving controls/revisions through the actual existing accepted owner paths. Visit each run's physical content slots in order. On Ruby, enumerate that owner first, then annotations nested in its rt runs and then in its base runs, each in physical run/content order, matching the physical rubyPr/rt/rubyBase order. Stop at Field content: a Field's result is a separate selection domain, never counted again in the paragraph Ruby ordinal. Raw/foreign lookalikes, deleted/move-source content outside the accepted view and a separate child paragraph are not promoted into this traversal.
+- With field_index=Some(index), select the current typed Field in the paragraph's actual current physical/preorder Field inventory, retaining actual instruction nested-source order and current cached-result owner selection. A scalar parent override suppresses superseded cached children. Fields encountered in Ruby base/rt and accepted control/revision runs retain their actual owners. Within the selected Field's actual selected result, use the same run/content/Ruby preorder, including nested rt/base Ruby. Stop at another nested Field. select that separate Field through its own field_index, so Ruby is never counted twice in parent and child domains.
+
+These are current descriptive ordinals, not stable handles or Source identity. RubyPosition, raw item index and direct paragraph Ruby ordinal are not interchangeable. Wrong actual owner/index, unsupported/raw target, locked selected or enclosing current Field, or a scalar-hidden Ruby refuses before font work, without mutation. Some nested instruction Field/cache shapes may not be physically typed/selected by the present projection machinery, so the actual selector must prove membership rather than invent an index into a borrowed scalar display.
+
+Native lookup and the lower Field installer MUST use one actual selected-owner/Ruby traversal and actual contexts. Existing accepted_run_paths/accepted_run, current cached owner preparation and exact typed content slots are shared primitives, not proof that a cross-crate recursive selector already exists. No such fully callable shared selector has been demonstrated within this three-method candidate inventory. That is a concrete B4 prototype/API-seam obligation: if sharing it requires another public helper or a changed installer signature, revise the exact inventory before approval rather than silently add a fourth method, duplicate divergent selection or expose raw mutation. No extra public selection API is selected here.
+
+The operation does substantive work rather than forwarding:
+
+1. Clone the document's staged candidate and resolve the actual paragraph plus optional Field/current-result domain through existing checked selection. This occurs BEFORE changing any Ruby property. Original complete or B3-qualified imported state can therefore be projected without the new edit's incomplete-property refusal. Preserve existing errors from that selection and do not load fonts when no target exists.
+2. Borrow the actual selected Ruby and its real outer run/paragraph/table context from that stable candidate, resolving each nested rt/base outer run context at its actual owner. Make a detached Ruby state candidate, install the caller's requested properties Option only on that detached candidate and run the shared B2 completion helper there. The None REQUEST resets all required values even if the retained baseline is already None. Some preserves explicit components and fills its missing components under the existing adopted policy. No raw required-name duplication or old-domain shortcut.
+3. For field_index=None, install only the resulting complete Some properties on the selected actual paragraph-view Ruby in the staged owner, using the same traversal and COW mutation boundary. For Some(index), pass ONLY the resulting complete CT_RubyPr to the narrow lower Field installer. It resolves the same still-current selected ordinal, stages its actual Field, validates the complete properties and updates only that Ruby's state. It marks/rebuilds the actual ordered owner through the existing work/source-map/identity machinery without replacing wrappers, annotation ranges or unrelated cache content. It recomputes/invalidate current metadata according to real output, even though text may be unchanged. A paragraph/source copy used only for lookup cannot become the live owner or provide extra input credit.
+Before installation, an explicit Some request whose complete candidate is exactly source-equivalent to the same selected old owner may take its established no-op/source-preservation path, with no font load or invented schema rejection of unchanged old legacy values. A None REQUEST cannot take that shortcut merely because baseline properties are None: it explicitly requests recompletion. A genuinely changed candidate retaining unsupported legacy values uses the reviewed meaningful-edit refusal policy. None of these equalities grants Source authority.
+
+4. Perform normal checked source/publication/reopen and commit once. Any scope/work/required-property/font/owner failure discards the candidate and preserves live document/handles. There is no newly installed persistent reset flag or live incomplete Field interval: the clear request exists only on the detached computation candidate. The paragraph and Field branches both perform actual context/materialization/transaction work, not a forwarding wrapper. No formatter/user callback is added or repeated.
+
+This carries explicit intent without the hypothetical universal before-first-validation hook for property clear. It does NOT prove the narrow lower installer exists or that its Source/maps/copy/cache path is correct. The current getter and installer must agree on traversal without manufacturing owner identity from equal values. Noncontiguous ordered owners and context-bearing nested Ruby are hard prototype obligations. A raw source-only Ruby may refuse typed edit only under the already reviewed unsupported-owner boundary, not an invented new public input restriction.
+
+Fresh field construction remains distinct: callers can supply complete explicit Ruby properties before Field::from_instruction/from_raw/set_cached_runs, while an incomplete context-free low-level constructor correctly refuses. A positive Native default-completion route for NEW Field cached Ruby needs a NEW contextual factory, because existing insert_field takes a Field that has already passed construction. To retain that A12 positive without pretending the low-level rejection is a defect, propose this exact additional Native operation for review:
+
+```rust
+impl Document {
+    pub fn insert_field_with_cached_runs(
+        &mut self,
+        position: &StoryRunPosition,
+        instruction: FieldInstruction,
+        form: FieldForm,
+        cached_runs: Vec<CT_R>,
+    ) -> Result<()>;
+}
+```
+
+It resolves the checked actual destination/style/table/outer context, stages the document and completes only the owned prospective cached runs before invoking Field::from_instruction. It then inserts the complete Field through the existing staged physical-boundary installation and commits once. For this NEW factory, define error order as existing structured instruction/form validation first, destination/path validation second, current context and required-property completion third, and existing complete-cache attachment/installation checks fourth. Existing constructor/setter/insert_field APIs keep their old order unchanged. Exact precedence, nested invalid operands, malformed non-Ruby payload and font-failure contrasts must be prototyped, never described as an attachment bypass. Complete explicit inputs take the ordinary no-font route. This factory performs actual context/materialization/transaction work, not only forwarding. Its consumer is the promised Native fresh cached-Ruby authoring route, not an imagined layout Field-mutator. This is a third proposed public Rust method when combined with the clear operation and narrow lower installer. No Python/WASM/stub/CLI addition is selected.
+
+These methods are a concrete candidate API inventory needed for the distinct positive new-default and clear paths. They are not existing calls, approved surface or a claimed minimality proof. INT and a nonauthor must review the actual public scope and prototype before selection. If a smaller operation demonstrably covers both complete lifecycle cases while preserving actual ordered-owner/Source/error behavior, replace this candidate explicitly. Do not silently waive either positive or invent an incomplete Field that existing constructors cannot produce.
+
+
+For explicit scalar cache replacement after the new variant exists, replace_ordered_result_text must retire the whole selected Ruby content item, including its annotation, and insert requested scalar text once by the existing replacement rule. Current text.rs:12275 replaces only Text/Tab/Break, recurses Field and preserves other items at12380. Keeping a text-bearing Ruby in that final other arm can defeat the requested accepted_text equality. Remap raw boundaries with the real existing table, preserve unrelated raw/nontext owners and keep nested held-owner refusal. This is a future A7 discriminator, not a newly executed current failure. It does not apply to ordinary explicit base editing or raw unselected Ruby.
 
 ## Consumer map
 
@@ -168,6 +434,15 @@ HTML recommendation is a chosen representation, not prior evidence: emit escaped
 
 Every read projection must select actual current accepted results. In particular explicit parent Field cache overrides, ordered results and typed versus raw fallback remain authoritative. Ruby base/rt children do not become an exemption from nested Field/source work. Existing F349 special-character losses stay separately attributed and cannot be silently waived or promoted to F358 success.
 
+
+Direct physical run indices, accepted ordinal paths, direct paragraph Ruby ordinals, Field-local Ruby ordinals and raw-inclusive Run.items enumeration are separate coordinates. All actual lower/Native consumers must use the right one. R2 CONSUMER-REFERENCES.json discovers textual matches in30Rust files, not30semantic consumers: unrelated numbering base_start and surname labels are excluded. Current SOURCE-PINS.json re-pins that inventory without making historical runtime artifacts current.
+
+Python has no direct Ruby class/method/stub in inspected source. Its fast plain predicate destructures the old paragraph rubies field and must test the actual new variant. Existing Document.text/text_report/to_html/to_markdown/to_bytes/save and paragraph/run behavior still require installed runtime checks. WASM get_text/to_docx_bytes/to_html/to_html_fragment/to_markdown delegate current Native and require same-input built invocation. No new Ruby binding type is selected.
+
+The HTML emitter recommendation is semantic escaped ruby/rt with child formatting. Native HTML import has no Ruby/rt typed branch at its existing block/inline dispatch: unsupported visible elements keep content/text with diagnostics and can expose annotation as ordinary fallback. Do not claim Ruby roundtrip or silently expand importer scope. Core Markdown, RTF, ODT, EPUB and ordinary text remain base-only under their actual diagnostics/escape rules. F345 alone supplies BASE (ANNOTATION), including the ASCII space, through its own completed-provider tests and both CommonMark judges. No raw exporter parser or F349 credit.
+
+Redaction treats ruby/rt/rubyBase as span boundaries, not annotation exclusion. Preserve annotation-only surface redaction where the current API reaches it, while never joining 'sec' in rt with 'ret' in base into a false 'secret'. Ordinary reading/search is base-only, but source redaction keeps its broader surface contract. A base search hit must select the actual nested source item, never call outer Run.set_text and destroy annotation/neighbors. Actual selection/inverse edits and source offset/held-handle proof remain required.
+
 ## Behavior contracts and evidence
 
 | Contract | Exact disposition | Evidence and blocker |
@@ -177,6 +452,29 @@ Every read projection must select actual current accepted results. In particular
 | Complete imported domain | Retain current explicit read/no-op geometry and raw source, expose signed type/migration/refusal choices | All old u32/legacy states B3 hard blocker, no clamp/raw fallback waiver |
 | Current Field/cache/source | Actual emitted owner and parent/ordered override wins, every paid copy and role retained | Actual publication ordering/constructor B4 unproved |
 | Export/binding | Base once ordinarily, selected HTML policy explicit, F345 owns Markdown annotation | Consumer inventory inspected, actual clients/judges/installed union pending |
+
+
+Ordinary low-level mutation may allocate under its present Rust error domain, with real clone/peak cost observed. Actual live Source operations retain their checked identity/work/sticky error paths. A current value equal to baseline is not origin membership, and a saved no-op does not authorize a foreign destination. Native staging commits once, preserving live state/handles on failure. Context-free new incomplete Ruby/Field attachment refuses, while qualified imported no-op source stays in its declared preservation domain.
+
+## API inventory and compatibility
+
+Every declaration below is proposed until source prototype and independent review. Current CT_Ruby has public properties/ruby_text/base_start/base_end/raw_xml and base_range, CT_P has public rubies, and RunContent has no Ruby. Existing Native paragraph methods return real direct references. Field cached results are private borrowed/read-projected carriers, not a mutable Ruby handle. None of the new operations is presently callable.
+
+| Surface | Exact candidate change and migration |
+|---|---|
+| RunContent | Add exhaustive public Ruby(CT_Ruby), a breaking downstream exhaustive-match change. Implement every current match explicitly. |
+| CT_P | Remove public rubies and its flat-span clone/reindex assumptions. External literals migrate. |
+| CT_Ruby | Remove base_start/base_end/base_range. Make current state private with owned base/rt and retained source fact. Public direct properties/ruby_text/raw_xml and literal construction break. Use Default and the eight exact accessors in the COW section. base_runs is a proposed accessor, not a new public Vec field. |
+| CT_RubyPr | hps_raise changes from Option<HalfPoint> to Option<i64> half-point count. Widen old unsigned counts, preserve complete old read/no-op domain and only the reviewed signed/type/edit policy. Other fields retain their exact types. |
+| Eight COW accessors | properties, ruby_text, base_runs, raw_xml, properties_mut, ruby_text_mut, base_runs_mut, raw_xml_mut have the exact signatures above. Ordinary mutable access stays infallible. Doc-hidden raw methods still count as new public Rust methods. |
+| Existing Native Ruby surface | Keep Paragraph.add_ruby/rubies/ruby/ruby_mut and ParagraphRef.rubies/ruby signatures and true-reference lifetimes, with direct physical run/content ordinals. Legacy p-owned Ruby becomes raw, an explicit behavior change. |
+| Base position/edit surface | Proposed RubyPosition, two ruby_position methods, RunRef base getter, Run mutable base factory, Paragraph checked base split and content-index-bearing RunItemRef::Ruby are exactly as above. RunItemRef is currently non-exhaustive, unlike RunContent. No forwarding RubyRef wrapper. |
+| Three Ruby/Field lifecycle methods | Proposed Document.set_ruby_properties, Field.set_cached_ruby_properties and Document.insert_field_with_cached_runs have exact signatures/defaults/current-selection/error/transaction rules above. All three are NEW, including the doc-hidden lower installer. No universal Field generic completer. |
+| Geometry coordination | Proposed public doc-hidden rdocx_layout::engine::complete_ruby_properties has seven actual borrowed/context arguments above. Its real consumers are Ruby painting and Native contextual completion, not two Field-mutator instantiations. |
+| Internal state/parser/comparators | RubyState/RubySourceFact/RubyRead and private exact source comparison remain concrete existing-file mechanisms, not public Source APIs or general model frameworks. Their declaration/struct privacy still has explicit public construction consequences. |
+| Bindings/version | No direct Python/stub/WASM/CLI Ruby surface addition. Existing delegates/handles require actual runtime/build checks. All actual Rust removals/additions/behavior changes enter the final three-host SemVer union/F321, without choosing a version here or hiding surface under F353. |
+
+No signature-preserving alias may expose a false paragraph base range. No pointer or coordinate promises durable identity. A smaller demonstrably complete Field lifecycle API can replace the candidate only by an explicit contract revision, preserving all promised new/default/clear/ordered cases. The explicit Native transaction handles same-value None reset intent as a candidate contract. Its actual paragraph/Field shared selection, implementation, Source/error behavior and independent approval remain B2/B3/B4 proof gates, not supplied by these accessors.
 
 ## Acceptance criteria
 
@@ -236,11 +534,14 @@ All A rows remain unperformed fixed/prototype acceptance. Old public probes esta
 
 Mutants are future obligations, not inferred kills. Compile errors are not semantic RED. Equivalent variants require proof and an actual discriminator. Invalid setup, resource/profile/source mismatch and externally unqualified geometry are not GREEN.
 
+
+Additional named rows within those same A-IDs: no-op state borrow and away/back source comparison, same semantic value/different Field IDs, baseline/current initial Arc sharing and first detach, k held edited copies/peak retention, no extra parser read for fact capture, direct baseline-None reset intent, required-name raw child/duplicate/unit strings, nested Ruby in base/rt, actual outer/base style precedence, complete explicit no-font control, ordinary versus Source-stage copy paths, current Field clear/new-cache operations, REF typed-copy timing, full current/parent override scalar retirement and no invented mutable FieldRef. These supplement the14 named mutants and do not turn any unperformed row into evidence.
+
 ## Test plan
 
 Add tests only inside existing lower text/ruby/layout test modules and existing Native integration_test.rs/regression_test.rs. No new tests file/binary, module, crate or feature. Name Native regressions fx358_run_owned_ruby_keeps_physical_items_and_base_edits and fx358_ruby_publication_completes_required_current_properties. Use actual existing public operations and checked producer paths, not extracted helpers as acceptance.
 
-Design prototype first requires a coordinated source lease, exact claim/export/source/configuration identity and exclusive target. Prove representative author/import/mixed/Field/public factories/materialization/explicit signed-domain cases before approval. This phase does none of those operations. Actual implementation then ports assertions to its real unmodified Base for semantic RED and existing controls, implements reviewed changes, runs scoped GREEN/meaningful variants/exact restore and freezes for a different independent microscope author. Base semantic RED must use existing public authoring/import/text/save operations and independent XML assertions that compile without any new variant, field or factory. New API/migration clients are fixed-source typing tests, not Base semantic failures. A removed-field or missing-method compiler error cannot substitute for the original parent/base/property defect. External Rust compile clients belong to private scratch or the existing compatibility harness, not a new shipped module/test binary.
+Design prototype first requires a coordinated source lease, exact claim/export/source/configuration identity and exclusive target. Prove representative author/import/mixed/Field/public factories/materialization/COW/exact-source-comparison/explicit signed-domain cases before approval. This phase does none of those operations. Actual implementation then ports assertions to its real unmodified Base for semantic RED and existing controls, implements reviewed changes, runs scoped GREEN/meaningful variants/exact restore and freezes for a different independent microscope author. Base semantic RED must use existing public authoring/import/text/save operations and independent XML assertions that compile without any new variant, field or factory. New API/migration clients are fixed-source typing tests, not Base semantic failures. A removed-field or missing-method compiler error cannot substitute for the original parent/base/property defect. External Rust compile clients belong to private scratch or the existing compatibility harness, not a new shipped module/test binary.
 
 Local commands will be actual scoped cargo test --locked --offline --jobs2 for the earned existing rdocx-oxml Ruby/text, rdocx-layout geometry and rdocx integration/regression filters, plus check/fmt/strict changed-crate Clippy/prose/adapters. Capture exact argv/cwd/manifest/target/producer/outcomes. No broad whole binaries per worker. External client tests cover the new Rust API/migrations, including intentional compile breaks for removed ranges. Source/resource tests exercise actual writes and whole required consumer boundary, not constant counters at function entry.
 
@@ -255,6 +556,9 @@ Before final source measurements, re-pin the F28613owner overlay against actual 
 - docs/hld/10-bindings-spec.md: exact Native methods/new descriptive base coordinates/split/factories and Rust compatibility migration, base-only text/binding exposure and per-export consumer policy. Keep F345 reading notation separate and current binding APIs unchanged.
 
 HLD14 size/dependency stays as registered unless INT reconciles an actual scope change. Documentation describes implemented intent only after actual proof, not this candidate's missing source facts. No release/version/baseline change is part of drafting.
+
+
+HLD04 must explicitly replace the incorrect sibling/flat-span statement at1808-1826 and reconcile the retained-Ruby paragraph at2886-2901 with private current/baseline sharing, exact source comparison and the genuine unchanged Source work policy. Do not retain contradictory claims that current Ruby has the old public flat fields or that private facts create authority. HLD08 must state the positive-box continuity condition and hard explicit-vector preservation decision, not falsely claim all positive inputs are algebraically unchanged. HLD10 must list all exact selected public field/type/variant removals/additions, COW accessors and any approved new three-method Field lifecycle surface. They remain draft proposals until actual proof/review.
 
 ## Risk routing
 
@@ -271,24 +575,35 @@ HLD14 size/dependency stays as registered unless INT reconciles an actual scope 
 
 Never re-record49entries. Existing explicitly qualified Ruby geometry digests are retained where the new physical owner has equivalent supported explicit properties. Newly visible valid imports, corrected fresh author structure and quantized/default/heterogeneous outputs are intentional labelled behavior deltas with independent review and actual evidence. No unexplained digest change is waived. If a final49sample unexpectedly changes, stop and explain it under the standing no-rerecord ruling. No current harness/native output result is claimed.
 
-## Open questions and hard closure gates
+## Unproved B1-B4 gates
 
-The standing user instruction allows INT recommendations to be adopted without another user question. These IDs continue the candidate's decisions, not new central findings or approved APIs.
+| Blocker | Concrete proof still required before approval |
+|---|---|
+| B1 physical owner and public editing | Natural Run Ruby parser/writer, complete qualified parent/order/mixed/raw owner and all move/clone/split/source remaps, current physical/accepted/raw-item coordinates, exact Native/COW/migration clients, real nested Ruby geometry/typing boundary without input reduction. |
+| B2 context/default/geometry | Actual shared outer-before-base style resolver and narrow deterministic component measurement, one pass-local embedded/bundled manager, empty/hidden metrics, align/language/dirty semantics, finite/truncated signed/generated bounds, explicit paragraph/Field reset-intent transaction and exact explicit positive geometry preservation or separately reviewed delta. No full pagination on save. |
+| B3 imported/source/COW | Complete old u32/zero/Other/empty/raw-unit/duplicate/legacy read/no-op and meaningful-edit/refusal domain, one-capture move plus same initial Arc, exact comparator versus semantic equality, no-op/away-back and same-value reset intent, true ordinary clone/peak cost and every ACTUAL Source-stage detach's existing copy/identity/error path. Baseline is never a physical/source owner or extra allowance. |
+| B4 actual Field lifecycle | Demonstrate new explicit Native clear/new-cache routes and narrow complete-property installer over actual selected simple/complex/noncontiguous/nested owners, locked/current overrides and scalar whole-Ruby retirement, REF copied-run timing, old checked low-level refusals and actual first-error/order/Source/cache/copy/held/fresh/reopen behavior. No universal mutable-cache contradiction or unearned second layout mutator. |
 
-| ID | Criteria | Recommendation | State |
-|---|---|---|---|
-| Q-F358-1 | A1-A7/A17 | RunContent Ruby with owned base_runs, remove CT_P sidevector/range API and keep physical outer indexing | Adopted INT direction, actual public shape/migration prototype required |
-| Q-F358-2 | A3-A5/A17 | RubyPosition/content-index-bearing RunItemRef, two base factories and checked Paragraph base split, no forwarding Ruby wrapper/Run fallible split | Preferred reduced API after actual edit_run callback inspection, unapproved prototype |
-| Q-F358-3 | A8/A9/A11/A12 | Native missing-property completion and fresh layout share narrow actual measurement, embedded/bundled current context, no full pagination | Adopted direction, reduced helper signature and bounded context B2 pending |
-| Q-F358-4 | A8-A12 | Missing values reset from current context, materialized values become explicit, exact truncation/nonfinite/bounds/empty/hidden policy | Preferred full policy, actual numeric/geometry proof pending |
-| Q-F358-5 | A10/A14/A17 | Option<i64> raise retains old u32 plus signed i16, signed layout and exact source-backed legacy read/no-op versus meaningful-edit refusal | New explicit compatibility recommendation, B3 hard blocker, not an approved type change |
-| Q-F358-6 | A11 | Actual three CT_RPr language slots, selected nonempty context else neutral und, preserve explicit old states | Source facts verified, actual current/default/materialization control pending |
-| Q-F358-7 | A13 | Semantic escaped HTML ruby/rt, core Markdown/base exporters base-only, F345 alone adds BASE (ANNOTATION) | Recommendation, exact existing importer diagnostics/exposure/source scope must be verified before approval |
-| Q-F358-8 | A1/A10/A14 | Preserve legacy p-owned/unsupported complete owner raw without migration/bypass, classify every former explicit projection expectation | Source/geometry compatibility B3 required, no implicit acceptance waiver |
-| Q-F358-9 | A7/A12/A15 | Complete only actual emitted current Ruby owners before new writer refusal, preserve parent overrides/Field error order/roles | Current-cache/publication B4 hard blocker |
-| Q-F358-10 | A15/A18 | Reconcile actual F286 overlay locally before final quiet-window measurements, no final-gate dependency cycle | Sequencing recommendation, all actual composition/final checks pending |
+These are precise unperformed mechanism/backend/compatibility obligations. Headers, plausible signatures, two planned consumers or source-derived equations do not close them. If any cannot preserve the complete accepted explicit/source/clear/grammar scope, record the exact contradiction and obtain explicit INT and nonauthor contract disposition before implementation, without narrowing the workload or calling a legal payload invalid.
 
-B1: representative natural owner/public edit/source prototype and complete consumer inventory. B2: actual bounded Native/layout completion/font/language/numeric helper and exact API signature. B3: complete currently parsed explicit/imported/legacy source, geometry and edit/refusal compatibility, including the u32 range and raw states. B4: Field/current/ordered/parent cache and Source/resource publication ordering. These must all close before approval. A filled template or proposed method signature is not callable evidence.
+## Open questions
+
+Stable Q-F358-1..10 continue as recommendations, not central findings or approvals:
+
+| ID | Active recommendation and pending disposition |
+|---|---|
+| Q-F358-1 | Natural RunContent Ruby with one COW current base/rt owner, remove CT_P sidevector/ranges. B1 required. |
+| Q-F358-2 | Exact physical RubyPosition/content-index/factories/checked base split above. No false persistent coordinate identity. External source migration required. |
+| Q-F358-3 | One concrete narrow layout/Native geometry helper and real shared style chain, with actual deterministic manager/context proof. |
+| Q-F358-4 | Missing components reset from current context, materialization explicit until clear. Explicit set_ruby_properties(None) conveys same-value imported None reset for paragraph or Field, with ordinary equal-value assignment remaining no-op. Actual implementation/independent review is B2/B3/B4 hard. |
+| Q-F358-5 | Option<i64> retains old u32 plus legal signed raise, exact source/domain/refusal and signed extent/positive continuity proof, no clamp. |
+| Q-F358-6 | Actual three language slots, explicit empty shadowing and und fallback, current source/domain and numeric/length proof. |
+| Q-F358-7 | Semantic HTML with explicit importer diagnostics, ordinary/base exporters base-only and F345 reading form separately. Preserve annotation-only redaction/no cross-boundary match. |
+| Q-F358-8 | COW current/baseline same initial Arc replaces eager snapshot. Exact source comparison separate from semantic equality and actual authority. Preserve full imported/raw/legacy domain. |
+| Q-F358-9 | Concrete proposed Native paragraph/Field reset transaction and new-cache factory plus lower complete installer, actual REF producer adaptation. No generic universal Field completer. B4 hard. |
+| Q-F358-10 | Actual final F28613owner local source composition before once-final quiet-window campaigns, no dependency cycle or old evidence relabel. |
+
+Q-F358-1a physical/accepted/raw coordinates, Q-F358-3a outer-aware metrics context, Q-F358-8a source/raw required slots/COW, Q-F358-8b explicit reset transaction versus ordinary same-value no-op, Q-F358-9a exact Field operation/backend and Q-F358-7a importer/redaction are subordinate closure items under those same obligations. No new outside finding is asserted or registered. INT owns central intake and future adoption, another actual author owns independent review.
 
 ## Implementation checklist
 
@@ -303,158 +618,37 @@ B1: representative natural owner/public edit/source prototype and complete consu
 
 ## Contract closure
 
-The full core ownership, exact caller/index/API migration, required-property/default/units/signed-imported-state, current-cache/source, exporter/binding and final qualification scope is retained. Concrete candidate methods and actual consumers are named, with unapproved signatures and hard unresolved B1-B4 proof explicitly visible. No lower/source API or measurement helper is declared implemented. No Ruby source prototype, actual fixed GREEN, signed geometry result, independent review/approval, LOCAL provider completion or final acceptance is claimed. This read-only normal phase ends at new full-design-HANDOVER.md.
-
-## INT draft adoption
-
-The INT adopts the natural ownership and reduced checked-edit direction, bounded contextual completion, explicit whole-domain signed-raise/source migration and consumer dispositions for prototype work under the standing user instruction. This is not approval of the proposed helper/API/type or permission to narrow imported states. In particular B3 must prove complete existing explicit geometry and source preservation before any new checked edit/refusal contract is approved. B1-B4 require actual representative source, concrete callable clients and independent review. No source slot, completed provider, final gate or version selection is created by this documentation adoption.
-
-
-## Revision2, exact current source continuation and remaining mechanisms
-
-Normal READ-ONLY design by the same F358 designer. No Source lease, product/test edit, Cargo, probe, target, canonical/review/status/commit or new execution. The canonical draft's parent/interface/default/geometry choices remain directions for proof, not approval. This section refines B1-B4 and supersedes only ambiguous source/consumer statements identified below. Every A1-A18 and final rider remains. An actual different author must independently review this design.
-
-SOURCE-PINS.json binds the current inspected product/spec/binding files. CONSUMER-REFERENCES.json records every textual rubies/base_start/base_end/base_range/RunContent reference in30Rust files, with lines and file hashes. It is a candidate-discovery inventory, not30shipping consumers: numbering's unrelated base_start and surname field labels are false positives and are excluded from Ruby ownership. Tests are evidence/migration sites, not additional public APIs. No held tree or retired target was consulted.
-
-### Primary structural pin, unchanged
-
-Independently rehashed the local immutable SDK3.0.1 WordprocessingML JSON and generated source: b29e60a07afc3e0a4695eecca6c2a7a35070eb81f53a2f11033c6df6f946212b and145e7fb557b25e3b4a7924f9867ee5fbf7c58a4b34aed43b4759360d5dc99971, commit77bd9e991740fe4f2efb4fc1c8f85c91de3cf2ac. The exact primary URLs and particles in the retained base candidate govern. Required child order/cardinality and required vals remain. Generated HpsMeasureType:10892 has an Office2007 numeric2..3277 validator and a later UInt32/unit union. Raise:32699 is Int16Value, language:32741 requires val and maximum84. No universal3277size or nonempty language claim is inferred.
-
-Legal RubyContent can contain more than runs. The proposed only-runs typed model remains a limit, not a schema claim. A run can itself contain Ruby, so a bare only-runs check alone does not prove recursive layout/ownership closure. The unresolved recursive case below cannot be hidden by saying other legal payload is off-schema.
-
-### B1, exact physical representation and editing inventory
-
-CT_P is public and currently literal-constructible, with public rubies at lower text.rs:17306. Its debug Clone copies the sidevector. CT_Ruby at ruby.rs:386 has public properties/ruby_text/base_start/base_end/raw_xml, and base_range:532 exposes that flattened range. CT_R has mixed RunContent and positioned raw children. RunContent at text.rs:9127 has no Ruby variant. The new natural representation remains RunContent::Ruby(CT_Ruby), with CT_Ruby.base_runs:Vec<CT_R>, no paragraph sidevector, no second live physical base owner and no false ranges.
-
-| Actual current path | Exact r2 implementation obligation |
-|---|---|
-| ruby.rs from_raw_with_texts:417, RubyChildAction:114, RubyContentAction:136 | Return one owned Ruby with base/rt inside it. Share qualified Start/Empty/opaque behavior with actual constructor/source qualification. Correct parent does not authorize dropping attributes, unsupported children or inner scopes. |
-| Paragraph reader text.rs:21430/:21755 and paragraph writer around22710 | Stop flattening base into paragraph runs and stop opening Ruby among p children. Keep legacy p/fldSimple Ruby one complete raw owner, without implicit wrapper migration. |
-| CT_R reader/writer and raw positioning in text.rs | Qualified Word r child supplies the new variant, ordered among text/field/drawing/raw. Keep outer rPr/attrs physically outside Ruby and before content. A lower writer emits one complete Ruby sequence, no externally paired paragraph write_start/write_end over flattened runs. |
-| CT_P insertion/removal/split text.rs:17126/:18925/:19769/:20320 | Remove only ruby flat-span remappers. Preserve actual hyperlink, marker, control, revision, equation and raw-boundary remaps. Whole outer owner moves once. Interior base edit uses its separate owned Vec. |
-| Native paragraph.rs:1081/:1095/:1100/:1105 and immutable3112/:3117 | add_ruby creates one outer CT_R with one Ruby. Retain exact method signatures, direct Ruby ordinal and true references. Legacy p-owned input no longer supplies typed Ruby through these methods, an explicit behavioral compatibility change, not a preserved signature implying preserved legacy projection. |
-| Native Run.items at run.rs:1248 and RunItemRef:331 | New variant carries actual CT_R.content_index. Retained raw item enumeration is not that index. Reject wrong content kind/base index. |
-| Paragraph run_path/edit_run/split_run at1256/:1262/:1292 | Resolve the actual direct outer run through current accepted paths. A direct physical run index or Ruby ordinal is not the accepted enumeration ordinal when controls/revisions interleave. Use the actual returned path matching that direct owner, never fabricate private path segments or reuse Ruby ordinal as path ordinal. |
-| Native Document ordinary/accepted Word walkers, plain predicates9403/13094/54752 | Traverse base/rt from the actual Run Ruby once. Ruby stays nonplain even after removing the paragraph rubies check. Every generated/fast path must inspect the new variant rather than accidentally treating removed sidevector as proof of plain text. |
-| Native template.rs:822 and lower document.rs:5527 clone correspondence | Replace old paragraph-only rt pairing with actual outer Run Ruby base+rt pairing. Snapshot/baseline data is not another physical model input. Copy work follows actual published occurrences, not a count inferred from equal values. |
-| lower WordOwner/constructor paths document.rs:1543/:1641/:1932/:6253/:10225 and text.rs resource walks | Move existing rt traversal to run content and add actual base traversal, not paragraph base plus Ruby base twice. Account actual properties/raw/capture work, original/current/generated membership and recursion depth. No public Source API or allowance is selected. |
-| Field/ODT/EPUB/HTML/Markdown/RTF/search/redaction/plain paths | Explicit new-variant policy at actual consumers as below. No fallback wildcard is qualification. |
-
-Proposed reduced Native methods and RubyPosition from the base draft are still unapproved. The exact current edit_run callback is FnOnce(&mut Run)->(), while the outer edit itself is fallible and stages a replacement. The proposed fallible paragraph split must own its entire candidate transaction rather than put a fallible operation inside that unit callback and discard an error. A temporary fake CT_P base_range cannot substitute for a genuine owned base Vec and its resource/copy proof.
-
-RubyPosition describes current coordinates only. It cannot detect a structurally stale address that now happens to name another valid Ruby. Methods must refuse actual invalid kind/path/index, and callers must reacquire after structure changes. No Source permission, stable handle or cross-paragraph identity is conferred by those fields. Direct paragraph Ruby enumeration does not recursively count annotations buried in another Ruby or Field. Existing accepted run/item paths remain separate axes.
-
-### Base text is not a borrowed-str patch
-
-Current CT_R::content_text at text.rs:10007 returns &str. Its nine actual occurrences are at8184,8225,8551,8600,8943,8960,10000,10007and15376. Several return borrowed display segments with properties/Field owners. Owned multi-run Ruby base text cannot truthfully be returned as a borrowed aggregate from that signature.
-
-Recommend an existing-file private append/owned projection path that handles RunContent::Ruby by its actual base runs and keeps ordinary literal split text excluding Ruby. CT_R::text at9991 already has a distinct current Field branch. A private append-to-output helper with substantive Ruby/Field/current branches is justified by actual run and Field consumers, without a new public projection API or trait. Preserve the existing parent-override/current-result check. Borrowed segment APIs may need to enumerate actual typed base runs instead of fabricating one borrowed string or dropping their owner/property references. No raw physical walk of stored Field caches and no temporary String returned by reference.
-
-This is not an implemented helper. All nine sites need actual assertions for mixed/multiple/field/ordered/override/deleted views and real output-copy work. F349's separate special-character projection policy is not overwritten or silently credited. Ordinary text and literal split offsets remain different: Ruby base is visible in ordinary/current accepted extraction, but an ordinary outer literal split must not split through its nested owner. Base split is explicit. No annotation enters generic text simply because a new exhaustive arm was needed.
-
-### B2, actual context and shared completion mechanism
-
-Current AnnotationContext at layout engine.rs:18060 contains styles, LayoutInput, paragraph style, table properties and automatic color. It has NO outer-run rPr field. Current measure_annotation_line:18073 resolves docDefaults/table/paragraph/base character style, merges base direct properties, calls run.text, skips hidden/empty text and builds Vec<GlyphRun>. ruby_inline_item:18204 uses optional explicit hps/hpsBaseText, otherwise halves first visible base size and uses base ascent plus phonetic descent. None of those facts establishes the proposed outer run inheritance or new quantization/materialization.
-
-The proposed complete_ruby_properties signature remains a concrete PUBLIC low-level-layout addition, not already callable. The two real consumers are actual layout Ruby painting and Native staged property completion. It must refactor the same existing narrow metrics/font/script logic, with no lower-oxml dependency on rdocx-layout or Native. Native already depends on layout. Keep the same seven concrete borrowed arguments unless actual proof requires revision. Do not pretend LayoutInput/theme access disappeared merely by renaming a parameter.
-
-Effective style order needs a real shared resolver change. style_resolver::resolve_run_properties:573 merges docDefaults, table, paragraph chain, then character chain. Merging outer properties after a fully resolved base character style would reverse the adopted precedence. Factor the real chain assembly so outer character/direct facts precede base character/direct facts, preserving table/paragraph defaults. Do not duplicate a second subtly different inheritance algorithm for save. Outer facts are inherited context, never copied into stored base rPr. Annotation retains its own direct/source properties.
-
-Native completion must be lazy and pass-local. Current build_layout_input at document.rs:55598 assembles full layout and is NOT the save completion seam. extract_embedded_fonts:56119 already resolves font-table parts, bounded per-font/aggregate input and aliases. Use that actual narrow loader only when an actual current typed Ruby has missing properties. A deterministic manager is created/loaded once per completion pass, not per Ruby. Layout already loads embedded/additional fonts around engine.rs:4773/:4976 into its painting manager. When painting uses caller/system fonts, a separate pass-local deterministic completion manager is needed if defaults are persisted under the adopted embedded+bundled policy. That exact manager ownership/cache/context has not been implemented or measured. Do not initialize a second manager for every annotation or make deterministic completion depend on the caller's ambient font tier.
-
-Empty/hidden base policy is not already implemented by measure_annotation_line: it skips those runs before size/font selection. The adopted metrics-only context policy therefore needs an actual bounded font/metrics route that does not fabricate visible text, paint a dummy glyph, scan system fonts or load whole story media. Fresh layout and Native save must use the same route and size/raise quantization. Failure to resolve fonts or finite metrics is an atomic checked failure, not fixed arbitrary geometry.
-
-Preserve existing required-default directions exactly: base HalfPoint quantization first, annotation half then truncation, shared metrics for raise, finite/nonnegative generated raise0..32767, current three language slots and explicit neutral und fallback.13.5pt base still produces6.75pt before truncation to6.5pt annotation. Explicit complete supported properties bypass completion and do not load fonts just to rewrite values. Materialized values become explicit until caller clears them. Existing stored zero/large values are not automatically missing. Generated-positive policy is distinct from explicit imported numeric admission and the SDK's versioned union.
-
-Recursive typed Ruby remains a concrete B1/B2 blocker. Run containers may themselves hold Ruby. Current AnnotationLine contains only GlyphRun and flattens run.text, so simply accepting nested RunContent::Ruby inside base/rt loses nested annotation geometry. No current prototype proves recursive inline groups, size override precedence or bounded default completion there. A proposed whole-outer-raw fallback would change the admitted typed domain and needs explicit INT/spec disposition, not an invented off-schema label. This revision selects neither silent flattening nor unsupported-input narrowing. Representative nested controls and an exact render/typing decision remain mandatory before approval.
-
-### B3, complete imported source and actual mutation detection
-
-The existing source has no retained whole-Ruby baseline. CT_RubyPr::from_raw:155 keeps unknown or missing-value children in raw_xml, and read_child:211 assigns known values. half_point_value:379 uses parse::<u32>().ok(): a negative or unsupported unit spelling becomes a RAW property child, not a negative typed value or necessarily a parse error. Unknown alignment is ST_RubyAlign::Other. Missing/duplicate properties and raw required-name children are actual preexisting states, not hypothetical malformed fixtures.
-
-Consequences for the proposed Option<i64> raise are explicit: all current0..u32MAX typed positive raises remain represented, while legal negative i16 values become newly typed. Do not parse every i64 value merely because storage is i64. Values outside the selected old unsigned plus legal signed domain need their existing raw/refusal disposition. Negative raw source previously contributed implicit rather than signed typed geometry, so newly typed signed output has its own intentional geometry evidence. No claim of unchanged negative geometry is inherited from old unsigned tests.
-
-Automatic completion must not add a canonical hps/hpsRaise/etc alongside an unsupported raw child with the SAME required name, or silently collapse duplicates. The owner must first be qualified as representable under the actual typed/source boundary. Preserve the complete raw owner where the model cannot faithfully carry required-property syntax. Such legal unit-string states remain legal schema payload outside this numeric model, not invalid Word. The exact source/no-op/typed-visible/meaningful-edit disposition must be prototyped without dropping a prior accepted state. The base draft's requirement to preserve every current explicit/legacy domain and qualified geometry still applies, including zero/large values and Other/empty properties. No universal new explicit-size cap is adopted here.
-
-The existing ruby_mut returns &mut CT_Ruby and public properties can be assigned directly, so there is no setter interception capable of reliably flipping an unchanged flag. A geometry hash/value equality or source pointer cannot by itself prove publication authority or detect every lexical-preservation transition. A no-op mutable borrow also must not unnecessarily lose qualified source.
-
-One concrete candidate for B3 proof is a PRIVATE retained source fact on CT_Ruby: actual captured whole owner bytes/scope plus an immutable comparison snapshot of the parsed public state, with source role retained only from the actual qualified reader. The snapshot covers properties, base/annotation runs and raw tails, excluding the source fact itself to avoid recursion. It is a read/no-op replay baseline, not another emitted physical base owner and not another WordOwner/Field input. Clone may share the fact through Arc, but actual published copies remain separately metered by the current Source rules. Adding this private field would additionally break external CT_Ruby struct literals and must be explicitly counted, with Default-plus-field-assignment migration.
-
-That source fact is a recommendation to investigate, NOT selected or implemented. Snapshot creation/deep clone, comparisons and retained-byte storage need real input/copy accounting before allocation. Existing Field/current/ordered provenance cannot be re-created by baseline equality. The alternative of reparsing saved raw source on every write also has actual constructor/copy cost and could accidentally register derived input. Neither may be called free or approved. A representative source phase must prove the smallest actual carrier, baseline comparison, role-safe replay and every assignment/clear/no-op outcome before B3 closes.
-
-For a genuinely unchanged qualified source owner, replay can preserve unsupported old unsigned raise spelling and all producer bytes under its real scope. For newly authored or materially changed unsupported typed states, the exact existing/adopted checked refusal policy still needs implementation proof. A read proof never makes an invalid destination or generated copy an Original source. Unsupported legacy paragraph-owned Ruby remains raw at that physical position, with no layout/export raw bypass and no silent valid-wrapper migration. Its old typed ruby-count/base-range/text/geometry effects require explicit reviewed classification, not a claim that every former legacy projection is unchanged.
-
-### B4, exact current Field/Source publication obstruction
-
-Field.cached_result_runs:7331 borrows only currently matching projected runs. Its ordered case requires contiguous owner runs and cached display agreement. cached_result_physical_runs:7359 likewise rejects scalar-override reuse. It is not a mutable current-owner API. cached_result_owner_projection:6670 can prepare/normalize an owned ordered paragraph and perform actual Source admission/clone work before returning it. normalize_cached_result_owner[_in]:6722/:6735 and normalized_from_plan can serialize the candidate. None is a proven mutable context-before-write Ruby materialization hook.
-
-Field.set_cached_runs:6485 first validates new runs and work. Its ordered branch maps/rebuilds actual owner state. Flattening a full ordered owner into a Vec<CT_R> can lose wrappers/physical identity. Do not force a contextual completion through that setter just because its signature is convenient. If a context-free low-level setter receives an incomplete NEW Ruby it must still fail under the adopted incomplete-publication policy. Native cannot rescue an earlier setter failure by promising to fill data later.
-
-Therefore 'normalize all fields then complete Ruby' is not a proven valid sequence: new incomplete-Ruby writer refusal may fire inside normalization. Completing a blindly cloned stored cache first is also wrong: a parent scalar override or ordered child update may have replaced that owner. Exact required ordering is selected CURRENT owner/override resolution, context-aware completion of the actual would-be-emitted typed Ruby, existing paid construction/normalization, and then publication. There is currently no demonstrated cross-crate seam that supplies all these stages without a new public Field/context API. This is a named B4 mechanism blocker, not permission to add an uncounted helper or bypass normalize_cached_result_owner_in.
-
-Before approval prototype the actual finite current-owner cases: parsed simple, split complex, new cached runs, ordered owner with noncontiguous controls, nested Field with child update, explicit parent scalar override, and incomplete-property clear. Show exactly where the existing caller can mutate the current candidate before its first serialization and how its real Source maps/allowance survive. If a new doc-hidden public hook is actually required, present its exact type/consumer/role/error/compatibility contract separately. No such API is selected by this revision, and it cannot be counted under F353's unrelated surface.
-
-Source constructor changes must distinguish read/raw preservation from typed admission. admitted_word_child at lower document.rs:1483 currently permits Ruby under p/fldSimple and omits it from r. Its constructor qualification at9582 and opaque paragraph logic2363 use that predicate. Correcting modeled parent membership does not by itself prove every retained legacy raw read/save still succeeds. Update the actual constructor actions/maps and test both qualified run-owned positives and legacy/raw no-op controls. WordOwner traversals move rt plus base under Run exactly once. Baseline/source snapshots are not emitted/current children. Preserve weighted nesting, current/Original/generated/foreign/expired/sticky distinctions and paid copied bytes. No fresh source input, larger quota or borrowed unrelated Field allowance.
-
-### Public compatibility and binding closure, exact disposition
-
-| Surface | Required compatibility accounting |
-|---|---|
-| RunContent::Ruby | NEW exhaustive public Rust variant, including downstream match clients. All current lower/Native/layout/export matches must have a real policy. |
-| CT_P.rubies and CT_Ruby.base_start/base_end/base_range | REMOVED public fields/method, no lying deprecated alias. Migrate actual base access to physical outer run plus owned base index. |
-| CT_Ruby.base_runs and hps_raise:Option<i64> | NEW owned field and changed existing property type. Old positive HalfPoint maps by widening its count, signed points are half-point count/2. No unchecked unsigned cast. |
-| Possible private retained source fact | Additional external struct-literal restriction if actually required. Not currently selected. Preserve Default/new-state initialization and count exact client break. |
-| Existing paragraph add/rubies/ruby/ruby_mut/immutable Ruby methods | Same signatures and true references. Direct run/content order and legacy no-longer-typed behavior explicitly documented. |
-| RubyPosition, position factories, base factories, paragraph base split, RunItemRef::Ruby | Exact base draft signatures remain unapproved. Content index is actual model slot. No new exported Python/WASM Ruby counterpart or invented mutable FieldRef. |
-| complete_ruby_properties | Proposed public layout helper, two real callers, no lower-to-layout dependency. Exact context/resource/public typing still unproved. |
-| Python | No direct Ruby class/method/stub exists in inspected bindings. Existing Document.text/text_report/to_html/to_markdown/to_bytes/save and current paragraph/run reads still need installed runtime invocation. Python fast predicate document.rs:5735 currently destructures rubies, so removing the field requires real nonplain new-variant logic. No silent stub/runtime return-type change. |
-| WASM | WasmDocument.get_text:66, to_docx_bytes:78, to_html/to_html_fragment:91/:97 and to_markdown:103 delegate current Native. No direct Ruby JS API, new TS method or CLI command proposed. Built actual invocation on same package remains due. |
-
-Native run indices stay physical outer runs. Ruby base visibility changes ordinary text but not ordinary literal split width. Accepted path ordinal cannot be conflated with direct physical index. Removing the paragraph field affects public literal construction as well as getters. All changed symbols and behavior enter three-host SemVer/F321. No release version or hidden API count is selected here.
-
-### Export, search and redaction corrections
-
-HTML semantic ruby/rt remains the adopted-for-prototype recommendation, not an approved roundtrip claim. Existing rdocx-html emitter:318 and Markdown:1020 directly match RunContent. Native HTML importer html.rs:3173/:4056 has no Ruby/rt branch: unsupported visible elements produce a diagnostic and retain content/text through existing projection. Semantic export followed by this importer can therefore expose annotation as ordinary fallback text and lose Ruby typing. This follows actual source, not a new runtime observation. Do not call it a successful Ruby roundtrip or silently broaden importer scope. Exact output/import diagnostics on a future candidate are mandatory, and a changed importer policy requires explicit contract decision.
-
-Core Markdown remains base-only adaptation, with F345 alone adding BASE (ANNOTATION). HTML, Markdown ordinary/code/reference paths, Native ODT:480, EPUB:1861 and any RTF delegate each need a real new-variant policy and current Field reading. Preserve source/cache text formatting and actual escaped output. No raw Ruby XML parser may be hidden in an exporter to cover a missing core import.
-
-Clarify the base draft's redaction wording: redaction.rs:809 treats ruby/rt/rubyBase as TEXT-SPAN BOUNDARIES, not as a request to exclude annotation w:t from redaction. Its existing test around1936 prevents joining 'sec' in rt with 'ret' in base into a cross-owner 'secret'. Preserve that exact surface-redaction behavior, including a selector wholly inside an annotation when current API reaches it. Do not silently narrow redaction to base-only and leave sensitive annotation text behind. Ordinary reading/search text remains base-only as specified, while source redaction preserves its broader existing surface contract and never crosses owner boundaries. This is an existing F358A13 consumer clarification, not an independently reproduced outside defect or scope expansion.
-
-Source-selecting edits must name the actual base/rt/run item they alter. A reading projection index alone is not an outer literal run offset. Do not allow a search hit inside base to call ordinary set_text on the whole outer run and destroy annotation/raw neighbors. Actual search/selection operation coverage and held/fresh behavior must be proved through existing callable APIs, with exact atomic incompatible controls.
-
-### Additional proof rows, no acceptance reduction
-
-Retain all A1-A18 and original14mutants. Add explicit discriminators within those rows:
-
-- Direct physical run versus accepted ordinal after a preceding control/revision, raw item before Ruby, two Ruby content slots and wrong-kind factory/refusal. Verify source/runtime Run.items index and literal split coordinate separately.
-- Valid complete properties versus raw known required-name child, duplicate properties and unsupported legal unit string. Prevent generated required duplicates and retain old full numeric/source states. Test negative newly typed versus old raw source without calling old negative geometry unchanged.
-- Nested run-owned Ruby in base/rt, with exact typed/raw decision and actual layout groups before approval. A base-only flattened GlyphRun is not nested annotation paint.
-- Effective outer character/direct properties versus base character/direct properties and annotation's own properties, deterministic completion versus caller-font painting, no font load on complete explicit values, one font-table load per missing-property pass.
-- Field current owner and parent override BEFORE any incomplete-property writer refusal, noncontiguous ordered owner and nested updated child. Actual Source/factory/copy ledger must agree after staged completion.
-- Complete no-op mutable borrow versus real property/base edit under the proposed retained fact, Source clone pairs and two actual published copies, old legacy p-owned raw package and imported incomplete/raw owner controls.
-- Same-input Rust/Python/WASM export/save/text invocation, HTML unsupported roundtrip diagnostics, base search and annotation-only redaction plus no cross-rt/base concatenation.
-
-These are future asserting obligations, not new test results, new API decisions or waived domain. The retained11import/authoring and separate3nominal geometry observations remain at their exact historical producer identities. No target is held or assumed present.
-
-### Exact hard blockers and sequencing at r2 end
-
-B1 requires the natural-owner parser/writer and all physical edit/path/clone/current text consumers to compile and execute, with explicit recursive boundary and direct-index tests. B2 requires a real outer-aware shared resolver/narrow metric implementation and one pass-local deterministic font context, including empty/hidden/heterogeneous/signed cases. B3 requires the exact complete old source/property domain, no-op and actual edit detection, retained fact/constructor/copy proof and reviewed geometry/source changes. B4 requires an actual context-before-first-write current Field seam and Source/identity/error/work preservation. None is closed by this read-only inventory or proposed signature.
-
-The local implementation cannot borrow F353's pending API/provider credit or depend on final F286 measurements. Re-pin actual13owner F286overlay locally against integrated source, update real constructor/source/copy accounting and run only affected focused composition proof before the once-final quiet-window NativeAll/PythonAll/RSS/timing. No held F286tree, old controller relabel, target sharing, baseline re-record, push or version choice. F345 remains blocked on actual F337/F358 and owns its own Markdown annotation reading-form tests.
-
-Stable decisions Q-F358-1..10 remain as the base draft. Suggested subordinate closure items are Q-F358-1a actual direct/accepted/item coordinates, Q-F358-3a outer-aware deterministic completion context, Q-F358-8a source-fact/raw required-slot preservation, Q-F358-9a Field context-before-write seam and Q-F358-7a importer/redaction factual dispositions. Nested Ruby admission/rendering is an explicit unresolved B1/B2 question, not an approved input reduction. These are private design choices for INT, not new central findings. Root alone registers any actual outside finding. No new actual outside defect has been demonstrated here.
-
-HLD04/08/10 remain the full implementation list, with exact run ownership, imported/raw/snapshot/resource, signed/default geometry, API/index/binding/export and redaction clarifications. If a new Field/context/public Source hook becomes genuinely required, revise the exact API/consumer/compatibility/HLD contract and obtain independent approval before source work. No such hook is selected here. End this normal read-only phase at its explicit HANDOVER. This designer must not independently review F358.
-
-
-### R2 geometry and retained-fact compatibility checks
-
-Current ruby_inline_item sets group_descent=base.descent. The proposed signed policy sets bottom=max(Db,Dt-r,0). For old nonnegative explicit r those are equal only when Dt-r<=Db. Keep the adopted signed formula as a PROTOTYPE direction, but do not claim algebra proves unchanged geometry for every old positive explicit state. Add zero/small raise with large phonetic descent, plus established complete explicit vectors, to B3. If any qualified existing explicit case differs, the required preservation/intentional-delta decision must be resolved by INT and independent review. This is a source-derived unresolved contract condition, not a newly executed rendering defect or permission to drop an old accepted case.
-
-Any proposed private retained Ruby source fact must also have an explicit semantic-equality/fingerprint disposition. Blindly deriving model PartialEq over a new source baseline can make equal current public values differ solely because of private capture history, changing caches and current projections. Ignoring it as an authority proof is equally unsafe. Retained fact equality is not origin membership. Keep public semantic fields and actual raw payload in their proper model comparisons, and use real Source/owner identity for replay/copy authorization. The exact custom equality/source/no-op choice must be prototyped with fresh/held/parsed/clone and Field current-cache controls. No source-fact representation or equality rule is approved here.
-
-## INT revision2 draft reconciliation
-
-The INT fully read the actual prior feasibility/full-design custody handovers, new HANDOVER87e9b5bd and all142amendment lines. The complete308line existing contract body and exact new continuation are authenticated, with38source pins and30file textual discovery inventory retained in new verified custody. Textual matches are not all semantic consumers. Adopt the source-grounded index, borrowed-text, actual inheritance, Field-before-first-write, raw required-slot, binding/import and redaction clarifications as draft obligations. Preserve all A1-A18,14mutants and named final riders.
-
-No new source fact, public Field/context hook, recursive-Ruby admission reduction, model/equality rule or implicit geometry change is selected. The signed formula remains only a prototype direction, with Dt-r<=Db as the explicit existing positive-box continuity condition. Actual old qualified geometry must be preserved or independently reviewed as an intentional delta, never inferred from the three historical nominal cases. All B1-B4 remain HARD proof blockers. Plan stays draft, with no Source or API/implementation approval and no prototype execution credit. F345 still requires the actual F337/F358 providers, and F286 final-source/once-quiet-window obligations stay pending without a dependency cycle.
+This coherent r6 candidate preserves all original acceptance and final riders while replacing obsolete preferred mechanisms. Its active proposals are one physical run-owned COW Ruby, exact source comparison separate from semantic equality, structural base text pieces, bounded shared component defaults, scalar whole-Ruby retirement and three concrete Ruby/Field lifecycle methods. Eight COW accessors, three Ruby/Field methods and all other exact public breaks/additions remain proposals. Actual current APIs and future proposals are separated above.
+
+No Source prototype, fixed GREEN, signed/native geometry result, current source/backend qualification, independent review, design/API approval, LOCAL provider completion or final acceptance is claimed. B1-B4 all remain hard. Existing original runtime failures and setup errors remain at their exact custody identities, never erased or promoted. Only private candidate/provenance files were written. The normal synthesis phase ends at its accompanying HANDOVER, returning all ownership/control to INT.
+
+## INT coherent revision6 draft adoption
+
+The INT fully read all623candidate lines and HANDOVER083c409e, following full
+R3/R4/R5 mechanism and handover reads. Original canonicalR2 and every private
+revision are durably preserved before this coherent replacement. All18original
+A-ID rows and14named mutant rows remain byte-exact, with explicitQ-F358-8b
+clarifying reset intent instead of an impossible same-value mutation inference.
+
+Adopt COW current/baseline sharing and exact source comparison, structural base
+text, actual parent/Source ownership, bounded shared component completion and
+the concrete proposed Native lifecycle direction for prototype consideration.
+Withdraw the eager deep baseline and universal generic Field completer as
+preferred mechanisms. Ordinary mutation has no invented universal Source
+precharge requirement. Actual checked Source operations retain their real work,
+identity and sticky-error policy, with no new quota or Source capability.
+
+This is not API, design or implementation approval. All public field/type/
+variant removals, eight accessors, base editing, component helper and three
+lifecycle methods remain proposals. If the required shared cross-crate current
+Ruby selector needs another real public seam or signature, revise this inventory
+explicitly before approval. Do not fabricate a private cross-crate call or force
+a three-method count at the expense of actual selected-owner correctness.
+
+Representative source must prove all B1-B4 and A1-A18obligations before
+independent different-author contract closure and approval. Existing current
+canonical342/360/364/365-adjacent work must be re-pinned, never copied over from
+an old whole prototype file. Preserve all explicit/imported/legacy/signed/
+nested/current/clear/error/resource/Source/binding/export/geometry/full-final
+requirements and all49baselines. No historical result is promoted to new-source
+GREEN. HLD intent is implemented only after actual source proof.
