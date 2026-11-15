@@ -106,7 +106,7 @@
 | F-X366 | Bound staged output preparation through nested revisions | M | done | - |
 | F-X367 | Bound shared-owner reuse checks | M | done | - |
 | F-X368 | Close Markdown import error priority contract | S | in-progress | codex |
-| F-X369 | Close scoped Markdown break failure-priority contract | S | pending | - |
+| F-X369 | Close scoped Markdown break failure-priority contract | S | in-progress | codex |
 
 ## Sequencing note
 

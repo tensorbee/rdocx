@@ -21,11 +21,11 @@ Normal narrow documentation design under Q-S961-INT-103. The sole F351 plan rema
 
 Actual independent F351 full pass1 report70bbc68a is0defects1smell0nitpicks. Its S1 identifies an uncovered promised boundary: an eligible raw br inside a live F344 segment must not become a definite diagnostic at a resource cut. Ordinary successful break conversion and unchanged F344 priority tests can both pass despite wrong cut arbitration. No actual product execution or shipping failure is claimed by the review.
 
-Current canonical importer1239c9bd and writerb6398b97 remain the historical unchanged input to that review. F344 contract46fbf475 is approved and its formal implementation is running at claimed116b688c. F351 remains draft and may only claim after actual integrated genuine LOCAL F344 completion plus its own independent approval. This documentation story supplies no provider exception or product GREEN.
+Current canonical importer1239c9bd and writerb6398b97 remain the historical unchanged input to that review. F344 contract46fbf475 is approved and its formal implementation is running at claimed116b688c. F351 contract is independently approved at0ddae000. Claim still requires actual integrated genuine LOCAL F344 completion. This documentation story supplies no provider exception or product GREEN.
 
 ## Approach and compatibility
 
-Reconcile only the sole F351 draft with named BRP1-BRP6 A4/A5 rows, desired exact error/location, actual pinned-parser/range/charge premises and a targeted eligible-buffered-break-as-definite-drop mutant. Preserve F344 original event guards, hard-cut current-event exclusion and unvisited suffix, actual container/image-alt scope, completed-pair positives and noneligible controls. A candidate heading retained limit is a proposed fixture, not a factual parser outcome. Table counts must be established independently.
+Reconcile only the sole approved F351 plan with named BRP1-BRP6 A4/A5 rows, desired exact error/location, actual pinned-parser/range/charge premises and a targeted eligible-buffered-break-as-definite-drop mutant. Preserve F344 original event guards, hard-cut current-event exclusion and unvisited suffix, actual container/image-alt scope, completed-pair positives and noneligible controls. A candidate heading retained limit is a proposed fixture, not a factual parser outcome. Table counts must be established independently.
 
 Actual runtime stays F351-owned. Any test-only visit observation is confined to existing html.rs locations with its exact instrumentation and restoration recorded, no new public seam or production policy. Do not add a second implementation plan, all-input parser, broader grammar/resource policy, quota or Source authority. No signature/default/unit/handle/OOXML contract changes in this story. F351 retains exact typed Line-break/save-reopen and every original consumer/resource/oracle acceptance.
 
@@ -86,8 +86,8 @@ Documentation-only change earns affected metadata and independent contract/micro
 ## Implementation checklist
 
 - [x] Independent contract closure and INT narrow documentation approval.
-- [ ] Normal start, sole F351 reconciliation and HLD14 current requirements, no product edit.
-- [ ] Independent documentation microscope0D0S0N and affected metadata/prose/diff/adapters pass.
+- [x] Normal start, sole F351 reconciliation and HLD14 current requirements, no product edit.
+- [x] Independent documentation microscope0D0S0N and affected metadata/prose/diff/adapters pass.
 - [ ] Normal reviewed checkpoint, final debt retained and no provider/delivery shortcut.
 
 ## Open questions
@@ -96,8 +96,20 @@ Q-F369-1 adopts named composed hard-cut discriminators and the eligible-break-de
 
 ## Contract closure
 
-All promised documentation operations are named existing plan/HLD/status edits. Native and delegated callable surfaces remain F351's existing map and are unchanged. Nonzero independent S1 is the original documentary discriminator. Revised BRP rows and independent closure remain unexecuted/review-pending. This draft does not approve itself, tick product acceptance or waive a final gate.
+All promised documentation operations are named existing plan/HLD/status edits. Native and delegated callable surfaces remain F351's existing map and are unchanged. Nonzero independent S1 is the original documentary discriminator. BRP runtime rows remain unexecuted. Actual independent contract closure and INT narrow approval are recorded below, without product acceptance or a waived final gate.
 
 ## INT narrow documentation approval
 
 Actual independent full contract pass1 report8c9c4235 and F351 affectedpass2 a9c9083a each record0defects0smells0nitpicks. INT read both complete reports and authenticated the exact reviewed cff0336a/82a29b77 inputs. Draft policy passes256tests2skipped, as does intake policy. Approve this narrow documentation contract under the standing ruling. Start normally, translate the HLD14 disposition and obtain an actual independent documentation microscope on that implementation diff. No F351 product approval, runtime proof, completed provider or LOCAL exception is supplied. Every named F351/F344/final rider remains pending.
+
+## Actual normal documentation implementation
+
+Normal canonical start on Base0ddae0009f0e46624db5ab9e7c9b28e707ac0db7 sets F369 in-progress/codex without a product Source writer. HLD14 now states BRP1-BRP6, original charges, definite-drop/cut/suffix boundaries, qualified parser premises, targeted mutation and explicit runtime/final owners as current requirements. Sole F351 BRP contract and approved F344 priority are unchanged from independent closure. No product crate, API, quota, Source role, baseline or executable outcome changes. Independent documentation microscope and running-state policy are pending before normal reviewed checkpoint. No LOCAL exception or final delivery is claimed.
+
+## Documentation microscope pass1 status reconciliation
+
+Actual independent documentation pass1 report2451f501 records0defects0smells1nitpick. N1 identifies stale present-tense F351 draft wording after its separate approved checkpoint0ddae000. Reconcile only those readiness descriptions and the old review-pending summary. The protected BRP1-BRP6/F344 algorithms, HLD14 requirements and every runtime/final obligation remain unchanged. F351 cannot claim before actual completed F344. Independent affected pass2 is required before this story records a clean implementation review.
+
+## Actual scoped documentation evidence
+
+Actual independent documentation microscope pass2 report6ba930ab records0defects0smells0nitpicks after pass1 descriptive N1. Exact micro-input2bd4cbebb/patchc58cd49a and all17canonical inputs authenticate before this metadata record. HLD14/BRP/priority and runtime ownership remain exact. Running-state policy passes256tests2skipped with authenticated logda7fecf3. Prose/diff pass and all26generated adapters are in sync. No product/Cargo/oracle gate is earned. The normal reviewed checkpoint follows, final acceptance remains pending with no LOCAL exception/done/ledger.
