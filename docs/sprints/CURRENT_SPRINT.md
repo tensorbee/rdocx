@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 82 registered stories comprise 40 S, 25 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 83 registered stories comprise 40 S, 26 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -103,6 +103,7 @@
 | F-X363 | Use physical template table-child offsets in BOM parts | S | done | - |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
 | F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
+| F-X366 | Bound staged output preparation through nested revisions | M | pending | - |
 
 ## Sequencing note
 
@@ -972,3 +973,9 @@ Actual independent nonauthor implementation pass2at3314a11e closes Q98/S1with0de
 The INT confirms the explicitly approved genuine LOCAL physical-coordinate provider gate is satisfied after actual reviewed integration and earned current-source qualification. Dependency status may be done/completed with its active owner cleared. The plan remains approved. A formal F362claim must inherit actual116c3cedSource and completed F331ancestry. Its actual A6parent/range representation, physical translations, callback and no-duplicate-work composition must still execute on that consumer. No prototype substitutes for those future observations.
 
 All final A1-A8/workspace/Source/resource/schema/native Word16.115/installed Python/bindings/CLI/WASM/F286NativeAll/PythonAll/RSS/timing/hash49/risk/hosted CI/three-host SemVer/full verify/sprint review and delivery remain pending. Existing grammar, original locations, Source authority, allowances and49baseline bytes are unchanged. No final oracle or application qualification is claimed. AS_BUILT, SPRINT_TRACKER and final plan completion wait for actual final acceptance. The completed-status policy follows these exact metadata changes.
+
+## Shared staged preparation investigation, Q-S961-INT-100
+
+Register F366sizeM with no reverse dependency, before F359. Adopt the INT recommendation to diagnose and repair the shared preparation invariant. Current prototype and exact pre-index predecessor both complete construction and enter first rebuild on the exact1815-byte depth31 fixture, without returning before45seconds. Literal-marker predecessor diagnostic9895310c enters prepare_staged_package(None) after successful clone, before all XML capture, scanners, layout and fragment indexing. Complete callee body234ae1cb matches canonical source. Manifest23f7290a89 is authenticated. This is not fresh canonical execution, an identified inner cause, a desired timeout or final timing qualification.
+
+Normal design, causal discrimination, meaningful RED/GREEN and mutants, independent reviews, scoped checks and integrated genuine LOCAL gate remain due. Keep every F359depth/current-source obligation, supported-input rule, Source/resource limit and atomic failure invariant. No fix or plan approval follows registration. All final riders remain pending, with49hash baselines immutable.

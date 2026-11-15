@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 390 | 335 | 23 | 28 |
-| **Total** | **721** | **617** | **23** | **77** |
+| X, Cross-cutting | 391 | 335 | 23 | 29 |
+| **Total** | **722** | **617** | **23** | **78** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -947,6 +947,8 @@ HLD14 contract before adopting contributor changes.
 
 | F-X365 | Return original qualified paragraph locations from template formatting | S96.1 | M | done |
 
+| F-X366 | Bound staged output preparation through nested revisions | S96.1 | M | pending |
+
 <!-- AUTOGEN:backlog-MX END -->
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
@@ -1125,3 +1127,7 @@ Fresh public Ruby authoring also omits the required rubyPr and its five mandator
 ## Original formatter callback identity, Q-S961-INT-95
 
 F365owns the actual canonical q-prefix callback Story::Stale fault. Two w callbacks match and resolve, two q callbacks differ only in owner fingerprint and fail original-document lookup, with count/content/path/occurrence correct. This is independent canonical consumer proof with408artifact/358Source guards, not a new success from private composition. The INT adopts original public qualified identity carried through checked physical-owner correspondence, preserving stale checks, Source authority and all final gates. F363 now formally follows this provider as well as F331/F364, with no reverse dependency.
+
+## Staged preparation noncompletion, Q-S961-INT-100
+
+F366owns bounded nested-revision preparation investigation and repair. The exact1815-byte depth31 public rebuild times out in both current F359prototype and its pre-index predecessor. Literal markers narrow the predecessor to Native preparation before TOC scanning or layout. No inner cause or final performance threshold is claimed. F359formally follows F366's actual integrated LOCAL gate. Preserve all Source/resource, supported-input and atomicity contracts. Design and repair remain pending.

@@ -9882,7 +9882,7 @@ Q-S961-INT-80 records the second confirmed schema cause inside F-X358: fresh add
 
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: F-X343
+**Depends on**: F-X343, F-X366
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md supported TOC rebuild and no-op publication, 12-testing-strategy.md exact surviving boundary-fragment bookmarks and repeat/reopen.
 
@@ -9977,3 +9977,17 @@ The Native formatter retains the actual original document's qualified ContentLoc
 Do not zero fingerprints, weaken stale-owner validation, normalize raw XML to change the test, guess owner by equal text or part name, recover Original source from byte equality, or grant callback metadata Source/writer authority. Identify the smallest existing Native seam and actual physical-owner/model correspondence, with no assumed new API or broad cache. Any additional serialization/read work must be explicit and bounded, with actual Source/resource roles and copy allowances unchanged. F365 does not depend on its F363/F362/F353 consumers.
 
 Actual normal design and independent contract closure, claimed canonical semantic RED/fixed GREEN, meaningful physical-owner/callback/state mutants, affected strict scoped checks, HLD impact and independent microscope until0defects0smells0nitpicks remain required. F363 must consume the actual reviewed integrated genuine LOCAL provider before claiming its full original-callback gate. No plan is approved or fix claimed by registration. Saved sample bytes and49hash baseline are expected unchanged, no baseline re-recording. All final Source/binding/native/Word/CI/SemVer/risk gates remain pending.
+
+### F-X366, Bound staged output preparation through nested revisions
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md staged publication, Source and resource boundaries, 10-bindings-spec.md supported revision owners and staged TOC rebuilding, 12-testing-strategy.md authenticated bounded observations.
+
+Q-S961-INT-100 owns investigation and repair of staged Native preparation on a small nested-revision input. Preserve supported input admission or its existing explicit refusal, exact output, current Field and source correspondence, resource limits, callback and failure atomicity. Locate and repair the shared preparation invariant before treating the dependent TOC fragment index as complete. No new depth cap, weakened quota, skipped fixture, discarded provenance or bypassed preparation is selected.
+
+The discriminator is the exact1815-byte fixturebd589f2d with31nested revisions. Actual current F359prototype and its exact pre-index predecessor both construct the document, enter first public rebuild and fail to return within the same45-second supervisor bound. A literal-marker-only predecessor diagnostic completes cloning and enters prepare_staged_package(None), without returning before the bound. XML capture, TOC scanning, layout and fragment indexing are unreached. Complete prepare_staged_package_in body234ae1cb equals current canonical source. This is bounded noncompletion and static applicability, not a fresh canonical execution, identified inner cause, infinite-loop proof or final performance measurement.
+
+Normal design must identify the actual inner stage and causal rule, then name all affected public consumers and current-model/source states. Preserve the existing fixture and historical failed runs. Require actual predecessor discrimination, repaired expected output or existing justified refusal, neighboring depths and owner shapes, semantic work controls, relevant strict scoped checks and meaningful mutants. Independent contract and microscope passes until0defects0smells0nitpicks, a separate labeled behavior commit and genuine integrated LOCAL provider gate precede F359claim. All final Native/Python/Word/Source/hash49/CI/SemVer/RSS/timing riders remain pending. No public API, module, file or allowance change is approved. Never re-record the49-entry baseline.

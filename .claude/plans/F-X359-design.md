@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: F-X343
+**Depends on**: F-X343, F-X366
 **Test gate**: regression
 
 Private normal read-only design by Codex /root/contract_337, after ended F358 drafting. Only this candidate and new full-design-HANDOVER.md are written. Original investigation, custody and observations remain immutable. No source lease, product/prototype/Cargo/probe/target/canonical/status/commit changes. This designer cannot independently review its own F359 plan. Another actual author and INT must review/adopt it after representative proof.
@@ -300,3 +300,7 @@ normal claim/implementation review and every final gate remain pending. The
 existing F343known67repeat expectation changes only as an explicit F359-owned
 behavior correction after actual proof, retaining its first50vectors and
 586part-byte/namespace comparisons. No baseline recording or final acceptance.
+
+## Shared staged preparation provider F366
+
+Q-S961-INT-100 registers F366 after actual paired depth31 noncompletion and literal-marker diagnosis. The45-second probes enter staged Native preparation before any TOC XML capture, scanners, layout or new fragment index. Its inner cause remains unknown. Complete preparation body234ae1cb matches current canonical source, without claiming fresh canonical execution. F366has no reverse dependency. Approval needs its approved contract and claim needs its integrated genuine LOCAL completion. Retain every depth/current-source acceptance and historical receipt. Do not skip this fixture, weaken Source/resource limits, repin67growth or count the timeout as an accepted output.
