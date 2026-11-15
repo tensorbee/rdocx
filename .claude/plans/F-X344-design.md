@@ -6,7 +6,7 @@
 **Depends on**: F-X335
 **Test gate**: regression
 
-Normal design revision3 revised by INT after independent readiness S1 and the actual source-order audit under Q-S961-INT-102/F368. It remains draft, not approved. No product edits or Cargo execution in this drafting phase. Source prototype lease required before executable closure. This designer cannot independently review this design or implementation.
+Normal design revision5 organized by INT after independent documentary S1 closure and current-Base readiness4. It reconciles specific citations, normal local-versus-final execution and a proposed genuine LOCAL provider gate for F351. It remains draft, not approved. No product edits or Cargo execution in this drafting phase. A coordinated Source lease in the selected normal or explicitly bounded prototype route precedes executable work. This designer cannot independently review this design or implementation.
 
 ## Contract and source pin
 
@@ -16,9 +16,9 @@ Custody HANDOVER was read first. Its old 5acc504e plus old F335 candidate pin is
 
 ## Spec reference
 
-- docs/hld/10-bindings-spec.md:2183-2203, HTML/Markdown import return values, bounded UTF8/resource refusal, ordered diagnostics, template atomicity and binding surfaces.
-- docs/hld/10-bindings-spec.md:5254-5298, Word chart text export/Markdown, exact strong/em/del fallback and current F337 code semantics.
-- docs/hld/12-testing-strategy.md:5525-5529, textual anchor HTML parser errors and strict nesting checks must both be empty, pinned cmark-gfm Markdown qualification.
+- docs/hld/10-bindings-spec.md:2207-2237, Native Word facade stability HTML/Markdown import return values, bounded UTF8/resource refusal, ordered diagnostics, template atomicity and binding surfaces.
+- docs/hld/10-bindings-spec.md:5305-5345, Word chart text export/Markdown, exact strong/em/del fallback and current F337 code semantics.
+- docs/hld/12-testing-strategy.md:5525-5531, Presentation semantic export qualification textual anchor HTML parser errors and strict nesting checks must both be empty, pinned cmark-gfm Markdown qualification.
 - docs/hld/14-development-backlog.md F-X344 heading, Q-S961-INT-55, exact writer inline tags and both-converter neighbour-space acceptance. F-X351 separately owns br import.
 - Current actual F335 and F337 approved plans supply the adopted14space and exact code acceptance, rather than the custody's old provider candidate.
 
@@ -31,6 +31,37 @@ Only Event::InlineHtml whose complete text is exactly <strong>, </strong>, <em>,
 Pair candidates within the same pulldown container and in stack order. An opening candidate matches only a closing candidate of the same mark at the top of the live stack at the same container depth. Do not search down the stack. Leaving a container discards unmatched openings from that container. A matched pair is converted to the corresponding existing pulldown Start/End event, never passed raw through to HTML5 recovery. Unmatched tags are diagnosed independently. A closing mismatch does not pop another mark: <strong><em>a</strong></em> retains italic a and diagnoses the two strong tags. *<strong>a*</strong> stays italic a with two diagnostics. No pairing across a paragraph, link or delimiter-parent boundary, including sibling containers with equal numeric depth. A pair spanning nested delimiter children inside its own parent is valid.
 
 Existing input bytes, event count, retained-text, output bytes, combined diagnostic count and nested DOM limits remain active. Every raw HTML event still counts before filtering. Matched tags consume the DOM node/depth budgets as ordinary emphasis does. Deep admitted nesting returns Error::Html without a partial document or template mutation. No weakening of diagnostics or a raw HTML passthrough fallback.
+
+## Consumer map
+
+| Caller/consumer | Existing context and lifecycle | Local evidence | Final evidence | A-IDs |
+| --- | --- | --- | --- | --- |
+| Document::from_markdown | Defaults, no supplied template/images, same private projection | Core23, pairing, marks and ordinary errors | Current full14space import/reexport | A1-A6 |
+| Document::from_markdown_with_options | Optional borrowed template and explicit image resources, projection before HTML/template work | Real combined default-limit, image and atomic template controls | Same-input installed Python/CLI union | A4-A5,A8 |
+| Document::open_markdown | Bounded file/read/UTF8 before shared projection | Actual temporary file, marks/source ranges and read refusals | Final file/CLI/binding coverage | A3-A5,A8 |
+| Document::open_markdown_with_local_images | Projection before DOM/image discovery, then existing options route | Valid relative image, missing image and traversal refusal | Final CLI import and local-resource controls | A3-A5,A8 |
+| Current Word Markdown writer | Actual335/337 inline/document producers and cached field/display projection | Existing writer assertions, exact F337 guards and bounded14label witnesses | All14full spaces, both readers, Native import/reexport, exclusion inventory | A2,A6-A7,A9 |
+| Python from_markdown/open_markdown | Existing imported_text delegation, no new surface or defaults | Native callable contract, no duplicate installed suite | Fresh installed same-input priority/marks/refusal | A1-A5,A8 |
+| CLI Markdown conversion | Existing local-image import, template/output atomicity | Existing Native/file controls, no broad CLI rerun | Existing CLI importer and same-input options | A8-A9 |
+| Direct HTML import and other surfaces | Existing HTML order/limits remain, WASM/rpptx gain no Markdown import | Affected old HTML/template controls | Applicable schema/Word/API/whole union | A5,A8-A9 |
+
+## Behavior contracts and evidence
+
+| Boundary | Required behavior, including omission/defaults | Concrete evidence | Pending proof |
+| --- | --- | --- | --- |
+| Exact grammar | Only six byte-identical InlineHtml candidates, no attribute/case/space aliases or block HTML, code/escapes literal | Exact core23 and parser event/range premises | Actual Base/fix A1/A3/A4 |
+| Pairing and empty | Same actual container/top stack, mismatch does not pop/search, real End retires, empty pair has no characters/drops | M1-M4 below and unchanged priority rule | Native marks, drop ranges and original offsets |
+| Limits and units | Existing64MiB input/retained,100000original events,256original depth,10000diagnostics, existing bounded HTML output | Existing Limits and P1-P15 | Actual before/at/after and downstream DOM controls |
+| Failure priority | Existing scan checks before same-event diagnostics, streaming unaffected path, bounded segment and explicit cut exception | Exact protected Original-event failure priority plus P1-P15 | Actual helper/public default-limit assertions |
+| Source locations and diagnostics | Original UTF8 byte ranges, stable dropped message/source order, actual public combined cap and stable merge | Mixed raw/paired/link/image tests and real9999/10000comment partner | Native/file/binding outcomes |
+| Template/None/images | None uses existing fresh document, supplied template is staged and unchanged on failure, explicit/local images use existing policy | Direct/options/file/template real fixtures | Full bytes/handles/non-body graphs and resource refusal |
+| XML/API/output | No OOXML serializer/signature/default change, no raw HTML pass-through, preserved writer/code contract | Current source pins, old controls, HLD10 and scoped review | Full samples/hash49/schema/Word/API/SemVer union |
+
+## Dependency readiness
+
+F335 is the declared formal dependency and is done in BACKLOG/CURRENT_SPRINT through its actual reviewed integrated LOCAL provider checkpoint. F337 is the already-done current composition provider for code-span semantics. Its unchanged current writer b6398b97 is pinned and its exact guards remain required. Claim only on a current Base that contains those actual provider sources, with their applicable progress and final rider debt read. Approved provider text alone is not implementation completion.
+
+F351 is the downstream formal consumer, not a provider this implementation may assume. Its exact br repair and F349's separate field projection repair remain independently owned. The proposed LOCAL gate below requires genuine integrated six-tag Native success before recording the F344 dependency edge done. Full14space/reader/Native import-reexport qualification remains required on the final union containing the separate repairs. No reviewed-only or unperformed-oracle exception is substituted.
 
 ## Concrete implementation route
 
@@ -62,23 +93,67 @@ base-contract.rs is the retained 23-case contract adapted into a standalone obse
 
 events.rs uses the actual pinned pulldown library. Compilation/execution returned0. events.log records exact event classes and ranges for eight forms. Ordinary inline pairs, link and malformed cross-parent cases produce InlineHtml. A standalone <strong> line and <del> followed by a blank line produce HtmlBlock/Html events. These are parser classification observations only. Final post-probe authentication succeeded for both current source files, the retained Native fixed-review library and the 358-input receipt. The parser rlib disappeared during the post-check because the completed F331 target was retired concurrently. Its exact pre-probe hash is retained in READONLY-INPUTS.json, both linked binaries and executed logs are retained, but no post-execution dependency identity is asserted. This qualification does not become product GREEN. No target rebuild or reused target was attempted. The Python used to construct the first scratch sources was host3.14, not an oracle or test runner. This final metadata/checkpoint step uses pinned3.12.
 
-## Acceptance and test placement
+## Acceptance criteria
 
 A1. Exact three marks, their nested combinations and adjacent delimiter transitions preserve every visible character and all three per-character direct marks. Paired writer tags produce zero dropped-HTML diagnostics.
-A2. Extend existing markdown_emphasis_reads_as_emphasis_beside_every_neighbour in crates/rdocx/tests/regression_test.rs:404598. Import every existing case through Native Document::from_markdown and compare direct marks. Change only the labelled F335 A12 trade pin from lost second bold a/two diagnostics to correctly bold aa/zero diagnostics. Keep all current writer assertions and F337 exact special-character guard at :405475 unchanged.
+A2. Extend existing markdown_emphasis_reads_as_emphasis_beside_every_neighbour in crates/rdocx/tests/regression_test.rs:406387. Import every existing case through Native Document::from_markdown and compare direct marks. Change only the labelled F335 A12 trade pin from lost second bold a/two diagnostics to correctly bold aa/zero diagnostics. Keep all current writer assertions and F337 exact special-character guard at :407264 unchanged.
 A3. Add the 23-case contract and resource/API controls to the existing regression_test.rs, not a new integration file. Retain from_markdown plus both file APIs, zero/one/many marks, nested links/headings, code and escaped lookalikes.
 A4. Exact refusals: unsupported aliases/case/attributes/whitespace, comments, block HTML, unmatched and crossed tags, cross-parent and same-depth sibling pairs. Assert per-event byte range, stable message, output character marks and diagnostic order. Include multibyte prefix and mixed image/link diagnostics to protect original source mapping and combined limits.
-A5. Use existing html.rs unit-test module for configurable small Limits controls, covering input bytes, original raw event and retained-text counts, output bytes, admitted depth, diagnostics and combined diagnostics. Prove permitted near-boundary pair succeeds and one-over-boundary refuses, plus the retained 300-pair default refusal. Template identity and package bytes stay unchanged on refusal. No hardcoded claim that 255 tags equal the default DOM boundary, since root nodes contribute depth.
-A6. Complete current-writer 14-space round trip below. Feed exact same generated Markdown and expected per-character marks to Native import, inventory every historical code-span exclusion separately and require zero unexplained mismatches. F337 now repairs adjacent code spans, so a historical exclusion is not a current waiver: replay each excluded class against current writer and admit an exclusion only with a precise still-applicable contract reason. Importer is not an independent CommonMark oracle. Independently judge writer output with both pinned readers before/after and compare imported-and-reexported output against the same expected characters/marks through both readers. Do not treat a consumer agreeing with itself as external parity.
+A5. Use existing html.rs unit-test module for configurable small Limits controls, covering input bytes, original raw event and retained-text counts, output bytes, admitted depth and diagnostics. Prove combined diagnostics through the actual public/shared default-limit path, not a copied private merge. Prove permitted near-boundary pair succeeds and one-over-boundary refuses, plus the retained 300-pair default refusal. Template identity and package bytes stay unchanged on refusal. No hardcoded claim that 255 tags equal the default DOM boundary, since root nodes contribute depth.
+A6. Complete the full current-writer 14-space round trip below once in the final integrated union. Feed exact same generated Markdown and expected per-character marks to Native import, inventory every historical code-span exclusion separately and require zero unexplained mismatches. F337 now repairs adjacent code spans, so a historical exclusion is not a current waiver: replay each excluded class against current writer and admit an exclusion only with a precise still-applicable contract reason. Importer is not an independent CommonMark oracle. Independently judge writer output with both pinned readers before/after and compare imported-and-reexported output against the same expected characters/marks through both readers. Do not treat a consumer agreeing with itself as external parity.
 A7. Current F337 ordinary/simple/complex-field code controls retain special NoBreak=>ASCII hyphen and literal U2011 unchanged. Preserve code-run joining, soft-hyphen/positional-tab exact guards and current cache behavior. F349 owns the declared complex-field special projection omissions. Keep the actual loss and its existing bounded disposition visible separately from emphasis success, without qualifying away a new F344 failure. No waiver of unexpected non-emphasis loss.
 A8. Existing Native fx217 importer controls and fx203/F330 template/fragment controls, relevant CLI Markdown import and installed Python same-input import must keep their outcomes. Final binding riders belong to the integrated gate, not duplicated per private prototype. Prove explicit image map, local-image file and template paths still reach shared projection and preserve accepted links/images and source locations.
 A9. Seven real sample Markdown outputs and 49 hash baselines remain byte-identical. No baseline rerecord. Any actual delta is explained and reviewed before acceptance, never silently repinned. Writer-only output should be unchanged because shipping markdown.rs is not edited.
 
+## Test matrix
+
+All rows below name actual expected observations, not execution credit. Existing core23 literals and all15priority rows remain unchanged. Original/fixed cases use the same fixture/config and real membership.
+
+| Row | Input/combination | Required result or refusal | Wrong implementation rejected | A-IDs | Local/final |
+| --- | --- | --- | --- | --- | --- |
+| M1 | Each strong/em/del, nested triple plus plain suffix, current A12 delimiter fallback | Exact complete chars/three direct marks, zero paired-tag drops | Ignore one/all tag mappings or lose suffix/delimiter marks | A1-A3 | Local |
+| M2 | Zero/empty pairs, code and escaped lookalikes, upper/attribute/space/alias/block forms | Empty contributes nothing, literals exact, unsupported per-event message/ranges retained | General HTML admission, literal decoding or case folding | A1,A3-A4 | Local |
+| M3 | *<strong>a*</strong> and <strong><em>a</strong></em> | First italic only with two drops, second italic a with strong drops in source order | Search below stack top, pop mismatch or cross parent | A1,A4 | Local |
+| M4 | Sibling paragraphs/links and a parent pair spanning nested delimiter child | No equal-depth sibling pair, valid parent pair preserved, exact UTF8 ranges | Reuse numeric depth without actual retirement | A3-A4 | Local |
+| M5 | P1-P5 unsupported/same-event count/depth/text conflicts | Exact predecessor errors and input location, no later-event request after decisive exit | All-input deferred diagnostics or reordered same-event guard | A5 | Local |
+| M6 | P6-P12 completed/unresolved/real-End/cut variants | Exact new priority and equal admitted-prefix result, real End is not hard cut | Guess unpaired at cut or inspect suffix past failure | A4-A5 | Local |
+| M7 | P13-P15 output/input limits, near-boundary pair and300nested pairs | Correct byte failure, actual allowed near-boundary, public downstream depth refusal | Disable output/DOM guard or count converted events as original | A5 | Local |
+| M8 | Real public9999/10000 separated inline comments plus one unresolved image | Qualify event/diagnostic premises first, boundary partner succeeds and combined error is exact | Copied private merge, wrong cumulative count or premature HTML error | A4-A5,A8 | Local |
+| M9 | Direct/options and both actual files with explicit/relative/missing/traversing image and UTF8 cases | Same marks/source order, existing resource/refusal/file stage | Bypass shared projection or change local-image/read order | A3-A5,A8 | Local |
+| M10 | Supplied template body/style/link/image/non-body parts, real combined/depth/later refusal | Exact template bytes and live owners unchanged where supported | Publish partial candidate or mutate supplied template | A5,A8 | Local |
+| M11 | Existing F337 literal/special hyphens, tabs/code joining, bounded real generator cases from all14labels | Exact current code and full chars/marks, known separate losses disclosed | Whitespace-filtered equality, old blanket exclusions or cache-only parity | A2,A6-A7 | Local witnesses |
+| M12 | Every full14space row, both pinned readers, Native import/reexport, seven samples and49hash | Authenticated full counts and no unexplained char/mark/output loss, no baseline recording | Subset as full corpus, same consumer as oracle or hidden skipped class | A6-A9 | Final union once |
+| M13 | Nine compiled mutants, affected strict checks, HLD10, independent review and integrated source | Actual assertion kills/restoration and clean applicable gates before F351 prefix | Compilation failure as kill, reviewed-only completion or pending oracle as LOCAL | A1-A9 | Local plus final debt |
+
+### Priority rows P1-P15
+
+D is Markdown exceeds its diagnostic limit. R is Markdown exceeds its retained text limit. E is Markdown exceeds its event limit. N is Markdown exceeds its nesting limit. O is Markdown HTML projection exceeds its byte limit. I is Markdown input exceeds its byte limit. All resource error locations are input. Unspecified limits are comfortably admitted. Parser event/range and first-failing-event premises must execute before the outcome comparison.
+
+| Row | Literal/configuration | Original expected | Fixed expected | Discriminator |
+| --- | --- | --- | --- | --- |
+| P1 | <b>x</b>abcdefghij, diagnostics0/retained_text8 | D | D | Unsupported early priority |
+| P2 | P1 with diagnostics1 | D | D | Cumulative earlier drops |
+| P3 | <b>x, diagnostics0/retained_text2 | R | R | Same-event retention before diagnostics |
+| P4 | <b>x, diagnostics0/nodes1 | E | E | Same-event count before raw work |
+| P5 | <b>x</b> *y*, diagnostics0/depth1 | D | D | Early drop before later nesting |
+| P6 | <em>x</em>abcdefghij, diagnostics0/retained_text10 | D | R | Completed pair removes drops |
+| P7 | <em>abcdefghij, diagnostics0/retained_text4 | D | R | Live opener at cut unresolved |
+| P8 | <em>abcdefghij</em>, P7 limits | D | R | Same admitted prefix, suffix not visited |
+| P9 | <em><b>abcdefghij, diagnostics1/retained_text7 | D | R | Only definite b counts at cut |
+| P10 | <em>x, diagnostics0/nodes2 | D | E | Unresolved opener before event cut |
+| P11 | <em>x, diagnostics0/generous scan bounds | D | D | Real paragraph End retires opener |
+| P12 | <em>x then blank line then y</em>, diagnostics1 | D | D | Equal-depth sibling retirement |
+| P13 | <b>x</b>, input_bytes8/diagnostics2/retained_text8 | O | O | Existing output byte guard |
+| P14 | <em>x</em>, input_bytes10/diagnostics0/retained_text10 | D | O | New paired output still bounded |
+| P15 | <em>x</em>, input_bytes9/diagnostics0 | I | I | Whole input before recognition |
+
+Every row is UNEXECUTED beyond its exact separately retained old observations. These are discriminating planned assertions, not a fabricated RED/GREEN table.
+
 ## All14-space composition inventory
 
-Counts below are authenticated historical F335 final writer judgments from SWEEPS-VERIFIED.json. They are not new F344 executions and do not prove current F337 composition. Generate against exact current writer after source lease, hash-pin all producer/input/configs, and retain both judge outputs plus Native import outcomes.
+Counts below are authenticated historical F335 final writer judgments from SWEEPS-VERIFIED.json. They are not new F344 executions and do not prove current F337 composition. Complete this campaign once against the final integrated writer/importer union, hash-pin all producer/input/configs, and retain both judge outputs plus Native import/reexport outcomes. Bounded local witnesses are separate and cannot claim full-space or external parity.
 
-| Space | Historical checked per reader | F344 current composition |
+| Space | Historical checked per reader | F344 final integrated composition |
 |---|---:|---|
 | a | 1775282 | pending |
 | b | 4260880 | pending |
@@ -105,9 +180,21 @@ N1 stop all six candidates being recognized, N2 omit one mark mapping, N3 accept
 
 ## Test plan
 
-Before changing source, obtain the second product lease, freeze exact source/config inputs and create Base/fix exports with separate exclusive targets. Never reuse the read-only F331 target. Base test-only contract must compile and fail semantic assertions, with unrelated controls passing. Fixed prototype must compile and pass the same named contract, all14 composition, resource and control assertions. Run the nine precise mutations sequentially with source and binary receipts. Capture actual exit codes and semantic results, not wrapper status alone. Use pinned toolchain/Python and offline locked jobs2 commands in authenticated explicit cwd/manifest, logs in own scratch. Semantic opt1 is permitted only with exact equal configuration and no timing claim.
+After independent design closure and explicit INT approval, claim the actual current Base normally and use one fresh worker with its exclusive target for sequential original/fixed Source. A separate physical Base export and target is not required merely for test-only changes. Never reuse a retired tree/target or the read-only F331 target. Before product changes add existing html.rs unit tests and existing regression_test.rs public controls, freeze exact Source/config/cwd/manifest/target and execute the actual original artifact. Require genuine semantic RED for six-tag marks/admission with unrelated positive/priority controls retained. A compiler or parser-premise failure supplies no semantic RED.
 
-After real fixes are stable, scoped fmt, strict clippy, Native affected tests and existing regression entrypoint, prose/adapters and hash check are due. Do not restart valid broad suites solely to make a summary look fresh. Independent design contract review, independent code microscope until0D0S0N, /verify scoped and all integrated final riders remain due. This checkpoint is not implementation completion or evidence adoption approval.
+Implement the adopted segmented rule in html.rs only, then execute the same declared local corpus without expectation repins: core23, zero/empty and parent/sibling/misnesting cases, all15priority rows with real parser premises, near-boundary and deep300 limits, actual direct/file/image/template/combined-diagnostic paths and exact current F337 code guards. The real default10000 combined-diagnostic limit may use10000inline comments separated by ordinary text plus one unresolved image, after independently proving actual event and diagnostic counts.9999+1 is the boundary partner. Do not add a budget callback/API merely to avoid that real path. If its premises fail, preserve and route the actual result.
+
+Select and identify bounded native current-writer witnesses from every14space label, recording actual generator/seed/index and full text/marks, including physical owner and known exclusion classes. These are local composition controls, not the full spaces or independent oracle campaign. Known F349 projection or F351br losses retain their separate existing owners and exact evidence. They cannot hide an unexpected F344 loss or remove a final expected character. The full all14campaign, both pinned readers, Native import/reexport, all historical exclusions, seven sample comparisons, immutable49hash, complete suites/bindings/CLI/Word/schema/SemVer/F286/CI/risk riders run once in the final integrated union. Neither source approval nor local success claims those final observations.
+
+Run the nine precise mutations sequentially with successful compiler, named actual assertion and exact restoration. A wrong delayed-priority/flush-at-cut variant may be the concrete N9 discriminator. N8's unchanged HTML depth machinery requires its real named bypass when needed, never a fictitious projection kill. Preserve equivalent/unrepresentable mutants honestly. Use pinned Rust/UV, locked/offline/jobs2, stack8388608 and Source-frozen supervised runtime with actual membership/artifact receipts. Semantic opt1 is allowed only with exact equal configuration and no final timing claim.
+
+After Source is stable, affected fmt/check/strict Clippy, Native/local cases, prose/adapters/diff, HLD10 and actual independent implementation microscope until0D0S0N supply scoped evidence. Consume applicable passing observations, do not repeat broad/native/oracle checks for paperwork. Final delivery still requires the actual final union.
+
+### Proposed genuine LOCAL provider gate before F351
+
+F351 formally depends on F344 and must inherit its actual integrated source. Proposed genuine LOCAL gate is the current claimed six-tag implementation's complete local mark/drop/pairing/priority/resource/direct-file-template contract above, exact current F337 guards, bounded current-writer native composition, nine meaningful mutations, affected strict scoped checks, HLD10 and actual independent clean contract/microscope. This gate is an actual Native regression gate and contains no unperformed external oracle. It must pass and be integrated before a provider checkpoint can record done/completed for the formal F351 edge. Reviewed-only status is insufficient. INT approval of this exact gate is still pending independent full contract closure.
+
+At that explicitly approved prefix exception, plan stays approved and all named final riders stay pending, with no AS_BUILT or SPRINT_TRACKER entry. The complete14space/both-reader/Native import-reexport campaign can then run once on final Source containing the separately labelled F351br and F349 projection repairs. This ordering removes no acceptance: every14space row, expected character/mark, code exclusion and sample/hash result remains due. F344 does not implement br. Any later changed expectation belongs to F351's intentional reviewed change and final composition, not a silent F344 repin. No oracle-only dependency gate or new quota is substituted.
 
 ## HLD impact
 
@@ -123,19 +210,29 @@ Q1 exact tags only: recommend six byte-identical InlineHtml forms, accepted cons
 
 ## Implementation checklist
 
-- [ ] Authenticate current done335/337 source and claim Base, inputs/config/cwd/manifests and exclusive Base/fix targets after source lease.
+- [ ] Authenticate current done335/337 source and claim Base, inputs/config/cwd/manifests and one exclusive normal worker target after source lease.
 - [ ] Actual contract Base semantic RED and fixed GREEN, with exact diagnostic and bounded-resource assertions.
-- [ ] All14 current-writer spaces, actual Native import/reexport and both judges, historical exclusions replayed under current F337.
+- [ ] Final integrated all14 current-writer spaces, actual Native import/reexport and both judges, historical exclusions replayed under current F337.
 - [ ] Actual nine discriminating mutations with compiled outcomes and exact restore, ordinary code guards preserved.
 - [ ] Existing-file tests/HLD10 change, earned local checks, independent design and microscope reviews until0D0S0N.
 - [ ] Integrated final sample/hash/risk riders retained, no baseline recording or implied full gate.
 
 ## Contract closure
 
-No fixed product compilation, GREEN, actual new mutant kill, all14 current writer/import/reexport matrix, current sample comparison or hash gate has run. Existing Base observations and parser traces are factual. Independent affected contract closure and a Source lease are prerequisites, not requests to the user or claims of infeasibility. Once a lease is granted, complete those discriminators and preserve append-only old evidence. New confirmed outside findings go to INT, F351 already owns br import and no new outside finding is asserted here.
+No fixed product compilation, GREEN, actual new mutant kill, all14 current writer/import/reexport matrix, current sample comparison or hash gate has run. Existing Base observations and parser traces are factual. Independent affected contract closure and a Source lease are prerequisites, not requests to the user or claims of infeasibility. After normal design approval and claim, execute the unique local discriminators and preserve append-only old evidence. Full external/native corpus and hash acceptance stays in the final union. New confirmed outside findings go to INT, F351 already owns br import and no new outside finding is asserted here.
 
 ## Revision3 closure evidence and remaining work
 
-Independent readiness pass1 report8fb9df5d recorded0defects1smell0nitpicks. The read-only priority note b5a40f1d is the author's mechanism recommendation, not independent approval. INT adopts the segmented admitted-prefix and unresolved-at-cut rule above under the standing ruling. The revised draft still needs a genuinely independent affected contract pass with0defects0smells0nitpicks. Every proposed priority case is unexecuted. The old custody all-input diagnostic deferral is superseded as a design candidate and remains preserved as historical evidence.
+Independent readiness pass1 report8fb9df5d recorded0defects1smell0nitpicks. The read-only priority note b5a40f1d is the author's mechanism recommendation, not independent approval. INT adopts the segmented admitted-prefix and unresolved-at-cut rule above under the standing ruling. Actual independent334 affected pass2 under F368 now records0defects0smells0nitpicks for the priority rule. Full F344 contract approval and runtime qualification remain due. Every proposed priority case is unexecuted. The old custody all-input diagnostic deferral is superseded as a design candidate and remains preserved as historical evidence.
 
 No Source lease is granted by this revision. Existing Base/fix, all14current spaces, nine mutants, current consumers, strict scoped/HLD, samples/hash49 and every final rider remain pending. No new shipping defect is asserted by S1. It is the registered F368 documentation contract gap, with F344 actual product and qualification unchanged in ownership.
+
+## Revision4 evidence and pending decision
+
+INT read complete normal readiness4 handover6e880bae and recipe, manifestb2ad7530, as author advice rather than independent closure. Current citations and normal test placement are repinned, the independent F368 priority closure remains exact, and all14counts/criteria remain unchanged. The real public combined-limit fixture is proposed and unexecuted, with no new API seam selected. The original old custody candidate and all prior observations remain preserved.
+
+Q-F344-6 recommends the proposed genuine LOCAL native provider gate plus once-final full oracle/corpus routing, so F351 can follow an actually completed six-tag provider without a circular requirement for its own br repair first. INT adopts this direction for independent contract review. The plan remains draft and the exact gate remains unapproved until that closure. No Source lease, claim or product success is supplied by revision4. Every runtime row, mutant, full campaign and final rider remains pending beyond its exact earlier evidence.
+
+## Revision5 canonical contract mapping
+
+Independent full revision4 reviewf195dc26 reports0defects0smells1nitpick, N1 requiring canonical machine-consumed sections and explicit mappings. Revision5 organizes the already reviewed consumers/behavior/dependencies/A1-A9 and core/priority/resource/corpus evidence under those headings. All A1-A9 text, protected priority rule,14space rows/counts, nine mutants and proposed LOCAL/final gate requirements remain unchanged. The canonical P1-P15 table mirrors the existing static priority note and its wrong-implementation obligations, with no executed result or new API. Independent affected closure and INT approval remain pending.
