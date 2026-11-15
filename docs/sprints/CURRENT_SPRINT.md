@@ -97,7 +97,7 @@
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M | pending | - |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | pending | - |
-| F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | in-progress | codex |
+| F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | done | - |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
 | F-X363 | Use physical template table-child offsets in BOM parts | S | pending | - |
@@ -772,3 +772,13 @@ A proposed explicitly named genuine LOCAL provider gate and current canonical re
 ## F-X365 revision3 contract approval
 
 The INT fully read independent nonauthor reportfa58b3f8,0defects0smells0nitpicks. All138qualified/5546durable/358source identities authenticate, actual independent Base/own21/strong72/default12/freshM1M6/historicalfive replays preserve their precise boundaries. The INT approves the complete original-callback contract and explicitgenuineLOCALprovider gate, with actual331+364dependencies and current342/anyintervening360prefix qualification. No claim, Source implementation, LOCALdone or final acceptance follows. All A1-A12and cached/copiedField/new339/actual363/finalSource/native/Word/hash/CI/SemVer/RSS/risk riders remain. Planapproved, featurepending/unowned until actualfreshclaim. Mandatoryapprovalstatepolicy follows.
+
+## F-X360 genuine LOCAL grammar provider checkpoint
+
+Reviewed source727d9c2e and prepared2b869eaa integrate c74fe44fad49bc625a4f4268c307162cbc0e13cc. Exact finite Field eeb39aad/integration3a671620, actual currentF364+342Native d7bb10a0and bothlower77/66retained. HLD04disjoint merge preserves current namespace intent and reviewed grammar, HLD10exactreviewed. No source or metadata conflict. Independent implementation microscope9fc51a74has0defects0smells0nitpicks, actualBase/fixed/restored/two-source16controls/15semanticmutants retain fullprovenance.
+
+Actual current342/364canonical build0 and19focused positive test functions pass, including two role assertions,32public calls and16existing reference/Source/factory/atomic controls. All358inputs remain exact. EXT40literal101observations are byte-exact equal to the formal fixed observations, with eight Source refusals and one F353D2entity-event wrong output. Reviewed-state policy actual256tests2skipped0 in74.233s. Elapsed values are orchestration provenance only, not performance qualification.
+
+The explicitly approved genuine LOCAL finite-grammar gate is satisfied. Dependency status may be done/completed with activeowner cleared, planapproved and every final acceptance obligation retained. FutureF353claim must contain this actual source ancestor and actual331/362providers, without pretending this fixes event tapes or Source ranges. F353/F336/F333/F365keep their named EXT40event/Source/callback/range/copy obligations. All whole Source/resource/schema/binding/Python/CLI/WASM/native/Word16.115/hash49/hostedCI/three-hostSemVer/RSS/timing/risk/verify/review/delivery acceptance stayspending. No failed case ignored, no allowance increase, baseline/ledger/push/tag. Completedpolicy follows this exact metadata transaction.
+
+Actual LOCAL completed-state policy passes256tests with2skipped, exit0 in71.741s, following reviewed-state256/2policy0 in74.233s. All358compile inputs remain unchanged. These elapsed values are orchestration provenance only. Planapproved and all named final/EXT40provider debt remains.

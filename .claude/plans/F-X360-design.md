@@ -357,7 +357,7 @@ independent review or Source implementation in this phase.
 - [x] All14 mutation IDs as15 actual compiled semantic-failing variants, K1/K10 public failure controls, exact358 restoration and rebuilt GREEN.
 - [x] Approved HLD04/HLD10 and all six actual scoped checks, exact reviewed source/test/HLD bytes and baseline49.
 - [x] Independent formal implementation microscope0defects0smells0nitpicks and metadata-only preparation.
-- [ ] Reviewed integration and any approved actual LOCAL provider-prefix checkpoint.
+- [x] Reviewed integration and actual approved LOCAL grammar provider-prefix checkpoint.
 - [ ] F353/F336/F333/F365 provider-composed event/Source/callback closure, literal EXT40 still101.
 - [ ] Every final workspace/Source/resource/schema/risk/binding/Python/CLI/WASM/native/Word/hash49/CI/three-host/RSS/timing/verify/review/delivery obligation.
 
@@ -371,3 +371,11 @@ original32 public calls,16 paired existing controls and precise restored-source
 checks. Literal EXT40 remains101 with eight Source refusals and one F353D2
 entity-slot wrong output. It is never a whole40GREEN or ignored acceptance.
 All existing provider ownership and final acceptance boundaries remain binding.
+
+## Actual integrated genuine LOCAL grammar provider
+
+Source727d9c2e/prepared2b869eaa integrates c74fe44fad49bc625a4f4268c307162cbc0e13cc. Actual current342/364canonical build0 and19focused positive test functions pass, including two role assertions,32public calls and16existing reference/Source/factory/atomic controls. All358inputs remain exact. EXT40literal101observations are byte-exact equal to the formal fixed observations, with eight Source refusals and one F353D2entity-event wrong output. Reviewed-state policy actual256tests2skipped0 in74.233s. Elapsed values are orchestration provenance only, not performance qualification.
+
+The approved genuine LOCAL grammar implementation gate is satisfied, actual source ancestor required in consumer claims. Source edits do not change current342/364Native/lower providers and HLD intent composes without conflict. Dependency state may complete with active owner cleared, while this plan staysapproved. Literal EXT40whole failure, named F353/F336/F333/F365provider composition and every final Source/resource/binding/native/Word/hash49/CI/three-hostSemVer/RSS/timing/risk/full verification/review/delivery gate remain pending. No failed acceptance is relabelled GREEN or discarded. Completedpolicy is separately recorded and final ledgers wait for actual final acceptance.
+
+Actual LOCAL completed-state policy passes256tests with2skipped, exit0 in71.741s, following reviewed-state256/2policy0 in74.233s. All358compile inputs remain unchanged. These elapsed values are orchestration provenance only. Planapproved and all named final/EXT40provider debt remains.
