@@ -2982,6 +2982,17 @@ Class, namespace and existing owner checks remain in their normal order. Only
 the fresh model branch invokes the scoped lower factory, without an additional
 model parse. Reused model facts remain limited to their actual prior evidence.
 
+Template formatter projection keeps internal program locations authoritative for
+Source selection and edits. An operation-local map joins complete internal
+original keys to the actual original document's complete public locations after
+the first checked factory proves current model, package and physical owner
+correspondence. The current public main writer uses an isolated snapshot of the
+pre-ingress read cache, preserving current and next-operation Field input
+records. Its serialized view bytes and callback metadata never become Source
+inputs. Related and copied stories extend the map only through actual qualified
+member, allocation and checked note provenance. Formatter absence collects no
+projection. Qualified namespace readers retain their physical-range rules.
+
 Scoped document construction can retain actual root-event ordinary intervals
 without classifying an entire package part. Failed whole factories publish none
 of those root facts. Source assembly, slicing, namespace closure and repetition

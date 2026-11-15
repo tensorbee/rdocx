@@ -2948,8 +2948,14 @@ Native modeled namespace-owner reads used by ordinary mutation and template stag
 `Document::render_template` keeps the legacy grammar.
 `Document::render_template_with_formatter` selects grammar 1 and invokes the
 existing `MailMergeFormattedText` carrier once per scalar occurrence, in final
-physical order, with the original paragraph location. Callback text and run
-properties are validated before commit. Chart text and unqualified raw text
+physical order, with the original paragraph location. This is the complete
+qualified public identity on the actual original document and resolves there
+after rendering. Expansion retains the original physical owner through checked
+allocation provenance. Internal Source and edit coordinates stay unchanged.
+Checked missing correspondence refuses before publication. Projection collects
+once before callbacks, and each delivery uses the map without rescanning XML.
+The metadata view grants no Source authority or additional Field work. Callback
+text and run properties are validated before commit. Chart text and unqualified raw text
 boxes have no original paragraph location, so formatter mode refuses those
 active scalars before any callback. Built-in chart and raw text-box
 substitution remains available without the formatter. The existing Python

@@ -215,8 +215,8 @@ Expected unchanged. F365changes only delivered formatter location metadata. Same
 - [x] Physical/current/allocation/notes/roles/cache/work/error local discriminators at named pins.
 - [x] Fresh current-provider strong72and M1/M6, exact restores, bounded other-mutant applicability.
 - [x] Final own-prefix restoration, check, strict Clippy, own21, formatting, adapters and qualification source freeze.
-- [ ] Independent different-author contract closure and INT approval, no self-review.
-- [ ] Actual integrated dependency readiness and fresh claimed worker/target, canonical implementation/HLD/microscope/scoped gate.
+- [x] Independent different-author contract closure and INT approval, no self-review.
+- [x] Actual completed providers inherited by fresh claimed worker/target, formal implementation/HLD, independent microscope and scoped local gate.
 - [ ] Reviewed integration and actual final consumer/sprint union, no completion from this candidate.
 
 ## Open questions
@@ -306,3 +306,44 @@ timing/risk/verification/review/delivery gate. Only the actual approved LOCAL
 implementation route can later complete dependency status. This plan remains
 approved through that checkpoint and final delivery records wait for final
 acceptance. Approval-state policy follows this metadata transaction.
+
+
+## Formal implementation closure and sprint-final-acceptance preparation
+
+The formal worker inherited actual completed331/364/342/360providers at claimed
+Base0d1092e4963390240d415c9e8a637f7bb9d693ed. Its tests-only commit is6b7092d0,
+and reviewed source head is3c298ab84da9dc4842571c4171e1cc11253b8cf7. These are
+actual formal implementation results, separate from the historical qualified
+prototype and its candidate-readiness statements above. This plan stays
+approved. No delivery completion or consumer-unblocking status is set here.
+
+Actual unchanged-product public4compiled with2wPASS2qsemanticFAIL on complete
+original identity and lookup. Fixed own21and exact-restored rebuilt21each pass
+with0failures0ignored. All7precise mutants freshly compiled and failed their
+expected semantic assertions. Check, strict all-target/all-feature Clippy,
+formatting, prose,26adapters and diff gates pass on final358source inputs.
+HLD04/HLD10/HLD14intent was implemented before source freeze and review.
+No product source or HLD intent changes follow that reviewed source head.
+
+Independent nonauthor implementation microscope pass1reports0defects0smells
+0nitpicks, reportec649022348673cf93aac293dc0040693ec88e4b5f008b8c82d32391379a3f50.
+It authenticates all136evidence files,5010tracked files and358compile inputs,
+examines all affected callers and independently replays BaseRED, fixed/restored21
+and all7fresh mutants. The two preserved wrapper failures remain orchestration
+observations with authenticated supplemental actual outcomes, not hidden product
+failures or substitute test results. Review is separate from design closure.
+
+Final Native7d30bfdd/Templatefe5af81c and allother356claimedBaseinputs remain
+unchanged. Source358manifest6e5657a3, trackedmanifest39e5dc54 and evidence
+manifest3e5e3469bind that reviewed state. The49entry baselinea15fbb00is unchanged.
+No fresh Cargo, hash, Word, oracle or resource campaign is run for preparation.
+
+Local implementation checklist is closed. Reviewed integration, focused
+interaction checks and any genuine LOCAL provider decision belong to INT after
+actual integration and status-policy success. A1-A12remain intact. Keep A4
+current/cached-Field and A5copied-Field/new339composition, actual F363strong48body
+and24related on actual365ancestor, all final Source/resource/schema/F286/
+NativeAll/Python/bindings/CLI/WASM/Word16.115/RSS/timing/hash49/hostedCI/three-host
+SemVer/risk/fullverify/sprintreview/delivery riders pending. No pending intended
+output is replaced by a refusal control. Delivery ledgers, completed plan status
+and final acceptance claims wait for the actual final union.

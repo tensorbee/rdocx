@@ -11034,6 +11034,8 @@ pub(crate) struct TemplateMainSources {
     model_lineage_valid: bool,
     first_visit: bool,
     original_part: Option<(String, usize)>,
+    // Metadata-only read cache, consumed before callbacks and never a Source input.
+    callback_snapshot: Option<MainBodyScans>,
 }
 
 impl Default for TemplateMainSources {
@@ -11051,11 +11053,28 @@ impl Default for TemplateMainSources {
             model_lineage_valid: true,
             first_visit: true,
             original_part: None,
+            callback_snapshot: None,
         }
     }
 }
 
 impl TemplateMainSources {
+    pub(crate) fn capture_callback_view(&mut self, document: &Document) -> Result<()> {
+        if self.callback_snapshot.is_some() {
+            return Err(Error::Other(
+                "template callback public view was captured twice".into(),
+            ));
+        }
+        self.callback_snapshot = Some(
+            document
+                .main_body_scans
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone(),
+        );
+        Ok(())
+    }
+
     pub(crate) fn put_related_source(
         &mut self,
         part: &str,
@@ -11180,6 +11199,18 @@ impl TemplateMainWriter<'_, '_> {
         &mut self,
         document: &CT_Document,
     ) -> Result<rdocx_oxml::document::ScopedWordSource> {
+        #[cfg(test)]
+        if self.sources.callback_snapshot.is_some() {
+            eprintln!(
+                "F365 INITIAL_RECIPE current-model model={document:p} lineage_valid={} reader={:?}",
+                self.sources.model_lineage_valid,
+                self.sources.reader_source.as_ref().map(|source| (
+                    Arc::as_ptr(source),
+                    source.as_bytes().as_ptr(),
+                    source.as_bytes().len()
+                ))
+            );
+        }
         if let Some(source) = &self.sources.reader_source {
             return Ok(self
                 .operation
@@ -16396,7 +16427,7 @@ fn physical_table_cell_owner(
                 && owner.full.end < item.full.end
         })
         .collect::<Vec<_>>();
-    let (_, modeled) = physical_table_cells(&table);
+    let (_, modeled) = physical_table_cells(PhysicalCellNode::Table(&table));
     if modeled.len() < owners.len() {
         return Err(Error::Other(
             "rich table cell source correspondence is incomplete".into(),
@@ -19770,6 +19801,110 @@ fn prepare_template_source_programs_in(
     source_roots.sort_by_key(|program| program.ranges[0].start);
     roots.extend(source_roots);
     Ok(roots)
+}
+
+// Callback metadata retains public query identities independently of Source/edit locators.
+struct TemplateCallbackOwner {
+    story: StoryId,
+    full: Range<usize>,
+    parent: Option<usize>,
+    route: Option<(usize, usize)>,
+    paragraphs: Vec<(ContentLocation, Range<usize>)>,
+}
+
+fn template_callback_roster(source: &StorySource<'_>) -> Result<Vec<TemplateCallbackOwner>> {
+    let owners = scan_story_owners(&source.xml, source.root_kind, false, None)?;
+    let routes = if source.root_kind == StoryKind::Body {
+        let body = owners
+            .iter()
+            .find(|owner| owner.kind == StoryKind::Body)
+            .ok_or_else(|| Error::Other("template callback body is missing".into()))?;
+        let direct = direct_story_content_items(&source.xml, body, None)?;
+        modeled_main_cell_routes(&owners, &direct)
+    } else {
+        None
+    };
+    let qualified = owners
+        .iter()
+        .map(|owner| {
+            (
+                StoryId {
+                    kind: owner.kind,
+                    part_name: source.part_name.clone(),
+                    owner_index: owner.owner_index,
+                    fingerprint: owner.fingerprint,
+                },
+                owner.clone(),
+            )
+        })
+        .collect::<Vec<_>>();
+    let paragraphs = story_range_paragraph_spans(&source.xml, &qualified)?;
+    let mut stack: Vec<usize> = Vec::new();
+    let mut result: Vec<TemplateCallbackOwner> = Vec::with_capacity(owners.len());
+    for ((story, owner), paragraphs) in qualified.into_iter().zip(paragraphs) {
+        while stack.last().is_some_and(|index| {
+            let parent = &result[*index].full;
+            parent.end <= owner.full.start || parent.end < owner.full.end
+        }) {
+            stack.pop();
+        }
+        let parent = stack.last().copied();
+        if parent.is_some_and(|index| result[index].full.start > owner.full.start) {
+            return Err(Error::Other("template callback owner ranges cross".into()));
+        }
+        let route = routes
+            .as_ref()
+            .and_then(|routes| routes.get(&owner.owner_index))
+            .copied()
+            .filter(|_| story.kind == StoryKind::TableCell);
+        let index = result.len();
+        result.push(TemplateCallbackOwner {
+            story,
+            full: owner.full,
+            parent,
+            route,
+            paragraphs,
+        });
+        stack.push(index);
+    }
+    Ok(result)
+}
+
+fn template_callback_groups(paragraphs: &[(ContentLocation, Range<usize>)]) -> Vec<(bool, usize)> {
+    let mut groups = Vec::new();
+    let mut previous = None;
+    for (location, _) in paragraphs {
+        let control = location.index_path.len() == 2;
+        let key = (control, location.index_path.first().copied());
+        if control && previous == Some(key) {
+            if let Some((_, count)) = groups.last_mut() {
+                *count += 1;
+            }
+        } else {
+            groups.push((control, 1));
+        }
+        previous = Some(key);
+    }
+    groups
+}
+
+fn template_callback_coverage(
+    programs: &[crate::template::TemplateProgram],
+    locations: &HashMap<ContentLocation, ContentLocation>,
+) -> Result<()> {
+    for program in programs {
+        for item in &program.items {
+            if item.kind == crate::template::TemplateItemKind::Source(StoryItemKind::Paragraph)
+                && !locations.contains_key(&item.location)
+            {
+                return Err(Error::Other(
+                    "template callback paragraph has no original public identity".into(),
+                ));
+            }
+            template_callback_coverage(&item.children, locations)?;
+        }
+    }
+    Ok(())
 }
 
 fn paired_scoped_ranges(
@@ -25283,8 +25418,10 @@ enum PhysicalCellNode<'a> {
 }
 
 #[allow(clippy::type_complexity)]
-fn physical_table_cells(table: &CT_Tbl) -> (usize, Vec<(usize, Option<(usize, usize)>)>) {
-    let mut stack = vec![PhysicalCellNode::Table(table)];
+fn physical_table_cells(
+    root: PhysicalCellNode<'_>,
+) -> (usize, Vec<(usize, Option<(usize, usize)>)>) {
+    let mut stack = vec![root];
     let mut tables = 0;
     let mut cells = Vec::new();
     while let Some(node) = stack.pop() {
@@ -31407,13 +31544,22 @@ impl Document {
 
     fn serialized_main_part_in(
         &self,
-        mut template: Option<&mut TemplateMainWriter<'_, '_>>,
+        template: Option<&mut TemplateMainWriter<'_, '_>>,
     ) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
         self.document.validate_resource_limits()?;
         let mut scans = self
             .main_body_scans
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.serialized_main_part_with_scans(&mut scans, template)
+    }
+
+    // Ordinary reads/writes use their live cache. Callback metadata uses an isolated snapshot.
+    fn serialized_main_part_with_scans(
+        &self,
+        scans: &mut MainBodyScans,
+        mut template: Option<&mut TemplateMainWriter<'_, '_>>,
+    ) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
         if let Some(record) = offered_canonical_blocks(scans.serialized.as_ref())
             && let Some(kept) = self.kept_main_part()
             && let Some(expected) = kept.serialization_proof.as_deref()
@@ -31439,7 +31585,6 @@ impl Document {
             a9_lookup_read("writer.copied_normalized_output", 0, xml.len());
             let mut record = record.clone();
             record.part = None;
-            drop(scans);
             note_transaction_output("normalized_opening_copy", xml.len());
             return Ok((xml, Some(record)));
         }
@@ -31452,7 +31597,6 @@ impl Document {
         if offered_canonical_blocks(Some(&record)).is_some() {
             scans.serialized = (!record.head.is_empty()).then(|| record.clone());
         }
-        drop(scans);
         note_transaction_output("assembled_current_writer", xml.len());
         Ok((xml, (!record.head.is_empty()).then_some(record)))
     }
@@ -32925,6 +33069,16 @@ impl Document {
             && template.sources.source.is_none()
             && let Some((part, length)) = template.sources.original_part.take()
         {
+            #[cfg(test)]
+            if template.sources.callback_snapshot.is_some() {
+                eprintln!(
+                    "F365 INITIAL_RECIPE original-part name={part} range=0..{length} package_input={:?} model={:p} complete_model_unchanged={typed_document_is_unchanged}",
+                    self.package
+                        .get_part(&part)
+                        .map(|bytes| (bytes.as_ptr(), bytes.len())),
+                    &*self.document
+                );
+            }
             // This branch actually keeps the first staging clone's ingress
             // part. Later generated or refreshed parts cannot enter it.
             template.sources.source = Some(Arc::new(template.operation.source_part(
@@ -33734,6 +33888,29 @@ impl Document {
                 }
             });
         }
+        self.related_story_source_parts()?
+            .into_iter()
+            .map(|(root_kind, part_name)| {
+                let bytes = self.package.get_part(&part_name).ok_or_else(|| {
+                    Error::Other(format!(
+                        "{root_kind:?} story targets missing part {part_name}"
+                    ))
+                })?;
+                let xml = if root_kind == StoryKind::Comment {
+                    Cow::Owned(bytes.to_vec())
+                } else {
+                    Cow::Borrowed(bytes)
+                };
+                Ok(StorySource {
+                    root_kind,
+                    part_name,
+                    xml,
+                })
+            })
+            .collect()
+    }
+
+    fn related_story_source_parts(&self) -> Result<Vec<(StoryKind, String)>> {
         let mut sources = Vec::new();
         let mut seen = HashSet::new();
         seen.insert((StoryKind::Body, self.doc_part_name.clone()));
@@ -33752,14 +33929,10 @@ impl Document {
                     ))
                 })?;
             if seen.insert((kind, part_name.clone())) {
-                let xml = self.package.get_part(&part_name).ok_or_else(|| {
+                self.package.get_part(&part_name).ok_or_else(|| {
                     Error::Other(format!("{kind:?} story targets missing part {part_name}"))
                 })?;
-                sources.push(StorySource {
-                    root_kind: kind,
-                    part_name,
-                    xml: Cow::Borrowed(xml),
-                });
+                sources.push((kind, part_name));
             }
         }
 
@@ -33781,19 +33954,10 @@ impl Document {
                         "{kind:?} story part {part_name} is referenced more than once"
                     )));
                 }
-                let part_xml = self.package.get_part(&part_name).ok_or_else(|| {
+                self.package.get_part(&part_name).ok_or_else(|| {
                     Error::Other(format!("{kind:?} story targets missing part {part_name}"))
                 })?;
-                let xml = if kind == StoryKind::Comment {
-                    Cow::Owned(part_xml.to_vec())
-                } else {
-                    Cow::Borrowed(part_xml)
-                };
-                sources.push(StorySource {
-                    root_kind: kind,
-                    part_name,
-                    xml,
-                });
+                sources.push((kind, part_name));
             }
         }
         Ok(sources)
@@ -39732,7 +39896,7 @@ impl Document {
                         "rich table has ambiguous physical content".into(),
                     ));
                 };
-                let (count, modeled) = physical_table_cells(table);
+                let (count, modeled) = physical_table_cells(PhysicalCellNode::Table(table));
                 while cells
                     .get(cell_cursor)
                     .is_some_and(|owner| owner.full.start < span.start)
@@ -39921,7 +40085,7 @@ impl Document {
                     "rich table has ambiguous physical content".into(),
                 ));
             };
-            let (count, modeled) = physical_table_cells(table);
+            let (count, modeled) = physical_table_cells(PhysicalCellNode::Table(table));
             while cells
                 .get(cell_cursor)
                 .is_some_and(|owner| owner.full.start < span.start)
@@ -53230,6 +53394,271 @@ impl Document {
             }
         }
         Ok(roots)
+    }
+
+    pub(crate) fn template_callback_locations(
+        &self,
+        initial_candidate: &Document,
+        initial_sources: &mut TemplateMainSources,
+        original_programs: &[crate::template::TemplateProgram],
+    ) -> Result<HashMap<ContentLocation, ContentLocation>> {
+        #[cfg(test)]
+        let input_records_before = {
+            let records = self.template_word_record_inputs();
+            let mut blocks = records.blocks.keys().copied().collect::<Vec<_>>();
+            blocks.sort_unstable();
+            let mut openings = records.openings.keys().copied().collect::<Vec<_>>();
+            openings.sort_unstable();
+            (blocks, openings)
+        };
+        if self.document != initial_candidate.document
+            || self.doc_part_name != initial_candidate.doc_part_name
+        {
+            return Err(Error::Other(
+                "template callback initial model correspondence changed".into(),
+            ));
+        }
+        let mut snapshot = initial_sources
+            .callback_snapshot
+            .take()
+            .ok_or_else(|| Error::Other("template callback public view was not captured".into()))?;
+        self.document.validate_resource_limits()?;
+        let (main, _) = self.serialized_main_part_with_scans(&mut snapshot, None)?;
+        let public_main = StorySource {
+            root_kind: StoryKind::Body,
+            part_name: self.doc_part_name.clone(),
+            xml: Cow::Owned(main),
+        };
+        let mut public_sources = vec![public_main];
+        for (kind, part) in self.related_story_source_parts()? {
+            if kind != StoryKind::Comment {
+                let bytes = self
+                    .package
+                    .get_part(&part)
+                    .ok_or_else(|| Error::Other("original callback part disappeared".into()))?;
+                public_sources.push(StorySource {
+                    root_kind: kind,
+                    part_name: part,
+                    xml: Cow::Borrowed(bytes),
+                });
+            }
+        }
+        let mut raw_sources = Vec::new();
+        if let Some(source) = &initial_sources.source {
+            raw_sources.push(StorySource {
+                root_kind: StoryKind::Body,
+                part_name: initial_candidate.doc_part_name.clone(),
+                xml: Cow::Borrowed(source.as_bytes()),
+            });
+        } else {
+            raw_sources.extend(
+                initial_candidate
+                    .story_sources()?
+                    .into_iter()
+                    .filter(|source| source.root_kind == StoryKind::Body),
+            );
+        }
+        for (kind, part) in initial_candidate.related_story_source_parts()? {
+            if kind == StoryKind::Comment {
+                continue;
+            }
+            let bytes = initial_candidate
+                .package
+                .get_part_shared(&part)
+                .ok_or_else(|| Error::Other("initial callback part disappeared".into()))?;
+            let xml = initial_sources
+                .related_source(&part, bytes)
+                .map_or(bytes.as_slice(), |source| source.as_bytes());
+            raw_sources.push(StorySource {
+                root_kind: kind,
+                part_name: part,
+                xml: Cow::Borrowed(xml),
+            });
+        }
+        if public_sources.len() != raw_sources.len() {
+            return Err(Error::Other(
+                "template callback original source membership changed".into(),
+            ));
+        }
+        // Enumerate each actual model body slot once, including physical controlled cells.
+        let model_cells = self
+            .document
+            .body
+            .content
+            .iter()
+            .map(|item| {
+                let root = match item.as_ref() {
+                    BodyContent::Table(table) => PhysicalCellNode::Table(table),
+                    BodyContent::ContentControl(control) => PhysicalCellNode::Control(control, 0),
+                    _ => return None,
+                };
+                Some(physical_table_cells(root).1.len())
+            })
+            .collect::<Vec<_>>();
+        let mut locations = HashMap::new();
+        for (public, raw) in public_sources.iter().zip(&raw_sources) {
+            if public.root_kind != raw.root_kind || public.part_name != raw.part_name {
+                return Err(Error::Other(
+                    "template callback source order changed".into(),
+                ));
+            }
+            if public.root_kind != StoryKind::Body {
+                let original = self
+                    .package
+                    .get_part_shared(&public.part_name)
+                    .ok_or_else(|| Error::Other("original callback member missing".into()))?;
+                let initial = initial_candidate
+                    .package
+                    .get_part_shared(&raw.part_name)
+                    .ok_or_else(|| Error::Other("initial callback member missing".into()))?;
+                if !Arc::ptr_eq(original, initial) {
+                    return Err(Error::Other(
+                        "template callback related member needs current-model correspondence"
+                            .into(),
+                    ));
+                }
+            }
+            let a = template_callback_roster(public)?;
+            let b = template_callback_roster(raw)?;
+            if a.len() != b.len() {
+                return Err(Error::Other(
+                    "template callback physical owner coverage changed".into(),
+                ));
+            }
+            for (public_owner, raw_owner) in a.iter().zip(&b) {
+                if public_owner.story.kind != raw_owner.story.kind
+                    || public_owner.story.owner_index != raw_owner.story.owner_index
+                    || public_owner.parent != raw_owner.parent
+                    || public_owner.route != raw_owner.route
+                {
+                    return Err(Error::Other(
+                        "template callback physical owner hierarchy changed".into(),
+                    ));
+                }
+                if public.root_kind == StoryKind::Body
+                    && raw_owner.story.kind == StoryKind::TableCell
+                {
+                    if let Some((slot, ordinal)) = raw_owner.route {
+                        let count = model_cells.get(slot).copied().flatten().ok_or_else(|| {
+                            Error::Other("callback cell has no physical model container".into())
+                        })?;
+                        if ordinal >= count {
+                            return Err(Error::Other(
+                                "callback physical cell has no model occurrence".into(),
+                            ));
+                        }
+                    } else if public_owner.story != raw_owner.story {
+                        return Err(Error::Other(
+                            "callback changed cell needs physical model route".into(),
+                        ));
+                    }
+                }
+                // Empty tc can have a synthetic model paragraph with no raw origin.
+                if raw_owner.paragraphs.is_empty() {
+                    continue;
+                }
+                if public_owner.paragraphs.len() != raw_owner.paragraphs.len()
+                    || template_callback_groups(&public_owner.paragraphs)
+                        != template_callback_groups(&raw_owner.paragraphs)
+                {
+                    return Err(Error::Other(
+                        "template callback physical paragraph context changed".into(),
+                    ));
+                }
+                for ((public_location, public_range), (raw_location, raw_range)) in
+                    public_owner.paragraphs.iter().zip(&raw_owner.paragraphs)
+                {
+                    if public_range.start < public_owner.full.start
+                        || public_range.end > public_owner.full.end
+                        || raw_range.start < raw_owner.full.start
+                        || raw_range.end > raw_owner.full.end
+                    {
+                        return Err(Error::Other(
+                            "template callback paragraph leaves its actual owner".into(),
+                        ));
+                    }
+                    if let Some(previous) =
+                        locations.insert(raw_location.clone(), public_location.clone())
+                        && previous != *public_location
+                    {
+                        return Err(Error::Other(
+                            "template callback original identity is ambiguous".into(),
+                        ));
+                    }
+                    #[cfg(test)]
+                    eprintln!(
+                        "F365 BIND part={} kind={:?} raw_owner={} parent={:?} model_route={:?} raw_range={raw_range:?} public_range={public_range:?} raw={raw_location:?} public={public_location:?}",
+                        raw.part_name,
+                        raw_owner.story.kind,
+                        raw_owner.story.owner_index,
+                        raw_owner.parent,
+                        raw_owner.route
+                    );
+                }
+            }
+            #[cfg(test)]
+            eprintln!(
+                "F365 FACTORY part={} model_equal=true model_original={:p} model_initial={:p} public_bytes={:p}/{} raw_bytes={:p}/{} owner_count={}",
+                raw.part_name,
+                &*self.document,
+                &*initial_candidate.document,
+                public.xml.as_ptr(),
+                public.xml.len(),
+                raw.xml.as_ptr(),
+                raw.xml.len(),
+                a.len()
+            );
+        }
+        template_callback_coverage(original_programs, &locations)?;
+        #[cfg(test)]
+        {
+            let key_value_payload_capacity = locations
+                .iter()
+                .map(|(k, v)| {
+                    k.story.part_name.capacity()
+                        + v.story.part_name.capacity()
+                        + (k.index_path.capacity() + v.index_path.capacity())
+                            * std::mem::size_of::<usize>()
+                })
+                .sum::<usize>();
+            let public_main_capacity = match &public_sources[0].xml {
+                Cow::Owned(v) => v.capacity(),
+                Cow::Borrowed(_) => 0,
+            };
+            let snapshot_frame_capacity = snapshot.head.capacity()
+                + snapshot.tail.capacity()
+                + snapshot
+                    .serialized
+                    .as_ref()
+                    .map_or(0, |r| r.head.capacity() + r.tail.capacity());
+            eprintln!(
+                "F365 METADATA_SIZE entries={} buckets_capacity={} entry_struct_bytes={} key_value_payload_capacity={key_value_payload_capacity} public_main_capacity={public_main_capacity} snapshot_frame_capacity={snapshot_frame_capacity} snapshot_block_slots={}",
+                locations.len(),
+                locations.capacity(),
+                std::mem::size_of::<(ContentLocation, ContentLocation)>(),
+                snapshot.blocks.capacity()
+            );
+        }
+        #[cfg(test)]
+        {
+            let records = self.template_word_record_inputs();
+            let mut blocks = records.blocks.keys().copied().collect::<Vec<_>>();
+            blocks.sort_unstable();
+            let mut openings = records.openings.keys().copied().collect::<Vec<_>>();
+            openings.sort_unstable();
+            assert_eq!(
+                input_records_before,
+                (blocks, openings),
+                "metadata must not publish current or next-operation Source input records"
+            );
+            eprintln!(
+                "F365 INPUT_RECORDS unchanged=true block_count={} opening_count={} callback_entries={}",
+                input_records_before.0.len(),
+                input_records_before.1.len(),
+                locations.len()
+            );
+        }
+        Ok(locations)
     }
 
     pub(crate) fn template_programs_scoped<'frozen>(
@@ -88792,6 +89221,64 @@ mod tests {
     }
 
     #[test]
+    fn fx365_current_seven_owner_callbacks_have_full_public_original_identity() {
+        let data = serde_json::json!({"items":[{"name":"One","show":true},{"name":"Hidden","show":false},{"name":"Three","show":true}]});
+        for kind in [
+            StoryKind::Body,
+            StoryKind::TableCell,
+            StoryKind::Header,
+            StoryKind::Footer,
+            StoryKind::Footnote,
+            StoryKind::Endnote,
+            StoryKind::TextBox,
+        ] {
+            let original = f284_container_fixture(kind, true);
+            let mut rendering = f284_container_fixture(kind, true);
+            let expected = original
+                .story_item_snapshots()
+                .unwrap()
+                .into_iter()
+                .filter(|item| {
+                    item.location().story().kind() == kind
+                        && item.text().is_some_and(|text| text.contains("{{item.name"))
+                })
+                .map(|item| item.location().clone())
+                .collect::<Vec<_>>();
+            assert_eq!(expected.len(), 1, "{kind:?} one original scalar paragraph");
+            let mut contexts = Vec::new();
+            let count = rendering
+                .render_template_with_formatter(&data, &mut |context, _| {
+                    contexts.push((
+                        context.location.clone(),
+                        context.path.to_owned(),
+                        context.occurrence,
+                    ));
+                    Ok(())
+                })
+                .unwrap_or_else(|error| panic!("{kind:?} actual admitted formatter path: {error}"));
+            assert_eq!(count, 2, "{kind:?}");
+            assert_eq!(contexts.len(), 2, "{kind:?}");
+            for (i, (location, path, occurrence)) in contexts.iter().enumerate() {
+                eprintln!(
+                    "F365 OWNER kind={kind:?} occurrence={i} expected={:?} actual={location:?}",
+                    expected[0]
+                );
+                assert_eq!(location, &expected[0], "{kind:?} full original location");
+                assert_eq!(path, "item.name");
+                assert_eq!(*occurrence, i);
+                assert!(
+                    original
+                        .story_range_paragraph_snapshot(location)
+                        .unwrap()
+                        .text()
+                        .unwrap()
+                        .contains("{{item.name")
+                );
+            }
+        }
+    }
+
+    #[test]
     fn template_same_nested_payload_expands_in_each_actual_physical_owner() {
         let data = serde_json::json!({"items":[{"name":"One","show":true},{"name":"Hidden","show":false},{"name":"Three","show":true}]});
         for kind in [
@@ -109128,5 +109615,1235 @@ fn fx364_registered_rendered_main_keeps_exact_physical_owner_slices() {
             CT_Document::from_xml(&replayed).unwrap(),
             CT_Document::from_xml(PLAIN).unwrap()
         );
+    }
+}
+
+#[cfg(test)]
+fn fx365_fixture_bytes(prefix: &str) -> Vec<u8> {
+    let paragraph = |text: &str| {
+        format!("<{prefix}:p><{prefix}:r><{prefix}:t>{text}</{prefix}:t></{prefix}:r></{prefix}:p>")
+    };
+    let table = format!(
+        r#"<{prefix}:tbl><{prefix}:tblPr><{prefix}:tblW {prefix}:w="0" {prefix}:type="auto"/></{prefix}:tblPr><{prefix}:tblGrid><{prefix}:gridCol {prefix}:w="2000"/></{prefix}:tblGrid><{prefix}:tr><{prefix}:tc>{}</{prefix}:tc></{prefix}:tr></{prefix}:tbl>"#,
+        paragraph("{{item.name}}")
+    );
+    let xml = format!(
+        "<{prefix}:document xmlns:{prefix}=\"{WORD_NAMESPACE}\"><{prefix}:body>{}{table}{}<{prefix}:sectPr/></{prefix}:body></{prefix}:document>",
+        paragraph("{% for item in items %}"),
+        paragraph("{% endfor %}")
+    );
+    let seed = Document::new().to_bytes().unwrap();
+    let mut package = OpcPackage::from_reader(std::io::Cursor::new(seed)).unwrap();
+    package.set_part("/word/document.xml", xml.into_bytes());
+    let mut output = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut output).unwrap();
+    output.into_inner()
+}
+
+#[cfg(test)]
+fn fx365_original_callback_case(prefix: &str, primed: bool) {
+    let input = fx365_fixture_bytes(prefix);
+    let original = Document::from_bytes(&input).unwrap();
+    let mut rendering = Document::from_bytes(&input).unwrap();
+    assert!(
+        !Arc::ptr_eq(&original.main_body_scans, &rendering.main_body_scans),
+        "expected query must not prime rendering cache"
+    );
+    let before = rendering
+        .main_body_scans
+        .lock()
+        .unwrap()
+        .serialized
+        .as_ref()
+        .map(|r| Arc::as_ptr(&r.blocks) as usize);
+    let mut expected = Vec::new();
+    for story in original.stories().unwrap() {
+        if story.kind() != StoryKind::TableCell {
+            continue;
+        }
+        for item in original.story_items(&story).unwrap() {
+            if item.kind() == StoryItemKind::Paragraph
+                && item.text().unwrap().as_deref() == Some("{{item.name}}")
+            {
+                expected.push(item.location().clone());
+            }
+        }
+    }
+    assert_eq!(expected.len(), 1);
+    let expected = expected.remove(0);
+    let after = rendering
+        .main_body_scans
+        .lock()
+        .unwrap()
+        .serialized
+        .as_ref()
+        .map(|r| Arc::as_ptr(&r.blocks) as usize);
+    assert_eq!(
+        before, after,
+        "independent original query changed rendering cache"
+    );
+    assert_eq!(
+        original
+            .story_range_paragraph_snapshot(&expected)
+            .unwrap()
+            .text(),
+        Some("{{item.name}}")
+    );
+    if primed {
+        let _actual_public_read = rendering.stories().unwrap();
+    }
+    let mut callbacks = Vec::new();
+    let count = rendering
+        .render_template_with_formatter(
+            &serde_json::json!({"items":[{"name":"one"},{"name":"two"}]}),
+            &mut |context, _| {
+                callbacks.push((
+                    context.location.clone(),
+                    context.path.to_owned(),
+                    context.occurrence,
+                ));
+                Ok(())
+            },
+        )
+        .unwrap();
+    assert_eq!(count, 2);
+    assert_eq!(callbacks.len(), 2);
+    assert_eq!(
+        rendering
+            .tables()
+            .iter()
+            .map(|t| t.cell(0, 0).unwrap().text())
+            .collect::<Vec<_>>(),
+        ["one", "two"]
+    );
+    let mut observations = Vec::new();
+    for (i, (location, path, occurrence)) in callbacks.iter().enumerate() {
+        assert_eq!(path, "item.name");
+        assert_eq!(*occurrence, i);
+        let lookup = original.story_range_paragraph_snapshot(location);
+        eprintln!(
+            "F365 ORIGINAL prefix={prefix} primed={primed} occurrence={i} expected={expected:?} actual={location:?} full_equal={} resolves_initial={}",
+            location == &expected,
+            lookup.is_ok()
+        );
+        observations.push((location == &expected, lookup.is_ok()));
+    }
+    assert_eq!(
+        observations,
+        [(true, true), (true, true)],
+        "complete original public callback identity and initial lookup"
+    );
+    assert_eq!(
+        callbacks.iter().map(|v| &v.0).collect::<Vec<_>>(),
+        [&expected, &expected]
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_unprimed_q_callbacks_are_checked_original_locations() {
+    fx365_original_callback_case("q", false);
+}
+#[cfg(test)]
+#[test]
+fn fx365_unprimed_w_callbacks_are_checked_original_locations() {
+    fx365_original_callback_case("w", false);
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_primed_q_callbacks_are_checked_original_locations() {
+    fx365_original_callback_case("q", true);
+}
+#[cfg(test)]
+#[test]
+fn fx365_primed_w_callbacks_are_checked_original_locations() {
+    fx365_original_callback_case("w", true);
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_metadata_preserves_same_and_next_operation_field_budget_and_authority() {
+    fn trial(project: bool, field: bool) -> (usize, Vec<usize>, Vec<(usize, usize)>) {
+        let input = fx365_fixture_bytes("q");
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(input)).unwrap();
+        let raw =
+            String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        let insertion = if field {
+            r#"<q:p><q:fldSimple q:instr="CUSTOM"><q:r><q:t>cache</q:t></q:r></q:fldSimple></q:p>"#
+        } else {
+            "<q:p><q:r><q:t>ordinary</q:t></q:r></q:p>"
+        };
+        package.set_part(
+            "/word/document.xml",
+            raw.replace("<q:body>", &format!("<q:body>{insertion}"))
+                .into_bytes(),
+        );
+        let mut zip = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut zip).unwrap();
+        let original = Document::from_bytes(zip.get_ref()).unwrap();
+        let records = original.template_word_record_inputs();
+        let data = serde_json::Value::Null;
+        let mut paragraphs = Vec::new();
+        visit_body_paragraphs(&original.document.body.content, false, &mut |p| {
+            paragraphs.push(p)
+        });
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+            original
+                .package
+                .parts
+                .iter()
+                .map(|(n, b)| (n.as_str(), b.as_slice()))
+                .collect(),
+            paragraphs,
+            vec![&original.document.body],
+            Vec::new(),
+            Vec::new(),
+            records.records(),
+            &data,
+        )
+        .unwrap();
+        let (mut candidate, mut lineage) =
+            crate::template::TemplateWordLineage::clone_for_staging(&original);
+        lineage.records = Some(&records);
+        let mut sources = TemplateMainSources::default();
+        if project {
+            sources.capture_callback_view(&original).unwrap();
+        }
+        let programs = candidate
+            .template_programs_scoped(&mut operation, &lineage, &mut sources)
+            .unwrap();
+        let before = original.template_word_record_inputs();
+        let before_blocks = before.blocks.keys().copied().collect::<Vec<_>>();
+        let before_openings = before.openings.keys().copied().collect::<Vec<_>>();
+        if project {
+            assert!(
+                !original
+                    .template_callback_locations(&candidate, &mut sources, &programs)
+                    .unwrap()
+                    .is_empty()
+            );
+        }
+        let next = original.template_word_record_inputs();
+        assert_eq!(
+            before_blocks,
+            next.blocks.keys().copied().collect::<Vec<_>>()
+        );
+        assert_eq!(
+            before_openings,
+            next.openings.keys().copied().collect::<Vec<_>>()
+        );
+        let source = sources
+            .source
+            .as_ref()
+            .expect("actual first producer Source");
+        let _actual_read = operation.source_document(source).unwrap();
+        let mut foreign = rdocx_oxml::document::ScopedWordOperation::new(&[]);
+        assert!(
+            foreign.repeat_source(source).is_err(),
+            "metadata cannot transfer source authority"
+        );
+        let mut copies = 0;
+        if field {
+            while operation.repeat_source(source).is_ok() {
+                copies += 1;
+                assert!(copies < 1000, "field budget must remain finite");
+            }
+            assert!(
+                operation.repeat_source(source).is_err(),
+                "refusal remains sticky"
+            );
+            assert!(
+                operation.source_document(source).is_err(),
+                "reader cannot reset exhausted operation"
+            );
+        } else {
+            for _ in 0..32 {
+                operation.repeat_source(source).unwrap();
+                copies += 1;
+            }
+        }
+        eprintln!(
+            "F365 BUDGET projection={project} field={field} actual_copies={copies} next_blocks={} next_openings={} foreign_refuses=true",
+            next.blocks.len(),
+            next.openings.len()
+        );
+        // Pointer identities can differ across independently opened trials. Cardinality and
+        // actual same-trial exact equality above certify no metadata input installation.
+        (
+            copies,
+            vec![next.blocks.len()],
+            vec![(
+                next.openings.len(),
+                next.records().iter().map(|b| b.len()).sum(),
+            )],
+        )
+    }
+    for field in [false, true] {
+        assert_eq!(
+            trial(false, field),
+            trial(true, field),
+            "same input and exact consuming pipeline must retain budget and next-operation input cardinality"
+        );
+    }
+}
+
+#[cfg(test)]
+fn fx365_bytes_for_xml(xml: &[u8]) -> Vec<u8> {
+    let seed = Document::new().to_bytes().unwrap();
+    let mut package = OpcPackage::from_reader(std::io::Cursor::new(seed)).unwrap();
+    package.set_part("/word/document.xml", xml.to_vec());
+    let mut output = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut output).unwrap();
+    output.into_inner()
+}
+#[cfg(test)]
+fn fx365_physical_identity_pair(original: Document, mut rendering: Document, label: &str) {
+    let expected = original
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .filter_map(|(location, _)| {
+            original
+                .story_range_paragraph_snapshot(&location)
+                .unwrap()
+                .text()
+                .is_some_and(|text| text.contains("{{name}}"))
+                .then_some(location)
+        })
+        .collect::<HashSet<_>>();
+    assert!(
+        !expected.is_empty(),
+        "{label} needs actual original scalar paragraph"
+    );
+    let mut ordinary = rendering.clone_for_staging();
+    ordinary.main_body_scans = Arc::new(std::sync::Mutex::new(
+        rendering.main_body_scans.lock().unwrap().clone(),
+    ));
+    let data = serde_json::json!({"name":"Ada"});
+    let admitted = ordinary
+        .render_template_versioned(&data, 1)
+        .unwrap_or_else(|e| panic!("{label} ordinary qualification failed: {e}"));
+    assert_eq!(
+        admitted,
+        expected.len(),
+        "{label} callback cardinality prerequisite"
+    );
+    let mut contexts = Vec::new();
+    let result = rendering.render_template_with_formatter(&data, &mut |c, _| {
+        contexts.push((c.location.clone(), c.path.to_owned(), c.occurrence));
+        Ok(())
+    });
+    eprintln!(
+        "F365 PHYSICAL label={label} baseline_admitted={admitted} actual_result={result:?} expected={expected:?} actual={contexts:?}"
+    );
+    assert_eq!(
+        result.unwrap(),
+        admitted,
+        "{label} formatter preserves actual admitted behavior"
+    );
+    assert_eq!(contexts.len(), expected.len(), "{label}");
+    assert_eq!(
+        contexts
+            .iter()
+            .map(|(l, _, _)| l.clone())
+            .collect::<HashSet<_>>(),
+        expected,
+        "{label} complete distinct original keys"
+    );
+    for (i, (location, path, occurrence)) in contexts.iter().enumerate() {
+        assert_eq!(path, "name");
+        assert_eq!(*occurrence, i);
+        assert!(
+            original
+                .story_range_paragraph_snapshot(location)
+                .unwrap()
+                .text()
+                .unwrap()
+                .contains("{{name}}")
+        );
+    }
+    assert_eq!(
+        rendering.to_bytes().unwrap(),
+        ordinary.to_bytes().unwrap(),
+        "{label} metadata does not change emitted bytes"
+    );
+    let reopened = Document::from_bytes(&rendering.to_bytes().unwrap()).unwrap();
+    assert!(
+        !reopened
+            .story_item_snapshots()
+            .unwrap()
+            .iter()
+            .any(|item| item.text().is_some_and(|t| t.contains("{{name}}")))
+    );
+}
+#[cfg(test)]
+#[test]
+fn fx365_physical_distinct_cell_and_default_controls() {
+    for prefix in ["w", "q"] {
+        let p = |t: &str| {
+            format!(
+                "<{prefix}:p><{prefix}:r><{prefix}:t>{t}</{prefix}:t></{prefix}:r></{prefix}:p>"
+            )
+        };
+        let leaf = p("{{name}}");
+        let inner = format!(
+            "<{prefix}:tbl><{prefix}:tr><{prefix}:tc>{leaf}</{prefix}:tc></{prefix}:tr></{prefix}:tbl>"
+        );
+        for (label, body) in [
+            ("direct-nonzero", format!("{}{leaf}", p("before"))),
+            (
+                "distinct-identical",
+                format!(
+                    "<{prefix}:tbl><{prefix}:tr><{prefix}:tc>{leaf}</{prefix}:tc><{prefix}:tc>{leaf}</{prefix}:tc></{prefix}:tr></{prefix}:tbl>"
+                ),
+            ),
+            (
+                "nested-cell",
+                format!(
+                    "<{prefix}:tbl><{prefix}:tr><{prefix}:tc>{}{inner}{leaf}</{prefix}:tc></{prefix}:tr></{prefix}:tbl>",
+                    p("before")
+                ),
+            ),
+            (
+                "grid-merge",
+                format!(
+                    "<{prefix}:tbl><{prefix}:tblGrid><{prefix}:gridCol/><{prefix}:gridCol/></{prefix}:tblGrid><{prefix}:tr><{prefix}:tc><{prefix}:tcPr><{prefix}:gridSpan {prefix}:val=\"2\"/><{prefix}:vMerge {prefix}:val=\"restart\"/></{prefix}:tcPr>{leaf}</{prefix}:tc></{prefix}:tr><{prefix}:tr><{prefix}:tc><{prefix}:tcPr><{prefix}:gridSpan {prefix}:val=\"2\"/><{prefix}:vMerge/></{prefix}:tcPr>{leaf}</{prefix}:tc></{prefix}:tr></{prefix}:tbl>"
+                ),
+            ),
+        ] {
+            let xml = format!(
+                "<{prefix}:document xmlns:{prefix}=\"{WORD_NAMESPACE}\"><{prefix}:body>{body}<{prefix}:sectPr/></{prefix}:body></{prefix}:document>"
+            );
+            let input = fx365_bytes_for_xml(xml.as_bytes());
+            fx365_physical_identity_pair(
+                Document::from_bytes(&input).unwrap(),
+                Document::from_bytes(&input).unwrap(),
+                &format!("{prefix}-{label}"),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+fn fx365_current_tab_with_field_document() -> Document {
+    let xml = format!(
+        r#"<q:document xmlns:q="{WORD_NAMESPACE}"><q:body><q:p><q:r><q:t>before</q:t></q:r></q:p><q:p><q:r><q:t>{{{{name}}}}</q:t></q:r></q:p><q:p><q:fldSimple q:instr="CUSTOM"><q:r><q:t>old</q:t></q:r></q:fldSimple></q:p><q:sectPr/></q:body></q:document>"#
+    );
+    let mut d = Document::from_bytes(&fx365_bytes_for_xml(xml.as_bytes())).unwrap();
+    // Read qualification before mutation must not become a freshness token.
+    let _held = d.stories().unwrap();
+    d.paragraph_mut(1).unwrap().add_run("").add_tab();
+    d
+}
+#[cfg(test)]
+#[test]
+fn fx365_exact_base_current_tab_field_refusal_remains_atomic() {
+    let before = fx365_current_tab_with_field_document().to_bytes().unwrap();
+    for formatted in [false, true] {
+        let mut d = fx365_current_tab_with_field_document();
+        let mut callbacks = 0;
+        let result = if formatted {
+            d.render_template_with_formatter(&serde_json::json!({"name":"Ada"}), &mut |_, _| {
+                callbacks += 1;
+                Ok(())
+            })
+        } else {
+            d.render_template_versioned(&serde_json::json!({"name":"Ada"}), 1)
+        };
+        let error = result.unwrap_err().to_string();
+        assert!(error.contains("normalized result exceeds its preflight source work"));
+        assert_eq!(callbacks, 0);
+        assert_eq!(d.to_bytes().unwrap(), before);
+        eprintln!(
+            "F365 BASE_CLASSIFIED_CURRENT formatted={formatted} refusal={error:?} callbacks={callbacks}"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_authored_default_cell_is_an_admitted_independent_physical_owner() {
+    fn document() -> Document {
+        let mut d = Document::new();
+        d.add_table(1, 2).cell(0, 1).unwrap().set_text("{{name}}");
+        d
+    }
+    fx365_physical_identity_pair(document(), document(), "authored-default-cell");
+}
+#[cfg(test)]
+#[test]
+fn fx365_imported_synthetic_empty_preserves_observed_nonformatter_refusal() {
+    let xml = format!(
+        r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:tbl><w:tr><w:tc/><w:tc><w:p><w:r><w:t>{{{{name}}}}</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>"#
+    );
+    let bytes = fx365_bytes_for_xml(xml.as_bytes());
+    let mut ordinary = Document::from_bytes(&bytes).unwrap();
+    let mut formatted = Document::from_bytes(&bytes).unwrap();
+    let data = serde_json::json!({"name":"Ada"});
+    let mut callbacks = 0;
+    let a = ordinary
+        .render_template_versioned(&data, 1)
+        .unwrap_err()
+        .to_string();
+    let b = formatted
+        .render_template_with_formatter(&data, &mut |_, _| {
+            callbacks += 1;
+            Ok(())
+        })
+        .unwrap_err()
+        .to_string();
+    assert!(a.contains("source normalization changed template owner correspondence"));
+    assert_eq!(a, b);
+    assert_eq!(callbacks, 0);
+    eprintln!(
+        "F365 UNADMITTED synthetic-empty ordinary={a:?} formatter={b:?} callbacks={callbacks}"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_repeated_delivery_and_error_keep_original_identity_and_atomicity() {
+    let input = fx365_fixture_bytes("q");
+    let original = Document::from_bytes(&input).unwrap();
+    let expected = original
+        .story_item_snapshots()
+        .unwrap()
+        .into_iter()
+        .find(|item| {
+            item.location().story().kind() == StoryKind::TableCell
+                && item.text().is_some_and(|t| t.contains("{{item.name}}"))
+        })
+        .unwrap()
+        .location()
+        .clone();
+    for n in [0, 1, 32] {
+        let mut document = Document::from_bytes(&input).unwrap();
+        document
+            .package
+            .set_part("/word/unrelated.xml", vec![b'x'; 1048576]);
+        let values = (0..n)
+            .map(|i| serde_json::json!({"name":format!("value{i}")}))
+            .collect::<Vec<_>>();
+        let mut callbacks = Vec::new();
+        let actual = document
+            .render_template_with_formatter(&serde_json::json!({"items":values}), &mut |c, v| {
+                assert_eq!(c.location, &expected);
+                callbacks.push((c.path.to_owned(), c.occurrence));
+                v.text.push('!');
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(actual, n);
+        assert_eq!(callbacks.len(), n);
+        assert!(
+            callbacks
+                .iter()
+                .enumerate()
+                .all(|(i, (p, o))| p == "item.name" && *o == i)
+        );
+        assert_eq!(
+            document
+                .tables()
+                .iter()
+                .map(|t| t.cell(0, 0).unwrap().text())
+                .collect::<Vec<_>>(),
+            (0..n).map(|i| format!("value{i}!")).collect::<Vec<_>>()
+        );
+        eprintln!("F365 REPEATED callbacks={n} unrelated_bytes=1048576 expected={expected:?}");
+    }
+    let mut refused = Document::from_bytes(&input).unwrap();
+    let before = refused.to_bytes().unwrap();
+    let model = refused.document.clone();
+    let parts = refused.package.parts.clone();
+    let mut occurrences = Vec::new();
+    let result = refused.render_template_with_formatter(
+        &serde_json::json!({"items":[{"name":"one"},{"name":"two"}]}),
+        &mut |c, v| {
+            assert_eq!(c.location, &expected);
+            occurrences.push(c.occurrence);
+            v.text = "private".into();
+            if c.occurrence == 1 {
+                Err(Error::Other("F365 second callback".into()))
+            } else {
+                Ok(())
+            }
+        },
+    );
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("F365 second callback")
+    );
+    assert_eq!(occurrences, [0, 1]);
+    assert_eq!(refused.document, model);
+    assert_eq!(refused.package.parts, parts);
+    assert_eq!(refused.to_bytes().unwrap(), before);
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_admitted_fieldless_current_edits_use_fresh_original_locations() {
+    fn current(mode: usize) -> Document {
+        let xml = format!(
+            r#"<q:document xmlns:q="{WORD_NAMESPACE}"><q:body><q:p><q:r><q:t>before</q:t></q:r></q:p><q:p><q:r><q:t>{{{{name}}}}</q:t></q:r></q:p><q:sectPr/></q:body></q:document>"#
+        );
+        let mut d = Document::from_bytes(&fx365_bytes_for_xml(xml.as_bytes())).unwrap();
+        let held = d
+            .story_item_snapshots()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.text() == Some("{{name}}"))
+            .unwrap()
+            .location()
+            .clone();
+        match mode {
+            0 => d.paragraph_mut(1).unwrap().add_run("").add_tab(),
+            1 => d
+                .paragraph_mut(1)
+                .unwrap()
+                .add_run("")
+                .add_break(crate::run::BreakKind::Line),
+            2 => {
+                let BodyContent::Paragraph(p) = Arc::make_mut(&mut d.document.body.content[1])
+                else {
+                    unreachable!()
+                };
+                p.add_run("suffix");
+            }
+            _ => unreachable!(),
+        }
+        let fresh = d
+            .story_item_snapshots()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.text().is_some_and(|s| s.contains("{{name}}")))
+            .unwrap()
+            .location()
+            .clone();
+        assert_ne!(
+            held, fresh,
+            "actual fact change must change qualified owner"
+        );
+        assert!(d.story_range_paragraph_snapshot(&held).is_err());
+        assert!(d.story_range_paragraph_snapshot(&fresh).is_ok());
+        d
+    }
+    for mode in 0..3 {
+        fx365_physical_identity_pair(
+            current(mode),
+            current(mode),
+            &format!("fieldless-current-{mode}"),
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_admitted_control_and_opaque_contexts_preserve_original_owners() {
+    for prefix in ["w", "q"] {
+        let p = format!(
+            "<{prefix}:p><{prefix}:r><{prefix}:t>{{{{name}}}}</{prefix}:t></{prefix}:r></{prefix}:p>"
+        );
+        let opaque = r#"<f:neighbor xmlns:f="urn:keep" keep="x"> café </f:neighbor>"#;
+        for (label, body) in [
+            (
+                "block-sdt",
+                format!(
+                    "<{prefix}:sdt><{prefix}:sdtPr/><{prefix}:sdtContent>{p}</{prefix}:sdtContent></{prefix}:sdt>"
+                ),
+            ),
+            (
+                "cell-sdt",
+                format!(
+                    "<{prefix}:tbl><{prefix}:tr><{prefix}:tc><{prefix}:sdt><{prefix}:sdtPr/><{prefix}:sdtContent>{p}</{prefix}:sdtContent></{prefix}:sdt></{prefix}:tc></{prefix}:tr></{prefix}:tbl>"
+                ),
+            ),
+            (
+                "row-sdt",
+                format!(
+                    "<{prefix}:tbl><{prefix}:sdt><{prefix}:sdtPr/><{prefix}:sdtContent><{prefix}:tr><{prefix}:tc>{p}</{prefix}:tc></{prefix}:tr></{prefix}:sdtContent></{prefix}:sdt></{prefix}:tbl>"
+                ),
+            ),
+            ("opaque-neighbor", format!("{opaque}{p}{opaque}")),
+        ] {
+            let xml = format!(
+                "<{prefix}:document xmlns:{prefix}=\"{WORD_NAMESPACE}\"><{prefix}:body>{body}<{prefix}:sectPr/></{prefix}:body></{prefix}:document>"
+            );
+            let bytes = fx365_bytes_for_xml(xml.as_bytes());
+            fx365_physical_identity_pair(
+                Document::from_bytes(&bytes).unwrap(),
+                Document::from_bytes(&bytes).unwrap(),
+                &format!("{prefix}-{label}"),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_metadata_does_not_renew_field_work_in_a_later_operation() {
+    fn pass(original: &Document, metadata: bool, round: usize) -> usize {
+        let records = original.template_word_record_inputs();
+        let data = serde_json::Value::Null;
+        let mut paragraphs = Vec::new();
+        visit_body_paragraphs(&original.document.body.content, false, &mut |p| {
+            paragraphs.push(p)
+        });
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+            original
+                .package
+                .parts
+                .iter()
+                .map(|(n, b)| (n.as_str(), b.as_slice()))
+                .collect(),
+            paragraphs,
+            vec![&original.document.body],
+            Vec::new(),
+            Vec::new(),
+            records.records(),
+            &data,
+        )
+        .unwrap();
+        let (mut candidate, mut lineage) =
+            crate::template::TemplateWordLineage::clone_for_staging(original);
+        lineage.records = Some(&records);
+        let mut sources = TemplateMainSources::default();
+        if metadata {
+            sources.capture_callback_view(original).unwrap();
+        }
+        let programs = candidate
+            .template_programs_scoped(&mut operation, &lineage, &mut sources)
+            .unwrap();
+        if metadata {
+            original
+                .template_callback_locations(&candidate, &mut sources, &programs)
+                .unwrap();
+        }
+        let source = sources.source.as_ref().unwrap();
+        operation.source_document(source).unwrap();
+        let mut n = 0;
+        while operation.repeat_source(source).is_ok() {
+            n += 1;
+            assert!(n < 1000);
+        }
+        assert!(n > 0, "actual paid Field copy positive");
+        assert!(operation.repeat_source(source).is_err());
+        assert!(operation.source_document(source).is_err());
+        eprintln!(
+            "F365 NEXT_OPERATION metadata={metadata} round={round} registered_blocks={} registered_openings={} field_copies={n}",
+            records.blocks.len(),
+            records.openings.len()
+        );
+        n
+    }
+    let input = fx365_fixture_bytes("q");
+    let mut package = OpcPackage::from_reader(std::io::Cursor::new(input)).unwrap();
+    let xml=String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap().replace("<q:body>",r#"<q:body><q:p><q:fldSimple q:instr="CUSTOM"><q:r><q:t>cache</q:t></q:r></q:fldSimple></q:p>"#);
+    package.set_part("/word/document.xml", xml.into_bytes());
+    let mut zip = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut zip).unwrap();
+    let mut results = Vec::new();
+    for metadata in [false, true] {
+        let d = Document::from_bytes(zip.get_ref()).unwrap();
+        results.push([pass(&d, metadata, 0), pass(&d, metadata, 1)]);
+    }
+    assert_eq!(results[0], results[1]);
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_actual_copied_header_footer_and_notes_keep_original_public_locations() {
+    let mut seed = Document::new();
+    seed.set_header("HEADER {{root}}");
+    seed.set_footer("FOOTER {{root}}");
+    seed.add_paragraph("seed");
+    let mut package =
+        OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    for part in ["/word/header1.xml", "/word/footer1.xml"] {
+        let xml = String::from_utf8(package.get_part(part).unwrap().to_vec()).unwrap();
+        let xml = xml.replace(
+            "</w:p>",
+            r#"<w:hyperlink w:anchor="Loop"><w:r><w:t>jump</w:t></w:r></w:hyperlink></w:p>"#,
+        );
+        package.set_part(part, xml.into_bytes());
+    }
+    let main = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let section_start = main.find("<w:sectPr").unwrap();
+    let section_end = section_start + main[section_start..].find("</w:sectPr>").unwrap() + 11;
+    let section = &main[section_start..section_end];
+    let p = |t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let body = format!(
+        r#"{}<w:p><w:bookmarkStart w:id="7" w:name="Loop"/><w:r><w:t>BODY {{{{item}}}}</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p><w:p><w:pPr>{section}</w:pPr></w:p>{}{section}"#,
+        p("{% for item in items %}"),
+        p("{% endfor %}")
+    );
+    let a = main.find("<w:body>").unwrap() + 8;
+    let b = main.rfind("</w:body>").unwrap();
+    let mut xml = main[..a].to_owned();
+    xml.push_str(&body);
+    xml.push_str(&main[b..]);
+    package.set_part("/word/document.xml", xml.into_bytes());
+    let mut zip = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut zip).unwrap();
+    let bytes = zip.into_inner();
+    let original = Document::from_bytes(&bytes).unwrap();
+    let mut rendering = Document::from_bytes(&bytes).unwrap();
+    let mut expected = HashMap::new();
+    for item in original.story_item_snapshots().unwrap() {
+        if item.text().is_some_and(|t| t.contains("{{")) {
+            assert!(
+                expected
+                    .insert(item.location().story().kind(), item.location().clone())
+                    .is_none()
+            );
+        }
+    }
+    assert_eq!(expected.len(), 3);
+    let mut ordinary = Document::from_bytes(&bytes).unwrap();
+    let data = serde_json::json!({"items":["A","B"],"root":"ROOT"});
+    let admitted = ordinary.render_template_versioned(&data, 1).unwrap();
+    let mut contexts = Vec::new();
+    let result = rendering.render_template_with_formatter(&data, &mut |c, _| {
+        contexts.push((c.location.clone(), c.path.to_owned(), c.occurrence));
+        Ok(())
+    });
+    eprintln!(
+        "F365 COPIED_HEADER admitted={admitted} result={result:?} expected={expected:?} contexts={contexts:?}"
+    );
+    assert_eq!(result.unwrap(), admitted);
+    for (i, (l, path, o)) in contexts.iter().enumerate() {
+        assert_eq!(l, &expected[&l.story().kind()]);
+        assert!(original.story_range_paragraph_snapshot(l).is_ok());
+        assert_eq!(*o, i);
+        assert_eq!(
+            path,
+            if l.story().kind() == StoryKind::Body {
+                "item"
+            } else {
+                "root"
+            }
+        );
+    }
+    assert!(
+        rendering
+            .stories()
+            .unwrap()
+            .iter()
+            .filter(|s| s.kind() == StoryKind::Header)
+            .count()
+            > 1,
+        "actual header allocations required"
+    );
+    assert!(
+        rendering
+            .stories()
+            .unwrap()
+            .iter()
+            .filter(|s| s.kind() == StoryKind::Footer)
+            .count()
+            > 1,
+        "actual footer allocations required"
+    );
+    assert_eq!(rendering.to_bytes().unwrap(), ordinary.to_bytes().unwrap());
+    // Existing supported note-copy producer uses checked original note IDs.
+    let mut note_seed = Document::new();
+    let note = note_seed.add_footnote("NOTE {{root}}");
+    note_seed.add_paragraph("{% for item in items %}");
+    note_seed
+        .add_paragraph("BODY {{item}}")
+        .add_footnote_ref(note);
+    note_seed.add_paragraph("{% endfor %}");
+    let input = note_seed.to_bytes().unwrap();
+    let original = Document::from_bytes(&input).unwrap();
+    let mut d = Document::from_bytes(&input).unwrap();
+    let expected = original
+        .story_item_snapshots()
+        .unwrap()
+        .into_iter()
+        .filter(|p| p.text().is_some_and(|t| t.contains("{{")))
+        .map(|p| (p.location().story().kind(), p.location().clone()))
+        .collect::<HashMap<_, _>>();
+    let mut n = 0;
+    assert_eq!(
+        d.render_template_with_formatter(&data, &mut |c, _| {
+            assert_eq!(c.location, &expected[&c.location.story().kind()]);
+            assert!(original.story_range_paragraph_snapshot(c.location).is_ok());
+            n += 1;
+            Ok(())
+        })
+        .unwrap(),
+        5
+    );
+    assert_eq!(n, 5);
+    assert_eq!(
+        d.stories()
+            .unwrap()
+            .iter()
+            .filter(|s| s.kind() == StoryKind::Footnote)
+            .count(),
+        3
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_actual_current_main_namespace_forms_have_full_original_identity() {
+    for prefix in ["w", "q"] {
+        for marked in [false, true] {
+            for declaration in [false, true] {
+                let tag = |local: &str| format!("{prefix}:{local}");
+                let (doc, body, p, r, t, sect) = (
+                    tag("document"),
+                    tag("body"),
+                    tag("p"),
+                    tag("r"),
+                    tag("t"),
+                    tag("sectPr"),
+                );
+                let ns = format!("xmlns:{prefix}=\"{WORD_NAMESPACE}\"");
+                let xml = format!(
+                    "{}{}<{doc} {ns}><{body}><{p}><{r}><{t}>café before\u{feff}inner</{t}></{r}></{p}><{p} xmlns:k=\"urn:f365-keep\"><{r}><{t}>{{{{name}}}} café\u{feff}tail</{t}><k:keep data=\"retained\"/></{r}></{p}><{sect}/></{body}></{doc}>",
+                    if marked { "\u{feff}" } else { "" },
+                    if declaration {
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                    } else {
+                        ""
+                    }
+                );
+                let bytes = fx365_bytes_for_xml(xml.as_bytes());
+                fx365_physical_identity_pair(
+                    Document::from_bytes(&bytes).unwrap(),
+                    Document::from_bytes(&bytes).unwrap(),
+                    &format!("namespace-{prefix}-mark{marked}-decl{declaration}"),
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_shared_model_arcs_keep_distinct_original_physical_slots() {
+    fn input() -> Document {
+        let mut d = Document::new();
+        d.add_table(1, 1).cell(0, 0).unwrap().set_text("{{name}}");
+        let shared = Arc::clone(&d.document.body.content[0]);
+        d.document.body.content.push(shared);
+        assert!(Arc::ptr_eq(
+            &d.document.body.content[0],
+            &d.document.body.content[1]
+        ));
+        d
+    }
+    fx365_physical_identity_pair(input(), input(), "shared-table-arcs-distinct-body-slots");
+}
+#[cfg(test)]
+#[test]
+fn fx365_nested_actual_header_copy_chain_keeps_checked_original_identity() {
+    let mut seed = Document::new();
+    seed.set_header("HEADER {{root}}");
+    seed.set_footer("FOOTER {{root}}");
+    let mut package =
+        OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    for part in ["/word/header1.xml", "/word/footer1.xml"] {
+        let s = String::from_utf8(package.get_part(part).unwrap().to_vec())
+            .unwrap()
+            .replace(
+                "</w:p>",
+                r#"<w:hyperlink w:anchor="Loop"><w:r><w:t>jump</w:t></w:r></w:hyperlink></w:p>"#,
+            );
+        package.set_part(part, s.into_bytes());
+    }
+    let main = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let a = main.find("<w:sectPr").unwrap();
+    let b = a + main[a..].find("</w:sectPr>").unwrap() + 11;
+    let section = &main[a..b];
+    let p = |s: &str| format!("<w:p><w:r><w:t>{s}</w:t></w:r></w:p>");
+    let body = format!(
+        r#"{}{}<w:p><w:bookmarkStart w:id="7" w:name="Loop"/><w:r><w:t>BODY {{{{item}}}}</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p><w:p><w:pPr>{section}</w:pPr></w:p>{}{}{section}"#,
+        p("{% for group in groups %}"),
+        p("{% for item in group %}"),
+        p("{% endfor %}"),
+        p("{% endfor %}")
+    );
+    let a = main.find("<w:body>").unwrap() + 8;
+    let b = main.rfind("</w:body>").unwrap();
+    package.set_part(
+        "/word/document.xml",
+        format!("{}{body}{}", &main[..a], &main[b..]).into_bytes(),
+    );
+    let mut zip = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut zip).unwrap();
+    let bytes = zip.into_inner();
+    let original = Document::from_bytes(&bytes).unwrap();
+    let expected = original
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .filter_map(|(l, _)| {
+            original
+                .story_range_paragraph_snapshot(&l)
+                .unwrap()
+                .text()
+                .is_some_and(|t| t.contains("{{"))
+                .then_some((l.story().kind(), l))
+        })
+        .collect::<HashMap<_, _>>();
+    assert_eq!(expected.len(), 3);
+    let data = serde_json::json!({"groups":[["a1","a2"],["b1"]],"root":"ROOT"});
+    let mut ordinary = Document::from_bytes(&bytes).unwrap();
+    let admitted = ordinary.render_template_versioned(&data, 1).unwrap();
+    let mut rendered = Document::from_bytes(&bytes).unwrap();
+    let mut contexts = Vec::new();
+    let actual = rendered
+        .render_template_with_formatter(&data, &mut |c, _| {
+            assert_eq!(c.location, &expected[&c.location.story().kind()]);
+            assert!(original.story_range_paragraph_snapshot(c.location).is_ok());
+            contexts.push((c.location.clone(), c.path.to_owned(), c.occurrence));
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(actual, admitted);
+    assert_eq!(
+        contexts
+            .iter()
+            .filter(|(l, _, _)| l.story().kind() == StoryKind::Body)
+            .count(),
+        3
+    );
+    assert!(contexts.iter().enumerate().all(|(i, (_, _, o))| i == *o));
+    let headers = rendered
+        .stories()
+        .unwrap()
+        .into_iter()
+        .filter(|s| s.kind() == StoryKind::Header)
+        .count();
+    let footers = rendered
+        .stories()
+        .unwrap()
+        .into_iter()
+        .filter(|s| s.kind() == StoryKind::Footer)
+        .count();
+    assert!(headers > 1 && footers > 1);
+    eprintln!(
+        "F365 NESTED_COPY actual={actual} headers={headers} footers={footers} contexts={contexts:?}"
+    );
+    assert_eq!(rendered.to_bytes().unwrap(), ordinary.to_bytes().unwrap());
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_first_factory_correspondence_requires_complete_model_and_program_coverage() {
+    let input = fx365_fixture_bytes("q");
+    let original = Document::from_bytes(&input).unwrap();
+    let records = original.template_word_record_inputs();
+    let data = serde_json::Value::Null;
+    let mut paragraphs = Vec::new();
+    visit_body_paragraphs(&original.document.body.content, false, &mut |p| {
+        paragraphs.push(p)
+    });
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        original
+            .package
+            .parts
+            .iter()
+            .map(|(n, b)| (n.as_str(), b.as_slice()))
+            .collect(),
+        paragraphs,
+        vec![&original.document.body],
+        Vec::new(),
+        Vec::new(),
+        records.records(),
+        &data,
+    )
+    .unwrap();
+    let (mut candidate, mut lineage) =
+        crate::template::TemplateWordLineage::clone_for_staging(&original);
+    lineage.records = Some(&records);
+    let mut sources = TemplateMainSources::default();
+    sources.capture_callback_view(&original).unwrap();
+    let programs = candidate
+        .template_programs_scoped(&mut operation, &lineage, &mut sources)
+        .unwrap();
+    let model = candidate.document.clone();
+    candidate.add_paragraph("different actual candidate model");
+    let error = original
+        .template_callback_locations(&candidate, &mut sources, &programs)
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("initial model correspondence changed")
+    );
+    candidate.document = model;
+    let mut invalid_programs = programs.clone();
+    assert!(!invalid_programs[0].items.is_empty());
+    invalid_programs[0].items[0].location.index_path = vec![999];
+    let error = original
+        .template_callback_locations(&candidate, &mut sources, &invalid_programs)
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("paragraph has no original public identity")
+    );
+    eprintln!(
+        "F365 CORRESPONDENCE actualfirst_factory=true changed_model_refuses=true missing_program_key_refuses=true no_formatter_installed=true"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_default_base_public_modified_and_unchanged_routes() {
+    use sha2::Digest;
+    for no_tag in [false, true] {
+        let value = if no_tag { "fixed" } else { "{{name}}" };
+        let xml = format!(
+            "<document xmlns=\"{WORD_NAMESPACE}\"><body><p><r><t>café before\u{feff}inner</t></r></p><p xmlns:k=\"urn:f365-keep\"><r><t>{value} café\u{feff}tail</t><k:keep data=\"retained\"/></r></p><sectPr/></body></document>"
+        );
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(Document::new().to_bytes().unwrap()))
+                .unwrap();
+        package.set_part("/word/document.xml", xml.as_bytes().to_vec());
+        let mut zip = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut zip).unwrap();
+        let input = zip.into_inner();
+        let mut original = Document::from_bytes(&input).unwrap();
+        let before = original.to_bytes().unwrap();
+        let initial = original.story_range_paragraphs().unwrap();
+        assert_eq!(initial.len(), 2);
+        assert!(
+            initial
+                .iter()
+                .all(|(l, _)| original.story_range_paragraph_snapshot(l).is_ok())
+        );
+        for formatted in [false, true] {
+            let mut d = Document::from_bytes(&input).unwrap();
+            let mut callbacks = Vec::new();
+            let data = serde_json::json!({"name":"Ada"});
+            let result = if formatted {
+                d.render_template_with_formatter(&data, &mut |c, _| {
+                    callbacks.push(c.location.clone());
+                    Ok(())
+                })
+            } else {
+                d.render_template_versioned(&data, 1)
+            };
+            let after = d.to_bytes().unwrap();
+            let complete_bytes_unchanged = before == after;
+            eprintln!(
+                "F365 DEFAULT_PUBLIC raw_sha256={:?} raw_literal={xml:?} no_tag={no_tag} formatted={formatted} actual_result={result:?} callback_count={} callbacks={callbacks:?} complete_bytes_unchanged={complete_bytes_unchanged} save_before_sha256={:?} save_after_sha256={:?}",
+                sha2::Sha256::digest(xml.as_bytes()),
+                callbacks.len(),
+                sha2::Sha256::digest(&before),
+                sha2::Sha256::digest(&after)
+            );
+            assert!(
+                matches!(&result, Err(error) if error.to_string() == "cannot serialize a modified document with a shadowed `default` namespace"),
+                "exact original-Base render refusal must remain, not positive default-render coverage"
+            );
+            if result.is_err() || no_tag {
+                assert!(
+                    complete_bytes_unchanged,
+                    "complete package bytes must remain unchanged on refusal or no-op"
+                );
+                assert!(callbacks.is_empty());
+            }
+            if no_tag && let Ok(count) = result {
+                assert_eq!(count, 0);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx365_r3_default_three_forms_public_parity() {
+    use sha2::Digest;
+    for (marked, declaration) in [(false, true), (true, false), (true, true)] {
+        for no_tag in [false, true] {
+            let value = if no_tag { "fixed" } else { "{{name}}" };
+            let xml = format!(
+                "{}{}<document xmlns=\"{WORD_NAMESPACE}\"><body><p><r><t>café before\u{feff}inner</t></r></p><p xmlns:k=\"urn:f365-keep\"><r><t>{value} café\u{feff}tail</t><k:keep data=\"retained\"/></r></p><sectPr/></body></document>",
+                if marked { "\u{feff}" } else { "" },
+                if declaration {
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                } else {
+                    ""
+                }
+            );
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(Document::new().to_bytes().unwrap()))
+                    .unwrap();
+            package.set_part("/word/document.xml", xml.as_bytes().to_vec());
+            let mut zip = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut zip).unwrap();
+            let input = zip.into_inner();
+            let original = Document::from_bytes(&input).unwrap();
+            let mut before_document = Document::from_bytes(&input).unwrap();
+            let before = before_document.to_bytes().unwrap();
+            let initial = original.story_range_paragraphs().unwrap();
+            assert_eq!(initial.len(), 2);
+            for (location, _) in &initial {
+                assert!(original.story_range_paragraph_snapshot(location).is_ok());
+            }
+            for formatted in [false, true] {
+                let mut document = Document::from_bytes(&input).unwrap();
+                let mut callbacks = Vec::new();
+                let data = serde_json::json!({"name":"Ada"});
+                let result = if formatted {
+                    document.render_template_with_formatter(&data, &mut |context, _| {
+                        callbacks.push((
+                            context.location.clone(),
+                            context.path.to_owned(),
+                            context.occurrence,
+                        ));
+                        Ok(())
+                    })
+                } else {
+                    document.render_template_versioned(&data, 1)
+                };
+                let after = document.to_bytes().unwrap();
+                let unchanged = before == after;
+                eprintln!(
+                    "F365 R3_DEFAULT marked={marked} declaration={declaration} no_tag={no_tag} formatted={formatted} raw_sha256={:?} raw_literal={xml:?} result={result:?} callbacks={callbacks:?} callback_count={} complete_saved_bytes_unchanged={unchanged} before_sha256={:?} after_sha256={:?}",
+                    sha2::Sha256::digest(xml.as_bytes()),
+                    callbacks.len(),
+                    sha2::Sha256::digest(&before),
+                    sha2::Sha256::digest(&after)
+                );
+                if result.is_err() || no_tag {
+                    assert!(unchanged, "complete package atomicity/no-op");
+                    assert!(callbacks.is_empty());
+                }
+                if let Ok(count) = result {
+                    assert_eq!(count, usize::from(!no_tag));
+                    if formatted && !no_tag {
+                        assert_eq!(callbacks.len(), 1);
+                        let expected = initial
+                            .iter()
+                            .map(|(l, _)| l)
+                            .find(|l| {
+                                original
+                                    .story_range_paragraph_snapshot(l)
+                                    .unwrap()
+                                    .text()
+                                    .is_some_and(|t| t.contains("{{name}}"))
+                            })
+                            .unwrap();
+                        assert_eq!(&callbacks[0].0, expected);
+                        assert!(
+                            original
+                                .story_range_paragraph_snapshot(&callbacks[0].0)
+                                .is_ok()
+                        );
+                        assert_eq!(callbacks[0].1, "name");
+                        assert_eq!(callbacks[0].2, 0);
+                    }
+                }
+            }
+        }
     }
 }

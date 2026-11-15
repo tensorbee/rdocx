@@ -1009,6 +1009,7 @@ pub(crate) struct TemplateEvaluation<'data, 'formatter> {
     pub(crate) sources: crate::document::TemplateMainSources,
     versioned: bool,
     occurrence: usize,
+    callback_locations: Option<HashMap<crate::ContentLocation, crate::ContentLocation>>,
     /// The identity state every repeated copy of this render draws from.
     pub(crate) identity_state: Option<crate::field::BodyIdentityState>,
     // The callback lifetime stays on this field. A type alias would force 'static.
@@ -1596,9 +1597,18 @@ fn format_program_execution<'data>(
                         run_properties: prepared.3.clone(),
                     };
                     if let Some(callback) = evaluation.formatter.as_deref_mut() {
+                        let original = evaluation
+                            .callback_locations
+                            .as_ref()
+                            .and_then(|locations| {
+                                locations.get(&program.source.items[*index].location)
+                            })
+                            .ok_or_else(|| {
+                                template_error("formatter has no checked public original location")
+                            })?;
                         callback(
                             &TemplateFormatContext {
-                                location: &program.source.items[*index].location,
+                                location: original,
                                 path: &expression.spelling,
                                 occurrence: evaluation.occurrence,
                             },
@@ -2483,6 +2493,61 @@ fn retain_original_template_locations(
     Ok(())
 }
 
+fn inherit_template_callback_locations(
+    original: &TemplateProgram,
+    copied: &TemplateProgram,
+    locations: &mut HashMap<crate::ContentLocation, crate::ContentLocation>,
+) -> Result<()> {
+    fn pairs(
+        original: &TemplateProgram,
+        copied: &TemplateProgram,
+        locations: &HashMap<crate::ContentLocation, crate::ContentLocation>,
+        pending: &mut Vec<(crate::ContentLocation, crate::ContentLocation)>,
+    ) -> Result<()> {
+        if original.story.kind() != copied.story.kind()
+            || original.story.owner_index() != copied.story.owner_index()
+            || original.ranges.len() != copied.ranges.len()
+            || original.table_rows != copied.table_rows
+            || original.items.len() != copied.items.len()
+        {
+            return Err(template_error(
+                "copied callback owner correspondence changed",
+            ));
+        }
+        for (a, b) in original.items.iter().zip(&copied.items) {
+            if a.kind != b.kind || a.children.len() != b.children.len() {
+                return Err(template_error(
+                    "copied callback item correspondence changed",
+                ));
+            }
+            if a.kind == TemplateItemKind::Source(crate::StoryItemKind::Paragraph) {
+                let public = locations.get(&a.location).ok_or_else(|| {
+                    template_error("copied callback has no actual original public identity")
+                })?;
+                pending.push((b.location.clone(), public.clone()));
+            }
+            for (a, b) in a.children.iter().zip(&b.children) {
+                pairs(a, b, locations, pending)?;
+            }
+        }
+        Ok(())
+    }
+    // The caller selects these programs only from the actual allocation origin.
+    let mut pending = Vec::new();
+    pairs(original, copied, locations, &mut pending)?;
+    for (key, value) in &pending {
+        if locations.get(key).is_some_and(|previous| previous != value) {
+            return Err(template_error(
+                "copied callback identity conflicts with its origin",
+            ));
+        }
+    }
+    for (key, value) in pending {
+        locations.insert(key, value);
+    }
+    Ok(())
+}
+
 fn prepare_unowned_textbox_edits<'a>(
     document: &Document,
     programs: &[TemplateProgram],
@@ -2685,8 +2750,16 @@ pub(crate) fn render_grammar(
     let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(document);
     lineage.records = Some(&records);
     let mut main_sources = crate::document::TemplateMainSources::default();
+    if formatter.is_some() {
+        main_sources.capture_callback_view(document)?;
+    }
     let originals =
         candidate.template_programs_scoped(&mut operation, &lineage, &mut main_sources)?;
+    let callback_locations = if formatter.is_some() {
+        Some(document.template_callback_locations(&candidate, &mut main_sources, &originals)?)
+    } else {
+        None
+    };
     candidate.prepare_staged_template_package(&mut operation, &mut lineage, &mut main_sources)?;
     let mut sources =
         candidate.template_programs_scoped(&mut operation, &lineage, &mut main_sources)?;
@@ -2776,6 +2849,7 @@ pub(crate) fn render_grammar(
         sources: main_sources,
         versioned,
         occurrence: 0,
+        callback_locations,
         identity_state: None,
         formatter: None,
     };
@@ -2894,6 +2968,13 @@ pub(crate) fn render_grammar(
                     .ok_or_else(|| {
                         template_error("copied story has no original prepared provenance")
                     })?;
+                #[cfg(test)]
+                if evaluation.callback_locations.is_some() {
+                    eprintln!(
+                        "F365 ALLOCATION kind={kind:?} actual_source={source_part} actual_destination={destination_part} checked_original={}",
+                        programs[origin].source.part
+                    );
+                }
                 story_origins.insert((*kind, destination_part.clone()), origin);
                 copied_stories.insert((*kind, source_part.clone()));
                 continue;
@@ -3013,6 +3094,16 @@ pub(crate) fn render_grammar(
             ));
         }
         validate_program_numbering(&program, &program.blocks, &candidate, false, &mut scoped)?;
+        if let Some(locations) = &mut evaluation.callback_locations {
+            let origin = story_origins
+                .get(&(source.story.kind(), source.part.clone()))
+                .ok_or_else(|| template_error("copied callback has no allocation provenance"))?;
+            inherit_template_callback_locations(
+                programs[*origin].source,
+                program.source,
+                locations,
+            )?;
+        }
         copy_programs.push(program);
     }
     let mut copy_bindings = HashMap::new();
@@ -5415,6 +5506,7 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
         sources: Default::default(),
         versioned: true,
         occurrence: 0,
+        callback_locations: None,
         identity_state: None,
         formatter: None,
     };
