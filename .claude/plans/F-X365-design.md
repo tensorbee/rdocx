@@ -1,6 +1,6 @@
 # F-X365, Return original qualified paragraph locations from template formatting
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X331, F-X364
@@ -279,3 +279,30 @@ Delivery ledgers wait for actual final acceptance. No oracle-only gate, candidat
 pass count or reviewed status substitutes for this LOCAL implementation gate.
 This section requires independent contract closure and explicit INT approval
 before it can be used. It supplies neither by its presence.
+
+## INT approval after independent contract pass1
+
+The INT fully read independent nonauthor report
+`fa58b3f88dcb19db3e36f8b82863ceae8bb2fb82cef9ceed01e349d946857515`,
+which reports0defects0smells0nitpicks. It independently authenticates138qualified
+files,5546durable files and all358final source inputs, inspects the complete
+Native/Template production and test diff, and replays genuine current-provider
+Base2PASS2FAIL, own21GREEN, strong48+24, paired12default observations, freshM1/M6
+and allfive historically scoped mutants. Evidence boundaries remain exact.
+
+The INT approves this complete revision3contract and its explicitly named
+genuine LOCAL original-callback provider gate. This closes design only. The
+actual claimed current Base, fresh worker/target, committed semantic RED/fixed
+GREEN, Source/cache/physical and applicable mutation proofs, HLD04/HLD10/HLD14,
+strict scoped checks, independent implementation microscope and reviewed
+integration remain mandatory. F365is not claimed or implemented by approval.
+The actual canonical prefix must include current342/364and any intervening360
+or other providers, with affected qualification refreshed rather than old whole
+Native replacement. No public API, Source authority or numeric allowance change.
+
+Keep every A1-A12and named cached/current/copied-Field/new339/actual363strong72
+composition and final Source/resource/binding/Native/Word/hash49/CI/SemVer/RSS/
+timing/risk/verification/review/delivery gate. Only the actual approved LOCAL
+implementation route can later complete dependency status. This plan remains
+approved through that checkpoint and final delivery records wait for final
+acceptance. Approval-state policy follows this metadata transaction.
