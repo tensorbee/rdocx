@@ -6,7 +6,7 @@
 **Depends on**: F-X331
 **Test gate**: regression
 
-This is the sole private candidate for INT adoption. The original phase was read-only and its unmodified-helper proof remains separately attributed. INT subsequently reviewed the draft and granted a separate prospective Source phase. This private prototype changes only the authorized prospective three-line producer arithmetic and existing-module tests. No canonical source/plan/status, claim, commit, push or target sharing. The canonical plan remains draft, this is not implementation approval or LOCAL completion. Independent different-agent contract review and INT approval remain required.
+This approved contract is implemented in the formal claimed worker on Base `f1f9cf4ad0dd349eaebae77510d080d03d46b49d`. The historical prospective-prototype sections retain their actual source and composition boundaries. Current formal implementation and independent pass2 evidence are recorded below. Preparation retains this plan as approved, with final sprint acceptance and the reviewed integrated LOCAL checkpoint still pending. No prospective composition is relabelled as current canonical Native qualification.
 
 ## Problem
 
@@ -80,15 +80,15 @@ F331 is actually done locally and integrated. F364 must not depend on F363 or F3
 
 | ID | Setup | Required observation | Design evidence/current debt |
 | --- | --- | --- | --- |
-| A1 | Registered actual772byteplain output plus only signature | Physical whole spans and complete exact tag slices, marker discovery/replay no truncation | Original Native RED and prospective fixed GREEN actual, canonical worker proof pending |
-| A2 | Start/Empty/End, zero/one/many owners, nested eligible owners | All starts/ends physical and ordered, empty list distinct from None/error | Original read-only matrix and prospective Native fixed matrix actual, canonical pending |
-| A3 | Head-child-tail None/Some physical interval | Valid plain/marked child entry/exit agree, relative subtract/rebase once | Native actual Base markedNone, fixed child/BodyBlockScan/part/masked GREEN, canonical pending |
-| A4 | Child contains another body or scope does not restore, malformed input | Existing ineligible/error behavior, never successful empty proof or new admission | Native fixed opaque/malformed/foreign/sticky negatives actual, canonical pending |
-| A5 | Declaration/w/q/default namespace aliases, multibyte text, interior FEFF and duplicate/redundant/shadow declarations | Exact input0or3, current namespace/error/opaque/snapshot semantics | Prospective12case alias/mark/declaration matrix and affected namespace controls PASS, canonical pending |
-| A6 | Frame/part/masked/staging spans | Closed guard, exact contexts/part partition and current actual bytes, complete all-or-none list and physical rebasing | Consumer map and prospective frame/proved/masked/context controls PASS, canonical pending |
-| A7 | Existing template/public ordinary mutation, comment move/projection and save/reopen | Actual public F363 body48 and related24 GREEN with promised counts/content/original callback and atomic refusal, current ordinary Source controls intact |Historical18marked failures retained, prospective all48body+24related now PASS, canonical pending |
-| A8 | Source/Field and paid output | No added Original/current/Field input or quota, no read fact becomes writer permission, actual selected output/copy remains charged | Production arithmetic only and prospective existingSource controls PASS, actual canonical scoped/source proof pending |
-| A9 | Final provider lifecycle | Independent contract/microscope, reviewed bytes integrated as ancestor of consumer, approved LOCAL gate and policy | Not done or waived by draft/probe |
+| A1 | Registered actual772byteplain output plus only signature | Physical whole spans and complete exact tag slices, marker discovery/replay no truncation | Historical prospective proof retained. Formal four-case Base RED and exact772 Base RED, fixed five-case GREEN actual |
+| A2 | Start/Empty/End, zero/one/many owners, nested eligible owners | All starts/ends physical and ordered, empty list distinct from None/error | Historical matrix retained. Formal direct and child fixed assertions pass |
+| A3 | Head-child-tail None/Some physical interval | Valid plain/marked child entry/exit agree, relative subtract/rebase once | Formal Base child RED and fixed child/frame/part/masked assertions pass |
+| A4 | Child contains another body or scope does not restore, malformed input | Existing ineligible/error behavior, never successful empty proof or new admission | Formal opaque/malformed and applicable Source/foreign/sticky controls pass |
+| A5 | Declaration/w/q/default namespace aliases, multibyte text, interior FEFF and duplicate/redundant/shadow declarations | Exact input0or3, current namespace/error/opaque/snapshot semantics | Historical12case matrix retained. Formal physical-span assertions and affected namespace controls pass |
+| A6 | Frame/part/masked/staging spans | Closed guard, exact contexts/part partition and current actual bytes, complete all-or-none list and physical rebasing | Formal frame/proved/masked/current-context assertions pass |
+| A7 | Existing template/public ordinary mutation, comment move/projection and save/reopen | Actual public F363 body48 and related24 GREEN with promised counts/content/original callback and atomic refusal, current ordinary Source controls intact |Historical18marked failures and prospective72 successes retained separately. Formal ordinary controls pass. F363 integrated provider public gate remains pending |
+| A8 | Source/Field and paid output | No added Original/current/Field input or quota, no read fact becomes writer permission, actual selected output/copy remains charged | Formal production arithmetic only, applicable155-control and current scoped gates pass. Final Source/resource union pending |
+| A9 | Final provider lifecycle | Independent contract/microscope, reviewed bytes integrated as ancestor of consumer, approved LOCAL gate and policy | Independent design and implementation reviews pass. Reviewed integration, LOCAL status/ancestor transaction and final acceptance pending |
 
 ## Test matrix
 
@@ -145,15 +145,15 @@ Expected unchanged. For sample input without a leading signature the displacemen
 ## Implementation checklist
 
 - [x] INT adopted the exact private mechanism and separately granted a bounded prototype source phase. Independent different-agent contract review and INT approval still precede implementation claim.
-- [x] Prospective fixed span/child/frame/source/public proof, six real mutant kills and exact restoration complete in authorized scope. Actual canonical replay remains due.
+- [x] Prospective proof remains separately attributed. Formal claim-Base RED, fixed direct/child/frame/replay proof, six semantic mutants and exact restoration are complete at the recorded boundaries.
 - [x] Actual independent contract closure and INT approval.
-- [ ] Actual canonical F331 dependency repin, claimed worker and own target.
-- [ ] Claim-Base RED and fixed complete scoped gates plus HLD files and independent microscope.
+- [x] Actual canonical F331 dependency repin, claimed worker and own target.
+- [x] Claim-Base RED, fixed local scoped gates, approved HLD04/HLD10 updates and independent implementation microscope pass2 with 0 defects, 0 smells and 0 nitpicks.
 - [ ] Exact reviewed integration and genuine LOCAL checkpoint before F363 claim, all final riders retained.
 
 ## Open questions
 
-No new product choice is requested. INT selected exact-input displacement and existing semantics at Q90 registration. Prospective Native fixed/consumer/public/mutation proof is complete as recorded below. Canonical worker/source readiness, independent review and final gates remain pending verification, not implied approval. The separately granted prospective Source phase is ended, no Source lease remains.
+No new product choice is requested. INT selected exact-input displacement and existing semantics at Q90 registration. Prospective Native fixed/consumer/public/mutation proof is complete as recorded below. Formal worker/source readiness and independent implementation review now pass at the boundaries below. Reviewed integration, provider-prefix checkpoint and final qualification remain pending. The separately granted prospective Source phase is ended, no Source lease remains.
 
 ## Prospective Native evidence revision
 
@@ -190,3 +190,31 @@ Formal independent report04fa2138has0defects1smell0nitpicks. The INT fully read 
 Port the exact custody actual-rendered-plain.xml bytes1f94b7feecaa4cbe5e088d04d0d8c6c71fb63d868a203067801547fdeaf3c1c7 and the same bytes with only leading EFBBBF, hashd3d92c3a0d6bd939751af3d5a80c2ad5693775ff81f91cfdfb974dbf97c6597a, as literal data in an existing test owner. No binary fixture file or new test binary. Independently locate original complete owner start/end bytes, including marked table94..418versus oldlogical91..415, and assert exact slices plus actual namespace-marker discovery/replay without truncation. Preserve every original fixture byte, assertion and positive Source behavior.
 
 Retain genuine original-producer semantic RED on this exact case, restore the reviewed three-line producer, and record fixed canonical GREEN. Existing counts are not promoted or arithmetically replaced. Actual scoped affected checks are refreshed only where test/source identity earns them, with exact unchanged product/lower/config applicability for the prior six mutants. Independent pass2must reach0defects0smells0nitpicks before preparation or any LOCAL checkpoint. Canonical shared records and all final riders stay pending. This section grants no Source edit by itself.
+
+## Actual formal implementation and A1 remediation freeze
+
+ClaimBasef1f9cf4a, branchwork/f-x364-codex, actualF331ancestry and exclusive target are authenticated. Original canonical Base four tests0PASS4semanticFAIL, fixed/restored4PASS, six compiled semantic mutants and155affected controls pass at their recorded boundaries. Strict all-target/all-feature gates, fmt/prose/adapters/diff0. Product is only the approved three-line producer, HLD04/HLD10 intent is implemented.
+
+Independent implementation pass1report04fa2138has0defects1smell0nitpicks for exact A1fixture coverage. The INT's bounded remediation appends one test with byte-exact772plain1f94b7feand only-BOMd3d92c3a literals. Actual original-producer build0/test101,0PASS1semanticFAIL, artifact9d604f65. Plain physical8owner slices and marker reader succeed, marked spans stay logical and actual marker reader reports truncated tag before the independent range assertion. The exact claimed Base producer body is authenticated. The reviewed fix is then restored unchanged.
+
+Actual current fixed five-test group passes5/0, artifact48995850, NativeDoc78edd7bd. Both plain/marked eight owner ranges and complete slices, marker discovery and actual byte-identical replay succeed, parsed models match. Every byte of the previous Native document prefix, including product and original four assertions, is unchanged. Only the appended fifth test changes the full358manifest. The old six-mutant and155control executions remain applicable at that explicit boundary, never relabeled as the identical current full Source manifest. New strict all-target/all-feature check/Clippy, fmt/prose/26adapters/diff all pass on current358inputs.
+
+An initial substring-count setup guard failed before Cargo because the helper name itself contains source_displacement. That failed setup has no semantic credit. Recovery authenticates exact reversal of the three producer lines against the claim Base, and all actual outcomes above have distinct Source/config/log/executable receipts. Source/test/HLD intent is FROZEN and the INT Source lease is ENDED. Independent narrow pass2 subsequently closes S1 with 0 defects, 0 smells and 0 nitpicks, as recorded below. No LOCAL integration completion, new API/allowance/Source role, final union or baseline write is inferred.
+
+## Factual preparation checkpoint
+
+The INT fully read independent implementation pass2 `fce6990acfef1e8e68d450081b49c2c2adf3860e53f9158c04660b24f610f5db` and authorized metadata-only `/complete-feature F-X364 --prepare`. It reports 0 defects, 0 smells and 0 nitpicks, resolving pass1 S1/Q94. The exact approved Q94 disposition above is retained. The formal worker's five direct assertions and affected Source/namespace/ordinary mutation controls satisfy the approved genuine LOCAL regression gate locally. Reviewed integration, a fresh focused interaction check and the actual dependency-prefix status/ancestor transaction remain INT work, not a completed worker claim.
+
+Formal Native source is `78edd7bd28d40565d85ed44673f4743b3b4bbce401f1e40c0acc3d2b4c7b73ca`. HLD04 is `55f55519d548d286f1f39aede473c20cb9c22933bdb27fe74d71814c83abbc85` and HLD10 is `4460e8f370bfd3ad45162f572ac797aea1f3df180ee93c76b7652b679b78ba3e`. These reviewed source/test/HLD bytes remain unchanged throughout preparation. The 81-file initial evidence manifest and 22-file A1 remediation manifest are authenticated. Old four-test/six-mutant/155-control executions remain qualified by their unchanged prefix, while the current five-test build and refreshed scoped gates have their separate full358 identity. No product tests or Cargo gates are rerun for metadata.
+
+The structured handoff uses `sprint-final-acceptance`, actual named LOCAL regression evidence and deferred final hash49, expected unchanged. No baseline is rewritten. This plan stays approved and no delivery ledger, shared status, AS_BUILT or SPRINT_TRACKER is changed by the worker.
+
+- [x] Exact accepted772byte plain/BOM assertion has genuine original-producer semantic RED and fixed GREEN.
+- [x] Source/test/HLD intent is reviewed and frozen, all local implementation items complete.
+- [x] Actual current scoped check, strict all-target/all-feature Clippy, fmt, prose, 26 adapters and diff checks pass.
+- [x] Independent implementation pass2 reports 0 defects, 0 smells and 0 nitpicks.
+- [ ] Reviewed integration and focused current-canonical interaction, then genuine LOCAL dependency-prefix policy/ancestor checkpoint.
+- [ ] F363 complete body48 and related24 public/source gate on the integrated actual provider ancestor.
+- [ ] Final integrated Source/resource/binding/Python/CLI/WASM/schema/native/Word qualification and all applicable risk riders.
+- [ ] Final integrated hash49, hosted CI, three-host SemVer, RSS/timing, full verification and sprint review.
+- [ ] Final delivery acceptance and plan completion.

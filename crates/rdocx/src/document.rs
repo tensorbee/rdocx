@@ -3661,6 +3661,7 @@ fn modeled_owner_piece_spans(
     xml: &[u8],
     child: Option<std::ops::Range<usize>>,
 ) -> Result<Option<Vec<ModeledOwnerSpan>>> {
+    let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
@@ -3677,7 +3678,7 @@ fn modeled_owner_piece_spans(
     let mut entry_inside = false;
     let mut ineligible = false;
     loop {
-        let start = reader.buffer_position() as usize;
+        let start = source_displacement + reader.buffer_position() as usize;
         if let Some(child) = &child {
             if !saw_entry && start >= child.start {
                 saw_entry = true;
@@ -3705,7 +3706,7 @@ fn modeled_owner_piece_spans(
             namespace,
             ResolveResult::Bound(Namespace(uri)) if uri == WORD_NAMESPACE.as_bytes()
         );
-        let end = reader.buffer_position() as usize;
+        let end = source_displacement + reader.buffer_position() as usize;
         let in_child = child
             .as_ref()
             .is_some_and(|child| start >= child.start && start < child.end);
@@ -108740,5 +108741,393 @@ fn scoped_template_source_owned_identity_edits_keep_the_actual_backing_allocatio
             "owned identity plan materialized a replacement allocation"
         );
         assert_eq!(returned.as_bytes(), b"abc");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx364_modeled_owner_spans_use_physical_bytes() {
+    for prefix in ["w", "q", ""] {
+        for marked in [false, true] {
+            for declaration in [false, true] {
+                let tag = |n: &str| {
+                    if prefix.is_empty() {
+                        n.to_owned()
+                    } else {
+                        format!("{prefix}:{n}")
+                    }
+                };
+                let run = format!(
+                    "<{}><{}>café😀\u{feff}inside</{}></{}>",
+                    tag("r"),
+                    tag("t"),
+                    tag("t"),
+                    tag("r")
+                );
+                let p = format!(
+                    "<{} xmlns:z='urn:keep'>{run}<z:keep/></{}>",
+                    tag("p"),
+                    tag("p")
+                );
+                let empty = format!("<{} xmlns:z='urn:empty' z:key='id'/>", tag("p"));
+                let r2 = format!(
+                    "<{}><{}>two</{}></{}>",
+                    tag("r"),
+                    tag("t"),
+                    tag("t"),
+                    tag("r")
+                );
+                let p2 = format!("<{}>{r2}</{}>", tag("p"), tag("p"));
+                let tc = format!("<{}>{p2}</{}>", tag("tc"), tag("tc"));
+                let table = format!(
+                    "<{}><{}>{tc}</{}></{}>",
+                    tag("tbl"),
+                    tag("tr"),
+                    tag("tr"),
+                    tag("tbl")
+                );
+                let binding = if prefix.is_empty() {
+                    "xmlns".to_owned()
+                } else {
+                    format!("xmlns:{prefix}")
+                };
+                let xml = format!(
+                    "{}{}<{} {binding}='{}'><{}>{p}{empty}{table}</{}></{}>",
+                    if marked { "\u{feff}" } else { "" },
+                    if declaration {
+                        "<?xml version='1.0'?>"
+                    } else {
+                        ""
+                    },
+                    tag("document"),
+                    WORD_NAMESPACE,
+                    tag("body"),
+                    tag("body"),
+                    tag("document")
+                );
+                let expected = [
+                    ("p", &p),
+                    ("r", &run),
+                    ("p", &empty),
+                    ("tbl", &table),
+                    ("tc", &tc),
+                    ("p", &p2),
+                    ("r", &r2),
+                ]
+                .map(|(name, text)| {
+                    let start = xml.find(text).unwrap();
+                    (name, start, start + text.len())
+                });
+                let actual = modeled_owner_spans(xml.as_bytes()).unwrap();
+                assert_eq!(
+                    actual
+                        .iter()
+                        .map(|s| (s.local_name, s.start, s.end))
+                        .collect::<Vec<_>>(),
+                    expected,
+                    "independent bytes prefix={prefix} marked={marked} decl={declaration}"
+                );
+                for (span, (_, text)) in actual.iter().zip([
+                    ("p", &p),
+                    ("r", &run),
+                    ("p", &empty),
+                    ("tbl", &table),
+                    ("tc", &tc),
+                    ("p", &p2),
+                    ("r", &r2),
+                ]) {
+                    assert_eq!(&xml.as_bytes()[span.start..span.end], text.as_bytes());
+                }
+                eprintln!(
+                    "FX364 physical alias={prefix} marked={marked} decl={declaration} owners={}",
+                    actual.len()
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx364_child_namespace_spans_keep_physical_entry_exit() {
+    for marked in [false, true] {
+        for child in [
+            "",
+            "<w:p xmlns:z='urn:keep' z:key='v'/>",
+            "<w:p><w:r><w:t>café\u{feff}inside</w:t></w:r></w:p>",
+            "<w:p/><w:p><w:r><w:t>two</w:t></w:r></w:p>",
+        ] {
+            let head = format!(
+                "{}<?xml version='1.0'?><w:document xmlns:w='{WORD_NAMESPACE}'><w:body>",
+                if marked { "\u{feff}" } else { "" }
+            );
+            let xml = format!("{head}{child}</w:body></w:document>");
+            let range = head.len()..head.len() + child.len();
+            let whole = modeled_owner_spans(xml.as_bytes()).unwrap();
+            let piece = modeled_owner_piece_spans(xml.as_bytes(), Some(range.clone()))
+                .unwrap()
+                .expect("closed physical child must stay eligible");
+            assert_eq!(format!("{whole:?}"), format!("{piece:?}"));
+            for span in &piece {
+                assert!(span.start >= range.start && span.end <= range.end);
+                let relative = span.start - range.start..span.end - range.start;
+                assert_eq!(
+                    &child.as_bytes()[relative],
+                    &xml.as_bytes()[span.start..span.end]
+                );
+            }
+            eprintln!(
+                "FX364 child marked={marked} physical={range:?} spans={}",
+                piece.len()
+            );
+        }
+        let head = format!(
+            "{}<w:document xmlns:w='{WORD_NAMESPACE}'><w:body>",
+            if marked { "\u{feff}" } else { "" }
+        );
+        let child = "<w:custom><w:body><w:p/></w:body></w:custom>";
+        let xml = format!("{head}{child}</w:body></w:document>");
+        assert!(
+            modeled_owner_piece_spans(xml.as_bytes(), Some(head.len()..head.len() + child.len()))
+                .unwrap()
+                .is_none()
+        );
+        let malformed = format!("{head}<w:p xmlns:z><w:r/></w:p></w:body></w:document>");
+        assert!(modeled_owner_piece_spans(malformed.as_bytes(), None).is_err());
+    }
+}
+
+#[cfg(test)]
+fn fx364_actual_partition(marked: bool, values: &[&str]) -> (Vec<u8>, MainPartBlocks) {
+    let head = format!(
+        "{}<?xml version='1.0'?><w:document xmlns:w='{WORD_NAMESPACE}'><w:body>",
+        if marked { "\u{feff}" } else { "" }
+    )
+    .into_bytes();
+    let tail = b"<w:sectPr/></w:body></w:document>".to_vec();
+    let children = values
+        .iter()
+        .map(|value| format!("<w:p><w:r><w:t>{value}</w:t></w:r></w:p>").into_bytes())
+        .collect::<Vec<_>>();
+    let mut xml = head.clone();
+    for child in &children {
+        xml.extend_from_slice(child);
+    }
+    xml.extend_from_slice(&tail);
+    let actual = CT_Document::from_xml(&xml).unwrap();
+    let mut shell = head.clone();
+    shell.extend_from_slice(&tail);
+    let frame = CT_Document::from_xml(&shell).unwrap();
+    assert!(frame.body.content.is_empty());
+    let root_start = head.windows(11).position(|b| b == b"<w:document").unwrap();
+    let root_end = root_start + head[root_start..].iter().position(|b| *b == b'>').unwrap() + 1;
+    let blocks = children
+        .into_iter()
+        .zip(&actual.body.content)
+        .map(|(bytes, item)| {
+            let mut block = BodyBlockScan::from_source(bytes);
+            block.staged = Some(Arc::clone(item));
+            Arc::new(block)
+        })
+        .collect();
+    let record = MainPartBlocks {
+        head,
+        root: root_start..root_end,
+        tail,
+        blocks: Arc::new(blocks),
+        part: Some(Arc::new(xml.clone())),
+        frame: OnceLock::from(Some(frame)),
+        nested_namespace_owners: OnceLock::new(),
+        identifier_frame: OnceLock::new(),
+        canonical_frame: OnceLock::new(),
+        namespace_frame: OnceLock::new(),
+        namespace_frame_spans: OnceLock::new(),
+    };
+    (xml, record)
+}
+
+#[cfg(test)]
+#[test]
+fn fx364_current_frame_and_masked_namespace_spans_preserve_context() {
+    for marked in [false, true] {
+        let (xml, record) = fx364_actual_partition(marked, &["one", "café\u{feff}two"]);
+        assert!(record.part_partition_matches(&xml));
+        let scopes = document_namespace_scopes(&xml).unwrap();
+        let first = &record.blocks[0];
+        let proof = first
+            .namespace_span_proof(&record.head, &record.tail, &scopes)
+            .expect("actual closed child span proof");
+        assert_eq!(proof.spans[0].start, 0);
+        assert_eq!(proof.spans[0].end, first.bytes.len());
+        let again = first
+            .namespace_span_proof(&record.head, &record.tail, &scopes)
+            .unwrap();
+        assert!(std::ptr::eq(proof, again));
+        let frame = record
+            .frame_namespace_spans()
+            .expect("actual closed frame spans");
+        assert!(frame.head_spans.is_empty());
+        assert!(frame.tail_spans.is_empty());
+        let combined = record
+            .proved_namespace_spans(&xml)
+            .expect("actual part/child composition");
+        assert_eq!(
+            format!("{combined:?}"),
+            format!("{:?}", modeled_owner_spans(&xml).unwrap())
+        );
+        for span in &combined {
+            assert!(xml[span.start..span.end].starts_with(b"<w:"));
+        }
+        let (changed, next) = fx364_actual_partition(marked, &["ONE", "café\u{feff}two"]);
+        let masked = next
+            .masked_query_namespace_spans(&changed, &record)
+            .expect("actual current changed child and unchanged sibling");
+        assert_eq!(
+            format!("{masked:?}"),
+            format!("{:?}", modeled_owner_spans(&changed).unwrap())
+        );
+        let other_head = String::from_utf8(record.head.clone())
+            .unwrap()
+            .replace("<w:body>", "<w:body xmlns:z='urn:other'>")
+            .into_bytes();
+        assert!(
+            first
+                .namespace_span_proof(&other_head, &record.tail, &scopes)
+                .is_none()
+        );
+        let mut foreign = xml.clone();
+        foreign[0] = b'X';
+        assert!(record.proved_namespace_spans(&foreign).is_none());
+        eprintln!(
+            "FX364 actual frame/child/proved/masked marked={marked} spans={} context/refusal protected",
+            combined.len()
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx364_namespace_owner_discovery_preserves_actual_bom_fragments() {
+    let raw = r#"<z:keep z:key='value'>opaque café</z:keep>"#;
+    for marked in [false, true] {
+        let xml = format!(
+            "{}<w:document xmlns:w='{WORD_NAMESPACE}'><w:body><w:p xmlns:z='urn:keep'><w:r><w:t>before</w:t></w:r>{raw}</w:p><w:sectPr/></w:body></w:document>",
+            if marked { "\u{feff}" } else { "" }
+        );
+        let start = xml.find("<w:p ").unwrap();
+        let end = xml.find("</w:p>").unwrap() + 6;
+        let spans = modeled_owner_spans(xml.as_bytes()).unwrap();
+        assert_eq!((spans[0].start, spans[0].end), (start, end));
+        let owners = nested_modeled_namespace_owners(xml.as_bytes()).unwrap();
+        assert!(!owners.is_empty());
+        assert_eq!(
+            &xml.as_bytes()[owners[0].source.clone()],
+            &xml.as_bytes()[start..end]
+        );
+        let replayed = replay_nested_namespace_declarations(xml.as_bytes(), &owners).unwrap();
+        assert!(replayed.windows(raw.len()).any(|b| b == raw.as_bytes()));
+        assert_eq!(
+            CT_Document::from_xml(&replayed).unwrap(),
+            CT_Document::from_xml(xml.as_bytes()).unwrap()
+        );
+        let mut seed = Document::new();
+        seed.package
+            .set_part("/word/document.xml", xml.as_bytes().to_vec());
+        let mut document = Document::from_package(seed.package).unwrap();
+        document.add_paragraph("added");
+        let bytes = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&bytes).unwrap();
+        let saved = reopened.package.get_part(&reopened.doc_part_name).unwrap();
+        assert!(saved.windows(raw.len()).any(|b| b == raw.as_bytes()));
+        assert_eq!(reopened.paragraphs().last().unwrap().text(), "added");
+        eprintln!(
+            "FX364 namespace/discovery/replay/mutation/reopen marked={marked} raw opaque preserved"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx364_registered_rendered_main_keeps_exact_physical_owner_slices() {
+    const PLAIN: &[u8] = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p xmlns="" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>one</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:tbl xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p xmlns="" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>two</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>"#;
+    assert_eq!(PLAIN.len(), 772);
+    for marked in [false, true] {
+        let mut xml = if marked {
+            vec![0xef, 0xbb, 0xbf]
+        } else {
+            Vec::new()
+        };
+        xml.extend_from_slice(PLAIN);
+        assert_eq!(&xml[if marked { 3 } else { 0 }..], PLAIN);
+        let text = std::str::from_utf8(&xml).unwrap();
+        let table_starts = text
+            .match_indices("<w:tbl ")
+            .map(|(at, _)| at)
+            .collect::<Vec<_>>();
+        assert_eq!(table_starts.len(), 2);
+        let mut expected = Vec::new();
+        for table_start in table_starts {
+            let table_end =
+                table_start + text[table_start..].find("</w:tbl>").unwrap() + "</w:tbl>".len();
+            expected.push(("tbl", table_start, table_end));
+            let table = &text[table_start..table_end];
+            for (name, opening, closing) in [
+                ("tc", "<w:tc>", "</w:tc>"),
+                ("p", "<w:p ", "</w:p>"),
+                ("r", "<w:r>", "</w:r>"),
+            ] {
+                let start = table_start + table.find(opening).unwrap();
+                let end = start + text[start..].find(closing).unwrap() + closing.len();
+                expected.push((name, start, end));
+            }
+        }
+        assert_eq!(
+            expected[0],
+            (
+                "tbl",
+                if marked { 94 } else { 91 },
+                if marked { 418 } else { 415 }
+            )
+        );
+        let spans = modeled_owner_spans(&xml).unwrap();
+        let actual = spans
+            .iter()
+            .map(|span| (span.local_name, span.start, span.end))
+            .collect::<Vec<_>>();
+        // Run the actual marker reader before the physical assertion so the
+        // old producer also records its independently reached truncation.
+        let owners = nested_modeled_namespace_owners(&xml);
+        let reader_status = match &owners {
+            Ok(owners) => format!("Ok({})", owners.len()),
+            Err(error) => format!("Err({error})"),
+        };
+        let replayed = owners
+            .as_ref()
+            .ok()
+            .map(|owners| replay_nested_namespace_declarations(&xml, owners));
+        eprintln!(
+            "FX364 accepted772 marked={marked} physical={actual:?} marker_reader={reader_status}"
+        );
+        assert_eq!(
+            actual, expected,
+            "exact registered whole-input owner slices"
+        );
+        for (span, (name, start, end)) in spans.iter().zip(&expected) {
+            assert_eq!(&xml[span.start..span.end], &xml[*start..*end]);
+            assert!(xml[span.start..span.end].starts_with(format!("<w:{name}").as_bytes()));
+            assert!(xml[span.start..span.end].ends_with(format!("</w:{name}>").as_bytes()));
+        }
+        owners.expect("exact accepted input must discover namespace owners without truncation");
+        let replayed = replayed
+            .expect("successful discovery reaches actual replay")
+            .expect("exact registered namespace replay succeeds");
+        assert_eq!(
+            replayed, xml,
+            "retained accepted input and leading signature stay byte exact"
+        );
+        assert_eq!(
+            CT_Document::from_xml(&replayed).unwrap(),
+            CT_Document::from_xml(PLAIN).unwrap()
+        );
     }
 }

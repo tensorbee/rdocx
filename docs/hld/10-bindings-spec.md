@@ -2936,6 +2936,7 @@ from outside the range resolve to it, and later iterations receive fresh names.
 Reference instruction remapping preserves the keyword, quoting, whitespace and
 unrelated options, changing only the named operand. An external HYPERLINK target
 remains external when it follows options.
+Native modeled namespace-owner reads used by ordinary mutation and template staging use physical byte ranges into the exact input, including a retained leading UTF-8 signature. Child eligibility and complete namespace span composition use the same physical coordinates with one child-relative translation. Namespace replay receives complete original tag fragments. Existing partition, current-context, Source and paid-output checks remain authoritative.
 `Document::render_template_versioned(&Value, u32)` admits only grammar 1.
 `Document::render_template` keeps the legacy grammar.
 `Document::render_template_with_formatter` selects grammar 1 and invokes the
