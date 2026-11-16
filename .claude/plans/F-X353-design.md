@@ -379,3 +379,10 @@ INT fully read runtime2HANDOVER49194070 and actual I6 partner output, authentica
 Actual typed stages differ: hyperlink initial229/current74/stored0 becomes projected stored50. Control initial256/current73/stored0 becomes projected current74/stored77. Scope64 and payload/pending0 remain observed, not a general copied-output formula. Runtime1 document6 and3oldcontrol functions are applicable through exact unchanged code, not reexecuted or called fresh. Original I6 failure remains preserved. Current observations are12fresh text labels plus6applicable earlier document labels.
 
 All execution holds ended. Fresh nonauthor implementation assessment of the test-only tape/hooks and current aggregates remains required before subsequent retained-context/owner/transaction Source. No Source graph, image/context storage, grant, role, public API, credit, materialization or full-story approval follows. Full F362/provider/consumer/backend/formal/final obligations remain.
+
+
+## Clean independent image observation implementation assessment
+
+Actual Source nonauthor /root/contract_362_fresh reports0defects0smells0nitpicks in F-X353-image-observation-implementation-pass-1.md, SHAbb675737. INT fully read the report and independently reauthenticated all117440frozen pins and its hash at414f8637. Lease ended with no confirmation pass. Both full Source inverses, disabled gates/lock order/same-result binding, graph nonretention and actual current joins are independently assessed. Prior failure versus fresh and applicable evidence remains precise.
+
+This accepts only the inert observation implementation. No A1-A10 closes, no source role, image/context storage, owner entitlement, materialization, debit/completion or transaction is approved. Retained-context design is next before owner partition and spending. F362 and every full consumer/backend/API/formal/final obligation remain pending.

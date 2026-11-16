@@ -431,3 +431,12 @@ All holds ended. Source107f remains frozen and the bit has no consumer. Fresh no
 Actual Source nonauthor /root/contract_362_fresh reports0defects0smells0nitpicks in F-X362-inert-reader-scope-implementation-pass-1.md, SHAc061b17d. INT fully read the report and independently reauthenticated all151966shared pins and both report hashes after the two actual reviews. The unified lease ended. No clean confirmation is required.
 
 The exact eight-edit inverse, unchanged other sources, complete event observation and insertion invalidation, all33raw rows and actual process/artifact evidence are independently assessed. The primitive remains inert and no A1-A12/B1-B4 criterion is completed. Next is concrete sufficient-domain and Native correspondence design, with normalization introduction, actual Field effects and model/frame/package/error joins still unresolved. Hard202/SAMEreaderArc/factory0, first ingress and all formal/final obligations remain pending.
+
+
+## Concrete terminal-domain limits and next inert candidate
+
+INT fully read terminal readiness2 HANDOVER8bbe80c2/RECIPE4751077a/CATALOG and authenticated4members20103bbd,7source/9reference pins and all358current compiler inputs. Its15invalidation categories and18cases are unexecuted. Actual model Weak association through the private Arc mutation gateway is useful, but does not certify external Native frame/package/operation state. Current scope absence remains insufficient.
+
+Desired scalar replay class includes the actual PAGE branch only if its real ordered/typed/raw writer behavior is proved. Existing Empty false stays exact and normalization introduction remains independent. Actual Field registration, selected origins, memberships/roles and old writer/admission errors still need effect equivalence. No early preparation or numeric debit guess can manufacture readiness. First ingress, hard202/SAMEreaderArc/factory0 and all original obligations remain unqualified.
+
+Adopt next tests/inert-observation direction only. Author331 has metadata-only readiness for exact lower and Native observer seams and two existing-module aggregates. No production fact/class/getter, predicate, hit, public API, Source or Cargo grant follows. Lower cfgtest diagnostics cannot be imported by Native dependencies. Observer purity, actual first-error snapshots and independently reached same-once branches require a different actual assessment before Source. Earlier undefined-variable metadata failure is preserved as setup only.

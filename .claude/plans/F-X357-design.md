@@ -917,3 +917,10 @@ N1 is a stale stage comment at styles.rs1099 saying no consuming caller exists a
 ## Clean N1 remediation assessment
 
 Actual F357 nonauthor /root/contract_331_333 reports0defects0smells0nitpicks in changed-remediation pass2, SHA17ef96d7. INT fully read the report and independently reauthenticated all151975pins and its hash at627af75e. Lease ended and N1 is closed. Source05f36 differs from actual0bdb only by the corrected comment, with all code/test bytes exact. Prior bounded substantive assessment remains, no fresh compiled-source identity or full-story acceptance follows. Resource accounting readiness is metadata only under author334, no Source/Cargo continuation. All165/Native/API/mutant/strict/formal/final and old roundtrip debt persists.
+
+
+## Finite resource observation candidate
+
+INT fully read resource readiness HANDOVER77972475/RECIPE0cd5efae/CATALOG and authenticated6members3c26659b plus11actual current pins. All31proposed rows are unexecuted. Actual source scheduling rebuilds both unchanged selected-root contexts for every certified unit. This is source-level repetition, not a measured cost or new shipping intake. Existing CALL logs mix product calls and explicit test premises and cannot supply per-publication work counts.
+
+Recommendation is an inert real-loop/copy-request baseline first in existing styles.rs/numbering.rs, then a separately reviewed lazy once-per-consumption root preparation. Existing decoder/hasher/partial-model internals remain explicit gaps. Do not grant quadratic quota, decline valid eligible inputs or call ordinary inherited context materialization universally linear. No Source, new reserve, public API or authority is authorized. A different actual independent candidate assessment must precede the proposed31row/6selector Source phase. Original full165/backend/Native/API/phase/mutant/strict/formal/final and old roundtrip debt remains.
