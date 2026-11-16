@@ -3631,6 +3631,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X378 | Remap note and comment references in copied fragment stories | M |
 | F-X379 | Preserve inherited numbering when consuming grid-edit cells | M |
 | F-X380 | Keep selected fragment story styles and numbering owned | M |
+| F-X381 | Preserve selected modern comment metadata during fragment import | M |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -3736,6 +3737,16 @@ PR448 acceptance maps to F292/F293 and new F374/F375/F376. Preserve F292's sourc
 PR449's30flat/16growing-call guards, routes, no-op/property changes and every residual/disclosed omission map to existing F285/F286/F295/F296/F297/F298/F302/F303/F310 and their actual consumer owners. Preserve F297's current Run.text first-error contract rather than implicitly accepting success beside unrelated unsavable content. F310 already owns invalid XML text refusal. No donor strict expected failure, reduced numerical target, new dependency, Python test file or archive/hash-baseline rerecording is adopted. Adapt contributions after current contract/source comparison and actual scoped proof. Full original performance/memory and final gates remain.
 
 Q-S961-INT-113/F377 separately owns the actual setuid read-only observer protocol defect. It is not another GitHub issue or permission to relax workload ownership. All four new stories are pending design and unclaimed. Exact dependencies, public contracts and risk riders require normal independent closure. Existing reviewed/completed provider states, final debt and delivery ledgers remain unchanged. Original exclusions264/281/377 and Issue381's S97 ownership remain.
+
+
+## Selected modern comment transport intake, Q-S961-INT-120
+
+F-X381 registers the separate current General/Python/internal rich fragment gap for selected commentsIds/commentsExtensible metadata. Source inspection finds comments/commentsExtended selection and fresh paragraph IDs but no selected modern entry or owner-relationship transport, nor an explicit unsupported-modern preflight. Existing relocated modern ownership fixtures demonstrate an admitted construction in source, not an executed importer result. Actual Base admission, first-cause RED and fixed preservation remain unexecuted. Adopt a shared selected-metadata design with consistent comment, paragraph, parent and durable-ID ownership, exact selected payload and unrelated destination preservation, and explicit unsupported/late-refusal policy. Do not silently apply F374's proposed Native-only refusal to General consumers. Existing F292 movement and F318/F319 local results remain bounded history. Register pending/M with concrete provider edges to be determined by design. Capacity is98stories. Original resource, Source, immutable49baseline and final gates remain unchanged.
+
+
+## Imported property-source contract amendment, Q-S961-INT-121
+
+Independent F376 contract pass1 reports1defect/0smells/0nitpicks. Typed pPr finiteness does not prove that imported docDefaults, default paragraph/base-chain or table/conditional property source lacks opaque root or modeled-child attributes. Adopt D1 within existing F376 A4/A5 and LOCAL context acceptance: choose a bounded authoritative selected-source/current-projection rule from existing modeled_xml, source_xml and raw_xml carriers before approval. Distinguish same-typed clean and opaque sources, retain when proof is unavailable, preserve ordinary same-source positives and evaluate actual typed edits after import. Specify selected physical occurrences and namespace-only wrappers. No general XML interpreter, F293 policy change, new product F-ID, implementation result or provider completion follows this same-owner amendment. F379 remains blocked on the actual approved and completed F376 LOCAL provider.
 #### Sprint S97, Fillable PDF forms
 
 

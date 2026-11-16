@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 97 registered stories comprise 47 S, 32 M, 17 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 98 registered stories comprise 47 S, 33 M, 17 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -118,6 +118,7 @@
 | F-X378 | Remap note and comment references in copied fragment stories | M | pending | - |
 | F-X379 | Preserve inherited numbering when consuming grid-edit cells | M | pending | - |
 | F-X380 | Keep selected fragment story styles and numbering owned | M | pending | - |
+| F-X381 | Preserve selected modern comment metadata during fragment import | M | pending | - |
 
 ## Sequencing note
 
@@ -1191,3 +1192,13 @@ F-X380 separately owns current selected-header/footer-only implicit style and nu
 ## Diagnostic outer first-error amendment, Q-S961-INT-119
 
 Actual independent F362 canonical controller pass1 finds1defect/0smells/0nitpicks in its unexecuted9ced proposal. Fallible outer finally lease decoding, hashing or receipt persistence can replace the captured first supervisor exception and prevent its receipt. Root's full read confirms the same unexecuted sibling F348 Base4/Green2 f44 pattern. Adopt separate successor corrections for these existing F362/F348 controller acceptance obligations: retain the exact first exception or actual primary result, collect later observation/persistence failures in ordered supplemental records, attempt durable receipts without requiring every observer to succeed, and keep any such failure disqualifying. Preserve both original proposals, source/helper4c, signal authority, profiles, raw outcomes and all pending gates. No runtime failure or product defect is inferred. This is a same-owner private-controller acceptance amendment with no new product F-ID, framework, API or dependency. Actual independent clean F362 pass2 and Root fullread/authentication/grants remain required.
+
+
+## Selected modern comment transport intake, Q-S961-INT-120
+
+F-X381 registers the separate current General/Python/internal rich fragment gap for selected commentsIds/commentsExtensible metadata. Source inspection finds comments/commentsExtended selection and fresh paragraph IDs but no selected modern entry or owner-relationship transport, nor an explicit unsupported-modern preflight. Existing relocated modern ownership fixtures demonstrate an admitted construction in source, not an executed importer result. Actual Base admission, first-cause RED and fixed preservation remain unexecuted. Adopt a shared selected-metadata design with consistent comment, paragraph, parent and durable-ID ownership, exact selected payload and unrelated destination preservation, and explicit unsupported/late-refusal policy. Do not silently apply F374's proposed Native-only refusal to General consumers. Existing F292 movement and F318/F319 local results remain bounded history. Register pending/M with concrete provider edges to be determined by design. Capacity is98stories. Original resource, Source, immutable49baseline and final gates remain unchanged.
+
+
+## Imported property-source contract amendment, Q-S961-INT-121
+
+Independent F376 contract pass1 reports1defect/0smells/0nitpicks. Typed pPr finiteness does not prove that imported docDefaults, default paragraph/base-chain or table/conditional property source lacks opaque root or modeled-child attributes. Adopt D1 within existing F376 A4/A5 and LOCAL context acceptance: choose a bounded authoritative selected-source/current-projection rule from existing modeled_xml, source_xml and raw_xml carriers before approval. Distinguish same-typed clean and opaque sources, retain when proof is unavailable, preserve ordinary same-source positives and evaluate actual typed edits after import. Specify selected physical occurrences and namespace-only wrappers. No general XML interpreter, F293 policy change, new product F-ID, implementation result or provider completion follows this same-owner amendment. F379 remains blocked on the actual approved and completed F376 LOCAL provider.
