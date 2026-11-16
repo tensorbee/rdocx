@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 89 registered stories comprise 45 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 90 registered stories comprise 46 S, 27 M, 16 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -110,6 +110,7 @@
 | F-X370 | Keep plain whitespace outside Markdown emphasis spans | S | in-progress | codex |
 | F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | done | - |
 | F-X372 | Align template callback aggregate expectations with original owners | S | done | - |
+| F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S | pending | - |
 
 ## Sequencing note
 
@@ -1130,3 +1131,11 @@ F1/F2/F5-F8coverage, mutations/HLD10/strict/independent full code review/prepare
 INT adopts the prospective actual-qualified-materialization direction in the sole F-X353 draft. This intentionally supersedes the older final-only catalog and once-per-published-copy wording, including the historical Q-S961-INT-70 recommendation above. Successful real copied-Source materialization may earn once even if later pruned or intermediate. Preparation, repeated request, replay and returned failed materialization earn zero. Only exact OriginalFieldKey entitlement can fund later same-Field demand under the active-original-part filter. No spare global allowance is introduced.
 
 INT fully read the authored amendment HANDOVER4380250c, patch238da00d and recipe64c09055, and authenticated six packet members and26 selected unchanged inputs. The sole draft exact postimage is f5717671. The immutable custody copy s961-f353-materialization-amendment1 has nine outer members, manifestf3933c5f, all independently reauthenticated. Stage1 actual owner/transaction and Stage3 actual generated-chunk pre-debit evidence remain necessary before minimum public interfaces can be selected and independently reviewed. No event type, two-method pair or core helper is approved. No Source/Cargo, runtime result, formal claim, status or delivery completion follows.
+
+## Compatibility child supervision, Q-S961-INT-107
+
+Q-S961-INT-107 records the existing scripts/sprint_workflow.py compatibility_process supervision defect. Current source90de54ac publishes its primary PID lease only after fallible ps observation at4683-4685, then unconditionally attempts group signals at4698-4707 even after observation failure or an already completed wait. A controlled probe invokes the real current function with mocked Popen/ps/signals: before denied observation no lease exists, cleanup requests TERM and KILL without observed identity, and the final lease still lacks PID/identity. No real child or signal is used by that probe and no wrong-target incident is claimed. A second actual calling-thread observation sees SIGTERM added to the mask at the mocked spawn boundary, then restored in the parent. The child inheritance consequence still requires an actual controlled-child regression.
+
+Adopt the INT recommendation to publish secure primary Popen PID/argv/cwd launch facts before any fallible observer, keep requested group distinct from observed identity, preserve the original caller signal state without adding blocked SIGTERM to the child, and defer parent interruption across the spawn-to-receipt interval without leaking a signal mask. Require fresh exact PID/UID/PGID/start proof before TERM, never signal an already reaped leader, wait at most20seconds after qualified TERM and never send KILL. Unknown identity, surviving descendants or missing actual wait retain an explicit unsafe/unreleased lease and cannot become acceptance. Preserve first errors, existing result/report keys, source/artifact/semantic distinctions and final CI routing. No environment dump or unrelated process/group cleanup.
+
+Use existing sprint_workflow.py and test_sprint_workflow.py only, with controlled fake-process fault cases plus actual owned successful/timeout children, signal-mask/sentinel and finally-wait proof. Extend existing policy test methods with bounded subcases so the mandated256tests/2skips remains explicit. Require normal design/approval/claim, actual old/fixed discrimination, independent contract/implementation passes until0defects0smells0nitpicks and scoped policy/prose/adapters gates. HLD15 CI finite-process supervision is the mechanism owner. No Source/Field/API/allowance/font/layout/hash49baseline change, no remote execution or hosted CI acceptance. Only the original final Q36push/dispatch remains permitted. Registration supplies no Source grant, approval, completion or tag.
