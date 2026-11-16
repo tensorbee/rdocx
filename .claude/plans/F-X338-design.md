@@ -123,7 +123,7 @@ Shared semantic behavior and grammar: same-input three Native routes/loop-only/P
 
 ## Implementation checklist
 
-- [ ] Claim only after full independent approval, actual doneF331/doneF372 ancestor checks and Source lease, freeze actual current-source/config/cwd/manifest/new exclusive target.
+- [x] Claim only after full independent approval, actual doneF331/doneF372 ancestor checks and Source lease, freeze actual current-source/config/cwd/manifest/new exclusive target.
 - [ ] Convert retained observation fixture to existing-file asserting test, actual BaseRED/fixedGREEN and0/1/3items across main/header/footer.
 - [ ] Implement exact raw-source owner-index range mapping and preserve Source/Field authority. no95constant.
 - [ ] Preserve actual bounded B15/X2mixed-public necessity and qualified restoration, retain paired extension, reconcile formal source/caller applicability and refresh only invalidated proof.
@@ -242,3 +242,14 @@ Approve this exact contract under the standing user ruling. Q1-Q5 are adopted as
 ## Formal claim readiness reconciliation
 
 Actual F331 and F372 LOCAL providers remain completed integrated ancestors. F371 sourcebf5da541 and its successful A12LOCAL checkpoint end the separate Native source lease. This is scheduling resolution, not a new formal dependency. Approval remains the actual independent report564191c0 and INT ruling. Earlier draft, unclaimed and lease statements above describe their preserved historical checkpoints and are superseded by this actual readiness record. F0-F12 and every final rider remain binding, with no LOCAL exception, product/API expansion or changed expected contract. The fresh claim records its actual Base separately and must preserve all integrated provider source. Implementation starts only under the normal explicit tests-first grant after mandatory claim/running policy.
+
+
+## Actual formal Base1 acceptance before product repair
+
+Original claim d1066e699bee551355668b1a2ea8b29c5e7fb419 and approved plan33602906 are acknowledged in the claimed worker. Its exclusive338target was absent before entry. Actual F331/F372completed ancestors and F371sourcebf5da541/LOCALcdb183d6 remain preserved. Claim and running policies both pass256tests2skipped, logsc65f029c/32d4e998. No historical private tree or target was reused.
+
+INT fully read Base1HND708c1eee and authenticated all843members10a26d9e, including current Native758b6234/IT0f1f1106. Complete original Native6ba and IT312e prefixes remain byte-exact, including every existing126/70/F372 literal. Only the approved final24843byte Native tests block9eaa6453 and26862byte original37functionec51848e were appended. Existing production, all37desired objects and every old test remain exact. Root independently checks those complete prefixes and source hashes. No absent helper test earns RED.
+
+Actual check0 and one lib/ITbuild0 supply both fresh:false bound artifacts before runtime, two positive lists and26actual selected functions. All30children waited27zero/3semantic101 without timeout. Original37has8matches,28desired-success refusals and1B12message-only delta after complete location premises. New57has54PASS/3bodyDrawingMLsuccess refusals. Two shifted formatter inputs reach qualified original locations then refuse. These are three genuine RED functions. Factory6/mixed21/atomic3 and all20existing controls, including full126/70/UNC/Source7/F365seven, pass unchanged. Historical private21PASS/5FAIL is not relabelled current evidence.
+
+The next normal bounded product phase may port only approved owned locator/raw-exclusion hunks and its existing-module locator discriminator, preserving current F371/F365/F331/F372 and every Source/Field/callback/error policy. Both raw replacement passes, all-index/root/sticky-conflict/per-visit checks, strict-overlap union and touching separation remain required. Initial full126expected rows stay unchanged until actual fixed E9/E9b outcomes are independently reconciled to the already specified two owned success expectations. No wholesale private aggregate patch is authorized. Remaining F1-F12coverage, mutations, HLD10, scoped strict checks, independent implementation microscope and all final debt remain pending. Plan stays approved, with no LOCAL exception or final claim.
