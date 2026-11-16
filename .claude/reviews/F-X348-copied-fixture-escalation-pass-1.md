@@ -1,0 +1,191 @@
+# F-X348 copied-fixture escalation review, pass1
+
+## Verdict
+
+1 defect, 0 smells, 0 nitpicks. Source inspection identifies a separate ordinary
+copied-comment namespace-context defect. Keep F348's copied-comment qualification
+blocked on actual valid premises. Do not relax its qualified relationship-ID,
+owner/order/payload or anchor assertions, and do not count either failed batch
+as the required copied-anchor RED.
+
+This is an independent review of frozen evidence and source, not remediation.
+P denotes
+`../rdocx-s961-f-x348-codex/.claude/scratch/F-X348-implementation1/copied-companion2`.
+R denotes the same worker's `base5-green3-run1` sibling. Frozen fixed
+`P/AFTER/field.rs` is SHA-256
+`138b8e25bb781ef9749cba16e55a283bcd64535f419c19663cdb649a647ccba6`.
+Frozen executed old-product afterimage
+`P/EVIDENCE-ONLY-OLD-PRODUCT/field.rs` is
+`233e17f2b8058a1016a0ba03fff77b06b1f035550d9e8ef68ba836eb408679ea`.
+Raw Base5 public log is
+`c22db236dac15bb66e11fb9fe7867ad3c07e5c24c83a3e7d84de36217bf8fc12`.
+No live worker field mtime or target was used as review authority.
+
+## Defects
+
+### D1, Comment-entry transfer and temporary serialization lose part-root namespace context
+
+**Citations**: `crates/rdocx/src/comments.rs:1252`,
+`crates/rdocx/src/comments.rs:1261`,
+`crates/rdocx/src/comments.rs:2348`,
+`P/AFTER/field.rs:6996`,
+`crates/rdocx-oxml/src/comments.rs:253`,
+`crates/rdocx-oxml/src/text.rs:30020` and
+`crates/rdocx-oxml/src/text.rs:30142`.
+
+The donor is namespace-qualified input, not an invalid unbound-prefix example.
+The frozen fixture declares xmlns:r on the comments PART root at
+`P/AFTER/field.rs:25822`, and its relationship hyperlink uses that binding at
+`:25629`. The raw donor and normalized saved donor require recognized rIdF348
+at `:26311` and `:26374`, with actual owner-local relationship/type/target checks.
+Putting a namespace declaration on a part root rather than each hyperlink is
+not a wrong fixture assumption.
+
+The lower model retains root attributes on CT_Comments separately from each
+CT_Comment at `crates/rdocx-oxml/src/comments.rs:35`. Root parsing captures them
+at `:93`. The ordinary importer clones each selected CT_Comment at
+`crates/rdocx/src/comments.rs:1252` and extends the destination comments vector
+at `:1261`, while a fresh host is initialized with CT_Comments::new at `:2348`.
+It does not transfer or localize the source root's actual namespace scope with
+that entry. Initial selected XML extraction at `:1199` clones the whole source
+CT_Comments and therefore keeps its root attributes, but that earlier correct
+selection does not repair the later entry-only transfer.
+
+There is a second concrete context-losing seam in the same ordinary transport:
+`P/AFTER/field.rs:6996-7000` puts each copied comment into another
+CT_Comments::new, serializes it, patches numId and reparses the entry. This runs
+for the selected comments even when numbering_values is empty. Thus simply
+copying the source declarations onto a destination part root would not by
+itself close all temporary serialization consumers.
+
+The lower comments writer at `crates/rdocx-oxml/src/comments.rs:253-266` supplies
+w and conditionally w14, then emits only that model's retained root attributes.
+Its publication hyperlink writer emits the relationship id at
+`crates/rdocx-oxml/src/text.rs:30020-30029`. For Publication, when the hyperlink
+has no local xmlns:r, safe_hyperlink_name selects preferred r with
+declaration=false at `:30142-30150`, without proving an actual enclosing r
+binding. The paragraph's namespace record is attribute-driven at
+`crates/rdocx-oxml/src/text.rs:813-818` and `:859-860`, so a plain source p
+does not automatically carry the comments root's binding along with its typed
+hyperlink. Comment/paragraph serialization therefore has a source-supported
+path that emits r:id without retaining its original owner binding.
+
+Reparse recognizes rel_id only from a bound Relationship namespace at
+`crates/rdocx-oxml/src/text.rs:29690` and `:29712-29725`. Losing scope can turn
+that semantic field into an unrecognized extra attribute, or otherwise leave
+the emitted XML namespace-unproved. This is separate from F348's two local
+anchor collector/patcher decisions. It also precedes F381's modern metadata
+scope and F378's newly selected header/footer discovery/remaps. Those plans
+do not already repair this ordinary comment-entry namespace lifetime.
+
+**Recommendation**: register this independently source-supported defect under
+the next available S96.1 INT finding/story. Give it bounded ownership of actual
+comment-entry transfer and temporary/final serialization namespace closure,
+including root-only Relationship binding, aliases/local shadows and unknown
+retained payload. Preserve original source/destination owning relationships,
+Source operations/resources, error priority and unrelated owners. Require an
+actual minimal root-only predecessor discriminator and fixed qualification,
+with exact generated bytes and namespace-aware relationship lookup. Do not
+patch it incidentally in F348 or add a blanket root declaration that bypasses
+the actual owner/shadow policy. This report supplies no Source grant or fix.
+
+## Smells
+
+0 smells.
+
+## Nitpicks
+
+0 nitpicks.
+
+## Actual evidence and causal limits
+
+The first Base4 attempt failed a physical comment multiplicity assumption.
+`P/HANDOVER.md:7` records actual session85931, five inner plus one outer clean
+waits, actual public101, restored fixed Source and no copied observation. The
+collector emits each physical start/end/reference, so the later exact three-ID
+and ordered0/1/2 premise is a legitimate correction. Its outcome remains an
+unqualified historical attempt, not anchor RED.
+
+The second attempt's raw `R/base5-public.log:7526` reaches only the SAVED NOTE
+observation: actual owned note2, relationship rId0, local MailMerge1 and old
+relationship anchor MailMerge1 versus expected Mark. At `:7528-7531`, the copied
+leg then panics at old-product field26497, owned_links[0].id.is_some, and is
+explicitly recorded UNQUALIFIED. The matching frozen assertion is
+`P/EVIDENCE-ONLY-OLD-PRODUCT/field.rs:26497`, after the exact comment labels/order
+assertion at `:26486-26495`. The corresponding fixed assertion is at
+`P/AFTER/field.rs:26513`. The mismatch of line numbers is the frozen old/fixed
+product delta, not evidence of a different test.
+
+Consequently Base5 proves the comment relationship-labelled hyperlink was
+found in the expected two-link order but its qualified Relationship id was
+not recognized. The scanner at `P/AFTER/field.rs:25679` explicitly asks for
+that expanded namespace. The raw log does NOT contain saved copied-comment
+XML, its lexical r:id, namespace declarations, the precise intermediate point
+of scope loss or the later comment own-edge/target/payload assertions. It
+does not establish those actual bytes or distinguish absent versus foreign/
+unbound id spelling. D1 is independently supported by the inspected source
+composition. It is a plausible explanation of this actual failure, not a
+claimed observed XML dump or newly executed canonical reproduction.
+
+The copied-comment relationship/anchor checks, all REOPENED copied-owner
+observations and later donor/host held-state checks in this leg were unreached.
+No four-copied-anchor RED was established, and Green3 did not run. The prior
+20leg results remain separately bounded observations. The final aggregate at
+`R/base5-public.log:9543` still includes the unqualified premise and cannot
+convert it into31anchor-only failures.
+
+Root's sealed
+`.claude/scratch/S96.1-restart-20261116-1/ROOT-F348-BASE5-FAILED1-AUTHENTICATION.json:2`
+records actual session37826 exit1, stage exits0/0/0/0/101,12801checks,
+7882460754bytes,0errors, six clean actual waits and restoration138b8e25.
+This review reads that authentication and preserved log, without repeating
+artifact/target/process authentication or inferring safe leases from addresses.
+
+The inspected canonical lower comments/text and Native comments bodies match
+the frozen Source catalog SHA entries at
+`P/SOURCE-CATALOG-fixed-after.json:29222`, `:29360` and `:29612`:
+ffaf152a,77b779b1 and793ce2d3 respectively. This supports the bounded current
+source applicability without relying on live worker source metadata.
+
+## Bounded next step
+
+End the two-attempt fixture cycle here and route D1 to its own design/remediation
+owner. Preserve the original root-only witness and both failed runtime packets
+unchanged. Do not execute an unchanged retry, remove id.is_some, switch to a
+local-name lookup, skip comments or accept label/text-only success.
+
+A separately granted F348 author phase can isolate the anchor invariant with
+an actually namespace-closed copied comment owner, for example a correctly
+bound local Relationship declaration on the transported comment or hyperlink.
+The source shows those actual declarations are retained through
+`crates/rdocx-oxml/src/comments.rs:503` or
+`crates/rdocx-oxml/src/text.rs:30040`. A paragraph-only declaration is not
+automatically sufficient, given the attribute-driven paragraph record above.
+This is a bounded candidate isolation, not a third patch approved by this
+review and not repair/acceptance of the root-only product defect.
+
+Before another expensive Base/GREEN batch, require a concrete source-derived
+fixture qualification checkpoint that inspects ALL donor, transported saved
+and reopened namespace/qualified-id premises, actual note/comment own .rels,
+exact two-link ordering/child payload and retained source/host state. Use an
+independent implementation assessment and a separately granted bounded actual
+premise check with retained generated comment bytes if INT chooses that route.
+Only fully qualified premises may feed the existing old-anchor/fixed-anchor
+assertions. Keep old and fixed source variants identical in tests and retain
+the original20legs and strict outcome classification.
+
+F348's approved Q115 at `.claude/plans/F-X348-design.md:168` still requires
+both actually COPIED owners, renamed local reference, unchanged relationship
+anchor, actual own target/type/mode, payload and saved/reopened graph, genuine
+old RED/fixed GREEN and independent next microscope. Isolating the unrelated
+namespace defect does not waive any of those rows or their final riders.
+If no valid bounded witness reaches them, retain F348 blocked at qualification
+and resolve the real provider first rather than weaken acceptance.
+
+## Handback
+
+Only this report was written. No worker/canonical Source, scratch, status,
+plan, evidence or other record changed. No imports, scripts/tests, Cargo,
+policy, process/target probes, artifact execution, formatter, cleanup or commit
+ran. Review ends here. INT owns distinct registration/remediation and every
+further Source or execution grant.

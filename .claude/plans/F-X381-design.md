@@ -1,6 +1,6 @@
 # F-X381, Preserve selected modern comment metadata during fragment import
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X378
@@ -419,3 +419,21 @@ Source reachability, predecessor errors and final application behavior remain
 unperformed qualification. If existing facts contradict this bounded mechanism,
 revise this sole plan under INT rather than silently weaken the roster or
 record an invented success. This author draft is not independent approval.
+
+## INT topological contract approval
+
+INT adopts Q-S961-INT-120 under the standing user ruling and approves this
+contract after full closure and independent contract pass1
+`58d8351234eb24cfbb2fe20d6cb2441b59db1337e4f7aa91ac7d7d97267fde58`,
+0defects/0smells/0nitpicks. Reviewed preapproval plan SHA256 is
+`9de90798065d3ce11fcc107bf42670093e83bb6b1ff6c3885681cc91fdd8b670`.
+F378 is now contract-approved at
+`4017ed3e0f7a3eb32f1b99eeb70026bd8c204d92b2fee686b1ec902c050132f2`,
+with its actual allocator result, unchanged ordinary map spellings and genuine
+LOCAL barrier adopted. Earlier draft/provider-pending statements record their
+preparation time. This final disposition controls readiness. The modern
+transport mechanism,28row contract, atomic root-envelope refusal, Source work
+and all local/final evidence remain unchanged. Implementation still requires
+actual completed LOCAL, scoped evidence, clean independent microscope and an
+integrated F378 ancestor. No F380 dependency, Source fix, RED/GREEN or provider
+completion is inferred. Shared-file writers remain exclusive.

@@ -1,6 +1,6 @@
 # F-X378, Remap note and comment references in copied fragment stories
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none
@@ -239,3 +239,8 @@ Its existing method takes the current source/commentsExtended/ids arguments plus
 The paragraph map preserves exact current spelling/content/lookup behavior and actual allocation order. Do not normalize its keys, regenerate values, alter original ordinary patch lookups or reserve another ID to populate the result. F381 may create its own bounded case-qualified modern view and refuse modern selected ambiguity under its separately approved policy. The result's source_owner denotes the comments-definition part, while F381 resolves implicit commentsIds/commentsExtensible relationships from the actual source MAIN owner carried separately by the selected roster. These owners must never be substituted for each other.
 
 Within the existing G/N/S LOCAL rows, bind the real returned comment map to actual copied definitions and physical marker IDs, and the real paragraph map to actual source/copy paragraph IDs and commentsExtended parent linkage. Assert selected-comment order and empty no-op behavior. These conjunctive observations qualify the existing32row provider contract for F381 alongside F374/F380, without adding modern transport here. A debug constant, guessed canonical ID, matching error or rerun allocator cannot satisfy them. Actual modern durable maps/selected rows remain F381. Independent contract review must assess this complete provider contract before approval, and all actual implementation/LOCAL/integration remains pending.
+
+
+## INT approval after independent contract1
+
+INT approves the complete selected-owner and single allocator-map provider contract, including Q118/Q120 and its genuine32row LOCAL for F374/F380/F381. Actual independent contract1 reports0defects/0smells/0nitpicks on reviewed plan5c72764e, report .claude/reviews/F-X378-contract-pass-1.md SHA2ee94a7c99bce3b3b4ecbd850f3bd740c8cbd2cdcb3b25c88f196fab0b1da055. Earlier draft statements are preparation-time evidence. No implementation, fixture admission, Source/runtime success, LOCAL pass, provider completion or final acceptance is supplied. All actual execution, scoped/independent review and integrated source barriers remain mandatory before dependent claims. Final riders and delivery ledgers remain pending.

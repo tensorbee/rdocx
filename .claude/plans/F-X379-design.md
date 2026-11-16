@@ -1,6 +1,6 @@
 # F-X379, Preserve inherited numbering when consuming grid-edit cells
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X376
@@ -436,3 +436,20 @@ delivery.
 ## Contract1 readiness correction, Q-S961-INT-123
 
 INT adopts independent pass1 S1 within this sole F379 contract. Q121 now records the actual clean independent F376 contract2 and approved design, while retaining the unimplemented LOCAL and integrated-ancestor barrier before claim. No product mechanism, acceptance row, Source or provider completion changes. A fresh independent pass2 must close the metadata smell before approval.
+
+## INT topological contract approval
+
+INT adopts Q-S961-INT-117 and Q-S961-INT-121 under the standing user ruling
+and approves this contract after full closure and actual independent pass2
+`2d46d049f69967a2ae238edb8a0f8ae8b9c023c7000eb7cc015c654bff9fdbf6`,
+0defects/0smells/0nitpicks. Reviewed preapproval plan is
+`c049a5573a0de8200f03c4a7b44bed1649e13ac92958831c07b343666d31be60`.
+F376 is contract-approved at
+`9e54ec48b1f716652643a57d416727fb0f7b91224c326c0ee0f48b9dc3431029`,
+retaining the reviewed b0b00a49 mechanism. Earlier draft/readiness statements
+record their preparation time. Actual completed genuine LOCAL, scoped/HLD,
+clean independent microscope and integrated provider ancestry remain required
+before claim. The three destructive boundaries, unchanged direct modes and
+first errors, actual positioned marker loss/refusal discriminator, installed
+Python route and all final riders remain binding. No Source fix, actual
+marker observation, RED/GREEN, dependency completion or integration is claimed.
