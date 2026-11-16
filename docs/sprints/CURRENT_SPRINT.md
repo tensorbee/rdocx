@@ -108,7 +108,7 @@
 | F-X368 | Close Markdown import error priority contract | S | in-progress | codex |
 | F-X369 | Close scoped Markdown break failure-priority contract | S | in-progress | codex |
 | F-X370 | Keep plain whitespace outside Markdown emphasis spans | S | in-progress | codex |
-| F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | in-progress | codex |
+| F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | done | - |
 | F-X372 | Align template callback aggregate expectations with original owners | S | done | - |
 
 ## Sequencing note
@@ -1099,3 +1099,17 @@ Prepared-facts, integration-phase and reviewed-status policy runs each actually 
 INT confirms the explicitly approved A8genuine LOCAL test-maintenance provider gate passes on this exact integrated source. Record dependency status completed/done with owner cleared while the plan remains approved. A later formal F338claim must authenticate this source ancestor and completed checkpoint at its own actual Base, with no consumer claim invented here. F338private coordinate/formatter/alias/index/E9criteria remain separately owned, with no private array repin or behavior waiver.
 
 Full NativeAll/PythonAll, CLI/WASM/installed bindings, Word16.115package F322with F320step10and F329W1/W2, schema/Source/resources, immutable49hash and samples, hosted CI, three-host SemVer, F286quiet final-source NativeAll/PythonAll/RSS/timing, /verify --full, /sprint-review and final delivery remain pending. No AS_BUILT/SPRINT_TRACKER entry, final plan completion, oracle acceptance, push, main merge, tag or publication. Completed-status policy must pass against these exact records before any formal consumer claim.
+
+## F-X371 genuine LOCAL TOC registry provider checkpoint
+
+Actual local source integrationbf5da5414a9b6fb9f8dc14a83dc8c11ff48fde96 consumes behaviorc4074e19 and prepareda32c698d from original claim77128f0b. Structured handoff3550194e is durably consumed under s961-f371-formal-integration and absent from canonical source. The squash has no conflict or semantic reconciliation. All358integrated compiler inputs and all three HLD intent files exactly match the actual independently reviewed worker. Canonical neighbors after the claim changed planning and review metadata only. No product caller, Source dependency or configuration changed. Applicable local evidence is consumed as worker execution, not a new canonical run. No affected integration reconciliation remained unperformed.
+
+Current Base2 has five genuine semantic RED after compiler0 and sixteen passing controls. Fixed1 and restored shipping have the same21passing functions, including complete ordinary saved-repeat A1, edit/reopen/held A5, literal role images, equal-image COW, actual scoped reader continuation and separate qualified Text/Word/max-ID/error guards. Ten precise compiled variants fail distinct named assertions, including failed-writer publication and no-op detachment. Strict4 has six affected scoped gates0 plus two fresh public passes and nineteen precisely consumed unchanged observations. Every earlier setup, transport, supervisor, stale or lint failure remains immutable and earns no kill or current GREEN. Full different-author implementation microscopea46d41a4 reports0defects0smells0nitpicks. Root FULLread and independently authenticated all5089review inputs, all69preparation members and all5139durable prepared-worker members70f23a9b, plus seven full prior archive outers.
+
+Prepared-facts, integration-phase and reviewed-status policy runs each actually pass256tests with2skipped. The reviewed logdbe663fc82bc8543aba25c92bd7d6a9b420830dd8b965431cdac38fb56af1f46 binds this integrated source. No pending oracle-only requirement supplies this local gate.
+
+INT confirms the explicitly approved A12genuine LOCAL provider gate passes on the exact integrated source. Record dependency status completed/done with owner cleared while the plan stays approved. Any future F359claim must verify actualbf5da541source ancestry and this completed provider checkpoint at its own Base. F359retains all own fragment/property/geometry/known67 and B1-B3 obligations.
+
+Full NativeAll/PythonAll, CLI/WASM/installed bindings, Word16.115F322with F320step10and F329W1/W2, schema/Source/resources, unchanged49hash/seven samples, hostedCI, three-hostSemVer, F286oncequietfinal NativeAll/PythonAll/RSS/timing, /verify --full, /sprint-review and final delivery remain pending. Baseline49a15fbb00 remains immutable. No AS_BUILT/SPRINT_TRACKER entry, final plan completion, external oracle acceptance, push, main merge, tag or publication. Completed-status policy must pass against these exact records before any dependent claim.
+
+Actual completed-status policy passes256tests with2skipped, logad09140c. Return-to-implementation phase policy independently passes256tests with2skipped, logbdbd12f4. Plan stays approved and every final rider remains pending. This is the approved LOCAL provider checkpoint, with no delivery-ledger or final acceptance claim.
