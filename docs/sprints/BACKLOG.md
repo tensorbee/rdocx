@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 398 | 340 | 28 | 26 |
-| **Total** | **729** | **622** | **28** | **75** |
+| X, Cross-cutting | 398 | 340 | 29 | 25 |
+| **Total** | **729** | **622** | **29** | **74** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -961,7 +961,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X372 | Align template callback aggregate expectations with original owners | S96.1 | S | done |
 
-| F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S96.1 | S | pending |
+| F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S96.1 | S | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 

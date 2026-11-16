@@ -110,7 +110,7 @@
 | F-X370 | Keep plain whitespace outside Markdown emphasis spans | S | in-progress | codex |
 | F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | done | - |
 | F-X372 | Align template callback aggregate expectations with original owners | S | done | - |
-| F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S | pending | - |
+| F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S | in-progress | codex |
 
 ## Sequencing note
 
