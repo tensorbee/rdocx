@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 94 registered stories comprise 47 S, 29 M, 17 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 97 registered stories comprise 47 S, 32 M, 17 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -115,6 +115,9 @@
 | F-X375 | Preserve row boundary XML through span and omission edits | M | pending | - |
 | F-X376 | Keep semantic paragraph properties when merging table cells | M | pending | - |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | pending | - |
+| F-X378 | Remap note and comment references in copied fragment stories | M | pending | - |
+| F-X379 | Preserve inherited numbering when consuming grid-edit cells | M | pending | - |
+| F-X380 | Keep selected fragment story styles and numbering owned | M | pending | - |
 
 ## Sequencing note
 
@@ -1168,3 +1171,23 @@ Independent contract pass1 D1 belongs to the existing F-X377 observer lifecycle.
 ## F348 copied-companion regression amendment, Q-S961-INT-115
 
 Independent implementation microscope pass1 finds1defect/0smells/0nitpicks. D1 belongs to F-X348's existing approved copied-note/comment consumer contract. The executed Text-only rich fixtures keep shared companions and do not prove the actual copied companion relationship/identity paths. Preserve those genuine shared controls, all four GREEN functions and twenty qualified public legs. Adopt a bounded public rich DOCX-fragment discriminator that actually copies both notes and comments, renames a same-spelled local bookmark/reference and preserves the qualified relationship anchor through each actual owner table, payload and save/reopen. Record actual old-product RED and fixed GREEN, with setup/refusal failures kept distinct. Use the existing test carrier, preserve all old assertions and product logic, and require independent microscope pass2 after remediation. This is a same-owner regression-acceptance amendment, with no new product F-ID or dependency cycle. The unexecuted mutation controller stays frozen and ungranted until this local gap closes. Full original final gates remain pending.
+
+
+## Shared selected-story fragment intake, Q-S961-INT-116
+
+Independent F374 contract pass1 and separate source applicability analysis identify an existing shared-importer gap, now F-X378. Copied selected header/footer XML is patched before fresh comment definitions are allocated, and the final map reaches main and notes but not those copied stories. Existing Generic/Python closure contracts already cover the full-shape case. Preserve current partial-count and rich external refusals. Actual Base admission/runtime failure remains unexecuted, so no RED or product result follows the static finding. Register F378 pending/M and make F374 depend on its explicit reviewed/completed provider gate. Native caller/style/cardinality choices remain F374. Sprint capacity is95stories, with no completion-date or resource-threshold change. Full original final gates and immutable49baselines remain.
+
+
+## Inherited numbering grid-consumption intake, Q-S961-INT-117
+
+F-X379 registers the separately confirmed current span/omission loss of numbering inherited by a paragraph with no direct properties. The renderer emits that marker before ordinary run conversion, so empty text is not empty semantic content. Preserve F293's finite direct domain and strict omissions and F375's rebasing scope. F379 depends on F376's actual current style/settings context provider, with no reverse edge or premature completion. Actual Base/fixed public refusal and marker proof remain unexecuted. Sprint capacity is96stories, with original thresholds, source/resource rules and all final gates unchanged.
+
+
+## Selected-story style and numbering intake, Q-S961-INT-118
+
+F-X380 separately owns current selected-header/footer-only implicit style and numbering dependency/map loss. The source can have no notes/comments and still lose a nondefault definition during main-only pruning or miss its collision rewrite. This is distinct from F378's newly discovered note/comment closure and from F374 Native caller policy. Preserve all completed F316/F318/F319 results as bounded history. Register F380 pending/M with actual provider overlap to be resolved by design, no implicit edge or implementation credit. Sprint capacity is97stories. Actual admission/RED/fixed semantics and all original final gates remain due.
+
+
+## Diagnostic outer first-error amendment, Q-S961-INT-119
+
+Actual independent F362 canonical controller pass1 finds1defect/0smells/0nitpicks in its unexecuted9ced proposal. Fallible outer finally lease decoding, hashing or receipt persistence can replace the captured first supervisor exception and prevent its receipt. Root's full read confirms the same unexecuted sibling F348 Base4/Green2 f44 pattern. Adopt separate successor corrections for these existing F362/F348 controller acceptance obligations: retain the exact first exception or actual primary result, collect later observation/persistence failures in ordered supplemental records, attempt durable receipts without requiring every observer to succeed, and keep any such failure disqualifying. Preserve both original proposals, source/helper4c, signal authority, profiles, raw outcomes and all pending gates. No runtime failure or product defect is inferred. This is a same-owner private-controller acceptance amendment with no new product F-ID, framework, API or dependency. Actual independent clean F362 pass2 and Root fullread/authentication/grants remain required.

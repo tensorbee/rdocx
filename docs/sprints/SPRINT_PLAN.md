@@ -3628,6 +3628,9 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X375 | Preserve row boundary XML through span and omission edits | M |
 | F-X376 | Keep semantic paragraph properties when merging table cells | M |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S |
+| F-X378 | Remap note and comment references in copied fragment stories | M |
+| F-X379 | Preserve inherited numbering when consuming grid-edit cells | M |
+| F-X380 | Keep selected fragment story styles and numbering owned | M |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -4676,3 +4679,18 @@ Q78 registers F-X358 for the confirmed core ruby parent and import-text fault, a
 ## F-X358 required properties, Q-S961-INT-80
 
 Fresh public Ruby authoring also omits the required rubyPr and its five mandatory geometry/language children. Actual XML and pinned official SDK3.0.1 generated particles confirm this separate cause inside F-X358's schema-valid-authoring acceptance. The INT registers and adopts its repair with no duplicate feature. Default/materialization policy and exact lower-model compatibility remain design blockers. Preserve complete imported properties and qualified geometry, and declare any required implicit-default delta before review. No arbitrary constants, implementation or native approval is inferred.
+
+
+## Shared selected-story fragment intake, Q-S961-INT-116
+
+Independent F374 contract pass1 and separate source applicability analysis identify an existing shared-importer gap, now F-X378. Copied selected header/footer XML is patched before fresh comment definitions are allocated, and the final map reaches main and notes but not those copied stories. Existing Generic/Python closure contracts already cover the full-shape case. Preserve current partial-count and rich external refusals. Actual Base admission/runtime failure remains unexecuted, so no RED or product result follows the static finding. Register F378 pending/M and make F374 depend on its explicit reviewed/completed provider gate. Native caller/style/cardinality choices remain F374. Sprint capacity is95stories, with no completion-date or resource-threshold change. Full original final gates and immutable49baselines remain.
+
+
+## Inherited numbering grid-consumption intake, Q-S961-INT-117
+
+F-X379 registers the separately confirmed current span/omission loss of numbering inherited by a paragraph with no direct properties. The renderer emits that marker before ordinary run conversion, so empty text is not empty semantic content. Preserve F293's finite direct domain and strict omissions and F375's rebasing scope. F379 depends on F376's actual current style/settings context provider, with no reverse edge or premature completion. Actual Base/fixed public refusal and marker proof remain unexecuted. Sprint capacity is96stories, with original thresholds, source/resource rules and all final gates unchanged.
+
+
+## Selected-story style and numbering intake, Q-S961-INT-118
+
+F-X380 separately owns current selected-header/footer-only implicit style and numbering dependency/map loss. The source can have no notes/comments and still lose a nondefault definition during main-only pruning or miss its collision rewrite. This is distinct from F378's newly discovered note/comment closure and from F374 Native caller policy. Preserve all completed F316/F318/F319 results as bounded history. Register F380 pending/M with actual provider overlap to be resolved by design, no implicit edge or implementation credit. Sprint capacity is97stories. Actual admission/RED/fixed semantics and all original final gates remain due.
