@@ -134,12 +134,12 @@ Recommendation: adopt the concrete simultaneous-image change with no new product
 
 ## Implementation checklist
 
-- [ ] Independent clean contract review and INT approval of sole canonical plan.
-- [ ] Claim/start against actual completed F343/current prefix and pin all inputs.
-- [ ] Current Base public and direct RED with valid admission.
-- [ ] Minimal existing-function repair and all A1-A9 controls GREEN.
-- [ ] Ten meaningful compiled mutations or independently justified replacements, exact restoration/rebuilt GREEN.
-- [ ] Listed HLD intent, scoped strict gates and independent0D0S0N microscope.
+- [x] Independent clean contract review and INT approval of sole canonical plan.
+- [x] Claim/start against actual completed F343/current prefix and pin all inputs.
+- [x] Current Base public and direct RED with valid admission.
+- [x] Minimal existing-function repair and all A1-A9 controls GREEN.
+- [x] Ten meaningful compiled mutations or independently justified replacements, exact restoration/rebuilt GREEN.
+- [x] Listed HLD intent, scoped strict gates and independent0D0S0N microscope.
 - [ ] Prepare/integrate and actual focused LOCAL gate only under INT workflow authority.
 - [ ] All final integrated riders, unchanged49baselines and delivery after final acceptance.
 
@@ -162,3 +162,12 @@ Actual independent full pass1 by nonauthor334 is report0e927ef2, zero defects, z
 Explicitly approve A12as a genuine LOCAL provider checkpoint ONLY after current Base post-admission public/direct RED, fixed complete saved-repeat A1and all A2-A9 role/context/error/COW controls, ten meaningful compiled kills or independently justified actual replacements, exact restoration/rebuilt GREEN, listed three HLD changes, strict scoped gates and actual independent implementation microscope0defects0smells0nitpicks. Integrate through the normal validated prepared handoff. Authenticate source/evidence applicability and perform only affected focused canonical reconciliation, including actual ordinary saved-repeat and scoped/role obligations when integration changed their inputs. The completed provider source must be an ancestor of F359consumer Base. No unresolved current public or real Source/error premise may qualify as a passed gate.
 
 Only after that genuine gate passes may INT set existing run state completed and BACKLOG/CURRENT done, clearing owner while this plan stays approved and named final debt remains pending. No AS_BUILT, SPRINT_TRACKER, final plan completion, oracle/fullworkspace/Word/CI/F286/measurement/SemVer claim follows this prefix exception. F359 retains every own fragment/property/geometry/known67 and B1-B3 obligation. Claim still requires current clean preconditions, actual doneF343, fresh exclusive worktree/target and approved-status policy. No Source continuation is implicit before the explicit normal worker grant.
+
+
+## INT local implementation and independent microscope acceptance
+
+INT fully read actual independent implementation pass1 by nonauthor334, report SHA-256 a46d41a41b174dd8a91f1a706e2eba228abed189cfaa63319f709bd690146c4b, zero defects, zero smells and zero nitpicks. INT independently reauthenticates all5089 frozen input paths from INPUTS977c45cf with zero mismatches. No confirmation pass is required. Native6ba15d67 and regression4cf93e2b are the reviewed shipping sources. Exact concrete test alias inverse preserves the earlier regressionec14e148 and all assertions, fixtures and literals.
+
+Actual current Base2 supplies five qualified semantic RED and sixteen passes after compiler0. Fixed1 and restored shipping supply the same21 actual passing functions. Ten compiled variants have distinct named semantic assertion101 outcomes, including actual failed-writer publication and equal-image COW. Earlier setup, transport, supervisor and lint failures remain immutable and earn no semantic credit. Strict4 supplies all six scoped gates0 plus two fresh public saved-repeat/edit passes. Its nineteen consumed observations are fifteen Native functions and four unchanged regression controls, not nineteen new executions. All three listed HLD intent changes were reviewed.
+
+Prepare and integration remain the next normal workflow steps, with original claim Base77128f0b retained. The approved A12 genuine LOCAL provider checkpoint is still conditional on validated integration and exact applicability reconciliation. No LOCAL completion, owner clearing, final acceptance, delivery ledger, full suite, oracle, hash49, Word, CI, SemVer, F286 or measurement claim is made by this acceptance of local implementation. Every named final rider remains pending and this plan stays approved.
