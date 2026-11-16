@@ -1,6 +1,6 @@
 # F-X373, Persist compatibility child leases before observation and qualify graceful cleanup
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none
@@ -121,3 +121,7 @@ Expected unchanged. No product/render/sample or immutable49baseline edit. Actual
 | Q-F373-2 | Preserve existing256test methods with real controlled-child and safe mock subcases, no policy skip or new remote run. | Same standing ruling. |
 
 No user choice is pending. Independent contract and all implementation evidence remain pending. This draft is not Source authorization.
+
+## INT contract adoption
+
+Approved2026-11-16 under the standing user recommendation ruling after actual independent contract pass1, reviewer /root/contract_360_fresh, report5c05181f2bd22c74cea119424a6cf04c3861e7d9ba4410ce80ba70d4e210e8d4,0defects/0smells/0nitpicks. Root fully read all four shared-wave reports and independently reauthenticated all120996 frozen files/43048064148 bytes plus exact report hashes at c9486fd1. The review freeze ended before this adoption. Approval selects the contract, not completed implementation. Formal claim, actual Base RED/fixed GREEN, full policy and implementation microscope remain required.
