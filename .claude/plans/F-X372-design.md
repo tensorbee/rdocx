@@ -124,12 +124,12 @@ Expected unchanged49entries because product bytes and samples are unchanged. Nev
 
 ## Implementation checklist
 
-- [ ] INT adopts sole canonical draft, independent contract review and approval.
-- [ ] Claim only after actual365ancestor and safe exclusive integration-test resource wave.
-- [ ] Pin Base and applicable original101evidence, no unproved reuse.
-- [ ] Edit exact50part fields within ten expected rows, all other bytes/code unchanged.
-- [ ] Both full126/70and applicable independent original-location/Source/UNCguards actually PASS.
-- [ ] Scoped strict floor and independent0D0S0N microscope.
+- [x] INT adopts sole canonical draft, independent contract review and approval.
+- [x] Claim only after actual365ancestor and safe exclusive integration-test resource wave.
+- [x] Pin Base and applicable original101evidence, no unproved reuse.
+- [x] Edit exact50part fields within ten expected rows, all other bytes/code unchanged.
+- [x] Both full126/70and applicable independent original-location/Source/UNCguards actually PASS.
+- [x] Scoped strict floor and independent0D0S0N microscope.
 - [ ] Prepare/integrate, actual A8provider gate, final rider debt explicit.
 - [ ] Final union/review/delivery only when genuinely complete.
 
@@ -152,3 +152,13 @@ Actual independent full pass1 by nonauthor334 reports zero defects, zero smells 
 Explicitly approve A8as a genuine LOCAL provider exception ONLY after actual A1-A7, both complete unfiltered126/70functions GREEN, applicable full original copied/nested/distinct-owner/factory/Field/Source/UNCguards, exact finite literal-only diff, strict scoped checks and independent implementation microscope0defects0smells0nitpicks. Preserve source/config/producer applicability and every new runtime result. Integrate by normal validated prepared handoff and authenticate exact integrated evidence boundaries, running affected focused reconciliation only when relevant inputs changed. The integrated source must be an ancestor of F338claim. Registration/approval/literal diagnosis alone cannot qualify.
 
 After that real gate passes, INT may record existing run state completed and BACKLOG/CURRENT done with owner cleared while this plan stays approved and every final rider pending. No AS_BUILT, SPRINT_TRACKER or final plan completion before actual final acceptance. This test-only maintenance changes neither product semantics nor hash49baselines and cannot authorize private F338array repins or fix its own coordinate refusals. Claim still requires current clean preflight, actual completed365ancestor, safe exclusive integration resource, fresh tree/target and approved-status policy PASS. No Source grant is implicit.
+
+## Actual formal local gate and independent implementation review
+
+Formal worker work/f-x372-codex retains immutable claim c0f1db58. INT read complete semantic handoverb5fa108f and authenticated all416members manifest7443fa42, both actual executed artifacts and every one of16positively listed, waited one-test passes. These include both unfiltered full126/70assertions, UNC, six F365and seven Source guards. Native63b32f29 and integration26925e0f are new formal-worker artifacts, separate from historical29da Base RED. Root independently reconstructed the entire current integration file from the before image and approved ten-row inventory, exactly50part entries and no other bytes. All other357compiler inputs and frozen tracked paths remain exact.
+
+INT read complete strict handover933c438f and authenticated all22members manifest8fd2c1b0. Six actual bounded checked children pass: scoped rustfmt, all-target/all-feature check, strict same-scope Clippy, prose, adapter sync and diff. Source remained frozen and earlier416/artifacts stayed exact. Historical first compiler has actual exit0 but no explicit compiler deadline or recorded PGID. Preserve that supervision limit, without inventing a receipt or promoting semantic opt1 durations to timing/RSS acceptance.
+
+Actual different-author full microscope pass1 is zero defects, zero smells and zero nitpicks, reportbc1b1f23. INT read it completely and reauthenticated both sealed input sets and all5056worker paths. The reviewer disclosed earlier F331/126authorship and audits this new F372literal-only correction, independently deriving original default owners and checking F365full-location evidence. No F372candidate, patch or runtime was authored by that reviewer. All six aspects and A1-A7local obligations pass. No confirmation review or product mutant campaign is needed for this unchanged executable behavior.
+
+Prepare and validated batch integration remain pending. Keep the plan approved, final checklist unticked and final rider debt explicit. A8still requires exact integrated source/config applicability and ancestor proof before F338claim. Consume unaffected actual worker evidence without a second broad verification or identical paperwork run. No completed status, owner clearance, delivery ledger or final acceptance follows this worker-local checkpoint alone.
