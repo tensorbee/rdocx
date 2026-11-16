@@ -10101,3 +10101,60 @@ Adopt the INT recommendation to publish secure primary Popen PID/argv/cwd launch
 Use existing sprint_workflow.py and test_sprint_workflow.py only, with controlled fake-process fault cases plus actual owned successful/timeout children, signal-mask/sentinel and finally-wait proof. Extend existing policy test methods with bounded subcases so the mandated256tests/2skips remains explicit. Require normal design/approval/claim, actual old/fixed discrimination, independent contract/implementation passes until0defects0smells0nitpicks and scoped policy/prose/adapters gates. HLD15 CI finite-process supervision is the mechanism owner. No Source/Field/API/allowance/font/layout/hash49baseline change, no remote execution or hosted CI acceptance. Only the original final Q36push/dispatch remains permitted. Registration supplies no Source grant, approval, completion or tag.
 
 F-X373 also owns Q-S961-INT-108 and Q-S961-INT-109. Honor every parent TERM captured during final persistence before returning after handler restoration. Keep initial identity-observer timeout as the original observer error, distinct from the actual case-wait timeout. Preserve first-error identity, actual waits, retained unsafe leases and the existing caller/report contract. These are same-owner acceptance clarifications, with no new feature dependency or API.
+
+
+### F-X374, Preserve companion ownership in Native document insertion
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md fragment ownership and Native insertion, 04-opc-and-packaging.md companion dependencies and relationship ownership, 10-bindings-spec.md Native insertion and held handles, 12-testing-strategy.md complete consumer and refusal evidence.
+
+Q-S961-INT-110 registers the uncovered Native import finding disclosed by PR448 at77c101edd5a8394daf9a993aaa0154285cdb7e4d. Current source-supported evidence is document.rs51852-51881 and51926-51937 plus field.rs5982-5999,6165-6168 and6858-6866. Native insert_document selects native_body_only and skips comment/note companion closure while keeping body references. append and append_with_break clone body content through their shared helper and reserve styles/numbering only. Comment ownership rejects markers without their owned definitions. This is static dataflow evidence, not a current executed RED. F287 owns comparison note custody and does not cover these three import consumers.
+
+Adopt supported selected-body dependency closure through the existing authenticated fragment importer rather than silently dropping source markers or manufacturing ownership. Preserve comment root/reply metadata, supported imported marker cardinalities, foot/endnote identities/text, owning-part relationships, unknown XML, existing destination owners and collision-safe remapping. Selecting body content must not append unrelated stories. Audit every body-reference publisher, styles/numbering policy, nested cell/textbox payload and all three Native entry points. Existing public signatures are infallible and use internal preflight expect boundaries. Design must name exact API/error/atomicity consequences and any actual in-sprint provider before approval, without silently changing a signature or publishing partial data. Coordinate F316/F318/F319 shared importer work and F292 graph policy without assuming those stories repaired these consumers.
+
+Require actual original/fixed Native cases with single/root/reply comments and ordinary notes, destination collisions, malformed or unsupported closure, source and destination held-state checks, exact package graph and save/reopen. Keep plain-body insertion and unaffected styles/numbering controls. Refusals must retain old mandatory priority and publish nothing. Use existing modules/test entrypoints, normal design/claim/independent microscope/scoped gates, HLD intent and final schema/Word/binding/hash49/resource/CI/SemVer/F286 union. Registration grants no Source, completion or native compatibility.
+
+### F-X375, Preserve row boundary XML through span and omission edits
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md table mutation ownership, 04-opc-and-packaging.md preserved raw XML, 10-bindings-spec.md Word table edits and schema sequence, 12-testing-strategy.md structural and atomicity controls.
+
+Q-S961-INT-111 registers PR448's independently uncovered row-boundary loss. Current Native table.rs2213-2237 and2324-2330 remove/insert/pop/push cells directly. Preserved row XML is indexed at direct-cell boundaries and emitted by lower table.rs217-225 and3257-3275. A terminal marker beyond the reduced cell count is omitted, and leading edits can move a range boundary onto another cell. Existing Native marker-aware helpers at1207-1227 establish a concrete policy owner. These are static source proofs, not executed failures.
+
+Adopt marker-aware removal and explicit before/after-boundary insertion semantics for span growth/narrowing and leading/trailing omission consumption/restoration. Preserve every qualified bookmark/permission marker, lexical raw payload, pairing, physical cell association and schema order, including terminal and empty boundaries. Audit all callers and equivalent raw vector publishers. Keep F293's approved finite span admission and strict omission/numbering/opaque refusals. This story does not adopt the donor's broader consumption rules or add a new API/validator/module.
+
+Require actual Base/fixed marker and retained-cell discriminators, both directions and round trips, zero/one/many markers, nested payload and incompatible/atomic controls through Native and existing Python surfaces. HLD intent, independent clean review, meaningful compiled mutations and scoped gates precede integration. Full schema/application/binding/resource/hash49/CI/SemVer/F286 and sprint gates remain pending. Existing boundary helper availability is not new implementation evidence.
+
+### F-X376, Keep semantic paragraph properties when merging table cells
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md table content and revision ownership, 04-opc-and-packaging.md preserved XML, 10-bindings-spec.md merge and section-owning paragraph contracts, 12-testing-strategy.md semantic preservation and refusal.
+
+Q-S961-INT-112 registers PR448's merge data-loss finding. Native table.rs678-685 removes all paragraph properties before lone-empty equivalence. merge_cells at1550-1564 can then omit a selected paragraph when other selected content is substantive or when a non-origin paragraph appears empty. Tracked paragraph marks, property/numbering changes, section state and visible numbering can reside in those discarded properties. F293 explicitly freezes old merge behavior. This new owner preserves the distinct defect rather than claiming it was already repaired. No current runtime reproduction is supplied by registration.
+
+Adopt a content-aware merge decision that retains paragraphs carrying revision, section or visible numbering state, preserves unknown/opaque metadata and refuses unsupported ownership before publication. Cover origin/non-origin and all-empty merges, across/down orientations, held values, saved/reopened structure and Native versus actual Python section-owner refusal. Preserve the approved ordinary-formatting-only domain and existing vertical-merge/hMerge/opaque guards. Do not silently consume a visible list number, widen span/omission admission, or replace operation-specific ownership rules with an unsupported universal classifier.
+
+Design must pin exact modeled/raw property and effective-numbering decisions, shared callers, first errors and schema placement, with discriminating actual Base/fixed assertions and meaningful mutations. Use existing files/test binaries, independent contract and implementation closure, strict scoped gates and current HLD intent. Full Word/schema/binding/Source/resource/hash49/CI/SemVer/F286/final acceptance remains pending. No Source, API, provider completion or baseline change follows intake.
+
+### F-X377, Qualify read-only process snapshots without setuid ownership assumptions
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 15-build-and-toolchain.md finite process ownership, .claude/WORKFLOW.md actual execution evidence, .claude/commands/verify.md build/artifact/semantic boundaries.
+
+Q-S961-INT-113 registers a controller protocol error exposed by both restart diagnostic batches. Each completed its workload primaries, then launched /bin/ps as a compatibility_process primary. Its effective-UID check refused ownership, preserving failed collection and an unsafe supplemental lease. The helper's strict signal guard is correct and must not be relaxed. Actual read-only observation PS-SELF-UID-OBSERVATION.json records launcher real/effective501 and the spawned ps self-row effective0/real501, with actual launch receipt, wait0 and no signals. /bin/ps is root-owned setuid. The original failed leases did not retain a mismatching tuple, so do not invent an original tuple or a fast-exit race.
+
+Adopt an explicit read-only observation protocol distinct from identity-enforced workload supervision. Fixed observer argv/cwd/executable, actual primary receipt before fallible work, checked bounded/finally wait, output/error and actual privilege distinction must remain reviewable. A setuid read-only observer receives no signal authority and cannot impersonate an ordinary same-UID workload. Keep all workload UID/PID/PPID/PGID/start checks, fresh qualified TERM20 only, no KILL, original failures and target-idle/lock/cleanup evidence. Select the smallest existing workflow/documentation/test change, with no new shipping module/file/API or environment dump. Independent design must choose the exact observer mechanism before implementation.
+
+Require controlled observation and failure/persistence/wait cases plus actual owned read-only evidence and source-restoration proof. Extend existing policy test methods so the mandated256tests/2skips remains explicit. Update canonical guidance/adapters when needed, run prose/drift and affected metadata policy, and obtain independent clean contract/implementation review. Compatibility helper4c and existing frozen controller evidence remain historical and must not be repinned to conceal failures. No product/source-credit, hosted execution, push or final acceptance follows this registration.

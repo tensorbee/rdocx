@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 398 | 340 | 30 | 24 |
-| **Total** | **729** | **622** | **30** | **73** |
+| X, Cross-cutting | 402 | 340 | 30 | 28 |
+| **Total** | **733** | **622** | **30** | **77** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -963,6 +963,14 @@ HLD14 contract before adopting contributor changes.
 
 | F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S96.1 | S | in-progress |
 
+| F-X374 | Preserve companion ownership in Native document insertion | S96.1 | L | pending |
+
+| F-X375 | Preserve row boundary XML through span and omission edits | S96.1 | M | pending |
+
+| F-X376 | Keep semantic paragraph properties when merging table cells | S96.1 | M | pending |
+
+| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S96.1 | S | pending |
+
 <!-- AUTOGEN:backlog-MX END -->
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
@@ -1187,3 +1195,14 @@ Use existing sprint_workflow.py and test_sprint_workflow.py only, with controlle
 ## F373 microscope remediation, Q-S961-INT-108 and Q-S961-INT-109
 
 Both newly registered S96.1 finding stories route to the existing running F-X373, which already owns the signal, first-error and timeout contract. No new F-ID or dependency cycle is introduced. D1 requires honoring a parent TERM captured during final persistence after the old last pending check. D2 requires distinguishing an identity-observer TimeoutExpired from the actual case-wait timeout. Adopt both independent recommendations under the standing user ruling, without changing256test methods/2skips or the result/report schema. Safe actual regression RED on Source95319, fixed GREEN and affected full policy are required. Independent implementation pass2 must reach0defects/0smells/0nitpicks before prepare. Microscope1reporta4a3531d is preserved unchanged and its proposed reproducers are still unexecuted at registration. Fullpolicy2PASS does not qualify these uncovered paths.
+
+
+## S96.1 GitHub intake, 2026-11-16
+
+The user explicitly folds new GitHub work into S96.1. Actual read-only GETs found PR448 at77c101edd5a8394daf9a993aaa0154285cdb7e4d and PR449 ate142eb084acef6cceced782968e824b3139dd423, both open against released maineb980e94. No new standalone issue was found since the prior intake. Bodies, file patches, open inventory and source-supported72row PR448 and complete PR449 mappings are retained in .claude/scratch/S96.1-github-intake-20261116-1. No contributor script, PR merge, message, push, benchmark or product gate ran.
+
+PR448 acceptance maps to F292/F293 and new F374/F375/F376. Preserve F292's source order and accepted imported cardinalities rather than donor re-authoring/refusal changes. Preserve F293's finite span and strict omission/numbering/opaque contracts. The three uncovered defects receive Q-S961-INT-110/F374,111/F375 and112/F376. Existing Issue446 F291/F294 numerical and comparison work remains due. Contributor LibreOffice and partially failing Native/Python gates are not current Word or integrated acceptance.
+
+PR449's30flat/16growing-call guards, routes, no-op/property changes and every residual/disclosed omission map to existing F285/F286/F295/F296/F297/F298/F302/F303/F310 and their actual consumer owners. Preserve F297's current Run.text first-error contract rather than implicitly accepting success beside unrelated unsavable content. F310 already owns invalid XML text refusal. No donor strict expected failure, reduced numerical target, new dependency, Python test file or archive/hash-baseline rerecording is adopted. Adapt contributions after current contract/source comparison and actual scoped proof. Full original performance/memory and final gates remain.
+
+Q-S961-INT-113/F377 separately owns the actual setuid read-only observer protocol defect. It is not another GitHub issue or permission to relax workload ownership. All four new stories are pending design and unclaimed. Exact dependencies, public contracts and risk riders require normal independent closure. Existing reviewed/completed provider states, final debt and delivery ledgers remain unchanged. Original exclusions264/281/377 and Issue381's S97 ownership remain.

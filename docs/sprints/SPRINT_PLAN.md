@@ -3599,8 +3599,8 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X346 | Expand template ranges that hold legacy form fields | S |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S |
-| F-X349 | Keep no-break and soft hyphens in field result text | S |
-| F-X350 | Render templates whose body holds a complex PAGE field | S |
+| F-X349 | Keep no-break and soft hyphens in field result text | M |
+| F-X350 | Render templates that hold argument-free complex and simple fields | S |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S |
 | F-X352 | Render nested template ranges whose inner array is empty | S |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M |
@@ -3609,6 +3609,25 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L |
+| F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M |
+| F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S |
+| F-X361 | Reuse template Source buffers for byte-identical edit plans | S |
+| F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M |
+| F-X363 | Use physical template table-child offsets in BOM parts | S |
+| F-X364 | Use physical modeled namespace-owner spans in BOM parts | S |
+| F-X365 | Return original qualified paragraph locations from template formatting | M |
+| F-X366 | Bound staged output preparation through nested revisions | M |
+| F-X367 | Bound shared-owner reuse checks | M |
+| F-X368 | Close Markdown import error priority contract | S |
+| F-X369 | Close scoped Markdown break failure-priority contract | S |
+| F-X370 | Keep plain whitespace outside Markdown emphasis spans | S |
+| F-X371 | Preserve bookmark registry membership during TOC ID permutations | S |
+| F-X372 | Align template callback aggregate expectations with original owners | S |
+| F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S |
+| F-X374 | Preserve companion ownership in Native document insertion | L |
+| F-X375 | Preserve row boundary XML through span and omission edits | M |
+| F-X376 | Keep semantic paragraph properties when merging table cells | M |
+| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -3703,6 +3722,17 @@ Q-S961-02 is answered. Repair newly produced comparisons with durable versioned 
 
 These are scope decisions. Feature designs still require semantic closure before approval, claims and implementation. No completed provider or historical release record is reset.
 
+
+
+### S96.1 GitHub intake, 2026-11-16
+
+The user explicitly folds new GitHub work into S96.1. Actual read-only GETs found PR448 at77c101edd5a8394daf9a993aaa0154285cdb7e4d and PR449 ate142eb084acef6cceced782968e824b3139dd423, both open against released maineb980e94. No new standalone issue was found since the prior intake. Bodies, file patches, open inventory and source-supported72row PR448 and complete PR449 mappings are retained in .claude/scratch/S96.1-github-intake-20261116-1. No contributor script, PR merge, message, push, benchmark or product gate ran.
+
+PR448 acceptance maps to F292/F293 and new F374/F375/F376. Preserve F292's source order and accepted imported cardinalities rather than donor re-authoring/refusal changes. Preserve F293's finite span and strict omission/numbering/opaque contracts. The three uncovered defects receive Q-S961-INT-110/F374,111/F375 and112/F376. Existing Issue446 F291/F294 numerical and comparison work remains due. Contributor LibreOffice and partially failing Native/Python gates are not current Word or integrated acceptance.
+
+PR449's30flat/16growing-call guards, routes, no-op/property changes and every residual/disclosed omission map to existing F285/F286/F295/F296/F297/F298/F302/F303/F310 and their actual consumer owners. Preserve F297's current Run.text first-error contract rather than implicitly accepting success beside unrelated unsavable content. F310 already owns invalid XML text refusal. No donor strict expected failure, reduced numerical target, new dependency, Python test file or archive/hash-baseline rerecording is adopted. Adapt contributions after current contract/source comparison and actual scoped proof. Full original performance/memory and final gates remain.
+
+Q-S961-INT-113/F377 separately owns the actual setuid read-only observer protocol defect. It is not another GitHub issue or permission to relax workload ownership. All four new stories are pending design and unclaimed. Exact dependencies, public contracts and risk riders require normal independent closure. Existing reviewed/completed provider states, final debt and delivery ledgers remain unchanged. Original exclusions264/281/377 and Issue381's S97 ownership remain.
 #### Sprint S97, Fillable PDF forms
 
 
