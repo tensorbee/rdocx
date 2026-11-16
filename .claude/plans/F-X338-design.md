@@ -1,6 +1,6 @@
 # F-X338, Expand template ranges owned by a text box
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331, F-X372
@@ -231,3 +231,10 @@ The finite table preserves A1-A8. A planned fixture must first satisfy real owne
 | F12, final,A8andrisks | Integrated full Native/Source/bindings/Python/CLI/WASM/schema/Word,49hash/seven samples,CI/threehostSemVer/F286/RSS/timing/fullverify/review/delivery | All pending.49baseline bytes immutable, expected unchanged, no Word/native/render oracle credit from package reopen and no LOCAL exception selected |
 
 The existing per-visit/root/sticky-conflict/all-index policy, strict-overlap/touching rules, BOTH replacement calls, original callback staging/atomicity and Source/Field first-error/credit boundaries remain binding. This proposal approves no API, owner, allowance or refusal change. Full independent review by an actual nonauthor must close the complete draft before formal approval/claim. The author does not self-review.
+
+
+## INT full contract approval
+
+Actual different-author full contract pass1 reports zero defects, zero smells and zero nitpicks, report564191c0. INT read it completely and reauthenticated every one of399sealed inputs with zero drift. The report discloses inherited unrelated/provider work and excludes it from fresh self-review. Its ended-review packet-location wording was mechanically clarified by its actual reviewer, with counts and conclusions unchanged. No confirmation pass is required.
+
+Approve this exact contract under the standing user ruling. Q1-Q5 are adopted as recorded, paired exclusion remains necessary, and all F0-F12 implementation and final obligations stay binding. Both actual F331/F372genuine LOCAL dependencies are integrated ancestors. Approval is not a claim, Source execution, complete implementation, LOCAL exception, current whole-canonical runtime or final acceptance. Current F371Native writer lease still bars parallel formal F338Native edits. A later claim must repin actual committed source, preserve every integrated provider and earn the named Base/fixed/variant/scoped/microscope/HLD gates. No baseline, ledger, main, push or tag action follows.
