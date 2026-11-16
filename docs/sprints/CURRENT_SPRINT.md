@@ -108,7 +108,7 @@
 | F-X368 | Close Markdown import error priority contract | S | in-progress | codex |
 | F-X369 | Close scoped Markdown break failure-priority contract | S | in-progress | codex |
 | F-X370 | Keep plain whitespace outside Markdown emphasis spans | S | in-progress | codex |
-| F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | pending | - |
+| F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | in-progress | codex |
 | F-X372 | Align template callback aggregate expectations with original owners | S | done | - |
 
 ## Sequencing note
