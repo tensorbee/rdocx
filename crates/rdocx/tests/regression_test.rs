@@ -424746,3 +424746,303 @@ fn f351_public_combined_resource_and_template_atomicity() {
     );
     assert_eq!(template.to_bytes().unwrap(), before);
 }
+
+fn fx371_public_source() -> String {
+    let headings = r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Earlier heading</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Later heading</w:t></w:r></w:p>"#;
+    let field = |levels: &str| {
+        format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \o "{levels}" \h</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p><w:p><w:r><w:t>old cache</w:t></w:r></w:p><w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        )
+    };
+    let source = format!(
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{headings}{}{}<w:sectPr/></w:body></w:document>"#,
+        field("2-2"),
+        field("1-1")
+    );
+    assert!(!headings.contains("fldChar"));
+    source
+}
+
+#[test]
+fn fx371_reverse_toc_saved_repeat() {
+    fn inventory(document: &Document) -> Vec<(Option<i32>, Option<String>, String)> {
+        document
+            .bookmarks()
+            .iter()
+            .map(|b| (b.id(), b.name().map(str::to_owned), b.text().to_owned()))
+            .collect()
+    }
+    fn main_xml(bytes: &[u8]) -> String {
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap()
+    }
+    type Fx371Marker = (String, Vec<(String, String, String)>);
+    fn markers(xml: &str) -> Vec<Fx371Marker> {
+        use quick_xml::events::Event;
+        use quick_xml::name::ResolveResult;
+        let mut reader = quick_xml::NsReader::from_str(xml);
+        let mut result = Vec::new();
+        loop {
+            let (ns, event) = reader.read_resolved_event().unwrap();
+            match event {
+                Event::Start(e) | Event::Empty(e)
+                    if matches!(ns, ResolveResult::Bound(n) if n.as_ref() == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+                        && matches!(e.local_name().as_ref(), b"bookmarkStart" | b"bookmarkEnd") =>
+                {
+                    let mut attrs = Vec::new();
+                    for a in e.attributes() {
+                        let a = a.unwrap();
+                        let (ns, local) = reader.resolver().resolve_attribute(a.key);
+                        let ns = match ns {
+                            ResolveResult::Bound(n) => {
+                                String::from_utf8_lossy(n.as_ref()).into_owned()
+                            }
+                            ResolveResult::Unbound => String::new(),
+                            ResolveResult::Unknown(n) => format!("unbound:{n:?}"),
+                        };
+                        attrs.push((
+                            ns,
+                            String::from_utf8_lossy(local.as_ref()).into_owned(),
+                            a.decoded_and_normalized_value(
+                                quick_xml::XmlVersion::Implicit1_0,
+                                reader.decoder(),
+                            )
+                            .unwrap()
+                            .into_owned(),
+                        ));
+                    }
+                    attrs.sort();
+                    result.push((
+                        String::from_utf8_lossy(e.local_name().as_ref()).into_owned(),
+                        attrs,
+                    ));
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        result
+    }
+    let source = fx371_public_source();
+    println!("F371_PUBLIC SOURCE {}", serde_json::json!({"xml":source}));
+    assert_eq!(source.matches("fldCharType=\"begin\"").count(), 2);
+    assert_eq!(source.matches("fldCharType=\"separate\"").count(), 2);
+    assert_eq!(source.matches("fldCharType=\"end\"").count(), 2);
+    assert!(source.find("2-2").unwrap() < source.find("1-1").unwrap());
+    let mut document = document_with_field_parts(&source, None, None);
+    let paragraphs = document.paragraphs();
+    assert_eq!(paragraphs[0].text(), "Earlier heading");
+    assert_eq!(paragraphs[1].text(), "Later heading");
+    assert_eq!(paragraphs[0].style_id(), Some("Heading1"));
+    assert_eq!(paragraphs[1].style_id(), Some("Heading2"));
+    let first = document.rebuild_toc();
+    println!("F371_PUBLIC FIRST_REBUILD {first:?}");
+    let first = first.expect("ordinary independent TOCs must admit");
+    assert_eq!(
+        (
+            first.entry_count,
+            first.bookmark_count,
+            first.diagnostic_count()
+        ),
+        (2, 2, 0)
+    );
+    let initial = inventory(&document);
+    println!(
+        "F371_PUBLIC ADMITTED {}",
+        serde_json::json!({"inventory":initial})
+    );
+    assert_eq!(initial.len(), 2);
+    let earlier = initial.iter().find(|b| b.2 == "Earlier heading").unwrap();
+    let later = initial.iter().find(|b| b.2 == "Later heading").unwrap();
+    assert_eq!(earlier.1.as_deref(), Some("_Toc2"));
+    assert_eq!(later.1.as_deref(), Some("_Toc1"));
+    assert_ne!(earlier.0, later.0);
+    assert!(
+        initial
+            .iter()
+            .position(|b| b.2 == "Earlier heading")
+            .unwrap()
+            < initial.iter().position(|b| b.2 == "Later heading").unwrap()
+    );
+    let saved = document.to_bytes();
+    println!(
+        "F371_PUBLIC FIRST_SAVE {}",
+        serde_json::json!({"error":saved.as_ref().err().map(ToString::to_string)})
+    );
+    let saved = saved.expect("first supported save must succeed");
+    let baseline = main_xml(&saved);
+    let baseline_markers = markers(&baseline);
+    let baseline_entries = toc_entry_signatures(&baseline);
+    let after_save = inventory(&document);
+    println!(
+        "F371_PUBLIC BASELINE {}",
+        serde_json::json!({"xml":baseline,"markers":baseline_markers,"entries":baseline_entries,"live_inventory":after_save,"initial_live_inventory":initial})
+    );
+    assert_eq!(
+        baseline_entries,
+        vec![
+            (
+                "Later heading\t1".into(),
+                "TOC2".into(),
+                Some("_Toc1".into()),
+                Some("_Toc1".into())
+            ),
+            (
+                "Earlier heading\t1".into(),
+                "TOC1".into(),
+                Some("_Toc2".into()),
+                Some("_Toc2".into())
+            )
+        ]
+    );
+    assert_eq!(baseline_markers.len(), 4);
+    let repeated = document.rebuild_toc();
+    println!("F371_PUBLIC REPEAT {repeated:?}");
+    let repeated = repeated.expect("unchanged admitted live rebuild must succeed");
+    let second = document.to_bytes();
+    println!(
+        "F371_PUBLIC SECOND_SAVE {}",
+        serde_json::json!({"error":second.as_ref().err().map(ToString::to_string)})
+    );
+    let second = second.expect("second supported save must succeed");
+    let actual = main_xml(&second);
+    let actual_markers = markers(&actual);
+    let actual_entries = toc_entry_signatures(&actual);
+    let final_inventory = inventory(&document);
+    println!(
+        "F371_PUBLIC FINAL {}",
+        serde_json::json!({"xml":actual,"markers":actual_markers,"entries":actual_entries,"live_inventory":final_inventory,"xml_equal":actual==baseline,"markers_equal":actual_markers==baseline_markers,"entries_equal":actual_entries==baseline_entries,"inventory_equal":final_inventory==after_save,"entry_count":repeated.entry_count,"allocations":repeated.bookmark_count,"diagnostics":repeated.diagnostic_count()})
+    );
+    assert_eq!(
+        (
+            repeated.entry_count,
+            repeated.bookmark_count,
+            repeated.diagnostic_count()
+        ),
+        (2, 0, 0)
+    );
+    assert_eq!(actual, baseline, "unchanged second saved main XML");
+    assert_eq!(actual_markers, baseline_markers);
+    assert_eq!(actual_entries, baseline_entries);
+    // O1: saved inventory is stable, while live numeric IDs may legitimately
+    // normalize when rebuild commits its prepared candidate.
+    let saved_inventory = |xml: &str| {
+        let parsed = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let mut result = Vec::new();
+        for content in &parsed.body.content {
+            if let BodyContent::Paragraph(paragraph) = content.as_ref() {
+                for marker in &paragraph.bookmark_markers {
+                    if marker.is_start() {
+                        result.push((
+                            marker.id(),
+                            marker.name().map(str::to_owned),
+                            paragraph.text(),
+                        ));
+                    }
+                }
+            }
+        }
+        result
+    };
+    assert_eq!(saved_inventory(&actual), saved_inventory(&baseline));
+    let names_and_text = |rows: &[(Option<i32>, Option<String>, String)]| {
+        rows.iter()
+            .map(|(_, name, text)| (name.clone(), text.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names_and_text(&final_inventory), names_and_text(&initial));
+    assert_eq!(final_inventory.len(), 2);
+    assert_ne!(final_inventory[0].0, final_inventory[1].0);
+}
+
+#[test]
+fn fx371_reverse_toc_reopen_edit_and_held() {
+    let source = fx371_public_source();
+    let mut current = document_with_field_parts(&source, None, None);
+    let report = current.rebuild_toc().unwrap();
+    assert_eq!(
+        (
+            report.entry_count,
+            report.bookmark_count,
+            report.diagnostic_count()
+        ),
+        (2, 2, 0)
+    );
+    let held = current.clone_for_staging();
+    let held_bookmarks = held
+        .bookmarks()
+        .iter()
+        .map(|b| (b.id(), b.name().map(str::to_owned), b.text().to_owned()))
+        .collect::<Vec<_>>();
+    let first = current.to_bytes().unwrap();
+    let main_xml = |bytes: &[u8]| {
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap()
+    };
+    let baseline = toc_entry_signatures(&main_xml(&first));
+    let mut reopened = Document::from_bytes(&first).unwrap();
+    let repeated = reopened.rebuild_toc();
+    println!("F371_REOPEN rebuild={repeated:?}");
+    let repeated = repeated.expect("supported reopened repeat must succeed");
+    assert_eq!(
+        (
+            repeated.entry_count,
+            repeated.bookmark_count,
+            repeated.diagnostic_count()
+        ),
+        (2, 0, 0)
+    );
+    let reopened_bytes = reopened.to_bytes().unwrap();
+    assert_eq!(toc_entry_signatures(&main_xml(&reopened_bytes)), baseline);
+    current
+        .insert_paragraph(1, "Inserted heading")
+        .set_style("Heading1");
+    assert_eq!(current.paragraphs()[1].text(), "Inserted heading");
+    assert_eq!(current.paragraphs()[1].style_id(), Some("Heading1"));
+    let edited = current.rebuild_toc();
+    println!("F371_EDIT rebuild={edited:?}");
+    let edited = edited.expect("supported current edit must rebuild");
+    assert_eq!(
+        (
+            edited.entry_count,
+            edited.bookmark_count,
+            edited.diagnostic_count()
+        ),
+        (3, 1, 0)
+    );
+    let edited_bytes = current.to_bytes().unwrap();
+    let entries = toc_entry_signatures(&main_xml(&edited_bytes));
+    println!("F371_EDIT entries={entries:?}");
+    assert_eq!(
+        entries,
+        vec![
+            (
+                "Later heading\t1".into(),
+                "TOC2".into(),
+                Some("_Toc1".into()),
+                Some("_Toc1".into())
+            ),
+            (
+                "Earlier heading\t1".into(),
+                "TOC1".into(),
+                Some("_Toc2".into()),
+                Some("_Toc2".into())
+            ),
+            (
+                "Inserted heading\t1".into(),
+                "TOC1".into(),
+                Some("_Toc3".into()),
+                Some("_Toc3".into())
+            ),
+        ]
+    );
+    assert_eq!(
+        held.bookmarks()
+            .iter()
+            .map(|b| (b.id(), b.name().map(str::to_owned), b.text().to_owned()))
+            .collect::<Vec<_>>(),
+        held_bookmarks
+    );
+    assert_eq!(held.paragraphs()[0].text(), "Earlier heading");
+    assert_eq!(held.paragraphs()[1].text(), "Later heading");
+}

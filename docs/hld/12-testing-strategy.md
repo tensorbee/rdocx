@@ -946,6 +946,12 @@ paragraph attributes and properties, entity spellings and suffixes across
 alias, default and rebound namespace cases. Complete started styles are removed
 without malformed closing tags. Duplicate properties refuse without mutation.
 Repeated rebuild and save/reopen must retain the same owned source facts.
+TOC registry regressions independently enumerate two-cycle, three-cycle, chain,
+zero, sparse, subset, empty and stale-member role images. They retain unrelated
+roles, held clones and equal-image storage identity. The public two-TOC sequence
+checks first save, unchanged live rebuild and complete second saved XML, with
+separate reopen and current-edit controls. Actual scoped reader continuation and
+qualified writer/resource refusals check first-error and no-publication ordering.
 Fresh installed Python tests exercise the existing public rebuild method.
 The entry-style and geometry regression supplies localized style ids, an A4
 section with 1417 twip side margins, a style-owned 7777 twip right tab, one

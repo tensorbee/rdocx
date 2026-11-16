@@ -28079,27 +28079,31 @@ impl Document {
             self.document =
                 crate::document::DocumentModel::unproved(CT_Document::from_xml(&updated)?);
         }
-        for (old, new) in remap {
-            let old = old.parse::<i32>().expect("bookmark remap key is numeric");
-            let new = new.parse::<i32>().expect("bookmark remap value is numeric");
-            Arc::make_mut(&mut self.identifiers)
-                .bookmark_ids
-                .remove(&old);
-            Arc::make_mut(&mut self.identifiers)
-                .bookmark_ids
-                .insert(new);
-            Arc::make_mut(&mut self.identifiers)
-                .preserved_bookmark_ids
-                .remove(&old);
-            Arc::make_mut(&mut self.identifiers)
-                .preserved_bookmark_ids
-                .insert(new);
-            Arc::make_mut(&mut self.identifiers)
-                .authored_toc_bookmark_ids
-                .remove(&old);
-            Arc::make_mut(&mut self.identifiers)
-                .authored_toc_bookmark_ids
-                .insert(new);
+        let numeric_remap: HashMap<i32, i32> = remap
+            .into_iter()
+            .map(|(old, new)| {
+                (
+                    old.parse().expect("bookmark remap key is numeric"),
+                    new.parse().expect("bookmark remap value is numeric"),
+                )
+            })
+            .collect();
+        let image = |ids: &HashSet<i32>| -> HashSet<i32> {
+            ids.iter()
+                .map(|id| numeric_remap.get(id).copied().unwrap_or(*id))
+                .collect()
+        };
+        let bookmark_ids = image(&self.identifiers.bookmark_ids);
+        let preserved_bookmark_ids = image(&self.identifiers.preserved_bookmark_ids);
+        let authored_toc_bookmark_ids = image(&self.identifiers.authored_toc_bookmark_ids);
+        if bookmark_ids != self.identifiers.bookmark_ids
+            || preserved_bookmark_ids != self.identifiers.preserved_bookmark_ids
+            || authored_toc_bookmark_ids != self.identifiers.authored_toc_bookmark_ids
+        {
+            let identifiers = Arc::make_mut(&mut self.identifiers);
+            identifiers.bookmark_ids = bookmark_ids;
+            identifiers.preserved_bookmark_ids = preserved_bookmark_ids;
+            identifiers.authored_toc_bookmark_ids = authored_toc_bookmark_ids;
         }
         Ok(())
     }
@@ -111894,4 +111898,437 @@ fn fx365_r3_default_three_forms_public_parity() {
             }
         }
     }
+}
+
+#[cfg(test)]
+fn fx371_registry_fixture(
+    ids: &[i32],
+    preserved: &[i32],
+    extra_occupied: &[i32],
+    stale_authored: &[i32],
+) -> Document {
+    let mut body = String::new();
+    for (index, id) in ids.iter().enumerate() {
+        body.push_str(&format!(
+            r#"<w:p><w:bookmarkStart w:id="{id}" w:name="_TocFixture{index}"/><w:r><w:t>A&amp;B{index}</w:t></w:r><w:bookmarkEnd w:id="{id}"/></w:p>"#,
+        ));
+    }
+    let xml = format!(
+        r#"<w:document xmlns:w="{}"><w:body>{body}</w:body></w:document>"#,
+        rdocx_oxml::namespace::W_NS
+    );
+    let mut document = Document::new();
+    document.document = DocumentModel::unproved(CT_Document::from_xml(xml.as_bytes()).unwrap());
+    let registry = Arc::make_mut(&mut document.identifiers);
+    registry.bookmark_ids = ids
+        .iter()
+        .chain(extra_occupied)
+        .chain(stale_authored)
+        .copied()
+        .collect();
+    registry.preserved_bookmark_ids = preserved.iter().copied().collect();
+    registry.authored_toc_bookmark_ids = ids.iter().chain(stale_authored).copied().collect();
+    registry.authored_bookmark_ids.insert(99);
+    registry
+        .authored_bookmark_names
+        .insert("unrelated-name-99".into());
+    registry.repeated_bookmark_ids.insert(99, 2);
+    document
+}
+
+#[cfg(test)]
+fn fx371_actual_start_ids(document: &Document) -> Vec<i32> {
+    let mut result = Vec::new();
+    for item in &document.document.body.content {
+        if let BodyContent::Paragraph(paragraph) = item.as_ref() {
+            for marker in &paragraph.bookmark_markers {
+                if marker.is_start() {
+                    result.push(marker.id().unwrap());
+                }
+            }
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+#[test]
+fn fx371_toc_registry_role_images() {
+    struct Row {
+        name: &'static str,
+        old: &'static [i32],
+        preserved: &'static [i32],
+        occupied: &'static [i32],
+        stale: &'static [i32],
+        markers: &'static [i32],
+        want_occupied: &'static [i32],
+        want_preserved: &'static [i32],
+        want_authored: &'static [i32],
+    }
+    let rows = [
+        Row {
+            name: "two-cycle-full",
+            old: &[2, 1],
+            preserved: &[1, 2],
+            occupied: &[0],
+            stale: &[],
+            markers: &[1, 2],
+            want_occupied: &[0, 1, 2],
+            want_preserved: &[1, 2],
+            want_authored: &[1, 2],
+        },
+        Row {
+            name: "two-cycle-subset",
+            old: &[2, 1],
+            preserved: &[2],
+            occupied: &[0],
+            stale: &[],
+            markers: &[1, 2],
+            want_occupied: &[0, 1, 2],
+            want_preserved: &[1],
+            want_authored: &[1, 2],
+        },
+        Row {
+            name: "three-cycle",
+            old: &[3, 1, 2],
+            preserved: &[3],
+            occupied: &[0],
+            stale: &[],
+            markers: &[1, 2, 3],
+            want_occupied: &[0, 1, 2, 3],
+            want_preserved: &[1],
+            want_authored: &[1, 2, 3],
+        },
+        Row {
+            name: "chain-unrelated",
+            old: &[2, 3],
+            preserved: &[3, 0],
+            occupied: &[0],
+            stale: &[],
+            markers: &[1, 2],
+            want_occupied: &[0, 1, 2],
+            want_preserved: &[0, 2],
+            want_authored: &[1, 2],
+        },
+        Row {
+            name: "zero",
+            old: &[0, 1],
+            preserved: &[0],
+            occupied: &[],
+            stale: &[],
+            markers: &[1, 2],
+            want_occupied: &[1, 2],
+            want_preserved: &[1],
+            want_authored: &[1, 2],
+        },
+        Row {
+            name: "sparse",
+            old: &[100, 200],
+            preserved: &[200],
+            occupied: &[0],
+            stale: &[],
+            markers: &[1, 2],
+            want_occupied: &[0, 1, 2],
+            want_preserved: &[2],
+            want_authored: &[1, 2],
+        },
+        Row {
+            name: "empty-role",
+            old: &[2, 1],
+            preserved: &[],
+            occupied: &[0],
+            stale: &[],
+            markers: &[1, 2],
+            want_occupied: &[0, 1, 2],
+            want_preserved: &[],
+            want_authored: &[1, 2],
+        },
+        Row {
+            name: "stale-member",
+            old: &[2, 1],
+            preserved: &[2, 77],
+            occupied: &[0],
+            stale: &[77],
+            markers: &[1, 2],
+            want_occupied: &[0, 1, 2, 77],
+            want_preserved: &[1, 77],
+            want_authored: &[1, 2, 77],
+        },
+    ];
+    let mut failures = Vec::new();
+    for row in rows {
+        let mut document = fx371_registry_fixture(row.old, row.preserved, row.occupied, row.stale);
+        let held = document.clone_for_staging();
+        let held_xml = held.document.to_xml().unwrap();
+        let before = (*document.identifiers).clone();
+        assert_eq!(
+            fx371_actual_start_ids(&document),
+            row.old,
+            "admitted physical fixture"
+        );
+        document.canonicalize_toc_bookmark_ids(None).unwrap();
+        let actual_markers = fx371_actual_start_ids(&document);
+        println!(
+            "F371_ROLE name={} old={:?} markers={actual_markers:?} occupied={:?} preserved={:?} authored={:?}",
+            row.name,
+            row.old,
+            document.identifiers.bookmark_ids,
+            document.identifiers.preserved_bookmark_ids,
+            document.identifiers.authored_toc_bookmark_ids
+        );
+        assert_eq!(
+            actual_markers, row.markers,
+            "actual independent allocation premise {}",
+            row.name
+        );
+        let mut expected = before.clone();
+        expected.bookmark_ids = row.want_occupied.iter().copied().collect();
+        expected.preserved_bookmark_ids = row.want_preserved.iter().copied().collect();
+        expected.authored_toc_bookmark_ids = row.want_authored.iter().copied().collect();
+        if *document.identifiers != expected {
+            failures.push(row.name);
+        }
+        assert_eq!(*held.identifiers, before, "held registry stays original");
+        assert_eq!(
+            held.document.to_xml().unwrap(),
+            held_xml,
+            "held model stays original"
+        );
+    }
+    assert!(
+        failures.is_empty(),
+        "simultaneous original-member role images differ: {failures:?}"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx371_toc_registry_cow_noop_and_equal_images() {
+    for ids in [vec![], vec![1, 2]] {
+        let mut current = fx371_registry_fixture(&ids, &[], &[0], &[]);
+        let held = Arc::clone(&current.identifiers);
+        let xml = current.document.to_xml().unwrap();
+        current.canonicalize_toc_bookmark_ids(None).unwrap();
+        println!(
+            "F371_NOOP ids={ids:?} ptr_same={}",
+            Arc::ptr_eq(&held, &current.identifiers)
+        );
+        assert!(Arc::ptr_eq(&held, &current.identifiers));
+        assert_eq!(current.document.to_xml().unwrap(), xml);
+    }
+    let mut failures = Vec::new();
+    for ids in [vec![2, 1], vec![3, 1, 2]] {
+        let mut current = fx371_registry_fixture(&ids, &[], &[0], &[]);
+        let held = Arc::clone(&current.identifiers);
+        let before = (*held).clone();
+        current.canonicalize_toc_bookmark_ids(None).unwrap();
+        assert_eq!(
+            fx371_actual_start_ids(&current),
+            if ids.len() == 2 {
+                vec![1, 2]
+            } else {
+                vec![1, 2, 3]
+            }
+        );
+        println!(
+            "F371_EQUAL_IMAGES ids={ids:?} ptr_same={} before={before:?} after={:?}",
+            Arc::ptr_eq(&held, &current.identifiers),
+            current.identifiers
+        );
+        if !Arc::ptr_eq(&held, &current.identifiers) || *current.identifiers != before {
+            failures.push(ids);
+        }
+        assert_eq!(*held, before);
+    }
+    assert!(
+        failures.is_empty(),
+        "equal role images detach or change the identifiers owner: {failures:?}"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx371_toc_registry_exhaustion_before_writer_is_atomic() {
+    let mut current = fx371_registry_fixture(&[5], &[5], &[i32::MAX], &[]);
+    let held = current.clone_for_staging();
+    let ids = Arc::clone(&current.identifiers);
+    let xml = current.document.to_xml().unwrap();
+    let package_before = current
+        .package
+        .get_part(&current.doc_part_name)
+        .unwrap()
+        .to_vec();
+    let error = current.canonicalize_toc_bookmark_ids(None).unwrap_err();
+    println!("F371_EXHAUSTION error={error:?}");
+    assert_eq!(
+        error.to_string(),
+        "table of contents exhausted the bookmark ID range"
+    );
+    assert!(Arc::ptr_eq(&ids, &current.identifiers));
+    assert_eq!(*current.identifiers, *held.identifiers);
+    assert_eq!(current.document.to_xml().unwrap(), xml);
+    assert_eq!(
+        current.package.get_part(&current.doc_part_name).unwrap(),
+        package_before
+    );
+    assert_eq!(held.document.to_xml().unwrap(), xml);
+}
+
+#[cfg(test)]
+#[test]
+fn fx371_toc_registry_scoped_reader_and_role_images() {
+    let original = fx371_registry_fixture(&[2, 3], &[3], &[0], &[]);
+    let (mut current, lineage) = crate::template::TemplateWordLineage::clone_for_staging(&original);
+    let data = serde_json::Value::Null;
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        Vec::new(),
+        Vec::new(),
+        vec![&original.document.body],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        &data,
+    )
+    .unwrap();
+    let mut sources = TemplateMainSources::default();
+    let mut context = TemplateMainWriter {
+        operation: &mut operation,
+        lineage: &lineage,
+        sources: &mut sources,
+    };
+    current
+        .canonicalize_toc_bookmark_ids(Some(&mut context))
+        .unwrap();
+    assert_eq!(fx371_actual_start_ids(&current), [1, 2]);
+    assert!(context.sources.reader_source.is_some());
+    assert!(!context.sources.model_lineage_valid);
+    let (bytes, _) = current.serialized_main_part_in(Some(&mut context)).unwrap();
+    let source = context.sources.source.as_ref().unwrap();
+    assert_eq!(bytes, source.as_bytes());
+    let xml = std::str::from_utf8(source.as_bytes()).unwrap();
+    let start = xml.find("<w:p>").expect("actual ordinary paragraph root");
+    let end = start + xml[start..].find("</w:p>").unwrap() + 6;
+    let paragraph = context
+        .operation
+        .compose_sources(&[(Some(source), start..end, &[])])
+        .unwrap();
+    let paragraph = context
+        .operation
+        .close_source_namespaces(
+            paragraph,
+            &BTreeMap::from([("w".into(), rdocx_oxml::namespace::W_NS.into())]),
+        )
+        .unwrap();
+    let texts = context
+        .operation
+        .template_replaceable_texts(&paragraph)
+        .unwrap();
+    context
+        .operation
+        .reserve_template_text_copy(texts[0].len())
+        .unwrap();
+    println!(
+        "F371_SCOPED texts={texts:?} xml={xml:?} roles={:?}",
+        current.identifiers
+    );
+    assert_eq!(texts, ["A&B0"]);
+    let mut expected = (*original.identifiers).clone();
+    expected.bookmark_ids = HashSet::from([0, 1, 2]);
+    expected.preserved_bookmark_ids = HashSet::from([2]);
+    expected.authored_toc_bookmark_ids = HashSet::from([1, 2]);
+    assert_eq!(
+        *current.identifiers, expected,
+        "scoped actual reader must preserve original role images"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx371_toc_registry_text_copy_refusal_is_separate() {
+    let data = serde_json::Value::Null;
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        &data,
+    )
+    .unwrap();
+    let actual = operation
+        .reserve_template_text_copy(usize::MAX)
+        .unwrap_err();
+    let repeated = operation.reserve_template_text_copy(0).unwrap_err();
+    println!("F371_TEXT_COPY actual={actual:?} repeated={repeated:?}");
+    assert_eq!(actual.to_string(), repeated.to_string());
+}
+
+#[cfg(test)]
+#[test]
+fn fx371_toc_registry_actual_word_refusal_precedes_role_assignment() {
+    let original = fx371_registry_fixture(&[2, 3], &[3], &[0], &[]);
+    let (mut current, lineage) = crate::template::TemplateWordLineage::clone_for_staging(&original);
+    let xml = format!(
+        r#"<w:p xmlns:w="{}"><w:fldSimple w:instr="CUSTOM"><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p>"#,
+        rdocx_oxml::namespace::W_NS
+    );
+    let data = serde_json::Value::Null;
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        vec![("/word/header1.xml", xml.as_bytes())],
+        Vec::new(),
+        vec![&original.document.body],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        &data,
+    )
+    .unwrap();
+    let source = operation
+        .compose_sources(&[(None, 0..0, xml.as_bytes())])
+        .unwrap();
+    let parsed = operation.source_paragraph(&source);
+    println!("F371_WORD_READ result={parsed:?}");
+    let parsed = parsed.expect("A8 premise: real generated Field reader must admit");
+    assert_eq!(
+        parsed
+            .runs
+            .iter()
+            .flat_map(|run| &run.content)
+            .filter(|content| matches!(content, RunContent::Field(_)))
+            .count(),
+        1
+    );
+    let repeated = operation.repeat_source(&source);
+    println!("F371_WORD_REPEAT error={:?}", repeated.as_ref().err());
+    let refusal = repeated
+        .err()
+        .expect("A8 premise: generated Field repeat must refuse");
+    let expected_error = Error::Oxml(refusal).to_string();
+    let ids = Arc::clone(&current.identifiers);
+    let before = current.document.to_xml().unwrap();
+    let mut sources = TemplateMainSources::default();
+    let mut context = TemplateMainWriter {
+        operation: &mut operation,
+        lineage: &lineage,
+        sources: &mut sources,
+    };
+    let outcome = current.canonicalize_toc_bookmark_ids(Some(&mut context));
+    println!(
+        "F371_WORD_PATCH outcome={outcome:?} roles={:?}",
+        current.identifiers
+    );
+    let error = outcome.expect_err("actual sticky Word failure must prevent the patch");
+    assert_eq!(
+        error.to_string(),
+        expected_error,
+        "existing Word first-error family"
+    );
+    assert!(
+        Arc::ptr_eq(&ids, &current.identifiers),
+        "failed patch must not publish roles"
+    );
+    assert_eq!(*ids, *current.identifiers);
+    assert_eq!(current.document.to_xml().unwrap(), before);
+    assert!(context.sources.reader_source.is_none());
 }

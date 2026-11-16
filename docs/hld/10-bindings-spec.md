@@ -2070,6 +2070,14 @@ explicit output and reports the counts through a schema-1 main-story record.
 Python exposes the same operation and returns diagnostics as an immutable tuple
 with a derived `diagnostic_count` property. WASM does not expose this operation.
 
+TOC bookmark ID canonicalization preserves occupied, preserved and authored-TOC
+membership as simultaneous images of each original role set. Unmapped members
+survive, and absent membership is not promoted. The existing writer and reparse
+succeed before registry assignment. Unchanged role images retain shared registry
+storage. Repeated rebuild and save preserve the saved marker graph and targets,
+while live numeric IDs follow the committed model under the existing save
+normalization and installation policy.
+
 The same existing rebuild methods and CLI command support one finite
 heading-simple form, without new arguments, defaults or report fields. It is
 an unlocked qualified fldSimple exactly adjacent inside a direct main-body
