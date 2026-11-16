@@ -152,3 +152,10 @@ The intended public result and discriminating cases are concrete. Exact actual F
 | Q-F352-4 | Evidence | Reconstruct and assert actual current/provider G10c and controls, never recover missing source by assertion or treat print exit0 as GREEN |
 
 No new user question, approval, product source slot or independent self-review is requested.
+
+
+## New actual current-worker reproduction, no provider completion
+
+F338formal worker on originald106Base plus its exact coordinate repair supplies a new reached reproduction, remaining1packet495/43420b70, HNDe9ec391e. Root fully read and authenticated all495members. Boxed v1has actualDocument.from_bytes, qualified owner1/originalsnapshots8, five exact marker paragraphs and groups firstitems[] thenitems[b1]. Desiredb1/count1instead refuses document fragment main body is empty. Ordinary body v1/legacy observations independently give the same error. Boxedlegacy/formatter remain unreached. This is that worker's actual artifact, not a fresh canonical/provider-Base execution or an instrumented choice among three same-string sites.
+
+The registered F352boundary now blocks F338A3without a waiver. F338preserves its dirty carried branch/target and releases Native source scheduling. This evidence does not approve F339orF352, remove F352's provider edge, permit a general nonempty-guard removal or infer every new field/related-owner state. F339still must not depend on F352. Its scope/drain and all transitive actual provider gates remain required before this design can be independently closed and implemented. New evidence narrows the future trace, with original failure artifacts and every desired success retained.
