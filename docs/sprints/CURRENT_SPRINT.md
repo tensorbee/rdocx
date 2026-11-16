@@ -85,7 +85,7 @@
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | in-progress | codex |
-| F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | pending | - |
+| F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | in-progress | codex |
 | F-X349 | Keep no-break and soft hyphens in field result text | M | pending | - |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S | pending | - |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | in-progress | codex |
