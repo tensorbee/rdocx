@@ -1254,3 +1254,23 @@ F-X381 registers the separate current General/Python/internal rich fragment gap 
 ## Imported property-source contract amendment, Q-S961-INT-121
 
 Independent F376 contract pass1 reports1defect/0smells/0nitpicks. Typed pPr finiteness does not prove that imported docDefaults, default paragraph/base-chain or table/conditional property source lacks opaque root or modeled-child attributes. Adopt D1 within existing F376 A4/A5 and LOCAL context acceptance: choose a bounded authoritative selected-source/current-projection rule from existing modeled_xml, source_xml and raw_xml carriers before approval. Distinguish same-typed clean and opaque sources, retain when proof is unavailable, preserve ordinary same-source positives and evaluate actual typed edits after import. Specify selected physical occurrences and namespace-only wrappers. No general XML interpreter, F293 policy change, new product F-ID, implementation result or provider completion follows this same-owner amendment. F379 remains blocked on the actual approved and completed F376 LOCAL provider.
+
+
+## Diagnostic inner first-error amendment, Q-S961-INT-122
+
+F348 successor preparation exposed the retained stage() lifecycle at base4-green2-controller-proposal2/controller.py:399-401. After capturing the original helper exception, unguarded log/lease hashing can replace it. A later SUMMARY persistence error also lacks a supplemental record when an earlier error exists. Root inspected and adopts a separate metadata successor correction within existing F348 diagnostic acceptance: independently bound each fallible post-stage observation and summary persistence, retain the exact original exception/result, append later failures in order and keep every such failure disqualifying. Preserve the binding-only Base5 proposal and prior actual runtime unchanged. The actual Base4 attempt had no injected hash/persistence fault, so its setup-failure outcome is not relabelled or invalidated. Require exact-diff review/authentication and bounded controlled failure cases before a new real execution grant. No product defect, Source change, new F-ID, framework, helper change, status transition, runtime acceptance or dependency completion follows this same-owner amendment.
+
+
+## Selected-story roster provider edge, Q-S961-INT-118
+
+The F380 design selects F378's concrete actual source-owner roster, including selected header/footer XML before pruning. Adopt F380 to F378 as a formal completion edge, requiring its explicitly approved physical roster LOCAL observations and integrated source ancestor before claim. No story status, Source implementation or provider completion changes. F374 also remains dependent on F378.
+
+
+## Selected modern-map provider edge, Q-S961-INT-120
+
+F381 design consumes F378's actual selected-comment roster and the original single allocator-produced comment and paragraph maps. Adopt the concrete F381 to F378 completion edge, no F380 edge. F378 retains exact ordinary-map spelling/content/order and actual source-part identity, with physical coherence assertions in its genuine LOCAL. F381's separate modern case-qualified view must not change that provider's existing ordinary policy. Actual main-part relationships remain distinct from comments-definition ownership. Neither draft contracts nor map descriptions qualify completed source/provider acceptance.
+
+
+## Provider-readiness metadata amendment, Q-S961-INT-123
+
+Independent F379 contract pass1 reports0defects/1smell/0nitpicks. Adopt S1: reconcile its Q121 row to the actual independently clean and approved F376 contract, retaining actual completed LOCAL/integrated source as the claim barrier. This same-owner metadata correction changes no F379 mechanism, Source, acceptance threshold, provider completion or final gate. Require independent pass2 before approval.

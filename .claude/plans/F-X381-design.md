@@ -1,0 +1,421 @@
+# F-X381, Preserve selected modern comment metadata during fragment import
+
+**Status**: draft
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X378
+**Test gate**: regression
+
+Draft under `/run-sprint` and Q-S961-INT-120. Root adopts the concrete F378
+provider edge and will reconcile its sole contract and shared registration
+before approval. This sole plan is the only authored artifact. No Source,
+execution, target, status, completion, policy or cleanup follows. Independent
+contract review and topological approval are required.
+
+## Problem
+
+Current General/Python/internal rich import transports selected comments and
+commentsExtended but not their implicit commentsIds/commentsExtensible rows.
+The fragment retains the original package, yet field.rs:5984-6000 selects
+comment identities without a modern companion preflight. Its :6105-6162
+relationship scan sees explicit comments XML relationships, not the modern
+main-owner implicit relationships. The closure at :8785 follows only seeded
+edges. comments.rs:1207-1299 allocates comment and paragraph IDs and copies
+comments/Extended without transporting or refusing modern ownership.
+
+The bounded witness is an internal full111 comment root, actual final comment
+paragraph ID, relationship-resolved commentsIds row with valid eight-hex
+durable ID and matching commentsExtensible row. The current modern ownership
+reader is `crates/rdocx/src/comments.rs:4242-4333`, not an HLD10 location.
+`crates/rdocx/tests/regression_test.rs:63481-63563` constructs relocated
+/annotations/ids.xml and extensible.xml, including opaque payload, and calls
+open/ownership validation. This design did not execute that fixture or the
+import. Source-supported omission is not an observed public admission or RED.
+
+## Spec reference
+
+- `docs/hld/14-development-backlog.md`, F-X381/Q-S961-INT-120, complete selected modern ownership with exact maps, actual relationship authority, atomic unsupported cases and preserved unknown payload.
+- `docs/hld/04-opc-and-packaging.md:1190-1197`, selective owned modern rows, final paragraph/durable linkage and unknown root/entry preservation. This removal contract supplies existing ownership facts, not evidence that transport already works.
+- `docs/hld/10-bindings-spec.md:1840-1849` and :5203, General/Python companion closure and atomic publication.
+- `docs/hld/03-architecture.md`, actual physical comment/source ownership and shared fragment importer.
+- `docs/hld/12-testing-strategy.md`, native/binding provenance, semantic graph observations and final schema/application qualification.
+- `.claude/plans/F-X378-design.md`, finite selected-owner roster and actual single-allocation comment/paragraph map provider. Its contract amendment and independent approval remain pending at drafting.
+
+## Approach
+
+Extend existing comments.rs ownership/row-span mechanisms and field.rs import
+and identity edits. Use necessary existing document.rs private Source/part
+publication seams. No new shipping module/file, trait, generic, schema framework,
+copier, public Source API, comment API, raw grammar or Native transport policy.
+F374's prospective Native-only refusal is not a General policy. F378 owns
+ordinary note/comment closure, and F380 owns H/F-only style/list dependencies.
+
+### Concrete actual allocator result from F378
+
+The shared private result in existing comments.rs is proposed as:
+
+```rust
+pub(crate) struct FragmentCommentImport {
+    pub(crate) source_owner: Option<String>,
+    pub(crate) selected_comment_ids: Vec<i32>,
+    pub(crate) comment_ids: BTreeMap<String, String>,
+    pub(crate) paragraph_ids: HashMap<String, String>,
+}
+```
+
+`import_fragment_comments_staged` receives the actual source comments-definition
+part as an additional private input and returns this result. It retains the
+maps produced by its one existing comment/paragraph allocation pass at
+comments.rs:1224-1238. selected_comment_ids follows selected source definition
+order, not HashSet iteration. comment_ids maps old decimal identities to actual
+new IDs. paragraph_ids retains the exact existing HashMap keys, values, original
+spelling, allocator order and lookup behavior. It is not normalized or regenerated
+by F378. source_owner is Some of the actual comments-definition part whenever
+selected IDs exist. Empty selection returns None and empty vectors/maps without
+a new owner lookup/error or allocation of modern or ordinary parts. F381 builds
+a separate bounded case-qualified matching view for its modern rows, rejecting
+selected ambiguity under this story's policy rather than changing ordinary import.
+
+field.rs uses comment_ids for its current main/note/H/F reference patching.
+F381 consumes the same result and F378 selected physical roster. It does not
+replay the importer, infer the map from output position or allocate substitute
+paragraph IDs. A private return extension is not a new public API. Original
+comment/paragraph allocation/error ordering and source definition order stay
+unchanged. The result is temporary unpublished input, not a cache or read credit.
+
+### Authoritative selected modern ownership
+
+The result's source_owner is the actual comments-definition PART. Resolve
+comments, commentsExtended, commentsIds and commentsExtensible relationships
+from the separately retained actual source owning MAIN part, using the existing
+relationship types and owner-local target resolution at comments.rs:3931. Do not assume
+/word filenames, read another owner's .rels or equate identical rId spellings.
+The two modern relationships are:
+
+- `http://schemas.microsoft.com/office/2016/09/relationships/commentsIds`.
+- `http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible`.
+
+Qualified direct rows are cid:commentsIds/cid:commentId in
+`http://schemas.microsoft.com/office/word/2016/wordml/cid` and
+cex:commentsExtensible/cex:commentExtensible in
+`http://schemas.microsoft.com/office/word/2018/wordml/cex`.
+Use existing namespace-aware `comment_part_entries:3645` spans and ownership
+linkage from `comment_owned_graph_at:4170-4347`, with a bounded private selected
+projection if needed. Do not duplicate its graph interpreter in a new module.
+
+Select only rows owned by F378's selected comment closure. commentsIds paraId
+must resolve to the selected comment's actual final paragraph, as the existing
+reader requires. commentsExtensible durableId must resolve through that selected
+commentsIds row. commentsExtended parent links retain the existing actual
+comment graph and F378 paragraph map, including supported older parent links
+to another actual paragraph of the parent at comments.rs:2518-2535. Do not
+reinterpret a modern terminal paraId as any paragraph with matching text.
+Match hex identities case-insensitively and patch each original lexical spelling
+by its actual expanded qualified attribute. Preserve row order from source.
+
+Legacy absence remains absence. commentsIds without extensible is supported
+when selected ownership is provable. Extensible without a matching selected
+commentsIds durable linkage refuses. Missing rows are not synthesized to make
+an incomplete selected graph pass. A present part may contain other complete
+unselected rows. They do not become copied merely because the part is selected.
+No modern parts are authored for zero selected modern rows.
+
+### Comment, paragraph, parent and durable maps
+
+Comment and paragraph maps are the actual F378 result. Parent links use the
+same paragraph map, not a new independently reserved parent identity. Retain
+existing comment model payload and paragraph order.
+
+Build one temporary durable map for the selected source owner/identity. Reserve
+all destination occupied durable identities from its actual relationship-resolved
+commentsIds/extensible graph, including unrelated rows and earlier copies.
+Visit selected commentsIds rows in source physical order. Preserve a valid
+noncolliding source durable ID and its spelling. On collision, use existing
+`allocate_para_id_from_occupied:3038` with this durable occupied set, preserving
+its max+1 then bounded first-free positive fallback and uppercase08X formatting.
+This is reuse of an existing numeric allocator, not a new public identifier
+domain or claim that paraId and durableId are interchangeable. Its actual
+Result remains fallible and disqualifying. Never call an unchanged equivalent
+destination row a reused comment: the copied comment has its own actual new
+paragraph identity and owned row.
+
+Normalize lookup keys only. Numeric zero and FFFFFFFF are valid eight-hex
+durable inputs under the current ownership reader. Preserve zero when free.
+Allocation does not wrap. Case variants of the same u32 collide. Keep actual
+new durable choices occupied across selected rows and repeated record copies.
+Do not use random values, source comment numbers or rIds as durable authority.
+
+Apply final para/parent/durable edits simultaneously to exact selected row
+attribute ranges. Extend existing qualified identity patching at
+field.rs:16884 only for the exact cex direct entry durableId case, or implement
+the substantive row-local adaptation in existing comments.rs. No opaque
+descendant-wide rewrite. Existing REF-f Extended/Ids consumers retain their
+current behavior and controls. Two maps1->2,2->3 must not cascade. Foreign
+same-local attributes and producer values equal to an old ID remain exact.
+
+### Selected unknown payload and destination publication
+
+Retain exact selected entry slices, including unknown attributes/children,
+text and existing order. Namespace-close each selected slice using its actual
+captured source scope before insertion, as existing REF companion extraction
+does at field.rs:16642-16660. Modify only the proved owned identity values and
+supported actual relationship attributes. A source wrapper alias, rebound
+prefix or inherited namespace must not change selected expanded names.
+
+Resolve each destination modern part through its own comment owner. An existing
+valid relationship/part is the destination container. Append only selected
+mapped rows before its qualified root end, preserving every preexisting byte,
+row, root attribute, unknown sibling and relationship. Do not replace the whole
+part with source XML, deduplicate equal rows or reuse stale source paraIds.
+Handle a qualified self-closing destination root by the smallest root expansion,
+preserving its existing attributes and unknown payload. Its owned meaning is
+unchanged except appended selected rows.
+
+If absent, reserve a preferred modern part name through the existing Identifier
+allocator and establish the relationship on the actual destination owner with
+existing checked allocation and content-type mechanisms. Use the source's
+actual qualified modern wrapper and content-type entry, not a suffix guess.
+Retain unknown source root payload in this new container while removing all
+unselected qualified owned rows. The row-span selection must leave other raw
+source bytes unchanged and retain source namespaces. Do not interpret foreign
+same-local children as owned rows.
+
+A source wrapper with opaque non-namespace root attributes or unknown direct
+root children cannot simply donate them to an already different destination
+wrapper. For append into an existing part, supported source envelope is
+namespace-only with ordinary XML whitespace around owned rows, or an exact
+equivalent preserved envelope after removing all qualified owned rows and
+closing namespace scopes. Otherwise refuse atomically with Error::Other,
+`document fragment modern comment root payload cannot be merged without changing ownership`.
+This is the concrete conservative unproved-root-merge boundary under Q120,
+not blanket modern refusal. Fresh-container opaque-root transport and opaque
+selected entry transport remain supported positives. Existing destination
+opaque root payload is always preserved. Never silently discard either root's
+unproved payload to turn the merge green.
+
+Discover explicit relationship references in selected row payload under that
+row's actual source part owner. Use the existing OPC copier/part-local relationship
+map and current General versus rich external policy. Missing/ambiguous targets
+or unsafe embedded renamed targets refuse through existing checks. Unknown
+payload without a supported relationship attribute is preserved, not scanned
+for invented global IDs. Modern parts shared by two distinct comment owners
+are ambiguous and refuse through existing ownership rules. Reusing an unrelated
+destination leaf must preserve its current users, as under F378's copier policy.
+
+### Refusal, first errors, Source and atomicity
+
+New modern checks run only when selected modern rows or selected modern
+relationships demand them. Do not validate or repair unrelated legacy comment
+owners to manufacture a preflight. Prove selected linkage, and ambiguity of
+keys that can affect it. Preserve unrelated destination rows byte-for-byte.
+Unselected opaque payload is not a reason to reject an otherwise provable
+selected row, subject to the explicit root-envelope merge boundary above.
+
+Selected malformed XML/root/qualified attributes, external or duplicate implicit
+owner relationships, missing targets, absent/ambiguous terminal para linkage,
+invalid/duplicate durable IDs, unresolved parent links and cyclic selected
+thread ownership refuse. Use existing Error::Other paths/messages where an
+existing helper supplies the result. No valid ordinary full111 graph is refused
+merely because modern metadata exists. General still does not adopt F374's
+prospective point/pair or Native-only modern policy.
+
+Preserve the existing import prefix and F378 actual allocation Results before
+surfacing newly demanded modern failures. Old malformed bookmark/relationship,
+partial-count or ordinary comment-parent failure wins over a competing modern
+failure when it already has priority. Earlier pure discovery may retain its
+Result, but may not move an effectful Source operation ahead of its original
+point or replay a callback. Retain late modern allocation/publication errors,
+including failures after ordinary comment allocation, without partial commit.
+Characterize actual predecessor classes/messages before asserting RED or a
+preserved first error. A current successful silent omission and a current
+mandatory refusal are different observations.
+
+Some template Source retains actual related source identity/read/preparation
+and uses existing operation-owned source edits/publication. None retains its
+actual Bytes path. Do not replace a modern Source read with an uncredited
+model snapshot, increase quota, grant roles, reset errors or relabel a Source
+failure as a semantic pass. Actual Source lineage and resource work remain due.
+The owning context is passed through the existing importer, not reconstructed
+from a package filename. F378 provider must establish the real roster/maps.
+
+The outer candidate/reopen/single commit remains document.rs:40776-40826,
+and Python uses publish_api_candidate at Py document.rs:14520. All refusal
+paths leave source, destination package/model/identifiers and every pre-call
+live owner unchanged. Independent rich output lists and shared section/template
+candidates publish only under their existing success contract. Existing comment
+editing/removal/terminal-paragraph publication laws remain unchanged, including
+comments.rs:4153's refusal to rewrite imported commentsIds after a different
+comment-paragraph edit. This transport story does not relax those laws.
+
+## Consumer map and public behavior
+
+| Consumer | Existing entry/policy | Evidence |
+|---|---|---|
+| General | Document::import_fragment(&mut self, &ContentLocation, &DocumentFragment, FragmentConflictPolicy) -> Result<()>, document.rs:40776 -> field.rs:5615/5843, current external policy | G and U rows, both conflict policies |
+| Python | Document.insert_document(other, *, at, policy=None) -> None, Py document.rs:14491, actual General candidate | Same input installed test, held/fresh and refusal state |
+| Rich independent | Document::mail_merge_rich(&MailMergeData, Option<&mut dyn FnMut(&MailMergeFormatContext, &mut MailMergeFormattedText) -> Result<()>>) -> Result<Vec<Document>>, field.rs:5190/5595, external=false | R-SEPARATE, every returned document |
+| Rich sections/regions | mail_merge_sections_rich with same arguments -> Result<Document>, field.rs:5236, existing MailMergeRecord.regions and MailMergeValue::Fragment(Vec<u8>) | R-SECTIONS/R-REGIONS, each record occurrence |
+| Template Source | template_import_repeated_blocks, document.rs:54050/54121, actual Source selection and Some evaluation/input | S-SOME and repeat rows |
+| Template bytes | Actual Bytes selection/None at document.rs:54152 | S-NONE, not a Generic None substitute |
+| Native insert/append | Existing body-only behavior remains separately owned by F374 | Old controls, no Native modern transport claim |
+
+DocumentFragment::from_range(&Document, &ContentLocation, &ContentLocation,
+bool) -> Result<Self> and all public legacy/grammar1/formatter signatures remain
+unchanged. Python bool at TypeError, usize/location errors, empty-source no-op,
+policy defaults, return None, staleness and publication policy stay current.
+No public numeric unit, rounding, optional argument or error class is added.
+
+## Dependency readiness and pins
+
+F381 concretely depends on F378's selected physical roster and its single actual
+comment/paragraph allocation result. Root adopts this edge under Q120 and will
+reconcile HLD/records and F378's sole private-result/LOCAL contract. F378's
+existing G/N/S LOCAL must assert source-owner identity, selected graph and
+map-to-actual imported definition/paraId coherence even before modern transport
+exists. Current provider is draft/pending. Approval is topological, and claim
+requires the genuine approved LOCAL checkpoint actually passed, clean independent
+implementation review/scoped HLD evidence, normal integration and a completed
+provider ancestor on the consumer Base. No name-only interface or guessed map
+unblocks implementation. F380's style/list maps are not consumed, so no F380
+edge is selected. Shared-file overlap is exclusive scheduling, not a dependency.
+
+Current preparation pins, SHA-256, reauthenticate integrated Base before Source:
+
+| Input | Identity |
+|---|---|
+| comments.rs | 793ce2d3629ea24dcd0ad72ea5ebf0ce3e072c7bad998202e2fbecd584055daf |
+| field.rs | a90eaa01477d64fbde3b6c4f7926a465adf8587fc89d97eecdcc7d2e7f8982d3 |
+| document.rs | 6ba15d6715602be611a9f7a136e87ebad180565d316c7f2e87817903f208aa87 |
+| Python document.rs | e6ba9c7ac30b7ee5da491443b7045ddc141136ca6451220321abf9d2deeae8b9 |
+| regression_test.rs relocated fixture | 4cf93e2bbce4829efc77698106565b8aea47b28d34f3ab729738b6c9f9590978 |
+
+The F378 sole plan is being amended by INT during this draft. Its exact approved
+hash and actual private result acknowledgment must be recorded before claim.
+Do not substitute its earlier8a269c1e draft for the final provider contract.
+
+## Acceptance criteria
+
+| ID | Input/setup | Expected observation | Evidence |
+|---|---|---|---|
+| A1 | Internal full111 selected root with terminal paraId, commentsIds and matching extensible row, relocated parts | Selected comment/paragraph/durable graph transported completely through actual owner relationships, unknown selected payload retained | G rows, tests-only predecessor actual admitted omission RED and fixed saved/reopen GREEN |
+| A2 | Zero/one/many selected threads, reply closure and unselected complete thread | Exactly selected definitions/modern rows, actual parent/paragraph maps, no unselected row leakage or blanket modern refusal | L/R rows, literal complete graph/row sets |
+| A3 | Paragraph/durable collision, noncollision, case variants, zero/FFFFFFFF and repeated records | Single actual F378 paragraph map, deterministic durable choice without wrap/cascade, unrelated destination rows/owners exact | C rows, literal expected identities and original byte spans |
+| A4 | Existing/fresh modern parts, equivalent/conflicting root envelopes, opaque selected entry payload | Existing container appended selectively, fresh wrapper preserves unknown payload, unproved root merge refuses atomically | U/X rows, exact source/destination root and entry slices |
+| A5 | Rich independent/combined/nested-region and template Some/None repeat | Every actual occurrence owns complete graph, original callback/first-copy/source policy | R/T/S rows, actual output and Source observations |
+| A6 | Missing/ambiguous/malformed/unsafe and late allocation/publication, competing old errors | Exact old mandatory first cause retained, new demanded failures atomic with complete source/destination/live-state preservation | E rows, actual Base/fixed Result classes/messages |
+| A7 | Actual installed Python same frozen General input | Public result/part graph and held/fresh policy correct, source/unrelated owners unchanged, atomic refusal | Existing test_core.py function below |
+
+## Test matrix
+
+Use one proposed aggregate in existing document.rs cfg(test), selector
+`document::tests::f381_selected_modern_comment_transport`. Its exact28named
+rows below form the finite local roster. Freeze actual inputs/calls/expected
+identity vectors and positive membership before product Source repair.
+
+| Labels | Bounded setup and deciding observation |
+|---|---|
+| G-DEFAULT, G-RELOCATED, G-RENAME | Full111 root, ordinary and relocated implicit targets, reuse_equivalent and rename_all policies. Exact paragraph/durable graph and selected opaque entry attrs/children |
+| L-ZERO, L-LEGACY, L-IDS, L-MANY | Zero selection makes no modern parts, legacy absence preserved, valid Ids-only graph, two selected threads plus one unselected thread. Exact row sets and source order |
+| C-PARA, C-DURABLE, C-CASE, C-BOUNDARY | Host paragraph/durable collisions, noncollision partner, mixed-case keys, zero/FFFFFFFF source values. Qualify allocator max+1 and first-free fallback using small occupied sets with MAX present, no fabricated full-space exhaustion |
+| U-FRESH, U-APPEND, U-ROOT-REFUSE | New modern containers preserve source root/entry unknown payload. Existing opaque host container with clean source appends only selected rows. Unequal opaque source envelope refuses with full state unchanged |
+| R-SEPARATE, R-SECTIONS, R-REGIONS | Two independent records, two combined section records, two nested-region occurrences, reply graph and complete own modern maps in every output |
+| T-LEGACY-0, T-LEGACY-1, T-LEGACY-2, T-GRAMMAR1, T-FORMATTER | Actual public0/1/2copy legacy, grammar1 and formatter repeats. First-copy/held/shared exclusions and callback vectors unchanged |
+| S-SOME, S-NONE | Actual Source selection and actual Bytes fallback, existing operation context/results, selected related owner and actual map coherence |
+| X-ALIASES | Alias/namespace-closure and foreign same-local attributes, same literal rId in distinct owners. Only qualified owned identity attributes patched, actual row-part resources follow their own .rels |
+| E-LINKAGE, E-OWNER, E-OLD-FIRST | Independently invalid/duplicate durable, absent terminal linkage/parent cycle. Missing/duplicate/external implicit owner relationship. Old bookmark/ordinary parent failure versus new modern failure. Actual first cause and entire state |
+
+The28labels are membership, not28tests or observed passes. E-OWNER includes
+a genuine late checked relationship/part allocation or publication failure after
+earlier ordinary allocations, preserving candidate/identifier/live-state snapshots.
+No compile/setup/preflight failure can stand in for the semantic omission in G.
+L-MANY includes commentsExtended replies using the actual accepted parent law.
+Malformed source controls must first qualify actual predecessor admission/error,
+then assert the chosen new unsupported behavior without claiming it already
+refused. Do not simplify away a root/owner failure to obtain a green row.
+
+Saved/reopened validate_comment_ownership proves the package graph at its
+actual relationship-resolved owner. Also compare complete selected and unselected
+row sets, raw payload and exact imported comment/paragraph/durable maps. A
+validator pass without preserved modern rows is insufficient. Reopen is not
+native Word/schema compatibility or held alias evidence.
+
+## Test plan
+
+The one test gate is **regression**. Existing document.rs/comments.rs lib tests,
+existing regression_test.rs and test_core.py are the carriers. No new test file,
+shipping file or integration binary.
+
+| Timing | Category | Bounded work | Evidence |
+|---|---|---|---|
+| Tests-only predecessor | regression | New exact28row aggregate on actual integrated F378 provider Base | Real full111 admission and silent modern loss, actual setup/refusal classification and complete artifact/source/log identity |
+| Local fixed | regression | Same aggregate and affected existing relocated removal/REF-f/comment publication controls | Every row correct and original selective removal/last-paragraph publication policy unchanged |
+| Local fixed | regression | Sequential meaningful compiled Source-restored mutants | Skip Ids/extensible copy, wrong paragraph/durable map, cascade IDs, global filename/rId lookup, lose unknown payload, replace old root/first error or early commit. Actual named semantic assertion failure, not compile/setup kill |
+| Installed binding | regression | Proposed `test_fragment_selected_modern_comment_metadata` in existing test_core.py | Same frozen General source, real insert_document, installed extension/interpreter identity, complete parts and held/fresh/refusal state |
+| Scoped | workflow | `/verify --scoped F-X381`, HLD/prose/drift, actual independent microscope until0D0S0N | Exact restored Source, normal prepare/integrate, no design-stage completion |
+| Final integrated union | qualification | Full original comment/F316/F318/F319/fragment controls, SDK3.0.1 Office2019/2021 MaxErrors0 and Word16.115, installed Python versions/typing/WASM | Real modern metadata native/application/binding outcomes, not inferred from XML |
+| Final integrated union | qualification | Source/Field/resource/performance, hash49/seven samples, F286 NativeAll/PythonAll/quiet final RSS timing, authorized CI, three-host SemVer/F321, full verify/review | All original acceptance and budgets retained |
+
+No execution is authorized here. Later Rust1.97.1, locked/offline/jobs2 and
+RUST_MIN_STACK8388608 use an exclusive per-tree target and bounded background
+logs under actual Source/compiler grants. No tests/policy/compiler overlap,
+target reuse, quota increase or hash-baseline re-record. INT runs prescribed
+256tests/2skips policy after real metadata status transitions.
+
+## Rejected alternatives
+
+- Drop modern parts or globally refuse modern metadata. The existing shared transport promises selected companion closure.
+- Adopt F374 Native refusal as General policy. It is a different caller contract.
+- Rebuild paragraph maps from ordinals or run comment import twice. Only the actual allocator result has authority.
+- Copy entire modern parts over host containers or scan package filenames. This loses unrelated owners or uses the wrong relationship authority.
+- Rewrite every ID-looking opaque string or reinterpret unsupported root metadata. Preserve actual qualified owned payload, refuse an unproved merge.
+- Extend a general schema/Source framework or relax existing comment editing laws. Existing finite ownership and row-span mechanisms suffice.
+
+## HLD impact
+
+- `docs/hld/03-architecture.md`: selected modern ownership transport and actual F378 allocator-result consumption.
+- `docs/hld/04-opc-and-packaging.md`: direct selected modern rows, unknown payload/root merge boundary and atomic actual owner publication.
+- `docs/hld/10-bindings-spec.md`: shared General/Python/rich/template modern closure and precise unsupported/first-error behavior, unchanged APIs.
+- `docs/hld/12-testing-strategy.md`: exact28row old/fixed/installed discrimination and final modern schema/application/Source qualification.
+- `docs/hld/14-development-backlog.md`: F381/F378 provider contract and current finite intent, no premature history/completion entry.
+
+Implement these intent changes before verification/completion.
+
+## Risk routing
+
+- Shared semantic behavior/current projections: composition guidance, actual source-owner/comment/para/durable maps and same-input consumer lifecycle.
+- Parser/serializer/relocation: HLD04/06 qualified direct row grammar, real namespace scope and unknown payload, original schema sequence and final native oracle.
+- Compatibility/order/empty/versioned grammar: legacy absence, modern Ids-only/full,0/1/many threads/copies, explicit unsupported roots and unchanged mandatory first errors.
+- Source/resource/PyO3: actual Some/None reads and publication, no new role/credit, installed artifact/typing and final WASM/SemVer with standard binding exclusions.
+- Provider/evidence adoption: approved actual LOCAL provider checkpoint/integrated ancestor and policy on real status changes.
+
+No new public API, font/layout work, feature flag, numeric conversion, modern
+schema framework or performance allowance. Final riders add obligations and
+do not replace existing Source/resource thresholds or local regression.
+
+## Hash harness
+
+Expected unchanged for all49baselines and seven samples. Selected modern
+transport is a separately labelled reviewed behavioral delta. Unexpected hash
+change blocks completion. Never re-record baselines.
+
+## Implementation checklist
+
+- [ ] Root reconciles concrete F378 map/roster contract and edge, independent closure and topological approval.
+- [ ] Actual approved F378 LOCAL completed/integrated ancestor and current pins acknowledged before claim.
+- [ ] Freeze28rows, exact modern source/owner graph and actual tests-only predecessor admission/first cause.
+- [ ] Consume one actual allocator result, select/patch qualified modern rows and safely append/create actual owned parts.
+- [ ] Prove unknown payload, old root/rows, original Source/errors/identifiers and live state preserved on success/refusal.
+- [ ] Execute fixed/mutants/installed/scoped HLD gates and independent microscope until clean, then normal prepare/integrate.
+- [ ] Keep final schema/Word/runtime/Source/resource/hash/CI/SemVer/F286 acceptance pending until actually performed.
+
+## Open questions
+
+| ID | Scope | Recommended resolution/disposition |
+|---|---|---|
+| Q-S961-INT-120 | All A-IDs, F378 provider | Adopt selected modern row transport with the actual single-allocation comment/paragraph result, deterministic durable collision map and the explicit unsupported root-envelope/ownership boundaries above. Root adopted the concrete F378 edge and will reconcile its sole provider contract before approval. This plan requires actual independent review and grants no Source/status credit |
+
+No product choice is deferred to the absent user. Actual fixture admission,
+Source reachability, predecessor errors and final application behavior remain
+unperformed qualification. If existing facts contradict this bounded mechanism,
+revise this sole plan under INT rather than silently weaken the roster or
+record an invented success. This author draft is not independent approval.
