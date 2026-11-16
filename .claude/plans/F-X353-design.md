@@ -350,3 +350,12 @@ Actual fresh nonauthor /root/contract_362_fresh reports0defects0smells0nitpicks 
 The bounded lower observation candidate may enter a separate Source-only phase in text.rs/document.rs. Guarded test-only primitive tape/control and Assembly/Initial/once-computed Work sites plus two existing-module aggregates must have exact whole inverses to e6b5/e885. Native3 remains optional and outside this lower Source grant. Disabled gates, reentrant gap reporting, product lock order, actual same-live diagnostic association, every existing calculation/error/test and source graph lifetime must stay exact.
 
 No product image/context storage, production map query, recipe, allocation entitlement, demand, ledger, API or spending consumer is authorized. Source must freeze and return before any Cargo decision. All18lower cases are unexecuted, with full-map/context/work premises and honest gaps preserved. Full provider/consumer/backend/F362/formal/final obligations remain pending.
+
+
+## Lower observation Source checkpoint
+
+INT fully read Source2HANDOVERccbe3dd2/SCOPE and all six exact changes, authenticated36members5819fd77 with modes, current5067tracked/358compiler inputs and full offset inverses to entiree6b5/e885. Text8909b0fa/document844f5f2f is frozen. Other5065/356 remain exact. The three sites are disabled-before-arguments, retain primitive test data only, avoid product locks/requery/Weak upgrade and preserve the same once-computed work result. Separate Cells report test borrow/reentry gaps without changing the product Result.
+
+Two existing-module aggregates declare12text and6document cases, all unexecuted. Unqualified full-image or current-join premises explicitly stop dependent claims. The real operation pool is separate from private map negatives. Optional Native3 remains outside this Source grant. No image/context product storage, borrowed production query, API, recipe, role, grant or spending changed.
+
+Unapplied preparation/FileExists and post-write git_mode-versus-byte-dictionary failures are preserved. The initial application timestamp is unavailable and not inferred. Subsequent guards authenticate actual bytes, modes and before/current mtimes without further Source change. These are metadata failures, not compiler/semantic results. Source/target holds ended. Metadata-only preparation for a five-function lower controller is authorized, not Cargo or implementation acceptance. Full provider/Native/ownership/transaction/resource/formal/final debt remains.
