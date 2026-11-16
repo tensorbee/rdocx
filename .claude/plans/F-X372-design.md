@@ -1,6 +1,6 @@
 # F-X372, Align template callback aggregate expectations with original owners
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X365
@@ -144,3 +144,11 @@ F338's own28desired-success refusals, B12diagnostic difference,3bodyDrawingML an
 INT read the complete candidateb554862f/handover18cfb5a8 and authenticated5member manifestff47d310 plus all358current source inputs. Adopt this sole draft, with ten affected calls-vector fields containing50individual part-name entries, not ten scalar replacements. Root independently verifies every changed-row non-call prefix/suffix is exact and reads the existing365original-public contract. Original constructor/default-slot proof and full-location guards remain the independent expected-value basis, observed output only corroborates.
 
 No Source, plan approval, aggregate GREEN, LOCAL checkpoint or final acceptance follows draft adoption. Another actual nonauthor must perform full contract review. Formal implementation must reauthenticate Base/source/fixture/config applicability and preserve the genuine29da producer label when consuming old exact-boundary101evidence. Current Source358 matches that producer, while new metadata commits are not new runtime. The proposed test-only LOCAL provider gate requires explicit later approval and actual fixed full196row/context/Source/strict/independent/integration proof. F338own coordinate failures and every final rider remain separate.
+
+## INT contract and genuine LOCAL provider gate approval
+
+Actual independent full pass1 by nonauthor334 reports zero defects, zero smells and zero nitpicks, corrected report4334dae1. INT read it completely and authenticates all10contract inputs/358source inputs, finite50entry inventory and actual441producer evidence. The original reportfa7e7eae is preserved, with only its accidental F338known67attribution removed by the same actual reviewer, no new pass or verdict change. Known67belongs F359and is not an F372orF338obligation. No confirmation review is required. Approve this exact tests-only contract under the standing ruling, not an implementation result.
+
+Explicitly approve A8as a genuine LOCAL provider exception ONLY after actual A1-A7, both complete unfiltered126/70functions GREEN, applicable full original copied/nested/distinct-owner/factory/Field/Source/UNCguards, exact finite literal-only diff, strict scoped checks and independent implementation microscope0defects0smells0nitpicks. Preserve source/config/producer applicability and every new runtime result. Integrate by normal validated prepared handoff and authenticate exact integrated evidence boundaries, running affected focused reconciliation only when relevant inputs changed. The integrated source must be an ancestor of F338claim. Registration/approval/literal diagnosis alone cannot qualify.
+
+After that real gate passes, INT may record existing run state completed and BACKLOG/CURRENT done with owner cleared while this plan stays approved and every final rider pending. No AS_BUILT, SPRINT_TRACKER or final plan completion before actual final acceptance. This test-only maintenance changes neither product semantics nor hash49baselines and cannot authorize private F338array repins or fix its own coordinate refusals. Claim still requires current clean preflight, actual completed365ancestor, safe exclusive integration resource, fresh tree/target and approved-status policy PASS. No Source grant is implicit.
