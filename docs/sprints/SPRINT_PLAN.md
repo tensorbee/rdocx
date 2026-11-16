@@ -3771,6 +3771,14 @@ F381 design consumes F378's actual selected-comment roster and the original sing
 
 Independent F379 contract pass1 reports0defects/1smell/0nitpicks. Adopt S1: reconcile its Q121 row to the actual independently clean and approved F376 contract, retaining actual completed LOCAL/integrated source as the claim barrier. This same-owner metadata correction changes no F379 mechanism, Source, acceptance threshold, provider completion or final gate. Require independent pass2 before approval.
 
+
+
+## Selected story allocation-prefix amendment, Q-S961-INT-124
+
+Independent F380 contract pass1 reports1defect/0smells/0nitpicks. Adopt D1 within existing F380: initial union seeding can reserve a header-only AMerge1 and move the old body A conflict from AMerge1 to AMerge2, while interleaved new numbering definitions can consume old IDs first. Choose a concrete existing-helper prefix/suffix sequence that retains actual old closure, allocations, maps and source results, then allocates genuinely new selected-owner dependencies against completed results. Join maps without replay, cascading replacements or transitive dependency loss. Add literal AMerge1 and interleaved abstract/instance predicates within the existing24rows. Actual Base/fixed proof remains unexecuted and independent revised contract review is required. This same-owner contract amendment changes no product Source or completed result.
+
+F374's concrete Native selected-story semantic contract also consumes F380's actual style/list publisher, so adopt F374 to F380 alongside F378 under Q110/Q118. F380's approved genuine LOCAL must actually pass the Native24row aggregate, same-input installed Python, relevant old-map/reuse/first-error controls, meaningful restored mutants, scoped/HLD and clean independent implementation review, followed by integration as the consumer Base ancestor. The full final risk/oracle ledger remains pending. No provider completion follows draft/review metadata.
+
 #### Sprint S97, Fillable PDF forms
 
 

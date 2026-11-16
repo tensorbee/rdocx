@@ -1,6 +1,6 @@
 # F-X375, Preserve row boundary XML through span and omission edits
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none
@@ -367,3 +367,8 @@ unverified implementation or a waiver of any acceptance gate.
 ## Known separate inherited-numbering owner
 
 Q117/F379 separately registers the current default/table-inherited numbering loss in span and strict omission consumption with absent direct pPr. This rebasing story intentionally leaves the classifiers and admission rules unchanged. Its direct numbering/finite-field controls do not claim that inherited case is repaired. F379 consumes F376's actual context provider and supplies the new semantic refusal. No F375 dependency, insertion tie, boundary/control rule or public API changes. The complete sprint must qualify that separate owner before final acceptance. The clean independent contract1 verdict applies to the unchanged rebasing mechanism and original direct-property scope, with this newly named debt explicit. Original6783a475draft is preserved under F375-design-before-Q117.
+
+
+## INT approval after independent contract1
+
+INT approves the unchanged boundary-rebasing mechanism and direct-property scope after actual independent contract1 reports0defects/0smells/0nitpicks. The reviewed original6783a475 draft and later explicit F379 inherited-numbering debt remain preserved. This latter note changes no classifier, dependency, tie or control rule. The report is .claude/reviews/F-X375-contract-pass-1.md, SHA1d865d1e102200eb5f92c8c69235eb7d4cf31a041381a325ed20ac22da0b1daa. Earlier draft statements record preparation-time status. Approval supplies no implementation, Base fixture admission, Source/runtime result, claim or final acceptance. All named tests, scoped/independent gates, F379 debt and final riders remain binding.
