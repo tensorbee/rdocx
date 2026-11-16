@@ -67,10 +67,10 @@ Intentional behavioral change: exact admitted raw br in heading/cell becomes a l
 
 | Contract | Exact boundary | Evidence status |
 |---|---|---|
-| Accepted form | Whole InlineHtml text equals lowercase br, actual Heading/TableCell, image_depth0 | Actual21 parser cases, current importer fixed proof pending |
-| Native result | Existing HardBreak through HTML importer to native Line break | Existing importer source trace, typed/save/reopen assertion pending |
-| Other raw HTML | Preserve F344 diagnostics and image/body/block exclusions | Actual event classifications, new context/diagnostic controls pending |
-| Limits/atomicity | Charge original bytes/events/text before conversion, retain all final caps | No new resource policy, actual boundary/mutant checks pending |
+| Accepted form | Whole InlineHtml text equals lowercase br, actual Heading/TableCell, image_depth0 | Actual21 parser cases and fixed local admission controls pass |
+| Native result | Existing HardBreak through HTML importer to native Line break | Actual typed/save/reopen/reexport assertions pass at local scope |
+| Other raw HTML | Preserve F344 diagnostics and image/body/block exclusions | Actual context, negative and original diagnostic controls pass |
+| Limits/atomicity | Charge original bytes/events/text before conversion, retain all final caps | Actual local boundary, atomicity and14compiled variant checks pass |
 | Reader agreement | Both pinned readers compare ordered breaks, visible text and owner/marks | Old whitespace-blind judge insufficient, new actual judgments pending |
 
 ## Test matrix
@@ -115,16 +115,16 @@ Parser/grammar/shared semantics: exact event text plus actual container/image co
 
 ## Implementation checklist
 
-- [ ] F344 independently approved and actualdone, repin actual shared importer/currentwriter and exclusive Base/fix targets after lease.
-- [ ] Actual BaseRED/fixedGREEN on heading/tablecell typed breaks, all four APIs, accepted/emphasis/link and rejected/imagealt cases.
-- [ ] Original-byte/resource/diagnostic/atomictemplate controls, meaningful compiled mutations and exact restore.
+- [x] F344 independently approved and actualdone, repin actual shared importer/currentwriter and exclusive Base/fix targets after lease.
+- [x] Actual BaseRED/fixedGREEN on heading/tablecell typed breaks, all four APIs, accepted/emphasis/link and rejected/imagealt cases.
+- [x] Original-byte/resource/diagnostic/atomictemplate controls, meaningful compiled mutations and exact restore.
 - [ ] Both pinned readers originalwriter/import-reexport with explicitbreak/owner tokens, no whitespace-blind credit.
-- [ ] Existing-file tests/HLD10 bounded edits, earned scoped checks, independent contract/microscope until0D0S0N.
+- [x] Existing-file tests/HLD10 bounded edits, earned scoped checks, independent contract/microscope until0D0S0N.
 - [ ] Final integrated49/sample/binding/native/risk union pending, no rerecord or premature completion.
 
 ## Contract closure
 
-Actual21parser cases and nine pre/post identity checks are complete. Writer/source/importer lifecycle is inspected and cited. At original contract closure F344 had an approved contract with formal implementation running. Those completion and execution items were pending then. Current actual provider, claim and accepted local observations are recorded in Dependency readiness and the INT evidence ledger below. Exact scoped form/imagealt exclusion recommendation is concrete, no public API addition or silent allbr syntax expansion. No Source authority or template error weakening. Independent closure and INT approval are recorded below. Claim remains blocked on actual F344 completion.
+Actual21parser cases and nine pre/post identity checks are complete. Writer/source/importer lifecycle is inspected and cited. At original contract closure F344 had an approved contract with formal implementation running. Those completion and execution items were pending then. Current actual provider, claim and accepted local observations are recorded in Dependency readiness and the INT evidence ledger below. Exact scoped form/imagealt exclusion recommendation is concrete, no public API addition or silent allbr syntax expansion. No Source authority or template error weakening. Independent closure and INT approval are recorded below. The actual completed F344 provider and recorded F351claim satisfy that earlier readiness edge.
 
 ## Open questions
 
@@ -186,3 +186,15 @@ Required mechanism families are disable conversion, arbitrary InlineHtml admissi
 The dedicated cut mutant must act ONLY in real hard-cut arbitration on existing buffered converted HardBreak whose original source slice is exact br, causing BRP1/2/4diagnostic-versus-retained priority to fail while completed-pair and noneligible controls remain intact. It cannot be substituted by ordinary missing conversion. Existing within-contract narrow discriminator tests may be proposed after a real survivor, preserving every old expected value and requiring shipping GREEN before mutated RED. No public seam, quota, writer or production repair is implicit.
 
 After exact final shipping restoration, rebuild actual lib/reg artifacts and execute affected shipping killers including the SAME7fixed plus original-budget/source-map controls. Then run scoped fmt/check-all-targets-all-features/strict Clippy/prose/adapters/diff floor with pinned toolchain and no broad suite/oracle/hash replay. Any needed Source formatting or lint remediation returns as a separate bounded phase before changed-source evidence is claimed. No behavior commit, prepare or integration before actual independent nonauthor microscope0defects0smells0nitpicks. All final reader/Native/binding/Word/schema/Source/hash49/CI/SemVer/F286/fullverification/review/delivery debt remains pending.
+
+## Actual mutation, formatter and full independent local checkpoint
+
+INT read complete mutant handoverab7cfad8 and authenticated all1132members manifestbd67ff72, all64recorded checked child/log receipts, fourteen executed mutant artifacts/positive memberships/semantic101assertions and exact358/5051restorations. Fourteen isolated variants cover13required families, with phantom source and diagnostic mapping challenged separately. M13changes only an eligible buffered HardBreak at a real original-event cut, fails the BRPpriority assertion and passes completed/noneligible controls. It is distinct from conversion omission. Original M03semantic exit remains unknown after the preserved process lookup race and receives no credit. Its distinct retry supplies a real checked kill. No compiler failure, timeout or unrelated panic is counted.
+
+The initial strict floor passes every check except owned Rust formatting. Two separately preserved private guard setup failures write no Source and start no Cargo. The first loses its formatter PID objects before persistence, with no invented receipts. The actual Rust TokenStream literal parser replaces the faulty regex, with independently retained ordinary/raw/byte/char/comment and changed-literal controls. This is a literal preservation check, not an AST proof or new product dependency.
+
+INT read complete format handover8ec440e7 and authenticated all505members manifestcac359ae. Current html9f18b607/reg4abb657d are exactly pinned formatter stdout, idempotent, with2702/392376ordered Literal tokens unchanged and all other5049tracked/356compiler inputs exact. Actual six formatter/parser receipts pass. New lib317f7582/regression1eefe912artifacts, two memberships and nine shipping functions pass. Six strict checks pass, with all18build/list/runtime/floor guarded waits independently authenticated. Prior18function union and fourteen mutations remain consumed only through documented formatter applicability, never relabelled current executions. Writer9cbd, HLD6f11and original claim3d055915 remain exact. Durable formatted archive508memberse346e52c is independently Root verified.
+
+Actual full different-author implementation microscope pass1 reports zero defects, zero smells and zero nitpicks, report857ce472. INT read it completely and reauthenticated every sealed canonical/worker input. The reviewer disclosed earlier F370writer authorship and excludes fresh review of that unchanged inherited writer. All six aspects, changed guard/stack/cut/charge behavior, actual four-route/resource/typed/native premises, HLD10 and exact evidence boundaries are checked. The complete559line formatter diff preserves assertions and fixtures. No confirmation review is required.
+
+Worker-local implementation and scoped gates now pass. Prepare and batch integration remain pending. Keep this plan approved and the story in-progress after reviewed integration, with no LOCAL completion exception or cleared owner. Both pinned break-aware readers, full fourteen generator spaces/original-import-reexport Native union, installed bindings/CLI, samples/hash49, Word/schema/Source/CI/SemVer/F286/fullverify/review/delivery remain pending. Canonical F372changes only the separate integration test expectations, outside these worker lib/regression observations, with no worker result relabelled new canonical execution. No baseline rerecord or final acceptance follows this checkpoint.
