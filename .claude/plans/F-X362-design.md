@@ -424,3 +424,10 @@ INT independently matches every33raw JSON row and the actual layout line. All21l
 Actual ConstructorFailures size208/align8 and Optionbool size1 are host/artifact-specific. Old size/delta stays unmeasured, with no padding or allocation inference. The two unchanged old functions separately pass model/side-effect equivalence and original joint-source snapshot purity. The old snapshot deliberately does not expose the new primitive. A02 is not hard202, and no Native H/factory0 or inventory test ran.
 
 All holds ended. Source107f remains frozen and the bit has no consumer. Fresh nonauthor implementation assessment remains due. Normalization introduction, Field readiness/effects, Native model/frame/package/error correspondence and every original fullcontract/API/formal/final obligation are still unresolved. Scope absence is not reuse permission.
+
+
+## Clean independent inert implementation assessment
+
+Actual Source nonauthor /root/contract_362_fresh reports0defects0smells0nitpicks in F-X362-inert-reader-scope-implementation-pass-1.md, SHAc061b17d. INT fully read the report and independently reauthenticated all151966shared pins and both report hashes after the two actual reviews. The unified lease ended. No clean confirmation is required.
+
+The exact eight-edit inverse, unchanged other sources, complete event observation and insertion invalidation, all33raw rows and actual process/artifact evidence are independently assessed. The primitive remains inert and no A1-A12/B1-B4 criterion is completed. Next is concrete sufficient-domain and Native correspondence design, with normalization introduction, actual Field effects and model/frame/package/error joins still unresolved. Hard202/SAMEreaderArc/factory0, first ingress and all formal/final obligations remain pending.
