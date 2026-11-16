@@ -399,3 +399,10 @@ Actual independent nonauthor /root/contract_362_fresh reports0defects0smells1nit
 N1 corrects the bounded recipe's two-consumer wording. There are four direct production planner calls: prepare_part8632, plan_original_capture_records8925, admit_reader_source9314 and admit_actual_field_reader9410 in the frozen lower document.rs. Their complete observation describes only that exact input, possibly a fragment. The direct qualifier5233 is separately incomplete and initializes None. No bit is a whole-document installation certificate.
 
 INT created a distinct immutable readiness2 caller-paragraph correction with exact inverse, unchanged33row catalog and unchanged8source pins. No Source or semantic proposal changed. The original candidate and report remain immutable. Actual pass2 must close N1 to reach the user's required0defects0smells0nitpicks before an inert Source phase. No implementation, sufficient inventory predicate, normalization theorem or story approval follows.
+
+
+## Clean N1 remediation assessment and inert Source stage
+
+Actual independent nonauthor /root/contract_362_fresh reports0defects0smells0nitpicks in F-X362-inert-reader-scope-design-pass-2.md, SHA3a6575d9. N1 is closed against the changed caller paragraph. INT fully read the actual report and independently reauthenticated all114550frozen input pins plus its hash. The review lease ended. No unchanged clean-pass confirmation or semantic execution occurred.
+
+The corrected candidate may now enter a separately scoped inert Source phase. Author331 must first seal its unrelated F353 read-only metadata, then change only existing lower document.rs with the optional complete-event observation and one33row aggregate. Existing tests and every other source remain exact. No duplicate read record, getter, API, hit, normalization class, Field preparation, role, work or allowance change is authorized. Source must freeze and return with its exact whole inverse before a separate Cargo decision. The actual bit remains pending Source and execution, not a sufficient reuse certificate. Full hard202/factory0, first ingress and every original contract/formal/final obligation persist.
