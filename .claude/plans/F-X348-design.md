@@ -1,12 +1,12 @@
 # F-X348, Preserve relationship-based hyperlink anchors in copies
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331
 **Test gate**: regression
 
-Normal design revision3 aligns the current source, required contract sections, local/final evidence timing and INT-adopted presence rule. Status remains draft pending an actual different-author contract assessment. No Source, Cargo, implementation or approval claim. F331 actual LOCAL completion891151da and integrated71b2cb7d remain prerequisites satisfied in the current ancestor. Root authored this revision and cannot independently review it.
+Normal design revision3 aligns the current source, required contract sections, local/final evidence timing and INT-adopted presence rule. INT approves this revision after actual different-author contract assessment. No Source, Cargo or implementation claim. F331 actual LOCAL completion891151da and integrated71b2cb7d remain prerequisites satisfied in the current ancestor. Root authored this revision and cannot independently review it.
 
 ## Problem
 
@@ -106,7 +106,7 @@ New tests go in the EXISTING field.rs tests module and its existing native lib t
 
 ## Test plan
 
-The one test gate is regression. All new Source/runtime/mutants remain unexecuted. After approval and formal claim, use the ONE claimed worker tree and its exclusive target sequentially for tests-only Base RED then fixed GREEN. Archive actual Base source/profile/executable/output dependencies and wait/first-cause evidence BEFORE the fix. Preserve test bodies and expected values across the fix. Do not reuse Base target-current claims after rebuilding. Separate trees, if needed, each require their own target. No Source is authorized by this draft.
+The one test gate is regression. All new Source/runtime/mutants remain unexecuted. After approval and formal claim, use the ONE claimed worker tree and its exclusive target sequentially for tests-only Base RED then fixed GREEN. Archive actual Base source/profile/executable/output dependencies and wait/first-cause evidence BEFORE the fix. Preserve test bodies and expected values across the fix. Do not reuse Base target-current claims after rebuilding. Separate trees, if needed, each require their own target. Plan approval alone does not authorize Source before formal claim.
 
 | Timing | Category | Test/command | Required observation |
 |---|---|---|---|
@@ -158,4 +158,8 @@ Source tracing proves the two unconditional current anchor paths and existing Re
 | Q-F348-3 | A2,A5,A6 | Preserve current no-id local first-copy/instruction and lexical byte policy, with existing import-id/closure attribution. | Same standing ruling, current F331 ancestor/source inspected. |
 | Q-F348-4 | A1,A4 | Correct the external-fragment explanation to relationship precedence. Do not claim native navigation. | Same ruling and rechecked Microsoft primary sources above. |
 
-No product choice is awaiting the user. Actual independent contract assessment, all Base/fix/mutant/scoped evidence and final riders remain pending. This normal revision is not self-approval.
+No product choice is awaiting the user. Independent contract assessment is clean. All Base/fix/mutant/scoped evidence and final riders remain pending. This normal revision is not self-approval.
+
+## INT contract adoption
+
+Approved2026-11-16 after actual independent Source-nonauthor report1d9b5328c90320a20289997e60f8a06635a92b7d088007343f74ae6b2f56e922,0defects/0smells/0nitpicks. Root fully read the report and independently authenticated the complete120996file/43048064148byte wave plus four reports atc9486fd1 before ending that review freeze. Q-F348-1 through4 retain the standing INT-adopted decisions. Actual F331 completion and71b2cb7d ancestry rechecked at adoption. Formal claim, Base semantic RED, fixed GREEN, meaningful mutants, earned scoped checks and independent code microscope remain required. No implementation or output result follows from approval.
