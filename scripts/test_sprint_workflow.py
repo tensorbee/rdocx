@@ -13617,13 +13617,267 @@ class CompatibilityReportTests(unittest.TestCase):
         self.assertLess(len(summary.encode()), 16384)
 
     def test_actual_case_timeout_reaps_its_owned_process_group(self) -> None:
+        # Safe real-function Base discriminator. No actual child or signal.
+        class Child:
+            pid = 900001
+            returncode = None
+            def __init__(self):
+                self.waits = []
+            def wait(self, timeout):
+                self.waits.append(timeout)
+                self.returncode = 0
+                return 0
+            def poll(self):
+                return self.returncode
+        child = Child()
+        observed = {}
+        signals = []
+        failure = OSError("owned observer failure")
+        mock_log = self.root / "mock-observer.log"
+        lease_path = mock_log.with_suffix(".lease.json")
+        def launch(*args, **kwargs):
+            observed["spawn_term_blocked"] = workflow.signal.SIGTERM in workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set())
+            return child
+        def observer(*args, **kwargs):
+            observed.setdefault("primary", json.loads(lease_path.read_text()) if lease_path.exists() else None)
+            raise failure
+        def signal_request(group, value):
+            if value == 0:
+                raise ProcessLookupError
+            signals.append(int(value))
+        with patch.object(workflow.subprocess, "Popen", side_effect=launch), \
+             patch.object(workflow.subprocess, "check_output", side_effect=observer), \
+             patch.object(workflow.os, "killpg", side_effect=signal_request):
+            with self.assertRaises(OSError) as caught:
+                workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, mock_log)
+        print("F373 SAFE_BASE " + json.dumps(dict(observed, signals=signals, waits=child.waits)), file=sys.stderr)
+        self.assertIs(caught.exception, failure)
+        self.assertIsNotNone(observed["primary"], "actual PID receipt must precede the first fallible observer")
+        self.assertEqual(observed["primary"]["pid"], child.pid)
+        self.assertFalse(observed["spawn_term_blocked"], "supervisor must not add a blocked TERM to the child")
+        self.assertEqual(signals, [], "an unobserved or already waited child grants no nonzero signal")
+        self.assertTrue(child.waits, "every actual launch must reach a finally-wait attempt")
+        original_handler = workflow.signal.getsignal(workflow.signal.SIGTERM)
+        original_mask = workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set())
+        for finding in ("D1-late-final-term", "D1-preserve-first-error", "D2-observer-timeout"):
+            with self.subTest(microscope_finding=finding):
+                finding_log = self.root / (finding + ".log")
+                finding_lease = finding_log.with_suffix(".lease.json")
+                state = {"waits": [], "late_term": False, "nonzero_signals": []}
+                first = (subprocess.TimeoutExpired(["/bin/ps", "owned fake child"], 5)
+                         if finding == "D2-observer-timeout" else OSError("owned first observer error"))
+                class CompletedChild:
+                    pid = 900003
+                    returncode = None
+                    def wait(self, timeout):
+                        state["waits"].append(timeout)
+                        self.returncode = 0
+                        return 0
+                    def poll(self):
+                        return self.returncode
+                completed = CompletedChild()
+                def finding_observer(argv, **kwargs):
+                    self.assertEqual(json.loads(finding_lease.read_text())["pid"], completed.pid)
+                    if "-axo" in argv:
+                        return b""
+                    if finding != "D1-late-final-term":
+                        raise first
+                    return f"{completed.pid} {os.getpid()} {os.getuid()} {completed.pid} Mon Nov 16 12:00:00 2026".encode()
+                real_fsync = os.fsync
+                def final_fsync(fd):
+                    real_fsync(fd)
+                    if finding.startswith("D1") and completed.returncode is not None and not state["late_term"]:
+                        state["late_term"] = True
+                        # Invoke only this process's installed Python handler.
+                        # No actual signal or real child is used in this probe.
+                        handler = workflow.signal.getsignal(workflow.signal.SIGTERM)
+                        self.assertTrue(callable(handler))
+                        handler(workflow.signal.SIGTERM, None)
+                def reject_signal(group, value):
+                    state["nonzero_signals"].append(int(value))
+                    raise AssertionError("completed fake child cannot authorize a signal")
+                observed_error = None
+                returned = None
+                with patch.object(workflow.subprocess, "Popen", return_value=completed), \
+                     patch.object(workflow.subprocess, "check_output", side_effect=finding_observer), \
+                     patch.object(workflow.os, "fsync", side_effect=final_fsync), \
+                     patch.object(workflow.os, "killpg", side_effect=reject_signal):
+                    try:
+                        returned = workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 30, finding_log)
+                    except BaseException as error:
+                        observed_error = error
+                lease = json.loads(finding_lease.read_text())
+                print("F373 MICROSCOPE_CONTROL " + json.dumps({"finding": finding, "state": state,
+                      "error_type": type(observed_error).__name__ if observed_error is not None else None,
+                      "same_first_error": observed_error is first, "returned": returned,
+                      "cleanup": lease["cleanup"], "timed_out": lease["timed_out"]}), file=sys.stderr)
+                self.assertIs(workflow.signal.getsignal(workflow.signal.SIGTERM), original_handler)
+                self.assertEqual(workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()), original_mask)
+                self.assertTrue(state["waits"], "actual finally wait is retained on every fault path")
+                self.assertEqual(state["nonzero_signals"], [])
+                if finding == "D1-late-final-term":
+                    self.assertTrue(state["late_term"])
+                    self.assertIsInstance(observed_error, InterruptedError, "late captured parent TERM must stop the caller")
+                    self.assertIsNone(returned)
+                else:
+                    self.assertIs(observed_error, first, "observer failure remains the exact original primary object")
+                    self.assertIsNone(returned)
+                    self.assertFalse(lease["cleanup"]["leaseReleaseSafe"])
+                    self.assertFalse(lease["timed_out"], "observer timeout is not the case wait timeout")
+
+        for case in ("normal", "reuse-after-wait", "uid", "ppid", "pgid", "start-changed",
+                     "missing-observer", "ignored-term", "wait-error", "persist-error", "interrupt", "timeout-observer-error"):
+            with self.subTest(process_control=case):
+                case_log = self.root / (case + ".log")
+                case_lease = case_log.with_suffix(".lease.json")
+                calls = []
+                observations = []
+                state = {"launched": False, "persist_failed": False, "identity_calls": 0}
+                first_error = OSError("owned " + case)
+                class ControlledChild:
+                    pid = 900002
+                    returncode = None
+                    def wait(self, timeout):
+                        calls.append(("wait", timeout))
+                        if case == "wait-error":
+                            raise first_error
+                        if case in ("start-changed", "ignored-term", "timeout-observer-error") or (case == "normal" and not any(call[0] == "TERM" for call in calls)):
+                            raise subprocess.TimeoutExpired("owned fake child", timeout)
+                        self.returncode = -15 if any(call[0] == "TERM" for call in calls) else 0
+                        return self.returncode
+                    def poll(self):
+                        return self.returncode
+                controlled = ControlledChild()
+                def fake_launch(*args, **kwargs):
+                    state["launched"] = True
+                    self.assertFalse(workflow.signal.SIGTERM in workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()))
+                    self.assertTrue(case_lease.exists(), "exclusive lease exists before Popen")
+                    if case == "interrupt":
+                        workflow.signal.getsignal(workflow.signal.SIGTERM)(workflow.signal.SIGTERM, None)
+                    return controlled
+                def fake_observer(argv, **kwargs):
+                    primary = json.loads(case_lease.read_text())
+                    if case == "persist-error":
+                        self.assertNotIn("pid", primary, "the injected primary write really failed")
+                    else:
+                        self.assertEqual(primary["pid"], controlled.pid)
+                        self.assertEqual(primary["requested_pgid"], controlled.pid)
+                    self.assertEqual(primary["cwd"], str(self.root))
+                    self.assertNotIn("environment", primary)
+                    observations.append(argv)
+                    if "-axo" in argv:
+                        return (str(controlled.pid) if case in ("reuse-after-wait", "start-changed", "ignored-term", "wait-error", "timeout-observer-error") else "").encode()
+                    state["identity_calls"] += 1
+                    if case == "missing-observer" or (case == "timeout-observer-error" and state["identity_calls"] > 1):
+                        raise first_error
+                    pid, ppid, uid, pgid = controlled.pid, os.getpid(), os.getuid(), controlled.pid
+                    if case == "uid": uid += 1
+                    if case == "ppid": ppid += 1
+                    if case == "pgid": pgid += 1
+                    start = "Mon Nov 16 12:00:00 2026"
+                    if case == "start-changed" and state["identity_calls"] > 1:
+                        start = "Mon Nov 16 12:00:01 2026"
+                    return f"{pid} {ppid} {uid} {pgid} {start}".encode()
+                def fake_signal(group, value):
+                    self.assertEqual(group, controlled.pid)
+                    self.assertEqual(value, workflow.signal.SIGTERM)
+                    self.assertIsNone(controlled.returncode)
+                    calls.append(("TERM", int(value)))
+                real_write = os.write
+                def controlled_write(fd, data):
+                    if case == "persist-error" and state["launched"] and not state["persist_failed"]:
+                        state["persist_failed"] = True
+                        raise first_error
+                    return real_write(fd, data)
+                with patch.object(workflow.subprocess, "Popen", side_effect=fake_launch), \
+                     patch.object(workflow.subprocess, "check_output", side_effect=fake_observer), \
+                     patch.object(workflow.os, "killpg", side_effect=fake_signal), \
+                     patch.object(workflow.os, "write", side_effect=controlled_write):
+                    if case in ("uid", "ppid", "pgid"):
+                        with self.assertRaisesRegex(ValueError, "not owned"):
+                            workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, case_log)
+                    elif case in ("missing-observer", "wait-error", "persist-error"):
+                        with self.assertRaises(OSError) as caught:
+                            workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, case_log)
+                        self.assertIs(caught.exception, first_error)
+                    elif case == "interrupt":
+                        with self.assertRaisesRegex(InterruptedError, "supervisor interrupted"):
+                            workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, case_log)
+                    else:
+                        result = workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, case_log)
+                        self.assertEqual(set(result), {"exit_code", "timed_out", "cleanup"})
+                        if case == "normal":
+                            self.assertTrue(result["timed_out"])
+                            self.assertEqual(result["cleanup"]["signals"], ["SIGTERM"])
+                            self.assertTrue(result["cleanup"]["leaseReleaseSafe"])
+                        else:
+                            self.assertFalse(result["cleanup"]["leaseReleaseSafe"])
+                        if case == "timeout-observer-error":
+                            self.assertTrue(result["timed_out"], "expected timeout stays the first classification")
+                lease = json.loads(case_lease.read_text())
+                if case == "timeout-observer-error":
+                    self.assertEqual(lease["timeout"]["type"], "TimeoutExpired")
+                    self.assertTrue(any(error["type"] == "OSError" and error["message"] == str(first_error) for error in lease["cleanup_errors"]))
+                    self.assertFalse(lease["actually_waited"])
+                self.assertTrue(any(call[0] == "wait" for call in calls))
+                if case in ("uid", "ppid", "pgid", "start-changed", "missing-observer", "reuse-after-wait", "persist-error", "interrupt", "timeout-observer-error"):
+                    self.assertFalse(any(call[0] == "TERM" for call in calls))
+                if case in ("start-changed", "ignored-term", "wait-error"):
+                    self.assertFalse(lease["cleanup"]["leaseReleaseSafe"])
+                if case == "ignored-term":
+                    self.assertEqual(lease["cleanup"]["signals"], ["SIGTERM"])
+                    self.assertFalse(lease["actually_waited"])
+                    self.assertLessEqual(calls[-1][1], 20)
+                self.assertIs(workflow.signal.getsignal(workflow.signal.SIGTERM), original_handler)
+                self.assertEqual(workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()), original_mask)
+                print("F373 MOCK_CONTROL " + json.dumps({"case": case, "waits_and_signals": calls, "cleanup": lease["cleanup"]}), file=sys.stderr)
+
+        for collision in ("regular", "symlink", "log", "blocked-term"):
+            with self.subTest(prelaunch=collision):
+                denied_log = self.root / ("denied-" + collision + ".log")
+                denied_lease = denied_log.with_suffix(".lease.json")
+                if collision == "regular": denied_lease.write_text("owned existing lease")
+                elif collision == "symlink": denied_lease.symlink_to(self.root / "absent-target")
+                elif collision == "log": denied_log.write_text("owned existing log")
+                else: workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, {workflow.signal.SIGTERM})
+                try:
+                    with patch.object(workflow.subprocess, "Popen") as not_launched:
+                        if collision == "blocked-term":
+                            with self.assertRaisesRegex(ValueError, "compatibility supervisor requires SIGTERM unblocked"):
+                                workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, denied_log)
+                            self.assertIn(workflow.signal.SIGTERM, workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()))
+                        else:
+                            with self.assertRaises(FileExistsError):
+                                workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, denied_log)
+                        not_launched.assert_not_called()
+                finally:
+                    workflow.signal.pthread_sigmask(workflow.signal.SIG_SETMASK, original_mask)
+                self.assertIs(workflow.signal.getsignal(workflow.signal.SIGTERM), original_handler)
+
+        success_log = self.root / "success-mask.log"
+        mask_code = "import signal,json;print(json.dumps({'term_blocked':signal.SIGTERM in signal.pthread_sigmask(signal.SIG_BLOCK,set())}),flush=True)"
+        success = workflow.compatibility_process([sys.executable, "-c", mask_code], self.root, dict(os.environ), 5, success_log)
+        self.assertEqual(success["exit_code"], 0)
+        self.assertFalse(success["timed_out"])
+        self.assertEqual(success["cleanup"]["signals"], [])
+        self.assertTrue(success["cleanup"]["leaseReleaseSafe"])
+        self.assertFalse(json.loads(success_log.read_text())["term_blocked"])
+        print("F373 ACTUAL_SUCCESS " + json.dumps(dict(success, lease=json.loads(success_log.with_suffix(".lease.json").read_text()), child_output=success_log.read_text())), file=sys.stderr)
         log = self.root / "timeout.log"
-        result = workflow.compatibility_process([sys.executable, "-c", "import time;time.sleep(60)"], self.root,
+        timeout_code = "import signal,time,json\ndef ended(signum,frame):\n print('F373_CHILD_TERM_SENTINEL',flush=True)\n raise SystemExit(23)\nsignal.signal(signal.SIGTERM,ended)\nprint(json.dumps({'term_blocked':signal.SIGTERM in signal.pthread_sigmask(signal.SIG_BLOCK,set())}),flush=True)\ntime.sleep(3)\n"
+        result = workflow.compatibility_process([sys.executable, "-c", timeout_code], self.root,
                                                dict(os.environ), 1, log)
         self.assertTrue(result["timed_out"])
         self.assertTrue(result["cleanup"]["groupGone"])
         self.assertTrue(result["cleanup"]["leaderReaped"])
-        self.assertNotEqual(result["exit_code"], 0)
+        self.assertTrue(result["cleanup"]["leaseReleaseSafe"])
+        self.assertEqual(result["cleanup"]["signals"], ["SIGTERM"])
+        self.assertEqual(result["exit_code"], 23)
+        self.assertFalse(json.loads(log.read_text().splitlines()[0])["term_blocked"])
+        self.assertIn("F373_CHILD_TERM_SENTINEL", log.read_text())
+        self.assertIs(workflow.signal.getsignal(workflow.signal.SIGTERM), original_handler)
+        self.assertEqual(workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()), original_mask)
+        print("F373 ACTUAL_TIMEOUT " + json.dumps(dict(result, lease=json.loads(log.with_suffix(".lease.json").read_text()), child_output=log.read_text())), file=sys.stderr)
 
     def qualify(self) -> None:
         observations = [{"observation": "Unit fixture only, never native acceptance", "kind": "source-model",

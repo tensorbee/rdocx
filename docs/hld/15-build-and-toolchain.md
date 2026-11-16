@@ -1217,8 +1217,25 @@ owned negative controls. The runner is removed after its one job.
 The existing sprint workflow script authenticates the frozen100 executable
 closure, a separately admitted two-input native revision, clean Git identity,
 the unchanged compiled provider graph and both installed distributions. A
-finite process group runs each unchanged specimen once. The job retains all
-saved files locally and waits for independent current-attempt qualification.
+finite process group runs each unchanged specimen once. Its supervisor opens an
+exclusive no-follow lease before launch and flushes the actual child PID and
+requested launch facts before fallible identity observers. The requested group
+is not observed ownership. The supervisor preserves the original signal state
+and does not add a blocked TERM to the child. A caller that already blocks TERM
+refuses before launch. Parent TERM may be deferred through the primary receipt
+and cleanup. Every captured stop is honored after restoring the original handler,
+including one captured during final persistence or close. An earlier error stays
+primary.
+
+Cleanup signals only a freshly qualified owned, unreaped child group with TERM,
+then waits for at most20seconds of separate grace. It never escalates to KILL
+or signals an already waited child. Every launch reaches an actual finally-wait
+attempt. Missing identity, incomplete waits or surviving groups retain an unsafe
+lease. Earlier errors remain primary and later cleanup errors remain evidence.
+Only expiry of the actual case-child wait produces the expected timeout outcome.
+An identity observer timeout remains its original primary exception. Case exit,
+timeout and cleanup are distinct from compatibility acceptance.
+The job retains all saved files locally and waits for independent current-attempt qualification.
 Only bounded counts and source/run identities enter its summary. No Office
 font, media, saved document or captured specimen output is uploaded. A pending
 native fact cannot produce a final correct-file metric.

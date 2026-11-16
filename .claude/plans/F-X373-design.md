@@ -50,7 +50,7 @@ Every launched child reaches an actual finally-wait attempt, including observer,
 
 ## Dependency readiness
 
-No feature dependency or product Source provider. Current code and policy tests are the Base. No Source has been changed. The full pinned suite actually passes256tests/2skips with necessary process and read-only network access. The earlier seven sandbox ps/DNS errors are preserved as failed setup. That passing suite does not cover this newly observed invariant.
+No feature dependency or product Source provider. Current code and policy tests are the Base. The reviewed workflow-only implementation is locally ready for integration. The full pinned suite actually passes256tests/2skips with necessary process and read-only network access. The earlier seven sandbox ps/DNS errors are preserved as failed setup. That passing suite does not cover this newly observed invariant.
 
 ## Acceptance criteria
 
@@ -106,11 +106,11 @@ Expected unchanged. No product/render/sample or immutable49baseline edit. Actual
 
 ## Implementation checklist
 
-- [ ] Different-author contract assessment, approve only after semantic closure, then formal claim.
-- [ ] Preserve current safe mock-probe evidence and actual Base assertion RED.
-- [ ] Repair only existing process helper/control tests, preserve caller/report/source contracts.
-- [ ] Actual fixed process and mock fault GREEN, full256/2skip policy, strict scoped metadata checks.
-- [ ] Update HLD15 intent before freeze and independent implementation passes until0D0S0N.
+- [x] Different-author contract assessment, approve only after semantic closure, then formal claim.
+- [x] Preserve current safe mock-probe evidence and actual Base assertion RED.
+- [x] Repair only existing process helper/control tests, preserve caller/report/source contracts.
+- [x] Actual fixed process and mock fault GREEN, full256/2skip policy, strict scoped metadata checks.
+- [x] Update HLD15 intent before freeze and independent implementation passes until0D0S0N.
 - [ ] Prepare/integrate through normal workflow, final acceptance explicitly pending.
 
 ## Open questions
@@ -120,7 +120,7 @@ Expected unchanged. No product/render/sample or immutable49baseline edit. Actual
 | Q-F373-1 | Primary lease before observers, no leaked TERM mask, fresh ownership TERM20 only and explicit unresolved waits. | INT recommendation adopted under Q107/all-findings ruling. |
 | Q-F373-2 | Preserve existing256test methods with real controlled-child and safe mock subcases, no policy skip or new remote run. | Same standing ruling. |
 
-No user choice is pending. Independent contract and all implementation evidence remain pending. This draft is not Source authorization.
+No user choice is pending. Independent contract assessment, implementation and scoped local evidence have passed. Final integrated acceptance remains pending.
 
 ## INT contract adoption
 
@@ -129,3 +129,13 @@ Approved2026-11-16 under the standing user recommendation ruling after actual in
 ## F373 microscope remediation, Q-S961-INT-108 and Q-S961-INT-109
 
 Both newly registered S96.1 finding stories route to the existing running F-X373, which already owns the signal, first-error and timeout contract. No new F-ID or dependency cycle is introduced. D1 requires honoring a parent TERM captured during final persistence after the old last pending check. D2 requires distinguishing an identity-observer TimeoutExpired from the actual case-wait timeout. Adopt both independent recommendations under the standing user ruling, without changing256test methods/2skips or the result/report schema. Safe actual regression RED on Source95319, fixed GREEN and affected full policy are required. Independent implementation pass2 must reach0defects/0smells/0nitpicks before prepare. Microscope1reporta4a3531d is preserved unchanged and its proposed reproducers are still unexecuted at registration. Fullpolicy2PASS does not qualify these uncovered paths.
+
+## Local readiness after machine restart
+
+The actual independent implementation microscope2 reports0defects/0smells/0nitpicks on helper4c2abde2, tests1510e55e and HLD15bfecbbed. Both D1/D2 are closed. These exact reviewed bytes survived the machine restart. The historical reports remain unchanged. Old raw temporary logs were erased, so fresh evidence is retained in .claude/scratch/F-X373-restart-1 rather than claimed recovered.
+
+Fresh authenticated Base90de54ac yields the intended missing-primary assertion RED. The exact full reviewed-before-fix helper95319b29 was reconstructed separately and authenticated before its safe D1/D2 RED, one method with two independent failures. Fixed focused GREEN passes one method. Fresh full policy passes256tests with2skips in116.808seconds, actual exit0, with exact six-file byte/size/mode/mtime pre/post guards. Real owned child success exits0 without signals. Real timeout exits23 through its TERM sentinel with unblocked TERM, actual wait, group absence and safe cleanup. Mock identity/fault controls remain distinct. Exactly255other test bodies are unchanged.
+
+HLD15 contains the reviewed mechanism. HLD14 registration was present at worker Base, and Root's canonical a8f967e4 contains Q108/Q109 clarification. Integration preserves that canonical registration rather than replacing it with the worker copy. No product or baseline change. /verify --scoped F-X373 consumes this fresh local evidence and cheap checks.
+
+Prepare only the sprint-final-acceptance checkpoint. Keep this plan approved. Integrated policy, /verify --full, Word, installed bindings, hosted CI, three-host SemVer union, F286 final native/Python/RSS/timing and immutable49hash harness remain pending. This local readiness does not supply final sprint acceptance.

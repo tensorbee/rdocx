@@ -4662,69 +4662,192 @@ def compatibility_git_source(root: Path) -> dict:
 
 
 def compatibility_process(argv: list[str], cwd: Path, env: dict, timeout: int, log: Path) -> dict:
-    """Bound this case session and leave an auditable lease for the outer job."""
-    signals = []
-    timed_out = False
-    child = None
-    pending_error = None
+    """Bound this case session and retain the actual launch before observation."""
+    old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, set())
+    if signal.SIGTERM in old_mask:
+        raise ValueError("compatibility supervisor requires SIGTERM unblocked")
     old_handler = signal.getsignal(signal.SIGTERM)
     lease_path = log.with_suffix(".lease.json")
-    lease = {"argv_sha256": hashlib.sha256(json.dumps(argv).encode()).hexdigest(), "cleanup": None}
+    lease = {"argv_sha256": hashlib.sha256(json.dumps(argv).encode()).hexdigest(),
+             "executable": argv[0], "cwd": str(cwd), "launch_uid": os.getuid(),
+             "cleanup": None, "cleanup_errors": [], "phase": "not-started"}
+    child = None
+    output = None
+    lease_fd = None
+    identity = None
+    waited = False
+    timed_out = False
+    timeout_error = None
+    pending_error = None
+    handler_installed = False
+    defer_term = True
+    term_pending = False
+    signals = []
+    deadline = time.monotonic() + timeout
+
     def interrupted(signum, frame):
-        raise InterruptedError("compatibility case supervisor interrupted")
-    signal.signal(signal.SIGTERM, interrupted)
-    with log.open("xb") as output:
+        nonlocal term_pending
+        if defer_term:
+            term_pending = True
+        else:
+            raise InterruptedError("compatibility case supervisor interrupted")
+
+    def retain_error(error):
+        nonlocal pending_error
+        if pending_error is None and timeout_error is None:
+            pending_error = error
+        else:
+            lease["cleanup_errors"].append({"type": type(error).__name__, "message": str(error)[:1000]})
+
+    def persist():
+        # Rewrite only the exclusive descriptor, never follow the path again.
+        raw = (json.dumps(lease, indent=2) + "\n").encode()
+        os.lseek(lease_fd, 0, os.SEEK_SET)
+        offset = 0
+        while offset < len(raw):
+            written = os.write(lease_fd, raw[offset:])
+            if written <= 0:
+                raise OSError("compatibility lease write made no progress")
+            offset += written
+        os.ftruncate(lease_fd, len(raw))
+        os.fsync(lease_fd)
+
+    def observe_identity():
         try:
-            # Do not expose the small spawn-to-lease interval to SIGTERM.
-            old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+            raw = subprocess.check_output(
+                ["/bin/ps", "-p", str(child.pid), "-o", "pid=,ppid=,uid=,pgid=,lstart="],
+                env=dict(os.environ, LC_ALL="C"), timeout=5).decode().strip()
+        except subprocess.CalledProcessError as error:
+            if error.returncode == 1 and not error.output and child.poll() is not None:
+                lease["identity_state"] = "exited-before-observation"
+                return None
+            raise
+        parts = raw.split()
+        if len(parts) != 9 or not all(value.isdecimal() for value in parts[:4]):
+            raise ValueError("compatibility child identity is unavailable")
+        pid, ppid, uid, pgid = map(int, parts[:4])
+        if (pid, ppid, uid, pgid) != (child.pid, os.getpid(), os.getuid(), child.pid):
+            raise ValueError("compatibility child identity is not owned")
+        return {"pid": pid, "ppid": ppid, "uid": uid, "pgid": pgid,
+                "start": " ".join(parts[4:])}
+
+    def group_is_gone():
+        raw = subprocess.check_output(["/bin/ps", "-axo", "pgid="],
+                                      env=dict(os.environ, LC_ALL="C"), timeout=5).decode()
+        groups = raw.split()
+        if not all(value.isdecimal() for value in groups):
+            raise ValueError("compatibility process-group observation is unavailable")
+        return str(child.pid) not in groups
+
+    try:
+        lease_fd = os.open(lease_path, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        persist()
+        signal.signal(signal.SIGTERM, interrupted)
+        handler_installed = True
+        output = log.open("xb")
+        # The parent handler defers TERM here without changing the child mask.
+        child = subprocess.Popen(argv, cwd=cwd, env=env, stdout=output, stderr=subprocess.STDOUT,
+                                 start_new_session=True)
+        lease.update(pid=child.pid, requested_pgid=child.pid, phase="primary-launch")
+        persist()
+        defer_term = False
+        if term_pending:
+            raise InterruptedError("compatibility case supervisor interrupted")
+        identity = observe_identity()
+        lease.update(observed_identity=identity, process_identity=identity,
+                     phase="observed" if identity is not None else "exited-before-observation")
+        persist()
+        try:
+            child.wait(timeout=max(0, deadline - time.monotonic()))
+            waited = True
+        except subprocess.TimeoutExpired as error:
+            # Only this case-wait boundary produces an expected timeout.
+            timed_out = True
+            timeout_error = error
+            lease["timeout"] = {"type": type(error).__name__, "seconds": error.timeout}
+    except BaseException as error:
+        retain_error(error)
+    finally:
+        defer_term = True
+        if child is not None:
+            # Even observer/persistence failures reach an actual wait attempt.
+            if not waited:
+                try:
+                    child.wait(timeout=0)
+                    waited = True
+                except subprocess.TimeoutExpired:
+                    pass
+                except BaseException as error:
+                    retain_error(error)
+            if not waited:
+                try:
+                    if child.poll() is None:
+                        if identity is None:
+                            identity = observe_identity()
+                            lease["observed_identity"] = identity
+                        fresh = observe_identity() if identity is not None else None
+                        if (fresh is not None and fresh == identity and child.poll() is None):
+                            os.killpg(identity["pgid"], signal.SIGTERM)
+                            signals.append("SIGTERM")
+                        else:
+                            lease["signal_refused"] = "original child is reaped or fresh identity is unproved"
+                except BaseException as error:
+                    retain_error(error)
+                try:
+                    # Grace is separate from the original case deadline.
+                    child.wait(timeout=20 if signals else max(0, deadline - time.monotonic()))
+                    waited = True
+                except subprocess.TimeoutExpired:
+                    lease["wait_unresolved"] = True
+                except BaseException as error:
+                    retain_error(error)
+            gone = False
             try:
-                child = subprocess.Popen(argv, cwd=cwd, env=env, stdout=output, stderr=subprocess.STDOUT,
-                                         start_new_session=True)
-                identity = subprocess.check_output(["/bin/ps", "-p", str(child.pid), "-o", "uid=,pgid=,lstart="],
-                                                   env=dict(os.environ, LC_ALL="C"), timeout=5).decode().strip()
-                lease.update(pid=child.pid, pgid=child.pid, process_identity=identity)
-                fd = os.open(lease_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-                with os.fdopen(fd, "w") as stream:
-                    json.dump(lease, stream)
-            finally:
-                signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
-            child.wait(timeout=timeout)
+                gone = group_is_gone()
+            except BaseException as error:
+                retain_error(error)
+            cleanup = {"groupGone": gone, "leaderReaped": waited and child.returncode is not None,
+                       "leaseReleaseSafe": gone and waited and child.returncode is not None
+                       and (identity is not None or lease.get("identity_state") == "exited-before-observation"),
+                       "signals": signals}
+            result = {"exit_code": child.returncode, "timed_out": timed_out, "cleanup": cleanup}
+            lease.update(cleanup=cleanup, exit_code=child.returncode, timed_out=timed_out,
+                         actually_waited=waited, phase="finished" if cleanup["leaseReleaseSafe"] else "unresolved")
+        if lease_fd is not None:
+            try:
+                persist()
+            except BaseException as error:
+                if child is not None:
+                    result["cleanup"]["leaseReleaseSafe"] = False
+                    lease["phase"] = "unresolved"
+                retain_error(error)
+            try:
+                os.close(lease_fd)
+            except BaseException as error:
+                retain_error(error)
+        if output is not None:
+            try:
+                output.close()
+            except BaseException as error:
+                retain_error(error)
+        if handler_installed:
+            try:
+                signal.signal(signal.SIGTERM, old_handler)
+            except BaseException as error:
+                retain_error(error)
+        try:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
         except BaseException as error:
-            timed_out = isinstance(error, subprocess.TimeoutExpired)
-            pending_error = None if timed_out else error
-        finally:
-            signal.signal(signal.SIGTERM, signal.SIG_IGN)
-            if child is not None:
-                for sig in (signal.SIGTERM, signal.SIGKILL):
-                    try:
-                        os.killpg(child.pid, sig)
-                        signals.append(sig.name)
-                    except ProcessLookupError:
-                        break
-                    try:
-                        child.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        pass
-                gone = False
-                for _ in range(50):
-                    try:
-                        os.killpg(child.pid, 0)
-                    except ProcessLookupError:
-                        gone = True
-                        break
-                    time.sleep(0.1)
-                result = {"exit_code": child.returncode, "timed_out": timed_out,
-                          "cleanup": {"groupGone": gone, "leaderReaped": child.returncode is not None,
-                                      "leaseReleaseSafe": gone and child.returncode is not None, "signals": signals}}
-                lease.update(cleanup=result["cleanup"], exit_code=child.returncode)
-                lease_path.write_text(json.dumps(lease, indent=2) + "\n")
-            signal.signal(signal.SIGTERM, old_handler)
+            retain_error(error)
+        # This capturing handler is now restored. Drain its flag after every
+        # persistence/close/restoration step, preserving an earlier first error.
+        if term_pending and pending_error is None:
+            pending_error = InterruptedError("compatibility case supervisor interrupted")
     if pending_error is not None:
         raise pending_error
     if child is None:
         raise ValueError("compatibility case process did not start")
     return result
-
 
 def compatibility_execute(config: dict) -> dict:
     """Execute the original corpus once, with a separate approved input overlay."""
