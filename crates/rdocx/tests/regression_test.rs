@@ -424195,3 +424195,554 @@ fn f344_bounded_native_witnesses_from_all14_generator_labels() {
         "F344 bounded witness failures: {failed_rows:?}"
     );
 }
+
+/// Current Native writer inputs expose the actual heading/cell scoped breaks.
+/// Ordered typed breaks and LF text are observed before and after reopen.
+#[test]
+#[cfg(feature = "html-import")]
+fn f351_current_native_writer_heading_and_cell_breaks() {
+    use rdocx::run::{BreakKind, RunItemRef};
+    let mut wrong = Vec::new();
+    for owner in ["heading", "cell"] {
+        for count in [0, 1, 2] {
+            let mut source = Document::new();
+            let expected = (0..=count).map(|_| "é&中").collect::<Vec<_>>().join("\n");
+            if owner == "heading" {
+                let mut paragraph = source.add_paragraph("");
+                paragraph.set_style("Heading1");
+                for i in 0..=count {
+                    if i > 0 {
+                        paragraph.add_line_break();
+                    }
+                    paragraph.add_run("é&中");
+                }
+            } else {
+                let mut table = source.add_table(1, 1);
+                let mut cell = table.cell(0, 0).unwrap();
+                let mut paragraph = cell.paragraph_mut(0).unwrap();
+                for i in 0..=count {
+                    if i > 0 {
+                        paragraph.add_line_break();
+                    }
+                    paragraph.add_run("é&中");
+                }
+            }
+            let before = source.to_bytes().unwrap();
+            let markdown = source.to_markdown();
+            assert_eq!(
+                markdown.matches("<br>").count(),
+                count,
+                "actual writer premise {owner} {markdown:?}"
+            );
+            if owner == "heading" {
+                assert!(markdown.starts_with("# "));
+            } else {
+                assert!(markdown.starts_with('|'));
+            }
+            assert_eq!(source.to_bytes().unwrap(), before);
+            let mut imported = Document::from_markdown(&markdown).unwrap();
+            let diagnostics = imported.diagnostics.clone();
+            for stage in ["imported", "reopened"] {
+                let observe = |paragraph: &rdocx::ParagraphRef<'_>| {
+                    let text = paragraph.text();
+                    let breaks = paragraph
+                        .runs()
+                        .flat_map(|run| {
+                            run.items()
+                                .filter_map(|item| match item {
+                                    RunItemRef::Break(kind) => Some(kind),
+                                    _ => None,
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .collect::<Vec<_>>();
+                    (text, breaks)
+                };
+                let (text, breaks) = if owner == "heading" {
+                    let paragraphs = imported.document.paragraphs();
+                    assert_eq!(paragraphs.len(), 1, "actual heading/{stage}");
+                    observe(&paragraphs[0])
+                } else {
+                    let table = imported.document.table(0).unwrap();
+                    let cell = table.cell(0, 0).unwrap();
+                    let paragraphs = cell.paragraphs().collect::<Vec<_>>();
+                    assert_eq!(paragraphs.len(), 1, "actual cell/{stage}");
+                    observe(&paragraphs[0])
+                };
+                println!(
+                    "F351_NATIVE owner={owner} count={count} stage={stage} markdown={markdown:?} text={text:?} breaks={breaks:?} diagnostics={diagnostics:?}"
+                );
+                if text != expected
+                    || breaks != vec![BreakKind::Line; count]
+                    || !diagnostics.is_empty()
+                {
+                    wrong.push(format!("{owner}/{count}/{stage}: text={text:?} breaks={breaks:?} diagnostics={diagnostics:?}"));
+                }
+                if stage == "imported" {
+                    let bytes = imported.document.to_bytes().unwrap();
+                    imported.document = Document::from_bytes(&bytes).unwrap();
+                }
+            }
+            let reexport = imported.document.to_markdown();
+            if reexport.matches("<br>").count() != count {
+                wrong.push(format!("reexport {owner}/{count}: {reexport:?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "native break loss {wrong:#?}");
+}
+
+#[test]
+#[cfg(feature = "html-import")]
+fn f351_native_normalized_break_and_code_matrix() {
+    use pulldown_cmark::{Event, Options, Parser};
+    use rdocx::run::{BreakKind, RunItemRef};
+    use rdocx_oxml::text::SpecialCharacter;
+    fn observed(document: &Document, cell: bool) -> (String, Vec<BreakKind>, Vec<(char, bool)>) {
+        let read = |p: &rdocx::ParagraphRef<'_>| {
+            let breaks = p
+                .runs()
+                .flat_map(|r| {
+                    r.items()
+                        .filter_map(|i| match i {
+                            RunItemRef::Break(k) => Some(k),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            let chars = p
+                .runs()
+                .flat_map(|r| {
+                    r.text()
+                        .chars()
+                        .filter(|c| *c != '\n')
+                        .map(|c| (c, r.style_id() == Some("HTMLCode")))
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            (p.text(), breaks, chars)
+        };
+        if cell {
+            let t = document.table(0).unwrap();
+            let c = t.cell(0, 0).unwrap();
+            let ps = c.paragraphs().collect::<Vec<_>>();
+            assert_eq!(ps.len(), 1);
+            read(&ps[0])
+        } else {
+            assert_eq!(document.paragraph_count(), 1);
+            read(&document.paragraph(0).unwrap())
+        }
+    }
+    let mut cases = 0;
+    for level in 1..=7 {
+        let cell = level == 7;
+        for kind in [
+            "crlf-cr-lf",
+            "special-cr",
+            "line",
+            "column",
+            "page",
+            "code-crlf-cr-lf",
+            "code-special-cr",
+            "code-break",
+            "code-literal",
+        ] {
+            let code = kind.starts_with("code-");
+            let (expected, count) = match kind {
+                "crlf-cr-lf" => ("A\nB\nC\nD", 3),
+                "special-cr" | "line" | "column" => ("A\nB", 1),
+                "page" | "code-special-cr" | "code-break" => ("A B", 0),
+                "code-crlf-cr-lf" => ("A B C D", 0),
+                "code-literal" => ("A<br>B", 0),
+                _ => unreachable!(),
+            };
+            let mut source = Document::new();
+            {
+                let populate = |p: &mut rdocx::Paragraph<'_>| {
+                    if !cell {
+                        p.set_style(&format!("Heading{level}"));
+                    }
+                    let mut run = p.add_run("");
+                    if code {
+                        run.set_style("HTMLCode");
+                    }
+                    if kind == "crlf-cr-lf" || kind == "code-crlf-cr-lf" {
+                        run.add_text("A\r\nB\rC\nD");
+                    } else if kind == "code-literal" {
+                        run.add_text("A<br>B");
+                    } else {
+                        run.add_text("A");
+                        match kind {
+                            "special-cr" | "code-special-cr" => {
+                                run.add_special_character(SpecialCharacter::CarriageReturn)
+                            }
+                            "column" => run.add_break(BreakKind::Column),
+                            "page" => run.add_break(BreakKind::Page),
+                            _ => run.add_break(BreakKind::Line),
+                        }
+                        run.add_text("B");
+                    }
+                };
+                if cell {
+                    let mut t = source.add_table(1, 1);
+                    let mut c = t.cell(0, 0).unwrap();
+                    populate(&mut c.paragraph_mut(0).unwrap());
+                } else {
+                    populate(&mut source.add_paragraph(""));
+                }
+            }
+            let original = observed(&source, cell);
+            if kind.contains("crlf-cr-lf") {
+                assert_eq!(original.0, "A\r\nB\rC\nD", "actual authored CR premise");
+            }
+            let before = source.to_bytes().unwrap();
+            let markdown = source.to_markdown();
+            let events = Parser::new_ext(
+                &markdown,
+                Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+            )
+            .into_offset_iter()
+            .collect::<Vec<_>>();
+            let raw = events
+                .iter()
+                .filter(|(e, _)| matches!(e,Event::InlineHtml(t) if t.as_ref()=="<br>"))
+                .count();
+            println!(
+                "F351_NORMALIZED_PREMISE level={level} cell={cell} kind={kind} source={original:?} markdown={markdown:?} raw_br={raw} expected={expected:?} events={events:?}"
+            );
+            assert_eq!(raw, count, "actual emitted scoped br premise");
+            assert_eq!(source.to_bytes().unwrap(), before);
+            let mut parsed = Document::from_markdown(&markdown).unwrap();
+            assert!(parsed.diagnostics.is_empty());
+            let expected_chars = expected
+                .chars()
+                .filter(|c| *c != '\n')
+                .map(|c| (c, code))
+                .collect::<Vec<_>>();
+            for stage in ["import", "reopen", "reexport-import"] {
+                let actual = observed(&parsed.document, cell);
+                println!(
+                    "F351_NORMALIZED level={level} kind={kind} stage={stage} actual={actual:?}"
+                );
+                assert_eq!(
+                    actual,
+                    (
+                        expected.to_owned(),
+                        vec![BreakKind::Line; count],
+                        expected_chars.clone()
+                    ),
+                    "level={level}/{kind}/{stage}"
+                );
+                if stage == "import" {
+                    parsed.document =
+                        Document::from_bytes(&parsed.document.to_bytes().unwrap()).unwrap();
+                } else if stage == "reopen" {
+                    parsed = Document::from_markdown(&parsed.document.to_markdown()).unwrap();
+                    assert!(parsed.diagnostics.is_empty());
+                }
+            }
+            cases += 1;
+        }
+    }
+    assert_eq!(cases, 63);
+    let mut ordinary = Document::new();
+    let mut p = ordinary.add_paragraph("A");
+    p.add_line_break();
+    p.add_run("B");
+    let markdown = ordinary.to_markdown();
+    assert_eq!(markdown, "A  \nB\n\n");
+    let result = Document::from_markdown(&markdown).unwrap();
+    assert_eq!(observed(&result.document, false).0, "A\nB");
+    assert_eq!(observed(&result.document, false).1, [BreakKind::Line]);
+}
+
+#[test]
+#[cfg(feature = "html-import")]
+fn f351_current_native_chart_table_scoped_breaks() {
+    use pulldown_cmark::{Event, Options, Parser};
+    use rdocx::run::{BreakKind, RunItemRef};
+    let mut source = Document::new();
+    let data = oxml_chart::ChartData {
+        categories: vec!["A\r\nB".into(), "C\rD\nE".into()],
+        series: vec![("S\nT".into(), vec![1.0, 2.0])],
+        ..Default::default()
+    };
+    source
+        .add_chart(
+            oxml_chart::ChartKind::Bar,
+            rdocx::Length::inches(5.0),
+            rdocx::Length::inches(3.0),
+            &data,
+        )
+        .unwrap();
+    let bytes = source.to_bytes().unwrap();
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let rels = package.get_part_rels("/word/document.xml").unwrap();
+    let chart_rels = rels
+        .items
+        .iter()
+        .filter(|r| r.rel_type == oxml_opc::relationship::rel_types::CHART)
+        .collect::<Vec<_>>();
+    assert_eq!(chart_rels.len(), 1);
+    let part =
+        oxml_opc::OpcPackage::resolve_rel_target("/word/document.xml", &chart_rels[0].target);
+    let chart_xml = String::from_utf8(package.get_part(&part).unwrap().to_vec()).unwrap();
+    let (markdown, writer_diagnostics) = source.to_markdown_with_diagnostics();
+    println!(
+        "F351_CHART_PREMISE data={data:?} part={part:?} xml={chart_xml:?} markdown={markdown:?} writer_diagnostics={writer_diagnostics:?}"
+    );
+    assert!(writer_diagnostics.is_empty());
+    assert_eq!(markdown.matches("<br>").count(), 4);
+    // The chart's drawing-only paragraph emits one LF before its table.
+    // This full-parser inventory classifies owners, not consumer early exit.
+    assert!(markdown.starts_with("\n|"));
+    let table_events = Parser::new_ext(
+        &markdown,
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+    )
+    .into_offset_iter()
+    .collect::<Vec<_>>();
+    println!("F351_CHART_TABLE_CLASSIFICATION {table_events:?}");
+    assert!(
+        matches!(table_events.first(), Some((Event::Start(pulldown_cmark::Tag::Table(_)), range)) if range.start == 1)
+    );
+    let mut cell_depth = 0_usize;
+    let mut table_breaks = Vec::new();
+    for (event, range) in &table_events {
+        match event {
+            Event::Start(pulldown_cmark::Tag::TableCell) => cell_depth += 1,
+            Event::End(pulldown_cmark::TagEnd::TableCell) => cell_depth -= 1,
+            Event::InlineHtml(raw) if raw.as_ref() == "<br>" => {
+                assert_eq!(cell_depth, 1);
+                assert_eq!(&markdown[range.clone()], "<br>");
+                table_breaks.push(range.clone());
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(cell_depth, 0);
+    // Independent positions in the actual declared category/series layout,
+    // including its one leading LF. No source range comes from the importer.
+    assert_eq!(table_breaks, [7..11, 32..36, 47..51, 52..56]);
+    assert_eq!(source.to_bytes().unwrap(), bytes);
+    let expected = [["", "S\nT"], ["A\nB", "1"], ["C\nD\nE", "2"]];
+    let counts = [[0, 1], [1, 0], [2, 0]];
+    let mut parsed = Document::from_markdown(&markdown).unwrap();
+    assert!(parsed.diagnostics.is_empty());
+    for stage in ["import", "reopen", "reexport-import"] {
+        let table = parsed.document.table(0).unwrap();
+        assert_eq!((table.row_count(), table.column_count()), (3, 2));
+        for row in 0..3 {
+            for col in 0..2 {
+                let cell = table.cell(row, col).unwrap();
+                let paragraphs = cell.paragraphs().collect::<Vec<_>>();
+                assert_eq!(paragraphs.len(), 1);
+                let p = &paragraphs[0];
+                let breaks = p
+                    .runs()
+                    .flat_map(|r| {
+                        r.items()
+                            .filter_map(|i| match i {
+                                RunItemRef::Break(k) => Some(k),
+                                _ => None,
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>();
+                println!(
+                    "F351_CHART stage={stage} row={row} col={col} text={:?} breaks={breaks:?}",
+                    p.text()
+                );
+                assert_eq!(p.text(), expected[row][col]);
+                assert_eq!(breaks, vec![BreakKind::Line; counts[row][col]]);
+            }
+        }
+        if stage == "import" {
+            parsed.document = Document::from_bytes(&parsed.document.to_bytes().unwrap()).unwrap();
+        } else if stage == "reopen" {
+            parsed = Document::from_markdown(&parsed.document.to_markdown()).unwrap();
+            assert!(parsed.diagnostics.is_empty());
+        }
+    }
+    let title = r#"<c:title><c:tx><c:rich xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:p><a:r><a:t>Title&#10;Next</a:t></a:r></a:p></c:rich></c:tx></c:title>"#;
+    assert_eq!(chart_xml.matches("<c:chart>").count(), 1);
+    let titled = chart_xml.replacen("<c:chart>", &format!("<c:chart>{title}"), 1);
+    package.set_part(&part, titled.into_bytes());
+    let mut output = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut output).unwrap();
+    let title_admission = Document::from_bytes(output.get_ref());
+    println!(
+        "F351_CHART_TITLE_ADMISSION {:?}",
+        title_admission
+            .as_ref()
+            .map(|_| "accepted genuine titled package")
+            .map_err(|error| error.to_string())
+    );
+    let titled = title_admission.unwrap();
+    let (markdown, diagnostics) = titled.to_markdown_with_diagnostics();
+    println!("F351_CHART_TITLE markdown={markdown:?} export_diagnostics={diagnostics:?}");
+    assert!(diagnostics.is_empty());
+    assert!(markdown.starts_with("\nTitle<br>Next\n\n"));
+    let events = Parser::new_ext(
+        &markdown,
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+    )
+    .into_offset_iter()
+    .collect::<Vec<_>>();
+    println!("F351_CHART_TITLE_EVENTS {events:?}");
+    assert!(matches!(
+        events[0].0,
+        Event::Start(pulldown_cmark::Tag::Paragraph)
+    ));
+    assert_eq!(events[0].1.start, 1);
+    assert!(events.iter().any(|(event, range)| matches!(
+        event,
+        Event::Start(pulldown_cmark::Tag::Table(_))
+    ) && range.start == 16));
+    let mut cells = 0_usize;
+    let mut paragraphs = 0_usize;
+    let mut scoped_breaks = Vec::new();
+    for (event, range) in &events {
+        match event {
+            Event::Start(pulldown_cmark::Tag::TableCell) => cells += 1,
+            Event::End(pulldown_cmark::TagEnd::TableCell) => cells -= 1,
+            Event::Start(pulldown_cmark::Tag::Paragraph) => paragraphs += 1,
+            Event::End(pulldown_cmark::TagEnd::Paragraph) => paragraphs -= 1,
+            Event::InlineHtml(raw) if raw.as_ref() == "<br>" => {
+                assert_eq!(&markdown[range.clone()], "<br>");
+                scoped_breaks.push((range.clone(), cells, paragraphs));
+            }
+            _ => {}
+        }
+    }
+    println!("F351_CHART_TITLE_OWNERS {scoped_breaks:?}");
+    assert_eq!((cells, paragraphs), (0, 0));
+    assert_eq!(
+        scoped_breaks,
+        [
+            (6..10, 0, 1),
+            (22..26, 1, 0),
+            (47..51, 1, 0),
+            (62..66, 1, 0),
+            (67..71, 1, 0)
+        ]
+    );
+    let parsed = Document::from_markdown(&markdown).unwrap();
+    assert_eq!(parsed.diagnostics.len(), 1);
+    assert_eq!(parsed.diagnostics[0].message, "dropped raw Markdown HTML");
+    assert_eq!(parsed.document.paragraph(0).unwrap().text(), "TitleNext");
+}
+
+#[test]
+#[cfg(feature = "html-import")]
+fn f351_public_combined_resource_and_template_atomicity() {
+    use pulldown_cmark::{Event, Options, Parser, Tag};
+    let mut template = Document::new();
+    template.add_paragraph("held unchanged");
+    let before = template.to_bytes().unwrap();
+    for count in [9998, 9999, 10000] {
+        let input = format!("# a<br>b{}![alt](missing.png)", "<!--c-->".repeat(count));
+        let events = Parser::new_ext(
+            &input,
+            Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+        )
+        .into_offset_iter()
+        .collect::<Vec<_>>();
+        assert!(matches!(events[0].0, Event::Start(Tag::Heading { .. })));
+        assert_eq!(
+            events
+                .iter()
+                .filter(|(e, _)| matches!(e,Event::InlineHtml(t) if t.as_ref()=="<br>"))
+                .count(),
+            1
+        );
+        assert_eq!(
+            events
+                .iter()
+                .filter(|(e, _)| matches!(e,Event::InlineHtml(t) if t.as_ref()=="<!--c-->"))
+                .count(),
+            count
+        );
+        assert_eq!(
+            events
+                .iter()
+                .filter(|(e, _)| matches!(e, Event::Start(Tag::Image { .. })))
+                .count(),
+            1
+        );
+        assert!(events.len() < 100000);
+        let held = template.paragraph(0).unwrap();
+        let outcome = Document::from_markdown_with_options(&input, Some(&template), &[]);
+        assert_eq!(held.text(), "held unchanged");
+        println!(
+            "F351_PUBLIC_COMBINED count={count} original_events={} outcome={:?}",
+            events.len(),
+            outcome
+                .as_ref()
+                .map(|r| r.diagnostics.len())
+                .map_err(|e| e.to_string())
+        );
+        if count < 10000 {
+            let parsed = outcome.unwrap();
+            assert_eq!(parsed.diagnostics.len(), count + 1);
+            assert_eq!(
+                parsed
+                    .diagnostics
+                    .iter()
+                    .filter(|d| d.message == "dropped raw Markdown HTML")
+                    .count(),
+                count
+            );
+            let image = &parsed.diagnostics[count];
+            assert!(image.message.contains("unresolved HTML image"));
+            let start = 8 + 8 * count;
+            assert_eq!(image.location, format!("bytes {start}..{}", start + 19));
+            assert_eq!(parsed.document.paragraph(0).unwrap().text(), "a\nbalt");
+            let breaks = parsed
+                .document
+                .paragraph(0)
+                .unwrap()
+                .runs()
+                .map(|r| {
+                    r.items()
+                        .filter(|i| {
+                            matches!(i, rdocx::RunItemRef::Break(rdocx::run::BreakKind::Line))
+                        })
+                        .count()
+                })
+                .sum::<usize>();
+            assert_eq!(breaks, 1);
+        } else {
+            assert!(
+                matches!(outcome,Err(rdocx::Error::Html{ref location,ref message}) if location=="input"&&message=="Markdown exceeds its combined diagnostic limit")
+            );
+        }
+        assert_eq!(template.to_bytes().unwrap(), before);
+    }
+    let input = format!("# a{}b", "<br>".repeat(99997));
+    let events = Parser::new_ext(
+        &input,
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+    )
+    .into_offset_iter()
+    .collect::<Vec<_>>();
+    assert_eq!(events.len(), 100001);
+    let invalid = [rdocx::HtmlImageResource {
+        source: "bad.png",
+        bytes: b"invalid",
+        filename: "bad.png",
+    }];
+    let held = template.paragraph(0).unwrap();
+    let outcome = Document::from_markdown_with_options(&input, Some(&template), &invalid);
+    assert_eq!(held.text(), "held unchanged");
+    println!(
+        "F351_PUBLIC_EVENT_BOUNDARY events={} error={:?}",
+        events.len(),
+        outcome.as_ref().err()
+    );
+    assert!(
+        matches!(outcome,Err(rdocx::Error::Html{ref location,ref message}) if location=="input"&&message=="Markdown exceeds its event limit")
+    );
+    assert_eq!(template.to_bytes().unwrap(), before);
+}
