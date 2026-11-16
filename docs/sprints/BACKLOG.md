@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 397 | 340 | 27 | 26 |
-| **Total** | **728** | **622** | **27** | **75** |
+| X, Cross-cutting | 397 | 340 | 28 | 25 |
+| **Total** | **728** | **622** | **28** | **74** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -917,7 +917,7 @@ HLD14 contract before adopting contributor changes.
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S96.1 | S | done |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S96.1 | S | pending |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S96.1 | S | done |
-| F-X338 | Expand template ranges owned by a text box | S96.1 | S | pending |
+| F-X338 | Expand template ranges owned by a text box | S96.1 | S | in-progress |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S96.1 | S | pending |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S96.1 | S | done |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S96.1 | S | pending |
