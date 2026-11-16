@@ -109,7 +109,7 @@
 | F-X369 | Close scoped Markdown break failure-priority contract | S | in-progress | codex |
 | F-X370 | Keep plain whitespace outside Markdown emphasis spans | S | in-progress | codex |
 | F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | pending | - |
-| F-X372 | Align template callback aggregate expectations with original owners | S | in-progress | codex |
+| F-X372 | Align template callback aggregate expectations with original owners | S | done | - |
 
 ## Sequencing note
 
@@ -1087,3 +1087,15 @@ Actual current-prefix F338tests2check0/build0 executes both unchanged canonical 
 Register a separate S96.1test-maintenance story after completed F365, under the standing ruling to fix every finding and adopt INT recommendations. Align ONLY the50callback part-name entries within the10affected literal expected rows with independently qualified original public locations. Preserve all196rows, entire inputs, equality assertions, order/count/path/occurrence, complete output/package/reference expectations and every refusal. Do not normalize copied parts away during comparison, copy arbitrary observed output as an oracle or change production behavior to satisfy stale expectations. Keep raw first-copy names and copied relationship targets distinct from the original callback owner. Actual Base failures remain historical and must be followed by independently reviewed current expected-value proof and full aggregate GREEN.
 
 Require normal design/approval/claim/implementation/microscope and scoped metadata gates. A proposed genuine LOCAL provider checkpoint must actually pass both complete aggregates plus applicable original-location/Source/UNCcontrols on its integrated ancestor before F338claim. No public API, product source, formatter policy, Source credit, error/admission, output graph, namespace or hash49baseline change. F338retains its independent28intended-success refusals, B12refusal-message distinction,3bodyDrawingML and2shifted callback failures, current source mapping/B15/X2and all own acceptance. Final Native/binding/Word/Source/resource/CI/SemVer/F286/fullverification/review/delivery remain due. Registration is not approval, source grant, LOCAL or final acceptance.
+
+## F-X372 genuine LOCAL callback expectation provider checkpoint
+
+Actual local source integration9b95019952002e5186a81976b1edab067ab1a0aa consumes sourceab71acb8 and preparedb1515833 from original claimc0f1db58. Handoff1fed6916 is durably consumed under s961-f372-formal-integration and absent from canonical source. The squash has no conflict or semantic reconciliation. All358integrated compiler inputs exactly match the actual reviewed worker, with unchanged provider/caller/config boundaries and only the intended fifty callback-part literals differing from the preceding canonical source. No product behavior or HLD intent changes. Applicable actual worker evidence is consumed as worker execution, not relabelled new canonical runtime.
+
+Both complete unfiltered126/70vector assertions and UNC, six full-location/Field F365guards and Source7actually pass. Six strict local checks pass. Actual different-author full microscopebc1b1f23 reports0defects0smells0nitpicks with exact original-owner derivation. Earlier first compiler has actual0 but lacks a recorded compiler deadline/PGID, preserved explicitly. Historical Base RED remains the29da producer. Root authenticated all416semantic/22strict/20prepare members and independently all5537durable worker archive membersdf56a556, including actual26925IT/63b32Native binaries. Baseline49a15fbb00 remains unchanged and was never re-recorded.
+
+Prepared-facts, integration-phase and reviewed-status policy runs each actually pass256tests with2skipped. The reviewed log6d720b64 binds this source integration. No pending oracle-only gate is substituted.
+
+INT confirms the explicitly approved A8genuine LOCAL test-maintenance provider gate passes on this exact integrated source. Record dependency status completed/done with owner cleared while the plan remains approved. A later formal F338claim must authenticate this source ancestor and completed checkpoint at its own actual Base, with no consumer claim invented here. F338private coordinate/formatter/alias/index/E9criteria remain separately owned, with no private array repin or behavior waiver.
+
+Full NativeAll/PythonAll, CLI/WASM/installed bindings, Word16.115package F322with F320step10and F329W1/W2, schema/Source/resources, immutable49hash and samples, hosted CI, three-host SemVer, F286quiet final-source NativeAll/PythonAll/RSS/timing, /verify --full, /sprint-review and final delivery remain pending. No AS_BUILT/SPRINT_TRACKER entry, final plan completion, oracle acceptance, push, main merge, tag or publication. Completed-status policy must pass against these exact records before any formal consumer claim.

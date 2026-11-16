@@ -130,7 +130,7 @@ Expected unchanged49entries because product bytes and samples are unchanged. Nev
 - [x] Edit exact50part fields within ten expected rows, all other bytes/code unchanged.
 - [x] Both full126/70and applicable independent original-location/Source/UNCguards actually PASS.
 - [x] Scoped strict floor and independent0D0S0N microscope.
-- [ ] Prepare/integrate, actual A8provider gate, final rider debt explicit.
+- [x] Prepare/integrate, actual A8provider gate, final rider debt explicit.
 - [ ] Final union/review/delivery only when genuinely complete.
 
 ## Contract closure and open questions
@@ -161,4 +161,16 @@ INT read complete strict handover933c438f and authenticated all22members manifes
 
 Actual different-author full microscope pass1 is zero defects, zero smells and zero nitpicks, reportbc1b1f23. INT read it completely and reauthenticated both sealed input sets and all5056worker paths. The reviewer disclosed earlier F331/126authorship and audits this new F372literal-only correction, independently deriving original default owners and checking F365full-location evidence. No F372candidate, patch or runtime was authored by that reviewer. All six aspects and A1-A7local obligations pass. No confirmation review or product mutant campaign is needed for this unchanged executable behavior.
 
-Prepare and validated batch integration remain pending. Keep the plan approved, final checklist unticked and final rider debt explicit. A8still requires exact integrated source/config applicability and ancestor proof before F338claim. Consume unaffected actual worker evidence without a second broad verification or identical paperwork run. No completed status, owner clearance, delivery ledger or final acceptance follows this worker-local checkpoint alone.
+The actual validated batch integration and A8provider checkpoint are recorded below. Keep the plan approved, final checklist unticked and final rider debt explicit. Formal F338claim must verify the integrated ancestor at its actual Base. Consume unaffected actual worker evidence without a second broad verification or identical paperwork run. No completed status, owner clearance, delivery ledger or final acceptance follows this worker-local checkpoint alone.
+
+## Actual integrated genuine LOCAL callback expectation provider
+
+Actual local source integration9b95019952002e5186a81976b1edab067ab1a0aa consumes sourceab71acb8 and preparedb1515833 from original claimc0f1db58. Handoff1fed6916 is durably consumed under s961-f372-formal-integration and absent from canonical source. The squash has no conflict or semantic reconciliation. All358integrated compiler inputs exactly match the actual reviewed worker, with unchanged provider/caller/config boundaries and only the intended fifty callback-part literals differing from the preceding canonical source. No product behavior or HLD intent changes. Applicable actual worker evidence is consumed as worker execution, not relabelled new canonical runtime.
+
+Both complete unfiltered126/70vector assertions and UNC, six full-location/Field F365guards and Source7actually pass. Six strict local checks pass. Actual different-author full microscopebc1b1f23 reports0defects0smells0nitpicks with exact original-owner derivation. Earlier first compiler has actual0 but lacks a recorded compiler deadline/PGID, preserved explicitly. Historical Base RED remains the29da producer. Root authenticated all416semantic/22strict/20prepare members and independently all5537durable worker archive membersdf56a556, including actual26925IT/63b32Native binaries. Baseline49a15fbb00 remains unchanged and was never re-recorded.
+
+Prepared-facts, integration-phase and reviewed-status policy runs each actually pass256tests with2skipped. The reviewed log6d720b64 binds this source integration. No pending oracle-only gate is substituted.
+
+INT confirms the explicitly approved A8genuine LOCAL test-maintenance provider gate passes on this exact integrated source. Record dependency status completed/done with owner cleared while the plan remains approved. A later formal F338claim must authenticate this source ancestor and completed checkpoint at its own actual Base, with no consumer claim invented here. F338private coordinate/formatter/alias/index/E9criteria remain separately owned, with no private array repin or behavior waiver.
+
+Full NativeAll/PythonAll, CLI/WASM/installed bindings, Word16.115package F322with F320step10and F329W1/W2, schema/Source/resources, immutable49hash and samples, hosted CI, three-host SemVer, F286quiet final-source NativeAll/PythonAll/RSS/timing, /verify --full, /sprint-review and final delivery remain pending. No AS_BUILT/SPRINT_TRACKER entry, final plan completion, oracle acceptance, push, main merge, tag or publication. Completed-status policy must pass against these exact records before any formal consumer claim.
