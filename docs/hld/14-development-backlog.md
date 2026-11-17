@@ -10313,3 +10313,13 @@ Actual independent F362 canonical controller pass3 reports1defect/0smells/0nitpi
 ## Copied-anchor controller ownership amendment, Q-S961-INT-128
 
 Actual independent F348 Base6/Green4 controller pass1 reports1defect/0smells/0nitpicks. The unexecuted proposal sets mutation/incomplete ownership before its truncating open succeeds, allowing a failed initial open to grant later restoration authority over an unrelated hash. INT adopts the same-owner private-controller correction: acquire ownership only after the actual successful open, preserve earlier valid owned state across a later failed restoration open, and refuse foreign drift after an initial failed open without a second truncating open. Retain genuine partial-write recovery, exact first exception/trace, fixed restoration, unblocked children and all Source/artifact/raw qualification. Preserve the failed proposal. Require bounded unchanged/foreign failed-open and genuine partial-write restoration deciders plus fresh independent successor review before execution. This amendment supplies no actual Source failure, copied-anchor RED, all4GREEN or product completion. All original S96.1 gates remain due.
+
+
+## Row-boundary control coverage, Q-S961-INT-129
+
+F375's regression gate covers finite admitted empty row controls through actual span and both omission setter round trips. Leading, intermediate and terminal boundaries, control raw ordinals, coalescing, insertion ties and serialized order/payload are explicit discriminators. Saved rows and installed consumers carry that same control contract. Existing grammar-premise checks, F293 admission and first errors remain binding. A helper-only or raw-only repair cannot satisfy this gate. Source assessment precedes compilation, and setup/refusal or a missing API cannot count as semantic RED. No new control grammar, API or module is selected.
+
+
+## Mutant manifest authority, Q-S961-INT-130
+
+F348's mutation gate binds the actual immutable runtime manifest bytes with an exact64character SHA256 before execution. Configuration, code constants and documented authority must agree. Each authenticated variant and its inverse, Source restoration and current-output applicability remain mandatory. A mismatching metadata pin is an admission failure, never a mutant result. Evidence corrections preserve prior immutable proposals and require fresh independent assessment and full authentication without rerunning unaffected historical product checks.
