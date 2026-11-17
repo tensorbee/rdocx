@@ -123,7 +123,7 @@
 | F-X383 | Compare changed text leaves containing XML character references | M | pending | - |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | M | pending | - |
-| F-X386 | Keep generated empty run properties from creating false resolved revisions | M | pending | - |
+| F-X386 | Keep generated empty run properties from creating false resolved revisions | M | approved | - |
 | F-X387 | Track supported run formatting changes within protected owners | L | pending | - |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | M | pending | - |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | pending | - |
@@ -1540,3 +1540,8 @@ F386 remediation found a further concrete ambiguity in the unapproved prior/curr
 ## Ordinary child wait receipt types, Q-S961-INT-190
 
 The actual independent F375 outcome-admission design pass1 records one representation gap. Its only safe wait type requires supervised group-owner flags from an exact receipt, while genuine ordinary Cargo, actor-wrapper and ps child receipts have direct waits without those group flags and may share a still-live parent group. INT adopts distinct, explicitly scoped supervised-group and ordinary-direct-child evidence alternatives with a closed authentic resource roster. Never omit ordinary waits, fabricate groupGone or relabel a historical unsafe lease. Keep only the two named S24/S28 negative exceptions, all other waits and final resource closure strict. Refresh the exact literal row map and source pins to the frozen repaired carrier before further admission review. Schema shape alone remains no actual validator, adoption or build authority.
+
+
+## Actor pre-entry lifetime proof, Q-S961-INT-191
+
+Actual independent F375 carrier pass4 records D15. A valid early helper TERM can finish the newly launched Python Maturin process before its actor finalizer runs, so unconditional actor-roster reading rejects a legitimate launch-frontier outcome. INT adopts explicit startup and entry correspondence or separately proved pre-entry closure, with the actual helper launch, bounded wait and group closure retained. A missing roster alone never proves zero children. Require full launch-versus-wait and pipe custody for every actor that entered and child it launched, including a child launched before later receipt persistence fails. Preserve the exact before-Popen and primary-launch injection, the frozen helper and the separate S24/S28 historical exceptions. A new immutable successor and independent pass precede all control execution.
