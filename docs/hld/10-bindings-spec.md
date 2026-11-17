@@ -2895,8 +2895,14 @@ types. `Document::mail_merge_rich` returns one reopened document per top-level
 record. `Document::mail_merge_sections_rich` expands every record into one
 staged document, so each record's images and fragment parts receive distinct
 relationship ids and part names, and then applies the section assembly contract
-of flat merge. Whole-block merge fields define nested paragraph and row
-regions. Text values use the established field switches, images use exact
+of flat merge. Copied Word hyperlinks with a qualified relationship id preserve
+their Word anchor even when the same-spelled local bookmark is renamed.
+Hyperlinks without that qualified id retain local bookmark remapping. The id's
+qualified presence selects this behavior, including empty or entity-spelled
+values, while existing graph admission and refusal remain unchanged. Each link
+resolves through its containing part's relationship table, including copied
+headers, footers, notes, comments and body or related text boxes. Whole-block
+merge fields define nested paragraph and row regions. Text values use the established field switches, images use exact
 `Length` dimensions, and DOCX fragments import their internal relationship
 closure only from a field-only top-level paragraph. The optional `FnMut`
 formatter receives lexical source and ordered field context and may replace
@@ -2972,6 +2978,13 @@ and preserved row and cell XML. Repeated list items retain one source numbering
 identity and level, so their sequence continues across iterations.
 A bookmark in a repeated range stays with the first iteration, so references
 from outside the range resolve to it, and later iterations receive fresh names.
+A qualified Word hyperlink without a qualified relationship id follows its
+copied local bookmark. With that id present, its Word anchor remains unchanged.
+The rule applies to legacy, grammar1 and formatter rendering, independently of
+id value, relationship type, mode or successful resolution. Namespace aliases
+qualify by URI, and foreign or unqualified ids retain local behavior. Original
+anchor decoding and error order, retained lexical bytes and actual OPC owner
+relationships remain authoritative.
 Reference instruction remapping preserves the keyword, quoting, whitespace and
 unrelated options, changing only the named operand. An external HYPERLINK target
 remains external when it follows options.

@@ -2251,8 +2251,16 @@ The first copy of a range keeps each bookmark name that the template defines
 exactly once, so references from outside the range resolve to it, as Word keeps
 a copied bookmark with the original. Later copies receive fresh names, and
 every REF, PAGEREF, NOTEREF, GOTOBUTTON, TOC \b, INDEX \b and XE \r reference,
-every HYPERLINK \l without a target, and every hyperlink anchor inside a copy
-follows that copy. Instruction words recognize Unicode whitespace and escaped
+every HYPERLINK \l without a target, and every Word hyperlink anchor without a
+qualified relationship id inside a copy follows that copy. A qualified
+relationship id takes precedence and preserves that hyperlink's Word anchor,
+including an empty or entity-spelled id value. Selection depends on the qualified
+attribute key, independently of relationship type, target mode or resolution.
+Each relationship remains owned by its containing OPC part, including a text
+box's containing body, header or footer. Original anchor decoding and attribute
+errors retain their existing order. Reference collection and raw value-span
+editing share this selection, preserving retained attributes and child bytes.
+Instruction words recognize Unicode whitespace and escaped
 quotes and backslashes inside quoted operands. Remapping changes only the
 selected operand's source span, retaining the keyword and every unrelated byte.
 A HYPERLINK positional target can follow options and names a bookmark in that

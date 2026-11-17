@@ -106,7 +106,7 @@ New tests go in the EXISTING field.rs tests module and its existing native lib t
 
 ## Test plan
 
-The one test gate is regression. All new Source/runtime/mutants remain unexecuted. After approval and formal claim, use the ONE claimed worker tree and its exclusive target sequentially for tests-only Base RED then fixed GREEN. Archive actual Base source/profile/executable/output dependencies and wait/first-cause evidence BEFORE the fix. Preserve test bodies and expected values across the fix. Do not reuse Base target-current claims after rebuilding. Separate trees, if needed, each require their own target. Plan approval alone does not authorize Source before formal claim.
+The one test gate is regression. The current local acceptance checkpoint below records actual Base RED, fixed GREEN, supported mutants and scoped checks. The following execution discipline governs those observations and any required successor. After approval and formal claim, use the ONE claimed worker tree and its exclusive target sequentially for tests-only Base RED then fixed GREEN. Archive actual Base source/profile/executable/output dependencies and wait/first-cause evidence BEFORE the fix. Preserve test bodies and expected values across the fix. Do not reuse Base target-current claims after rebuilding. Separate trees, if needed, each require their own target. Plan approval alone does not authorize Source before formal claim.
 
 | Timing | Category | Test/command | Required observation |
 |---|---|---|---|
@@ -138,12 +138,12 @@ Expected unchanged for the existing49entries and existing seven samples. Do not 
 
 ## Implementation checklist
 
-- [ ] Re-pin actual done F331 source and approved claim Base, register exact source/config and the worker-exclusive target before Cargo.
-- [ ] Base compile and semantic RED, independent local controls GREEN.
-- [ ] Add the private shared local-anchor projection to both collector and patcher, preserving the original anchor-validation boundary and unchanged generic decoder.
-- [ ] Actual fixed route/namespace/owner/lexical/atomicity assertions and meaningful mutants, restored hashes.
-- [ ] Bounded HLD04/HLD10 edits, earned scoped checks, hash delta explanation if any, no rerecord.
-- [ ] Independent contract review and code microscope until0D0S0N, required prepare/integration workflow.
+- [x] Re-pin actual done F331 source and approved claim Base, register exact source/config and the worker-exclusive target before Cargo.
+- [x] Base compile and semantic RED, independent local controls GREEN.
+- [x] Add the private shared local-anchor projection to both collector and patcher, preserving the original anchor-validation boundary and unchanged generic decoder.
+- [x] Actual fixed route/namespace/owner/lexical/atomicity assertions and meaningful mutants, restored hashes.
+- [x] Bounded HLD04/HLD10 edits, earned scoped checks, hash delta explanation if any, no rerecord.
+- [x] Independent contract review and code microscope until0D0S0N, structured preparation handoff and required integration workflow selected.
 
 ## Contract closure
 
@@ -175,3 +175,22 @@ Actual independent report c68fde0cfd2260da431dff00c30fe61e4bb6a4d5062d33845de29b
 Actual independent escalation after Base4/Base5 finds a separate ordinary comment namespace-lifetime defect, now F382/Q-S961-INT-125. Preserve both failed attempts as unqualified, with fixed Source actually restored. The root-only Relationship declaration is valid input and must remain a F382 predecessor witness. It is not repaired or waived here.
 
 A distinct F348 tests-only author phase may isolate its anchor invariant using a correctly namespace-closed local Relationship declaration on the copied comment/hyperlink. Every qualified relationship ID, source/own target/type/mode, two-link order/child payload, physical comment markers/definition, note/comment saved/reopened and held-state assertion stays intact. Keep the original20legs and first3functions unchanged. Do not fix comment serialization, use local-name identity, drop comments or relax expected anchors/graphs. A new Source assessment and separately granted bounded fixed-source premise check must retain actual generated donor/saved/reopened comment bytes and qualify all these premises before any further old/fixed batch. A passing fixed premise check alone supplies neither copied-anchor RED nor all4final GREEN. Actual old31anchor-only and restored fixed all4, supported mutants/scoped gates and independent clean next product microscope remain binding. If no valid isolated witness qualifies, retain the block and resolve the genuine provider rather than guessing another patch. F382 and all full final debt remain mandatory for S96.1 acceptance.
+
+
+## Current local acceptance checkpoint
+
+Approved plan7c734518d0820578e4c371a0d2f0903b16ca1cf1d6246d12424a0f73100ed027 was acknowledged before implementation amendments and is adopted in this worker before preparation. The older worker plan9266cffc is historical. Base635ecaa1ce376a19e2da54696d9eb37aa7e9533c and completed F331 ancestry remain exact. Current field958aff38fea1e45b471040595ab651126b5c42d4f57d03f225063f21bba68f76 is the reviewed formatted implementation. HLD04 and HLD10 are implemented and independently reviewed. The approved HLD14 intent alignment already exists on the canonical sprint branch and is not overwritten from this older worker.
+
+Actual session95820 Base6/Green4 returned0, with old-product101 containing exactly31 anchor-only mismatches across21distinct public legs and four separate copied-owner observations, followed by all four fixed Native functions passing. Root authenticated12933checks8378798510bytes0errors and13clean waits. Runtime seal6f0f877b74197194933df72252216c853aa72413d805efb4872c0ecee859c975 retains exact raw buffers, owner relationships, namespaces, anchors, child payload/order and actual held-state controls.
+
+Actual session87153 returned0 after six supported compiled mutants M1/M2/M3/M4/M6/M7 reached their intended semantic101 assertions. Final restored check, membership and all four functions passed. M5 is unsupported because this concrete helper has no graph/type/mode input and was neither executed nor counted killed. Root authenticated12980checks9315437023bytes0errors and27clean waits. Runtime seal0edf28c446d79588f3f3d6cc94952da57ef2d204d2d6041c36193dddf7e95c10 preserves actual historical70c7 source, profiles, artifacts and outcomes.
+
+Actual fmt session4337 failed before Clippy and remains failed evidence at seal4a2739369ff7ee00ec03d9a7001e55dff01f6eeeaecd3469f23757c45c814d6a. Separate formatting changes only whitespace in the copied-companion test leg. Independent microscope3 directly verifies unchanged product bytes, literals, assertions and token semantics against the historical semantic runs. It does not relabel them as new executions of958aff.
+
+Actual scoped session99336 then returned0: cargo fmt --all --check and strict cargo clippy -p rdocx --all-targets --all-features --message-format=json --locked --offline --jobs2 -- -D warnings both exited0. Pinned Rust1.97.1, stack8388608 and the declared profile remain bound. Root authenticated9551checks10441928211bytes0errors and three clean waits. Seal3f3223c34ad1668013d75345cf12474ef624be80f7d9eb4bf88bb07864b604b3 retains all reported outputs and2038archive/674current witness unions. Applicable prior tests are consumed without redundant execution. Worker prose and26generated adapters pass.
+
+Independent product microscope2 and formatting-applicability microscope3 each report0defects/0smells/0nitpicks. Pass3 SHA256 is0fbece7dd1250599c8f0918bc73d5ce1d3a750b4a24562e36c9c429f1f5f5fee. Q115 copied-note/comment coverage is closed. F382's root-only comment namespace lifetime defect remains separately owned and unfixed. All failed attempts remain preserved.
+
+This is local scoped acceptance only. Preparation uses sprint-final-acceptance and the plan stays approved. Final obligations remain pending: original F331126/F32970 functions and complete integrated binaries, seven samples, installed Python legacy/grammar1 same-input fixture, existing Source/Field refusal/accounting riders, immutable49-entry hash harness expected unchanged, full verification, applicable schema/Word gates, three-host SemVer/F321 and sprint review/close. No completed status, final delivery ledger, native navigation, hosted CI, push, main merge, tag or release is claimed.
+
+Durable checkpoint45 copied21944members1877640523bytes, manifestc15e5c918d5995fd59e88133f84f8dc0be6ec5d2cd378a68ed05d9bd9032fd65. Root independently authenticated all selected members and required prior payloads with27597checks4335430027bytes0errors, covering2038archives and674sealed current bytes/modes. Custody supplies preservation, not acceptance. Preparation/integration metadata follows this checkpoint and needs its own later preservation.

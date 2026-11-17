@@ -15405,9 +15405,7 @@ fn collect_body_reference_values(
         return Ok(false);
     }
     if local.as_ref() == b"hyperlink" {
-        if let Some((_, anchor)) =
-            resolved_element_attribute(element, resolver, b"anchor", AttributeNamespace::Word)?
-        {
+        if let Some((_, anchor)) = local_hyperlink_anchor(element, resolver)? {
             references.push(anchor);
         }
     } else if local.as_ref() == b"fldSimple" {
@@ -15654,6 +15652,30 @@ enum AttributeNamespace {
     Word,
     Unbound,
     Bound(&'static str),
+}
+
+fn local_hyperlink_anchor(
+    element: &BytesStart<'_>,
+    resolver: &NamespaceResolver,
+) -> Result<Option<(Vec<u8>, String)>> {
+    let Some(anchor) =
+        resolved_element_attribute(element, resolver, b"anchor", AttributeNamespace::Word)?
+    else {
+        return Ok(None);
+    };
+    // Preserve the old anchor getter's first Result. This second pass only
+    // qualifies id keys, including empty or undecoded values, without adding
+    // duplicate validation or errors beyond the original early return.
+    for attribute in element.attributes().with_checks(false) {
+        let Ok(attribute) = attribute else {
+            break;
+        };
+        let (namespace, local) = resolver.resolve_attribute(attribute.key);
+        if namespace_matches(&namespace, R_NS) && local.as_ref() == b"id" {
+            return Ok(None);
+        }
+    }
+    Ok(Some(anchor))
 }
 
 fn resolved_element_attribute(
@@ -16189,17 +16211,11 @@ fn collect_body_reference_edits(
         return Ok(false);
     }
     if local.as_ref() == b"hyperlink" {
-        add_identity_attribute_edit(
-            xml,
-            start,
-            end,
-            element,
-            resolver,
-            b"anchor",
-            AttributeNamespace::Word,
-            &remap.bookmark_names,
-            edits,
-        )?;
+        if let Some((key, old)) = local_hyperlink_anchor(element, resolver)?
+            && let Some(replacement) = remap.bookmark_names.get(&old)
+        {
+            add_attribute_value_edit(xml, start, end, &key, replacement, false, edits)?;
+        }
     } else if local.as_ref() == b"fldSimple" {
         if let Some((key, instruction)) =
             resolved_element_attribute(element, resolver, b"instr", AttributeNamespace::Word)?
@@ -25295,6 +25311,1603 @@ fn decode_merge_table(xml: &[u8]) -> Result<MailMergePackageSource> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn relationship_hyperlink_reference_inventory_uses_qualified_id_presence() {
+        let cases = [
+            (
+                "qualified",
+                r#"<w:hyperlink w:anchor="Mark" r:id="rId7"/>"#,
+                Vec::<String>::new(),
+            ),
+            (
+                "alias",
+                r#"<q:hyperlink q:anchor='M&#97;rk' rel:id='rId7'/>"#,
+                vec![],
+            ),
+            ("empty", r#"<w:hyperlink w:anchor="Mark" r:id=""/>"#, vec![]),
+            (
+                "entity-id",
+                r#"<w:hyperlink w:anchor="Mark" r:id="&unused;"/>"#,
+                vec![],
+            ),
+            (
+                "duplicate-after-anchor",
+                r#"<w:hyperlink w:anchor="Mark" x:keep="a" x:keep="b" r:id="rId7"/>"#,
+                vec![],
+            ),
+            (
+                "local",
+                r#"<w:hyperlink w:anchor="M&#97;rk"/>"#,
+                vec!["Mark".into()],
+            ),
+            (
+                "foreign-r",
+                r#"<w:hyperlink xmlns:r="urn:foreign" w:anchor="Mark" r:id="rId7"/>"#,
+                vec!["Mark".into()],
+            ),
+            (
+                "foreign-id",
+                r#"<w:hyperlink w:anchor="Mark" x:id="rId7"/>"#,
+                vec!["Mark".into()],
+            ),
+            (
+                "unqualified-id",
+                r#"<w:hyperlink w:anchor="Mark" id="rId7"/>"#,
+                vec!["Mark".into()],
+            ),
+            (
+                "foreign-anchor",
+                r#"<w:hyperlink x:anchor="Mark" r:id="rId7"/>"#,
+                vec![],
+            ),
+            (
+                "foreign-element",
+                r#"<x:hyperlink w:anchor="Mark"/>"#,
+                vec![],
+            ),
+        ];
+        let mut failures = Vec::new();
+        for (label, link, expected) in cases {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:r="{R_NS}" xmlns:rel="{R_NS}" xmlns:x="urn:foreign"><w:body><w:p>{link}</w:p></w:body></w:document>"#
+            );
+            let actual = body_identity_values(xml.as_bytes())
+                .unwrap()
+                .reference_names;
+            println!("F348 inventory {label}: expected={expected:?} actual={actual:?}");
+            if actual != expected {
+                failures.push(label);
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "qualified-id inventory mismatches: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn relationship_hyperlink_rename_map_keeps_anchor_bytes() {
+        let cases = [
+            (
+                "qualified",
+                r#"<w:hyperlink w:anchor='M&#97;rk' r:id='rId7' w:tooltip="keep &amp; exact" x:raw='opaque'><w:r><w:t>left</w:t></w:r><x:child a='1'/><w:r><w:t>right</w:t></w:r></w:hyperlink>"#,
+                false,
+            ),
+            (
+                "alias-empty",
+                r#"<q:hyperlink rel:id='' q:anchor="Mark" q:docLocation='other' q:history='1' q:tgtFrame='_blank'><x:raw/></q:hyperlink>"#,
+                false,
+            ),
+            (
+                "entity-id",
+                r#"<w:hyperlink w:anchor="Mark" r:id='&unused;'><x:raw/></w:hyperlink>"#,
+                false,
+            ),
+            (
+                "local",
+                r#"<w:hyperlink w:anchor='M&#97;rk' w:tooltip='unchanged'><x:raw/></w:hyperlink>"#,
+                true,
+            ),
+            (
+                "foreign-r",
+                r#"<w:hyperlink xmlns:r='urn:foreign' w:anchor="Mark" r:id='7'><x:raw/></w:hyperlink>"#,
+                true,
+            ),
+            (
+                "foreign-id",
+                r#"<w:hyperlink w:anchor="Mark" x:id='7'><x:raw/></w:hyperlink>"#,
+                true,
+            ),
+            (
+                "unqualified-id",
+                r#"<w:hyperlink w:anchor="Mark" id='7'><x:raw/></w:hyperlink>"#,
+                true,
+            ),
+            (
+                "foreign-anchor",
+                r#"<w:hyperlink x:anchor='Mark' r:id='7'><x:raw/></w:hyperlink>"#,
+                false,
+            ),
+            (
+                "foreign-element",
+                r#"<x:hyperlink w:anchor='Mark'><x:raw/></x:hyperlink>"#,
+                false,
+            ),
+        ];
+        // This intentionally non-escaped replacement qualifies the OLD raw-span
+        // edit contract, not admission of the resulting XML through a public API.
+        let remap = BodyIdentityRemap {
+            bookmark_names: BTreeMap::from([("Mark".into(), "Renamed&raw".into())]),
+            ..Default::default()
+        };
+        let mut failures = Vec::new();
+        for (label, link, local) in cases {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:r="{R_NS}" xmlns:rel="{R_NS}" xmlns:x="urn:foreign"><w:body><w:p>{link}</w:p></w:body></w:document>"#
+            );
+            let expected = if local {
+                xml.replace("w:anchor='M&#97;rk'", "w:anchor='Renamed&raw'")
+                    .replace("w:anchor=\"Mark\"", "w:anchor=\"Renamed&raw\"")
+            } else {
+                xml.clone()
+            };
+            let actual = patch_body_identity_attributes(xml.as_bytes(), &remap).unwrap();
+            println!(
+                "F348 forced-map {label}: exact={}",
+                actual == expected.as_bytes()
+            );
+            if actual != expected.as_bytes() {
+                failures.push(label);
+            }
+            assert_eq!(
+                patch_body_identity_attributes(xml.as_bytes(), &BodyIdentityRemap::default())
+                    .unwrap(),
+                xml.as_bytes(),
+                "empty-map {label}"
+            );
+        }
+        let fragment = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body><w:p><w:bookmarkStart w:id="7" w:name="Mark"/><w:r><w:t>target</w:t></w:r><w:bookmarkEnd w:id="7"/><w:hyperlink w:anchor="Mark" r:id="rId7"/><w:hyperlink w:anchor="Mark"/></w:p></w:body></w:document>"#
+        );
+        let freshened =
+            freshen_content_fragment_identities(&mut Document::new(), fragment.as_bytes()).unwrap();
+        let names = body_identity_values(&freshened).unwrap();
+        assert_eq!(names.bookmark_names.len(), 1);
+        assert_ne!(names.bookmark_names[0], "Mark");
+        assert_eq!(
+            names.reference_names, names.bookmark_names,
+            "direct freshen local target"
+        );
+        assert!(
+            String::from_utf8(freshened)
+                .unwrap()
+                .contains(r#"<w:hyperlink w:anchor="Mark" r:id="rId7"/>"#),
+            "direct freshen relationship anchor"
+        );
+        assert!(
+            failures.is_empty(),
+            "forced-map lexical mismatches: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn hyperlink_anchor_guards_preserve_existing_attribute_errors() {
+        // The unchanged generic getter is the original first Result, including
+        // its exact error text and early return. No new helper is needed here.
+        let cases = [
+            (
+                "anchor-entity-before-id",
+                r#"<w:hyperlink w:anchor="&undefined;" r:id="7"/>"#,
+                Some("invalid XML attribute entity:"),
+            ),
+            (
+                "anchor-entity-after-id",
+                r#"<w:hyperlink r:id="7" w:anchor="&undefined;"/>"#,
+                Some("invalid XML attribute entity:"),
+            ),
+            (
+                "duplicate-before-anchor",
+                r#"<w:hyperlink x:a="1" x:a="2" w:anchor="Mark" r:id="7"/>"#,
+                Some("invalid XML attribute:"),
+            ),
+            (
+                "syntax-before-anchor",
+                r#"<w:hyperlink bad w:anchor="Mark" r:id="7"/>"#,
+                Some("invalid XML attribute:"),
+            ),
+            (
+                "syntax-after-anchor",
+                r#"<w:hyperlink w:anchor="Mark" broken r:id="7"/>"#,
+                None,
+            ),
+            (
+                "no-anchor-syntax",
+                r#"<w:hyperlink r:id="7" broken/>"#,
+                Some("invalid XML attribute:"),
+            ),
+            (
+                "early-anchor-duplicate",
+                r#"<w:hyperlink w:anchor="Mark" x:a="1" x:a="2"/>"#,
+                None,
+            ),
+            ("absent", r#"<w:hyperlink r:id="7"/>"#, None),
+        ];
+        for (label, link, error_prefix) in cases {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}" xmlns:x="urn:foreign"><w:body><w:p>{link}</w:p></w:body></w:document>"#
+            );
+            let mut reader = NsReader::from_reader(xml.as_bytes());
+            let mut buffer = Vec::new();
+            let original = loop {
+                match reader.read_event_into(&mut buffer).unwrap() {
+                    Event::Empty(element)
+                        if reader.resolver().resolve_element(element.name()).1.as_ref()
+                            == b"hyperlink" =>
+                    {
+                        break resolved_element_attribute(
+                            &element,
+                            reader.resolver(),
+                            b"anchor",
+                            AttributeNamespace::Word,
+                        );
+                    }
+                    Event::Eof => panic!("missing guard fixture {label}"),
+                    _ => {}
+                }
+                buffer.clear();
+            };
+            let collected = body_identity_values(xml.as_bytes());
+            let remap = BodyIdentityRemap {
+                bookmark_names: BTreeMap::from([("Mark".into(), "Renamed".into())]),
+                ..Default::default()
+            };
+            let patched = patch_body_identity_attributes(xml.as_bytes(), &remap);
+            match (original, error_prefix) {
+                (Err(old), Some(prefix)) => {
+                    assert!(old.to_string().contains(prefix), "{label}: {old}");
+                    assert_eq!(
+                        collected.err().unwrap().to_string(),
+                        old.to_string(),
+                        "collector first error {label}"
+                    );
+                    assert_eq!(
+                        patched.err().unwrap().to_string(),
+                        old.to_string(),
+                        "patcher first error {label}"
+                    );
+                    println!("F348 old-error {label}: {old}");
+                }
+                (Ok(anchor), None) => {
+                    let expected: Vec<String> =
+                        anchor.into_iter().map(|(_, value)| value).collect();
+                    assert_eq!(
+                        collected.unwrap().reference_names,
+                        expected,
+                        "old early-return {label}"
+                    );
+                    let expected = if expected.is_empty() {
+                        xml.clone()
+                    } else {
+                        xml.replace("w:anchor=\"Mark\"", "w:anchor=\"Renamed\"")
+                    };
+                    assert_eq!(
+                        patched.unwrap(),
+                        expected.as_bytes(),
+                        "old raw edit {label}"
+                    );
+                    println!("F348 old-result {label}: exact");
+                }
+                (actual, expected) => panic!(
+                    "old getter fixture {label}: actual={actual:?} expected-error={expected:?}"
+                ),
+            }
+        }
+    }
+
+    #[test]
+    fn template_copies_preserve_relationship_hyperlink_anchors_in_each_owner() {
+        #[derive(Debug)]
+        struct Link {
+            owner: String,
+            label: String,
+            anchor: Option<String>,
+            id: Option<String>,
+        }
+        type Graph = BTreeMap<String, BTreeSet<Option<(String, Option<String>, String, bool)>>>;
+        fn written(package: &OpcPackage) -> Vec<u8> {
+            let mut out = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut out).unwrap();
+            out.into_inner()
+        }
+        fn package(document: &mut Document) -> OpcPackage {
+            OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap()
+        }
+        fn link(role: &str, local: bool) -> String {
+            let id = if local {
+                String::new()
+            } else {
+                " r:id='rIdF348'".into()
+            };
+            format!(
+                r#"<w:hyperlink w:anchor='Mark'{id} w:tooltip='F348-{role}-{}' w:history='1'><w:r><w:t>{role}-link</w:t></w:r></w:hyperlink>"#,
+                if local { "local" } else { "relationship" }
+            )
+        }
+        fn links(package: &OpcPackage) -> Vec<Link> {
+            let mut result = Vec::new();
+            for (owner, bytes) in &package.parts {
+                if !owner.ends_with(".xml")
+                    || !(owner == "/word/document.xml"
+                        || owner.starts_with("/word/header")
+                        || owner.starts_with("/word/footer")
+                        || owner == "/word/footnotes.xml"
+                        || owner == "/word/comments.xml")
+                {
+                    continue;
+                }
+                let mut reader = NsReader::from_reader(bytes.as_slice());
+                let mut buffer = Vec::new();
+                loop {
+                    match reader.read_event_into(&mut buffer).unwrap() {
+                        Event::Start(element) | Event::Empty(element)
+                            if namespace_is_word(
+                                &reader.resolver().resolve_element(element.name()).0,
+                            ) && reader
+                                .resolver()
+                                .resolve_element(element.name())
+                                .1
+                                .as_ref()
+                                == b"hyperlink" =>
+                        {
+                            let attribute = |name: &[u8]| {
+                                resolved_element_attribute(
+                                    &element,
+                                    reader.resolver(),
+                                    name,
+                                    AttributeNamespace::Word,
+                                )
+                                .unwrap()
+                                .map(|(_, value)| value)
+                            };
+                            if let Some(label) =
+                                attribute(b"tooltip").filter(|label| label.starts_with("F348-"))
+                            {
+                                result.push(Link {
+                                    owner: owner.clone(),
+                                    label,
+                                    anchor: attribute(b"anchor"),
+                                    id: resolved_element_attribute(
+                                        &element,
+                                        reader.resolver(),
+                                        b"id",
+                                        AttributeNamespace::Relationship,
+                                    )
+                                    .unwrap()
+                                    .map(|(_, value)| value),
+                                });
+                            }
+                        }
+                        Event::Eof => break,
+                        _ => {}
+                    }
+                    buffer.clear();
+                }
+            }
+            result
+        }
+        fn graph(package: &OpcPackage) -> Graph {
+            let mut result = Graph::new();
+            for link in links(package).into_iter().filter(|link| link.id.is_some()) {
+                let id = link.id.as_deref().unwrap();
+                let edge = package
+                    .get_part_rels(&link.owner)
+                    .and_then(|rels| rels.get_by_id(id));
+                let value = edge.map(|edge| {
+                    let internal = edge.target_mode.as_deref() != Some("External");
+                    let target = if internal {
+                        OpcPackage::resolve_rel_target(&link.owner, &edge.target)
+                    } else {
+                        edge.target.clone()
+                    };
+                    let present = !internal || package.get_part(&target).is_some();
+                    (
+                        edge.rel_type.clone(),
+                        edge.target_mode.clone(),
+                        target,
+                        present,
+                    )
+                });
+                result.entry(link.label).or_default().insert(value);
+            }
+            result
+        }
+        fn topology(document: &mut Document) -> Vec<(String, String, usize, usize, bool, usize)> {
+            document
+                .template_programs()
+                .unwrap()
+                .into_iter()
+                .map(|p| {
+                    (
+                        p.part,
+                        format!("{:?}", p.story.kind()),
+                        p.story.owner_index(),
+                        p.ranges.len(),
+                        p.table_rows,
+                        p.items.len(),
+                    )
+                })
+                .collect()
+        }
+        // Template core has only already-supported paragraph owners. Table,
+        // text-box and note/comment payload coverage stays in the independently
+        // admitted rich fixture instead of assuming active F338/F339 grammar.
+        fn fixture_bytes(template: bool, edge_kind: &str, define_mark: bool) -> Vec<u8> {
+            let mut seed = Document::new();
+            seed.set_header("header-seed");
+            seed.set_footer("footer-seed");
+            let mut package =
+                OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+            let header = package
+                .parts
+                .keys()
+                .find(|p| p.starts_with("/word/header") && p.ends_with(".xml"))
+                .unwrap()
+                .clone();
+            let footer = package
+                .parts
+                .keys()
+                .find(|p| p.starts_with("/word/footer") && p.ends_with(".xml"))
+                .unwrap()
+                .clone();
+            let old = String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec())
+                .unwrap();
+            let sect = &old[old.rfind("<w:sectPr").unwrap()..old.rfind("</w:body>").unwrap()];
+            for (owner, root, role) in [(&header, "hdr", "header"), (&footer, "ftr", "footer")] {
+                let nested = if !template && role == "header" {
+                    fx298_text_box(80, &format!("<w:p>{}</w:p>", link(role, false)))
+                } else {
+                    String::new()
+                };
+                package.set_part(owner, format!(r#"<w:{root} xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:p>{}{}</w:p>{nested}</w:{root}>"#, link(role, false), link(role, true)).into_bytes());
+            }
+            let mark = if define_mark {
+                r#"<w:bookmarkStart w:id="7" w:name="Mark"/><w:r><w:t>mark</w:t></w:r><w:bookmarkEnd w:id="7"/>"#
+            } else {
+                r#"<w:r><w:t>mark-control-without-definition</w:t></w:r>"#
+            };
+            let payload = format!(
+                "<w:p>{mark}{}{}</w:p>",
+                link("main", false),
+                link("main", true)
+            );
+            let body = if template {
+                format!(
+                    r#"<w:p><w:r><w:t>outside-before</w:t></w:r>{}</w:p><w:p><w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p>{payload}<w:p><w:r><w:t>{{{{ item }}}}</w:t></w:r></w:p><w:p><w:pPr>{sect}</w:pPr><w:r><w:t>section-break</w:t></w:r></w:p><w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p><w:p><w:r><w:t>outside-after</w:t></w:r>{}</w:p>"#,
+                    link("main", true),
+                    link("main", true)
+                )
+            } else {
+                let companions = r#"<w:p><w:commentRangeStart w:id="1"/><w:r><w:t>commented</w:t></w:r><w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>"#;
+                format!(
+                    r#"{companions}{payload}<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p>{}</w:p></w:tc></w:tr></w:tbl>{}<w:p><w:pPr>{sect}</w:pPr></w:p><w:p><w:fldSimple w:instr=" MERGEFIELD Name "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p>"#,
+                    link("main", false),
+                    fx298_text_box(81, &format!("<w:p>{}</w:p>", link("main", false)))
+                )
+            };
+            package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body>{body}{sect}</w:body></w:document>"#).into_bytes());
+            if !template {
+                for (part, root, child, role, relation, content_type) in [
+                    (
+                        "/word/footnotes.xml",
+                        "footnotes",
+                        "footnote",
+                        "note",
+                        "footnotes",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
+                    ),
+                    (
+                        "/word/comments.xml",
+                        "comments",
+                        "comment",
+                        "comment",
+                        "comments",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+                    ),
+                ] {
+                    let author = if role == "comment" {
+                        " w:author=\"F348\""
+                    } else {
+                        ""
+                    };
+                    package.set_part(part, format!(r#"<w:{root} xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:{child} w:id="1"{author}><w:p>{}{}</w:p></w:{child}></w:{root}>"#, link(role, false), link(role, true)).into_bytes());
+                    package.content_types.add_override(part, content_type);
+                    package
+                        .get_or_create_part_rels("/word/document.xml")
+                        .add_with_id(
+                            &format!("rIdF348{role}"),
+                            &format!("{R_NS}/{relation}"),
+                            &part[6..],
+                        );
+                }
+            }
+            if edge_kind != "unresolved" {
+                package.set_part("/word/f348-target.xml", b"<target/>".to_vec());
+                package
+                    .content_types
+                    .add_override("/word/f348-target.xml", "application/xml");
+            }
+            let mut owners = vec![
+                ("/word/document.xml".to_owned(), "main"),
+                (header, "header"),
+                (footer, "footer"),
+            ];
+            if !template {
+                owners.extend([
+                    ("/word/footnotes.xml".into(), "note"),
+                    ("/word/comments.xml".into(), "comment"),
+                ]);
+            }
+            for (owner, role) in owners {
+                let rels = package.get_or_create_part_rels(&owner);
+                assert!(rels.get_by_id("rIdF348").is_none());
+                if edge_kind == "missing" {
+                    continue;
+                }
+                let kind = if edge_kind == "wrong-type" {
+                    rel_types::IMAGE
+                } else {
+                    rel_types::HYPERLINK
+                };
+                let internal = matches!(edge_kind, "internal" | "unresolved");
+                let target = if internal {
+                    "f348-target.xml".to_owned()
+                } else {
+                    format!("https://example.test/{role}.docx#fragment")
+                };
+                rels.add_with_id("rIdF348", kind, &target);
+                if !internal {
+                    rels.items
+                        .iter_mut()
+                        .find(|r| r.id == "rIdF348")
+                        .unwrap()
+                        .target_mode = Some("External".into());
+                }
+            }
+            if !define_mark {
+                // Independent old-outcome control: no Word anchor getter can
+                // reach the proposed local-anchor presence/graph branch here.
+                for (part, bytes) in &mut package.parts {
+                    if part.ends_with(".xml") {
+                        *bytes = Arc::new(
+                            String::from_utf8(bytes.as_ref().clone())
+                                .unwrap()
+                                .replace(" w:anchor='Mark'", "")
+                                .into_bytes(),
+                        );
+                    }
+                }
+            }
+            written(&package)
+        }
+        fn fixture(template: bool, edge_kind: &str, define_mark: bool) -> Document {
+            let mut document =
+                Document::from_bytes(&fixture_bytes(template, edge_kind, define_mark)).unwrap();
+            if template {
+                // An explicitly saved/reopened common input, not an implicit
+                // claim that Base2's synthetic compound fixture was admitted.
+                let before = topology(&mut document);
+                let saved = document.to_bytes().unwrap();
+                let mut reopened = Document::from_bytes(&saved).unwrap();
+                let after = topology(&mut reopened);
+                println!(
+                    "F348 template-input normalization topology before={before:?} after={after:?}"
+                );
+                assert_eq!(before, after, "supported fixture topology prerequisite");
+                document = reopened;
+            }
+            document
+        }
+        fn inspect(
+            document: &mut Document,
+            copies: usize,
+            template: bool,
+            expected_graph: &Graph,
+        ) -> Vec<String> {
+            let saved = document.to_bytes().unwrap();
+            let mut reopened = Document::from_bytes(&saved).unwrap();
+            let saved_again = reopened.to_bytes().unwrap();
+            let package = OpcPackage::from_reader(std::io::Cursor::new(&saved_again)).unwrap();
+            let main = package.get_part("/word/document.xml").unwrap();
+            let marks = body_identity_values(main).unwrap().bookmark_names;
+            let mut failures = Vec::new();
+            if marks.len() != copies || marks.iter().collect::<BTreeSet<_>>().len() != copies {
+                failures.push(format!("bookmark premise copies={copies} actual={marks:?}"));
+            }
+            if template && copies > 0 && marks.first().map(String::as_str) != Some("Mark") {
+                failures.push(format!("first-copy local name {marks:?}"));
+            }
+            if copies > 1 && marks.len() >= 2 && marks[0] == marks[1] {
+                failures.push("later local identity did not rename".into());
+            }
+            let actual_graph = graph(&package);
+            if copies > 0 && &actual_graph != expected_graph {
+                failures.push(format!(
+                    "old graph expected={expected_graph:?} actual={actual_graph:?}"
+                ));
+            }
+            let mut seen = BTreeMap::<String, usize>::new();
+            let mut main_local = Vec::new();
+            for link in links(&package) {
+                let role = link
+                    .label
+                    .strip_prefix("F348-")
+                    .unwrap()
+                    .rsplit_once('-')
+                    .unwrap()
+                    .0;
+                if link.id.is_some() {
+                    // Independent anchor checks continue even when an earlier
+                    // graph/owner assertion failed. Their proof stays distinct.
+                    if link.anchor.as_deref() != Some("Mark") {
+                        failures.push(format!(
+                            "relationship anchor {}:{}:{} actual={:?} expected=Mark",
+                            link.owner,
+                            link.label,
+                            link.id.as_deref().unwrap(),
+                            link.anchor
+                        ));
+                    }
+                    *seen.entry(role.into()).or_default() += 1;
+                } else {
+                    if let Some(anchor) = &link.anchor {
+                        if !marks.contains(anchor) && !(template && copies == 0 && anchor == "Mark")
+                        {
+                            failures.push(format!(
+                                "local target {}:{anchor} among {marks:?}",
+                                link.owner
+                            ));
+                        }
+                        if link.owner == "/word/document.xml" {
+                            main_local.push(anchor.clone());
+                        }
+                    } else {
+                        failures.push(format!(
+                            "actual local hyperlink anchor absent in {}:{}",
+                            link.owner, link.label
+                        ));
+                    }
+                }
+                let bytes = package.get_part(&link.owner).unwrap();
+                if !String::from_utf8_lossy(bytes).contains(&format!("{role}-link")) {
+                    failures.push(format!(
+                        "retained child payload {}:{}",
+                        link.owner, link.label
+                    ));
+                }
+            }
+            if copies > 0 {
+                let roles = if template {
+                    &['m', 'h', 'f'][..]
+                } else {
+                    &['m', 'h', 'f', 'n', 'c'][..]
+                };
+                for code in roles {
+                    let role = match code {
+                        'm' => "main",
+                        'h' => "header",
+                        'f' => "footer",
+                        'n' => "note",
+                        _ => "comment",
+                    };
+                    if seen.get(role).copied().unwrap_or(0) == 0 {
+                        failures.push(format!("missing actual relationship owner {role}"));
+                    }
+                }
+                for mark in &marks {
+                    if !main_local.contains(mark) {
+                        failures.push(format!("local-positive target {mark} among {main_local:?}"));
+                    }
+                }
+            }
+            // Qualify each actual repeated template section's physical header
+            // and footer owner, rather than only a global bookmark membership.
+            if template {
+                let mut reader = NsReader::from_reader(main);
+                let mut buffer = Vec::new();
+                let mut section_marks = Vec::new();
+                let mut refs = Vec::new();
+                let mut in_section = false;
+                loop {
+                    match reader.read_event_into(&mut buffer).unwrap() {
+                        Event::Start(element) | Event::Empty(element)
+                            if namespace_is_word(
+                                &reader.resolver().resolve_element(element.name()).0,
+                            ) =>
+                        {
+                            let local = reader.resolver().resolve_element(element.name()).1;
+                            match local.as_ref() {
+                                b"bookmarkStart" => {
+                                    if let Some((_, name)) = resolved_element_attribute(
+                                        &element,
+                                        reader.resolver(),
+                                        b"name",
+                                        AttributeNamespace::Word,
+                                    )
+                                    .unwrap()
+                                    {
+                                        section_marks.push(name);
+                                    }
+                                }
+                                b"sectPr" => in_section = true,
+                                b"headerReference" | b"footerReference" if in_section => {
+                                    if let Some((_, id)) = resolved_element_attribute(
+                                        &element,
+                                        reader.resolver(),
+                                        b"id",
+                                        AttributeNamespace::Relationship,
+                                    )
+                                    .unwrap()
+                                    {
+                                        refs.push(id);
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        Event::End(element)
+                            if namespace_is_word(
+                                &reader.resolver().resolve_element(element.name()).0,
+                            ) && reader
+                                .resolver()
+                                .resolve_element(element.name())
+                                .1
+                                .as_ref()
+                                == b"sectPr" =>
+                        {
+                            if section_marks.len() == 1 {
+                                if refs.len() != 2 {
+                                    failures.push(format!(
+                                        "actual section header/footer reference count {}",
+                                        refs.len()
+                                    ));
+                                }
+                                for id in &refs {
+                                    let edge = package
+                                        .get_part_rels("/word/document.xml")
+                                        .unwrap()
+                                        .get_by_id(id)
+                                        .unwrap();
+                                    let owner = OpcPackage::resolve_rel_target(
+                                        "/word/document.xml",
+                                        &edge.target,
+                                    );
+                                    let owned = links(&package)
+                                        .into_iter()
+                                        .filter(|link| link.owner == owner)
+                                        .collect::<Vec<_>>();
+                                    if owned.iter().filter(|link| link.id.is_none()).count() != 1
+                                        || owned.iter().filter(|link| link.id.is_some()).count()
+                                            != 1
+                                    {
+                                        failures.push(format!(
+                                            "actual section hyperlink pair missing in {owner}"
+                                        ));
+                                    }
+                                    for local in owned.into_iter().filter(|link| link.id.is_none())
+                                    {
+                                        if local.anchor.as_deref()
+                                            != Some(section_marks[0].as_str())
+                                        {
+                                            failures.push(format!("section physical owner {owner} local={:?} expected={}", local.anchor, section_marks[0]));
+                                        }
+                                    }
+                                }
+                            }
+                            println!(
+                                "F348 section marks={section_marks:?} actual-story-ids={refs:?}"
+                            );
+                            section_marks.clear();
+                            refs.clear();
+                            in_section = false;
+                        }
+                        Event::Eof => break,
+                        _ => {}
+                    }
+                    buffer.clear();
+                }
+            }
+            println!(
+                "F348 public copies={copies} template={template} marks={marks:?} owned-edges={seen:?} all-mismatches={failures:?}"
+            );
+            failures
+        }
+        fn record(
+            label: &str,
+            failures: &mut Vec<String>,
+            operation: impl FnOnce() -> Vec<String>,
+        ) {
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(operation));
+            match outcome {
+                Ok(rows) => {
+                    println!("F348 leg {label}: reached checks, mismatches={rows:?}");
+                    failures.extend(rows.into_iter().map(|row| format!("{label}: {row}")));
+                }
+                Err(_) => {
+                    println!(
+                        "F348 leg {label}: UNQUALIFIED setup/first-cause panic, dependent assertions unreached"
+                    );
+                    failures.push(format!("{label}: unqualified setup/first-cause panic"));
+                }
+            }
+        }
+        fn rich_data() -> MailMergeData {
+            MailMergeData {
+                records: ["one", "two"]
+                    .into_iter()
+                    .map(|name| MailMergeRecord {
+                        values: BTreeMap::from([(
+                            "Name".into(),
+                            MailMergeValue::Text(name.into()),
+                        )]),
+                        ..Default::default()
+                    })
+                    .collect(),
+                ..Default::default()
+            }
+        }
+        let mut failures = Vec::new();
+        // Construct separately inside every row so one setup failure does not
+        // prevent other consumers, no-op, graph or refusal observations.
+        let mut route_bytes = BTreeMap::<usize, Vec<u8>>::new();
+        for copies in 0..=2 {
+            let data = serde_json::json!({"items": (0..copies).map(|i| format!("item-{i}")).collect::<Vec<_>>()});
+            for route in ["legacy", "grammar1", "formatter"] {
+                let label = format!("{route}-{copies}");
+                record(&label, &mut failures, || {
+                    let source = fixture(true, "external", true);
+                    let mut document = source.clone_for_staging();
+                    let mut graph_source = source.clone_for_staging();
+                    let expected_graph = graph(&package(&mut graph_source));
+                    let held = document.direct_body_item_location(0).unwrap().unwrap();
+                    let held_before = document.paragraph_element_xml(&held).unwrap();
+                    let mut callbacks = Vec::new();
+                    let count = match route {
+                        "legacy" => document.render_template(&data),
+                        "grammar1" => document.render_template_versioned(&data, 1),
+                        _ => document.render_template_with_formatter(&data, &mut |context, _| {
+                            callbacks.push(context.path.to_owned());
+                            Ok(())
+                        }),
+                    }
+                    .expect("actual supported template route prerequisite");
+                    let mut rows = inspect(&mut document, copies, true, &expected_graph);
+                    if count != copies {
+                        rows.push(format!("scalar count actual={count} expected={copies}"));
+                    }
+                    if route == "formatter" && callbacks != vec!["item".to_owned(); copies] {
+                        rows.push(format!("actual callbacks {callbacks:?}"));
+                    }
+                    if source.paragraph_element_xml(&held).unwrap() != held_before {
+                        rows.push("held original source owner changed".into());
+                    }
+                    let fresh = document.direct_body_item_location(0).unwrap().unwrap();
+                    if document.paragraph_element_xml(&fresh).unwrap() != held_before {
+                        rows.push("unaffected output paragraph bytes changed".into());
+                    }
+                    let bytes = document.to_bytes().unwrap();
+                    if let Some(first) = route_bytes.get(&copies) {
+                        if &bytes != first {
+                            rows.push("same-input template route bytes disagree".into());
+                        }
+                    } else {
+                        route_bytes.insert(copies, bytes);
+                    }
+                    rows
+                });
+            }
+        }
+        for route in ["rich", "sections-rich", "sections-flat"] {
+            record(route, &mut failures, || {
+                let mut document = fixture(false, "external", true);
+                let expected_graph = graph(&package(&mut document));
+                let held = document.direct_body_item_location(0).unwrap().unwrap();
+                let held_before = document.paragraph_element_xml(&held).unwrap();
+                let before = document.to_bytes().unwrap();
+                let mut rows = Vec::new();
+                match route {
+                    "rich" => {
+                        let outputs = document.mail_merge_rich(&rich_data(), None).unwrap();
+                        if outputs.len() != 2 {
+                            rows.push(format!("rich output count {}", outputs.len()));
+                        }
+                        for mut output in outputs {
+                            rows.extend(inspect(&mut output, 1, false, &expected_graph));
+                        }
+                    }
+                    "sections-rich" => rows.extend(inspect(
+                        &mut document
+                            .mail_merge_sections_rich(&rich_data(), None)
+                            .unwrap(),
+                        2,
+                        false,
+                        &expected_graph,
+                    )),
+                    _ => rows.extend(inspect(
+                        &mut document
+                            .mail_merge_sections(&[
+                                BTreeMap::from([("Name".into(), "one".into())]),
+                                BTreeMap::from([("Name".into(), "two".into())]),
+                            ])
+                            .unwrap(),
+                        2,
+                        false,
+                        &expected_graph,
+                    )),
+                }
+                if document.to_bytes().unwrap() != before {
+                    rows.push("merge input bytes changed".into());
+                }
+                if document.paragraph_element_xml(&held).unwrap() != held_before {
+                    rows.push("merge source held owner changed".into());
+                }
+                rows
+            });
+        }
+        record("rich-fragment-copied-note-comment", &mut failures, || {
+            // A Fragment value actually enters both companion-copy paths. The
+            // preceding Text-value fixture remains the independent shared control.
+            let donor_raw = fixture_bytes(false, "internal", true);
+            let mut donor_package =
+                OpcPackage::from_reader(std::io::Cursor::new(&donor_raw)).unwrap();
+            donor_package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body><w:p><w:bookmarkStart w:id="7" w:name="Mark"/><w:r><w:t>copied-mark</w:t></w:r><w:bookmarkEnd w:id="7"/><w:commentRangeStart w:id="1"/><w:r><w:t>copied-comment-selection</w:t></w:r><w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p><w:sectPr/></w:body></w:document>"#).into_bytes());
+            // F382 retains the separate root-only namespace witness. This
+            // anchor fixture carries its binding on the transported hyperlink.
+            let comment_source = String::from_utf8(
+                donor_package
+                    .get_part("/word/comments.xml")
+                    .unwrap()
+                    .to_vec(),
+            )
+            .unwrap();
+            let comment_relationship = "<w:hyperlink w:anchor='Mark' r:id='rIdF348'";
+            assert_eq!(comment_source.matches(comment_relationship).count(), 1);
+            let comment_closed = comment_source.replacen(
+                comment_relationship,
+                &format!("<w:hyperlink xmlns:r='{R_NS}' w:anchor='Mark' r:id='rIdF348'"),
+                1,
+            );
+            donor_package.set_part("/word/comments.xml", comment_closed.into_bytes());
+            for (owner, role, target, payload) in [
+                (
+                    "/word/footnotes.xml",
+                    "note",
+                    "f348-copied-note-target.xml",
+                    b"<target data-owner='note'/>".as_slice(),
+                ),
+                (
+                    "/word/comments.xml",
+                    "comment",
+                    "f348-copied-comment-target.xml",
+                    b"<target data-owner='comment'/>".as_slice(),
+                ),
+            ] {
+                let edge = donor_package
+                    .get_or_create_part_rels(owner)
+                    .items
+                    .iter_mut()
+                    .find(|edge| edge.id == "rIdF348")
+                    .unwrap();
+                assert_eq!(edge.rel_type, rel_types::HYPERLINK);
+                edge.target = target.into();
+                edge.target_mode = None;
+                let part = format!("/word/{target}");
+                donor_package.set_part(&part, payload.to_vec());
+                donor_package
+                    .content_types
+                    .add_override(&part, "application/xml");
+                let source_links = links(&donor_package)
+                    .into_iter()
+                    .filter(|value| value.owner == owner)
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    source_links
+                        .iter()
+                        .map(|value| value.label.as_str())
+                        .collect::<Vec<_>>(),
+                    [
+                        format!("F348-{role}-relationship"),
+                        format!("F348-{role}-local")
+                    ]
+                );
+                assert_eq!(
+                    source_links
+                        .iter()
+                        .map(|value| value.anchor.as_deref())
+                        .collect::<Vec<_>>(),
+                    [Some("Mark"), Some("Mark")]
+                );
+                assert_eq!(source_links[0].id.as_deref(), Some("rIdF348"));
+                assert_eq!(source_links[1].id, None);
+                let own_edge = donor_package
+                    .get_part_rels(owner)
+                    .unwrap()
+                    .get_by_id("rIdF348")
+                    .unwrap();
+                assert_eq!(own_edge.rel_type, rel_types::HYPERLINK);
+                assert_eq!(own_edge.target_mode, None);
+                assert_eq!(
+                    OpcPackage::resolve_rel_target(owner, &own_edge.target),
+                    part
+                );
+                assert_eq!(donor_package.get_part(&part).unwrap(), payload);
+            }
+            println!(
+                "F348 copied-comment-xml {}",
+                serde_json::json!({
+                    "stage": "generated-donor",
+                    "owner": "/word/comments.xml",
+                    "bytes": donor_package.get_part("/word/comments.xml").unwrap(),
+                })
+            );
+            let mut donor = Document::from_bytes(&written(&donor_package)).unwrap();
+            let donor_bytes = donor.to_bytes().unwrap();
+            let donor_held = donor.direct_body_item_location(0).unwrap().unwrap();
+            let donor_held_xml = donor.paragraph_element_xml(&donor_held).unwrap();
+            let donor_saved_package =
+                OpcPackage::from_reader(std::io::Cursor::new(&donor_bytes)).unwrap();
+            println!(
+                "F348 copied-comment-xml {}",
+                serde_json::json!({
+                    "stage": "normalized-donor",
+                    "owner": "/word/comments.xml",
+                    "bytes": donor_saved_package.get_part("/word/comments.xml").unwrap(),
+                })
+            );
+            assert_eq!(
+                body_identity_values(donor_saved_package.get_part("/word/document.xml").unwrap())
+                    .unwrap()
+                    .bookmark_names,
+                ["Mark"]
+            );
+            assert_eq!(
+                fragment_note_references(
+                    donor_saved_package.get_part("/word/document.xml").unwrap()
+                )
+                .unwrap(),
+                [(StoryKind::Footnote, 1)]
+            );
+            let donor_comments =
+                body_identity_values(donor_saved_package.get_part("/word/document.xml").unwrap())
+                    .unwrap();
+            assert_eq!(
+                donor_comments.comment_ids,
+                ["1", "1", "1"],
+                "source physical start/end/reference multiplicity"
+            );
+            assert_eq!(
+                donor_comments.comment_events,
+                [
+                    ("1".to_owned(), 0),
+                    ("1".to_owned(), 1),
+                    ("1".to_owned(), 2)
+                ],
+                "source physical full111 event order"
+            );
+            for (owner, role) in [
+                ("/word/footnotes.xml", "note"),
+                ("/word/comments.xml", "comment"),
+            ] {
+                let saved_links = links(&donor_saved_package)
+                    .into_iter()
+                    .filter(|value| value.owner == owner)
+                    .collect::<Vec<_>>();
+                assert_eq!(saved_links.len(), 2, "actual normalized donor multiplicity");
+                assert!(
+                    saved_links
+                        .iter()
+                        .all(|value| value.anchor.as_deref() == Some("Mark"))
+                );
+                assert_eq!(saved_links[0].label, format!("F348-{role}-relationship"));
+                assert_eq!(saved_links[0].id.as_deref(), Some("rIdF348"));
+                assert_eq!(saved_links[1].label, format!("F348-{role}-local"));
+                assert_eq!(saved_links[1].id, None);
+            }
+            let mut seed = Document::new();
+            let mut host_package = package(&mut seed);
+            host_package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body><w:p><w:r><w:t>copied-host-held</w:t></w:r></w:p><w:p><w:fldSimple w:instr=" MERGEFIELD Body "><w:r><w:t>old-fragment-placeholder</w:t></w:r></w:fldSimple></w:p><w:sectPr/></w:body></w:document>"#).into_bytes());
+            let mut host = Document::from_bytes(&written(&host_package)).unwrap();
+            assert!(host.footnotes().is_empty());
+            assert!(host.comments().is_empty());
+            let host_before = host.to_bytes().unwrap();
+            let host_held = host.direct_body_item_location(0).unwrap().unwrap();
+            let host_held_xml = host.paragraph_element_xml(&host_held).unwrap();
+            let host_snapshot =
+                OpcPackage::from_reader(std::io::Cursor::new(&host_before)).unwrap();
+            assert!(
+                body_identity_values(host_snapshot.get_part("/word/document.xml").unwrap())
+                    .unwrap()
+                    .bookmark_names
+                    .is_empty()
+            );
+            assert!(
+                body_identity_values(host_snapshot.get_part("/word/document.xml").unwrap())
+                    .unwrap()
+                    .reference_names
+                    .is_empty()
+            );
+            let data = MailMergeData {
+                records: vec![MailMergeRecord {
+                    values: BTreeMap::from([(
+                        "Body".into(),
+                        MailMergeValue::Fragment(donor_bytes.clone()),
+                    )]),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            };
+            let mut outputs = host
+                .mail_merge_rich(&data, None)
+                .expect("actual rich Fragment copy premise");
+            assert_eq!(outputs.len(), 1);
+            let mut output = outputs.remove(0);
+            let saved = output.to_bytes().unwrap();
+            let mut reopened = Document::from_bytes(&saved).unwrap();
+            let reopened_bytes = reopened.to_bytes().unwrap();
+            let mut rows = Vec::new();
+            for (stage, bytes) in [("saved", saved), ("reopened", reopened_bytes)] {
+                let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+                let body = package.get_part("/word/document.xml").unwrap();
+                assert_eq!(
+                    body_identity_values(body).unwrap().bookmark_names,
+                    ["MailMerge1"],
+                    "exact fresh-host copied local target"
+                );
+                let comments = body_identity_values(body).unwrap();
+                assert_eq!(
+                    comments.comment_ids.len(),
+                    3,
+                    "copied physical start/end/reference multiplicity"
+                );
+                let copied_comment_value = comments.comment_ids[0].clone();
+                let copied_comment_id = copied_comment_value.parse::<i32>().unwrap();
+                assert_eq!(
+                    comments.comment_ids,
+                    [
+                        copied_comment_value.clone(),
+                        copied_comment_value.clone(),
+                        copied_comment_value.clone()
+                    ],
+                    "all three physical copied comment IDs agree"
+                );
+                assert_eq!(
+                    comments.comment_events,
+                    [
+                        (copied_comment_value.clone(), 0),
+                        (copied_comment_value.clone(), 1),
+                        (copied_comment_value, 2)
+                    ],
+                    "copied physical full111 event order"
+                );
+                let notes = fragment_note_references(body).unwrap();
+                assert_eq!(notes.len(), 1);
+                assert_eq!(notes[0].0, StoryKind::Footnote);
+                let copied_note_id = notes[0].1;
+                assert_ne!(copied_note_id, 1, "actual source note ID is remapped");
+                let main_rels = package.get_part_rels("/word/document.xml").unwrap();
+                let mut owners = Vec::new();
+                for (role, kind, id, expected_target_bytes) in [
+                    (
+                        "note",
+                        rel_types::FOOTNOTES,
+                        copied_note_id,
+                        b"<target data-owner='note'/>".as_slice(),
+                    ),
+                    (
+                        "comment",
+                        rel_types::COMMENTS,
+                        copied_comment_id,
+                        b"<target data-owner='comment'/>".as_slice(),
+                    ),
+                ] {
+                    let owned = main_rels
+                        .items
+                        .iter()
+                        .filter(|edge| edge.rel_type == kind)
+                        .collect::<Vec<_>>();
+                    assert_eq!(owned.len(), 1, "one actual {role} definitions relationship");
+                    assert_eq!(owned[0].target_mode, None);
+                    let owner =
+                        OpcPackage::resolve_rel_target("/word/document.xml", &owned[0].target);
+                    let owner_bytes = package.get_part(&owner).unwrap();
+                    if role == "note" {
+                        let definitions =
+                            rdocx_oxml::footnotes::CT_Footnotes::from_xml(owner_bytes).unwrap();
+                        assert_eq!(
+                            definitions
+                                .footnotes
+                                .iter()
+                                .filter(|note| note.note_type
+                                    == rdocx_oxml::footnotes::NoteType::Normal)
+                                .map(|note| note.id)
+                                .collect::<Vec<_>>(),
+                            [id]
+                        );
+                    } else {
+                        println!(
+                            "F348 copied-comment-xml {}",
+                            serde_json::json!({
+                                "stage": stage,
+                                "owner": owner.as_str(),
+                                "bytes": owner_bytes,
+                            })
+                        );
+                        let definitions = CT_Comments::from_xml(owner_bytes).unwrap();
+                        assert_eq!(
+                            definitions
+                                .comments
+                                .iter()
+                                .map(|comment| comment.id)
+                                .collect::<Vec<_>>(),
+                            [id]
+                        );
+                    }
+                    let owned_links = links(&package)
+                        .into_iter()
+                        .filter(|value| value.owner == owner)
+                        .collect::<Vec<_>>();
+                    assert_eq!(
+                        owned_links
+                            .iter()
+                            .map(|value| value.label.as_str())
+                            .collect::<Vec<_>>(),
+                        [
+                            format!("F348-{role}-relationship"),
+                            format!("F348-{role}-local")
+                        ],
+                        "exact copied owner multiplicity/order"
+                    );
+                    assert!(owned_links[0].id.is_some());
+                    assert_eq!(owned_links[1].id, None);
+                    assert_eq!(
+                        owned_links[1].anchor.as_deref(),
+                        Some("MailMerge1"),
+                        "independent actual copied local-positive {role}"
+                    );
+                    let edge = package
+                        .get_part_rels(&owner)
+                        .unwrap()
+                        .get_by_id(owned_links[0].id.as_deref().unwrap())
+                        .expect("copied hyperlink resolves in its own part rels");
+                    assert_eq!(edge.rel_type, rel_types::HYPERLINK);
+                    assert_eq!(edge.target_mode, None);
+                    let target = OpcPackage::resolve_rel_target(&owner, &edge.target);
+                    assert_eq!(
+                        package.get_part(&target).unwrap(),
+                        expected_target_bytes,
+                        "distinct actual {role} target bytes"
+                    );
+                    assert!(
+                        String::from_utf8_lossy(owner_bytes).contains(&format!("{role}-link")),
+                        "copied child payload"
+                    );
+                    let mut child_reader = NsReader::from_reader(owner_bytes);
+                    let mut child_buffer = Vec::new();
+                    let mut child_label = None;
+                    let mut child_text = String::new();
+                    let mut child_payloads = Vec::new();
+                    loop {
+                        match child_reader.read_event_into(&mut child_buffer).unwrap() {
+                            Event::Start(element)
+                                if namespace_is_word(
+                                    &child_reader.resolver().resolve_element(element.name()).0,
+                                ) && child_reader
+                                    .resolver()
+                                    .resolve_element(element.name())
+                                    .1
+                                    .as_ref()
+                                    == b"hyperlink" =>
+                            {
+                                child_label = resolved_element_attribute(
+                                    &element,
+                                    child_reader.resolver(),
+                                    b"tooltip",
+                                    AttributeNamespace::Word,
+                                )
+                                .unwrap()
+                                .map(|(_, value)| value);
+                                child_text.clear();
+                            }
+                            Event::Text(text) if child_label.is_some() => {
+                                child_text.push_str(std::str::from_utf8(text.as_ref()).unwrap());
+                            }
+                            Event::End(element)
+                                if namespace_is_word(
+                                    &child_reader.resolver().resolve_element(element.name()).0,
+                                ) && child_reader
+                                    .resolver()
+                                    .resolve_element(element.name())
+                                    .1
+                                    .as_ref()
+                                    == b"hyperlink" =>
+                            {
+                                child_payloads
+                                    .push((child_label.take().unwrap(), child_text.clone()));
+                            }
+                            Event::Eof => break,
+                            _ => {}
+                        }
+                        child_buffer.clear();
+                    }
+                    assert_eq!(
+                        child_payloads,
+                        [
+                            (format!("F348-{role}-relationship"), format!("{role}-link")),
+                            (format!("F348-{role}-local"), format!("{role}-link")),
+                        ],
+                        "each copied hyperlink retains its own child payload and order"
+                    );
+                    owners.push((role, owner.clone(), target));
+                    println!(
+                        "F348 copied-companion stage={stage} role={role} owner={owner} owned-id={id} relationship-id={:?} local={:?} relationship-anchor={:?} expected=Mark",
+                        owned_links[0].id, owned_links[1].anchor, owned_links[0].anchor
+                    );
+                    if owned_links[0].anchor.as_deref() != Some("Mark") {
+                        rows.push(format!(
+                            "copied {stage} {role} relationship anchor actual={:?} expected=Mark",
+                            owned_links[0].anchor
+                        ));
+                    }
+                }
+                assert_ne!(owners[0].1, owners[1].1);
+                assert_ne!(
+                    owners[0].2, owners[1].2,
+                    "same source rId never gives global ownership"
+                );
+            }
+            assert_eq!(
+                donor.to_bytes().unwrap(),
+                donor_bytes,
+                "copied fragment source bytes remain exact"
+            );
+            assert_eq!(
+                donor.paragraph_element_xml(&donor_held).unwrap(),
+                donor_held_xml,
+                "copied fragment held source owner remains exact"
+            );
+            assert_eq!(
+                host.to_bytes().unwrap(),
+                host_before,
+                "merge host source remains exact"
+            );
+            assert_eq!(
+                host.paragraph_element_xml(&host_held).unwrap(),
+                host_held_xml,
+                "merge host held source owner remains exact"
+            );
+            rows
+        });
+        for kind in ["internal", "wrong-type"] {
+            record(&format!("graph-{kind}"), &mut failures, || {
+                let mut document = fixture(false, kind, true);
+                let original = graph(&document.package);
+                let expected_graph = graph(&package(&mut document));
+                println!(
+                    "F348 OLD_GRAPH {kind}: actual-loaded={original:?} actual-save-normalized={expected_graph:?}"
+                );
+                if kind == "wrong-type" {
+                    for values in expected_graph.values() {
+                        for value in values {
+                            let (ty, mode, _, _) = value.as_ref().unwrap();
+                            assert_eq!(ty, rel_types::IMAGE);
+                            assert_eq!(mode.as_deref(), Some("External"));
+                        }
+                    }
+                    // Independently observed on Base2, not an anchor repin and
+                    // not a promise that an IMAGE edge keeps its URL target.
+                    assert!(
+                        expected_graph["F348-main-relationship"]
+                            .iter()
+                            .any(|edge| edge.as_ref().is_some_and(
+                                |(_, _, target, _)| target == "media/image1.docx#fragment"
+                            ))
+                    );
+                }
+                inspect(
+                    &mut document
+                        .mail_merge_sections_rich(&rich_data(), None)
+                        .unwrap(),
+                    2,
+                    false,
+                    &expected_graph,
+                )
+            });
+        }
+        for kind in ["missing", "unresolved"] {
+            record(&format!("old-graph-outcome-{kind}"), &mut failures, || {
+                let bytes = fixture_bytes(false, kind, true);
+                let raw = OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+                let raw_graph = graph(&raw);
+                assert!(!raw_graph.is_empty());
+                for values in raw_graph.values() {
+                    for edge in values {
+                        if kind == "missing" {
+                            assert!(edge.is_none());
+                        } else {
+                            assert!(edge.as_ref().is_some_and(|(_, mode, target, present)| {
+                                mode.is_none() && target == "/word/f348-target.xml" && !present
+                            }));
+                        }
+                    }
+                }
+                // This control removes the definition AND every Word anchor,
+                // but retains qualified ids, owner graphs and all other payload.
+                // The old generic getter is independently proved None, so a
+                // new refusal in the proposed presence branch cannot affect
+                // both schedules and hide a changed admission outcome.
+                let control_bytes = fixture_bytes(false, kind, false);
+                let control_package =
+                    OpcPackage::from_reader(std::io::Cursor::new(&control_bytes)).unwrap();
+                let mut observed = 0;
+                for (part, xml) in &control_package.parts {
+                    if !part.ends_with(".xml") {
+                        continue;
+                    }
+                    let mut reader = NsReader::from_reader(xml.as_slice());
+                    let mut buffer = Vec::new();
+                    loop {
+                        match reader.read_event_into(&mut buffer).unwrap() {
+                            Event::Start(element) | Event::Empty(element)
+                                if namespace_is_word(
+                                    &reader.resolver().resolve_element(element.name()).0,
+                                ) && reader
+                                    .resolver()
+                                    .resolve_element(element.name())
+                                    .1
+                                    .as_ref()
+                                    == b"hyperlink" =>
+                            {
+                                assert!(
+                                    resolved_element_attribute(
+                                        &element,
+                                        reader.resolver(),
+                                        b"anchor",
+                                        AttributeNamespace::Word
+                                    )
+                                    .unwrap()
+                                    .is_none(),
+                                    "anchor-free OLD getter control"
+                                );
+                                observed += 1;
+                            }
+                            Event::Eof => break,
+                            _ => {}
+                        }
+                        buffer.clear();
+                    }
+                }
+                assert!(observed > 0);
+                assert!(
+                    links(&control_package)
+                        .iter()
+                        .all(|link| link.anchor.is_none())
+                );
+                assert_eq!(
+                    graph(&control_package),
+                    raw_graph,
+                    "same malformed per-owner graph with absent anchors"
+                );
+                println!(
+                    "F348 OLD_GRAPH {kind}: anchor-free generic-getter None controls={observed}, actual anchors remain strict"
+                );
+                let control = Document::from_bytes(&control_bytes);
+                let actual = Document::from_bytes(&bytes);
+                let mut rows = Vec::new();
+                match (control, actual) {
+                    (Err(old), Err(now)) => {
+                        println!("F348 OLD_GRAPH {kind}: load refusal old={old:?} actual={now:?}");
+                        if old.to_string() != now.to_string() {
+                            rows.push(format!("old load refusal changed old={old} actual={now}"));
+                        }
+                    }
+                    (Ok(control), Ok(mut actual)) => {
+                        let before = actual.to_bytes();
+                        let old = control.mail_merge_sections_rich(&rich_data(), None);
+                        let now = actual.mail_merge_sections_rich(&rich_data(), None);
+                        match (old, now) {
+                            (Err(old), Err(now)) => {
+                                println!(
+                                    "F348 OLD_GRAPH {kind}: operation refusal old={old:?} actual={now:?}"
+                                );
+                                if old.to_string() != now.to_string() {
+                                    rows.push(format!(
+                                        "old operation refusal changed old={old} actual={now}"
+                                    ));
+                                }
+                            }
+                            (Ok(mut control), Ok(mut actual)) => {
+                                let old_graph = graph(&package(&mut control));
+                                println!(
+                                    "F348 OLD_GRAPH {kind}: admitted unchanged-invalid-graph={old_graph:?}, no resolved-graph acceptance claim"
+                                );
+                                rows.extend(inspect(&mut actual, 2, false, &old_graph));
+                            }
+                            (old, now) => rows.push(format!(
+                                "old operation outcome changed control={:?} actual={:?}",
+                                old.as_ref().map(|_| ()).map_err(ToString::to_string),
+                                now.as_ref().map(|_| ()).map_err(ToString::to_string)
+                            )),
+                        }
+                        let after = actual.to_bytes();
+                        if before.as_ref().ok() != after.as_ref().ok()
+                            || before.as_ref().err().map(ToString::to_string)
+                                != after.as_ref().err().map(ToString::to_string)
+                        {
+                            rows.push("graph-refusal input changed".into());
+                        }
+                    }
+                    (control, actual) => rows.push(format!(
+                        "old load outcome changed control={:?} actual={:?}",
+                        control.as_ref().map(|_| ()).map_err(ToString::to_string),
+                        actual.as_ref().map(|_| ()).map_err(ToString::to_string)
+                    )),
+                }
+                rows
+            });
+        }
+        record("template-refusal-atomicity", &mut failures, || {
+            let mut document = fixture(true, "external", true);
+            let held = document.direct_body_item_location(0).unwrap().unwrap();
+            let held_before = document.paragraph_element_xml(&held).unwrap();
+            let before = document.to_bytes().unwrap();
+            assert!(
+                document
+                    .render_template_versioned(&serde_json::json!({"items": []}), 99)
+                    .is_err()
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+            assert!(
+                document
+                    .render_template_versioned(&serde_json::json!({"items": "not-an-array"}), 1)
+                    .is_err()
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+            assert_eq!(document.paragraph_element_xml(&held).unwrap(), held_before);
+            Vec::new()
+        });
+        for route in ["legacy", "grammar1", "formatter"] {
+            record(&format!("admitted-noop-{route}"), &mut failures, || {
+                let mut document = Document::new();
+                document.add_paragraph("ordinary unchanged text");
+                let before = document.to_bytes().unwrap();
+                let mut current = Document::from_bytes(&before).unwrap();
+                let held = current.direct_body_item_location(0).unwrap().unwrap();
+                let held_before = current.paragraph_element_xml(&held).unwrap();
+                let mut callbacks = 0;
+                let count = match route {
+                    "legacy" => current.render_template(&serde_json::json!({})),
+                    "grammar1" => current.render_template_versioned(&serde_json::json!({}), 1),
+                    _ => current.render_template_with_formatter(
+                        &serde_json::json!({}),
+                        &mut |_, _| {
+                            callbacks += 1;
+                            Ok(())
+                        },
+                    ),
+                }
+                .unwrap();
+                assert_eq!(count, 0);
+                assert_eq!(callbacks, 0);
+                assert_eq!(current.to_bytes().unwrap(), before, "admitted noop {route}");
+                assert_eq!(current.paragraph_element_xml(&held).unwrap(), held_before);
+                Vec::new()
+            });
+        }
+        assert!(
+            failures.is_empty(),
+            "public hyperlink copy mismatches and unqualified premises: {failures:?}"
+        );
+    }
+
     #[test]
     fn fx343_marked_control_heading_reuses_its_whole_paragraph_bookmark() {
         let toc = issue289_simple("", "", r#" TOC \o "1-3" \h "#, "<w:r><w:t>old</w:t></w:r>");
