@@ -10507,7 +10507,7 @@ Registration is not a sole design plan, contract approval, Source lease or test 
 **Test gate**: regression
 **Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
 
-Q-S961-INT-143 registers ORDINARY-NOTE as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows N06 N07 N08 N09 N10 N13 N14 N16 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+Q-S961-INT-143 registers ORDINARY-NOTE in NEW-GAPS order. Its reviewed M/N design is approved and the story remains unclaimed. Intake MATRIX rows N06 N07 N08 N09 N10 N13 N14 N16 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
 
 Separate ordinary-revision design, not an implicit extension of approved F287 V1 or its narrow legacy exception. crates/rdocx/src/comparison.rs:5157 derives validated units from physical B markers, crates/rdocx/src/revision.rs:632 removes validated definitions and :2808/:2828 retain final-mark guards. Donor markerless/hand-built successes are not actual current Word qualification.
 
@@ -10960,3 +10960,8 @@ Actual independent F384 inheritance review records D1 at TEST-INSERTION.rs.txt:1
 ## Input control literal family dispatch, Q-S961-INT-225
 
 Actual Root Source5 input45 campaign exits1 after38 completed cases and the archive-source-alias FD record. input_binding_controls.py:301 and371 use broad '-source-' membership before the archive family. That archive case therefore constructs a synthetic383-file source fixture and calls source_guard, rather than reaching copy_archive. Its actual error is null,397 recorded descriptors close, and the subsequent alias assertion fails. INT adopts explicit literal family routing for setup and invocation, with exact case-to-callable correspondence and preserved all45 ids. Preserve Source5 and the failed runtime unchanged, require independent actual assessment and a frozen independently reviewed successor before a new grant. This failure establishes neither archive alias acceptance nor Native behavior. Remaining cases are unexecuted and the campaign is not qualified.
+
+
+## Ordinary note contract approval and summary correction, Q-S961-INT-226
+
+Actual independent F391 full contract pass1 fc69921a records0defects,0smells and one repeated-return-summary nitpick at private revision2 plan line106. INT adopts the sole inline Result<(usize, bool)> summary correction, independently checked as the only changed plan bytes with0defects,0smells0nitpicks. Root approves the reviewed bounded M/N grammar, shared original-coordinate removal publication and actual-ordinary-removal-only retention contract under Q143. The finite new Root Word insertion is a design premise, never the unavailable contributor original or a native deletion result. All N06/N07/N08/N09/N10/N13/N14/N16, original F287/45A/14G/RC3 and final public/Word/schema/resource/hash/SemVer debts remain. F391 is approved and unclaimed, with no source/runtime/provider completion. Global draft gate still prevents implementation.
