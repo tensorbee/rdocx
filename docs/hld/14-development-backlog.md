@@ -10731,3 +10731,8 @@ Root and the actual independent CP50 reviewer identified a new directory-enumera
 ## Documentary fixture empty directories, Q-S961-INT-181
 
 Actual CP50 capture1 exited1 before capture or HOME creation. The exact regular-member ancestry allowance correctly refused an existing empty directory inside the documentary C16 fixture. The canonical246-member packet and its source controls remain unchanged. INT adopts a separately frozen successor with explicitly enumerated, observed empty documentary directories and exact identity and emptiness guards, subject to independent review. No dynamic unknown directory, compiler Target, private fixture, symlink or cache waiver is permitted. Preserve proposal3, its historical clean review, the actual refusal log and the failed capture grant. No copy, repair, deletion or product acceptance is implied.
+
+
+## Pinned source module path classification, Q-S961-INT-182
+
+Actual CP50 capture2 exited1 before capture or HOME creation because the pinned Maturin source module src/target was classified as a compiler cache. Static full selected-root, tracked-source and specific-prior path inspection found only this one source directory and its five declared Rust source members beyond the already qualified documentary fixtures. INT adopts a separate successor with a finite manifest-bound source-module path exception, exact membership and source identity guards. Unknown descendants, symlinks, private fixtures, compiler targets and arbitrary cache directories remain refused. Preserve proposal4, its historical review, the actual refusal log and frozen failed grant. All source catalogs, retained archives and prior custody remain unchanged.
