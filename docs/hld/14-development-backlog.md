@@ -10328,3 +10328,8 @@ F348's mutation gate binds the actual immutable runtime manifest bytes with an e
 ## Diagnostic interval closure, Q-S961-INT-131 and Q-S961-INT-132
 
 F362 diagnostic production intervals close before their Native publication tail begins. A completed replay and its own selected-source tail close before sibling publication opens. Hooks retain original producer, replay, question-mark, putback and installation order. Offline stack matching remains strict. Invalid or ambiguous transitions yield UNKNOWN and never qualify product acceptance. Source observations require independent assessment before execution.
+
+
+## Diagnostic staging closure, Q-S961-INT-134
+
+A successful diagnostic final-reopen interval requires its actual staging entry, completed preparation and exactly one selected return branch. Once selected, that branch remains terminal until its declared caller closure or legitimate failure propagation. Unrelated work, missing staging observations and incompatible continuations yield UNKNOWN. The classifier never supplies product, provider or final acceptance credit.
