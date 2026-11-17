@@ -1,0 +1,258 @@
+# F-X385, Preserve source correlation for drawing runs at complex field boundaries
+
+**Status**: approved
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+
+## Problem
+
+The first `SourceSnapshots::body` at `crates/rdocx/src/comparison.rs:9468` reads the source-faithful model. The guard then clones and normalizes drawing IDs and relationship graph values at :9475. Its private `project_source_body` call at :9536 passes this analysis model with the ORIGINAL source. A second mandatory checked snapshot at :9896 can consequently test altered outside-run drawing values against a complex Field's original shared-run shape. Related-story normalization at :9732 to :9758 similarly normalizes its model before source correlation.
+
+Lower `text.rs:22995` to :23048 retains the original span only when outside-run shapes and boundaries still correspond. Comparison's split-field fallback near :25127 can then refuse. This is source-supported cause analysis, not an executed current RED. Q-S961-INT-137/C13 registers the complete drawing/Field scope. It does not approve skipped reads, relaxed Field equality or normalized data as source authority.
+
+## Spec reference
+
+- `docs/hld/03-architecture.md`, opening physical Source/owner, call-local value and transaction-lifetime rules.
+- `docs/hld/04-opc-and-packaging.md`, comparison source-span patching and `Checked Word operation source ownership` at :2494. Equality and graph normalization grant no Source or writer authority.
+- `docs/hld/10-bindings-spec.md`, comparison/default/ignore contracts, all-story revision inspection near :3118 and resolution near :3256.
+- `docs/hld/12-testing-strategy.md`, `Test taxonomy` at :320, constructed fixtures and source-bound Native/installed/final qualification.
+- `docs/hld/14-development-backlog.md`, `F-X385` at :10398 and Q137/C13, retaining all missing controls and shared final riders.
+- `.claude/skills/differential-testing.md`, `Composition and discriminating fixtures` and `Compatibility facts and oracle provenance`.
+
+## Source and intake provenance
+
+Draft Base is canonical `sprint/s96.1` HEAD `4da5d6d7`, with the actual pre-existing modified F353 plan and four shared registration records, untracked F386 plan and two review reports. This draft changes none of them. CURRENT_SPRINT:125 and BACKLOG:985 record F385 pending. No F385 plan or progress file existed before this author phase.
+
+Authenticated intake2 is `.claude/scratch/S96.1-github-intake-20261117-1`, manifest `9e142b969797ff458049a31eeaff94e44fdf5ec3145b074e3a440df0a8126f17`. Read HANDOVER/MATRIX C13, NEW-GAPS, PR450 body Findings1 and exact verified-head regression at :413118. PR450 head `d3c5dc4e793273af0879cb3b19e3884e925df657` deliberately keeps the refusal. Its report of90 accepted cases when skipping the second read is donor evidence only. That probe is forbidden as a repair. No donor source or script was executed and no donor runtime, native or timing result is adopted.
+
+| Current primary file | SHA256 |
+| --- | --- |
+| `crates/rdocx/src/comparison.rs` | `23533230d8bacd4a03cc52dde9ab26fb586d52d0f76c31649a09c09b428b8aa3` |
+| `crates/rdocx/src/document.rs` | `6ba15d6715602be611a9f7a136e87ebad180565d316c7f2e87817903f208aa87` |
+| `crates/rdocx-oxml/src/text.rs` | `77b779b18603be968129a57f3a2323505a147ac854ee03e5beeb1c2b28c5a20f` |
+
+The concrete normalization cause is established for typed DrawingML inline/anchor objects. The same cause is NOT established for VML or every field/related context. Those remain required controls and factual work, not silently excluded or declared repaired. F291 is done, F294 and F286 remain in progress. Their original refusal, throughput, memory and final qualification are unchanged.
+
+## Approach
+
+### Private operands and exact callsites
+
+Change only the private operand contract in existing `comparison.rs`:
+
+```rust
+fn project_source_body(
+    source_model: &CT_Document,
+    analysis_model: &CT_Document,
+    source: &str,
+    bindings: &[(String, String)],
+    options: &ComparisonOptions,
+    projection: SourceBodyProjection,
+) -> Result<Vec<(String, GuardPropertyMarkers)>>;
+```
+
+`source_model` is the still-live model actually correlated with the passed physical source/bindings. `analysis_model` is its same-call analysis clone, changed only by the exact normalizers/projection below. They are not interchangeable. No public API, generic parameter, trait, crate, module, source file, flag, predicate cache or lower Field/read accessor is added. No new public representation makes arbitrary pairs valid.
+
+There are exactly THREE current production calls and TWO existing unit-test calls. Update all five:
+
+1. Guard postcondition at :9536 passes original `model` as source operand and existing `cleaned`/inspection clone as analysis operand. The first guard snapshot remains at :9468, normalization at :9475, GuardProjection metadata/host walks and existing first-error order remain before the second snapshot.
+2. Related owner-local Alignment call at :9736 keeps the source-faithful `story_document` result, makes one analysis clone, normalizes that clone with the SAME `document` and `physical_owner`, then passes both operands and the SAME owner inner source/bindings.
+3. Root related-part Alignment call at :9752 follows the same rule on the SAME root inner source/bindings.
+4. F298 marked-property unit test at :26020 passes `&model` as both operands because it has no graph normalization.
+5. `empty_property_source_projection_checks_opaque_identity` at :26048 similarly passes the SAME model twice, preserving its complete expected opaque/paired/Empty controls.
+
+Do not move source parsing, relationship resolution or normalization earlier. Related-story graph normalization still occurs before project_source_body's checked read, as currently. Retaining a source-faithful model does not authorize reusing a previous snapshot or omitting a Field construction. No source bytes are rewritten to match normalized IDs.
+
+### Two checked reads and property mapping
+
+Inside `project_source_body`, retain the existing `story_content_spans`, `SourceSnapshots { properties_only: true }` and SECOND `snapshots.body` invocation at the original position. Pass `source_model`, not `analysis_model`, into that actual read. Collect source properties with `visit_body_paragraphs(&source_model.body.content, false, ...)` and lookup snapshots by those actual source paragraph pointers. Preserve every read, allocation, Field construction, fallible property parse and error before cleaning.
+
+Clone `analysis_model` into the existing local `cleaned`. Apply the existing lazy marked-empty-property removal to its corresponding paragraphs. Every source property ordinal must refer to the SAME physical traversal owner as the analysis paragraph at that ordinal. Equal counts alone are NOT correspondence. This is a private by-construction precondition restricted to the three production transformation chains, not a general source/model zip facility.
+
+The correspondence proof consists of the actual transformation inventory and negative controls:
+
+- `normalize_drawing_identity` at :9961 changes only typed inline/anchor docPr IDs, embed IDs and optional chart relationship IDs. `normalize_drawing_relationships` at :9983 uses actual owner graph lookup and `visit_all_drawings_mut`. It does not insert, remove or reorder body nodes, table rows/cells, controls, paragraphs or runs.
+- Native `visit_all_drawings_mut` at `document.rs:27326` first reads each root slot and detaches ONLY a drawing-bearing root slot. A table root containing a drawing may copy its contained payload. Do not promise a per-paragraph clone bound from this root-slot rule.
+- `GuardProjection::body/table/row/cell/control/paragraph/run` at :9019 and :8981/:9248 applies recorded changes to matching existing indices. Relationship strings may change. Its host writes clear selected raw host payloads or drawing shape text/text_body/source_text_box_owner, not the containing body/table/control paragraph traversal.
+- The property walk's exact domain is Native `visit_body_paragraphs(..., false)` at :25873 and its lazy twin :26354. They traverse paragraph controls, tables/rows/cells and nested controls in the same order. They do NOT enter DrawingML shape text bodies or Field-result paragraphs through that ordinary body walk. Those host/result readers keep their own checked source/metadata domain.
+- All five callers must use either the actual same model or the documented same-call clone chain. Passing an independently parsed, stale, foreign, reordered or merely same-count analysis model is prohibited. Do not expose an arbitrary pairing entry point or add a generic equality fallback to bless it.
+
+Tests must observe actual qualified owner paths through mixed body/table/control content and sparse marked property records, including two same-count but different-owner arrangements. They must show no marker applied to a neighbor after drawing detachment or ignore-formatting host projection. A count/bounds check may detect truncation but never supplies the proof above. If an actual accepted transform changes the property walk's physical domain, this design must be revised before implementation, rather than using a new unchecked index map.
+
+### Downstream correspondence boundary
+
+The second faithful snapshot is necessary, not by itself a claim that the complete public comparison succeeds. Audit the downstream consumers before treating the operand change as sufficient:
+
+| Downstream operation | Actual current model/data authority | Preserved boundary and deciding control |
+| --- | --- | --- |
+| Alignment signature, :9929 to :9933 -> :23240 | Derived analysis `cleaned`, output strings only | `normalized_body_with_options` traverses signatures. Default `run_signature` :22865 delegates Field to the constant `field-owner` at :22896, not `field_span_at` or source replacement |
+| Nondefault signatures, :23256/:23270/:23311/:23471 | Analysis paragraphs/runs, modeled policy values and boundary tokens | Attributed run units :17564 and policy boundary :16421 split or count modeled units without source-span correlation. No normalized analysis model becomes a checked Source operand through these helpers |
+| Postcondition signature, :23144 | Analysis model plus cloned modeled properties and exact existing Empty-marker policy | It calls the same normalized signature path and property walkers, not a third source snapshot or Field-span helper. Preserve its scalar ordinary-part policy and original snapshot options separately |
+| SourceMetadata and shared-root grouping, :9506/:8664/:8703/:8845 | Original guard content and the first actual source snapshots | Original paragraph/run/Field pointers select original source facts. Never redirect these lookups to analysis paragraphs or reconstruct shared-root facts from normalized run equality |
+| Related cross-story signatures, :2541/:2552 -> :9698 | Owner-local faithful/analysis pair, then returned signature strings | These values feed signature counts. The analysis model itself is not returned for later source correlation |
+| Split-field detachment, :15141 -> :23646, and modeled run spans :25085 | Existing paragraph comparison's original model/source, outside this private signature helper | Keep all actual field_source_run_fragments/replacements calls and errors. Do not substitute analysis clones into comparison producers or use normalized signature equality as source permission |
+| Paired textbox shared-root refusal, :24192 to :24253 | Fresh story_document models parsed from each actual qualified textbox inner source and bindings | Each gets its own snapshots and SourceMetadata. Existing shared_root_facts refusal remains. No normalized signature model enters these reads or supplies its correspondence certificate |
+
+This is a static call/data-flow boundary, not executed proof of every accepted field grammar or temporary/borrow behavior. The implementation must keep the THREE normalized models local to their current analysis consumers and preserve the existing original-model routes into paragraph comparison. R1/R3/R5/R6 must exercise both mandatory reads, later detachment/shared-root handling and the actual reopened public destinations. A later correlation failure is an unqualified public result, not evidence that this signature-only argument repair fixed the full case. If an actual failure exposes another normalized-model source consumer or an unsupported owner transform, STOP approval/completion and revise this sole mechanism with its exact source evidence. Do not widen it into an arbitrary model zip, skip that consumer, weaken the lower equality check or declare the downstream refusal resolved by the second snapshot alone.
+
+### Analysis semantics, ownership and resources
+
+Only the analysis operand feeds the existing `normalized_body_with_options` or `postcondition_body`. Preserve Alignment versus Postcondition, ordinary-part scalar Character signature policy, caller original `ComparisonOptions` for snapshots, empty-property-source identities and opaque metadata behavior. Source properties come from source-faithful snapshots, signatures from the derived analysis clone. No analysis docPr0 or graph signature is written into the original model, source XML, package or final revisions.
+
+Keep the source-faithful model, owning source string/bytes, bindings, physical owner and document graph alive through BOTH snapshot reads and property extraction. No source pointer or paragraph address escapes its actual call. Source correspondence is not established by keeping a numeric revision or same owner alive. Do not merge/read across related parts with equal relationship IDs.
+
+The guard already retains original model and analysis clone. Related-story paths need a NEW same-call shallow model clone so source stays faithful while analysis normalization runs. That can force COW detach of drawing-bearing root slots where the old unique model did not copy. This additional real cost is explicit, not zero-cost or an accepted budget increase. Preserve existing lazy graph and cleaning walkers. Source-faithful related parsing plus analysis clone must be measured with the existing callable `begin_model_clone_observation`/`end_model_clone_observation`. Preserve F298's actual `typed[2][0] == 1` cleaning-only-marked-paragraph control. No broad eager paragraph copy or new snapshot cache is authorized.
+
+Existing word-part parse observations may qualify actual callable reader events where they cover this path. They do not automatically count all Field constructors or hidden source reads. Record that limit. Do not invent a Field debug getter, lower cfg(test) export, event counter or new shipping observation API. Mandatory read preservation needs complete Source/callsite proof plus applicable existing observations and actual late-reader failure controls. Any missing measurement stays explicit factual debt. F286/F294 require reconciliation of actual clone/work/timing/RSS effects against their unchanged contracts, never waived by functional tests.
+
+## Consumer map
+
+| Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
+| --- | --- | --- | --- |
+| First checked Source | guard_source_body/guard_source_body_at at :9420/:9434 | Actual source model and physical owner, guard graphs enabled | First read, actual Field construction/errors |
+| Normalized postcondition | Production :9536 -> private :9882 | Source operand original, analysis clone normalized/projected, original options for checked snapshot | Second read, properties, signature |
+| Related owner | normalized_story_part :9698, :9736 | Note/comment owner-local model/source/bindings and real physical part graph | Alignment and later public guard |
+| Related root | :9752 | Header/footer/root story source and owner-local graph | Alignment and output signature |
+| Graph normalization | normalize_drawing_identity/relationships :9961/:9983 | Inline/anchor values only, document+owner resolve actual graphs | Analysis, never source publication |
+| Ignore-formatting projection | GuardProjection :8981/:9019/:9248 | Recorded original-index host writes, same paragraph traversal domain | Observe metadata, apply analysis writes |
+| Property mapping | project_source_body :9896 and Native body/lazy walkers | Snapshot source paragraph identity -> proved corresponding analysis paragraph | Empty-property removal and marker identity |
+| Public Native | Document::compare/compare_with_options at :1128/:1138 | Existing staged default/options and supported story policy | Actual revisions, both resolutions, save/reopen |
+| Resolution | revision.rs accept_all/reject_all :507/:512 and existing selective methods | Existing selected-kind/author/owner policy unchanged | Both literal destinations and reopened revision collection |
+| Python | existing Document.compare, accept_all, reject_all in binding/stub | Same Native input and flags through actual installed package | Installed comparison, resolution and reopen |
+| Existing controls | Unit calls :26020/:26048 and F291/F298 contracts | Same model twice when no transform, exact old assertions | Clone counts, opaque/Empty/pair controls |
+
+Body, header/footer, comment, footnote/endnote and text-box/control/table owners remain the existing accepted public domain, not a new admission promise. Glossary/other unsupported story handling stays current. Text-box inclusion/ignored-story masking and physical related owner selection keep their actual caller rules. No new CLI command, binding or public option is introduced. Existing CLI comparison consumers, where exposed, retain ordinary final qualification.
+
+## Behavior contracts and evidence
+
+| Surface or placement | Exact behavior | Primary identity/location | Deciding evidence |
+| --- | --- | --- | --- |
+| DrawingML inline/anchor beside complex Begin/End | First and second snapshots use source-faithful model, signatures use graph-normalized analysis | Current comparison/lower span bodies and C13 | R1 current admitted old/fixed RED pending |
+| Shared run versus separate runs | Preserve actual physical/shared Field span and typed boundary grammar, no lower equality relaxation | Lower text.rs:22995 to :23048, comparison :25127 fallback | R1/R2 actual XML, parsed admission and both routes |
+| VML/opaque/foreign | No source cause asserted from DrawingML. Preserve admitted paths and unsupported refusal, investigate independently | Intake C13 full missing-control scope | R2/R5 actual current facts pending |
+| Related graphs | Same textual relationship ID in two parts resolves only through its actual owner/document graph | normalizers and normalized_story_part | R3 opposite graph controls and actual embed/chart targets |
+| Ignore flags | All three granularities, ignore_formatting/ignore_fields/text-box/ignored-story policies keep their existing behavior | ComparisonOptions and GuardProjection | R4 branch-sensitive checks, not one common result for every mode |
+| Error/atomicity | Preserve genuine wrong-source/graph/field/namespace/resource error order and unchanged caller on refusal | Checked readers and staged public comparison | R5 first Result before observers, no new writer/reader bypass |
+| Publication | Actual revision collection and literal Accept/Reject destinations, raw shells/IDs/relationships preserved on reopen | Existing comparison/resolution publishers | R6 with pending output and both reopened destinations |
+| Allocation | Both reads remain, Source-faithful related model cost and lazy COW copies measured honestly | Existing clone/word-parse observations | R7 plus F286/F294 final reconciliation |
+
+No numeric conversion, new defaults, new setter/clearing contract or new public payload is introduced. Public Rust methods keep existing `Result<Vec<ComparisonDiagnostic>>`, author/timestamp/error policy. Python compare retains its current keyword-only granularity and ignore flags, diagnostics tuple and actual stale/live semantics. A diagnostics tuple alone is never a revision count. XML validation remains existing qualified reader/placement checks plus final SDK/Word, not a new generic validator.
+
+## Dependency readiness
+
+HLD14 registers **Depends on: none** and this draft preserves it. F291 is done and remains a compatibility contract for source/equality and whole-word behavior. F294 and F286 remain in progress and own throughput/memory/resource qualification, not an excuse to skip checks or claim their evidence. No donor stack dependency or new provider edge is inferred.
+
+Before approval, independently close the source/analysis traversal proof, downstream correspondence boundary, source-faithful related clone policy and actual regression premises. Before implementation, acknowledge the then-current plan/source pins and F291 preservation. If completing this repair requires an unfinished provider API or altered guard domain, route that concrete dependency through INT and revise the sole plan rather than inventing it. Current runtime RED, related/VML cause and resource measurements remain pending factual work, not product questions for the absent user.
+
+## Acceptance criteria
+
+| ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
+| --- | --- | --- | --- | --- | --- |
+| A1 | Real valid DrawingML image/chart with changed nonzero docPr and owner relationship value, shared complex Begin run | Actual source-faithful first and SECOND checked reads succeed, normalized analysis signature retained | Body guard | R1 | Current old/fixed runtime pending |
+| A2 | Inline/anchor drawing sharing Begin, End, or neither, complete and incomplete/nested field shells | Actual supported physical grammar preserved, unrelated malformed/unsupported cases refuse atomically | Field/span readers | R1/R2 | Source/field/schema final union |
+| A3 | Both raw source and normalized analysis differ in IDs but not physical topology | Properties map to actual source-faithful paragraphs and exact corresponding analysis owners | Both private operands | R4 | Independent contract and Source review |
+| A4 | Body/table/control/text-box and related owner-local/root graph inputs | Real owner/bindings/part mapping, no cross-part ID substitution or lost raw content | All three production calls | R3/R4 | Native/installed/schema/Word |
+| A5 | Same-count rearranged owners, stale/foreign/mismatched source or relationship graph | No broad pairing authority or lower equality waiver, actual guarded public refusal/atomicity retained | Public producers and checked readers | R5 | Current negative outcomes pending |
+| A6 | Run/Word/Character and applicable ignore flags/stories | Existing mode-specific behavior and Field work, no skipped second read even for ignored signature formatting | Guard/projection/related | R4/R5 | F291/F294 unchanged controls |
+| A7 | Actual text or graph edit, unchanged control, both independently reopened pending revisions | Correct actual revision kinds/counts, both literal resolved destinations and zero remaining revisions where promised | Compare/resolve/save | R6 | Installed/native final acceptance |
+| A8 | First/second read, graph normalization and late publication failures | Real original type/message/priority, BOTH mandatory read paths, Field construction/work and caller atomicity | All | R5 | No invented constructor measurement |
+| A9 | Zero/one/eight drawing-bearing related roots and sparse marked properties | Honest added related COW cost, lazy untouched roots and F298 marked-only count retained, no unreviewed budget increase | Related and cleaning | R7 | F286/F294 timing/RSS union |
+| A10 | Qualified namespace aliases, opaque metadata and incompatible foreign lookalikes | Preserved or originally refused without generic normalization or data loss | Body/related/field/control | R2/R3/R5 | SDK/Word and raw source checks |
+| A11 | VML beside Field and drawing-free Field controls | Actual current distinction recorded, no claimed shared cause/fix without evidence, no regression to accepted VML | C13 scope | R2 | Any independently established new cause routed before completion |
+| A12 | Final identified fixed source and all public outputs | No analysis docPr0 or graph signature leaked, relationships resolve, 49baseline/seven samples unchanged | Native/Python/CLI | R6/R7 | Full verification/SemVer/CI/F286/Word union |
+
+## Test matrix
+
+R1 to R7 are proposed regression functions in existing test carriers, not executed results. Fixture construction uses literal source plus a real generated image/chart/relationship seed, never dangling guessed IDs as an accepted premise.
+
+| Case | Combined modes/states | Expected result or control | Wrong repair rejected |
+| --- | --- | --- | --- |
+| R1 `drawing_field_guard_keeps_source_model_for_both_reads` | Inline and anchor, real media graph, drawing in Begin run, changed and identical text, Run/Word/Character | Admitted literal/parsed premise, actual old correlation refusal and fixed comparison, real normalized signature | Skipping second read, normalizing source_model, not normalizing analysis |
+| R2 `field_boundary_drawings_keep_physical_grammar` | Begin/End sharing versus separate runs, complete/incomplete/nested complex field, drawing-free Field and VML controls | Supported rows compare correctly, malformed rows keep real refusal, no same-cause VML claim | Relaxed shared-run/Field equality, broad raw fallback |
+| R3 `related_drawing_fields_use_their_own_graphs` | Header/footer, comment, footnote/endnote, nested control/table and textbox as actually admitted | Source owner/root/part/bindings correct, same rId with distinct targets does not compare as same graph | Use main-part graph, false same-count pairing, wrong note root |
+| R4 `source_property_projection_follows_derived_owner_paths` | Sparse empty marked properties before/inside/after drawing roots, same-count rearrangements, ignore_formatting/fields/whitespace/textbox/stories | Exact original source property identities reach corresponding analysis paragraphs, untouched neighbors unchanged | Index count treated as certificate, analysis-pointer lookup, mixed traversal domain |
+| R5 `drawing_field_guard_preserves_checked_failure_order` | Wrong source/owner, missing or external graph, malformed Field/namespace, earlier and later resource/refusal | First actual Result and caller atomicity, genuine second read and its errors retained | Reuse first snapshot, skip read/construction, clear errors, normalize raw source |
+| R6 `drawing_field_revisions_preserve_both_destinations` | Real text/media/chart edit and identical controls across granularities and actual public Native/Python route | Actual pending revisions, no analysis IDs leaked, independent Accept and Reject/save/reopen/recompare destinations | Diagnostics-as-count, normalized IDs published, only Accept tested |
+| R7 `drawing_field_projection_retains_lazy_clone_controls` | 0/1/8 actual drawing-bearing related roots and mixed no-drawing/marked paragraph roots | Exact clone observation transcript and work units, F298 existing test unchanged, no eager whole-story copy | Claim new clone free, detach all slots, weaken marked-only assertion |
+
+This is a bounded risk matrix, not all permutations. R1 retains the unreduced shared Begin case, all three modes and real relationship ownership. R2/R3 retain C13's VML/End/related/missing controls even when the same defect is not yet proven there. Ignore flags must be exercised at actual public inputs, not only private signature helper calls. Any early admission/route failure leaves later outcomes unqualified. No donor90 pass claim or skipped-read result becomes local evidence.
+
+## Rejected alternatives
+
+- Skip the second checked read or reuse the first snapshot. It removes mandatory Field construction/work and error behavior.
+- Correlate the normalized model to original raw bytes, or rewrite raw IDs into normalized form. Both confuse analysis values with physical Source authority.
+- Weaken lower Field/shared-span equality. It would accept modified physical ownership outside C13's demonstrated correspondence.
+- Pair arbitrary models by paragraph count. Only the closed clone/normalization/projection chains above preserve the actual traversal.
+- Add a cached map, debug getter, public operand type or lower cfg export. None is required for this bounded private argument correction.
+- Eagerly deep-clone all related paragraphs or claim the required new clone costs nothing. Both bypass the existing F298/F286 contracts.
+- Adopt PR450 refusal or donor skipped-read90 successes as this story's behavior. The registered repair needs actual current evidence and all complete controls.
+
+## Test plan
+
+The sole test gate is **regression**. All Source/Rust/admission/runtime/clone results for this draft remain unperformed.
+
+| Timing | Category | Test | Asserts |
+| --- | --- | --- | --- |
+| Exact current Base before product edit | regression | R1 tests-only in existing comparison.rs or regression_test.rs carrier | Genuine admitted current-source correlation RED, not compile/setup error, with literal raw/model/graph premises |
+| Fixed source | regression | R1 to R7 plus unchanged `fx298_cleaning_copies_only_marked_paragraphs`, `empty_property_source_projection_checks_opaque_identity` and F298 guard-inspection clone control | A1 to A11, both real reads, owner traversal/property and COW controls |
+| Public fixed | integration | Same-input Document.compare/compare_with_options, story_revisions, accept_all/reject_all, save/reopen and repeat comparison | Actual pending/resolved destinations and relationship identities, not diagnostics alone |
+| Installed local consumer | regression | Existing Python test_core.py carrier with same frozen Native fixtures and public compare flags | Actual installed package/source/interpreter/extension provenance, real revisions and both destinations. No new test file |
+| Meaningful mutation | regression | Compiled same-carrier mutations restoring analysis operand for snapshot, passing source as analysis, skipping second read, crossing owner property slots, eager cloning, wrong graph owner, publishing analysis IDs | Named actual assertion/work/refusal failure, setup/compile failure not killed mutant |
+| Scoped completion | workflow | `/microscope F-X385 --working`, `/verify --scoped F-X385` | Actual source/artifact/semantic outcomes, 0defects/smells/nitpicks, HLD/prose/drift |
+| Final integrated sprint | oracle/golden/resource | `/verify --full`, immutable49hash/seven samples, SDK Office2019/2021 MaxErrors0, Word16.115, installed Python3.9/3.12/typing/CLI, three-host SemVer, authorized hosted CI, F286/F294 resource campaign | Final union, no separate per-worker whole suite or timing/native claim |
+
+Use exact Rust1.97.1, `--locked --offline --jobs 2`, stack8388608 and exclusive per-tree targets. Pin profile/source/config/artifact/case outcomes with finite serial supervision, actual waits/first errors and archive-before-overwrite. No new build profile, relaxed performance budget, false freshness or baseline re-recording.
+
+Existing clone and word-part parse observations are used only within their actual callable scope, with begin/end ownership respected. Read counts or elapsed time do not prove hidden Field constructors. Retain BOTH checked callsites in the source audit, exercise actual Field grammar/construction and late refusal, and retain any unmeasured constructor/allocation effect explicitly until adequate existing evidence is available. The new related clone cost must be reconciled with unchanged F286/F294 requirements before completion.
+
+## HLD impact
+
+- `docs/hld/03-architecture.md`: distinct source-faithful versus analysis model ownership and same-call lifetimes, with no new Source authority.
+- `docs/hld/04-opc-and-packaging.md`: checked source correlation through normalized drawing graph analysis, actual raw/relationship preservation and staged publication.
+- `docs/hld/10-bindings-spec.md`: unchanged public comparison/ignore/resolution semantics and source-qualified supported drawing/Field boundaries.
+- `docs/hld/12-testing-strategy.md`: C13 old/fixed, all-mode/owner/Field/graph/error/clone and installed/native qualification with explicit observation limits.
+- `docs/hld/14-development-backlog.md`: reconcile F385 implemented mechanism and unresolved final evidence without donor or scope reduction credit.
+
+Implement this exact intent list before Source freeze and scoped verification. This draft edits none of those files and adds no history section to the spec.
+
+## Risk routing
+
+| Matched trigger | Reading | Added obligation |
+| --- | --- | --- |
+| Parser/serializer and shared source correlation | HLD04 checked ownership and HLD06 sequence/raw preservation principle | Both real checked reads, complete Field grammar, source error order, exact raw/namespace and final schema/Word |
+| Shared consumers and compatibility/ordering | Design validation and differential-testing composition | All five callsites, body/related/public mode/ignore flags, same actual physical owners and both destinations |
+| Cached/read facts and clone projections | Architecture and differential-testing publisher coverage | Closed transformation/traversal proof, wrong source/owner and late errors, no first-read reuse or same-count authority |
+| Performance and bounded memory | F298/F286/F294 and verify artifact/semantic rules | Existing clone/parse observations, real new related COW cost, unchanged marked-only test and final ratios/RSS debt |
+| Binding consumers | HLD10 | Actual installed public comparison/resolution plus final typing/WASM/CLI union, no new binding surface |
+
+No new units, numeric tie, public API, dependency graph, flag, trait, generic, module or external oracle claim. Existing unsupported VML/Field paths are investigated, not normalized into success. Final riders are integrated once and never replace local regression.
+
+## Hash harness
+
+Expected unchanged for all49entries and seven samples. No baseline re-recording. The intended behavior change is acceptance of source-corresponding drawing/Field input whose analysis values formerly invalidated the second correlation, while genuine refusals and serialized source semantics remain. Any intentional behavioral commit must label that reviewed delta, with Tests/Harness trailers. Any unexplained XML/relationship/pixel/sample delta blocks completion.
+
+## Implementation checklist
+
+- [x] Actual independent full contract pass1 is clean, INT approval recorded under Q137.
+- [ ] Recheck current Source pins, pending/claimed state and F291/F298/F294/F286 contracts before implementation.
+- [ ] Prepare actual admitted current C13 RED with real graph and complete raw/model premises, no donor execution.
+- [ ] Change exact private signature, three production calls and two existing unit calls, preserve both checked reads.
+- [ ] Prove source/analysis physical traversal through actual normalizers/GuardProjection and sparse owner tests.
+- [ ] Preserve downstream signature-only analysis use and original-model Field/shared-root consumers, qualify actual public paths rather than assuming the second snapshot is sufficient.
+- [ ] Pass R1 to R7, actual public/installed local consumers and meaningful compiled mutations.
+- [ ] Reconcile measured related clone/work cost, retain all unqualified constructor/performance/native debt.
+- [ ] Implement exact HLD intent, clean microscope, scoped verify and ordinary prepare/integrate workflow.
+
+## Open questions
+
+| ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer/source |
+| --- | --- | --- | --- |
+| Q-S961-INT-137 | F385 A1 to A12, intake C13 | Separate source-faithful and analysis operands, retain both mandatory reads and full C13 controls, no weakened lower equality or source authority | INT registered/adopted bounded design direction. INT approved this complete mechanism after actual clean independent full contract pass1 |
+
+No question is returned to the absent user. Current-source RED, exact traversal under all accepted host projections, related COW cost, VML cause, real Field construction/error effects and installed/native acceptance are factual blockers, not presumed successes. If an actual consumer needs a new public/provider contract or arbitrary model correspondence, stop that expansion and return the concrete issue to INT. Do not silently reduce C13 or ask a first snapshot to certify later analysis/source pairing.
+
+
+## INT approval and contract closure
+
+INT approves the proposed source-faithful/analysis operand mechanism under the standing user ruling for Q137 after actual nonauthor full contract pass1,0defects/0smells/0nitpicks. Report SHA256 is70bc1a87cb69d0759cb768108fbd26d599fbd51eb9551fcc6c9c7dafa1466294, assessing draft34e7c61a and all12acceptance rows. Root read the complete plan, source seams and review. This approval changes no callable, traversal, cloned-owner policy, consumer, test, source/read/error/resource boundary or HLD impact from that mechanism. Current-source RED, Rust/Field/COW proof, all VML and downstream public outcomes, installed/native qualification and all completion gates remain unperformed. The global sprint draft-design gate remains before new product implementation. No claim, Source change or acceptance is recorded.

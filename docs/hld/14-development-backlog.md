@@ -10701,3 +10701,23 @@ Q-S961-INT-175 owns the Native dual-buffer replay finding. In frozen diagnostic 
 Design one private concrete storage choice for scoped Source or genuinely unscoped owned bytes. Every existing byte consumer must have explicit borrowing or genuinely charged materialization semantics. Preserve current/original/Field authority, errors and callbacks, source intervals, namespace closure, nested edits, final publication and all F362/F353 contracts. No hidden clone, broad aliasing permission, reader bypass, quota change, public API, flag, crate or module is adopted. Original inventory Program/Item range borrowing remains F-X362.
 
 Use existing test carriers for byte-equivalent ordinary no-tag replay, real and nested edits, required owned outputs, unscoped fallback, all related physical owners, stale/foreign state and late errors. Require actual current-source old/fixed distinction, exact resource effect observations, mutation sensitivity, independent contract/microscope and scoped verification. Full Native/Python/CLI, hard202/SAMEreaderArc/factory0 composition, hash49, Word/schema and final resource gates remain pending. Registration adopts the recommendation for design only, with no approval, claim or source grant.
+
+
+## Exact custody capture binding, Q-S961-INT-176
+
+Actual independent CP50 protocol pass1 reports1defect/0smells/0nitpicks. The copy script checks the admitted CAPTURE digest only initially, then can copy and certify a changed capture file while using earlier loaded entries. INT adopts a same-owner custody protocol correction. Retain one exact admitted CAPTURE full row and digest, check them in every guard, copy against that retained row and write the final manifest from the admitted digest after a final recheck. Preserve proposal1 and the failed review. Freeze a separately reviewed successor before any capture or HOME copy. Root adoption must independently authenticate the exact admitted capture and all selected/prior payload correspondences. No source, runtime, cleanup, capture or custody acceptance follows this amendment.
+
+
+## Control evidence symlink custody, Q-S961-INT-177
+
+Root actual control-result copy1 followed a deliberately cyclic C12 test symlink and failed. The actual18primitive and35remediation controls remain passed, with original private results unchanged. INT adopts non-following evidence custody within the existing F375 harness: preserve the partial failed copy and refusal, verify each regular file by exact bytes and metadata, and record symlink lstat plus literal target separately without dereferencing or silently recreating it. Documentary link records are not a replayed control filesystem. Preserve original private evidence until full correspondence and cleanup decisions. No product, installed, full70carrier or build acceptance follows this copy correction.
+
+
+## Callable full-carrier boundaries amendment, Q-S961-INT-178
+
+The full70 carrier cannot honestly reach the existing controller-only post-Maturin qualification and preoverwrite capture blocks without claiming prior full70 adoption. INT adopts minimal private pure-boundary extraction in an inert Code3 successor so tests call the actual blocks directly. Preserve whole original bodies, order, errors, one-build authority and all guards. Never fabricate an adoption witness or replace production code with a trace model. No new public API, flag or production observer is selected. Preserve immutable Source2 and its separately attributed53passing bounded controls. Freeze the successor and full-carrier scope for fresh independent review, Root authentication and exact grants before any control execution. Actual full70, prepare/build/install/test phases and product acceptance remain pending.
+
+
+## Failed-stage survivor custody amendment, Q-S961-INT-179
+
+Source2 qualify_stage reads and validates the restored original before retaining a surviving Maturin stage. Missing or changed originals and unexplained survivor bytes can therefore fail without stage custody, contrary to C33. INT adopts protected failure finalization in a distinct Code3 proposal: retain actual surviving stage bytes even when correspondence fails, keep the original first exception and traceback primary and later custody faults supplemental, and never convert an unqualified archive into build success. Cover all affected restoration and validation failure branches, not one missing-file example. Preserve immutable Source2 and its separately attributed53passing bounded controls. Freeze the successor and full-carrier scope for fresh independent review, Root authentication and exact grants before any control execution. Actual full70, prepare/build/install/test phases and product acceptance remain pending.
