@@ -5100,3 +5100,16 @@ Actual independent F389 full contract pass1 records D1 at .claude/plans/F-X389-d
 ## Provider HLD timing before LOCAL completion, Q-S961-INT-199
 
 Actual independent F389 full contract pass1 records D2 at .claude/plans/F-X389-design.md:163. Its proposed genuine F388 LOCAL gate places HLD among final debt, despite the existing provider contract and workflow requiring its named HLD impact before verification. INT adopts all five provider HLD updates before local scoped verification, structured preparation and integrated dependency-prefix checkpoint. Preserve the actual Native source/lifecycle/observer tests, meaningful mutants, independent zero-finding microscope, scoped evidence, structured handoff and integrated source ancestor. Final public/native/schema/resources/hash/publish/Word qualification and final completion ledgers remain explicit debt. A separate independently reviewed F388 LOCAL-gate amendment and genuine F389 dependency registration still precede dependent approval. Provider implementation and actual LOCAL completion still precede consumer implementation.
+
+
+## Characterization occurrence evidence, Q-S961-INT-200
+
+Actual independent F387 characterization protocol pass1 records D1. Proposed test insertion:49-76 omits required actual role/story/owner/source/parent ranges, per-Some fragment hashes and prepared result-owner counts. Model Debug strings or manually labelled roles do not supply actual prepared consumer occurrences at comparison.rs:10515/:21789/:21820. INT adopts structured complete bridge/source bytes and hashes, explicit owner counts and actual source-qualified occurrence associations or honest unavailable events. Separate extra observer work from actual public consumer evidence and retain genuine None/refusal. No virtual owner, inferred public refusal or model-serialized source substitute is authorized. A revised private diagnostic proposal and independent review precede application.
+
+## Native diagnostic frame boundaries, Q-S961-INT-201
+
+Actual independent F387 characterization protocol pass1 records D2. Its test insertion:22-24/:38 emits the first marker without a fresh physical line, while controller.py:127-138/:204 requires line-start markers under normal single-threaded pretty libtest output. INT adopts an explicit fresh-line boundary or separately qualified output channel, preserving exact row-set, duplicates, panic and begin/end rejection. Source correction is not actual carrier qualification or a product pass.
+
+## Native diagnostic final first cause, Q-S961-INT-202
+
+Actual independent F387 characterization protocol pass1 records D3 at controller.py:215. An unprotected final summary write can replace an already retained supervisor/classification/guard failure. INT adopts protected final summary persistence, the original exception object and saved trace first, later receipt failures supplemental, and authentic fallback diagnostic or propagation when summary persistence fails. A receipt fault prevents clean admission. Preserve raw logs and finite owned wait/resource custody. No invented success, source application, compiler or runtime grant follows this ruling.
