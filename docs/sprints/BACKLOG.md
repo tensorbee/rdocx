@@ -1780,3 +1780,62 @@ Actual Root Source5 input45 campaign exits1 after38 completed cases and the arch
 ## Ordinary note contract approval and summary correction, Q-S961-INT-226
 
 Actual independent F391 full contract pass1 fc69921a records0defects,0smells and one repeated-return-summary nitpick at private revision2 plan line106. INT adopts the sole inline Result<(usize, bool)> summary correction, independently checked as the only changed plan bytes with0defects,0smells0nitpicks. Root approves the reviewed bounded M/N grammar, shared original-coordinate removal publication and actual-ordinary-removal-only retention contract under Q143. The finite new Root Word insertion is a design premise, never the unavailable contributor original or a native deletion result. All N06/N07/N08/N09/N10/N13/N14/N16, original F287/45A/14G/RC3 and final public/Word/schema/resource/hash/SemVer debts remain. F391 is approved and unclaimed, with no source/runtime/provider completion. Global draft gate still prevents implementation.
+
+
+## Refreshed fault control timeout, Q-S961-INT-227
+
+Actual Source6-bound controls4 run passes the four C1 framing controls, then C2-create reaches its60second carrier limit. The real carrier pid8624 is waited with exit-15 after one SIGTERM. Its helper records groupGone, leaderReaped and leaseReleaseSafe true with no cleanup errors, while actual_clean_wait is false because the run timed out. No C2 assertion result or FD qualification exists, and15 later cases are unreached. Runner run_controls.py:295 refuses admission and retains the first wait-qualification assertion. INT adopts independent terminal evidence assessment and diagnosis of the real setup, guard and profiling frontier before remediation. Preserve every frozen source/runtime/error byte, do not invent C2 outcomes or silently raise the budget. Any measured phase instrumentation or focused diagnostic must be separately reviewed and granted, retaining actual first errors, waits and FD obligations. Actual20, Source application and Native authority remain unqualified.
+
+
+## Fallback session-group admission type, Q-S961-INT-228
+
+Independent ledger eligibility review8c77498f identifies an honest type gap for actual C32 child53604. The original helper creates a new session at sprint_workflow.py:4749 through HelperEdges:139, and the focused child is the pinned sleep-only Python program at cases.py:977. Actual fallback wait and closed-pipe evidence exist, while the deliberately failed original lease retains pidNone. Code4 controller.py:404-413 requires a finished matching supervised lease, :423 requires an ordinary child not be a separate group owner, and :482 admits only the original supervised or two named historical closure kinds. INT adopts a distinct narrowly source-qualified session-group wait and closure representation, never an ordinary relabel or invented lease. Bind the real registered handle, actual argv/PID/wait/closed pipes and exact pass-through new-session/no-descendant source premise. Identity/closure inference must be labelled SOURCE-DERIVED, with independent proof and refusal if the closed domain is unproved. Preserve original error/lease records and S24/S28 rules, with a frozen independently reviewed schema successor and discriminating controls before adoption. Other source-derived thread/pipe facts and all Root declarations, actual negatives and P1 remain separate obligations.
+
+## Observation payload relationship validation, Q-S961-INT-229
+
+Independent F384 Source3 review identifies a shared consistency gap at controller.py:466-486. Raw revision strings such as Ok([]) can coexist with count999, a resolution Ok(1) can coexist with count999, and truncated Ok( prefixes satisfy prefix checks. Package-equality booleans are checked only by type and can contradict their retained before/after hashes. INT adopts structured bounded payloads from already captured Results, exact scalar resolution/raw/count and revision-cardinality correspondence, Boolean-to-hash equality and causal null validation at every common/destination boundary. Preserve honest false product equality as an observed outcome, not a failed carrier or desired true result. Add contradictory-count, truncated-raw and equality/hash controls, with no new getters or reads. Preserve Source3 and independently review the complete successor before any executable observer or Native qualification.
+
+
+## Admission restoration failures remain fatal, Q-S961-INT-230
+
+Independent F375 admission-controls source pass1 records D1 at context_adapter.py:295-316 and controls.py:207-230. An actual restoration failure is attached to expected E, while the qualifier can accept E and overlook the fatal finalizer. INT adopts a first-error owner with explicit fatal finalizer state checked before expected-negative admission. Source3 closes this source path only. Genuine fault controls, complete Root context and actual execution remain pending.
+
+
+## Admission first-cause ownership across all validation, Q-S961-INT-231
+
+Independent F375 admission-controls source pass1 identifies unprotected normal and P1 qualification/persistence that can replace an earlier error. Source3 repairs those paths, but pass2 retains the same finding at controls.py:262-281. Its meta-validation, read_bound at270, assertions and re-raise validation still bypass the shared CaseErrors owner. INT adopts protecting the entire stage under that owner, preserving the first actual error object and traceback with later fatal faults supplemental. Require genuine E plus restoration or qualification plus later meta-read/validation fault cases and no satisfied discriminator on fatal failure. Reuse Q231 for this continued invariant failure. Controls3 remains unexecuted and unchanged.
+
+
+## Admission containing-record disk correspondence, Q-S961-INT-232
+
+Independent F375 admission-controls source pass1 records D3 at context_adapter.py:447-480 and492-510. Mutating a bound file and in-memory factory record without persisting its containing record and manifest causes the full qualifier to stop at an earlier hash frontier. INT adopts explicit permitted disk materialization of the containing record and manifest before full qualification, retaining genuine original evidence and never manufacturing Root declarations. Source3 closes this source path only, with actual controls and Root context still pending.
+
+
+## Captured diagnostic value correspondence, Q-S961-INT-233
+
+Independent F384 characterization protocol pass4 records D1 at controller.py:483-488 and TEST-INSERTION.rs.txt:142 and233. Diagnostic location/message types and list length are checked, but their values need not match the already captured compare items and raw Result. INT adopts exact bounded per-item location/message and escaped raw correspondence using captured Results only. Require changed-single-field negatives and escaped/Unicode positives, without additional product calls. Source4 remains preserved and unexecuted.
+
+
+## Diagnostic decoded-text coordinate correspondence, Q-S961-INT-234
+
+Independent F384 characterization protocol pass4 records D2 at derive_snapshot.py:273-289 and SOURCE-EDITS.json:124-128. The application uses decoded UTF-8 character offsets, while the candidate carrier was assembled at byte offsets. Its actual decoded forward and inverse reconstruction fails before Source creation. INT adopts rebuilding a separate successor under the existing character-coordinate contract and proving both whole directions against the actual consumer. Do not weaken the inverse guard or repin misplaced bytes. No compilation, application or Native result follows.
+
+
+## Diagnostic metadata exact JSON types, Q-S961-INT-235
+
+Independent F384 characterization protocol pass4 records D3 at controller.py:541. Python equality accepts numeric0/1 and floating equivalents for Boolean metadata. INT adopts exact JSON type and value checks for all six metadata fields, with single-field numeric substitutes and valid Boolean controls. Preserve literal producer metadata and honest product outcomes. Source4 remains unexecuted and requires an independently reviewed successor.
+
+
+## Source-qualified fact control semantic seam, Q-S961-INT-236
+
+Independent F375 session-group control-frontiers pass1 identifies the historical immutable runtime manifest pin at controller.py:474 preceding the deep semantic checks at480-493, with authenticated reads at365-377. Coherent modified facts otherwise require either a new manifest rejected earlier or a counterfeit old identity. INT adopts one meaningful same-file post-read fact validator, used by the genuine production wrapper and an explicitly untrusted semantic unit consumer. Preserve every authentic read, source/runtime/Root/startup/current-consumer gate and their order in the wrapper. Partition all14 controls by actual frontier and retain genuine positive/startup refusal separately. Source7 is frozen for independent review, with no executable unit consumer, real Root context, control or P1 result yet.
+
+
+## Native observer group containment, Q-S961-INT-237
+
+Independent F387 native stack diagnostic pass1 records D1 at native_monitor.py:295-297,358-359,370-400 and436-464, with helper session creation at sprint_workflow.py:4749. Leader wait can suppress cleanup even when its group is not qualified absent, and helper ps/sample observers own separate groups. INT adopts containment over every exposed worker and observer group, separating leader reaping from group absence and retaining unresolved ownership without final success or lease release. Preserve actual first errors and partial evidence. No unknown signals, KILL, additional target signals or false finite-cleanup claims are permitted. Diagnostic7 remains unexecuted and needs an independently reviewed successor.
+
+
+## Native observer deadline and signal ownership, Q-S961-INT-238
+
+Independent F387 native stack diagnostic pass1 records D2 at native_monitor.py:372-378. An early exception can reach manual worker SIGTERM before its actual120second deadline, and fresh identity checks omit the required expected executable after an earlier mismatch. INT adopts remaining-budget wait and an actual monotonic deadline check before any permitted manual TERM. Require full fresh PID, birth, UID, PPID, PGID, executable and actual owned Popen provenance. Unproved identity means no signal and continued containment. The authentic helper retains sole target wait ownership and its original60second budget. No sampler or ABI execution has occurred.

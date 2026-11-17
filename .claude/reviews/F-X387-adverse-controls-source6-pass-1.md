@@ -1,0 +1,43 @@
+# F-X387 Source6 adverse controls4 full source pass1
+
+Status: completed full source/protocol assessment. Defects:0. Smells:0. Nitpicks:0. Every proposed control remains UNEXECUTED.
+
+## Independence and reviewed identity
+
+The controls4 author was f362. This reviewer independently assessed the new runner, carrier context, child and Source6 coupling. The reviewer authored the unchanged Source6 Q225 routing successor and historical controls2 Q205/Q206 remediation. This is not an independent fresh verdict on those authored base lines. Retained independent controls2 source review8c3be3bd66f6478e484a03c8c0607faa7b1602362f357db22b882c03e76dc65d and actual controls2 review34347f02 remain their separate base authority. Different-author Source6 source assessment77c9acf2e98606f8c17ad02aadd6a2243e1ffe5201188fddffdec77ae72e1bd6 and inherited full Source5 assessment64f4277ff0bfebb15977a04c449ede3064c8929897c890f85b35719315f88a0d remain distinct. None supplies current controls4 execution credit.
+
+Read /private/tmp/s961-f387-characterization-controls-proposal4/HANDOVER.md first, then complete protocol, matrix, source-coupling inventory and all three executable proposals. HANDOVER SHA2564125d99a76b8c2c74a0029ba5db79847b697f752570645ecb1a64ce82342a0a3. MANIFEST SHA256e4ccb4a64ebcd253226b2a4e0b5e6b20b0ec83f751ca1aa7af0ed3fadfe11837. Authenticated all88regular payloads,3357224bytes, hash/size/full mode/mtime and exact membership with zero discrepancy.
+
+Current executable identities: case_carrier.py3ffbbc0a6eb6dd7dcab832a78376b49105ea8c7b60a7eb25d6401c5d531c58a6, run_controls.py61cf866af9ba5b40c7375b4c3ea672a016bd891d7199e006bcc8e2f83ac3db5b, ordinary_child.pye641881bd027695c4e6b95c53c6bac1ea5b5bdb437b8049760a7eb1388d4283e.
+
+## Preservation and admission
+
+All seven complete inverse pairs reconstruct the exact retained controls2 carrier, runner, child, matrix, protocol, handover and grant template. The first17case objects are exact, all20literal IDs remain and C8 retains its concrete controller-writer qualification. Full controls3 incomplete custody and the named controls2 predecessor remain preserved, not silently relabelled as current success.
+
+Both bootstrap bodies are byte-exact copies of the Source6 pure-stdlib bootstrap. The four retained controller/APPLY/helper/prose references match the actual frozen Source6 packet bytes. Source6 manifestf7cb7f8b86d8cf963261c85856ae55682ed96b8d009636956f5161d90c273426 remains the original complete source authority. Candidate module execution consumes admitted cached bytes rather than rereading a live path after a hash check. See /private/tmp/s961-f387-characterization-controls-proposal4/case_carrier.py:257, :265 and /private/tmp/s961-f387-characterization-controls-proposal4/run_controls.py:228.
+
+Protocol explicitly requires trusted Root admission before initial interpreter/runner/carrier/child loading. The runner cannot retroactively authorize its initial loader. Subsequent loader sites recheck exact child/carrier source, interpreter and genuine control grant under Root's frozen ownership. The grant template denies execution and main authority as written. All Root grants, actual preloader waits, scheduling and eventual evidence adoption remain future separate acts.
+
+## Actual changed consumer assessment
+
+The new context changes only TREE/TARGET/RUN/CONFIG_PARENTS to explicit finite fixture values, records original nominal values and verifies other constants and controller functions retain identity. Actual original main Source/Target/runtime operations are refused before underlying IO. The real Source6 grant/bootstrap, cached APPLY, actual383member catalog/source check, configuration absence check, grant rechecks and authentic cached helper/prose loading remain reachable. No source check returns a mocked success. See /private/tmp/s961-f387-characterization-controls-proposal4/case_carrier.py:290, :303, :449 and :596, together with /private/tmp/s961-f387-characterization-proposal6/controller.py:261, :287 and :304.
+
+Main-shaped fixture grants are labelled untrusted data and cannot become Root runtime/application authority. Genuine tool executable bytes are read as trust-boundary evidence, while subprocess admission blocks Cargo/Native execution. The declared profile changes only the genuine returned helper's compatibility_process boundary and restores it in finally. No controller function, closure cell or source body is replaced. Exact source-context coupling is more than a hash repin.
+
+All C1-C8 paths were traced through the actual called source. C1 has a synthetic framing-positive companion and four malformed framing inputs, with process creation refused. It cannot prove real Native emission or libtest discovery. C2/C3/C5/C6 traverse the real initial guards/helper and stop at the actual pre-child sentinel. Missing raw/lease and unsafe wait stay real supplemental failures, not fabricated clean receipts. Source/packet reads, stage receipt, summary/fallback and stderr faults retain their named branches. See /private/tmp/s961-f387-characterization-controls-proposal4/case_carrier.py:488 and :546.
+
+C4 requests the actual outer stage but substitutes one declared ordinary Python fixture through the original helper. Actual fixture argv/cwd/PID/result/lease are distinct from requested controller arguments and original nominal constants. Exact helper identity/group observer argv are the only further allowed child launches. Genuine source and Root grant bytes are rechecked before the child loader. The child output is labelled ordinary fixture data. No nominal Native result is fabricated. See /private/tmp/s961-f387-characterization-controls-proposal4/case_carrier.py:376, :384 and :553, plus /private/tmp/s961-f387-characterization-controls-proposal4/ordinary_child.py:74.
+
+C7 reaches actual APPLY write_exclusive with first write/fsync and distinct post-real-close failure, without invoking application main or creating its receipt. C8 reaches actual controller.record directly, including the real short-write then zero-progress branch, and asserts first IO object/origin traceback, distinct later close supplemental/object/traceback and actual real-close disposition. No earlier caller sentinel supplies C8 writer credit. See /private/tmp/s961-f387-characterization-controls-proposal4/case_carrier.py:517 and :534, and the genuine writer at /private/tmp/s961-f387-characterization-proposal6/controller.py:237.
+
+Common qualification runs after restoration for every reached action, including pure classifier and unexpected failures, before any satisfied result. Real close removes tracking only after return. Remaining actual descriptors receive fstat observations and remain fatal. Earlier negative and qualification errors stay retained rather than being discarded or repaired. See /private/tmp/s961-f387-characterization-controls-proposal4/case_carrier.py:363, :428 and :574. This is the declared candidate/bootstrap/writer/helper-lease OS-open scope, not a whole-process FD or helper-internal observer census.
+
+Runner retains requested argv/cwd, actual carrier result, raw lease/log hashes and safe returned wait, checks exact result/FD correspondence and stops on any failure. Final guard, summary persistence and fallback failures preserve the actual first object/traceback and later errors. All20case results and actual outer tool wait still require real execution and independent adoption. See /private/tmp/s961-f387-characterization-controls-proposal4/run_controls.py:266 and :310.
+
+## Findings and limits
+
+Defects:0. Smells:0. Nitpicks:0. No finding was manufactured from implementation evidence that is honestly pending.
+
+No candidate import, syntax/AST, function, helper, child, control, probe, Cargo, Native, actual TREE2/Target2 or HOME operation was executed by this reviewer. Read-only source/data, hash/stat/membership and in-memory text inverse checks were used. Only this report was written under the exclusive report-only lease. No source, grant, status, Git, cleanup or approval mutation occurred.
+
+This is source-only assessment of the new control generation, with the author limits above. Current controls4, C4 children, qualification records, first-object assertions, actual waits and negative outcomes remain UNEXECUTED. Root must separately admit the trusted preloader and issue exact CONTROL-ONLY authority before running them. No Source application, Native check/build/list/run, actual physical frames, ownership conclusion, provider, feature, installed/Word/schema/resource/hash/CI/SemVer or final sprint acceptance follows. Review ends here and returns canonical ownership.
