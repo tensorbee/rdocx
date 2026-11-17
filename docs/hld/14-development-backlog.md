@@ -10323,3 +10323,8 @@ F375's regression gate covers finite admitted empty row controls through actual 
 ## Mutant manifest authority, Q-S961-INT-130
 
 F348's mutation gate binds the actual immutable runtime manifest bytes with an exact64character SHA256 before execution. Configuration, code constants and documented authority must agree. Each authenticated variant and its inverse, Source restoration and current-output applicability remain mandatory. A mismatching metadata pin is an admission failure, never a mutant result. Evidence corrections preserve prior immutable proposals and require fresh independent assessment and full authentication without rerunning unaffected historical product checks.
+
+
+## Diagnostic interval closure, Q-S961-INT-131 and Q-S961-INT-132
+
+F362 diagnostic production intervals close before their Native publication tail begins. A completed replay and its own selected-source tail close before sibling publication opens. Hooks retain original producer, replay, question-mark, putback and installation order. Offline stack matching remains strict. Invalid or ambiguous transitions yield UNKNOWN and never qualify product acceptance. Source observations require independent assessment before execution.

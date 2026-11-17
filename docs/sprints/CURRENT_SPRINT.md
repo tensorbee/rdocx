@@ -1262,3 +1262,17 @@ Actual independent F375 tests-only Source pass1 reports1defect/0smells/0nitpicks
 ## Mutant manifest admission amendment, Q-S961-INT-130
 
 INT actual runtime admission authentication finds one mistyped65character latest-manifest constant in the unexecuted F348 mutant proposal2. The actual authenticated190member manifest SHA256 is 6f0f877b74197194933df72252216c853aa72413d805efb4872c0ecee859c975. Adopt the same-owner private-controller correction in a separate immutable successor, preserving all semantic variants/classifiers, Source restoration and current-output authority. Compare the actual manifest bytes and Root authority before freezing and obtain fresh independent review plus Root authentication before execution. Preserve the original proposal and actual Green4 evidence. No product finding, mutant kill, runtime failure, status or completion is inferred.
+
+
+## Diagnostic production closure amendment, Q-S961-INT-131
+
+Actual independent F362 combined Source pass1 D1 reports that native.publish.tail precedes native.produce.after in the unexecuted Source3 export. INT adopts the same-owner diagnostic correction: close the production interval before the Native tail marker, then retain the unchanged immediate installation tail call. Preserve original compose/repeat/finish, installation and first-error order. Do not weaken the offline protocol or infer a product failure. Preserve Source3 and require a distinct frozen successor, full inverses and fresh independent Source assessment before compiler authority. Full F362 remains draft with all original gates pending.
+
+## Diagnostic replay closure amendment, Q-S961-INT-132
+
+Actual independent F362 combined Source pass1 D2 reports that expanded.publish.before precedes replay.final.after in the unexecuted Source3 export, crossing sibling intervals. INT adopts the same-owner diagnostic correction: close final replay and its own pending selected-tail before opening expanded publication. Preserve the original replay call, outer question-mark and publication statements. Do not relax stack matching or fabricate a successful event stream. Preserve Source3 and require the distinct frozen successor and fresh independent Source assessment. No runtime, provider or feature acceptance follows.
+
+
+## Row-boundary test API correction, Q-S961-INT-133
+
+Actual F375 Base1 session48713 stops at check101 with three E0599 errors in new Native test namespace-resolution calls. No selected runtime or semantic RED was reached. INT adopts the existing-owner tests-only correction to the pinned quick-xml0.41 resolver API, preserving all qualified namespace assertions, fixtures, operation matrix and product/old-test bytes. Preserve the failed run and Source2, freeze a distinct Source3 with exact three-call inverse and obtain independent assessment plus new guarded execution before Base admission. This is a local test defect, not a new product behavior or acceptance waiver.
