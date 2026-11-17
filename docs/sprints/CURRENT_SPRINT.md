@@ -6,7 +6,7 @@
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 99 registered stories comprise 47 S, 34 M, 17 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**: the 109 registered stories comprise 47 S, 40 M, 21 L, 1 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
 
 ## Spec references
 
@@ -120,6 +120,16 @@
 | F-X380 | Keep selected fragment story styles and numbering owned | M | pending | - |
 | F-X381 | Preserve selected modern comment metadata during fragment import | M | pending | - |
 | F-X382 | Preserve namespace context through copied comment serialization | M | pending | - |
+| F-X383 | Compare changed text leaves containing XML character references | M | pending | - |
+| F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |
+| F-X385 | Preserve source correlation for drawing runs at complex field boundaries | M | pending | - |
+| F-X386 | Keep generated empty run properties from creating false resolved revisions | M | pending | - |
+| F-X387 | Track supported run formatting changes within protected owners | L | pending | - |
+| F-X388 | Compare paragraph count and alignment changes inside table cells | M | pending | - |
+| F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | pending | - |
+| F-X390 | Carry supported bookmarked heading boundaries during comparison | M | pending | - |
+| F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L | pending | - |
+| F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | pending | - |
 
 ## Sequencing note
 
@@ -1281,3 +1291,23 @@ Actual F375 Base1 session48713 stops at check101 with three E0599 errors in new 
 ## Diagnostic staging protocol amendment, Q-S961-INT-134
 
 Actual independent historical F362 controller pass1 reports1defect/0smells/0nitpicks in the unexecuted classifier: successful final.reopen can bypass its mandatory staging envelope, and an already selected consumed-self return can admit unrelated new work before caller closure. INT adopts the coherent same-owner state-machine repair. Require actual staging entry, completed preparation and exactly one forced/normal branch before successful final.reopen closes. After branch selection admit only its declared caller closure or legitimate failure propagation, with unrelated installation/work yielding UNKNOWN. Do not weaken the protocol, edit Source4 or relabel the fixed historical Err. Preserve controller5 and require separately frozen successor, fresh independent assessment and actual discriminating C13/C14/C15 controls alongside all other declared controls before a runtime grant. Full F362 stays draft and historical-only triage supplies no current-canonical/provider/final credit.
+
+
+## S96.1 authenticated GitHub scope, 2026-11-17
+
+INT registers ten new pending, undesigned/unclaimed stories under Q-S961-INT-135 through144 from the frozen .claude/scratch/S96.1-github-intake-20261117-1 packet and its HANDOVER-ADDENDUM-1 correction. Root authenticated463members,55Git blobs,60exact files and23source pins with661checks/0errors. The tracked source snapshot is095acd3f with two explicitly recorded untracked reviews, reauthenticated atc73b1259, not a clean-snapshot claim. Donor test/timing/Word/independent-review/gate claims remain unverified at their exact heads. No current semantic RED, native failure, source implementation, mechanism approval, push/merge/issue closure or final acceptance follows registration.
+
+PR450 d3c5dc4e, PR4515f4298ff, PR4523513f67c and PR454b2d89422 target released main eb980e94. PR451 inherits449, and452/454 inherit450. I01-I06 retain complete stack/file/body coverage without duplicate adoption or dependency edges. PR448/449 unchanged heads and prior intake remain authoritative within their own scope. Source citations below refer to the pinned canonical input and require current repinning during design. Each new story has provisional size, regression gate and no formal dependency at registration. Actual provider edges require concrete design rather than donor stack order. Normal design, independent contract, claim, actual test-only Base discrimination, implementation, mutants, independent microscope to zero defects/smells/nitpicks, scoped HLD checks, integration and final union remain required.
+
+Original exclusions Issue264/281/377 and Issue381's S97 ownership remain. Issue447/F309, Issue446's full owner union, Issue445/437 performance owners, Issue430/F287 and Issue424/F288 are not closed or replaced. The inaccessible historical0.16.4pair reportedly succeeding in0.17.0 is an unverified disclosure, not a new current defect or synthetic pass. Producer-renumbered bookmark ambiguity remains refusing, no automatic bookmark stripping. ignore_fields retains left-biased cached results including NUMPAGES and compares the declared projection. Character Unicode-scalar output shape remains selected, scalars are not graphemes. Donor Character compaction is UNSELECTED and is not classified as a new F291 bug.
+
+All87intake rows remain accountable in the registration record. C20-C22, P21, N15-N20 and B13-B18 include supplementary or failed/partial donor gates and missing controls, not acceptance. compare(...).is_empty() is diagnostics emptiness, so new tests must independently inspect actual story_revisions and literal physical owner/story/cell/link/marker destinations. Actual Word/Character/Run, default-versus-Run and applicable ignore options remain explicit. Contributor counts,16xfails,3lib/5integration/61Python failures, missing tools and earlier-revision results cannot waive complete current suites or the one authorized final hosted push/owner_compatibility=false dispatch.
+
+Original numerical/resource/final contracts stay exact: strict79flat and5linear, both407protocols, Issue437A282-1/2/3 and Issue445A283-1/2/3/4. Keep25/100 six-run flat large<=1.5*small+5ms with original fresh-sample/minimum rules,250/1000 linear large<=5*small+5ms and actual work<=5*small with no additive count allowance,407mean-of-three plus cold/warm median-of-seven large<=3*max(small,1ms), all three Issue445setter results and same-build Linux Python/CLI<=1.2 including unmet case2. Keep the full F276seven routes/21inputs/213rows/2130paired samples/84untimed chart observations and uncapped Markdown report. Original four Issue446dense/sparse rows, unfavorable samples and exact clocks/subjects/order remain. No new RSS/latency ceiling, source credit, guard elision or normalization of mandatory state follows. Immutable49hash entries, seven samples, actual installed/typing/SDK/Word/WASM/security/archive, F286finalNativeAll/PythonAll/RSS/timing, three-host SemVer/F321 and full verify/review/close gates remain.
+
+The exact new rows and existing-owner riders are defined in docs/hld/14-development-backlog.md, authenticated GitHub scope 2026-11-17. Existing completed providers stay completed. Any needed new code beyond their completed scope requires a separately registered successor before claim.
+
+
+## Diagnostic component input binding amendment, Q-S961-INT-145
+
+Actual independent F362 controller6 component-controls pass1 reports1defect/0smells/0nitpicks: the unexecuted harness authenticates its manifest but consumes an unbound INPUT-PINS file, allowing a matching changed pin/fixture pair to evade the intended packet identity. INT adopts the same-owner harness correction. Authenticate the consumed pins against the grant-bound manifest, bind every consumed classifier/catalog/protocol/fixture and parse or execute those same verified bytes. Keep valid failure-receipt authority separate from component admission. Preserve proposal1 and add a discriminating metadata-drift control that keeps the original manifest, changes the pin/fixture pair and rejects before classifier execution. Require a separately frozen successor, fresh independent assessment, Root authentication and a distinct exact execution grant. No actual drift/control result or Source/runtime authority is inferred. Historical Source4 and full F362 remain unqualified, draft and unclaimed with all original gates pending.

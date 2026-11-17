@@ -10333,3 +10333,204 @@ F362 diagnostic production intervals close before their Native publication tail 
 ## Diagnostic staging closure, Q-S961-INT-134
 
 A successful diagnostic final-reopen interval requires its actual staging entry, completed preparation and exactly one selected return branch. Once selected, that branch remains terminal until its declared caller closure or legitimate failure propagation. Unrelated work, missing staging observations and incompatible continuations yield UNKNOWN. The classifier never supplies product, provider or final acceptance credit.
+
+
+## S96.1 authenticated GitHub scope, 2026-11-17
+
+INT registers ten new pending, undesigned/unclaimed stories under Q-S961-INT-135 through144 from the frozen .claude/scratch/S96.1-github-intake-20261117-1 packet and its HANDOVER-ADDENDUM-1 correction. Root authenticated463members,55Git blobs,60exact files and23source pins with661checks/0errors. The tracked source snapshot is095acd3f with two explicitly recorded untracked reviews, reauthenticated atc73b1259, not a clean-snapshot claim. Donor test/timing/Word/independent-review/gate claims remain unverified at their exact heads. No current semantic RED, native failure, source implementation, mechanism approval, push/merge/issue closure or final acceptance follows registration.
+
+PR450 d3c5dc4e, PR4515f4298ff, PR4523513f67c and PR454b2d89422 target released main eb980e94. PR451 inherits449, and452/454 inherit450. I01-I06 retain complete stack/file/body coverage without duplicate adoption or dependency edges. PR448/449 unchanged heads and prior intake remain authoritative within their own scope. Source citations below refer to the pinned canonical input and require current repinning during design. Each new story has provisional size, regression gate and no formal dependency at registration. Actual provider edges require concrete design rather than donor stack order. Normal design, independent contract, claim, actual test-only Base discrimination, implementation, mutants, independent microscope to zero defects/smells/nitpicks, scoped HLD checks, integration and final union remain required.
+
+Original exclusions Issue264/281/377 and Issue381's S97 ownership remain. Issue447/F309, Issue446's full owner union, Issue445/437 performance owners, Issue430/F287 and Issue424/F288 are not closed or replaced. The inaccessible historical0.16.4pair reportedly succeeding in0.17.0 is an unverified disclosure, not a new current defect or synthetic pass. Producer-renumbered bookmark ambiguity remains refusing, no automatic bookmark stripping. ignore_fields retains left-biased cached results including NUMPAGES and compares the declared projection. Character Unicode-scalar output shape remains selected, scalars are not graphemes. Donor Character compaction is UNSELECTED and is not classified as a new F291 bug.
+
+All87intake rows remain accountable in the registration record. C20-C22, P21, N15-N20 and B13-B18 include supplementary or failed/partial donor gates and missing controls, not acceptance. compare(...).is_empty() is diagnostics emptiness, so new tests must independently inspect actual story_revisions and literal physical owner/story/cell/link/marker destinations. Actual Word/Character/Run, default-versus-Run and applicable ignore options remain explicit. Contributor counts,16xfails,3lib/5integration/61Python failures, missing tools and earlier-revision results cannot waive complete current suites or the one authorized final hosted push/owner_compatibility=false dispatch.
+
+Original numerical/resource/final contracts stay exact: strict79flat and5linear, both407protocols, Issue437A282-1/2/3 and Issue445A283-1/2/3/4. Keep25/100 six-run flat large<=1.5*small+5ms with original fresh-sample/minimum rules,250/1000 linear large<=5*small+5ms and actual work<=5*small with no additive count allowance,407mean-of-three plus cold/warm median-of-seven large<=3*max(small,1ms), all three Issue445setter results and same-build Linux Python/CLI<=1.2 including unmet case2. Keep the full F276seven routes/21inputs/213rows/2130paired samples/84untimed chart observations and uncapped Markdown report. Original four Issue446dense/sparse rows, unfavorable samples and exact clocks/subjects/order remain. No new RSS/latency ceiling, source credit, guard elision or normalization of mandatory state follows. Immutable49hash entries, seven samples, actual installed/typing/SDK/Word/WASM/security/archive, F286finalNativeAll/PythonAll/RSS/timing, three-host SemVer/F321 and full verify/review/close gates remain.
+
+### Existing-owner intake riders, no completed-provider reopening
+
+These are constraints and proposed finite acceptance/design follow-ups, not new approved mechanisms, production leases or mutations of completed feature status. Existing sole plans and actual provider evidence remain authoritative. If future design needs new code beyond a completed provider's approved scope, INT must register a successor BEFORE claim. No new implementation is silently assigned to completed F291/F295/F297.
+
+- F294 A294-3/4/5/6 retains current approved R1/R2 only. C04-C07/C11-C14/C18-C19 and N17 require separately reviewed operation-local many-position RunSource/namespace/source-child reads, stretch-signature equivalence and reuse of ONE actually resolved candidate by both existing package/note guards. Source sites are comparison.rs:3738/:3769/:9882/:9919/:10056/:13558/:22245/:22273 and :7251. Preserve every actual reader, Field/private effect, first failure, source/owner projection, invalid/duplicate/out-of-order/unrequested position behavior, original resolved-destination order and memory. Forced prefix and unique-domain alignment already exist, so the donor always-full-LCS diagnosis is stale. NO suffix trimming, including the [a,b] versus [b,b] tie. Residual Run/custody/drawing/package/per-leaf work stays open and measured with the four original dense/sparse rows, default-versus-Run bytes and unfavorable samples.
+- F298 A1/A2/A3/A4/A6 owns separately designed selected-cell facts/subtree publication under F297 A1/A5/A6 constraints, P01-P06/P11-P15/P18-P19. Native document.rs:43240/:43271 currently clones a full table, and public doc-hidden candidate/commit methods at :43240/:43289 have compatibility obligations. Binding document.rs:11847/:11944/:11965/:12004/:12065 retains physical owner, alignment and checked reader work. Preserve existing full-table API semantics, or independently review an additive concrete cell API with F321/caller inventory. No same-type rename/semantic narrowing. Prove row/grid/root/namespace/raw/control context, checked resource depth, owner records/routes/index/count/fingerprint/held handles, first tcPr raw shifts, actual changed-cell reader, fallible preflight/commit order and no-op/error/late failure. Model equality is not source/reader authority. Preserve direct/forced fallback, related/nested/control tables, pictures/comments and unrelated Run.text first errors/F310 refusals. No conservative holds_field or omitted-cell state is automatically F286-exempt.
+- F295 A1-A4 protocol consumption plus F285 A285-1/3/4/6 retains P07-P10/P16-P17/P20 and C05/C12. Cover all SEVEN actual calls: Cell.text, vertical_alignment, shading, width, set_border, set_margins and cell Paragraph.text, on direct and independently forced checked routes. Include row-count2to40 AND neighbor payload1to100000 axes, real byte-read/owner/staging meters at work sites and sensitivity proving forced route actually performs the checked whole-table read. A flag both routes ignore or a debug-only oracle is not shipping authority. Preserve original three paired Issue445trials, all79flat/5linear/catalogue functionality, strict numerical protocols and unmet<=1.2case2. Donor16xfails and new test_edit_publication_cost.py do not waive gates or authorize a file/module. F295's completed LOCAL provider is consumed, not reopened. New instrumentation code outside its completed scope requires a successor story before claim.
+- F286 A286-1to6 and all later whole-state/raw/private/Source/callback/resource/history/memory riders constrain every frame/inventory/performance candidate, including P02/P11/P16/P18. No restored whole-body piece cache, hidden model, extra52MiB, renamed mandatory LocalCell endpoint, omitted-state normalization or changed accepted-error comparison is authorized. Qualify complete final-source modes/held histories/lifetime and RSS once in the planned quiet final campaign. Preserve actual302byte/28ID failed observations and remaining-work qualification, not a claim they passed.
+- F287 A287-2/3/4/6/7/8 retains N01-N05/N13-N18 and C07/C14/N17. V1 P/D/O/B reference-enclosing proof, actual one-reference run/wrapper containment, endpoint tombstones, namespace/source bytes, maximum37character names, both author orders/choices and immediate-input atomicity remain. comparison.rs:5403 already counts ALL normal-owner/reference pending work and :5901 retains settlement gates. Do not replace this with donor partial lifetime specials, sibling/adjacency inference or orphan P01 voting. Preserve independent Q28 and Q29/Q-S961-02 disposition, actual RC3packets747eb055/f5819e95/b9abda09/b62433a3,45A/14G, both native output families, exact Word versions/actions, installed Native/Python/CLI and SDK2019/2021. Sanitized16.115/hybrid inputs are not actual16.114.1RC3proof. New ordinary-note and moved-reference work stays in F391/F392 design rather than incidental API narrowing under completed or carried scope.
+- F291 A291-1to7 remains completed LOCAL at integrated d0420652b6c8358f61e05c45a8f514fc436d2aa8, provider metadata895303b8e2ad104ea17ac6345f47d19e63fa6f96, preserving C01-C03/C10/C20 constraints. Actual11unique Native,18installed Python+1CLI and exact A291-2twelve/fifteen200paragraph400revision/600public/800XML-run proof remain their own authenticated observations. No timing or whole-final pass is inferred. F295 remains completed LOCAL at fb62fc2fbef085958196976a4f07c579eea81fda with actual LOCAL31/seven policies/strict6,500+2collection and eight custody cases in their distinct scopes. F297 remains completed LOCAL at cbccc10ed9e620cef8667a10599c3b82cf016faf with six predecessor REDs/eight-case LOCAL, Body-key control/RED, reviewed scoped source. Preserve every existing state/head/proof/debt object exactly. Final numerical, catalogue, memory, native and full union remain pending under original owners. Character compaction is unselected, not a new bug or reopened F291.
+
+B08-B10 refusal controls remain shared requirements for F388-F390: physical container-wide disjoint bookmark/comment identity, aliases/opaque lookalikes, actual complete/uncarried fields and raw extra_xml. B11 producer-renumbered _Toc refusal, B12 separate entity observation, B13 unavailable pair, B14 ignored NUMPAGES left bias, B15actual revisions and B16all public/option variants must each survive design. B17private real pairs/workaround and B18partial donor gates remain unverified. No reduced donor13pairs or diagnostics-only helper closes the missing first/middle insertion or isolated middle-deletion/body-control-loss cases.
+
+
+### F-X383, Compare changed text leaves containing XML character references
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+Q-S961-INT-135 registers ENTITY as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows C08 B12 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+
+Source-supported gap, not actual current semantic RED: crates/rdocx/src/comparison.rs:14041 and :14075 accept a single Text event at the changed leaf and refuse GeneralRef after actual model parsing. PR450 and Issue453 report the reference symptom, with exact donor/runtime outcomes still unverified. This is separate from F291 compact Word output and F294 preserved-refusal cost work.
+
+Design bounded Text/GeneralRef handling at the actual leaf depth and exact source-scalar projection. Cover supported named, decimal and hexadecimal references, XML escaping, source shell/attributes and body/related physical owners through actual Native/Python/CLI Word and Character consumers, with both resolution destinations. Keep malformed references, CDATA, nested elements, comments, PI and opaque/current ingress policies explicit. Preserve first errors, Source/resource/Field effects and wrong-source atomic refusal. Do not relax a global XML decoder or Character scalar shape. Repin current source and obtain actual admitted old/fixed discrimination before repair or acceptance.
+
+Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+
+
+### F-X384, Preserve equivalent split text within controls fields and text boxes
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+Q-S961-INT-136 registers RESPLIT as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows C09 C15 C19 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+
+Source-supported equivalence frontier, not a new runtime reproduction: crates/rdocx/src/comparison.rs:19503 and :20049 align controls in a separate context, while :13558 restores leaf occurrences. F291/F279b protected-paragraph equality does not authorize equality in every leaf/field/text-box publisher. Donor VML whole-shape revisions and DrawingML/complex/simple-field refusals remain unverified current outcomes.
+
+Design one source-qualified physical-owner equivalence contract with separate inline-control, VML, DrawingML, complex-field-result and simple-field-result rows. Identical text and proved effective/explicit/source formatting must yield actual zero revisions and retain original bytes in all three granularities. Real edits still produce the expected revisions and both exact destinations. Keep field shell lifetime, raw cuts, unknown metadata, formatting changes, complete/incomplete fields, foreign/opaque lookalikes and wrong-source/error controls. No equality or coalescing across physical ownership and no per-leaf reader bypass. Coordinate measured leaf-read work under F294 without adding an unreviewed batching mechanism.
+
+Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+
+
+### F-X385, Preserve source correlation for drawing runs at complex field boundaries
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+Q-S961-INT-137 registers DRAWING-FIELD as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows C13 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+
+Bounded source-correspondence repair selected for design. crates/rdocx/src/comparison.rs:9475 normalizes the analysis clone, :9536 performs project_source_body and :9896 recaptures model/source snapshots. This supports the normalization/correlation seam, not the donor claimed90successes or an executed current RED. PR450 deliberately retains the refusal, while F291/F294 preserve the old guard domain.
+
+Prove the actual original/normalized model and source relationship at drawing runs beside complex-field Begin/End boundaries. Keep BOTH mandatory checked reads, Field construction/allocation effects, error identity/order and resource accounting. Cover DrawingML and VML, body/related owners, relevant run splits, complete/incomplete field shells, real graph/relationship ownership, late refusal and wrong-owner/source controls through actual consumers. Never skip the second read or treat normalized bytes as original-source authority. Require actual old/fixed source-bound outcomes, both destinations, mutation sensitivity and ordinary scope/final gates.
+
+Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+
+
+### F-X386, Keep generated empty run properties from creating false resolved revisions
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+Q-S961-INT-138 registers EMPTY-RPR as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows C17 B15 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+
+Source-supported generated-property lifecycle gap whose precise accept_all symptom still needs current reproduction. crates/rdocx/src/revision.rs:2910 and :2930 retain rPr where empty prior pPr/tblPr can elide. Existing F291/F279b tests intentionally distinguish imported absence from explicitly imported empty properties. Neither unconditional equality nor stripping every empty rPr is authorized.
+
+Design exact generated-versus-imported provenance and resolution policy. Qualify accept and reject, save/reopen and a SECOND compare with actual story_revisions().is_empty(), literal formatting/source XML and both expected destinations. Preserve imported None versus explicit empty rPr, attributes/opaque children, effective/direct style semantics, unknown retained payload and original first errors. Compare diagnostics separately from actual revision emptiness. Scope the existing comparison/revision publishers and resource/lifetime effects before any repair, retaining compatible positives and atomic refusal controls.
+
+Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+
+
+### F-X387, Track supported run formatting changes within protected owners
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+Q-S961-INT-139 registers FORMATTING as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows C10 C16 B15 B16 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+
+Explicit behavior support expansion under the standing fix-all direction, not a finding that the existing diagnostic API is broken. ComparisonDiagnostic at crates/rdocx/src/comparison.rs:640 documents retaining original for unrepresentable changes, and :18065-18095 emits diagnostics and original-source publication. Donor formatting-only zero-revision reports are not an executed current regression.
+
+Independently define which qualified run-format differences become revisions inside hyperlink, bookmark and content-control owners, how accept/reject reproduce each input, and which unsupported differences still diagnose or refuse. Preserve existing diagnostic meaning outside the proved supported domain. Cover default/explicit Run, Word and Character, direct/inherited/effective/opaque properties, ignore_formatting, lexical/source ownership, raw cuts, held inputs and public Native/Python/CLI behavior. Assert actual revision membership, diagnostics and both destination values independently, with real-edit/no-op and unknown-property/error controls. No new signature or mechanism is approved by registration.
+
+Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+
+
+### F-X388, Compare paragraph count and alignment changes inside table cells
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+Q-S961-INT-140 registers CELL-PARAGRAPHS as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows B01 B02 B03 B08 B09 B10 B15 B16 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+
+Issue453case1 is a separate cell-child alignment/revision domain. crates/rdocx/src/comparison.rs:19392/:19403 refuse differing content lengths and :19415 pairs by index, with incompatible-child refusal at :19457 and raw-child guard at :19399. This registration is source-supported, not donor13pairs executed on current source. F293 discardability and F375 cell-vector row-child rebasing remain unchanged.
+
+Design source-preserving paragraph insert/delete/merge/split alignment in the actual retained physical cell, preserving final paragraph ownership, table/grid/row/raw context, unrelated cells and nested tables. Preserve all13donor pairs as separate inputs and ADD isolated middle-only deletion plus first and middle insertion, actual reporter inputs, zero/one/many surrounding paragraphs and literal per-cell/story destinations. Keep successful equal-count bytes and late first errors. Preserve raw/opaque/wrapped-cell refusals, disjoint bookmark/comment identities and complete/uncarried field constraints. Qualify all granularities/relevant ignore flags and Native/Python/CLI save/reopen, actual revision emptiness and accept/reject values, not flattened text or diagnostics alone.
+
+Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+
+
+### F-X389, Preserve final paragraph terminators through hyperlink boundary comparison
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+Q-S961-INT-141 registers TERMINAL-LINK as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows B04 B05 B06 B08 B09 B10 B14 B15 B16 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+
+Issue453case2 has a final-mark/terminator contract separate from F291 shape and F294 cost. crates/rdocx/src/comparison.rs:15113 emits deleted plus inserted paragraph, while crates/rdocx/src/revision.rs:2808/:2828 protect the retained final mark. The donor local w:anchor fixture does not establish the reporter external relationship case or current runtime failure.
+
+Design the actual trailing-paragraph rule for body, cell, block-control and related-story containers in BOTH hyperlink gain/loss directions. Require both local-anchor and external r:id forms with actual owner-specific relationship target/type/mode and lexical child/attribute preservation. Add missing body/control loss cases, zero/one/many preceding paragraphs, exact section/paragraph formatting and final cell terminator observations, both destinations and retained-owner refusal controls. Preserve F348 qualified-id anchor semantics, field-excluded cached NUMPAGES left bias, opaque/raw/disjoint marker policies and atomic source state. Actual revisions and literal per-owner package values must be inspected rather than diagnostics-empty alone.
+
+Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+
+
+### F-X390, Carry supported bookmarked heading boundaries during comparison
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+Q-S961-INT-142 registers HEADING-BOUNDARY as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows B07 B08 B09 B11 B15 B16 B17 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+
+Issue453case3 is the source-carried heading/bookmark transition frontier. crates/rdocx/src/comparison.rs:22623 declines Uncarried/overlapping marker changes and :18104 refuses differing boundary structures, with marker disjointness at :22560 and field-owner constraints at :22718. F359/F371 TOC identity work supplies no comparison carry authority. Exact donor/native outcomes remain unverified.
+
+Design source-qualified whole-paragraph replacement only on a proved disjoint supported domain. Cover becomes/stops bookmarked heading beside a hyperlink, reordered/moved heading scopes, both directions, same marker/name elsewhere in the container, complete/incomplete fields, comment ranges/references, aliases and opaque lookalikes. Preserve heading pPr, owned hyperlink graph, raw payload and immediate-input atomicity. Keep producer-renumbered ambiguous _Toc bookmark refusal, no automatic stripping or duplicate authority. Require actual revisions and literal per-story/cell/marker/link destinations through existing Native/Python/CLI consumers and both resolution choices.
+
+Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+
+
+### F-X391, Resolve ordinary tracked note owner removal with actual custody proof
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+Q-S961-INT-143 registers ORDINARY-NOTE as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows N06 N07 N08 N09 N10 N13 N14 N16 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+
+Separate ordinary-revision design, not an implicit extension of approved F287 V1 or its narrow legacy exception. crates/rdocx/src/comparison.rs:5157 derives validated units from physical B markers, crates/rdocx/src/revision.rs:632 removes validated definitions and :2808/:2828 retain final-mark guards. Donor markerless/hand-built successes are not actual current Word qualification.
+
+Design actual normal-owner/reference graph proof, whole/partial selection semantics and zero/one/shared/unreferenced controls. Include real Word Track Changes notes WITHOUT a tracked paragraph mark, not only sanitized16.115 or hybrid hand-built fixtures. Without created-part provenance do not infer baseline part absence, let stale orphan P01 vote, delete separator-only parts or bypass unknown/settings/relationship/opaque-note ownership. Preserve independent Q28, Q29/Q-S961-02 limits and existing ordinary partial/refusal behavior unless separately approved. Cover all selectors/authors/dates/ids, both resolution orders/choices, saved/reopened/held immediate-input state, actual native packages and Native/Python/CLI public revision observations. F287 all-normal-owner/reference remaining-work, V1 placement and45A/14G/RC3/native obligations remain intact.
+
+Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+
+
+### F-X392, Make moved footnote reference comparisons safe under exact native identity
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+Q-S961-INT-144 registers MOVED-REFERENCE as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows N11 N12 N14 N15 N16 N18 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+
+First authenticate current pending XML and native facts. crates/rdocx/src/comparison.rs:6441 reconciles actual owner/reference units and :7251 verifies destinations. Donor comparison.rs:5950 adds a new pending-count refusal and reports Word could-not-open on one shape, neither an executed current failure nor authority to narrow F287 APIs. Registration selects bounded investigation/design, not an approved refusal or producer.
+
+Independently choose a source-qualified safe exact-identity producer or a specifically approved atomic refusal after actual current source/native discrimination. Cover note inserted before AND after an existing note, swapped notes and a moved footnoted sentence. New-note-after is a required successful positive beside any refusal. Preserve all selectors, exact identities, both destinations, original public errors and immediate-input/held/save/reopen ownership. Never globally reject two-reference cases, reassign identities without contract, relax independent Q28 or infer native safety from diagnostics/self-check alone. Use actual version/action/package-bound Word evidence while retaining F287 original45A/14G, RC3, V1 and complete pending-work guarantees.
+
+Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
+
+
+## Diagnostic component input binding amendment, Q-S961-INT-145
+
+Actual independent F362 controller6 component-controls pass1 reports1defect/0smells/0nitpicks: the unexecuted harness authenticates its manifest but consumes an unbound INPUT-PINS file, allowing a matching changed pin/fixture pair to evade the intended packet identity. INT adopts the same-owner harness correction. Authenticate the consumed pins against the grant-bound manifest, bind every consumed classifier/catalog/protocol/fixture and parse or execute those same verified bytes. Keep valid failure-receipt authority separate from component admission. Preserve proposal1 and add a discriminating metadata-drift control that keeps the original manifest, changes the pin/fixture pair and rejects before classifier execution. Require a separately frozen successor, fresh independent assessment, Root authentication and a distinct exact execution grant. No actual drift/control result or Source/runtime authority is inferred. Historical Source4 and full F362 remain unqualified, draft and unclaimed with all original gates pending.
