@@ -457,3 +457,104 @@ Use the exact independent202-byte PAGE/cached7 input and the existing fx365_byte
 Current canonical has no private joint identity API or Native reader pair. Keep absent installation/role/eligibility facts unknown. The matching normalized-work message has13sites in12whole identical functions, so it cannot identify the leaf or numerical debit. Source41 has no borrowed Program/Item carrier repair. No copied private aggregate or hidden API port is permitted in this discriminator. F350 owns full simple PAGE acceptance through F346, and no reverse completion dependency is added. Any actual source/gate conflict needs explicit same-plan reconciliation.
 
 Use a separate durable working tree outside its frozen evidence packet, pin the actual current source and metadata Base, and keep all old tests exact. Whole owned-edit removal must recover the ENTIRE canonical document.rs and all357other compiler inputs. Freeze and return Source with two exact schedules before separate controller/type/runtime authorization. Future /private/tmp/rdocx-s961-f362-canonical-restart1-target is exclusive to that NEW physical tree and remains absent until its grant. This case does not replace any original A11/B1/B4,18criteria, hard202/SAMEreaderArc/factory0, full provider LOCAL/mutant/scoped-review or final obligation. No status, dependency, ledger, baseline, push, tag or delivery follows.
+
+
+## INT combined canonical diagnostic scope
+
+The full F362 plan remains draft. This proposed bounded diagnostic amendment
+supersedes only the earlier SAME-Native-file observation restriction after
+actual Source2 session92861 retained the same first public Err in C0/C1. Its
+six main preparation calls all returned Ok1, so those calls do not locate the
+failure or prove the enclosing inventory returned. No sufficient reuse,
+installation, lower leaf, hard202/factory0 or provider completion follows.
+
+Select the narrower readiness5/6 mechanism, not the earlier106expression
+proposal. The finite authoritative catalog is
+`.claude/scratch/S96.1-restart-20261116-1/F362-canonical-readiness6/STAGE-CATALOG.json`,
+SHA256 `eada0bce32df9a40ba271db62faa983fb132bfd67bab931ba0657a9c08f75fe7`.
+Its RULES.md SHA256 is
+`be2b439235031c7cbff66b554d9bdc474f06ef668d284a0b403b1c566b5fd9bf`,
+and packet manifest is
+`aa8b8ff18adf35bad15eb8ce4cb97d30a253f0218b178672adeada9facb69162`.
+Read both completely. They define85sites/147new static literals, eight actual
+inventory Result observations ONLY, lexical family/subphase cutsets,14existing
+refusal points and six actual replay caller closing points. The18diagnostic
+families are not the18feature acceptance criteria. Bootstrap is outside that
+family set. No arbitrary dynamic event count or lower-leaf guarantee is added.
+
+A later separately granted Source phase may change ONLY existing Native
+document.rs and template.rs in a new durable private export. Existing
+Source2 observations and exact C0/C1 body stay unchanged. The two existing
+Native enabled/note helper signatures gain cfg(test)-only pub(crate)
+visibility, with their bodies and one tape exact. No public shipping API,
+new observer registry/context/guard/wrapper/TLS state, module, test function,
+fixture, dependency, generic or trait is selected. All755document test bodies,
+all old template bodies and every other compiler input must remain exact.
+
+Every new hook checks the existing enabled gate before extra work and records
+only the existing primitive schema. Aside from the eight borrowed inventory
+Result.is_ok observations and inventory.return's existing roots.len, new
+ok/value/flag fields are null. Each actual old call, argument, condition and
+error expression stays once at its original position. Do not hoist conditional
+inventories or add a lexical wrapper around old statements. Marker success
+follows complete old statements and required putback/invalidation/drop work.
+Selected-source and consumed-self tail returns keep their original expressions
+and close only at their declared existing caller success. Lazy refusal hooks
+stay inside their original error-construction arms, without rereading predicates.
+Actual Source assessment must prove temporary/borrow/drop/lock and first-error
+order, not infer it from this metadata. Unpreservable seams return for explicit
+reconciliation rather than expanding the framework.
+
+Offline rules require complete provenance-bound C0/C1 rows, bounded observer
+purity, original first Results/held4 before later public reads and a valid
+finite transition sequence. Actual propagated Err may seal active intervals
+as FAILED, never success. Keep saved failure paths after closing child frames.
+Unmodeled fallback, inconsistent ordering, missing/persistence/observer facts,
+ambiguous active families or malformed closures yield UNKNOWN or the bounded
+candidate set. Branch absence is not proved merely by absent success markers.
+The output locates at most a reached failing family/subphase or existing
+refusal point. Lower debit, installation and sufficient correspondence stay
+UNKNOWN/UNPROVED. No producer, reader, serializer, getter, preparation, model
+snapshot, Source role, quota, allowance, credit or eligibility change is granted.
+
+Fresh export preparation must pin the actual canonical Base and dirty metadata,
+current compiler inputs and instruction/plan revision. Reapply only the exact
+previously assessed Source2 diagnostic edits when needed to obtain its unchanged
+observation baseline. Pin that intermediate full beforeimage, then uniquely
+invert only the new changes back to it. Whole removal must also recover the
+current canonical compiler files, with any changed relevant source reconciled
+before continuing. Do not assume old path counts or substitute stale metadata.
+Freeze exact Source/catalog/old bodies and return for different-author Source
+assessment before any controller/type/runtime decision.
+
+Future working export, evidence and target are distinct literals:
+F362-canonical-work-restart3, F362-canonical-source-restart3 and
+/private/tmp/rdocx-s961-f362-canonical-restart3-target. Source2 target was
+actually retired after full5879member custody authentication, manifest
+`a31131fcc2ecf26a5eddb9a567908e140e2b394f1596b5a0dbba537e14802f7d`.
+Its archives/current-witness records are historical. Never assume those target
+paths live, share a target across trees or recreate old current proof.
+
+The future ceiling remains one check, conditional existing-lib no-run build,
+positive exact list and the same first-public C0/C1 test. Desired Ok0 remains
+a real assertion. Setup/observer failure or refusal stays failure, not a
+relabelled pass. Separately reviewed/authenticated controller and explicit
+compiler/target grant remain required after the Source assessment. All
+original A1-A12/B1-B4,18criteria, hardphysical202/SAMEreaderArc/factory0,
+borrowed Program/Item repair, formal dependencies, genuine LOCAL, scoped/HLD/
+microscope, installed/native/Word/hash49/CI/SemVer/F286/final gates remain due.
+
+This direction still requires actual different-author bounded contract
+assessment before a Source grant. It does not approve the full feature,
+change status, unblock a provider or authorize Source/runtime work by itself.
+
+INT adopts this bounded diagnostic scope after the actual independent
+combined diagnostic contract pass1 returned0defects/0smells/0nitpicks. Its
+review SHA256 is
+`e39f63176c49981beb7d6827318cf7faf6d1952133d0e88f513fbfff1af798f9`.
+Root authenticated all five packet members,29input pins and85source excerpts
+with156checks and0failures. The frozen preparation plan pin56912291 is the
+historical HEAD before this amendment, not a claim about the amended live plan.
+The finite diagnostic direction is adopted. The full feature remains draft,
+and Source preparation still requires a distinct explicit grant followed by
+actual different-author Source assessment before controller/runtime authority.
