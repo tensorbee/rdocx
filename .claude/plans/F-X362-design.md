@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: F-X331, F-X363
+**Depends on**: F-X331, F-X363, F-X393
 **Test gate**: regression
 
 This canonical plan remains draft. The current read-context amendment below governs new public API proposals and supersedes historical Native-only/no-lower-API claims. All earlier composed evidence remains historical at its named source, not current shipping qualification.
@@ -605,3 +605,8 @@ Actual independent F362 current-stage/archive controls pass1 reports1defect/0sme
 ## Diagnostic AST toolchain amendment, Q-S961-INT-149
 
 Actual separately authorized F362 stage/archive controls2 returned1 at the first S00 AST digest assertion, before any selected function executed. Metadata-only diagnosis proves all nine exact source hashes and recursive AST field models agree. The author-map hashes match Python3.14 default dumps, which omit empty fields, while pinned Python3.12 default dumps include them. Explicit Python3.14 show_empty=True reproduces the Python3.12 dumps. INT adopts the same-owner toolchain correction. Preserve the failed attempt and original maps. In a fresh successor generate and verify the runtime-consumed map with exact pinned Python3.12.13, record interpreter identity and dump options, and require that actual runtime toolchain. Keep exact source and AST checks, consumed-byte authority, all18 literal case expectations and three custody sensitivities. Do not skip or normalize away the guard. Require fresh independent assessment and exact controls authority before any rerun. No custody/control case, Source diagnostic, product defect or provider/final acceptance is inferred from the setup failure. Full F362 remains draft and unclaimed.
+
+
+## Replay storage prerequisite, Q175
+
+F-X393 separately owns the newly observed Native raw/source replay duplication, following actual Source5 final copy.repeat interval narrowing. Its current-canonical contract and implementation must land before the full F362 LOCAL provider gate. This plan retains original inventory Program/Item borrowing and all18criteria, hard202/SAMEreaderArc/factory0, identity/role/resource/error and final obligations. No inventory-only sufficiency claim remains. The completed Source5 diagnostic was bound to prior plancc4b79c5, retained exactly in F362-canonical-source-restart5/REFERENCE-CURRENT-SOLE-PLAN.md. That runtime remains historical phase evidence. Its old live-plan guards must not be rerun against this amended draft. Lower counters/call Result remain unobserved, no actual product repair or design approval follows.

@@ -990,6 +990,7 @@ HLD14 contract before adopting contributor changes.
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | S96.1 | M | pending |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | S96.1 | L | pending |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | S96.1 | L | pending |
+| F-X393 | Borrow replay Source bytes without duplicate retained buffers | S96.1 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
@@ -1461,3 +1462,59 @@ Pinned Maturin sources synchronously wait for direct rustc version and selected 
 ## F386 controller handover citation amendment, Q-S961-INT-163
 
 Root preauthentication found that frozen controller2 HANDOVER names Source pass3 with the incorrect digest c24eb04d. Its actual INPUT-PINS correctly binds the final independent report d33fadb79528d171e4760aaeccf0e5197378de7e0359c0f47396c809185e4cd6. INT adopts an explicit immutable erratum envelope for the handover citation, preserving the original packet and executable bytes. The successor review and execution grant must bind the corrected final report and this erratum, with no weakened input guard or silent report replacement. No compiler, test, protocol or semantic result follows this citation correction.
+
+
+## F362 target identity admission amendment, Q-S961-INT-164
+
+The actual Source4 target ownership receipt records the exclusive tree and target paths but no device, inode, uid or mode. Historical directory identity continuity is therefore unobserved. INT adopts an explicit fresh admission for the same existing target path and same physical diagnostic tree. Before a later build, verify ownership, non-symlink paths, idle processes, free locks and every original archive and current output witness, then bind the actual current directory identity in the new grant and guard it continuously. Preserve the original incomplete receipt and all historical runtime evidence. Do not invent an original inode, recreate the target, share it with another tree or treat this prospective admission as an executed check.
+
+
+## Installed controlled profile amendment, Q-S961-INT-165
+
+Actual independent F375 installed executable pass1 reports this defect in frozen candidate1. The installed candidate removes controlled Cargo profile environment values while requiring opt-level1 in actual extension artifacts. Preserve explicit reviewed dev/test opt1, debug2, assertions and overflow settings in the exact environment and guard the actual resulting profile. INT adopts correction within the existing F375 harness. Preserve candidate1, freeze a separately authenticated successor, add a discriminating genuine control and obtain a fresh independent pass before execution. No control, installed test, wheel build or feature acceptance follows.
+
+## Installed process observer wait amendment, Q-S961-INT-166
+
+Actual independent F375 installed executable pass1 reports this defect in frozen candidate1. The installed candidate starts a ps child and calls communicate with a timeout without guaranteed finalization. Retain actual child ownership on every path, preserve the first fault and actually wait after bounded termination before declaring the observer complete. INT adopts correction within the existing F375 harness. Preserve candidate1, freeze a separately authenticated successor, add a discriminating genuine control and obtain a fresh independent pass before execution. No control, installed test, wheel build or feature acceptance follows.
+
+## Installed stream thread startup amendment, Q-S961-INT-167
+
+Actual independent F375 installed executable pass1 reports this defect in frozen candidate1. The Cargo shim relinquishes a spool descriptor before its reader thread starts. A Thread.start failure can lose descriptor and pipe ownership. Transfer ownership only after successful startup and close every still-owned descriptor and pipe while preserving the first failure. INT adopts correction within the existing F375 harness. Preserve candidate1, freeze a separately authenticated successor, add a discriminating genuine control and obtain a fresh independent pass before execution. No control, installed test, wheel build or feature acceptance follows.
+
+## Installed boundary notices amendment, Q-S961-INT-168
+
+Actual independent F375 installed executable pass1 reports this defect in frozen candidate1. The installed controller validates delivered failure notices only inside the build admission branch. Prepare, install and test can therefore return success after a boundary notice. Validate and retain every delivered or pending notice across all phases and helper restoration, with accurate first and supplemental failure ordering. INT adopts correction within the existing F375 harness. Preserve candidate1, freeze a separately authenticated successor, add a discriminating genuine control and obtain a fresh independent pass before execution. No control, installed test, wheel build or feature acceptance follows.
+
+## Installed fault record binding amendment, Q-S961-INT-169
+
+Actual independent F375 installed executable pass1 reports this defect in frozen candidate1. The installed controller hashes a fault record and later reopens it to interpret its meaning. Replacement between reads can bind different content to the recorded digest. Interpret the exact authenticated bytes from a stable owned read and retain that same content and identity in the evidence. INT adopts correction within the existing F375 harness. Preserve candidate1, freeze a separately authenticated successor, add a discriminating genuine control and obtain a fresh independent pass before execution. No control, installed test, wheel build or feature acceptance follows.
+
+## Installed output directory traversal amendment, Q-S961-INT-170
+
+Actual independent F375 installed executable pass1 reports this defect in frozen candidate1. The installed archive walker uses os.walk without an error handler and can omit unreadable descendants. Traversal failures must remain explicit first or supplemental faults and must prevent successful complete-output custody. INT adopts correction within the existing F375 harness. Preserve candidate1, freeze a separately authenticated successor, add a discriminating genuine control and obtain a fresh independent pass before execution. No control, installed test, wheel build or feature acceptance follows.
+
+## Installed Cargo LF framing amendment, Q-S961-INT-171
+
+Actual independent F375 installed executable pass1 reports this defect in frozen candidate1. The installed Cargo parser uses Unicode splitlines, which splits valid JSON strings containing U+2028 or U+2029. Split only the actual LF stream framing, retain physical bytes and reject genuinely incomplete or malformed records without changing valid JSON string contents. INT adopts correction within the existing F375 harness. Preserve candidate1, freeze a separately authenticated successor, add a discriminating genuine control and obtain a fresh independent pass before execution. No control, installed test, wheel build or feature acceptance follows.
+
+## Installed Maturin stage bytes amendment, Q-S961-INT-172
+
+Actual independent F375 installed executable pass1 reports this defect in frozen candidate1. The installed controller accepts surviving staged bytes without correspondence checks when the original artifact already equals the wheel payload. Every surviving stage must match an explicitly allowed original or retained patched payload, with exact provenance and unexplained bytes refused. INT adopts correction within the existing F375 harness. Preserve candidate1, freeze a separately authenticated successor, add a discriminating genuine control and obtain a fresh independent pass before execution. No control, installed test, wheel build or feature acceptance follows.
+
+## Installed bridge retained artifacts amendment, Q-S961-INT-173
+
+Actual independent F375 installed executable pass1 reports this defect in frozen candidate1. The all15 bridge discards its saved packages and per-stage fact sets after checking them. Retain both saved packages and all three literal fact sets for each input under each installed interpreter, together with raw output and complete package membership and payload correspondence. INT adopts correction within the existing F375 harness. Preserve candidate1, freeze a separately authenticated successor, add a discriminating genuine control and obtain a fresh independent pass before execution. No control, installed test, wheel build or feature acceptance follows.
+
+## Installed marker lexical ownership amendment, Q-S961-INT-174
+
+Actual independent F375 installed executable pass1 reports this defect in frozen candidate1. The bridge checks literal raw-child bytes using a whole-document substring count. That does not bind exact lexical bytes to the associated marker. Capture and compare the exact qualified marker child span and retain namespace and neighboring-node checks without accepting a matching literal elsewhere. INT adopts correction within the existing F375 harness. Preserve candidate1, freeze a separately authenticated successor, add a discriminating genuine control and obtain a fresh independent pass before execution. No control, installed test, wheel build or feature acceptance follows.
+
+
+
+## Native replay storage duplication, Q-S961-INT-175
+
+Register F-X393 in S96.1 under the standing fix-every-finding ruling. Historical Source5 session49018 has check/build/list0, selected101, five safe waits and a qualified final replay interval with join success followed by repeat entry and the unchanged public preflight Err. Lower guard and ledger values remain UNKNOWN. Source inspection finds that TemplateReplay and per-item replay retain both owned raw bytes and a ScopedWordSource, requiring a second full carrier merely to finish one into raw. This is separate from F-X362 inventory range borrowing.
+
+INT adopts design of one concrete private scoped-Source or genuinely unscoped-owned storage representation. Borrow existing ScopedWordSource.as_bytes for read-only comparison, parsing and assembly. Materialize only when an actual consumer needs independent owned output, preserving every real copy charge, operation identity, source map, current/original roles, namespace and error order. Audit nested edits, scalar mutation, gap/final assembly, raw fallback, related parts and wrappers. No unmetered to_vec, quota increase, skipped reader, no-tag shortcut or new public accessor/flag is authorized.
+
+F-X393 follows the completed F-X331 provider. F-X362 now also requires F-X393 before its full LOCAL provider checkpoint, while retaining F-X331/F-X363 and every original 18-criterion, hard202, SAMEreaderArc and factory0 obligation. Historical diagnostic success in narrowing a call is not current-source RED, a sufficient eligibility rule or feature completion. A sole design, independent closure, current-source discriminators, mutants, microscope and scoped/final gates remain required.
