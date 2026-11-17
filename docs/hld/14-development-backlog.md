@@ -11039,3 +11039,23 @@ Independent native diagnostic pass2 28ee0213 retains one continued Q237 defect a
 ## Observed-final control applicability, Q-S961-INT-228 follow-up
 
 INT adopts the explicit Source8 control disposition for the proposed actual C32 observed-final branch. Its required authentic full-wrapper positive is a distinct NQ228F-VALID with genuine Root context. Preserve all14 old IDs and history. The old inferential NQ228-VALID full positive remains INELIGIBLE and UNEXECUTED for this actual branch, never passed or startup-qualified. Its valid semantic companion stays unit-only. Genuine missing or wrong-kind historical-premise refusal remains mandatory, and the old wrapper stays strict. Count applicable observed-final positives, genuine refusals and semantic unit cases separately. Do not claim all old full controls passed or convert unavailable historical evidence into success. Independent contract review and actual applicable controls/P1 remain required.
+
+
+## Fresh signal-boundary discriminator, Q-S961-INT-239
+
+Independent F387 observer-controls source pass1 a3e4a5e9 records D1 at carrier.py:103-105 and131-136. O11 injects wrong executable during initial identity admission while its fake wait excludes the live-worker deadline schedule. It therefore does not reach the promised fresh elapsed-deadline signal refusal. INT adopts valid initial custody and a live worker through the actual120second unit-clock boundary, with wrong executable only at the genuine fresh signal check. Assert the reached phase, identity call and no signal. Audit every other phase-sensitive discriminator, without relabelling unit fixtures as real OS observations.
+
+
+## Later custody error retention discriminator, Q-S961-INT-240
+
+Independent F387 observer-controls source pass1 a3e4a5e9 records D2 at carrier.py:240-265 and283. O14/O19 raise early E and later custody R but assert only E and its origin, so discarding R can pass. INT adopts a genuine scoped witness of the actual keep-call R identity and traceback origin plus the exact existing source-produced actual_errors supplemental phase, type, message and trace in WORKER-RESULT. Dropping the later entry must fail. Do not invent a raw exception JSON field, rewrite the source callable or fabricate an observer receipt.
+
+
+## OS-tier complete file-resource disposition, Q-S961-INT-241
+
+Independent F387 observer-controls source pass1 a3e4a5e9 records D3 at carrier.py:339,372-373 and386-390. The actual OS-tier sample file object is outside both file registries, and final result persistence can create a close failure after the resource barrier. Either path can release a resource owner with closure still unqualified. INT adopts registry and actual closure disposition for every OS-tier file object and real-record descriptor across all operations and final persistence. Re-enter containment whenever any closure remains unknown, preserving original first errors and partial evidence. This is a distinct carrier consumer related to native monitor Q237. Original source1 stays unchanged and all actual OS permissions remain denied.
+
+
+## Observer carrier first error before persistence, Q-S961-INT-242
+
+Independent F387 observer-controls source pass1 a3e4a5e9 records D4 at carrier.py:425-436 and445. A genuine unit error E and saved traceback remain local until after required result persistence. If that persistence raises later F, the campaign owner records F as first and loses E. INT adopts ownership of actual E and its traceback before every required result, document, validation or persistence stage, with later F supplemental and fatal. Require genuine E plus real-record write and close fault discriminators, including the historical RED baseline path. This is a distinct observer-carrier consumer of the first-cause invariant previously exposed by Q231. Preserve source1 and obtain independent successor review before any unit grant.
