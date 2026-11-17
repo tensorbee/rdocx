@@ -987,7 +987,7 @@ HLD14 contract before adopting contributor changes.
 | F-X387 | Track supported run formatting changes within protected owners | S96.1 | L | pending |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | S96.1 | M | approved |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | S96.1 | M | approved |
-| F-X390 | Carry supported bookmarked heading boundaries during comparison | S96.1 | M | pending |
+| F-X390 | Carry supported bookmarked heading boundaries during comparison | S96.1 | M | approved |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | S96.1 | L | pending |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | S96.1 | L | pending |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | S96.1 | M | pending |
@@ -1662,3 +1662,36 @@ Actual independent F387 characterization protocol pass1 records D3 at controller
 ## Approved terminal contract and genuine LOCAL edge, Q-S961-INT-199 adoption
 
 Actual independent full F389 pass2 and separate bounded F388 LOCAL amendment review each return0defects,0smells,0nitpicks, report17570a5d. INT adopts the exact reviewed provider gate mechanism first, with all five HLD impacts before scoped/prefix verification, then registers F389-to-F388 and approves the dependent design. Q198/Q199 are closed as contracts. Both stories remain unclaimed, and F388 implementation, actual local evidence and integrated prefix completion remain pending. The global draft gate and every final native/Word/installed/schema/hash/resource/CI/SemVer/union/ledger gate remain intact. Approval is not completed provider capability.
+
+
+## Control event path keyword collision, Q-S961-INT-203
+
+Actual F375 Carrier5 full70 attempt481b35 exited1 on C01 before any variant qualified. Its retained wrapper edge cause is TypeError, log() got multiple values for argument path, at frozen support.py:76 called by edges.py:68/:111. Destination is already positional while the event also carries path metadata. The same forwarding surface includes pipeline.py:201 and the logging fixture at cases.py:905. INT adopts positional-only destination routing across actual logging forwarders, preserving event path data and operation behavior. Existing C01 supplies an actual source-bound discriminator. Keep the failed run, zero completed variants and actual cleanup evidence, then freeze a minimal successor for independent review before a new grant. No product regression, control PASS or build authority is inferred.
+
+## Nonterminal heading observer composition, Q-S961-INT-204
+
+F390 source closure finds a bounded required composition seam, not an executed regression. Exact donor D12/D13 retain Tail after the changed bookmarked heading. Real paired textbox projection reaches revision.rs:2792 with outside leaf observations, while F388 admits same-cell merges and F389's separate body/block helper admits only a physically terminal pair. INT adopts an F390-owned narrow Accept/Ids two-paragraph exception in the actual qualified body or inherited block context, first selected deletion mark and second selected insertion retained mark, no in-chain observations and whitespace-only supported gaps. Preserve generic, Reject, nontext, Field/raw/table and other scope guards. Actual nonempty preceding AND later source leaves, retained maps and negative in-chain/context cases must discriminate it. Later source siblings use their existing ordinary append shift, with no invented in-chain transport or cleared proof. The sole F390 draft owns concrete callables and actual future evidence, with provider decisions remaining explicit.
+
+
+## Controller writer dual-fault sensitivity, Q-S961-INT-205
+
+Actual independent F387 adverse-controls pass1 records D1. Its C3 variants select controller.record body and close faults separately, while C7 paired faults exercise a distinct derive writer. INT adopts explicit finite controller-record write or no-progress and fsync failures followed by a distinct actual post-close fault. Assert its first IO object/original traceback, later close object/trace, actual close disposition and refused admission. An earlier synthetic caller sentinel remains its separate primary, so inspect the nested writer identity as well. Current Source2 static source remains clean, these are missing control discriminators, not an observed controller defect.
+
+## Unconditional adverse-control FD qualification, Q-S961-INT-206
+
+Actual independent F387 adverse-controls pass1 records D2 at case_carrier.py:201. The FD-empty assertion after generator yield/finally is skipped by the very expected exceptions that C2-C7 catch outside the context. INT adopts unconditional complete owned-FD qualification after restoration/catching the negative outcome and before any satisfied result. Keep the earlier actual exception and traceback, with descriptor-qualification failures retained separately and fatal to control success. Never clear the map, fabricate a close or treat eventual process exit as explicit descriptor closure. Freeze and independently review a successor before any control grant.
+
+
+## Instrumented helper admission drift, Q-S961-INT-207
+
+Actual Carrier6 campaign session87558 ended1 at S17 after56 complete rows and142 completed variant calls. C32's66 calls passed, including its signal and descriptor controls. S17 wrong-code completed, then wrong-globals failed the authentic-original assertion. The raw frame proves function/code/qualname true, globals false, no delegation, but original_was_actual_installed_helper false. Frozen helper_edges.py:232-239 labels installation by code alone, so a same-code foreign-globals or foreign-qualname probe overwrites the carrier's genuine installed-handler pointer. The actual production RemoteNotice at source3/protocol.py:385-390 rejects those callers correctly. INT adopts the full actual function/code/globals/qualname predicate for instrumentation installation tracking across all callers. Preserve the original pointer for rejected temporary handlers, all probe isolation and genuine positive behavior. Freeze a minimal successor and obtain independent review and a fresh grant. Keep partial actual results attributed to Carrier6, no full70, Code4 or build credit.
+
+
+## Exclusive-create race witness selection, Q-S961-INT-208
+
+Actual Carrier7 campaign session15490 ended1 at S18 after57 complete rows and147 completed variant calls. S17 all admission variants passed. The S18 assertion at frozen cases.py:280 counts every os.open-return for first-fault.json as an exclusive-create success. Raw events retain one flags2817 create winner, one flags2817 FileExistsError loser and a later flags256 read-only open by the winner. The production race succeeded, but the carrier counts the later authenticated read as a second create. INT adopts flag-qualified exclusive-create event selection at this shared S18/S25 witness site, preserving all raw reads, exact winner/loser identity and required O_CREAT/O_EXCL semantics. Do not weaken two admitted senders, genuine atomic creation, first-writer custody or later read validation. Freeze a minimal successor for independent review and a fresh grant, retaining Carrier7 partial evidence without full70, Code4 or build credit.
+
+
+## Approved heading contract and genuine LOCAL dependency
+
+Actual independent full F390 contract pass1 d05f2ce1 and bounded F389 LOCAL provider amendment review f8598475 each return0defects,0smells,0nitpicks. INT adopts the exact reviewed provider gate first, then registers F390-to-F389 and approves the dependent sole plan. All local Native source/lifecycle/real observer cases, meaningful mutants, clean microscope, five HLD updates BEFORE scoped/preparation/prefix, structured handoff and integrated ancestor are required. F388 and F389 remain approved and unimplemented, with no LOCAL completion or claim authority. Global draft and every final public/native/Word/schema/hash/resource/CI/SemVer/union/ledger gate remain due.
