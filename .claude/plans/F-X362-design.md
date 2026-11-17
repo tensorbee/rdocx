@@ -558,3 +558,12 @@ historical HEAD before this amendment, not a claim about the amended live plan.
 The finite diagnostic direction is adopted. The full feature remains draft,
 and Source preparation still requires a distinct explicit grant followed by
 actual different-author Source assessment before controller/runtime authority.
+
+INT clarifies the eight granted Result bindings as expression-only blocks at
+the original call positions. Each block may contain its enabled before hook,
+the once-called inventory Result binding, enabled borrowed is_ok observation
+and that same moved Result. The original outer question-mark, chained consumer
+and short-circuit/conditional position remain exact. No old statement is wrapped
+or optional call hoisted. This supplies no advance temporary/borrow/drop proof.
+Source3 must retain all eight original statement and before/after expression
+spans for actual independent assessment and return any unpreservable seam.
