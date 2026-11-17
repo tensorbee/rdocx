@@ -1,0 +1,274 @@
+# F-X389, Preserve final paragraph terminators through hyperlink comparison
+
+**Status**: draft
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+
+Private sole-draft preparation only. The formal shared dependency is currently none. This draft proposes a genuine LOCAL F389-to-F388 edge and a reviewed F388 LOCAL gate amendment before dependent approval. No provider implementation, Source grant, runtime result or independent approval follows from this preparation.
+
+## Problem
+
+`crates/rdocx/src/comparison.rs:15113` can publish a boundary-different matched paragraph as deleted plus inserted paragraphs inside one matched owner. At a physical container end the inserted paragraph's mark is the terminator. Reject cannot simply remove that final mark. The existing resolver retains its final-paragraph guards at `revision.rs:2808` and :2828. This is a source-supported mechanism description, not a current executed RED.
+
+The existing body/control alignment publishers already express a deleted paragraph followed by a final inserted paragraph using next_kept_owner, mark_previous_paragraph and final_paragraph. The pair must reach that actual owner-level assembly. F388's approved cell plan preserves the exact indexed dispatcher for same-count/same-kind inputs, so its then-implemented aligned emitter is a genuine provider for F389's new explicitly qualified cell route. No donor stack or reviewed-only provider completion is adopted.
+
+## Spec reference
+
+- `docs/hld/14-development-backlog.md:10465`, F389/Q-S961-INT-141, M, regression, intake B04 B05 B06 B08 B09 B10 B14 B15 B16.
+- `docs/hld/03-architecture.md`, actual physical source owners, operation-local authority and staged publication.
+- `docs/hld/04-opc-and-packaging.md:2102`, preserved comparison source spans, QName/relationship custody and package-wide candidate postconditions, and :2494, checked Word source ownership.
+- `docs/hld/10-bindings-spec.md:3118`, all-story revision inspection, :3256, resolution/all/author/date/id selection, :3276-3315, comparison diagnostics, options and left-biased ignored values.
+- `docs/hld/12-testing-strategy.md`, source-qualified old/fixed regression, schema versus actual application proof, independent native provenance and installed consumer qualification.
+- Approved sole `.claude/plans/F-X388-design.md`, retained-cell aligned emission, raw/root carrier and source gap admission, final-string leaf range assembly and bounded same-tc observer contract. Exact observed hash accompanies SOURCE-PINS.json.
+- `.claude/plans/F-X348-design.md:23-36`, qualified relationship-id presence supersedes local-anchor reference semantics. Comparison does not acquire new copy/remap authority from that story.
+- Frozen `.claude/scratch/S96.1-github-intake-20261117-1`, HANDOVER, ADDENDUM1 and MANIFEST2, issue-453-body.md case2 and PR454 verified-head comparison.rs:21735-21793. PR head b2d894224884a174cae7e7727aac6e3bd5bdd4e4, released base eb980e94c8ae1f8b42612f918482bc627e0141a0. Raw-media attempts are historical and not donor authority. No donor code was executed.
+
+## Approach
+
+### Restricted final-pair alignment
+
+Extend existing replace_changed_paragraph_runs, preserving its complete-field close/grow behavior, FieldBalance::Uncarried rejection, accepted carried ranges and marker disjointness. On an entry not consumed by an existing accepted range, unpair ONLY a positively qualified final matched paragraph pair. A new private helper in comparison.rs owns this decision and its actual source witness:
+
+```rust
+struct TerminalHyperlinkPair {
+    original: usize,
+    edited: usize,
+    sources: [String; 2],
+    bindings: [NamespaceBindings; 2],
+}
+
+fn terminal_hyperlink_pair(
+    position: usize, aligned: &Alignment,
+    original: &[Option<&CT_P>], edited: &[Option<&CT_P>],
+    original_signatures: &[String], edited_signatures: &[String],
+    options: &ComparisonOptions, metadata: &Metadata<'_>,
+) -> Result<Option<TerminalHyperlinkPair>>;
+```
+
+This operation-local record is the concrete admitted source witness, not a cache or second model. It retains the actual original/edited input indices, exact paragraph source strings and their actual parent NamespaceBindings from the active SourceSnapshots. Capture both while metadata is read-only, require the matching root/source records belong to those physical paragraph keys, then clone only these two admitted paragraph strings and bindings. No borrowed reference into source_frames survives any mutable emission or ID allocation. No whole cell/story snapshot is copied and no source read is skipped. Charge the real admitted source_fragment/namespace work to existing checked-work/resource observations, with no new allowance or claimed clone-free path. Missing source means no new admission, not guessed serializer authority. F389 extends the existing private replace_changed_paragraph_runs call with this actual metadata read and returns `(Alignment, CarriedParagraphs, Option<TerminalHyperlinkPair>)`. Its body/control and F388-derived cell callers consume that real record in the same operation. No speculative future hook is added to F388 before F389 implementation.
+
+Require position+1 == aligned.len(), both indices resolve to paragraphs, signatures differ, paragraph_boundaries_differ is true, and one side has no hyperlinks while the other has one or more admitted hyperlinks. This covers gain/loss, not arbitrary target replacement, bookmark transition or all boundary changes. All existing option-aware signature/source validation remains in force. The new source eligibility uses actual snapshot owner keys on both sides and cannot be replaced by equal model counts or serialized text. A nonterminal pair and an ignored/no-effective-change pair retain its existing path. A link-empty or nested-invalid payload still reaches the existing whole-paragraph publisher's refusal rather than acquiring valid grammar from a Boolean predicate.
+
+The pair must have unchanged bookmark/comment marker structure and satisfy existing cross-input disjointness against ALL containing-owner paragraph identities. Therefore a shared bookmark/name/comment range in the pair still refuses because replacing it twice would duplicate authority. Local link targets defined elsewhere are not themselves duplicated markers in this pair. Do not copy the donor's separate bookmarked-heading relaxation. Both paragraphs must be free of modeled Field payloads, complex Begin/End events and uncarried simple Field shells. Existing successful whole-field carry is handled by the original accepted-range mechanism, not reclassified into this new exception. Genuine paragraph raw/opaque boundary records, inline control boundary changes and unknown owner transforms remain outside this new domain.
+
+Rewrite an admitted pair as `(Some(old), None)` followed by `(None, Some(new))`. Do not assign carried-field credit to this new pair. Keep refuse_uncarried_field_owners and ordinary held-owner checks afterward. No empty extra paragraph, dummy retained owner, wrapper-side mark surgery or resolver guard removal is used. For noneligible cases return None and preserve existing behavior. Source contradictions encountered by existing fallible checks retain their authoritative errors and package atomicity, never catch and retry.
+
+Before returning the record, correlate both actual qualified p sources to their modeled physical runs and hyperlinks. Root-attribute carriers remain source-owned. Require no significant nonchild gap or unmodeled paragraph boundary record, and hyperlink child grammar restricted to the existing supported qualified run payload and whitespace. A foreign/opaque child or meaningful comment/PI/CDATA gap declines the new domain before emission, rather than disappearing through model serialization. Existing modeled/typed run source checks still validate every selected run and original unknown run attributes/children. No synthetic source is built to evade a failed correlation.
+
+Whole-paragraph publication already restores each actual run through preserve_run_source at comparison.rs:18776, but its model-written hyperlink shell does not itself prove lexical attribute/prefix preservation. Add this private source-owning finalization, applied only to an output corresponding to an actual TerminalHyperlinkPair side:
+
+`fn restore_terminal_hyperlink_shells(published: String, paragraph: &CT_P, source: &str, source_parent: &NamespaceBindings, destination_parent: &NamespaceBindings) -> Result<String>`
+
+Correlate actual source qualified hyperlink spans and actual generated retained shells to the same modeled envelope order/count and run coverage, never text equality alone. For each shell parse exact source and generated opening/inner/closing spans in their actual namespace frames. Build that bounded shell from the exact source opening and close plus the actual generated tracked interior. Namespace-close generated direct child fragments using existing source_child/source_fragment and their actual generated parent frame before placing them under the source opening. Close only required inherited source root bindings on that same source opening when destination bindings differ, preserving authored attributes and lexical values. This is explicit source-slice composition, not a claim that restore_extracted_root restores attributes: that existing helper at :12715 only removes redundant closure declarations and can be used only for that limited cleanup. Verify the actual qualified relationship id/local anchor values agree with the current owner graph after any already-existing source-qualified graph reconciliation, never copy a stale source id into another owner graph. Preserve existing authoritative graph refusal if that exact custody cannot be established. Check qualified child source/coverage and QName/binding agreement, perform disjoint edits in reverse byte order, and refuse a contradiction atomically. The original side uses the original source/bindings and the inserted side its edited source/bindings. All stored sources are owned values in the local pair record, so finalization cannot read dangling snapshot borrows after Metadata changes. A shell's raw attributes and supported run children thus retain source authority rather than taking the canonical model spelling. If source and generated namespace obligations cannot both be carried without rebinding a retained QName/value, return the existing structured error rather than renaming opaque source or silently weakening admission. The paragraph shell, properties and tracked content remain owned by the existing publishers. The helper does real source restoration, not forwarding.
+
+Body/control/cell assembly applies finalization to the just-emitted deleted/final inserted entry according to the record's actual input index. Existing previous-mark mutation afterward touches pPr only, so it does not invalidate the restored hyperlink shell. These whole-paragraph outputs append no leaf publications, as proved below. Do not modify ordinary inserted/deleted/final publishers globally or add a persistent metadata mode flag.
+
+The admission helper does actual admission, not merely forwarding. No new module, file, public API, option, feature, trait, generic or cache is proposed. It uses the same actual marker inventory as replace_changed_paragraph_runs, factored locally if needed rather than maintaining divergent marker qualification.
+
+### Actual zero-preceding and terminal mark sequence
+
+Zero preceding means one physical paragraph in the relevant body, cell or block content container, not a malformed empty owner. Existing assembly suffices after unpairing:
+
+1. At deletion, next_kept_owner(:14511) sees the following insertion because its left/right presence differs. Thus the old paragraph emits as a normal deleted paragraph through deleted_paragraph(:18705), with a selected deletion mark and tracked old content. No earlier paragraph is requested.
+2. The final insertion has no next retained owner. mark_previous_paragraph(:14540) chooses the just-emitted deleted paragraph. It adds an insertion mark to THAT paragraph and returns the correct rejected PropertySide.
+3. with_mark_revision(:24903) orders insertion before deletion and retains both, rather than overwriting the deletion marker. The old paragraph mark is removed on either relevant complete resolution, with the corresponding old/new content removed on its proper side.
+4. final_paragraph(:14646) emits the inserted final paragraph with a retained terminator. final_paragraph_properties_xml(:18540) carries actual accepted/rejected paragraph and mark properties, retaining the final owner's section source under its current policy. Accept gives the edited paragraph and Reject the original paragraph without deleting the terminator.
+
+One/many preceding paragraphs exercise the same sequence. They do not become the marked previous owner because the newly emitted deleted paragraph is adjacent. Body sectPr, cell final p and control content close remain real container boundaries. Tables, opaque trailing owners and held final owners keep their actual existing mark/refusal policy. No public selector semantics or revision IDs are changed. Ignore-formatting cases retain the actual existing whole-paragraph final writer policy: final_paragraph_properties_xml(:18549) returns the final owner's own XML when that option is true, rather than creating a new property revision. Compare/resolution baseline assertions must therefore use the stated existing ignored-formatting projection and independently record the actual retained raw property source. Do not falsely require complete original/edited raw pPr equality under an option that deliberately excludes those properties, and do not use that exclusion to weaken the no-ignore exact property tests. The documented original-side ignored Field cache remains a separate obligation.
+
+For the minimal exact Call/Write fixture below, without pPr differences or opaque gaps, planned whole-source wrapper counts are five revisions: gain has two deletion revisions (old content and old paragraph mark) and three insertion revisions (old mark, new prefix content and hyperlink inner content). Loss reverses the content-wrapper count, giving three deletion and two insertion revisions. This follows tracked_paragraph_children at revision.rs:1191, which leaves the hyperlink shell outside the run revision and wraps its contents separately. It is a planned structural expectation, not an executed count. Same fixture counts apply to Run/Word/Character because this path publishes whole paragraphs. Additional property/mark differences have their own actual pPrChange/rPrChange records and must be asserted independently, never hidden in an aggregate five.
+
+### Concrete physical cell consumer and provider composition
+
+F389 owns extraction/reuse of the then-implemented F388 aligned cell emitter, in the existing comparison.rs. Do not add an unused F389 hook to F388 product implementation. The F389 private extraction has this contract:
+
+```rust
+fn compare_cell_aligned_from_xml(
+    original: &CT_Tc, edited: &CT_Tc, location: &str,
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>, original_xml: &str,
+    aligned: Alignment, carried: &CarriedParagraphs,
+) -> Result<String>;
+```
+
+It owns the actual source/root/carrier/gap/anchor validation, final-string emission and proof remapping already required and implemented by F388. It validates complete index coverage/order, paragraph-only unmatched entries and paired nonparagraph anchors before publishing. It is not a generic trust-the-caller string emitter. Current indexed extra_xml/formatting/error behavior remains unchanged outside the explicit F389 terminal admission.
+
+In compare_cell_from_xml, before the unchanged samecount/samekind indexed route, recognize only a final cell pair admitted by the same terminal source-qualified helper. Run the existing option-aware align/pair_gaps/replace_changed_paragraph_runs and source-qualified F388 admission, then use the extracted aligned emitter. Other new structural input remains F388's path. Noneligible same-count cases stay on the exact F388 indexed path with no catch/retry. Do not change compare_paragraph globally or duplicate the complete cell source framework. Typed controlled cells use their actual source-qualified owner, not a guessed row ordinal.
+
+The new terminal route still requires F388's exact retained root carriers, absent genuine cell extras, supported source intervals, paired tables/controls, namespace closure, final legal cell p and checked proof bounds. Current cell root/tcPr, row/grid/span/omissions, other cells and nested tables remain unchanged. No row.cells mutation or F293/F375 classifier expansion occurs.
+
+### Private projection with real preceding leaves
+
+F388 owns a same-tc Accept/Ids text-leaf merge transport. F389 preserves that contract for cell projection. A distinct actual composition case exists for paired textbox body/block-control ends: revision.rs:2792 currently refuses any merge while ANY source leaf is observed, even when all leaves precede the merged pair. The real paired textbox projection calls the observer with Accept/Ids at comparison.rs:24298.
+
+The whole-paragraph publishers use paragraph_children_xml with immutable &Metadata(:18744), so they cannot append LeafPublication entries. A terminal pair consequently carries no newly captured in-chain leaf proofs. Do not clear existing proofs to force that fact. Prove it from the real emitted packet in a discriminator with nonempty earlier leaves.
+
+F389 adds only a bounded observer exception on the actual XmlTree, alongside the F388 cell helper:
+
+```rust
+fn observed_terminal_pair_without_leaves(
+    &self, parent: usize, child_slot: usize, state: &RenderState<'_>,
+) -> Option<[usize; 2]>;
+```
+
+Require Accept plus Ids, actual whole qualified t/delText observers under qualified runs, a contiguous terminal pair of semantic modeled qualified paragraphs under the SAME qualified body or proved block sdtContent, first paragraph carrying selected insertion AND deletion paragraph marks, and second paragraph retaining its selected terminator. A body's retained trailing sectPr may follow, but no table, third content owner or opaque trailing payload. No observed range may intersect either pair paragraph. A nonempty observer elsewhere is allowed and retained. Check all range/ancestry bounds without panic or new rendering side effects. None retains the original observer refusal at its original site.
+
+For sdtContent, prove block grammar through the actual owning qualified sdt and its enclosing body/cell/related-story or already proved block-control context. The immediate paragraph owner is still the actual sdtContent. Inline/row/cell control payloads and opaque ancestry cannot become block solely from a local name or a distant tc. Reuse the existing XmlTree modeled/semantic/qualified grammar at revision.rs:3597 and actual inherited context. The two chain paragraphs must have at most one direct pPr, in first position. Interparagraph and paragraph-internal nonchild gaps must be ASCII whitespace only, matching the bounded source policy. Whole qualified leaf text is not itself a gap. Foreign QName lookalikes, meaningful comment/PI/CDATA gaps, crossed/retained tables, missing partner, Reject and all other scope modes, nontext publication roots or an in-chain observed leaf retain the old observer refusal.
+
+Use the existing ordinary merged-paragraph renderer. This exception renders no observed child in the chain, so no new leaf update is introduced or shifted there. Earlier leaf ranges retain their normal existing parent/root shifts, later buffers are not fabricated, and the final chain has no later sibling proof to reposition. Preserve both RenderState constructors at revision.rs:608/:1076, existing ordinary empty-observer execution and the separate Reject-only property-replacement guard at :2588. Do not widen F388's tc helper or add a global observer switch. If actual source produces any in-chain leaves, refuse and return to independent design review for a concrete source-backed mechanism, not a test waiver.
+
+### Hyperlink graph, source and ignored values
+
+Require BOTH local w:anchor and reporter external qualified r:id forms. External graph facts are the actual owning story part's relationship id, hyperlink type, target and TargetMode, not a same-spelled main-document id. Keep existing graph staging, reconciliation and source attribute/child publication. Tests include the same rId spelling resolving to different targets in main/header/footer, actual namespace aliases, unknown link attributes and supported retained source child bytes. Missing/wrong-type/unsafe or incompatible graph edges retain the authoritative existing error and immediate-input atomicity. Do not infer a new hyperlink-placement validator or target normalization.
+
+F348's rule is qualified relationship-id PRESENCE superseding local-anchor reference semantics. A qualified id plus w:anchor must not become a local bookmark rename merely because the anchor matches a definition. Empty/entity-spelled id or wrong graph still retains existing graph failure independently. A foreign/unqualified id does not suppress the active local Word anchor. Comparison does not copy bookmarks or implement F348, and needs no formal F348 dependency to preserve this contract.
+
+Keep ignore_fields original-side cached NUMPAGES in an unaffected footer. Accepted comparison values are the existing field-excluded policy projection, not all edited raw bytes. An edited supported hyperlink outside the ignored Field must still change. No complex/simple Field retirement, instruction change, complete-field carry, field reads/budgets, held revision policy or unsupported opaque behavior is relaxed.
+
+## Consumer map
+
+| Rule | Actual calls and outputs | Shared policy/source | Lifecycle |
+|---|---|---|---|
+| Body and related stories | compare_body_impl, compare_story_inner_impl and actual story document projection -> replace_changed_paragraph_runs | Existing real owner order, relationship graph, held mark guard and section source | Compare, inspect pending XML/revisions, both resolutions, save/reopen and second compare |
+| Block controls | compare_control_from_xml -> compare_control_content alignment and existing final assembly | Actual block context, sdtPr metadata/type/binding refusal, source gaps and control envelope | Same lifecycle, direct and nested |
+| Physical cells | compare_row and typed control cell -> compare_cell_from_xml -> F389 extraction of implemented F388 aligned emitter | Actual source frame, exact carriers/gaps/anchors, leaf buffers and final p | Same lifecycle, neighboring cell and nested table assertions |
+| Paired textbox | Existing actual VML/DrawingML host projection, real Accept/Ids leaf observer | Qualified wrapper body/block-control only new no-in-chain-leaf exception, F388 tc path unchanged | Actual preceding source leaves, wrapped/resolved maps and retained metadata |
+| Native public | Document::compare / compare_with_options -> Result<Vec<ComparisonDiagnostic>>, story_revisions -> owned snapshots, accept/reject all/selectors -> Result<usize> | Existing Run default, option validation, RFC3339 time, staged package atomicity | All pending/resolved/reopened/second-comparison observations |
+| Python | Existing Document.compare keyword surface, revisions tuple, accept_all/reject_all and author/date/id methods | Same effective options, installed artifact, Conservative changed-package publication and held handles | Same source package, both destinations, actual tuple and second public compare |
+| CLI | Existing compare, revision list and accept/reject commands | Existing option parser, graph/selector and output policy, no flag addition | Actual command output packages inspected by Native/Python |
+
+No public API, numeric field, unit, None/empty conversion, model collection lifetime or new binding stub is introduced. Native retains `compare(&mut self, edited: &Document, author: &str, timestamp: &str) -> Result<Vec<ComparisonDiagnostic>>` and `compare_with_options(&mut self, edited: &Document, author: &str, timestamp: &str, options: &ComparisonOptions) -> Result<Vec<ComparisonDiagnostic>>`. Native accept_all/reject_all take no public argument and return Result<usize>, and story_revisions returns the actual owned all-story snapshot collection. Python retains `compare(edited: Document, author: str, timestamp: str, *, granularity="run", ignore_formatting=False, ignore_whitespace=False, ignore_fields=False, ignore_comments=False, ignored_stories=None) -> tuple[ComparisonDiagnostic, ...]`, `revisions -> tuple[Revision, ...]`, `accept_all() -> int` and `reject_all() -> int`. Its author/date/id selector methods and existing keyword/bound conversions remain unchanged. None and [] for ignored_stories retain existing policy. Invalid required arguments retain existing conversion errors. Existing installed handle behavior is asserted on success/refusal, not inferred from reopen. No native/source-generated package counts as independent Word provenance.
+
+## Behavior contracts and evidence
+
+| Placement/state | Exact promise | Primary source | Planned proof |
+|---|---|---|---|
+| Final plain/link pair | New whole-owner deletion then insertion only on qualified gain/loss | comparison.rs:15113/:22552, donor verified-head :21735 | A1/A2 |
+| Zero preceding | Mark just-emitted old deletion, keep inserted final terminator, ins before del | :14511/:14540/:24903/:14646 | A2 literal XML and both destinations |
+| Cell p/tcPr/root | F388 source-validated emitter, new explicit dispatch only | Approved F388 sole contract and :19392 | A3 genuine provider LOCAL gate |
+| Body/section/control | Existing PropertySide, pPr/rPr and final section source | :18540/:12590/:19746 | A4 exact formatting/section values |
+| Observer outside pair | Nonempty earlier real leaves preserved, pair has no captured leaves, restricted source proof | :18744/:24298, revision.rs:2792 | A5 actual qualified projection |
+| Link/graph | Actual local versus owner-part relationship authority and source bytes | F348 qualified id contract, existing source graph | A6 same id/different graph controls |
+| Fields/raw/held | Current guarded refusal or admitted carry retained, no broad donor relaxation | :22552/:22718/:12277 | A7/A8 |
+| Public repeats | Subsequent comparison separate from repeated resolution, all-story actual count | HLD10:3118/:3256, intake B15 | A9/A10 |
+
+## Dependency readiness
+
+F388 is approved and unclaimed, with implementation and the global draft gate still pending. It is not LOCAL completed. Root must register the genuine F389-to-F388 LOCAL dependency in the existing HLD/sprint/run records after independent contract review. F389 approval also requires an independently reviewed F388 amendment defining the real provider LOCAL gate. The amendment adds no unused product callback/parameter for F389. F389 owns the extraction above after consuming an integrated implemented provider.
+
+Required F388 LOCAL gate: actual source-qualified local A1-A9 native cases, including its D01-D07/X/R structural destinations, exact legacy/error route, correct lower root carrier classification, significant-gap/raw/anchor/field refusals with package atomicity, real nonempty L0/L01/L02 cell leaf mappings and restricted observer bounds, both pending/resolved save/reopen and actual subsequent comparison emptiness. Meaningful provider mutants, independent microscope 0 defects/0 smells/0 nitpicks and F388-bound scoped verification must pass. A structured prepared handoff must retain source/build/actual wait receipts and all final debt, and its integrated source must be an ancestor of F389's claimed Base. Root may use only an approved genuine LOCAL dependency-prefix checkpoint under WORKFLOW, not plan approval or oracle-only future promises.
+
+The unchanged final F388 HLD/publish/native/installed/schema/hash/resource/seven-sample/Word16.115 union remains due. A provider LOCAL completion must not delete F389/F390 cross-story 13-pair debt. F293/F375 row/cell-vector rules and F348 anchor semantics are preserved without a fabricated completed dependency. No provider implementation or started consumer is claimed now.
+
+## Acceptance criteria
+
+| ID | Exact input/setup | Expected observation/refusal | Consumers | Local test | Final debt |
+|---|---|---|---|---|---|
+| A1 | D08-D11 exact donor inputs, all four gain/loss placements after adding missing body/control inverse cases | Separate pending XML, actual revision kinds/counts and literal destinations, hyperlink shell remains outside run revisions | Native body/cell/control | terminal_link_donor_pairs | All13 final union |
+| A2 | Zero/one/many preceding paragraphs, gain/loss, both link forms | Terminal pair is two emitted owners, old mark has ordered ins+del, new terminator retained, minimal exact fixture count5 with direction-specific kinds | Native and public representative cases | terminal_link_zero_and_preceding | Installed/CLI/schema/Word |
+| A3 | Samecount/samekind final cell, preceding table/control and unrelated cell | Only new qualifying domain uses implemented F388 emitter, cell root/grid/tcPr/other cells unchanged, legal final p | Direct/nested/typed-controlled cell | terminal_link_cell_provider | Provider LOCAL edge/qualification |
+| A4 | Distinct pPr, mark rPr, body section and original unknown property source | Both destinations retain exact intended property values and raw authority, extra property revision kinds asserted | Body/cell/control/related stories | terminal_link_final_properties | Native Word final qualification |
+| A5 | Real paired textbox, preceding changed p with nonempty x:unknown leaves, terminal body/block-control gain/loss and cell control | Real observer reached with earlier ranges and no in-chain leaves, maps/source metadata exact, normal cells use F388 proof, all refused bounds retained | VML and DrawingML separately | terminal_link_projection_leaves | Real installed/native-host inputs |
+| A6 | Local anchor and exact reporter rIdLink, alias bindings, id+anchor, same id/different owner graph | Target/type/mode and lexical attributes/children preserved at actual owner, foreign-id/local positive and original graph errors retained | Main/header/footer/comment/note/story placements admitted today | terminal_link_owned_graphs | Actual schema/Word/installed graphs |
+| A7 | Shared bookmark/name/comment range, unmatched/opaque markers, Field Begin/End/simple shell, raw cell | Existing duplicate prevention, Field/raw guards and complete carried positive controls unchanged, no source loss | Every new publisher | terminal_link_field_and_marker_bounds | Existing owner corpus |
+| A8 | Held final or earlier marked owner, missing partner/table/opaque trailer, independent later error | Correct existing refusal/first Result and complete original/edited package/held state unchanged | Native/Python/CLI | terminal_link_atomic_refusals | Source/resource final qualification |
+| A9 | Each resolved output saved/reopened then compared to respective policy baseline | Actual second compare adds ZERO all-story revisions, literal per-owner package projection correct, diagnostic vector inspected separately | Native/Python/CLI | terminal_link_second_compare | Same source/artifact identity |
+| A10 | Repeated all/author/date/id resolution and unrelated held revision selection | Existing counts/selection/atomicity and actual remaining revisions, repeat resolve separate from A9 | Native snapshots, Python revisions, CLI list | terminal_link_resolution_selection | Installed public matrix |
+| A11 | Default/explicit Run, Word, Character, each relevant ignore and reporter combination | Whole-pair structure/count fixed for exact minimal fixture, ignored NUMPAGES retains original cache and owner, existing unaffected routing stable | All public compare consumers | terminal_link_option_policy | Final public suites |
+| A12 | Integrated source | 49 unchanged baselines, seven samples, native/schema/installed/resource/SemVer/full gates | Final source/artifacts | Local gate does not discharge | Word16.115/F286/full verify/review/CI |
+
+
+For A9, perform the operations explicitly. Let accepted and rejected be independent reopened copies of the same pending output. Resolve accepted with accept_all and rejected with reject_all, save each and reopen. Call Native compare_with_options on accepted against the independently prepared edited-side policy baseline and on rejected against the original-side policy baseline, using the same effective options, then inspect story_revisions().is_empty() on each. The edited-side policy baseline keeps original ignored Fields/caches and excludes ignored formatting/whitespace only under the existing policy, with named literal values independently asserted. Installed Python invokes compare with those same keyword options and asserts revisions == (), not compare's diagnostic tuple emptiness. CLI runs compare on each resolved package/baseline, saves its output, and actual revision list must be empty on that output with Native/Python reread agreement. Repeating accept_all/reject_all on a resolved package is an additional zero-count/idempotence check, never a substitute for these two subsequent comparison calls.
+
+B04 maps A1-A4. B05 maps A6. B06 maps A1/A2/A8. B08/B09/B10 map A7/A8. B14 maps A11. B15 maps A9 and actual pending/resolved revision observations independently of diagnostics. B16 maps A10/A11 and the actual installed/CLI routes.
+
+### Exact donor and reporter cases
+
+Retain D08: in_cell([P("Call the desk.")]) -> in_cell([linked("Write to ","the desk")]), D09 exact inverse. D10: [P("Lead."),P("Call the desk.")] -> [P("Lead."),linked("Write to ","the desk")]. D11: control([P("One."),P("Call the desk.")]) -> control([P("One."),linked("Write to ","the desk")]). Definitions are the literal retained verified donor function: P uses xml:space=preserve, linked uses w:anchor="target", control is around-wrapped sdt/sdtContent and in_cell includes Lead./Tail. plus the unchanged second cell x. Retain their exact construction and both original donor modes, default Run and Word+ignore_fields+ignore_formatting. Add body/control LOSS as distinct cases, not a claim the donor already included them.
+
+R03 is the exact issue453case2 one-paragraph cell gain: around a two-cell table whose first cell is P("Name") and second P("Call the desk.") -> second P(t("Write to "), external link("the desk")). R04 is the exact issue453case2 body gain after P("Lead."). Use the original helper/package, external rIdLink relationship to https://example.com/, hyperlink type, External mode, tcW/grid3000 and original sectPr. Preserve exact bytes/source identity in test construction. Add exact inverses as R03L/R04L and block-control versions using that same external relationship, then zero/two-preceding variants. The local donor link is not a substitute for this reporter graph. Private unreduced documents are unavailable and not requested, historical released failures remain attributed only.
+
+F388 owns D01-D07 and F390 owns D12-D13. The final complete thirteen-pair union retains every input separately. F389 does not claim the other owners passed, silently remove their inputs or require their unfinished implementation as an invented local gate. If an actual mandatory F389 case crosses their unapproved scope, return to INT with the concrete dependency fact before approval/completion.
+
+## Test matrix
+
+| Case | Combined state/options | Literal assertion | Wrong implementation rejected |
+|---|---|---|---|
+| T1 | D08-D11 plus body/control loss | Exact two-owner pending source and complete both destinations | Repair cell only or donor gain only |
+| T2 | Body/cell/block-control, zero/one/two preceding, gain/loss, local/external | Old ins-before-del mark and retained new terminator, count5 for exact no-pPr fixture | Dummy paragraph, earlier-owner mark or global guard removal |
+| T3 | Original left jc/mark-bold, edited right jc/mark-italic | Existing final property writer emits exactly one pPrChange and one rPrChange in addition to minimal5, both literal resolved formatting values | Lost mark/pPr or edited-only properties on Reject |
+| T4 | Related header/footer with same rId pointing to distinct External targets, qualified aliases/id+anchor | Own graph and exact source, no local remap of qualified-id anchor | Main-part graph or prefix-string qualification |
+| T5 | Footer NUMPAGES original3/edited4, ignore_fields True with new link elsewhere | Original cached3/Field owner on accepted side, changed supported link present | Whole edited raw equality or Field dropped to pass |
+| T6 | Root/cell extras, meaningful interior gaps, empty/nested link, table/opaque last owner | Current refusal or source-exact legacy behavior, complete package atomicity | Opaque drop, dummy terminator or broad donor Uncarried relaxation |
+| T7 | Shared marker id/name/comment anywhere across input containers, disjoint target elsewhere | Duplicating case refuses, local target remains valid | Direct-pair-only inventory or blanket marker rejection |
+| T8 | Real earlier source leaves in VML and DrawingML textbox plus final body/control pair | Observer input nonempty, ZERO leaf intersection with two merged paragraphs, exact earlier mapped slices and source attrs | Clears proofs or claims empty observer proves transport |
+| T9 | Observer Reject/other scopes/nontext roots, in-chain leaf, wrong inherited control grammar | Original refusal at original guard, ordinary no-observer output unchanged | Blanket observer enabling or name-only block admission |
+| T10 | Selected author/date/all, unrelated id/content selector and partial boundary selector control | Existing success/refusal and remaining snapshot counts, no synthesized shared IDs | Resolves unrelated revisions or assumes any one id selects whole5 |
+| T11 | Both resolutions saved/reopened, compare again to corresponding policy baseline | Actual second-compare story_revisions empty and literal destination agreement | Repeat resolve/diagnostics used as B15 proof |
+| T12 | Native inputs -> installed Python / CLI -> Native reread, default and all explicit granularities | Same effective policy and actual all-story result, existing handles/errors | Native-only proof of public options/bindings |
+
+Risk-based coverage is bounded, not a Cartesian test suite. Every required placement/direction/link form and zero/one/many prefix appears explicitly. Native exercises detailed source/refusal/selection combinations, installed Python/CLI exercise actual reporter inputs and representative cell/control/related cases with each granularity. Source aliases/unknown attrs and held failures are distinct from runtime application evidence. No unrelated effective-style engine, collection getter or numeric conversion is introduced.
+
+## Test plan
+
+| Timing | Category | Test | Observation |
+|---|---|---|---|
+| Local before edits | regression/characterization | terminal_link_* old-source cases | Actual identified-source failure or existing behavior, true reached cause, no invented RED |
+| Local fixed source | regression/round-trip | A1-A11 and T1-T12 in existing carriers | Literal XML/model/graph, pending and resolved save/reopen, exact revisions and second comparison |
+| Local fixed source | source and mutant | Restore paired final entry, mark inserted final, overwrite old del marker, skip zero-prefix, graph from main, drop raw/field guard, clear preceding leaves, enable observer Reject | Each relevant discriminator fails for its own actual semantic cause |
+| Provider prefix | workflow | Reviewed F388 LOCAL gate and integrated prepared source | Real provider evidence and source ancestor, final debt retained |
+| Local completion | workflow | Independent microscope and /verify --scoped F-X389 | Repeat to 0 defects/0 smells/0 nitpicks, approved contract/HLD/handoff checks |
+| Final integrated | public | Source-qualified installed Python3.9/3.12, actual CLI, typing/stubtest and all13 union | Actual public values/options/graphs/revisions, no blanket Native proxy |
+| Final integrated | native/schema | Actual Word16.115 session and applicable schema/native producer gates | Real open/save/resolve/reopen and lawful final marks, no synthetic parity claim |
+| Final integrated | union | /verify --full, 49 unchanged hash entries/seven samples, applicable WASM/publish/rustdoc, F286 NativeAll/PythonAll/RSS/timing, three-host SemVer/F321 and /sprint-review | Once on identified final source/artifacts, original thresholds and provenance retained |
+
+The test gate is **regression**. No test, build, candidate, controller or runtime probe ran in this preparation. Future implementation uses existing integration/libtest carriers, pinned Rust1.97.1 with --locked --offline --jobs 2 and RUST_MIN_STACK=8388608, an exclusive target for its claimed tree, real process wait receipts and separate metadata/product failures. No new binary fixture/test binary, baseline re-record, whole-suite/oracle per-worker run, publication/tag or new push is authorized. INT retains the sole final hosted-CI push/dispatch gate.
+
+## HLD impact
+
+- `docs/hld/03-architecture.md`
+- `docs/hld/04-opc-and-packaging.md`
+- `docs/hld/10-bindings-spec.md`
+- `docs/hld/12-testing-strategy.md`
+- `docs/hld/14-development-backlog.md`
+
+## Risk routing
+
+| Matched row | Added checks in final union |
+|---|---|
+| Parser/serializer | HLD04/06 sequence, unknown XML/namespace retention and actual round-trip controls, no new grammar from local names |
+| XML relocation/multiple parents | Body/cell/block-control/related owners, final p and property sequence, typed control inheritance and invalid placements |
+| Shared semantics/compatibility/order | Same inputs/actual graphs across Native/Python/CLI, direct/default/selected and zero/one/many cases |
+| Grammar/scope/empty state | Zero preceding is real sole p, no malformed empty-cell repair, unsupported selector/opaque/context atomicity |
+| Contributed PR/new issue | Pin verified source/reporter helper, all B rows/D08-D11 plus missing inverses, retain whole13 debt |
+| Cached projections | Actual source leaf owner/range preservation and refused unproved domain, both held/fresh lifecycle observations |
+| Public behavior/PyO3 consumer | No new signature, intentional formerly refused support disclosed in three-host SemVer, installed typing/stubtest, applicable WASM and package dry-run/size rider |
+| External oracle | Pin actual Word16.115 and native-produced source/output provenance, schema/internal success does not qualify it |
+| Completion/evidence | Root-only dependency/status and affected policy suite after changes, independent provider/consumer review and actual source applicability |
+
+No font/layout algorithm, unit conversion, new feature/trait/generic/module/file, cache or new performance threshold is proposed. Final F286 and all existing comparison resource/Field budgets remain unchanged and mandatory. Local diagnostics or named visits cannot replace those gates.
+
+## Hash harness
+
+Expected unchanged for all49 existing entries. This new domain repairs formerly refused final hyperlink boundary comparisons. Do not re-record a baseline. An unexplained existing-output delta blocks completion and is registered/reviewed separately. Seven samples remain mandatory final qualification.
+
+## Implementation checklist
+
+- [ ] Resolve independent F388 LOCAL-gate amendment and register genuine provider edge before dependent approval/claim.
+- [ ] Independent F389 full contract review, approve only after all blocking contracts close.
+- [ ] Consume actually completed/integrated F388 provider with exact source applicability before implementation.
+- [ ] Freeze old-source actual results and literal pending/source/graph/property expectations.
+- [ ] Add restricted final-pair admission without broad donor/Field/marker relaxations.
+- [ ] Reuse then-implemented F388 cell emitter through F389-owned extraction and explicit new dispatch.
+- [ ] Prove zero-prefix mark sequence, all directions/placements/forms and exact revision membership.
+- [ ] Implement only the bounded no-in-chain-leaf body/block observer exception, retain all ordinary/Reject/raw guards.
+- [ ] Run meaningful local GREEN/mutants and independent microscope/scoped gates, update exact HLD list.
+- [ ] Preserve all13/provider/native/public/resource/harness final debts through prepare/integrate.
+
+## Open questions
+
+Q-S961-INT-196 is registered by Root for the source-supported body/block-control observer composition gap, not an executed runtime defect. Its adopted direction is the narrow no-in-chain-leaf terminal pattern above, with all ordinary, Reject and nonmatching guards retained. The actual shared records retain that adopted narrow direction, and Root alone owns their updates.
+
+No new user product question is required under standing INT adoption rulings. The selected mechanism and missing test directions are concrete engineering recommendations. One approval blocker remains explicit: Root must obtain independent review of the genuine F388 LOCAL provider gate amendment and register the F389-to-F388 edge in existing shared records before dependent approval. Approval is not provider implementation completion. Exact current provider inputs, source typing and all local/runtime/native outcomes remain unperformed. Any actual unsupported mandatory case or source contradiction returns to INT as a registered finding, not a waived test or broader implicit mechanism.
