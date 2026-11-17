@@ -10736,3 +10736,33 @@ Actual CP50 capture1 exited1 before capture or HOME creation. The exact regular-
 ## Pinned source module path classification, Q-S961-INT-182
 
 Actual CP50 capture2 exited1 before capture or HOME creation because the pinned Maturin source module src/target was classified as a compiler cache. Static full selected-root, tracked-source and specific-prior path inspection found only this one source directory and its five declared Rust source members beyond the already qualified documentary fixtures. INT adopts a separate successor with a finite manifest-bound source-module path exception, exact membership and source identity guards. Unknown descendants, symlinks, private fixtures, compiler targets and arbitrary cache directories remain refused. Preserve proposal4, its historical review, the actual refusal log and frozen failed grant. All source catalogs, retained archives and prior custody remain unchanged.
+
+
+## Mixed current-property authority, Q-S961-INT-183
+
+Actual independent F-X386 review records D1. INT adopts the recommendation: Compose the edited supported property delta and actual property presence with original unsupported root attributes, opaque children and namespace obligations. Specify the exact source split in the existing publisher for both-present mixed opaque cases. Preserve compatible successful paths and diagnostics, with literal pending/resolved/reopened destination tests. Wholesale edited opaque adoption or a new broad refusal is not the repair. Register this finding in S96.1 under its existing owning story. The reviewed source stays immutable and remediation is a separate author phase. No control, design approval, product pass or status transition is inferred.
+
+
+## Selected numbering marker validation, Q-S961-INT-184
+
+Actual independent F-X386 review records D2. INT adopts the recommendation: Route every selected numbering marker through the owned provenance validator after its existing descendant and retained-child work, before either successful return. Retain unselected, unmarked and foreign behavior. Add selected malformed-owned, unselected and compatible controls plus an existing retained-child failure to prove old error priority. Register this finding in S96.1 under its existing owning story. The reviewed source stays immutable and remediation is a separate author phase. No control, design approval, product pass or status transition is inferred.
+
+
+## Actual OUT_DIR mutation frontier, Q-S961-INT-185
+
+Actual independent F-X375 review records D11. INT adopts the recommendation: Bind C17 to the actual reported-output archive frontier after Cargo completion and directory enumeration. Require evidence the mutation completed and the specific membership or fullstat refusal occurred. An attempted event or unrelated early fixture error cannot pass. Audit the shared archive frontier used by TERM controls. Register this finding in S96.1 under its existing owning story. The reviewed source stays immutable and remediation is a separate author phase. No control, design approval, product pass or status transition is inferred.
+
+
+## Actual wait interruption evidence, Q-S961-INT-186
+
+Actual independent F-X375 review records D12. INT adopts the recommendation: Synchronize wait controls to the real owned-Maturin stdlib wait and retain the actual exception frontier, matching child, first object and saved trace. A marker written before actual_wait is insufficient. Unreached timing remains failed or pending. Preserve the frozen helper and actual handler admission. Register this finding in S96.1 under its existing owning story. The reviewed source stays immutable and remediation is a separate author phase. No control, design approval, product pass or status transition is inferred.
+
+
+## Independent callable admission discriminator, Q-S961-INT-187
+
+Actual independent F-X375 review records D13. INT adopts the recommendation: Add a current-handler negative fixture with the exact admitted code and foreign globals, isolating the module admission condition without invocation or delegation. Isolate other independently promised callable predicates and retain a genuine installed-helper positive. Do not weaken production admission. Register this finding in S96.1 under its existing owning story. The reviewed source stays immutable and remediation is a separate author phase. No control, design approval, product pass or status transition is inferred.
+
+
+## Actor-owned exceptional child custody, Q-S961-INT-188
+
+Actual independent F-X375 review records D14. INT adopts the recommendation: Finalize every nonexempt actor-owned observer and wrapper on timeout, stream, deadline or persistence failure. Preserve first exception and trace, bound and record actual waits, close pipes and match launch inventory to wait custody. Unresolved ownership stops dependent work. Keep the separately authorized S24 and S28 negative historical limits distinct, with no stronger signal or unrelated process action. Register this finding in S96.1 under its existing owning story. The reviewed source stays immutable and remediation is a separate author phase. No control, design approval, product pass or status transition is inferred.
