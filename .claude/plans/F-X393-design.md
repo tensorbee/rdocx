@@ -1,0 +1,241 @@
+# F-X393, Borrow replay Source bytes without duplicate retained buffers
+
+**Status**: approved
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: F-X331
+**Test gate**: regression
+
+## Problem
+
+Current `crates/rdocx/src/template.rs:1670` stores both owned raw bytes and a retained `ScopedWordSource` in `TemplateReplay`. Its `from_source` repeats the already produced Source solely to finish that second carrier into raw. The per-item replay at :1735 and :1877 repeats the same pattern after selection, nested assembly and scalar formatting. Equality, length, parsing and assembly consumers generally need a borrowed slice, while actual publishers and independent imported copies have separate ownership needs. Removing a representation copy must not remove a real producer or its charge.
+
+Q-S961-INT-175 registers this finding separately from F-X362 inventory range borrowing. Historical Source5 session49018 reached final replay join success and repeat entry before the unchanged public preflight Err. The final repeat success marker was not reached. Its exact lower guard, allowance and coverage remain UNKNOWN. This is not an executed current-canonical RED, evidence of an incorrect quota or proof of sufficient Native read eligibility.
+
+## Spec reference
+
+- `docs/hld/03-architecture.md`, opening operation-local value/Source ownership rules. A borrowed byte view grants no reader, writer or input role.
+- `docs/hld/04-opc-and-packaging.md`, `Checked Word operation source ownership` at :2494 and the template source publication rules. Preserve staged publication, checked maps, raw bytes and real output reservations.
+- `docs/hld/10-bindings-spec.md`, checked template owner/source coordinates and `template_replaceable_texts` near :5739. Word parsing, placeholder walking and writer authority remain distinct.
+- `docs/hld/12-testing-strategy.md`, `Test taxonomy` at :320, constructed fixtures, source-bound regressions and the existing installed/native final qualification.
+- `docs/hld/14-development-backlog.md`, Q175 and `F-X393, Borrow replay Source bytes without duplicate retained buffers` at :10691, plus F-X362's composed acceptance.
+- `.claude/skills/differential-testing.md`, `Composition and discriminating fixtures`. Internal byte agreement is regression evidence, not external application parity.
+
+## Source facts and scope
+
+Drafting base is canonical `sprint/s96.1` HEAD `c3dc4bfa`. Actual status contains the pre-existing modified F353 plan and untracked sole F386 plan. This draft does not adopt or change either. F393 is pending in BACKLOG and CURRENT_SPRINT. No implementation or claim exists.
+
+The canonical ignored `F393-replay-storage-readiness1` packet, manifest `58bc180d0587ed242e5c120a9b04681bfcc98210bacf045ae2d0e2b54b792b74`, preserves complete Source snapshots, fullstats, 20 consumer groups and 78 lexical references. Those are documentary facts, not a second plan. The four current files still match its pins:
+
+| File | SHA256 |
+| --- | --- |
+| `crates/rdocx/src/template.rs` | `fe5af81c36e04d1b24c4ecf8d0c455eadf2865de774647f765e3fd4b4c9b05b2` |
+| `crates/rdocx/src/document.rs` | `6ba15d6715602be611a9f7a136e87ebad180565d316c7f2e87817903f208aa87` |
+| `crates/rdocx-oxml/src/document.rs` | `3863ab1f80ca34ac3a19b16a9f03ccac8cb0c6c3bfd6b80b2f95ea8e1e955235` |
+| `crates/rdocx-oxml/src/text.rs` | `77b779b18603be968129a57f3a2323505a147ac854ee03e5beeb1c2b28c5a20f` |
+
+Production scope is private storage and its consumers in existing `template.rs`. Native document/lower files are read contracts and genuine-copy controls, not production repair targets. Tests may extend existing `template.rs`, Native `document.rs` and `tests/integration_test.rs` carriers. No new source file, test binary, crate, module, feature or public API. F362 retains ownership of Program/Item inventory storage and the current reader correspondence domain.
+
+## Approach
+
+Use this single complete private representation and method contract in existing `template.rs`:
+
+```rust
+enum TemplateReplay {
+    Scoped(rdocx_oxml::document::ScopedWordSource),
+    Unscoped(Vec<u8>),
+}
+
+impl TemplateReplay {
+    fn bytes(&self) -> &[u8];
+    fn into_bytes(
+        self,
+        operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+    ) -> Result<Vec<u8>>;
+}
+```
+
+The semicolon declarations describe signatures only. `bytes` matches the two actual variants and returns the existing slice. `ScopedWordSource::as_bytes` already exists at lower `document.rs:5764`. `into_bytes` consumes the variant, calling the existing `operation.finish_source(source)` for Scoped and moving the existing Vec for Unscoped. No clone, composition, serialization, reader, allocation, allowance or role registration occurs in either method. Existing finish validates the operation before moving bytes. Do not derive Clone or introduce an Arc to make byte ownership appear shared.
+
+Both storage kinds exist today: Source-backed selected/assembled output and genuinely unscoped legacy byte output. They justify a concrete enum without a trait or generic. Remove the old forwarding `from_source` conversion. Construct `Scoped` directly immediately after an actual checked same-operation producer succeeds, and construct `Unscoped` only from the existing unscoped producer. Existing `replay_program` and `replay_program_blocks` retain their arguments and `Result<TemplateReplay>` return. The enum is private and exposes nothing in Rust bindings, Python, WASM or CLI.
+
+Replace each per-item `raw_source` plus `raw` pair with one owned `TemplateReplay`. Keep its selection compose, source-aware namespace closure, formatter and actual nested assembly. A successful produced Source becomes the scoped variant without a second repeat merely for a readable Vec. Borrow byte slices for comparisons, lengths, existing fragment parsers and borrowed assembly pieces. Match variants explicitly where source maps are needed. Call `into_bytes` only when an owned fallback actually consumes the result and no retained Source owner is still needed.
+
+For alias root restoration, keep the already bounds-checked relative range into the still immutable item until nested collection ends. Reborrow its original bytes when needed. Do not retain a slice across a move/replacement of the item, hoist the fallible original-root parse before child replay or materialize a Source-backed alias with hidden `to_vec`. Actual Rust borrow and drop feasibility is pending compilation. An inability to preserve these constraints returns to design rather than broadening the scope silently.
+
+### Producer and error boundaries
+
+Every Scoped constructor must be traced to the same operation's successful existing compose, repeat, format, namespace/body or selection producer. No arbitrary foreign Source becomes valid by enum construction. Keep each real producer at its original call position. No fresh empty composition, early reader, allocation or callback is introduced to validate the enum. Borrowed bytes do not confer eligibility, Source/current/Field input membership or a new publication lease.
+
+Removing redundant full carrier production intentionally removes its allocation, copy demand and any refusal caused solely by that extra production. This is the one intended resource behavior change under Q175. It is not a promise to preserve an error from work deliberately removed. All real producers retain their own current operation, sticky refusal, bounds, namespace and error behavior. Cross-consumer tests must demonstrate that unrelated earlier and later failures keep their type/message/atomicity and ordering. Do not increase quota, clear sticky state, swallow a producer error or choose Unscoped after a scoped refusal.
+
+The following real independent copies remain unchanged:
+
+1. Each repeated import gets its actual produced Source occurrence through existing `repeat_source` and importer, retaining first-copy bookmark and reference rules.
+2. The empty replay path keeps its first actual `repeat_source(current)` result. Only the additional `from_source` copy is removed.
+3. Native `template_publish_program_source` at `document.rs:53914` keeps its updated Source plus actual package-owned bytes. Its repeat/finish before `set_story_source_xml_in` remains charged.
+4. `template_require_cell_source` at `document.rs:53876` keeps the owned parser input while retaining its original Source. F393 does not add a lower range reader.
+5. Namespace/wrapper/body extraction and actual selected/aggregate output composition remain real producers. Existing genuinely unscoped writers and owned fragment copies remain in their original branches.
+
+If a consumer really needs both retained Source and an independent Vec, it must keep its existing paid repeat/finish. No new lower/package storage API is proposed to elide that publication cost.
+
+## Consumer map
+
+Citations refer to the pinned current sources. C01 to C20 correspond to the readiness audit and are the exhaustive implementation work list.
+
+| Row | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
+| --- | --- | --- | --- |
+| C01 | `template.rs:1670`, TemplateReplay and old from_source | One variant, borrowed read, consuming move | Construction, read, drop |
+| C02 | :1735, per-item initial selection | Keep range compose, remove second scoped carrier. Preserve Unscoped item clone | Selected source, item read |
+| C03 | :1772, alias source and child replay | Checked relative range into immutable item, real child selector and root parse order | Before/after nested replay |
+| C04 | :1811, paired child root restoration | Match all Scoped/Unscoped parent/child combinations. Keep scoped restoration compose. Consume scoped child only for real owned fallback | Namespace restoration, failure |
+| C05 | :1858, nested sorting/join/splice | Keep overlap check, paid join and reverse unscoped splice order | Before/after child replacement |
+| C06 | :1894, scalar branch | Move scoped item through close/register/format. Keep raw paragraph parse/writer/reservation | Callback once, formatted output |
+| C07 | :1954, gap and item output list | Keep Program gap validation and scoped gap producer. Store enum without empty duplicate placeholder | Gap/item collection |
+| C08 | :1995, repeat fragment and importer selection | Keep per-copy independent produced Source, legacy fragment and first-copy policy | Zero/one/many imports |
+| C09 | :2064, imported table-row slicing | Bounds/length read borrows. Scoped selected output stays paid, no duplicate scoped raw slice | Row wrapper removal |
+| C10 | :2112, document wrapper/body extraction | Preserve scoped wrapper/body producer and genuine unscoped fragment | Qualified body and namespace output |
+| C11 | :2151, block aggregate | Borrow all pieces only through compose, then own its one Source | Aggregate production |
+| C12 | :2209, empty/required-paragraph replay | Keep first produced occurrence and raw legacy clone, remove representation-only duplicate | Empty output and required cell |
+| C13 | :2237, final root assembly | Preserve canonical root selection, prefix/suffix compose and cell requirement. Consume raw output at real splice | Final replay output |
+| C14 | :3042, structural publication loop | Borrow equality before move. Scoped publisher or unchanged raw invalidation/publisher | Staged structural edit |
+| C15 | :3137, copied related-story publication | Same storage rule with actual origin/part/copy binding | Header/footer/note copy |
+| C16 | :3194, final expanded publication | Same equality/move with existing expanded binding/error policy | Final publish and commit |
+| C17 | Native `document.rs:53914`, Source publisher | Required independent package bytes and retained Source stay paid and unchanged | Package/source installation |
+| C18 | Native :53876, required-cell parser | Owned grammar input and paragraph insertion stay paid and unchanged | Read, decide, optional insertion |
+| C19 | Native :54041, repeated importer | Existing Source/Bytes selection, namespace, identifiers and correspondence unchanged | Real imported copy |
+| C20 | Native :16276, authoritative body source | Existing physical body/section/namespace selector and producers unchanged | Fragment extraction |
+
+Scope includes existing body/header/footer/comment/footnote/endnote/glossary owners and nested table/cell/control/textbox programs already admitted by the caller. It adds no admitted payload grammar or parent. Unnamed related-story removal, copied-story suppression and original formatter locations are unchanged. Unsupported input retains its original refusal, not a new fallback. Numeric public defaults, setters, units, None/empty contracts and public live handles are unchanged because no public surface changes.
+
+## Behavior contracts and evidence
+
+| Surface or placement | Exact behavior | Primary source | Local discriminator or pending evidence |
+| --- | --- | --- | --- |
+| Borrowed read | Same byte sequence and actual backing address while its one Scoped owner stays live, no second Source/Vec just for reading | Lower `document.rs:5764`, Native C01 to C07 | R1 pointer/work observation and public output, actual RED pending |
+| Consuming read | Existing `finish_source` checks operation and moves Source bytes. Unscoped Vec moves directly | Lower :8476 | R2 scoped/raw/mixed fallbacks and foreign operation refusal |
+| Real copy | Import/parser/publication still owns its distinct output and retains actual resource failure | Lower :7348/:8410 and Native C17 to C20 | R3/R5, no fake lower ledger observations |
+| XML | Same qualified parents, physical owner ranges, unknown siblings, prefix/scope, child order and payload bytes | C03 to C13 and existing selectors | R2/R4, same-input saved part comparison and final schema/Word |
+| Staged edits | All outputs remain local to candidate. Equality borrows before branch consumes. Existing invalidation only on unscoped publisher | C14 to C16 | R4/R5 caller package/model unchanged on error |
+| Callbacks/errors | Keep real producer and callback order, not duplicate-copy refusal. No scoped-error-to-raw fallback | Existing formatter/replay bodies | R4/R5 original type/message/priority and call count |
+| Finalization | Bindings/unnamed parts/charts then prepare-and-reopen, explicit evaluation drop, commit in current order | `template.rs:3210` onward | R5 late failures and no early commit |
+| Public consumers | Same legacy/versioned/formatter Native template routes and installed public callers | Existing facade/binding contract | R4 same inputs, final installed/CLI union |
+| Resource units | Native observation counts whole replay carrier attempts/completions/bytes only. It is not lower Field demand, allowance, RSS or eligibility | Actual repeat callsites, lower opaque ledger | R1/R3 meaningful counts plus real outputs/refusals |
+
+Borrowed slices cannot outlive their enum or escape evaluation/operation. Composition pieces borrow synchronously until the real producer returns. An item cannot be replaced while an alias slice is in use. Move/drop behavior must retain actual Source/map/publication lifetimes and original lock/error order. No `Arc` cloning is introduced as permission to avoid a charge. Source equality or a live owner does not certify the current model/package pair.
+
+## Dependency readiness
+
+BACKLOG:913 and CURRENT_SPRINT:71 record F331 done. Its sole plan is approved and preserves first-copy bookmark/reference policy. Before implementation, Root must verify its actual integrated ancestor remains in the implementation Base and preserve its named existing regressions. No reopened F331 work or requalification is inferred by this draft.
+
+F362 is a consumer, not a provider for F393. F393 must be completed/integrated before F362's full LOCAL checkpoint. F393's genuine LOCAL is the conjunction of A1 to A10, R1 to R6, the named applicable existing regressions, actual mutation kills, clean independent microscope, changed HLD intent and scoped verification on the identified fixed Source. Root integration must be an ancestor of F362's later Base. Approval or a passing storage test alone cannot unblock F362. This does not mark any dependency done now.
+
+Hard202, SAMEreaderArc, factory0, sufficient current-source eligibility and all original 18 F362 criteria remain F362's composed acceptance. They are not asserted by F393 LOCAL. No capability/status/ledger credit is written until the proper workflow and actual evidence qualify it.
+
+## Acceptance criteria
+
+| ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
+| --- | --- | --- | --- | --- | --- |
+| A1 | One ordinary no-tag scoped item, then 8 items, actual current Source | Exact old/fixed deciding resource or duplicate-copy observation, fixed has no representation-only full Source/Vec carrier | C01/C02/C05/C11 | R1 | Current-source RED and fixed run pending |
+| A2 | Source-backed reads through comparisons, parsing and assembly | Exact bytes/backing lifetime without new output/reader/role | C01 to C07/C09/C11/C13 | R1/R2 | Independent Source/microscope proof |
+| A3 | Genuine Unscoped and each mixed parent/child branch | Existing raw output/order/refusal, no silent scoped refusal fallback. Consuming move preserves actual operation check | C03 to C07/C09/C10/C13 | R2 | Installed/native final union |
+| A4 | Zero/one/three real repeated copies and required empty cell | Independent owned/imported output still produced/charged, original bookmark policy and required paragraph retained | C08/C12/C18/C19 | R3 | F331 existing regressions and schema/Word |
+| A5 | Real scalar plus formatter callback and nested/control/textbox output | Same callback count/location, actual namespace/root/raw payload and operand behavior | C03/C04/C06/C10 | R4 | Final installed binding/CLI and Word |
+| A6 | Gap, table-row wrapper, prefix/suffix and body extraction | Exact coordinates, qualified order and opaque payload, genuine selected production remains | C05/C07/C09/C10/C11/C13/C20 | R2/R4 | Final schema/Word/raw preservation |
+| A7 | Body and each admitted related physical owner | Same actual selected part, original/copied binding and staged publication, unrelated members unchanged | C14/C15/C16/C17 | R4/R6 | Native/installed union, no reduced owner claim |
+| A8 | Stale/foreign Source, callback/namespace/import/resource errors and late failure | Original real error priority/type/message, caller model/package atomic. No early commit or fresh credit | All | R5 | Independent review and final resource union |
+| A9 | Required package bytes and parser-owned Source survive optimization | Independent owned buffers remain paid. No hidden Source to_vec, alias/role/quota shortcut | C08/C17/C18/C19/C20 | R3/R5 | Mutation/disassembly-free source audit and actual real refusal |
+| A10 | Fixed Source on same successful profile/input with 0/1/8 replay items | Native attempt/completion/byte observations track only actual carrier work, representation copies zero. No claimed lower values, timing or RSS speedup | All storage sites | R1/R3 | Native/RSS/timing qualification remains final |
+| A11 | F393 integrated and F362 composition still pending | Consumer sees completed ancestor and unchanged hard202/SAMEreaderArc/factory0 obligations | F362 | Provider evidence check | Actual composed F362 LOCAL due |
+| A12 | Whole final output set and declared intentional resource delta | 49 baseline entries unchanged, no unexplained serialized or pixel delta | All | Applicable scoped regressions | Full harness/Word/schema/SemVer/CI/F286 union |
+
+## Test matrix
+
+R1 to R6 are six proposed tests in existing carriers. These are names/contracts, not actual executions.
+
+| Case | Modes or state combined | Expected difference or agreement | Wrong implementation rejected |
+| --- | --- | --- | --- |
+| R1 `replay_reads_keep_one_scoped_output` | No-tag ordinary paragraph with one then 8 items, plus empty 0-item control, current exact Source | Identify old duplicate work/actual failure, fixed no representation repeat and equal bytes. No hidden allocation behind read | Keep old repeat, hide to_vec, alias a second carrier |
+| R2 `replay_mixed_storage_preserves_nested_bytes` | Scoped/unscoped parent crossed with scoped/unscoped child, repeated alias root, opaque sibling, table-row wrapper | All four valid combinations preserve bounds/root/order and actual output, with incompatible overlap refusal | Drop Source before deciding fallback, slice wrong interval, change reverse splice |
+| R3 `replay_real_output_copies_remain_charged` | 0/1/3 import copies, empty required cell, final scoped package publication | Distinct real copies and actual saturation/refusal preserved. Lower numeric ledger remains unobserved unless existing qualified observation proves it | Elide importer/parser/publisher repeat or renew original input |
+| R4 `replay_storage_keeps_public_template_context` | Real nested scalar, legacy/versioned/formatter, direct body and each related owner, copied H/F origin | Same exact raw/namespace/body/member facts, actual callback once/original location, save/reopen agreement | Wrong owner/context, extra callback, namespace normalization, source/raw branch swap |
+| R5 `replay_storage_preserves_failure_atomicity` | Foreign/stale operation, malformed namespace, callback Err, resource refusal before/after real production, final reopen failure | Literal real error/priority and unchanged caller package/model, proper drop before commit | Clear sticky failure, eager producer/reader, raw fallback after scoped error, early commit |
+| R6 `replay_related_owner_outputs_survive_reopen` | Repeated bookmark range with outside reference, copied H/F and note/comment/glossary resources | Selected old/fresh owner and all unrelated part/resource facts agree through actual reopen | Broken F331 first-copy policy, missing related output or stale binding |
+
+These combine risk axes rather than every Cartesian product. Unaffected layout algorithms, public unit conversion and setter surfaces get no new tests. Scope does not add a new grammar. Existing raw/scoped parent forms must actually be admitted before their later behavior is credited. A compile failure is not RED, and an early refusal leaves later stages unreached. If a proposed current-source fixture does not reach the consumer, preserve that result and design a genuine admitted discriminator before implementation credit.
+
+## Rejected alternatives
+
+- Keep both raw and Source, replacing the duplicate with an unmetered `to_vec`. It preserves the defect and loses real work accounting.
+- Share new Arc-backed lower bytes or add a shipping read accessor. Existing `as_bytes` suffices for reads, lower storage/package ownership is outside scope.
+- Remove every repeat in replay and publication. Importer, parser and package consumers genuinely need owned outputs.
+- Add an early no-tag return or broadly safe Field predicate. That bypasses real grammar/current-source/resource work and does not establish F362 eligibility.
+- Increase allowance or mark repeated bytes Original/current/Field input. Repeated output is not fresh input.
+- Treat historical Source5 failure as current product RED or hard202 success. Its source, observed layer and missing lower values do not support either.
+
+## Test plan
+
+The story's test gate is **regression**. No test, compiler, mutation or oracle has run for this draft.
+
+| Timing | Category | Test | Asserts |
+| --- | --- | --- | --- |
+| Before implementation, exact isolated current Base | regression | R1 to R6 test-only preparation in existing carriers, bounded actual run | At least one genuine current-source duplicate-copy RED with admitted premises. Preserve exact source/build/profile/artifact/first failure |
+| Fixed Source, same fixtures/profile | regression | R1 to R6, existing `template_repeated_json_copies_refuse_atomically_without_unused_sibling_credit` and `template_nonemitting_repeated_scalars_do_not_produce_text` | A1 to A10, real refusal/callback and no extra input credit |
+| Fixed public composition | integration | Existing `template_range_first_copy_keeps_its_bookmark_names`, `template_range_copies_get_their_own_header_and_references`, `template_reference_slots_preserve_instruction_spelling`, plus R4/R6 | Actual F331 caller policy, copied physical owners and saved output |
+| Local meaningful mutations | regression | Independently compiled bounded mutations in existing bodies | Restore representation repeat, hidden raw clone, wrong mixed branch, remove real importer/parser/publisher copy, skip invalidation, early commit. Each must fail its actual named semantic/work assertion, not compile/setup |
+| Scoped completion | workflow | `/microscope F-X393 --working`, `/verify --scoped F-X393` | 0 defects/smells/nitpicks, actual scoped build/artifact/semantic/prose/drift/HLD gates |
+| Final integrated sprint | golden/oracle/risk | `/verify --full`, hash49, existing SDK Office2019/2021 MaxErrors0 and Word16.115 session, Native/Python/CLI/typing/three-host SemVer/authorized hosted CI/F286 campaign | Final composition only, no per-worker whole suite or oracle rerun |
+
+Use the prescribed Rust1.97.1 toolchain, `--locked --offline --jobs 2`, stack8388608, exclusive per-tree target and reviewed finite actual wait/archive/first-error protocol. Scoped checks may typecheck production first, then one combined existing binary build and serial bounded selectors. Any profile/cache change needs explicit control applicability, no forced freshness or baseline re-recording.
+
+For R1/R3, first use real published outputs/refusals and existing Source byte backing identity. If additional counts are required, add only bounded Native `cfg(test)` primitive observations in existing `template.rs` at actual duplicate-copy/producer callsites: attempts, completed calls and full carrier byte lengths. Observe actual returned Result before classification, gate before observation allocation, retain disabled/enabled firstResult and caller state equality. These are Native full-carrier observations, never lower Field debit or permission. No production flag, new lower cfg export, shipping getter, second reader, post-result getter or fake purity proof. Observation placement, public discriminator and exact tests require separate Source assessment before runtime.
+
+## HLD impact
+
+- `docs/hld/03-architecture.md`: state the concrete private replay value ownership and synchronous byte loans, without Source authority changes.
+- `docs/hld/04-opc-and-packaging.md`: separate representation reads from actual imported/parser/package output production and preserve checked publication/raw ordering.
+- `docs/hld/10-bindings-spec.md`: document unchanged public template behavior, existing ownership/refusal and scoped/raw publication contracts.
+- `docs/hld/12-testing-strategy.md`: source-bound replay regression/work observations, mixed-kind/owner/late-error controls and retained final qualification.
+- `docs/hld/14-development-backlog.md`: reconcile F393 implemented scope and F362 provider edge with actual local/final evidence limits.
+
+Implement exactly this HLD intent list before implementation freeze and verification. This draft changes none of those files and writes no changelog into them.
+
+## Risk routing
+
+| Matched trigger | Reading | Added evidence |
+| --- | --- | --- |
+| Parser/serializer and XML relocation across contexts | HLD04 checked Source publication, HLD06 sequence/raw preservation principle, HLD10 template rules | R2/R4 namespace/root/order/raw inverse and final SDK/Word. No presentation code changes |
+| Shared semantic consumers and empty/grammar scope | Differential-testing composition guidance and design validation | All C01 to C20, real same-input legacy/versioned/formatter/related/scoped/unscoped and zero/one/many controls |
+| Bounded-work optimization | Design performance contract and verify artifact semantics | Current-source RED, exact Native work unit, pinned successful profile/artifacts and mandatory real-copy controls. Timing/RSS remain final, no invented cap |
+| Ownership/current read facts | Architecture and differential-testing publisher coverage | Actual stale/foreign/current model/package and drop/refusal tests, without new cache or eligibility claim |
+| Binding consumers | HLD10 | Same public callers and final installed typing/WASM/CLI union, no binding signature change. Workspace final excludes binding crates where required |
+
+No new dependency edge beyond completed F331, no feature flag, unit conversion, external oracle claim or crate graph change. F362's extra provider edge is already registered. Final riders run once in the integrated union and never replace local tests.
+
+## Hash harness
+
+Expected unchanged for all49entries. No re-recording is permitted. Ordinary successful output bytes and serialized namespace/order are unchanged. The intended difference is removal of redundant replay materialization/resource refusal, not silent XML normalization. Any observed sample/output delta blocks until separately explained and independently reviewed under the repository behavior-change rule.
+
+## Implementation checklist
+
+- [x] Actual independent contract pass1 is clean, INT approval recorded under Q175.
+- [ ] Recheck current Source pins, F331 integrated completion, caller inventory and Q175 before claim.
+- [ ] Prepare exact tests and actual admitted current-source RED without changing product.
+- [ ] Implement only the private enum/read/move and C01 to C16 callsites, keep C17 to C20 real producers.
+- [ ] Compile/verify borrow/drop/namespace/error correspondence and R1 to R6 on exact fixed Source.
+- [ ] Qualify every named meaningful mutation and restore exact Source.
+- [ ] Implement all HLD impact intent, independent microscope to0D/S/N and scoped verification.
+- [ ] Prepare/integrate through workflow, retain full F362 composition and final rider debt explicitly.
+
+## Open questions
+
+| ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer/source |
+| --- | --- | --- | --- |
+| Q-S961-INT-175 | F393 A1 to A12, F362 composed LOCAL | Use one private Scoped/Unscoped storage, borrow reads, consume at genuine owned use, keep independent importer/parser/publication charges and all current-source authority | INT adopted direction for design in HLD14/registered S96.1. INT approved this mechanism after actual clean independent full contract pass1, not a new user question |
+
+No additional product choice is deferred to the absent user. Current-source RED, exact Rust borrowing, real-copy resource/error correspondence and sufficient F362 eligibility are factual proof work with explicit pending gates. If a caller cannot satisfy the concrete ownership contract, return that actual conflict to INT for a scoped revision rather than adding a hidden clone or widening Source authority. This sole plan is approved. Implementation claim, actual current-source proof and all completion gates remain separate.
+
+
+## INT approval and contract closure
+
+INT approves the complete proposed contract under the standing user ruling for Q175 after actual nonauthor full contract pass1,0defects/0smells/0nitpicks. Report SHA256 is fa4ef0de5df42a866f7b0831a9e0b971c4971534a065a64712bca34bda7be03a, assessing draft5848108c and all20consumer groups. Root read the whole plan and report. This approval changes no callable, consumer, acceptance row, work unit, test or HLD impact from that assessed mechanism. F331 is completed, with integrated ancestry still rechecked before claim. The sprint's remaining draft-design gate still applies before new product implementation. No claim, Source change, current-source RED, F393LOCAL, F362provider or final acceptance is recorded.
