@@ -1,0 +1,274 @@
+# F-X388, Compare paragraph count and alignment changes inside table cells
+
+**Status**: approved
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+
+This is the approved sole design contract after actual independent full contract pass1. Implementation, claims and execution remain pending. The source baseline is the integrated product at Root's recorded 4ebdf0e4, unchanged in metadata commit df1f0d45 which registers Q-S961-INT-193. Source pins accompany this preparation. Earlier readiness packets are supporting research, not competing plans. Shared rows are approved and unclaimed. The global draft gate still blocks new implementation claims.
+
+## Problem
+
+`crates/rdocx/src/comparison.rs:19392` compares physical cell children by index. Its guard at :19403 refuses differing child counts before comparison and :19457 refuses incompatible indexed child kinds. It cannot express the retained-cell paragraph insertion, deletion, merge and split inputs in issue453case1. This is a source fact. The reporter's historical failure and the contributor's claimed successes are not current runtime observations.
+
+Preserving source occurrence metadata also requires the real paired-textbox projection. `comparison.rs:24298` resolves temporary revisions with Accept and Ids plus actual leaf ranges. `revision.rs:2792` currently refuses paragraph merging whenever any leaf observer is active. Final deletion followed by that projection therefore needs explicit transport through the existing renderer, as well as correct cell assembly offsets. No current fixture or RED has been executed for this design.
+
+## Spec reference
+
+- `docs/hld/03-architecture.md`, physical source owner, candidate transaction and mutation lifetime contracts. A model ordinal cannot substitute for the retained physical owner.
+- `docs/hld/04-opc-and-packaging.md`, unmodelled XML preservation, namespace frames, relationship identity and package transaction contracts.
+- `docs/hld/10-bindings-spec.md:3276-3315`, comparison diagnostics, existing revision preservation and package postconditions, and :3538-3575, option defaults, public consumers and left-side ignored-value policy.
+- `docs/hld/12-testing-strategy.md`, regression, round-trip, installed/native applicability and native producer qualification. Actual old-source and fixed-source results remain separate from final external evidence.
+- `docs/hld/14-development-backlog.md:10449`, F-X388 and intake B01 B02 B03 B08 B09 B10 B15 B16. The test gate is regression and the formal dependency list is none.
+- Preserved intake `.claude/scratch/S96.1-github-intake-20261117-1`, HANDOVER plus ADDENDUM1 and MANIFEST2. PR454 verified-head b2d894224884a174cae7e7727aac6e3bd5bdd4e4, increment b8ad0989, released base eb980e94c8ae1f8b42612f918482bc627e0141a0. Only decoded verified Git blobs are donor authority. Historical raw-media mismatch is not a current source oracle.
+
+## Approach
+
+### Dispatch and source admission
+
+Keep `compare_cell_from_xml(original: &CT_Tc, edited: &CT_Tc, location: &str, metadata: &mut Metadata<'_>, diagnostics: &mut Vec<ComparisonDiagnostic>, original_xml: &str) -> Result<String>`. First choose the exact compatibility predicate: same content count AND pairwise identical CellContent enum kinds. For this predicate execute the existing indexed algorithm unchanged, including extra_xml equality, formatting diagnostics, source extraction, original first errors, equal-length leaf splicing, root restoration and output bytes. Never catch an indexed-path error and retry alignment. A same-kind paragraph boundary refusal belongs to the existing route and the separate F389/F390 work.
+
+For the complement, inspect eligibility without publishing XML or mutating caller source. Declined alignment enters the original indexed/refusal path, preserving its error order. Do not run speculative child comparisons to decide eligibility. The admitted new domain is ordinary paragraph structural change with every table/control anchor paired in the same order and same kind. Both cells must already be valid supported physical cells with a retained final paragraph. Malformed zero-paragraph or ends-with-table cells are not repaired by inventing a paragraph.
+
+Use actual source frames through Metadata::cell_source and paragraph_source at comparison.rs:12138/:12105, `cell_child_spans` :25201 and `source_child` :3769. Check direct qualified modeled spans are complete, monotonic, disjoint and consistent with each model kind on BOTH sides. Empty model extras do not establish source-gap safety. Keep the original cell root, tcPr, lexical attributes, namespace frame, row/grid context, neighboring cells, relationships and nested table ownership.
+
+For new alignment, recognized root-attribute carrier tuples must agree exactly and all genuine nonroot cell extra_xml must be absent on both sides. Recognized does not mean arbitrary raw-prefix similarity. Require actual interior inter-child source intervals to contain ASCII whitespace only. Original prefix through tcPr and suffix before the cell close remain exact shell bytes, including their boundary comments/PIs. Emit each original interior whitespace slot once in original ordinal order with its paired/deleted original entry. Insertions receive no copied edited-side opaque gap. A meaningful interior comment, PI, CDATA, text or unknown element refuses atomically. Legacy indexed source gaps remain untouched by this new restriction. Inspect edited intervals too, so a parser-discarded edited event is not silently ignored.
+
+### Lower root-attribute seam
+
+Add exactly this method to the existing CT_Tc impl in `crates/rdocx-oxml/src/table.rs`:
+
+`#[doc(hidden)] pub fn raw_is_root_attributes(position: usize, raw: &[u8]) -> bool`
+
+Its expression is `position == ROOT_ATTRIBUTES_POSITION && is_root_attribute_record(raw)`, matching the current tc writer at table.rs:2783 and the existing owner-specific CT_Row method at :2924. The private sentinel is text.rs:370. The public doc-hidden prefix predicate at text.rs:974 alone is insufficient. Native comparison and the existing lower tc writer both use the CT_Tc method. Do not expose or duplicate usize::MAX in Native, borrow CT_Row's method for cells, or add a carrier validator/framework.
+
+This is an additive public method on a published crate even though doc-hidden. It accepts any usize and borrowed bytes, returns a Boolean without mutation and makes no XML-validity promise. No new constructor, compare option, Python binding or CLI flag is added. Wrong-position same-prefix data remains genuine raw. Full ordered carrier tuples remain byte-equal before the new route is admitted, so recognized root metadata is preserved rather than stripped. Tests with a foreign prefixed QName use bytes such as `<x:rdocxRootAttributes/>`, which the current prefix predicate rejects. Do not claim that this unchanged prefix predicate becomes a strict QName or carrier validator: a raw byte prefix beginning `<rdocxRootAttributes` retains the current lower predicate result and all existing source-validity checks still apply.
+
+### Alignment and publication
+
+Reuse `align` :22245 and `pair_gaps_by_kind` :22466 with current option-aware paragraph/table/control signatures. Every nonparagraph anchor must be paired, in original order, to the same kind. No unmatched table/control and no crossing a nonparagraph barrier to repair a field. Reuse `replace_changed_paragraph_runs` :22552 and `refuse_uncarried_field_owners` :22718 for supported whole-run changes, complete field ownership and disjoint bookmark/comment identities. Do not copy the donor's broader Uncarried/shared-marker relaxation.
+
+Matched paragraphs call existing compare_paragraph, tables compare_table, typed controls compare_control_from_xml. Unmatched paragraphs use existing inserted_paragraph/deleted_paragraph and the same final_paragraph, previous_mark_position and mark_previous_paragraph policy used by current owners. If a proposed matched paragraph pair still has differing boundaries after the existing supported whole-run/field analysis, decline the new domain before emission. Do not publish a multi-paragraph string as one matched owner to evade F389/F390's separate boundary contract.
+
+A private cell emitter in comparison.rs stores final XML entries alongside their actual EmittedOwner and a parallel local Vec<LeafPublication> for each entry. Split off each child publisher's newly appended proofs immediately. Preserve proofs predating the cell's leaf_mark. No shared body/control refactor, new trait, generic, file, module, feature or cache is required. Local concrete helpers may separate the genuine admission, proof remapping and assembly work.
+
+### Terminal marking and final byte offsets
+
+LeafPublication.range at comparison.rs:13347 is an emitted byte interval, not a model position or equal-text match. Marking a previous paragraph at :14540 can insert pPr/rPr bytes and namespace declarations, so an offset captured before terminal mutation is insufficient.
+
+The new cell-local proof-aware previous-marker helper selects exactly the existing previous_mark_position and preserves existing PropertySide and error policy. It calls the existing paragraph mark writer. For a nonempty affected local proof buffer, retain the old paragraph XML until the new XML exists. Compute each tail boundary immediately after direct pPr, or after the root opening when absent. Prove old and new complete tails are byte-equal, including wrappers, runs and close. Every affected range must be nonempty, in bounds and wholly within that unchanged old tail. Shift it by the checked difference of tail starts. Refuse an unproved overlap or overflow. No source-text search, equal-text occurrence substitution, clearing or synthetic proof is allowed. Empty/self-closing paths reuse existing writer checks without fabricated leaves.
+
+Complete ALL previous/final paragraph mutations before concatenating. Prefix sums use final entry lengths, including original whitespace. Shift each entry's local ranges exactly once into the cell, then account once for actual root restoration using the existing checked shift_leaf_publications at :13393. Verify all resulting slices before handing them to the actual observer. Existing equal-length splice_leaf_publications :13411 is retained only for the indexed route.
+
+### Private callables and renderer construction paths
+
+Keep these helpers in their existing owner files. No new external API except CT_Tc's utility is proposed. A concrete implementation signature for cell-local mark transport is:
+
+`fn mark_previous_cell_paragraph<'a>(output: &mut [(EmittedOwner<'a>, String)], leaves: &mut [Vec<LeafPublication>], kind: &str, bindings: &[(String, String)], metadata: &mut Metadata<'_>) -> Result<PropertySide<'a>>`
+
+It performs the existing mark operation plus the checked source-tail proof above, and requires output/leaves lengths to agree before mutation. It is not a forwarding wrapper: it owns the actual occurrence remapping. For no eligible previous paragraph, call the same existing mark routine so the original adjacency error is preserved. Do not substitute a preceding table or ordinal neighbor for an actual paragraph.
+
+The concrete new private preflight callable on XmlTree is:
+
+`fn observed_cell_merge_chain(&self, parent: usize, child_slot: usize, state: &RenderState<'_>) -> Option<Vec<usize>>`
+
+The returned vector contains the actual first paragraph through the retained terminating paragraph, in contiguous parent child order. None means preserve the original observer refusal. It reads existing tree/source facts and selected marker predicates only, with no rendering, state mutation, new revision selection or error replacement. It proves all stated scope, kind, parent, chain, grammar and gap restrictions before any descendant render. Recompute nothing from equal text or model ordinal. It must check all indices/ranges without panic. Returning a vector is bounded by that actual cell chain, not the entire document.
+
+Keep render_merged_paragraphs' existing signature. Its admitted nonempty-observer branch records child-local shifts around actual render calls. Its empty-observer branch executes the original rendering statements and namespace/property selection without the new preflight or source-gap scan. The outer merge append branch selects the proven chain for an observer and the unchanged existing discovery loop for no observer. No new RenderState field, protocol flag or alternate authority is needed.
+
+There are exactly two RenderState construction sites. The public document candidate resolver at revision.rs:608 initializes empty leaf_elements, leaf_ranges and leaf_updates. render_with_source_ranges at :1076 initializes selected elements and parallel None ranges, then renders the root and performs its existing root-prefix shift. The ordinary resolver :774 passes an empty list into this second site. The text-leaf observer :780 validates whole qualified t/delText elements before selecting them. The publication-root observer :835 uses the same second constructor with nontext roots and therefore MUST fail the new all-text eligibility check. Both construction paths keep their current scope, resolution, retirement preparation and discarded behavior. No whole-list shift is added at construction or root completion.
+
+### Same-owner revision observer transport
+
+The actual production consumer is paired textbox projection at comparison.rs:24253-24317, which calls resolve_story_xml_with_leaf_ranges with Resolution::Accept and RevisionScope::Ids. Ordinary resolution at revision.rs:774 supplies no leaves. Publication-root transport also shares RenderState, so a generic nonempty-observer bypass would admit unrelated F362/field roots and is prohibited.
+
+At the existing paragraph merge refusal site, allow only a bounded positively proved leaf-observer case: Accept plus Ids, all observed elements actual qualified t/delText leaves under qualified runs, a contiguous chain of semantic qualified p siblings directly under the SAME semantic qualified tc, and an actual terminating paragraph whose selected mark is retained. No crossed table, retained-table removal, transparent/opaque intervening owner, or missing merge partner. Sibling intervals between chain paragraphs must be ASCII whitespace as well, so existing gap relocation cannot move independent source. Within each paragraph only inter-element intervals are subject to the gap check, not literal text inside qualified leaf elements. Source ancestry and semantic_element authority both apply, with modeled qualified tc and p owners and qualified run ownership of every observed t/delText. Parent must be the actual immediate tc, not merely some ancestor tc. Chain paragraphs must have at most one direct pPr in first position, and selected descendants continue through existing validations. Foreign QName lookalikes and qualified elements under opaque ancestors do not acquire authority. Reject, All/Author/DateRange/Id observers, nontext publication roots and other parent contexts retain the existing observer refusal at its original point. Preflight eligibility there without executing fallible descendant rendering, so unsupported cases retain that first error.
+
+For the admitted observer chain, require paragraph-internal intervals outside element children to be ASCII whitespace only. Meaningful omitted comments/PIs/CDATA/text refuse rather than disappear. Preserve the existing ordinary empty-observer merge implementation and byte output exactly. The bounded observer uses the same actual current opening, retained last pPr, relocation namespaces, selected descendant validations and closing bytes as render_merged_paragraphs at revision.rs:3384. It changes only where actual rendered leaf ranges are recorded. Before each pPr/child render take leaf_updates.len(), render using the actual current namespace frame, then shift ONLY that newly updated suffix by the exact append offset in the merged paragraph. At the parent append take a separate mark and shift only that merge's updates by the actual parent output length after the existing sibling-gap writes. Removed leaves stay None, retained leaves keep their physical source ordinal. Outside-chain and earlier updates are not shifted again. The two new append shifts compose with the existing p/cell/ancestor opening and root-prefix shifts, each for its own coordinate frame only. At every append the mark is taken before rendering that child/chain and only leaf_updates[mark..] is moved. Do not apply the entire chain shift separately to each prior child after it has already been appended. Observe a later sibling outside the chain to catch accidental global shifts. Check offset arithmetic/range bounds in the new observer branch without changing the ordinary branch's execution.
+
+Do not weaken the separate property replacement guard at revision.rs:2588-2595. It is reached only under Resolution::Reject, whereas the real paired projection is Accept/Ids. Public Reject has empty leaves, and direct observer Reject must retain its existing refusal. Both guards receive explicit controls. If the actual L02 fixture exposes another unsupported operation, retain the refusal and revise this contract through independent review. Do not silently broaden observer authority or drop L02.
+
+### Existing public signatures and defaults
+
+Native retains `Document::compare(&mut self, edited: &Document, author: &str, timestamp: &str) -> Result<Vec<ComparisonDiagnostic>>` and `compare_with_options(&mut self, edited: &Document, author: &str, timestamp: &str, options: &ComparisonOptions) -> Result<Vec<ComparisonDiagnostic>>`. Timestamp/options validation precedes staging as today. Accept/reject all take no public operand and return Result<usize>. Existing author, date-range and id selectors keep their arguments and matching semantics. Zero selected revisions returns the existing zero/no-op result without new markers.
+
+Python retains `Document.compare(edited: Document, author: str, timestamp: str, *, granularity="run", ignore_formatting=False, ignore_whitespace=False, ignore_fields=False, ignore_comments=False, ignored_stories=None) -> tuple[ComparisonDiagnostic, ...]`. Granularity remains the existing run/word/character literal. ignored_stories remains a sequence of existing story-kind literals or None, with None and [] selecting the existing no-extra-ignore policy. This repair neither changes explicitly invalid None handling for required string/Boolean arguments nor introduces numeric coercion. `Document.revisions -> tuple[Revision, ...]`, `accept_all() -> int`, `reject_all() -> int`, the by_author(author: str), in_date_range(*, start: str, end: str) and revision_id(id: int) resolution methods remain unchanged. Binding failures retain their existing rdocx_to_pyerr mapping. Conservative publication occurs only for a changed staged package and retains its existing held-owner invalidation policy. Test held/fresh state on success and failure, rather than assuming reopen proves live-handle validity.
+
+CLI retains its existing compare original/edited paths, author/timestamp/options/output and JSON policy, plus revision-list and accept/reject selection commands. No route-specific flag or hidden option is added. Native input/output comparisons, installed Python tuples and CLI result JSON are observed as their actual distinct public representations.
+
+## Consumer map
+
+| Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
+|---|---|---|---|
+| Physical cell alignment | compare_row :19314 and compare_control_content SdtContent::Cell :19975 call compare_cell_from_xml | Same retained cell source, namespace frame, typed control placement, no row.cells mutation | Compare candidate, diagnostics, literal tracked XML, both destinations, reopen |
+| Public Native | Document::compare and compare_with_options at comparison.rs:1128/:1138 return Result<Vec<ComparisonDiagnostic>> | Existing defaults, staged original mutation, edited source untouched, no signature change | Before/after bytes and handles, save/reopen, repeat actual story_revisions |
+| Revision destination | Native accept_all/reject_all at revision.rs:507/:512 return Result<usize>, existing author/date/id selectors | Existing selected revision policy, retained unselected owners, no observer for ordinary public calls | Resolution count/kind/author/id, literal per-owner destination and repeated resolution |
+| Source occurrence restoration | Paired textbox compare at :24253, leaf observer :24298, restore_resolved_leaf_occurrences :13558 | Actual owner/ordinal/scalar/physical/domain/action proof, same-owner tc observer admission only | Nonempty ranges before mark, final slices, resolved map, restored metadata, later siblings |
+| Python | Document.compare in rdocx-py/src/document.rs:15256, revisions getter :17312, accept/reject :17336 and published stubs _rdocx.pyi:1223/:1538 | Run default and existing false ignore defaults, explicit options, installed source-qualified wheel, existing held handle invalidation | Actual public call, tuple revisions, both saved/reopened destinations, strict typed use |
+| CLI | commands.rs compare :1995, revision_list :1776 and resolve_revisions | Existing option parser and selection policy, no new flags | Same package and options, actual exit/result, both outputs and reopen |
+| Lower classification | CT_Tc parser/writer and new raw_is_root_attributes | Sentinel AND bytes, exact carrier equality, actual lower source, additive utility only | Imported read, no-edit write, structural comparison, saved lexical preservation |
+
+Python exposes the revisions tuple getter. Native story_revisions is not a Python method. Native-only tests cannot prove the installed Python/CLI routes. No collection getter, numeric conversion, measurement unit, new absence/default representation or new handle contract is introduced. Existing binding None/empty/default conversions remain unchanged and are tested through existing public options rather than a new conversion layer.
+
+## Behavior contracts and evidence
+
+| Surface or placement | Exact behavior and boundary examples | Primary source identity and location | Local discriminator or pending evidence |
+|---|---|---|---|
+| Qualified tc | tcPr remains first, existing paragraph/table/control children retain legal order and final paragraph ownership | CT_Tc parser/writer table.rs:2433-2783, cell spans :25201 | A2/A4/A6, source-shaped XML and model assertions |
+| Exact indexed route | Same count and same pairwise kind preserves successful bytes and late first errors, including genuine raw extras | comparison.rs:19392-19488 | A1, differential old/fixed result bytes and exact errors |
+| New structural route | Only paragraphs unmatched, all nonparagraph anchors paired, valid final p retained | align/pair_gaps and actual cell source | A2/A4/A5 |
+| Opaque/source gaps | Newdomain significant interior gaps refuse atomically, shell boundary bytes retained, legacy gaps unchanged | CT_Tc parser ignores nonmodel events, physical spans remain authority | A4 positive and negative gap controls |
+| Terminal properties | Existing original/edited PropertySide rules, no lost pPr/rPr, final mark legal under both actions | mark_previous_paragraph :14540, final_paragraph :14646, revision :2792/:3384 | A2/A6/L01/L02 |
+| Private observer | Exact leaf ranges after prefix and merge changes, restricted Accept/Ids same-tc chain, other guards retained | revision.rs:780/:2588/:2792/:3384, comparison.rs:24298/:13558 | A6/A7, nonempty actual leaves and refusal controls |
+| Public publication | Error::Other through existing result, no source/relationship/model/owner mutation on refusal, original-side ignored values retained | compare_with_options staged transaction and HLD10 | A5/A8 |
+| Root-attribute utility | Additive pub fn, Boolean conjunction, no new XML acceptance, no binding exposure | table.rs:2783/:2924, text.rs:370/:974 | A3, actual lower and upper users |
+
+## Dependency readiness
+
+Formal dependencies remain none. F293's reviewed empty-cell span/discardability contract and its integrated c4e99df1 source are preservation constraints, not permission to call unfinished capability Done. F375 Source9 row-cell-vector rebasing is in progress. This story edits cell CONTENT only and never row.cells, gridSpan, vMerge, omissions or F293 discardability, so no formal dependency is invented. Recheck these actual source contracts before claim.
+
+D08-D11 remain F389 final union debt and D12-D13 F390 final union debt. Preserving these inputs does not mark those pending/unclaimed providers implemented or make them a hidden F388 local gate. The full 13-pair integration run waits for their reviewed implementations. If F388 implementation actually needs their behavior to pass D01-D07/R01/R02 or changes their owner contract, stop and revise dependency and source applicability explicitly before claiming it ready. No donor PR stack dependency is adopted.
+
+## Acceptance criteria
+
+| ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
+|---|---|---|---|---|---|
+| A1 | Same-count same-kind cells, successful/raw/late-error controls | Exact old output bytes, diagnostics and first error, source unchanged on refusal | Native and existing indexed cell consumers | cell_alignment_legacy_dispatch | Final integrated stability/harness |
+| A2 | D01-D07, X01-X03, exact R01/R02 | Literal tracked child order and legal final p, Accept gives edited and Reject original under existing ignore policy, neighboring cells/grid/relationships exact | Native direct/control/nested cells | cell_alignment_paragraph_changes | Installed/CLI and full union |
+| A3 | Carrier true/wrong position/wrong bytes/foreign prefix/unequal lexical carrier | Both-part classification, no stripping or new raw admission | Lower writer and Native | cell_alignment_root_carriers | Additive API/package rider |
+| A4 | Paired nested table/control, zero/one/many surrounding p, original/edited meaningful gaps and raw/wrapped owners | Only supported paragraph domain succeeds, table/control anchors and shell bytes retained, unsupported atomic refusal | Native direct and typed-control cells | cell_alignment_source_anchors | Schema and actual Word final debt |
+| A5 | Fields/bookmarks/comments, ambiguous overlapping identities, complete/uncarried fields, later independent failure | Existing source-qualified guards and first errors, whole original/edited package and handles unchanged on refusal | Native compare + Python/CLI refusal | cell_alignment_refusal_atomicity | Same installed/public input |
+| A6 | L0 then L01 final insertion and L02 final deletion with real nonempty source leaves | True consumer reached, exact ranges/slices/physical occurrence metadata after terminal prefixes and merge, no clearing | Real paired textbox and ordinary Native destinations | cell_alignment_leaf_transport | Source-qualified installed exercise and final qualification |
+| A7 | Observer Reject/property replacement, All/Author/Id/DateRange, nontext roots, other parents, table crossing and significant gaps | Existing observer/property refusal retained, ordinary no-observer output unchanged | Private real renderer, public empty-observer path | cell_alignment_observer_boundaries | No broader capability claim |
+| A8 | Omitted/default and explicit Run, Word, Character, relevant individual ignores and reporter combined mode | Existing defaults/ignored left bias, diagnostics informational only, original unchanged where no effective change | Native, Python compare, CLI | cell_alignment_options | Source-qualified installed 3.9/3.12 and CLI |
+| A9 | Both destinations saved/reopened and compared again | Actual story_revisions empty on second comparison, no temporary revision leaks, correct resolution counts and selected/unselected retention | Native story_revisions, Python revisions tuple, CLI revision-list | cell_alignment_lifecycle | Same complete public package inputs |
+| A10 | All thirteen exact donor inputs, each distinct | D01-D07 local result, D08-D13 retained separate cross-story results/debt, no omission or diagnostic-only success | Native and final installed union | cell_alignment_donor_union | F389/F390 readiness plus final union |
+| A11 | Imported alias/default/foreign namespaces, held original/edited owners, properties and related-story cell contexts | Original physical owner and QName authority retained, no ordinal substitution, atomic failure | Native and installed supported stories | cell_alignment_owner_identity | Full scoped/source qualification |
+| A12 | Final integrated sprint result | 49 unchanged baselines, seven samples, full verify, actual native Word/session, F286 resources and all applicable risk riders | Final integrated source/artifacts | Local results do not discharge | Mandatory final sprint gates |
+
+### Literal intake matrix
+
+Definitions below mean the exact closure bodies in the preserved verified donor function, not approximate prose fixtures. P(text) has xml:space=preserve. one=P("Open the window,"), two=P("then wait a while."), three=P("Close the door."), merged=P("Open the window."). in_cell wraps Lead., a two-cell table with changed first cell and unchanged second P("x"), then Tail. nested is the one-cell inner table with P("inner"). control(content) is the exact around-wrapped sdt/sdtContent closure. linked and heading retain the donor's exact local anchor/bookmark/Heading1 closures. The exact helper/body reference is the retained `F388-cell-alignment-readiness2/DONOR-FUNCTION-REFERENCE.rs.txt` and 13-pair JSON. Do not reconstruct its identities from an external raw-media response.
+
+| Pair | Original -> edited exact recipe | Owner and proving A-ID |
+|---|---|---|
+| D01 | in_cell([one,two,three]) -> in_cell([merged,three]) | F388 A2 |
+| D02 | in_cell([merged,three]) -> in_cell([one,two,three]) | F388 A2 |
+| D03 | in_cell([one,two,three]) -> in_cell([two,three]) | F388 A2 |
+| D04 | in_cell([one,two,three]) -> in_cell([one,two]) | F388 A2 |
+| D05 | in_cell([one,two]) -> in_cell([one,two,three]) | F388 A2 |
+| D06 | in_cell([one,two,three]) -> in_cell([merged]) | F388 A2 |
+| D07 | in_cell([one,nested,two,three]) -> in_cell([merged,nested,three]) | F388 A2 |
+| D08 | in_cell([P("Call the desk.")]) -> in_cell([linked("Write to ","the desk")]) | F389 A10 debt |
+| D09 | Exact inverse D08 | F389 A10 debt |
+| D10 | Lead. + P("Call the desk.") -> Lead. + linked("Write to ","the desk") | F389 A10 debt |
+| D11 | control([P("One."),P("Call the desk.")]) -> control([P("One."),linked("Write to ","the desk")]) | F389 A10 debt |
+| D12 | around(linked("See ","the site")+P("Old text.")) -> around(linked("Look at ","the site")+heading("New heading",1,"_Toc1")) | F390 A10 debt |
+| D13 | around(linked("See ","the site")+heading("Old heading",1,"_Toc1")) -> around(linked("Look at ","the site")+P("New text.")) | F390 A10 debt |
+| X01 | in_cell([one,two,three]) -> in_cell([one,three]) | F388 A2 isolated middle deletion |
+| X02 | in_cell([two,three]) -> in_cell([one,two,three]) | F388 A2 first insertion |
+| X03 | in_cell([one,three]) -> in_cell([one,two,three]) | F388 A2 middle insertion |
+| R01 | Exact issue453case1 synthetic merge pair/package, not just a reduced donor closure | F388 A2, preserve original package helper and rIdLink external relationship |
+| R02 | around(table([cell([P("One two three."),P("Four.")])])) -> around(table([cell([P("One two"),P("three."),P("Four.")])])) | F388 A2, reporter one-cell split and original helper/package |
+
+Both reporter inputs use the pinned issue body, including its relationship context. No confidential original is available or requested. Reporter output from released 0.16.4/0.17.0 remains attributed history. Every D row is retained under both donor modes, default Run and Word+ignore_fields+ignore_formatting. Per-cell/story/package destination assertions and actual revision emptiness strengthen the donor helper's diagnostics-empty check, never replace its literal inputs.
+
+## Test matrix
+
+| Case | Modes or state combined | Expected difference or agreement | Wrong implementation rejected |
+|---|---|---|---|
+| C01 legacy | Equal count/kinds, same and changed text, true raw extras and later invalid child | Byte/error-equivalent legacy route, no newdomain preflight | Catch-and-retry alignment or broad raw rejection |
+| C02 structure | D01-D07/X01-X03/R01/R02, direct and typed-control cells, nested table anchor | Literal destination cells, retained root/grid/tcPr and second cell, final paragraph legal | Zip truncation, child kind drift, row replacement, trailing paragraph fabrication |
+| C03 source | Correct/wrong carriers, aliases, same raw prefix at wrong position, ordered carrier mismatch | Exact source classification and atomic refusal | Prefix-only carrier authority or stripped attributes |
+| C04 gaps | Shell comment/PI, interior whitespace, interior significant comment/PI/CDATA/text on either side | Shell retained, whitespace emitted once, significant newdomain interior refuses | Silent parser event loss or edited-side opaque copying |
+| C05 boundaries | Complete field positive, partial/shared field negative, disjoint/shared bookmark/comment cases | Existing carried/disjoint policy unchanged | Donor Uncarried relaxation or cross-anchor field pairing |
+| L0 setup | Real issue425_guard_fixture textbox path with table/cell, repeated t leaves carrying x:unknown metadata | Actual nonempty captured publications and projection invocation confirmed | Fake hand-built ranges or dead test setup |
+| L01 | L0 changed paired p followed by final insertion, no-pPr and existing pPr/rPr, namespace-prefix growth, later sibling | Actual final XML range slices and physical metadata restored, both public destinations correct | Prefix offsets cached before previous-mark mutation |
+| L02 | L0 changed paired p followed by final deletion, same variants and repeated text | Actual nonempty Accept/Ids observer reaches the merge branch and carries each retained leaf, removed leaves None, ordinary destination correct | Existing blanket merge refusal, range clearing, equal-text remap or double shift |
+| C06 observer bounds | Reject property change and paragraph merge, nontext publication roots, other parent, crossed/retained table, significant internal gap | Existing first refusal and complete source atomicity | Blanket observer enabling or source-discard workaround |
+| C07 options | All three granularities, omitted vs explicit Run, each relevant ignore and reporter combination | Existing left bias and source ownership, actual revision kinds/counts | Diagnostics-empty treated as unresolved-revision emptiness |
+| C08 lifecycle | Selected author/date/id/all plus retained unrelated revision, both actions, save/reopen/repeat | Correct selected/unselected literal destinations and actual second comparison revision emptiness | Blanket resolution, ID drift or reopen-only assertions |
+| C09 public | Same R01/R02/D04/D05 and refusal through Native, installed Python, CLI | Same effective options/values, existing Python mutation handle policy | Native-only proof of bindings or guessed Python method |
+
+For L02 retain the actual wrapped preprojection bytes and actual nonempty ranges. Assert a temporary selected deletion paragraph-mark under the first direct p of the intended qualified tc, a retained terminating p, and observed source leaves in that chain. The real observer result must show that the mark was removed, the chain became the expected single actual paragraph, retained mapped slices equal the rendered qualified leaf elements, removed leaves map None, no temporary revisions remain and later sibling ranges remain correct. Those input/output assertions prove the mandatory merge was reached without inventing an event count or manually constructing a LeafPublication. The old-source result must record the actual observer refusal if that is the first reached failure. L0 failure to reach the observer invalidates the setup rather than producing a nominal PASS.
+
+No Cartesian suite is required. Every structural donor row runs in its two retained donor modes. Character and individual ignore discriminators use bounded R01/R02/L01/L02 and refusal examples. No unrelated collection getter, unit conversion or cache publisher exists in this diff. Other stories and opaque contexts retain existing policy, with positive controlled-cell coverage preventing a blanket wrapper refusal from passing.
+
+## Rejected alternatives
+
+- Catch old cell errors and retry alignment. This changes successful/error dispatch and conceals independent later failures.
+- Adopt the whole donor PR stack. Its broader field and heading/link rules belong to independently reviewed stories and unverified claims.
+- Prefix-only root carrier recognition or private sentinel copied into Native. Both lose the actual lower owner authority.
+- Serialize whole modeled cells or edit row.cells. Both expand source loss and F293/F375 ownership beyond this story.
+- Cache offsets before terminal edits, discard leaf proofs, or match equal text. None proves the physical occurrence range.
+- Remove the revision observer guard globally. Publication-root transport and unrelated parent/scope modes share that state.
+- Defer mandatory L02 to a hypothetical provider. The actual consumer is in this story and no such dependency is approved.
+
+## Test plan
+
+| Timing | Category | Test | Asserts |
+|---|---|---|---|
+| Local scoped | regression | Named cell_alignment_* cases and L0/L01/L02 in existing comparison.rs libtest carrier | Actual source-qualified old-source RED and repaired-source GREEN, exact failure cause retained |
+| Local scoped | regression/round-trip | Existing lower table.rs carrier cases plus new root classifier controls | Correct and false classifications, unchanged lower XML, additive method calls |
+| Local scoped | regression | Existing revision.rs carrier plus actual observer bounds | Current ordinary output identical, Reject/property guard retained, admitted merge ranges exact |
+| Local scoped | sensitivity | Real mutants disabling legacy predicate, admitting raw-prefix carrier, dropping nonparagraph anchor, recording premark offset, missing inner/outer merge shift, clearing observers and weakening property refusal | Each named discriminator actually fails under its relevant mutation, no invented mutant result |
+| Local completion | workflow | /microscope working and /verify --scoped F-X388, then prepare/integrate | Independent repeat passes reach 0 defects, 0 smells, 0 nitpicks, all HLD impact files updated |
+| Final integrated | public/integration | Existing installed Python3.9/3.12 controls with real Document.compare/revisions/accept/reject and strict typed use, existing CLI compare/revision-list/resolve | Same input/options/destinations and refusal, source-built artifact applicability and actual waits |
+| Final integrated | contributed acceptance | All 13 donor pairs and reporter packages after F389/F390 readiness | Separate rows/modes, literal package destinations and actual revision emptiness |
+| Final integrated | native/schema/oracle | Applicable schema checks and actual user's Word16.115 session, independent producer provenance where promised | Actual application observations, no synthetic native parity claim |
+| Final integrated | risk/union | /verify --full, unchanged 49-entry hash harness/seven samples, rustdoc/publish dry-run/.crate size, applicable WASM, installed typing/stubtest and /sprint-review | Once on final integrated source, required F286 NativeAll/PythonAll/RSS/timing and existing thresholds retained |
+
+The gate is **regression**. No tests, builds, prototypes or runtime classifier have run during design. The worker must use existing carriers, pinned Rust1.97.1, --locked --offline --jobs 2, RUST_MIN_STACK=8388608 and its own exclusive target in its claimed worktree. Source-bound failures, actual observer setup, mutant outcomes and background process waits must be recorded honestly. No worker whole-suite/oracle repetition, no new binary fixture, no baseline re-record. Interrupted or refused execution is not a pass.
+
+## HLD impact
+
+- `docs/hld/03-architecture.md`
+- `docs/hld/04-opc-and-packaging.md`
+- `docs/hld/10-bindings-spec.md`
+- `docs/hld/12-testing-strategy.md`
+- `docs/hld/14-development-backlog.md`
+
+## Risk routing
+
+Matched `.claude/skills/risk-routing.md` rows add their exact riders to the final integrated union:
+
+| Trigger | Added obligation |
+|---|---|
+| Parser/serializer | Read HLD04/06, preserve qualified sequence and unknown subtree bytes, bounded source-gap refusal controls and round-trip proof |
+| Published crate API | HLD10 and structural rules, additive CT_Tc method disclosure, cargo publish --dry-run and .crate size assertion |
+| XML creation/relocation in multiple parent contexts | Qualified tc grammar, final paragraph, typed control and opaque-wrapper controls, schema/actual Word evidence separate |
+| Shared semantic behavior across consumers | Same-input Native/Python/CLI compare/resolve/reopen, real leaf observer and held source policy |
+| Grammar/scope/empty collection | Zero/one/many surrounding paragraphs, explicit/default modes and invalid atomicity, no malformed empty-cell repair |
+| Compatibility/collection ordering | Pinned donor and reporter sources, exact original ordinal gap order and legacy path, no external parity inferred |
+| Contributed PR/new issue | Every B row and all13 literal pairs plus missing discriminators, exact reporter inputs and cross-story debt retained |
+| Completion/evidence adoption | Affected policy checks after actual status changes, independent review and final evidence source applicability |
+
+Bindings are exercised but their public conversion/signature is unchanged. The applicable installed/WASM riders are retained in the sprint union. No rendering/font algorithm, feature, crate graph edge, unit conversion, new file/module/trait/generic, cache or performance budget is added. Existing final F286 resource qualification remains mandatory and is not replaced by a new local timing threshold.
+
+## Hash harness
+
+Expected unchanged for the 49 immutable existing entries. New behavior concerns formerly refused comparison inputs. No baseline re-record or intentional existing sample delta is authorized by this contract. Any discovered delta blocks integration pending its own registered/reviewed resolution. Seven sample outputs remain final qualification.
+
+## Implementation checklist
+
+- [ ] Independent design contract review and approval before claim, current source/dependency applicability checked.
+- [ ] Preserve exact indexed branch and write actual source-bound local RED records for new structure and real nonempty observer cases.
+- [ ] Add the minimal lower CT_Tc classifier and use it from both actual consumers.
+- [ ] Implement explicit source-qualified paragraph-only alignment and gap/anchor/field/identity admission.
+- [ ] Implement cell-local final-string leaf assembly and proof-aware terminal mutation with no cleared proofs.
+- [ ] Implement only the bounded same-tc Accept/Ids observer merge transport, preserve ordinary and Reject guards.
+- [ ] Prove all local rows, actual mutations and first-error atomicity using existing test carriers.
+- [ ] Update exactly the listed HLD files, preserve final union/cross-story/native debts and run independent microscope to zero in all categories.
+- [ ] Perform scoped verification/prepare/integrate under the normal workflow. Final union remains explicit until actually passed.
+
+## Open questions
+
+No unresolved user product question is proposed. Standing INT rulings authorize adopting engineering recommendations and registering every actual finding without interrupting the user. This draft selects the minimal lower classifier, exact legacy predicate and restricted real observer transport. Actual independent full contract pass1 is clean with zero defects, zero smells and zero nitpicks. INT approval follows under the standing ruling.
+
+Q-S961-INT-193 is registered by INT in the shared records at metadata commit df1f0d45 and docs/hld/14-development-backlog.md:10794. It adopts the same-tc Accept/Ids observer direction above with revision.rs:2792-2795 and comparison.rs:24298 evidence, retains ordinary/Reject source policy, and grants no Source or runtime credit. This sole draft owns its concrete callable and proof obligations. Source implementation and real L0/L01/L02 outcomes remain unperformed, not an answered runtime fact. Word16.115 and independent native output evidence remain mandatory final debt, with no claim that donor or internal round-trip results qualify them.
+
+
+## INT approval
+
+Approved under the standing adopt-INT-recommendation ruling after actual independent full contract pass1, report94df747db9924a45f7fce06390dc2a0171c776e80124ad1359a592d6b7c35fa7. The assessed sole draft was283e6dd2bb8a6f0f5fa74f19c0d11edfc08f4454bad9c0af110728e6693809d3. INT read the entire contract and completed report. Q140/Q193 engineering recommendations are adopted without product-source or runtime credit. No claim, LOCAL provider completion or global draft-gate exception is granted. L0/L01/L02 feasibility and actual outcomes, all local and final evidence and F389/F390 final union debt remain pending.
