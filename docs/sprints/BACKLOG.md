@@ -1874,3 +1874,33 @@ Independent F387 observer-controls source pass1 a3e4a5e9 records D3 at carrier.p
 ## Observer carrier first error before persistence, Q-S961-INT-242
 
 Independent F387 observer-controls source pass1 a3e4a5e9 records D4 at carrier.py:425-436 and445. A genuine unit error E and saved traceback remain local until after required result persistence. If that persistence raises later F, the campaign owner records F as first and loses E. INT adopts ownership of actual E and its traceback before every required result, document, validation or persistence stage, with later F supplemental and fatal. Require genuine E plus real-record write and close fault discriminators, including the historical RED baseline path. This is a distinct observer-carrier consumer of the first-cause invariant previously exposed by Q231. Preserve source1 and obtain independent successor review before any unit grant.
+
+
+## Authenticated helper import dependency, Q-S961-INT-243
+
+Independent F387 observer-controls source pass2 8e77f42f records a new dependency gap at ADMIT.py:74 and84, carrier.py:625 and helper sprint_workflow.py:60-63. The preloader authenticates only helper bytes while genuine helper execution imports prose_check. A fresh isolated entry has neither an admitted dependency nor a protected cached module. This is a source-derived prerequisite failure, not an observed run. INT adopts exact Source6 prose member/full-row/hash admission and cached loading before helper imports, absence of ambient modules, protected identity-aware module restoration and fresh isolated valid/missing/drift controls. Preserve source2 and require independent successor review before execution.
+
+
+## Formatter exact environment applicability, Q-S961-INT-244
+
+Root actual formatter attempt3d96e3 exits0 but uses a smaller clean environment than the reviewed BUILD-PROTOCOL.json specifies. Root preserves its grant, actual request/response and raw output as UNADOPTED and issues a separate exact-environment run grant against the same verified new executable. Actual46b24d exits0 under the exact reviewed environment and yields39 length/hex frames,6groups/7items and empty stderr. Byte-identical first/second output does not waive the initial deviation. INT adopts independent runtime assessment before finite formatter-fact adoption. No rdocx module, compare, Error Debug, Source5 projection,48attempt or story Native acceptance follows.
+
+
+## Genuine final known-group declaration and joined ledger, Q-S961-INT-228 follow-up
+
+Root metadata-only assembly545928 issues actual41-key declarationc3cb02ed with acyclic genuine manifest anchors and immutable original8Root records/view. Actual independent proof review3da31832 records0defects0smells0nitpicks for finite final-group53604 facts only. Independent joined-ledger2 reviewcafd3d7f records0defects0smells0nitpicks for174contexts/2490 exposed resources and the explicit source-derived terminal/pipe facts. Both are bounded evidence, with broader producer/source/per-variant/final Root declarations and an executable control context still missing. No Code4 controls/P1/build authority, old index/lease rewrite, historical startup, earlier closure or global process completeness is supplied.
+
+
+## Complete unit operand source binding, Q-S961-INT-245
+
+Independent F375 admission-controls source pass3 eb9dd678 records D1 at context_adapter.py:265-273. The adapter authenticates only the supplied nonempty unit_fact_sources subset, leaving other helper operands unbound despite the promised original-fact correspondence. INT adopts exact literal key sets for each actual frozen consumer: lease/child/actual_wait/original for session facts and observation/view with actual raw references for final facts. Bind callable operands explicitly while expected context and argv remain fixed constants. Refuse missing, extra or mismatched original bindings before mutation or invocation, with valid complete and discriminating omission/extra/mismatch controls. This is source-only, no actual control failure is claimed.
+
+
+## Setup descriptor audit completeness, Q-S961-INT-246
+
+Independent F375 admission-controls source pass3 eb9dd678 records D2 at controls.py:268 and context_adapter.py:247-306,494,570,626. prepare_case and its direct-unit/general pre-alias IO omit the existing concrete CaseErrors audit. A real setup close failure can leave an actual descriptor outside both qualified maps, allowing an empty carrier FD roster despite an unqualified open resource. INT adopts passing the same case audit through every setup/unit_input/prepare/pre-alias read and write, retaining descriptor registration and actual same-descriptor close history on all paths. Cover genuine early read/write/close faults and never clear a map or substitute process exit for closure. Existing candidate-interval FD evidence remains valid. Q231 first-cause source closure does not close this separate setup-resource gap.
+
+
+## Historical reaped S28 leader typing, Q-S961-INT-247
+
+Genuine Source8 context assembly identifies a distinct typed-wait eligibility gap for S28 group leader55622. Its original lease records actually_waited and leaderReaped true while groupGone and leaseReleaseSafe remain false. Source8 proposed/source3/controller.py:457-479 refuses unsafe supervised waits and separately requires an ordinary child not be a group owner. The existing S28 bounded-member-nonchild exception correctly describes55624, not the reaped group leader. INT adopts a new tightly scoped historical reaped-but-unsafe S28 group-leader wait kind, bound to exact Source10/runtime/S28/PID/actual returned-wait/status/original unsafe records and the existing synchronous later S28 quiet boundary. Do not relabel it safe, ordinary or nonchild, repair old flags, duplicate census consumption or add a lifetime waiver. Preserve the detected draft author correction and leave the current typed wait missing. A separate schema successor, independent contract/source review, new discriminating controls and any current-consumer Root proof refresh are required. This is a source/data eligibility finding, not an observed run failure or invalidation of the distinct53604 Source8 source review.
