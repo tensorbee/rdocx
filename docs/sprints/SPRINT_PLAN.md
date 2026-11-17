@@ -5360,3 +5360,23 @@ Independent F375 admission-controls source pass3 eb9dd678 records D2 at controls
 ## Historical reaped S28 leader typing, Q-S961-INT-247
 
 Genuine Source8 context assembly identifies a distinct typed-wait eligibility gap for S28 group leader55622. Its original lease records actually_waited and leaderReaped true while groupGone and leaseReleaseSafe remain false. Source8 proposed/source3/controller.py:457-479 refuses unsafe supervised waits and separately requires an ordinary child not be a group owner. The existing S28 bounded-member-nonchild exception correctly describes55624, not the reaped group leader. INT adopts a new tightly scoped historical reaped-but-unsafe S28 group-leader wait kind, bound to exact Source10/runtime/S28/PID/actual returned-wait/status/original unsafe records and the existing synchronous later S28 quiet boundary. Do not relabel it safe, ordinary or nonchild, repair old flags, duplicate census consumption or add a lifetime waiver. Preserve the detected draft author correction and leave the current typed wait missing. A separate schema successor, independent contract/source review, new discriminating controls and any current-consumer Root proof refresh are required. This is a source/data eligibility finding, not an observed run failure or invalidation of the distinct53604 Source8 source review.
+
+
+## Exact quiet-observation reference binding, Q-S961-INT-248
+
+Independent F375 context-data pass1 bcbf1bde records all179 quiet projections with incorrect typed families or exact receipt pointers. The2 S24 entries use actor-child-custody and177 S28 entries substitute equal-value status/launch pointers for the original same group-observer receipt. INT adopts correcting every family and exact original reference, retaining generic corroboration and original history. Data4 is a proposal only until independent review. No source execution, Root authority, outcome adoption or P1 follows.
+
+
+## Complete candidate supplemental allowance, Q-S961-INT-249
+
+Independent F384 controls source pass1 6228c9e6 records a parent allowance gap at run_controls.py:702-719 and1053. Expected first E and planned supplemental F can hide an unrelated later G attached to the actual candidate error. INT adopts exact per-case object, phase, origin and occurrence allowances across every candidate channel, preserving all evidence and refusing foreign failures before admission. Add genuine E/F/G refusal and G-free companions. The explicit UNIT fault-composition seam cannot claim natural production order or full main-loader coverage. Controls2 remains unexecuted pending independent review and genuine Root admission.
+
+
+## Failed dependency child admission allowance, Q-S961-INT-250
+
+Independent F387 observer-controls source pass4 f619c992 records D1 at carrier.py:852-879 and985-992, ADMIT.py:230-232 and392-412. An expected failed child with original E and planned F can retain an unrelated required result fsync G, exit1, and still pass the parent superset check. INT adopts exact expected failed-child stage, provenance and occurrence allowance, rejecting all unrelated later errors while preserving custody. Require real E/F/G record, fsync and close refusal discriminators and E/F-only positive. This new parent consumer is distinct from the source-closed Q242 child first/fatal owner. No actual fsync failure or control execution is claimed.
+
+
+## Truthful failed-child initial module observation, Q-S961-INT-251
+
+Independent F387 observer-controls source pass4 f619c992 records D2 at ADMIT.py:382-393. A failed initial prose_check absence assertion can still publish fresh_initial_prose_absent true. INT adopts recording the actual state before assertion, false for observed presence and explicit unobserved for an unreached check, in both normal and failure custody. Add initial-present refusal and unreached-check discriminators. This is a source finding, not an observed ambient module. Preserve source4 and require independent successor review before any execution grant.
