@@ -1490,3 +1490,8 @@ Source2 qualify_stage reads and validates the restored original before retaining
 ## Custody enumeration errors, Q-S961-INT-180
 
 Root and the actual independent CP50 reviewer identified a new directory-enumeration defect after clean pass2. files uses os.walk without onerror. Unreadable roots or descendants can be omitted consistently, and three selected proof directories have no manifest or catalog that forces their omitted files to be read. Repeating the same incomplete membership does not qualify completeness. INT adopts explicit propagation of the actual enumeration OSError in a separately frozen successor, with unreadable-root and descendant discriminators. Preserve proposal2 and its clean review as historical. No capture or HOME copy has run, and no Source or custody data is changed by this finding. All exact payload, CAPTURE and fresh-destination guards remain required.
+
+
+## Documentary fixture empty directories, Q-S961-INT-181
+
+Actual CP50 capture1 exited1 before capture or HOME creation. The exact regular-member ancestry allowance correctly refused an existing empty directory inside the documentary C16 fixture. The canonical246-member packet and its source controls remain unchanged. INT adopts a separately frozen successor with explicitly enumerated, observed empty documentary directories and exact identity and emptiness guards, subject to independent review. No dynamic unknown directory, compiler Target, private fixture, symlink or cache waiver is permitted. Preserve proposal3, its historical clean review, the actual refusal log and the failed capture grant. No copy, repair, deletion or product acceptance is implied.
