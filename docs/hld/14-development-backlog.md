@@ -10467,7 +10467,7 @@ Registration is not a sole design plan, contract approval, Source lease or test 
 
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: none
+**Depends on**: F-X388
 **Test gate**: regression
 **Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
 
@@ -10479,6 +10479,8 @@ Design the actual trailing-paragraph rule for body, cell, block-control and rela
 
 Registration is not a sole design plan, contract approval, Source lease or test outcome. Use the normal design/start/implement/mutant/microscope/verify/prepare/integrate lifecycle, existing test carriers and actual runtime/artifact/semantic receipts. All shared preservation/rider/final gates above apply, including immutable49hash entries and seven samples.
 
+
+The genuine LOCAL F389-to-F388 dependency is registered under Q199 after independent contract review and provider gate adoption. Actual F388 Native/source/leaf/lifecycle/mutant/microscope/HLD/scoped/prepare/integrated-ancestor evidence is required before consumer implementation. Provider plan approval or reviewed status does not unblock this edge. Final Word/native/installed/schema/hash/resource/union and delivery-ledger debt remains separate.
 
 ### F-X390, Carry supported bookmarked heading boundaries during comparison
 
@@ -10840,3 +10842,8 @@ Actual independent F387 characterization protocol pass1 records D2. Its test ins
 ## Native diagnostic final first cause, Q-S961-INT-202
 
 Actual independent F387 characterization protocol pass1 records D3 at controller.py:215. An unprotected final summary write can replace an already retained supervisor/classification/guard failure. INT adopts protected final summary persistence, the original exception object and saved trace first, later receipt failures supplemental, and authentic fallback diagnostic or propagation when summary persistence fails. A receipt fault prevents clean admission. Preserve raw logs and finite owned wait/resource custody. No invented success, source application, compiler or runtime grant follows this ruling.
+
+
+## Approved terminal contract and genuine LOCAL edge, Q-S961-INT-199 adoption
+
+Actual independent full F389 pass2 and separate bounded F388 LOCAL amendment review each return0defects,0smells,0nitpicks, report17570a5d. INT adopts the exact reviewed provider gate mechanism first, with all five HLD impacts before scoped/prefix verification, then registers F389-to-F388 and approves the dependent design. Q198/Q199 are closed as contracts. Both stories remain unclaimed, and F388 implementation, actual local evidence and integrated prefix completion remain pending. The global draft gate and every final native/Word/installed/schema/hash/resource/CI/SemVer/union/ledger gate remain intact. Approval is not completed provider capability.

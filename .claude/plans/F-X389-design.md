@@ -1,12 +1,12 @@
 # F-X389, Preserve final paragraph terminators through hyperlink comparison
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
-**Depends on**: none
+**Depends on**: F-X388
 **Test gate**: regression
 
-Private sole-draft preparation only. The formal shared dependency is currently none. This draft proposes a genuine LOCAL F389-to-F388 edge and a reviewed F388 LOCAL gate amendment before dependent approval. No provider implementation, Source grant, runtime result or independent approval follows from this preparation.
+Approved sole design after actual independent full contract pass2 and prior INT adoption of the independently reviewed F388 LOCAL provider amendment. The formal F389-to-F388 LOCAL edge is registered. Provider implementation/completion, Source grants and runtime results remain pending. The global draft gate still blocks new claims.
 
 ## Problem
 
@@ -90,12 +90,17 @@ fn compare_cell_aligned_from_xml(
     metadata: &mut Metadata<'_>,
     diagnostics: &mut Vec<ComparisonDiagnostic>, original_xml: &str,
     aligned: Alignment, carried: &CarriedParagraphs,
+    terminal_pair: Option<&TerminalHyperlinkPair>,
 ) -> Result<String>;
 ```
 
+The F389 terminal caller retains the actual owned `Option<TerminalHyperlinkPair>` returned by replace_changed_paragraph_runs and passes `terminal_pair.as_ref()` into this extracted emitter. Its Some value borrows only the local record's owned strings and bindings, not Metadata or a SourceSnapshots frame, for the duration of the call. Mutable Metadata emission can therefore allocate ids without invalidating or conflicting with that immutable witness. The unchanged F388 structural route passes None. These are two real current callers of the F389-owned extraction after provider integration, not a parameter/hook added to F388 for a future consumer.
+
+Within the emitter, Some(pair) must correlate its original/edited input indices to exactly the admitted deletion and insertion entries of the supplied alignment, with complete matching source/binding custody and no duplicate consumption. Call restore_terminal_hyperlink_shells on each corresponding emitted paragraph using that side's stored actual source/bindings and actual generated destination frame. Finalize the deleted entry immediately after its whole-paragraph publication, then the final inserted entry after final_paragraph. The subsequent existing pPr mark mutation changes no hyperlink shell. Complete this source-shell finalization before concatenation, final prefix-sum leaf offsets, cell root restoration and proof publication. None performs no terminal source lookup/reconstruction and retains the existing F388 emitter work. An unexpected pair/index/source contradiction is an atomic error, never recomputed eligibility, a hidden metadata side channel or a post-assembly guess.
+
 It owns the actual source/root/carrier/gap/anchor validation, final-string emission and proof remapping already required and implemented by F388. It validates complete index coverage/order, paragraph-only unmatched entries and paired nonparagraph anchors before publishing. It is not a generic trust-the-caller string emitter. Current indexed extra_xml/formatting/error behavior remains unchanged outside the explicit F389 terminal admission.
 
-In compare_cell_from_xml, before the unchanged samecount/samekind indexed route, recognize only a final cell pair admitted by the same terminal source-qualified helper. Run the existing option-aware align/pair_gaps/replace_changed_paragraph_runs and source-qualified F388 admission, then use the extracted aligned emitter. Other new structural input remains F388's path. Noneligible same-count cases stay on the exact F388 indexed path with no catch/retry. Do not change compare_paragraph globally or duplicate the complete cell source framework. Typed controlled cells use their actual source-qualified owner, not a guessed row ordinal.
+In compare_cell_from_xml, before the unchanged samecount/samekind indexed route, recognize only a final cell pair admitted by the same terminal source-qualified helper. Run the existing option-aware align/pair_gaps/replace_changed_paragraph_runs and source-qualified F388 admission, then pass the actual returned pair by optional borrow into the extracted aligned emitter. Do not pass None for an admitted F389 terminal route. Other new structural input remains F388's path. Noneligible same-count cases stay on the exact F388 indexed path with no catch/retry. Do not change compare_paragraph globally or duplicate the complete cell source framework. Typed controlled cells use their actual source-qualified owner, not a guessed row ordinal.
 
 The new terminal route still requires F388's exact retained root carriers, absent genuine cell extras, supported source intervals, paired tables/controls, namespace closure, final legal cell p and checked proof bounds. Current cell root/tcPr, row/grid/span/omissions, other cells and nested tables remain unchanged. No row.cells mutation or F293/F375 classifier expansion occurs.
 
@@ -133,7 +138,7 @@ Keep ignore_fields original-side cached NUMPAGES in an unaffected footer. Accept
 |---|---|---|---|
 | Body and related stories | compare_body_impl, compare_story_inner_impl and actual story document projection -> replace_changed_paragraph_runs | Existing real owner order, relationship graph, held mark guard and section source | Compare, inspect pending XML/revisions, both resolutions, save/reopen and second compare |
 | Block controls | compare_control_from_xml -> compare_control_content alignment and existing final assembly | Actual block context, sdtPr metadata/type/binding refusal, source gaps and control envelope | Same lifecycle, direct and nested |
-| Physical cells | compare_row and typed control cell -> compare_cell_from_xml -> F389 extraction of implemented F388 aligned emitter | Actual source frame, exact carriers/gaps/anchors, leaf buffers and final p | Same lifecycle, neighboring cell and nested table assertions |
+| Physical cells | compare_row and typed control cell -> compare_cell_from_xml -> F389 extraction of implemented F388 aligned emitter, Some(actual borrowed pair) for F389 and None for existing F388 structure | Actual per-entry original/edited source-shell finalization before final assembly/proof/root shifts, exact carriers/gaps/anchors, leaf buffers and final p | Same lifecycle, neighboring cell and nested table assertions |
 | Paired textbox | Existing actual VML/DrawingML host projection, real Accept/Ids leaf observer | Qualified wrapper body/block-control only new no-in-chain-leaf exception, F388 tc path unchanged | Actual preceding source leaves, wrapped/resolved maps and retained metadata |
 | Native public | Document::compare / compare_with_options -> Result<Vec<ComparisonDiagnostic>>, story_revisions -> owned snapshots, accept/reject all/selectors -> Result<usize> | Existing Run default, option validation, RFC3339 time, staged package atomicity | All pending/resolved/reopened/second-comparison observations |
 | Python | Existing Document.compare keyword surface, revisions tuple, accept_all/reject_all and author/date/id methods | Same effective options, installed artifact, Conservative changed-package publication and held handles | Same source package, both destinations, actual tuple and second public compare |
@@ -156,11 +161,11 @@ No public API, numeric field, unit, None/empty conversion, model collection life
 
 ## Dependency readiness
 
-F388 is approved and unclaimed, with implementation and the global draft gate still pending. It is not LOCAL completed. Root must register the genuine F389-to-F388 LOCAL dependency in the existing HLD/sprint/run records after independent contract review. F389 approval also requires an independently reviewed F388 amendment defining the real provider LOCAL gate. The amendment adds no unused product callback/parameter for F389. F389 owns the extraction above after consuming an integrated implemented provider.
+F388 is approved and unclaimed, with implementation and the global draft gate still pending. It is not LOCAL completed. INT has adopted the independently reviewed genuine provider LOCAL gate and registered F389-to-F388 in the existing HLD/sprint/run records. The active provider contract SHA256 isdcd3783944f7bdab532e32d9b84982face51f0d11045cafced75dc23255706d4. The amendment adds no unused product callback/parameter for F389. Actual implemented, verified and integrated provider LOCAL completion is required before any F389 claim. F389 owns the extraction above after consuming that implemented provider.
 
-Required F388 LOCAL gate: actual source-qualified local A1-A9 native cases, including its D01-D07/X/R structural destinations, exact legacy/error route, correct lower root carrier classification, significant-gap/raw/anchor/field refusals with package atomicity, real nonempty L0/L01/L02 cell leaf mappings and restricted observer bounds, both pending/resolved save/reopen and actual subsequent comparison emptiness. Meaningful provider mutants, independent microscope 0 defects/0 smells/0 nitpicks and F388-bound scoped verification must pass. A structured prepared handoff must retain source/build/actual wait receipts and all final debt, and its integrated source must be an ancestor of F389's claimed Base. Root may use only an approved genuine LOCAL dependency-prefix checkpoint under WORKFLOW, not plan approval or oracle-only future promises.
+Required F388 LOCAL gate: implement ALL five named provider HLD impact files before local scoped verification, structured preparation and the integrated dependency-prefix checkpoint. The exact files are docs/hld/03-architecture.md, 04-opc-and-packaging.md, 10-bindings-spec.md, 12-testing-strategy.md and 14-development-backlog.md. Retain all original F388 local obligations, including actual source-qualified local A1-A9 native cases, including its D01-D07/X/R structural destinations, exact legacy/error route, correct lower root carrier classification, significant-gap/raw/anchor/field refusals with package atomicity, real nonempty L0/L01/L02 cell leaf mappings and restricted observer bounds, both pending/resolved save/reopen and actual subsequent comparison emptiness. Meaningful provider mutants, independent microscope 0 defects/0 smells/0 nitpicks and F388-bound scoped verification must pass. A structured prepared handoff must retain source/build/actual wait receipts and all final debt, and its integrated source must be an ancestor of F389's claimed Base. Root may use only an approved genuine LOCAL dependency-prefix checkpoint under WORKFLOW, not plan approval or oracle-only future promises.
 
-The unchanged final F388 HLD/publish/native/installed/schema/hash/resource/seven-sample/Word16.115 union remains due. A provider LOCAL completion must not delete F389/F390 cross-story 13-pair debt. F293/F375 row/cell-vector rules and F348 anchor semantics are preserved without a fabricated completed dependency. No provider implementation or started consumer is claimed now.
+The actual provider HLD impact is local work and is not deferred. Final F388 publish/native/installed/schema/hash/resource/seven-sample/Word16.115 qualification and final AS_BUILT/SPRINT_TRACKER completion ledgers remain due under the unchanged sprint union. A local prefix does not discharge or prematurely write those ledgers. A provider LOCAL completion must not delete F389/F390 cross-story 13-pair debt. F293/F375 row/cell-vector rules and F348 anchor semantics are preserved without a fabricated completed dependency. No provider implementation or started consumer is claimed now.
 
 ## Acceptance criteria
 
@@ -168,7 +173,7 @@ The unchanged final F388 HLD/publish/native/installed/schema/hash/resource/seven
 |---|---|---|---|---|---|
 | A1 | D08-D11 exact donor inputs, all four gain/loss placements after adding missing body/control inverse cases | Separate pending XML, actual revision kinds/counts and literal destinations, hyperlink shell remains outside run revisions | Native body/cell/control | terminal_link_donor_pairs | All13 final union |
 | A2 | Zero/one/many preceding paragraphs, gain/loss, both link forms | Terminal pair is two emitted owners, old mark has ordered ins+del, new terminator retained, minimal exact fixture count5 with direction-specific kinds | Native and public representative cases | terminal_link_zero_and_preceding | Installed/CLI/schema/Word |
-| A3 | Samecount/samekind final cell, preceding table/control and unrelated cell | Only new qualifying domain uses implemented F388 emitter, cell root/grid/tcPr/other cells unchanged, legal final p | Direct/nested/typed-controlled cell | terminal_link_cell_provider | Provider LOCAL edge/qualification |
+| A3 | Samecount/samekind final cell, preceding table/control and unrelated cell | Only new qualifying domain uses implemented F388 emitter with Some(actual pair), source-qualified alias/unknown-attribute/external-id shells restored before assembly, existing F388 None unchanged, cell root/grid/tcPr/other cells unchanged, legal final p | Direct/nested/typed-controlled cell | terminal_link_cell_provider | Provider LOCAL edge/qualification |
 | A4 | Distinct pPr, mark rPr, body section and original unknown property source | Both destinations retain exact intended property values and raw authority, extra property revision kinds asserted | Body/cell/control/related stories | terminal_link_final_properties | Native Word final qualification |
 | A5 | Real paired textbox, preceding changed p with nonempty x:unknown leaves, terminal body/block-control gain/loss and cell control | Real observer reached with earlier ranges and no in-chain leaves, maps/source metadata exact, normal cells use F388 proof, all refused bounds retained | VML and DrawingML separately | terminal_link_projection_leaves | Real installed/native-host inputs |
 | A6 | Local anchor and exact reporter rIdLink, alias bindings, id+anchor, same id/different owner graph | Target/type/mode and lexical attributes/children preserved at actual owner, foreign-id/local positive and original graph errors retained | Main/header/footer/comment/note/story placements admitted today | terminal_link_owned_graphs | Actual schema/Word/installed graphs |
@@ -199,7 +204,7 @@ F388 owns D01-D07 and F390 owns D12-D13. The final complete thirteen-pair union 
 | T1 | D08-D11 plus body/control loss | Exact two-owner pending source and complete both destinations | Repair cell only or donor gain only |
 | T2 | Body/cell/block-control, zero/one/two preceding, gain/loss, local/external | Old ins-before-del mark and retained new terminator, count5 for exact no-pPr fixture | Dummy paragraph, earlier-owner mark or global guard removal |
 | T3 | Original left jc/mark-bold, edited right jc/mark-italic | Existing final property writer emits exactly one pPrChange and one rPrChange in addition to minimal5, both literal resolved formatting values | Lost mark/pPr or edited-only properties on Reject |
-| T4 | Related header/footer with same rId pointing to distinct External targets, qualified aliases/id+anchor | Own graph and exact source, no local remap of qualified-id anchor | Main-part graph or prefix-string qualification |
+| T4 | Cell plus related header/footer with same rId pointing to distinct External targets, qualified aliases/id+anchor | Own graph and exact source, no local remap of qualified-id anchor | Main-part graph or prefix-string qualification |
 | T5 | Footer NUMPAGES original3/edited4, ignore_fields True with new link elsewhere | Original cached3/Field owner on accepted side, changed supported link present | Whole edited raw equality or Field dropped to pass |
 | T6 | Root/cell extras, meaningful interior gaps, empty/nested link, table/opaque last owner | Current refusal or source-exact legacy behavior, complete package atomicity | Opaque drop, dummy terminator or broad donor Uncarried relaxation |
 | T7 | Shared marker id/name/comment anywhere across input containers, disjoint target elsewhere | Duplicating case refuses, local target remains valid | Direct-pair-only inventory or blanket marker rejection |
@@ -209,6 +214,8 @@ F388 owns D01-D07 and F390 owns D12-D13. The final complete thirteen-pair union 
 | T11 | Both resolutions saved/reopened, compare again to corresponding policy baseline | Actual second-compare story_revisions empty and literal destination agreement | Repeat resolve/diagnostics used as B15 proof |
 | T12 | Native inputs -> installed Python / CLI -> Native reread, default and all explicit granularities | Same effective policy and actual all-story result, existing handles/errors | Native-only proof of public options/bindings |
 
+T3/T4 include a samecount/samekind cell terminal gain and its loss inverse with an actual qualified alias such as q:hyperlink, an unknown attribute whose authored single quotes/entity spelling differ from model serialization, and the reporter external relationship graph. Assert the exact side-owned QName/attribute lexical source and required namespace closure in the emitted shell, with actual graph target/type/mode and both resolved destinations. A relevant semantic mutant passes None instead of the admitted Some(pair) into the cell emitter, or chooses the opposite pair source, and must fail this discriminator for source custody rather than setup. A paired ordinary F388 structural case passes None and preserves all existing source/proof output. No source loss is claimed before execution.
+
 Risk-based coverage is bounded, not a Cartesian test suite. Every required placement/direction/link form and zero/one/many prefix appears explicitly. Native exercises detailed source/refusal/selection combinations, installed Python/CLI exercise actual reporter inputs and representative cell/control/related cases with each granularity. Source aliases/unknown attrs and held failures are distinct from runtime application evidence. No unrelated effective-style engine, collection getter or numeric conversion is introduced.
 
 ## Test plan
@@ -217,7 +224,7 @@ Risk-based coverage is bounded, not a Cartesian test suite. Every required place
 |---|---|---|---|
 | Local before edits | regression/characterization | terminal_link_* old-source cases | Actual identified-source failure or existing behavior, true reached cause, no invented RED |
 | Local fixed source | regression/round-trip | A1-A11 and T1-T12 in existing carriers | Literal XML/model/graph, pending and resolved save/reopen, exact revisions and second comparison |
-| Local fixed source | source and mutant | Restore paired final entry, mark inserted final, overwrite old del marker, skip zero-prefix, graph from main, drop raw/field guard, clear preceding leaves, enable observer Reject | Each relevant discriminator fails for its own actual semantic cause |
+| Local fixed source | source and mutant | Restore paired final entry, mark inserted final, overwrite old del marker, skip zero-prefix, graph from main, pass None or opposite witness to the F389 cell emitter, drop raw/field guard, clear preceding leaves, enable observer Reject | Each relevant discriminator fails for its own actual semantic cause |
 | Provider prefix | workflow | Reviewed F388 LOCAL gate and integrated prepared source | Real provider evidence and source ancestor, final debt retained |
 | Local completion | workflow | Independent microscope and /verify --scoped F-X389 | Repeat to 0 defects/0 smells/0 nitpicks, approved contract/HLD/handoff checks |
 | Final integrated | public | Source-qualified installed Python3.9/3.12, actual CLI, typing/stubtest and all13 union | Actual public values/options/graphs/revisions, no blanket Native proxy |
@@ -256,12 +263,12 @@ Expected unchanged for all49 existing entries. This new domain repairs formerly 
 
 ## Implementation checklist
 
-- [ ] Resolve independent F388 LOCAL-gate amendment and register genuine provider edge before dependent approval/claim.
-- [ ] Independent F389 full contract review, approve only after all blocking contracts close.
+- [x] Independent F388 LOCAL-gate amendment adopted and genuine provider edge registered. Actual provider completion remains pending.
+- [x] Actual independent full contract pass2 is clean and INT design approval is recorded.
 - [ ] Consume actually completed/integrated F388 provider with exact source applicability before implementation.
 - [ ] Freeze old-source actual results and literal pending/source/graph/property expectations.
 - [ ] Add restricted final-pair admission without broad donor/Field/marker relaxations.
-- [ ] Reuse then-implemented F388 cell emitter through F389-owned extraction and explicit new dispatch.
+- [ ] Reuse then-implemented F388 cell emitter through F389-owned extraction, actual optional borrowed pair handoff and per-entry shell finalization before assembly/proof/root publication.
 - [ ] Prove zero-prefix mark sequence, all directions/placements/forms and exact revision membership.
 - [ ] Implement only the bounded no-in-chain-leaf body/block observer exception, retain all ordinary/Reject/raw guards.
 - [ ] Run meaningful local GREEN/mutants and independent microscope/scoped gates, update exact HLD list.
@@ -271,4 +278,11 @@ Expected unchanged for all49 existing entries. This new domain repairs formerly 
 
 Q-S961-INT-196 is registered by Root for the source-supported body/block-control observer composition gap, not an executed runtime defect. Its adopted direction is the narrow no-in-chain-leaf terminal pattern above, with all ordinary, Reject and nonmatching guards retained. The actual shared records retain that adopted narrow direction, and Root alone owns their updates.
 
-No new user product question is required under standing INT adoption rulings. The selected mechanism and missing test directions are concrete engineering recommendations. One approval blocker remains explicit: Root must obtain independent review of the genuine F388 LOCAL provider gate amendment and register the F389-to-F388 edge in existing shared records before dependent approval. Approval is not provider implementation completion. Exact current provider inputs, source typing and all local/runtime/native outcomes remain unperformed. Any actual unsupported mandatory case or source contradiction returns to INT as a registered finding, not a waived test or broader implicit mechanism.
+Q-S961-INT-198 adopts the explicit actual optional borrowed cell pair handoff, with existing F388 None unchanged and per-entry source restoration before assembly/proof/root shifts. Q-S961-INT-199 requires all five provider HLD updates before local scoped/prepared/integrated-prefix evidence. Root registered both at metadata commit3c83112e after independent full pass1. Actual independent full pass2 closes their contract remediation with zero defects, smells and nitpicks.
+
+No new user product question is required under standing INT adoption rulings. The selected mechanism and missing test directions are concrete engineering recommendations. The provider-contract approval blocker is closed by actual independent review, INT adoption and formal F389-to-F388 registration. Actual provider implementation and LOCAL completion remain start blockers. Approval is not provider implementation completion. Exact current provider inputs, source typing and all local/runtime/native outcomes remain unperformed. Any actual unsupported mandatory case or source contradiction returns to INT as a registered finding, not a waived test or broader implicit mechanism.
+
+
+## INT approval
+
+Approved under the standing adopt-INT-recommendation ruling after actual independent full pass2 report17570a5dd44c1c73b2dae16acc29b979a82e1fdcaf249e1392ea84056f0268fc, assessed draftc16018e022d27ed59a576417fee4d1d8d239ecc8f99149b53902b12580e6958f. The same actual reviewer separately returned0defects,0smells,0nitpicks for private F388 LOCAL proposal610141bd against approved base2979cede. INT read the entire F389 contract, the new provider gate and completed report, then adopted the provider contract before this dependent approval. Q198/Q199 are closed as contracts. No Source application, product implementation, LOCAL completion, runtime/native result or final qualification is inferred. The story is approved and unclaimed, blocked from implementation by actual F388 completion and the global draft gate.

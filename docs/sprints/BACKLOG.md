@@ -986,7 +986,7 @@ HLD14 contract before adopting contributor changes.
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | approved |
 | F-X387 | Track supported run formatting changes within protected owners | S96.1 | L | pending |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | S96.1 | M | approved |
-| F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | S96.1 | M | pending |
+| F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | S96.1 | M | approved |
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | S96.1 | M | pending |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | S96.1 | L | pending |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | S96.1 | L | pending |
@@ -1657,3 +1657,8 @@ Actual independent F387 characterization protocol pass1 records D2. Its test ins
 ## Native diagnostic final first cause, Q-S961-INT-202
 
 Actual independent F387 characterization protocol pass1 records D3 at controller.py:215. An unprotected final summary write can replace an already retained supervisor/classification/guard failure. INT adopts protected final summary persistence, the original exception object and saved trace first, later receipt failures supplemental, and authentic fallback diagnostic or propagation when summary persistence fails. A receipt fault prevents clean admission. Preserve raw logs and finite owned wait/resource custody. No invented success, source application, compiler or runtime grant follows this ruling.
+
+
+## Approved terminal contract and genuine LOCAL edge, Q-S961-INT-199 adoption
+
+Actual independent full F389 pass2 and separate bounded F388 LOCAL amendment review each return0defects,0smells,0nitpicks, report17570a5d. INT adopts the exact reviewed provider gate mechanism first, with all five HLD impacts before scoped/prefix verification, then registers F389-to-F388 and approves the dependent design. Q198/Q199 are closed as contracts. Both stories remain unclaimed, and F388 implementation, actual local evidence and integrated prefix completion remain pending. The global draft gate and every final native/Word/installed/schema/hash/resource/CI/SemVer/union/ledger gate remain intact. Approval is not completed provider capability.
