@@ -10433,11 +10433,11 @@ Registration is not a sole design plan, contract approval, Source lease or test 
 
 **Sprint**: S96.1
 **Size**: L
-**Depends on**: none
+**Depends on**: F-X386
 **Test gate**: regression
 **Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
 
-Q-S961-INT-139 registers FORMATTING as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows C10 C16 B15 B16 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
+Q-S961-INT-139 registers FORMATTING as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows C10 C16 B15 B16 retain their complete source/claim distinction and missing controls. Sizes are provisional. No donor-stack shortcut is adopted. The genuine F-X386 LOCAL provider edge is registered after independent full product contract pass2. Actual provider implementation completion and integrated ancestry remain required before claim.
 
 Explicit behavior support expansion under the standing fix-all direction, not a finding that the existing diagnostic API is broken. ComparisonDiagnostic at crates/rdocx/src/comparison.rs:640 documents retaining original for unrepresentable changes, and :18065-18095 emits diagnostics and original-source publication. Donor formatting-only zero-revision reports are not an executed current regression.
 
@@ -11367,3 +11367,22 @@ Independent metadata scan037271 found one repeated prose semicolon at docs/hld/1
 F354 Source3 passed the scoped check and Native/lower library build. All 11 positively discovered private tests passed: eight Native, two lower and one selected-note transport witness. Independent actual review 67e8947a reports zero defects, smells and nitpicks. Root separately adopts exactly those results. Q271 and Q272 have corrected fixture, held-input, paid-copy and downstream observations. No mutation was applied or killed, and full R1-R4/A1-A9 acceptance, contract approval and final riders remain open. Independent review 9943517f and separate Root adoption also cover the one additional Source2 public consumer test for both families and mutation orders.
 
 Carrier3 source review cb83ba6b is clean only in its source scope. Both Q270 token separators are corrected, but its two cached runnable programs still need actual syntax qualification and current-source caller admission before any of the 35 controls. Native15 caller2 source review ce5ec6bd is also clean only in its source scope. Its actual IO, genuine syntax adoption and new finite bootstrap authority remain pending. The original failed launches are preserved. No formal feature status changed, no final gate passed and no remote write occurred. Q273 punctuation repair passed the global prose check, adapter drift check and diff check. The next unused finding ID is Q274.
+
+
+## Current carrier catalog identity, Q-S961-INT-274
+
+The independent source audit of the proposed F375 caller2 found that /private/tmp/s961-f375-sensitivity-initial-loader-proposal2/SOURCE-INPUTS.json:23 still declares the old carrier2 hash e1e9b4b, while its current cached-program row and actual carrier3 are f99975a6. Runtime uses the correct explicit carrier constant and closed packet. No wrong-code execution is demonstrated, and this proposed caller has not run. This is one inconsistent current immutable catalog pin.
+
+INT registers the finding in S96.1 and adopts correcting the scalar to the actual current carrier identity, reconciling all declared current pin representations and checking that consistency in the metadata construction. Preserve the frozen proposal and let its full independent audit end before a separate normal successor phase. No current AUTH2, IO adoption or component authority follows from the incomplete review. The 35 component cases remain unexecuted. The next unused finding ID is Q275.
+
+
+Q273 also applies to the same punctuation defect in the earlier Native15 caller2 review at .claude/reviews/F-X387-bootstrap-root-launcher-source-pass-2.md:67. The global scanner had not covered that review while it was untracked. INT preserves the exact original returned report and makes only the punctuation repair, without changing its source findings or code scope. Explicit new-report checks and staged checks now supplement the tracked-file scan. Native15 AUTH2 retains its original trust and a separate punctuation-only metadata amendment and current trust reference. Source, observer and runtime profile evidence are unchanged. No old authority or review hash is silently overwritten.
+
+
+## Restart68 evidence and F387 provider dependency
+
+Permanent checkpoint68 was verified after restart. Temporary originals are absent, so all copied physical identities and spent grants remain historical. Fresh F354 source reconstruction is metadata-only pending new qualification. Independent historical M5 review f303e95f records zero defects, smells and nitpicks and proves only the first inline-footnote paid-copy discriminator after equal XML and actual reader/model consumers. Root adopts that finite result. Actual restoration, healthy-after execution and the remaining iterations are still due.
+
+F387 independent full product contract pass2 f35c92c8 records zero defects, smells and nitpicks in the explicitly blocked draft. Q195's actual second-comparison lifecycle is source-addressed. Q194's exact bounded characterization remains required before approval. INT adopts the genuine F-X386 LOCAL provider edge and synchronizes the plan and HLD dependency headers. F386 remains approved with actual implementation completion and integrated ancestry still due before F387 claim. No formal feature status, approval or runtime acceptance changes.
+
+Read-only GitHub refresh35f349/session27524/final2c2fe3 at18:37:17UTC found all four inventories unchanged,11true open issues and6PRs, with all87acceptance mappings retained. The first policy attempt was blocked by sandbox process/network access. Post-dependency actuald2c3a0/session11163/final0ad858 exited0 with256tests and2skipped. The earlier unrestricted run also passed. Prose and adapter checks passed. No remote write or final sprint gate occurred. The next finding ID remains Q275.

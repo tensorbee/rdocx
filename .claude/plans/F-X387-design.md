@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: L
-**Depends on**: none
+**Depends on**: F-X386
 **Test gate**: regression
 
 ## Problem
@@ -191,7 +191,7 @@ No rendering code or public getter changes. Actual Word and schema checks qualif
 
 ## Dependency readiness
 
-Shared HLD currently records Depends none. This candidate proposes a genuine LOCAL F387 -> F386 provider edge. Only Root may register it in shared HLD/sprint/run records after independent design review. Before claim or implementation, F386 must have actual scoped validation, current meaningful RED/GREEN, zero-finding independent microscope, completed LOCAL handoff and integration as an ancestor of the F387 tree. Plan approval alone is insufficient. F387 must verify exact integrated provider signatures and source/selection/compositor behavior before changing its two shortcuts. A changed provider contract returns to design review.
+Root registered the genuine LOCAL F387 -> F386 provider edge after independent full product contract pass2 f35c92c8. The plan header and HLD now name F-X386. This is dependency metadata adoption only, with Q194 characterization still blocking design approval. Before claim or implementation, F386 must have actual scoped validation, current meaningful RED/GREEN, zero-finding independent microscope, completed LOCAL handoff and integration as an ancestor of the F387 tree. Plan approval alone is insufficient. F387 must verify exact integrated provider signatures and source/selection/compositor behavior before changing its two shortcuts. A changed provider contract returns to design review.
 
 F385 overlap does not create a fictitious completed provider. Preserve its current source/model read behavior and coordinate shared comparison.rs ownership through separate claimed worktrees. Word16.115 marker-retention remains a final acceptance debt even after LOCAL provider readiness.
 
@@ -284,7 +284,8 @@ Expected existing 49 baselines unchanged. The feature intentionally changes newl
 
 ## Implementation checklist
 
-- [ ] Independent full contract review reaches zero defects and smells, then Root decides approval and registers genuine F386 LOCAL edge.
+- [x] Independent full product contract pass2 reached zero defects, smells and nitpicks. Root registered the genuine F386 LOCAL edge.
+- [ ] Root adopts the exact bounded Q194 factual characterization before design approval.
 - [ ] F386 completed and integrated provider proven before claim, exact source and signature rechecked.
 - [ ] Current RED and old ordinary/granular characterization frozen with actual receipts.
 - [ ] Two shortcut changes implemented with single-pass child checks, original authority and transactional leaf publication.
@@ -295,7 +296,7 @@ Expected existing 49 baselines unchanged. The feature intentionally changes newl
 
 ## Open questions
 
-Q-S961-INT-194 and Q-S961-INT-195 are registered and adopted by Root. The selected contracts above address their source-shaped fixture and subsequent-comparison requirements. No user decision is requested. Formal F386 dependency registration remains Root's metadata action after independent review. All actual execution and final oracle evidence remain pending.
+Q-S961-INT-194 and Q-S961-INT-195 are registered and adopted by Root. The selected contracts above address their source-shaped fixture and subsequent-comparison requirements. No user decision is requested. Root registered the F386 dependency after independent pass2. Actual F386 LOCAL completion and integrated ancestry remain required before claim. All actual execution and final oracle evidence remain pending.
 
 ### Explicit bounded characterization blocker
 
