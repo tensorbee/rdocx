@@ -1978,3 +1978,6 @@ Independent controls8 review72be0bd8 records D1 at controls.py:589-600 and conte
 ## Discriminating component redirection witness, Q-S961-INT-258
 
 Independent controls8 review72be0bd8 records D2 at controls.py:567,605-608. Byte-identical replacement content and open/close counts cannot distinguish an actual replacement read from a nominal-path bypass. INT adopts an exact actual ticket/event/descriptor physical-identity join to the owned replacement, with a genuine no-redirection negative or physical mutant that the same assertion rejects. Keep controlled replacement provenance and all actual IO/resource/error evidence. Equal bytes or path labels alone are insufficient, and no production Root seal or source adoption is fabricated.
+
+
+F349 proposal2 independent reviewf2356d73 records0defects0smells0nitpicks and source-closes Q256. BASE production stays exact with three existing-API semantic tests, GREEN retains the same bodies plus separate preparation/counter tests, and bounded beforeimage/application-map checks are observed. Actual type checking, positive test discovery, body RED/GREEN, readers, mutants, complete resource/consumer closure and all A1-A7 approval gates remain unperformed. No Source or Target was created and the sole plan remains DRAFT.

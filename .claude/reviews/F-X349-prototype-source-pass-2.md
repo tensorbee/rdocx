@@ -1,0 +1,47 @@
+# F-X349 representative prototype source and recipe pass2
+
+## Verdict and scope
+
+0 defects, 0 smells, 0 nitpicks. Q-S961-INT-256 is source-closed by the explicit BASE test-only phase and physically separate GREEN-only preparation/observation tests. This is the completed source/recipe audit, not a Rust build result, full A1 to A7 closure or design approval. F349 remains pending, unclaimed and draft. Source application, Rust parsing, type checking, check/build/list/run, semantic body RED, GREEN, readers, mutants, resource measurements and all grants remain UNEXECUTED or MISSING.
+
+Read `/private/tmp/s961-f349-design-proposal2/HANDOVER.md` first, SHA-256 `9b08d17969303bdc3f3ec1e8c45a1bad2d3a246dc4e10b670c3da9a20f139458`. Read the complete retained pass1 report and predecessor handover, current contract/recipe, application/import/equality/shared-body maps, exact five BASE/GREEN members, all phase transformations and retained acceptance debt. The actual sole plan remains draft `560fd5d011cbefed260713a4540343b25881bfdceedb6bbd378f4f36d08729ff`. Actual F337 LOCAL provider `2b941326` retains its independent scope and final debt.
+
+Only read-only source, text, JSON, hashes, stat and bounded literal transformation checks occurred before this exclusively leased report. No candidate parser, AST, import, authored function, compiler, Cargo, test, process/OS probe, source application, source fix or grant occurred.
+
+## Q256 closure and exact phase contract
+
+BASE physically excludes every new preparation/observation test body and every FX349 counter declaration/reference. All five BASE members contain zero occurrences of `prepare_field_display`, `FX349_PREWALK_VISITS`, `FX349_ROOT_CLONES`, `FX349_NORMALIZE_CALLS` or `FX349_TYPED_ROUTES`. No selector, ignore marker or fake stub supplies that exclusion. BASE emitter and Markdown are exact original production. Only the three existing test entrypoint files change. See `CONTRACT2.md:9`, `EXECUTION-RECIPE2.md:8` and `IMPORT-AND-TEST-MAP.json:139` in the assessed packet.
+
+The BASE HTML fixture helpers use existing FieldInstruction/Field/CT_R/CT_P/document/style APIs. Its semantic exporter test calls existing public export entrypoints without instrumentation. Existing lower parse/field/serialization test helpers and current Field/paragraph methods support the common lower assertions. Existing Native OPC/document/paragraph/run/FieldRef APIs support the common save/reopen assertions. This source/API inspection removes the demonstrated unavailable-helper dependency. It does not claim that a Rust compiler has accepted the complete phase. See `BASE/crates/rdocx-html/src/lib.rs:288`, :313, `BASE/crates/rdocx-oxml/src/text.rs:31805` and `BASE/crates/rdocx/tests/regression_test.rs:407418`.
+
+Four shared literal blocks occur exactly once in each phase: HTML fixture helpers, HTML semantic test, lower semantic test and Native semantic test. The three common test bodies and their intended semantic assertions are byte-identical across BASE and GREEN. Their domains remain the declared eight exporter kind/form inputs and six Native inputs, with the lower Special/literal/form and scalar-publication checks. A first failed loop assertion observes only its reached leg. It cannot supply outcomes for later legs. See `SHARED-BODY-CORRESPONDENCE.json:1` and the three cited test bodies.
+
+GREEN preserves the representative repaired lower, emitter, Markdown and regression members exactly from proposal1. Its HTML successor separates the shared semantic test from the complete original route-counter body, renamed `fx349_green_typed_route_observation`. The latter retains its typed-route and clone observations. The other two preparation/authority/work tests and four counter declarations remain GREEN-only. There are three new BASE functions and six new GREEN functions, three common plus three GREEN-only. Including two existing F337 rows gives five BASE and eight GREEN source-present rows. These are source counts, not observed discovery or passing counts. See `GREEN/crates/rdocx-html/src/lib.rs:282`, :318, :343, :373 and :399.
+
+The corrected recipe requires successful BASE check/build and exact positive discovery before semantic RED. Compiler/setup failure and a zero-test list cannot qualify. A separate same-tree phase grant preserves BASE source/artifacts/raw evidence before applying and independently qualifying the exact GREEN map. The same common assertions run again on GREEN, alongside all three GREEN-only tests and retained controls. No stale artifact may be relabelled across phases. Concrete application/controller, command/profile/dependency/resource and reader admission still require their own qualification. See `EXECUTION-RECIPE2.md:9` through :14.
+
+## Independently observed metadata and custody
+
+Observed bounded utility `6f9239` completed exit0. Manifest `bf9b1ace0408514c8a4544b64e20e1b39749fb11fd32df94a918eb1e115dcfc0` authenticates all104payloads,206,178,252bytes and exact file/directory membership. All declared full modes, nanosecond mtimes, hashes, lengths, regular-file and single-link checks match.
+
+All45original proposal1 objects, including its original manifest, match their named predecessor copies in bytes, full modes and nanosecond mtimes. Each original/copy pair has distinct physical identity and single links. No physical shared-block measurement is claimed. All20complete phase pairs qualify:13changed pairs reconstruct in both directions,26complete forward/inverse transformations, and7identity pairs match exactly. The checker consumes literal hunks and compares complete output hashes/lengths. No whole-file similarity matcher or quadratic difflib operation was used.
+
+Observed bounded utility `78676a` completed exit0. All383current canonical source/config/tooling rows,100,838,913bytes, and66toolchain rows,394,654,937bytes, match their exact retained full rows. Both complete383-entry application maps authenticate their actual inputs. BASE has exactly3changed rows and GREEN exactly5. All four shared blocks and zero unavailable BASE occurrences independently match. File-byte observations do not execute tool versions, qualify offline dependencies or freeze future mutable inputs.
+
+Two preliminary reviewer metadata invocations stopped at reviewer-side input handling assertions: one mistyped the expected manifest literal, and one treated an explicitly packet-relative phase path as cwd-relative. Neither executed candidate code or changed a file. The corrected observed receipts above supply the completed authentication. No unobserved completion or discarded-session result is used.
+
+## Preserved source and acceptance debt
+
+The prior representative source assessment remains applicable to the unchanged repaired production: seven lower projection callers, nine owner computations, Field-only extraction/scalar/soft visibility, optional owned preparation, accepted typed owners, inherited properties/code/link order and provenance-preserving fallback. Ordinary run/code behavior and literal U+2011 remain distinct from typed Field-result NoBreakHyphen. This successor introduces no new public API, module, dependency, feature or test binary.
+
+The exact four existing lower expectation edits remain GREEN-only. BASE retains their original expectations. The shared regression entrypoint restores the exact24complex noBreak exclusions while retaining original4618expected cases and the exact seven-case guard. Actual4642collection remains unobserved. No unrelated assertion or baseline receives a waiver. See `AFFECTED-EXPECTATIONS.json:1`, `BASE-ORIGINAL-PRODUCTION-EQUALITY.json:1` and the complete phase pairs.
+
+Eleven recipe-only assertion expansions, all23historical constructor states,29meaningful mutants, ordered/mixed/error/fallback/current-cache/all-consumer and exact reader/tab coverage remain due. Helper visit/explicit-clone/normalization counters do not measure every internal Field clone, allocator byte or normalization scan. Existing model-clone observations retain their own scope. Qualified aggregate copy/work bounds and full A1 to A7 remain unperformed. Old feasibility is not current repaired-source evidence. No repeated GREEN input doubles unique coverage.
+
+Root still needs actual trusted admission/application/controller qualification, complete source/tool/config/parent/dependency identity, concrete grants, fresh exclusive Source/Target ownership, exact artifact/list/run identity, bounded resource/error custody and actual waits. Scoped checks, independent contract/microscope, HLD work and final integrated Native/Word/installed/package/schema/layout/CI/SemVer/resource/sprint gates remain pending. All49hash baselines remain immutable. Source0 does not authorize execution or approve the draft.
+
+## Independence and handback
+
+The reviewer did not author F349's plan, historical feasibility, representative prototype, recipe or this successor. Prior F349 readiness triage, pass1 and the separate authored F354 documentation proposal do not confer implementation or design approval. No own source or data is independently reapproved. Actual pass1 `33b5c801293f775dd959cf2a7b7c604288ed1bc0727303d53c1839540e1e836d` and F337's provider evidence retain their original boundaries.
+
+Review ENDED with0D/0S/0N and Q256source-closed only. Return the sole canonical report lease. No confirmation review, remediation, source continuation or execution is authorized by this report.
