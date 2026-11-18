@@ -6,9 +6,11 @@
 **Depends on**: F-X342
 **Test gate**: regression
 
-Private normal read-only design by Codex /root/contract_337. No per-story F354 custody HANDOVER exists at the inspected custody root. Read original s961-f342-design-1/HANDOVER.md first and the approved canonical F342 provider. Only this candidate and F-X354-HANDOVER.md are written, with no source lease, product/prototype/Cargo/probe/target/canonical/status/commit change. Another actual author must review the contract.
+Private DOC-ONLY reconciliation proposal for the sole existing F354 plan. Original author text and exact canonical plan remain preserved in this packet. Read actual original s961-f342-design-1/HANDOVER.md and the current approved F342 provider. This candidate corrects stale provider/source facts and states a concrete prospective final-bound assembly route. It is not authoritative until INT adoption and remains draft. No product source, prototype, Cargo, target, canonical status or commit change occurred. A different actual agent must review the proposal.
 
 ## Problem and actual evidence
+
+Original numeric source citations below are historical pins. Current callable inventory and exact current input hashes are in the reconciliation section and packet.
 
 F342's F1-footnote-pict witness adds a new footnote to a part holding retained VML picture content. The new wrapper redundantly closes Word/relationship bindings already held by its actual destination root. The actual witnessed part is1214bytes/hash eedf41d4, two redundant generated footnote declarations, saved/reopened on both historical Base/prototype. The fixture is custody probes/fx342_probe.rs:585-595 and original logs/proto-probe.log:1333-1341. This is inherited observation, not a new current-source execution, endnote result or fixed GREEN.
 
@@ -23,7 +25,9 @@ Current Native document.rs:18225 serialized_note_fragment writes one note inside
 
 ## Dependency readiness
 
-F342 contract is approved, actual implementation remains pending. Claim requires its actual completed LOCAL/source ancestry and policy, not approved prototype files. Current ordinary Native document075a539d and lower document27d5427f define source inspection only. F342's corrected prototype/r3 evidence remains at its actual boundary with lexical producer preservation and explicit harness deltas, not an F354 gate. Representative F342-composed ordinary/scoped note proof is required before this candidate's approval. No target dependency is held or assumed available.
+F342 is actually integrated at0b24731dd37d4d2bf0543679e3db387e692dd4dc with genuine LOCAL checkpoint7d43e84e. The approved provider records reviewed source644b3f7f, prepared tipe4743137, independent implementation microscope pass2report7bd356965e64c48ba00cb7394fbdcf70c0c2197a8698b668f5e465971045e293 and actual merged24focused assertions. Shared CURRENT_SPRINT and BACKLOG mark F342done. Its plan remains approved with all named final riders, literal hash checker not GREEN and49immutable baselines. This removes only the former missing-implementation blocker. It supplies no F354RED, repaired GREEN or representative ordinary/scoped/endnote composition.
+
+At future claim, authenticate the actual F342 source ancestor and current lower/Native/Field files again. Current source pinning and exact source excerpts are in the accompanying DOC-ONLY packet. Historical document075a539d/lower27d5427f and original probe identities remain historical evidence, not current source pins. No provider worker or retired target is borrowed. Representative actual-provider constructor/map/namespace and consumer proof still blocks F354approval.
 
 ## Public and compatibility contract
 
@@ -35,7 +39,7 @@ All old note items/root attributes/retained paragraphs/raw content, even redunda
 
 ## Approach
 
-Use existing Native document.rs and existing tests, no new public type/API/module/file/trait/generic/feature. Keep source-model note creation and lower closure/source policy unchanged. At actual append destination, read its qualified root/scope from the same actual bytes used by story_append_position, including Start/Empty root expansion and BOM/declaration. Never infer scope by part filename or a synthetic notes writer root.
+Use existing Native document.rs and tests, plus the proposed narrow crate-private visibility reuse in existing field.rs described below. No new public type/API/module/file/trait/generic/feature or lower API. Keep source-model note creation and lower closure/source policy unchanged. At actual append destination, read its qualified root/scope from the same actual bytes used by story_append_position, including Start/Empty root expansion and BOM/declaration. Never infer scope by part filename or a synthetic notes writer root.
 
 Add one substantive private policy helper, proposed signature:
 
@@ -44,24 +48,70 @@ fn generated_note_namespace_edits(
     fragment: &[u8],
     kind: StoryKind,
     destination_scope: &BTreeMap<String, String>,
-) -> Result<Vec<FieldSourceEdit>>;
+) -> Result<Vec<Range<usize>>>;
 ```
 
-It accepts only a known newly serialized note-wrapper result at its existing internal call sites, validates the qualified expected footnote/endnote root, inspects root namespace attributes and returns surgical lexical removals where destination has the identical prefix/URI. The wrapper is generated, not an arbitrary producer-note root. Required local rebinding, foreign/default bindings and every nonnamespace byte remain. Start/Empty attribute ranges and quotes are taken from actual parser/source spans with physical displacement, never rebuilt with Attributes or normalized quoting. Empty edits preserve the actual carrier under its current producing/transport contract, no invented authority.
+It accepts only a known newly serialized note-wrapper result at its existing internal call sites, validates the qualified expected footnote/endnote root, inspects root namespace attributes and returns surgical lexical removals where destination has the identical prefix/URI. The wrapper is generated, not an arbitrary producer-note root. Required local rebinding, foreign/default bindings and every nonnamespace byte remain. Start/Empty attribute ranges and quotes are taken from actual parser/source spans with physical displacement, never rebuilt with Attributes or normalized quoting. These are ordered disjoint deletion-only byte ranges in the complete generated fragment, not Field edits or instruction offsets. FieldSourceEdit is an existing private field.rs type, not an implemented document.rs API. The proposed deletion-range return uses the existing std::ops::Range import. Empty edits preserve the actual carrier under its current producing/transport contract, no invented authority.
 
 For ordinary generated additions, apply these exact wrapper edits before final append and validate the combined destination part through its existing checked reader. A standalone item need not bind a prefix already supplied by its real parent, but no newly unbound item is claimed as an independently admitted document. Existing producer-root fragments and replacements keep their current path unless the actual wrapper is proved generated.
 
-For scoped additions, retain the existing complete admitted generated item Source until final assembly. Omit only the planned declaration ranges while composing parent plus selected generated Source pieces into the actual bound destination. Do not materialize/re-admit a stripped unbound Source between those steps, and do not lower a scoped carrier to untracked bytes. Existing Source compose/repeat reservations and constructor/correspondence maps remain authoritative. A private substantive generated-note append path may consume this plan alongside actual parent/item Source ranges, reusing existing StoryAppendPosition logic. Its exact factorization is a prototype gate, not a new lower public API.
+For scoped additions, retain the existing complete admitted generated item Source until final assembly. Omit only the planned declaration ranges while composing parent plus selected generated Source pieces into the actual bound destination. Do not materialize/re-admit a stripped unbound Source between those steps, and do not lower a scoped carrier to untracked bytes. Existing Source compose/repeat reservations and constructor/correspondence maps remain authoritative. A private substantive generated-note append path may consume this plan alongside actual parent/item Source ranges, reusing existing StoryAppendPosition logic. The exact proposed factorization and existing lower constructor boundary are stated below. Executable map/constructor applicability remains a prototype gate, not a new lower public API.
 
 The same helper is the ordinary/scoped rule owner. Do not reuse a broad recursive declaration stripper across retained descendants. Do not broaden generic append_story_fragments_to_root or append_story_sources_to_root into cleaning arbitrary producer fragments. Scoped context/source ownership/sticky rejection occurs at existing producing boundaries, and required missing xmlns remains generated syntax without renewing Original/current input.
 
-### Callable consumer closure
+### Current callables and prospective final-bound assembly
 
-- Footnote additive flush32630-32705 knows actual existing root and generated additions, so supplies destination scope after actual source/lineage selection. The zero-addition path remains unchanged.
-- Ordinary serialized_note_fragment callers create_endnote_at41203/41205 and shared missing-note-special insertion41311/41411 must use the actual destination part scope, not a global default.
-- The new-part full notes writer32707-32740 already emits a complete root. It is a negative/control path, not an existing-parent append optimization.
-- publish_fragment_note_staged_in41930-42022 accepts imported/generated sources for append/replacement. Preserve current producer-note/replacement semantics. Only an explicitly known generated wrapper may use this rule, with actual relationship-owned destination, no blanket cleanup of note_xml.
-- Existing scoped helper tests61088/106678 supply explicit current destination contexts and cover both StoryKind values. No public scoped endnote capability is invented merely because a direct helper test passes.
+The following are IMPLEMENTED current APIs, not newly proposed constructors:
+
+- document.rs:18292 serialized_note_fragment(&CT_Footnote, StoryKind) -> Result<Vec<u8>> writes one synthetic notes part, selects its actual owner and closes the selected item against that source scope.
+- document.rs:18312 serialized_note_fragment_in(&CT_Footnote, StoryKind, usize, Option<&ScopedWordSource>, &mut TemplateMainWriter<'_, '_>) -> Result<Option<ScopedWordSource>> uses actual source_model_note_from_read or source_model_notes lineage, selects via compose_sources and closes that complete selected Source. notes_model_read and unavailable lineage keep their current None behavior.
+- document.rs:18559 append_story_sources_to_root(&mut ScopedWordOperation<'_>, impl Into<Arc<ScopedWordSource>>, &[Arc<ScopedWordSource>], &[u8], &[u8]) -> Result<Arc<ScopedWordSource>> retains the actual parent and fragments and invokes the existing lower compose_sources. Its empty-fragment path returns the existing Arc. Ordinary append_story_fragments_to_root at18517 returns Result<Vec<u8>>.
+- Lower document.rs:7348 ScopedWordOperation::compose_sources(&mut self, &[(Option<&ScopedWordSource>, Range<usize>, &[u8])]) -> rdocx_oxml::Result<ScopedWordSource> checks same-operation sources, range/source maps, actual Word events, complete assembled input admission and actual copy reservation before materialization. This existing public doc-hidden API is sufficient to express the proposed bound assembly. There is no public ScopedWordSource constructor or Clone.
+
+The following are PROPOSED Native-only private functions in the existing document.rs, not implemented or approved APIs:
+
+```rust
+fn append_generated_note_fragments_to_root(
+    xml: &[u8],
+    fragments: &[Vec<u8>],
+    kind: StoryKind,
+) -> Result<Vec<u8>>;
+
+fn append_generated_note_sources_to_root(
+    operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+    parent: Arc<rdocx_oxml::document::ScopedWordSource>,
+    fragments: &[Arc<rdocx_oxml::document::ScopedWordSource>],
+    kind: StoryKind,
+) -> Result<Arc<rdocx_oxml::document::ScopedWordSource>>;
+```
+
+Both own actual append preparation and publication assembly, not a forwarding call. They derive the expected footnotes/footnote or endnotes/endnote names from the two supported StoryKind values, preserve the existing invalid-kind error and use the same generated_note_namespace_edits rule. No generic imported-fragment caller silently opts into generated cleanup. Empty fragments preserve the existing ordinary/scoped return behavior and perform no gratuitous scope/plan work.
+
+For nonempty additions, preserve the existing story_append_position validation first. Find the actual qualified notes root Start/Empty event in those SAME parent bytes, with the existing story_xml_source_displacement accounting exactly once. Obtain the root's decoded prefix map through existing story_namespace_scope_at at that real root offset. Use that one destination scope for this append's known generated wrappers. Do not use an item offset, synthetic root, main-part prefix policy or allocation-name lookup. Exact scan/namespace error priority and its bounded work are prototype obligations, not a new timing claim.
+
+Ordinary append consumes each generated child's disjoint kept intervals directly into its existing parent splice/Empty-root expansion. A newly generated custom-mark or special-record REPLACEMENT consumes the same deletion plan against its actual destination scope before the existing owner-range splice. Those source-known typed replacements are included, while arbitrary producer replacement remains excluded. Complete combined bytes must reach the actual owning operation's checked full-part/factory boundary. The current generic ordinary append helper itself does NOT parse its combined result, and current additive flush installs bytes without an immediate new typed notes read. Do not claim those functions already provide such validation. The prototype must name the existing enclosing staged reopen/factory where it actually occurs, and expose any missing required validation as a concrete contract blocker before source approval. Do not separately parse an unbound stripped fragment or insert an unaccounted scoped reparse to disguise that gap.
+
+Scoped append keeps every complete namespace-closed child ScopedWordSource alive in its Arc vector. Build a finite chunk list containing actual parent prefix, each child's kept source intervals around root declaration deletions, then actual parent suffix. Empty-root expansion keeps the existing actual generated > and closing-name chunks from StoryAppendPosition::Empty. Only the FINAL parent-bound chunk list enters ONE existing compose_sources call. Do not create a stripped child Source, call source_generated on stripped bytes, finish_source into untracked input or mint a new original/current role. Parent and children remain borrowed until composition returns. Its returned operation-owned Source carries the actual sliced maps/events/publication coverage and current copy reservation. Repeat/finish/put_related_source retain their existing caller locations and accounting. Existing eager ordinary additions produced alongside scoped candidates are not optimized away in this story.
+
+Lexical planning must validate the generated root with the existing parser and decoded_story_namespace_declaration before selecting only same-prefix/equal-decoded-URI declarations. Required retained values keep their lexical quote/entity bytes. For surgical full-attribute ranges, the existing actual field.rs:16323 attribute_source_span returns name/value coordinates but is PRIVATE to field.rs. Proposed minimal Native-internal reuse makes only this function pub(crate), with the unchanged signature Option<(usize, usize, usize)>, after its real current field callers plus the new generated-note planner are reviewed. It is not a lower or published public API. The new planner consumes its name_start through value_end plus the actual closing quote, retaining surrounding whitespace and every other byte, after parser qualification and checked bounds. No code for this visibility change or planner exists yet. If that exact scanner cannot prove the admitted root grammar and complete spans, stop at the concrete contradiction and revise this private proposal before source work. Do not duplicate a second general XML parser or invent a public lower seam.
+
+### Actual caller closure and exclusions
+
+- Footnote additive flush document.rs:32801 takes existing related parent Source, current actual notes read and per-index producer lineage. At32848 it obtains the complete selected child Source, and at32874 it appends scoped sources only when all_sources remains true. At32886 its existing ordinary/fallback bytes path remains. Route ONLY known newly generated note wrappers in these two actual assembly branches through the proposed private append functions. No additions and full-new-part source_model_notes/to_xml paths remain controls.
+- Ordinary endnote creation create_endnote_at at41337 builds missing_note_specials and the new normal item at41405through41411. Both use generated typed wrappers and the same actual endnotes destination scope. Keep normal/special ID allocation, order, styles, reference insertion, staged reopen and final commit unchanged.
+- create_note_with_mark at41449 serializes a known newly authored wrapper at41516 and replaces its actual note owner range. set_note_special_record at41527 serializes at41616, then replaces a located special owner or appends at41629. Both use the same destination-qualified deletion plan, not generic producer-note cleanup. Positive/negative replacement controls are mandatory even though these callers do not invoke the new append helper on every branch.
+- publish_fragment_note_staged_in at42137 accepts generic note XML and optional actual scoped parent/note carriers, with append and replacement at42188/42217 and source_notes validation on the scoped replacement. It has no generated-wrapper provenance parameter today. Keep it byte/source-policy unchanged in this proposal. A mere generated-looking root, equal bytes or producer note ID does not authorize omission. Any future proven generated caller needing this path requires explicit ownership/caller contract revision before inclusion.
+- Current scoped tests scoped_document_factory_footnotes_keep_actual_read_and_malformed_fallback at62266 and scoped_template_selected_note_append_preserves_actual_legacy_drawing_policy at108165 prove existing constructors/call shapes only. The latter loops BOTH StoryKind values using the footnotes model as a direct test fixture. It does not establish a public scoped endnote producer. Ordinary create_endnote_at is the real public endnote route. No new public scoped endnote capability is promised.
+
+### Representative proof required before approval
+
+R1 must first reproduce the original F1fact on the exact F342-complete current source and declare actual expected byte removals, including ordinary zero/one/many and after-save next-addition. Historical1214byte output is not asserted current RED.
+
+R2 must call both actual ordinary and scoped constructors/append paths for footnote and endnote direct fixtures on matching/absent/rebound/aliased roots, Start/Empty and BOM/declaration variants. The BASE and proposed product must have exact current source/config/artifact identities and real nonempty test discovery. Assert ordinary/scoped final bound bytes, decoded QNames, original byte preservation and namespace-required controls independently.
+
+R3 must demonstrate the one final compose_sources admission, current/original/generated roles, returned maps/events and actual copy reservations. Include foreign-operation rejection, sticky refusal, a retained actual Field note, None fallback and no-addition identity behavior. Existing owned Source has no public clone/constructor, so actual operations and legitimate Arc loans must build the fixture. Missing APIs, type errors, print-only exit0 or earlier unrelated refusal are not GREEN or target credit.
+
+R4 must cover actual custom-mark replacement, existing-special replacement and absent-special append, normal/endnote creation and generic producer/import/replacement exclusions. Each must keep exact IDs, note types, separator/continuation order, unknown nested/attribute bytes, references, held/fresh reads, staged atomicity and a second public mutation after save/reopen. M1toM7 and all A1toA9remain mandatory, with real mutation/restoration and source/error observations. No representative proof has run in this DOC-ONLY phase.
 
 ## Consumer map
 
@@ -146,8 +196,8 @@ Standing user ruling allows INT to adopt recommendations without another questio
 
 ## Contract closure
 
-The generated-versus-producer boundary, real destination scope and both ordinary/scoped/endnote consumers are explicit. Existing callee/signature and proposed lexical plan are concrete, but actual final assembly/source constructor applicability and representative provider proof remain hard approval blockers. No product fix, prototype GREEN, mutant, independent approval, LOCAL or final acceptance is claimed. End of normal phase at F-X354-HANDOVER.md.
+The generated-versus-producer boundary, real destination scope and both ordinary/scoped/endnote consumers are explicit. Current callee/signature and lower compose_sources semantics are source-confirmed. The Native-only range plan, private append factorization, proposed pub(crate) lexical-scanner reuse and actual final constructor/map/error/copy applicability still require representative R1toR4proof before independent contract closure and approval. No product fix, prototype GREEN, mutant, independent approval, LOCAL or final acceptance is claimed. End of normal phase at F-X354-HANDOVER.md.
 
 ## INT draft adoption
 
-The INT adopts root-only generated-note closure against the actual destination scope and deferred scoped omission during final parent-bound assembly. Retained producer notes remain outside the removal rule. These recommendations do not close the representative private assembly and constructor-map gate. The plan remains draft and unapproved, actual F342 completion and independent contract review still required.
+The INT adopts root-only generated-note closure against the actual destination scope and deferred scoped omission during final parent-bound assembly. Retained producer notes remain outside the removal rule. These recommendations do not close the representative private assembly and constructor-map gate. The plan remains draft and unapproved, actual F342 completion is now recorded, while current-source reconciliation, representative R1toR4proof and independent contract review remain required.

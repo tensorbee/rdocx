@@ -5410,3 +5410,27 @@ Q252 bounded contract review: actual independent Source11 named-coverage design 
 ## Latest bounded source and data checkpoint
 
 Actual independent Native6 review ae7ce9e2 records0defects0smells0nitpicks and source-closes Q253 across both module-slot consumers. All54 proposed records remain unexecuted and trusted initial admission/grant remains missing. Actual Source11 source review85b6912a records0defects0smells0nitpicks for the reviewed named-coverage helper, real callers and explicit applicability change. Its current-consumer Root proof and controls7 remain missing or in preparation. Controls6 independent source reviewfde419c0 is clean, with its required deep target still BLOCKED and P1 forbidden. Data5 review83e44fb0 is a valid incomplete documentary checkpoint for Source10/proof3 only, with v3 unadmitted and all broader Root/seed/outcome/negative/P1 authority missing. These reviews supply no actual control execution, product completion or final sprint acceptance.
+
+
+## Current alias exclusion roots, Q-S961-INT-255
+
+Independent controls7 source reviewcc3c3f9b records D1 at context_adapter.py:391-394 and controls.py:310. The common alias guard excludes predecessor controls6 and schemaSource10 roots while current loaders use controls7 and Source11. A current CASES.json or source MANIFEST.json nominal can pass the stated root guard when its actual row and finite allowlist are supplied. INT adopts binding exclusions to the actual current control/source roots, preserving any required historical exclusions, auditing every alias consumer and retarget, and authentic current-control/current-source refusal companions versus a legitimate receipt/member positive. The named-helper units already allow no aliases. This is a source-domain counterexample, not actual alias execution or a forged Root context. Preserve controls7 and obtain independent successor review. All controls, current Root proof/seed/grant and P1 remain missing.
+
+## F354 sole draft reconciliation
+
+Actual independent documentary review40383436 records0defects0smells0nitpicks for adopting proposalc31a6155 into the sole F354 DRAFT. F342 is genuinely LOCALdone, existing lower compose_sources is distinguished from proposed Native private final-bound helpers and pub(crate) scanner reuse, and generated append/replacement consumers remain separate from generic imported producers. All acceptance/test/HLD/risk/hash/decision sections and hard R1-R4 representative constructor/map/ordinary/scoped/endnote/error/copy evidence blockers remain. This is a draft correction only, with no prototype execution or design approval.
+
+
+## Buildable baseline design-probe recipe, Q-S961-INT-256
+
+Independent F349 prototype review33b5c801 records D1 at EXECUTION-RECIPE.md:8-10 and proposed HTML lib.rs:356,364,382,400. The Base phase applies proposed tests that call the new prepare_field_display helper while retaining Base production where that helper does not exist. All-target checking therefore encounters setup compilation failure before semantic body RED. INT adopts an explicit baseline-compatible test-only application and import map using existing production APIs, with semantic public/lower RED assertions retained and new-helper preparation/counter tests explicitly GREEN-only. A selector or ignore attribute cannot repair unavailable compiled symbols. Keep exact phase/source/test artifacts and do not install repaired production in Base or claim compile failure as body RED. The representative prototype remains unexecuted and full A1-A7/resource/reader/consumer closure remains pending. Observed bounded metadata checks are separate from the original difflib utility's unobserved terminal receipt.
+
+
+## Tracked component stream closure, Q-S961-INT-257
+
+Independent controls8 review72be0bd8 records D1 at controls.py:589-600 and context_adapter.py:550-559. Direct close delegates to the underlying stream and bypasses the actual tracked context-manager exit, leaving its ticket active despite a kernel close. Required qualification then records a fatal remaining descriptor. INT adopts the actual tracked closure protocol, retaining body E before any close/restoration F, genuine same-ticket close receipts and all fatal errors. Never clear the roster or set a closed flag to manufacture success. The mandatory positive remains unexecuted, not passed.
+
+
+## Discriminating component redirection witness, Q-S961-INT-258
+
+Independent controls8 review72be0bd8 records D2 at controls.py:567,605-608. Byte-identical replacement content and open/close counts cannot distinguish an actual replacement read from a nominal-path bypass. INT adopts an exact actual ticket/event/descriptor physical-identity join to the owned replacement, with a genuine no-redirection negative or physical mutant that the same assertion rejects. Keep controlled replacement provenance and all actual IO/resource/error evidence. Equal bytes or path labels alone are insufficient, and no production Root seal or source adoption is fabricated.
