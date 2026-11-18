@@ -11402,3 +11402,58 @@ F354 M5 historical negative and fresh restored transport positive are independen
 F375 actual98ab93 compiled both exact whole cached programs without execution. Independent grammar review ffa48720 is clean and Root separately adopted that grammar-only result. Q275 repair, successful current IO and all35component schedules remain pending. Permanent checkpoint70 manifest51af6136 preserves13562files967456306bytes at its explicit boundary. Subsequent active proposals and review results are outside that snapshot. Verified M5 cache retirement removed9413regular files5332586756bytes, with evidence retained. Cumulative retired regular bytes23463053913, physical shared-block reclamation unmeasured.
 
 Actual policy c56907/session45296/final260a34 exited0 with256tests and2skipped after registry changes. Prose, adapter drift and diff checks passed. All110formal feature states and final gates remain unchanged. No remote write, main merge, tag, baseline recording or publication occurred.
+
+
+## Current actor documentation, Q-S961-INT-276
+
+Independent F375 caller5 full source review0404b78f records zero defects, one smell and zero nitpicks. The current PROTOCOL.md:5 still calls failed historical AUTH3/run4 and existing syntaxAUTH1 absent. CALLER-RESOURCE-MATRIX.md:5 calls proposal4/AUTH3/run4 current, contradicting the actual proposal5/AUTH4/run5 header. Appended successor text leaves those preceding present-tense claims unqualified. Operative constants and the Q275 nested-reference source repair are correct, but the complete source packet is not clean.
+
+INT registers this documentation remediation in S96.1 and adopts one consistent current actor contract, with historical text explicitly preserved under predecessor scope. Existing syntaxAUTH1 describes finite actual grammar evidence awaiting proper adoption, never absence or component permission. Preserve caller5, its actual source report and all prior failures. Use a distinct normal successor with complete namespace/reference consistency and unchanged primitive,29sensitivity requirements, carrier4/literal3, quotas and gates. No AUTH4, run5, trust, IO or component operation was created from this nonclean packet. Registry now throughQ276, nextQ277.
+
+
+## Exact application output mode, Q-S961-INT-277
+
+Independent F387 application-mode source audit7effceea records one defect, zero smells and zero nitpicks. Preserved Source6 apply_same_tree.py:251 requests0644for staged comparison bytes but its writer never establishes that mode independently of umask. Under the proposed fresh Root077profile, the file would be0600. Staged bytes can pass, replacement:367retains0600, and post-check:371rejects at the exact source-mode guard:230 after the receipt publication. This is a conditional source counterexample, not an observed application failure or proof that lost Source2 lineage was reached.
+
+INT registers this F387 helper remediation in S96.1 and adopts same-handle fchmod of the explicit requested mode inside the existing guarded writer body before successful fsync/completion. Preserve first error and saved traceback, actual same-handle close and fatal later or unknown-close policy. Mode-setting failure remains body failure. Preserve each caller's explicit0644,0600or0700intent. Do not weaken umask, source catalog, exact mode checks, quotas or source roles. Preserve the whole historical helper and review, then apply the repair as an explicit normal Source7 proposal change. Actual Base/source/application/profile/controls remain unqualified. Registry now throughQ277, nextQ278.
+
+
+Q277 also covers the archive-output publisher. Independent source audit34fc28b3 records one additional concrete consumer, zero smells and zero nitpicks, without a duplicate finding ID. Preserved apply_same_tree.py:284requests the source executable mode, while:306requires exact correspondence. Proposed077would reduce a real0755artifact archive to0700and refuse before the controller's list/run stages. INT adopts same-handle fchmod of that explicit source mode immediately after output open inside the existing guarded copy body. Preserve both descriptor lifetimes, first error/traceback, fsync, actual cleanup and exact guards. Complete selected publisher inventory keeps controller records0600and fixtures0600or0700private. The old0700archive fixture does not expose the0755case. No actual archive failure or runtime qualification is claimed. Source7 normal remediation must cover both Q277publishers before independent source closure.
+
+
+## Shared component output namespace, Q-S961-INT-278
+
+Independent F375 actual failure review81f947cd records one defect, zero smells and zero nitpicks. Caller6 ROOT-INITIAL-LITERAL.py:11and issued component grant:184supply run6, while the selected immutable carrier4.py:737requires run4. Actualbb6965/session81481entered cached carrier main and failed at that exact predicate before output lstat, Plan initialization or any case. It remains in conservative containment at this review boundary, with no terminal or35case result. Its328501reported closes are not a complete failed-phase ledger or global resource proof.
+
+INT registers this F375 composition remediation in S96.1 and adopts treating the selected carrier's output namespace as the shared contract. A fresh caller7 will align constants, static declarations, templates, docs and Root issuance to immutable carrier4 run4, with construction and freeze consistency checks across both consumers. Preserve the guard, cached program bytes, primitive,29sensitivity requirements, quotas and all gates. Root must first preserve and prove the historical empty run4 actor has no active dependency, explicitly retire it and create a fresh secure identity. No old output identity, failed grant or live grant mutation may substitute.
+
+The independent full reached-path audit proves this invocation acquired no component Plan, case fixture, literal3 case execution, child or provider before:737. INT adopts a separate exact-process TERM only after failed evidence custody and fresh same PID/start/UID/argv revalidation, with no group signal or unknown production-owner release. Preserve the real signal and tool terminal as stopped failure, never a pass or successful finalizer. The report itself authorizes no signal. Registry now throughQ278, nextQ279reserved for the separate Source7 directory-schema finding under review. All broader qualifications remain pending.
+
+
+## Physical directory delta fields, Q-S961-INT-279
+
+Independent Source7 protocol reviewc0f269e3 records one defect, one smell and zero nitpicks. The defect is at apply_same_tree.py:374-377, which records directory st_size as bytes, while the two-directory delta allowlist:509permits size. A legitimate root size change from exclusive receipt publication:582would be rejected at:584after source and receipt changed, before the external after catalog. This is a conditional source counterexample, not an actual application failure.
+
+INT registers this F387 directory-schema remediation in S96.1 and adopts the declared bytes/mtime_ns/ctime_ns delta only for the two existing named directories, with exact identity, owner, mode, link-count, membership and unrelated-directory checks retained. Reconcile producer schema and permitted fields directly, without a broad metadata waiver. Add meaningful actual root-entry size-change qualification and negative undeclared-directory companions through the existing private control entry. Preserve Source7 and all unperformed Base/application/runtime gates.
+
+## Required control output contract, Q-S961-INT-280
+
+The same independent review's separate smell is at ROOT-INPUT45-GRANT.template.json:50-60, which omits mandatory control_root consumed by input_binding_controls.py:463. The current consumer:464requires a private tmp child starting with s961-f387-source6-input-controls-. Filling only declared actual template fields can reach KeyError before cases. No current grant or runtime failure is claimed.
+
+INT registers this F387 grant-contract remediation in S96.1 and adopts a null unissued control_root plus the exact accepted namespace in the current contract, synchronized with future Root issuance. Retain the existing consumer prefix as its stable selected-program contract, choose a genuinely fresh later actor and do not derive the output prefix from proposal or caller revision numbers. All actual root identities and authority remain unissued. Preserve the literal45schedule and its unreached/missing coverage. Registry now throughQ280, nextQ281.
+
+
+## Mutation epoch decision label, Q-S961-INT-281
+
+Independent M7b actual review261f5043 records zero defects, one smell and zero nitpicks. ROOT-FRESH-M7B-SOURCE-ADOPTION1.json:3and its producer ADOPT-AND-CHECK-M7B.py:37retain a copied M7a decision label. The actual M7b receipt, catalog, Native bytes and downstream check/build/body grants are correct and unambiguous, so this is not old-artifact reuse or a failed body frontier. The regression settings negative reaches:425163after actual note creation and distinct IDs. Three companions pass on their correct separate binaries. Metadata closure remains nonclean.
+
+INT registers this F354 metadata remediation in S96.1 and adopts a separate explicit correction binding the exact original adoption, actual M7b receipt/catalog/Native identity and bounded scope. Preserve original producer, issued records, grants and raw results. Do not silently rewrite them or rerun unchanged bodies to fix a label. Independent numbered review must reach zero findings before current clean adoption or inverse authority. No M7b inverse or healthy-after result is claimed. Registry now throughQ281, nextQ282.
+
+
+## Reviewed output contract and mutation checkpoint
+
+F354 M7a exact inverse and four fresh healthy bodies are independently clean in1d603c31, separately adopted at77286a15. All eight healthy generic branches complete. M7b actual regression settings negative8d66bareaches the intended425163assertion after note creation and distinct IDs, while three companions pass on their correct separate Native/regression binaries. Independent pass2 37ef1ebc closes Q281 through the explicit preserved correction9d43769e. Root finite adoption3ceeba65 covers only those observations. M7b inverse and fresh healthy-after remain pending.
+
+F375 cleanup review6d968967 independently qualifies the exact pre-fixture controller stop and historical empty-run4 retirement, with no component success, global closure or regular-byte cleanup claim. Actual controller terminal291f3dis143. Caller7 source review1d38048e is clean with selected carrier4 run4 shared across all current declarations. Root freshly created a different output identity, issued new file-only authority and launched current admission70e179/session75184. That admission is pending actual assessment at this checkpoint. All35cases/26original requirements/29own sensitivities remain unqualified.
+
+F387 Source7 reviewc0f269e3 found Q279 and Q280, both adopted into a separate normal Source8 repair. Actual Base/application/control/runtime authority remains absent. All110formal feature states, final verification/Word/quiet campaigns/hostedCI/SemVer/version/review/close gates remain unchanged. Policyc2b665/session24704/finald37e72passed256tests2skipped after Q278-Q280, before Q281label metadata. Prose and adapter checks pass. Permanent71manifest740992f9 and72manifest7bb0d137 retain their explicit custody boundaries, with separate supplement9111b31b. No remote write, main merge, tag, publication or baseline recording occurred.
