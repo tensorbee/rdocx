@@ -5506,3 +5506,8 @@ Native11 independent reviewe809ab46 records one continued Q262defect and0smells0
 
 
 The repeated read-only GitHub refresh at08:58:58UTC on2026-11-18 is byte-identical to the earlier snapshot across open issues, open PRs, recent all-state issues and all237PRs. Current scope remains11open issues and6open PRs with all87adopted acceptance rows mapped. No new issue, changed acceptance, changed PR head or remote mutation occurred. Existing exclusions and S97parking remain unchanged.
+
+
+## Initial-loader error occurrence publication, Q-S961-INT-267
+
+Fresh independent review25866b59 records D1 at ROOT-INITIAL-LITERAL.py:73/:85-86/:111/:605 in /private/tmp/s961-f375-named-unit-root-loader-proposal2. Capture retains occurrences, but failure and containment publication filter every event whose exception object equals the first object. Later same-object origins/phases disappear even though they remain live in the owner. INT registers the S96.1 F375 remediation with inherited F387 initial-loader followthrough and adopts publication of every actual capture occurrence in order, preserving the original first object/origin separately. Never deduplicate by object identity, tuple or description. Require repeated same-object nested/cleanup occurrence discriminators beside distinct E/R/R2 and healthy closure controls, with truthful scope and later-fatal behavior. Q266 ordering is source-closed only. This new static finding does not relabel historical healthy Native6 admission or54bounded outcomes, and all23sensitivities/authority/runtime remain unperformed.
