@@ -1931,3 +1931,17 @@ F349 proposal2 independent reviewf2356d73 records0defects0smells0nitpicks and so
 
 
 Controls9 independent reviewff382cf7 records0defects0smells0nitpicks and source-closes Q257/Q258 through the actual tracked context-manager close and shared physical-redirection witness, including a genuine no-redirection negative. All278 authored records remain unexecuted, Source11 current proof and compatible v2 seed remain missing, and v3 admission/P1 are not supplied. This source review does not satisfy actual IO/control or product acceptance.
+
+
+## GitHub intake refresh, 2026-11-18
+
+Read-only GitHub refresh at06:48:44UTC found11open issues and6open PRs, with no new or changed IDs, acceptance bodies, titles, states, timestamps or PR heads/bases against the previous refresh. The all-state recent issue query returned0 and the all-PR query retained237rows. Independent mapping audit confirmed all87adopted intake rows still have dispositions. Existing exclusions264,281,377 and381parked in S97 remain. Current issue and PR scope is already folded into S96.1. The private snapshot is /private/tmp/s961-github-livecheck-20261118-1. No donor acceptance claim, remote update or new story follows an unchanged intake.
+
+## Native6 initial process environment, Q-S961-INT-259
+
+Actual independent admission review48b3eb77 records D1 at ROOT-INITIAL-LITERAL.py:23/:388/:393 in /private/tmp/s961-f387-root-initial-literal-proposal1. The declared four-key launch environment differs from the actual interpreter environment by one observed platform key. Actual Root file-only admission0ee43b exited2 before any owned FD opened, with empty stdout and its original fatal assertion retained. No candidate or control executed and all54Native6records remain unperformed. The diagnostic establishes the actual mismatch without identifying the component that introduced it.
+
+INT registers this F387 remediation in S96.1 and adopts the independent recommendation. Preserve exact launch values and separately bind the complete actual interpreter environment through a fresh Root observation and private full-value reference. Permit only the finite named observed key, refuse missing, changed or unknown values, and retain root-first directory checks before reading prelaunch inputs. Preserve failed evidence, source/interpreter/argv/resource/error checks and the separate IO-only admission, actual adoption and new execution-grant boundaries. Personal runtime values stay private. A preserved source successor and independent source review precede a new actual attempt. No design status, provider completion or final gate changes.
+
+
+F375 current Source11 finite Root proof4 was actually issued18ba73exit0 after reauthenticating the same17original reference files and897final raw records. Independent metadata review595950fc records0defects0smells0nitpicks. Only the current controller and exact independent source-review bindings change from proof3. The original final-only known-group scope remains, with no new OS observation, global inventory, earlier closure, broader Code4 adoption, compatible v2 seed, controls, P1 or build authority. All other required evidence remains pending.
