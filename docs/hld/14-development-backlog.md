@@ -11166,3 +11166,6 @@ Independent controls8 review72be0bd8 records D2 at controls.py:567,605-608. Byte
 
 
 F349 proposal2 independent reviewf2356d73 records0defects0smells0nitpicks and source-closes Q256. BASE production stays exact with three existing-API semantic tests, GREEN retains the same bodies plus separate preparation/counter tests, and bounded beforeimage/application-map checks are observed. Actual type checking, positive test discovery, body RED/GREEN, readers, mutants, complete resource/consumer closure and all A1-A7 approval gates remain unperformed. No Source or Target was created and the sole plan remains DRAFT.
+
+
+Controls9 independent reviewff382cf7 records0defects0smells0nitpicks and source-closes Q257/Q258 through the actual tracked context-manager close and shared physical-redirection witness, including a genuine no-redirection negative. All278 authored records remain unexecuted, Source11 current proof and compatible v2 seed remain missing, and v3 admission/P1 are not supplied. This source review does not satisfy actual IO/control or product acceptance.
