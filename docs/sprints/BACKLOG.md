@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 417 | 340 | 31 | 42 |
-| **Total** | **748** | **622** | **31** | **91** |
+| X, Cross-cutting | 419 | 340 | 31 | 44 |
+| **Total** | **750** | **622** | **31** | **93** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -991,6 +991,7 @@ HLD14 contract before adopting contributor changes.
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | S96.1 | L | approved |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | S96.1 | L | pending |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | S96.1 | M | pending |
+| F-X394 | Bound saved-body edit work across qualified unchanged blocks | S96.1 | XL | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
@@ -2272,3 +2273,32 @@ F354 M7a exact inverse and four fresh healthy bodies are independently clean in1
 F375 cleanup review6d968967 independently qualifies the exact pre-fixture controller stop and historical empty-run4 retirement, with no component success, global closure or regular-byte cleanup claim. Actual controller terminal291f3dis143. Caller7 source review1d38048e is clean with selected carrier4 run4 shared across all current declarations. Root freshly created a different output identity, issued new file-only authority and launched current admission70e179/session75184. That admission is pending actual assessment at this checkpoint. All35cases/26original requirements/29own sensitivities remain unqualified.
 
 F387 Source7 reviewc0f269e3 found Q279 and Q280, both adopted into a separate normal Source8 repair. Actual Base/application/control/runtime authority remains absent. All110formal feature states, final verification/Word/quiet campaigns/hostedCI/SemVer/version/review/close gates remain unchanged. Policyc2b665/session24704/finald37e72passed256tests2skipped after Q278-Q280, before Q281label metadata. Prose and adapter checks pass. Permanent71manifest740992f9 and72manifest7bb0d137 retain their explicit custody boundaries, with separate supplement9111b31b. No remote write, main merge, tag, publication or baseline recording occurred.
+
+
+## Saved-body performance intake, Q-S961-INT-282
+
+The user folds new GitHub work into S96.1. Read-only refresh8b71da/session50897/final9dff06 at2026-11-18T21:52:14UTC found new [Issue455](https://github.com/tensorbee/rdocx/issues/455), by hadim, with body SHA25647d8271fac77e1bf744d2404fac14e2eddcac379a601cf17ec9cf0661b2b2768 and comment6992008027. The inventory now has12true open issues,6open PRs and237all-state PRs. All six open PR heads are unchanged. The complete body, comment, inventory and comparison are preserved in .claude/scratch/S96.1-github-intake-20261118-2, manifest6b60717667babc6ac6e702a112bab49f401120fbdd4ea0e7cc2b16f534f200c4. No remote write occurred.
+
+INT registers F-X394 as one provisional XL saved-body mechanism owner, pending design and unclaimed. Adopt the recommendation to close complex saved-block work outside existing finite envelopes, consuming F-X295 and F-X298 as formal providers. Actual provider completion and integrated ancestry are required before implementation. Consume F-X297's existing finite publication and F-X298's existing shared-block representation without reopening completed provider scope. Any newly needed instrumentation belongs to this successor. F-X367 bounds eligibility traversal, F-X303 coordinates package-open costs, F-X285 retains original numerical qualification and F-X286 retains complete authority/memory/history constraints. F-X393 is not a dependency unless actual template replay changes are selected and designed.
+
+Design five bounded phases: measurement and actual-site counters, saved/nonplain text publication, consumption of existing shared blocks, context-qualified binding-inventory reuse, and staged-transaction reuse. The contributor's five-way proposal is not approval for blanket pointer-identity reuse, a mechanical representation change or five duplicate implementations. Inventory each fact and its dependencies. Recompute context-dependent namespace/frame, physical occurrence, prefix/offset, identifier/bookmark and Field/tab facts, or prove the exact dependency key and invalidation. Unchanged immutable block identity alone does not authorize a dependent projection, writer or earlier admission.
+
+| Issue455 acceptance | S96.1 owner and evidence obligation |
+| --- | --- |
+| Supplied saved-body script | F-X394 preserves exact100/400sizes, three-target median, six reported failing calls, two positive controls and large<=1.5*small+1ms. Reporter results are not current RED or GREEN. |
+| One mechanism across saved blocks | F-X394 requires actual work-site staged-save comparison, full-inventory publication, parse/serialize/clone and mandatory-visit observations. Actual extra-work sensitivities must fail after semantic success. Source predicates or instrumentation alone are not a repair. |
+| Complex markup and context | F-X394 covers w:rsid attributes, w14:paraId, bookmarks, tab stops and Fields in neighbours and selected targets, opaque bytes, namespace changes, equal-new allocations, aliased physical occurrences, preceding insert/remove/reorder, no-op/refusal, held/fresh handles, save/reopen and next mutation. Preserve Source/Field/private identities, first errors and atomic publication. |
+| Public-file calls | F-X394 retains all ten edit calls in the reported table, including Paragraph.replace_xml, structural table edits and notes, plus separate open/save observations. Authenticate both public inputs by supplied SHA256 and licensing. The qualitative few-milliseconds request needs a concrete reviewed target before design approval, with actual local-route comparisons and no hidden reduction. |
+| Measurement and release composition | F-X285 retains original strict numerical contracts. F-X286 retains final memory/authority qualification. Ordinary installed release measurements and debug full-path equivalence are separate. Debug timing or structural work cannot qualify release latency/RSS. |
+| Related records | Issues437/445 keep every separate original criterion and remain open until their own acceptance. PR449/451 remain unchanged as the comment requests. All87prior intake mappings, original exclusions and Issue381's S97 ownership remain. |
+
+Both public files and the report's version/platform/callgrind claims remain unverified external inputs. The two supplied document SHA256 values are98f2c9b64a5c02ad6502f11e94d2990241c9c9ab31c6b67a476967c9dabf9336 ande6e71ef68d8f5aa53962273f3eb03324b51d563f37f00f544117254fffcbfb36. No contributor script or artifact has been executed. Normal sole design, independent contract closure, approved bounded scope, actual Base/fixed discrimination, mutants, microscope to zero and scoped/final gates remain required. The new scope creates no implementation, acceptance, timing, memory, provider completion or final-gate credit.
+
+## Intake summary arithmetic, Q-S961-INT-283
+
+Root found the existing BACKLOG summary omitted one registered row from its totals: actual749unique feature rows and418cross-cutting rows versus reported748and417, with actual92pending-equivalent rows versus91. INT adopts mechanically derived summary regeneration as F-X394 intake metadata work. After the new pending F-X394 row, actual totals are750features,419cross-cutting,622done,31in-progress and93pending-equivalent, with4archived omitted from status sums by the existing convention. No feature status or source changes. Approved backlog rows remain pending-equivalent for this summary. Existing LOCAL/final debt is unchanged.
+
+
+## Issue455 intake validation checkpoint
+
+F-X394 is registered pending with complete Issue455 body/comment and acceptance mapping. Actual policy79f77d/session97041/final12c828passed256tests with2skipped after registration and state resume. Intake correspondence96355d, prose,26adapter sync and diff checks passed. Actual F375finite35 reviewbaac0a62 reports zero defects, smells and nitpicks. Root read the full report and adopted only this bounded runtime in3ba9c98e. All26original/29caller and every wider product/final gate remain pending. F387Source8 independent source-onlydadff582 is clean, with grammar/application/runtime still absent. No existing formal feature status, remote record, baseline or source changed.
