@@ -2434,3 +2434,59 @@ Permanent87 manifesteace70c6 verifies875files1546940478bytes, including full M4 
 F359 selectedgrammaraspect2 6c33c906 and F394revision9readeraspect73201b60 have zero new findings within their scopes, not wholeplan approval. F394B1-B4/F298readiness remain blocking, parser APIs/scalar storage unselected. Source-backed F354 reconciliation identifies all eight finite mutant cycles adopted. Earlier publicEndnote/custom/settings positives560cfd9a/9943517f/25378cac remain applicable to unchanged source, while final custom-mark replacement rollback and broader namespace/error rows still need qualification. A test-only existing-frontier proposal is source preparation only.
 
 Policy13 passes256tests with2skipped in114.841seconds. Prose0,26adapters in sync. All111formal states unchanged, nextQ297. Hosted push/dispatch unused. Fullverify, Word, quietF286, hostedCI, three-hostSemVer, F321 and sprintreview/close remain pending.
+
+
+## F359 property scanner namespace lifetime, Q-S961-INT-297
+
+Independent property-source assessment3c98ae8c reports1defect,0smells,0nitpicks. Root read the complete report. In preserved sourceproposal1, field-PROPOSED.rs.txt:13821 obtains a reader-borrowed ResolveResult from quick-xml0.41.0 read_resolved_event_into. The new use at:14050 extends that mutable-reader borrow across reader.buffer_position at:13826 and later resolver accesses. The actual dependency signature confirms the conflict without a compiler run. This reintroduces the PI6/PI7 lifetime invariant in a distinct changed source, not an observed new compiler exit.
+
+INT registers Q297 under F-X359 and adopts completion of every borrowed namespace use before the next reader access. Carry an owned finite resolved-namespace discriminant or already-computed concrete transition, preserving exact W/W14/W15/unknown distinctions, all211contextual edges and original error order. Do not clone a URI, parse again, relax namespace admission or manufacture runtime credit. Preserve the whole nonzero proposal before a distinct source repair and current independent pass. External-source reconciliation, namespace-generalized captured premises, actual controls, complete P and all formal/final gates remain pending. Formal111states unchanged, nextQ298.
+
+
+## F359 current primary-source summary counts, Q-S961-INT-298
+
+Independent CURRENT primary-source assessment6cf1f9d0 reports1defect,0smells,0nitpicks. Root read the complete report. The preserved freeze1 RECONCILIATION.md:35 and HANDOVER.md:38 misstate the standard-edge partition as117SDK plus64fresh-schema. Actual distinct contextual evidence is141SDK plus40fresh-schema, totaling181. RECONCILIATION.md:26 and HANDOVER.md:40 also count148corroborating terminal checks as distinct Leaf edges. Those checks cover144distinct standard Leaf edges, with four dual-variant confirmations. All211selected contextual relationships matched, with no missing terminal or semantic table mismatch.
+
+INT registers Q298 under F-X359 and adopts a distinct preserved metadata-only successor stating141SDK/40fresh-schema edges and144distinct Leaf edges covered by148checks. Retain all corroborating rows, exact HTTP response originals and existing source/table bytes. No HTTP rerun, historical-byte recovery, compiler or runtime result follows. A different current review must reach zero before finite source-input qualification. Earlier missing originals and complete P/executable-premise/formal/final gates remain explicit. Formal111states unchanged, nextQ299.
+
+
+## Native21 B14 diagnostic composition, Q-S961-INT-299
+
+Independent partial-runtime assessmentf0d59c41 reports1defect,0smells,0nitpicks, fully read byRoot. Native21 native_monitor.py:1534 authenticates both complete packets before the UNIT. fd_facts:472 retains the full accumulated close history, which native_fd_contain:397 embeds in the rich hold diagnostic. The real1MiBguard at:245 produces the observed worker-hold-rich-sizeG. NativeControlFault.hold_wait:373-377 accepts only two other diagnostic phases, so the intended bounded UNIT catch at:969 cannot run. Actual B14stderrff257ddf records retained E/R/G and live unknown-owner hold, stdout0 and no final result. Production correctly retains ownership. No kernel close-failure, terminal, resource closure or Green is claimed.
+
+INT registers Q299 under F-X387 and adopts separately preserved bounded descriptor-hold diagnostic facts while retaining the complete actual close/file/descriptor history in its real owner and live holding anchors. Keep full fd_facts for complete result qualification, exact E/R/G acquisition, strict UNKNOWN containment and the1MiB ceiling. Do not clear or truncate history, merely whitelist arbitrary G, retry an ambiguous close or claim process-exit release. The source proposal and different review must prove the bounded diagnostic uses truthful summaries rather than complete-census claims and that UNIT interception remains meaningful. Preserve Native21 and all successful/partial actual records before Native22. The held failed case is never overwritten or replayed. Formal111states unchanged, nextQ300.
+
+
+## Root bootstrap launch journal, Q-S961-INT-300
+
+Root records a separate first-party orchestration defect under F-X387. Cell796 retained launch responses only in its running isolate and wrote each complete tool transcript after terminal return. Stopping that cell at the real B14 hold left the actual B14 launch API identity/session unpersisted. F387-B14-LIVE-OBSERVATION1.json explicitly records that gap as UNRECOVERED and actual terminal UNOBSERVED. Saved B11-B13 transcripts and their actual returns remain intact. The raw B14handoff and live hold diagnostic do not supply a missing API response. No identity or exit code is fabricated.
+
+INT registers Q300 and adopts an immediate durable launch journal before the first wait, followed by durable exact wait records as each arrives, including nonterminal observations. Add a bounded controller observation stop that returns an explicit unqualified pending case without discarding the child ownership record or advancing to later cases. Persist actual permission/command/API joins and review the changed controller before further adverse execution. Timeout or orchestration stop is not target failure, closure or Green. The historic B14 journal gap remains unrecovered and unqualified. No source/case rerun or result rewrite repairs history. Formal111states unchanged, nextQ301.
+
+
+## F359 carrier insertion offset, Q-S961-INT-301
+
+Independent carrier-source assessment8718556e reports1defect,0smells,0nitpicks, fully read byRoot. Carrier author1 TEST-ONLY-TRANSFORMATION.json:5 labels character1065392 as an insertion byte offset. The exact supplied16374-byte fragment begins at byte1065396. Inserting it at the recorded byte position does not reproduce the proposed UTF-8 file, although incidental inverse removal still recovers the original because boundary suffixes coincide. Whole source and both actual diffs remain valid.
+
+INT registers Q301 under F-X359 and adopts a separately preserved metadata-only correction to exact byte1065396, optionally retaining1065392 under an explicitly character-based name. Verify exact forward insertion as well as whole inverse/diff correspondence. Keep source58512a22, every13case and prior source/PI7 bytes unchanged. No compiler/runtime credit or historical evidence rewrite follows. A different changed review must reach zero before source disposition. Formal111states unchanged, nextQ302.
+
+
+## Native21 direct-route scope metadata, Q-S961-INT-302
+
+Normal Native22 source authoring identified an inherited current-scope contradiction in frozen Native21 MATRIX.json:237-238. current_scope claims nine implemented direct UNIT source routes and implemented_direct_UNIT_ids includes the five missing writer drivers, while its own later scope and current source/contract distinguish classifier4, required9 and missingwriter5. Root inspected both the preserved original fields and their proposed successor. All20case objects remain requirements, not executed controls.
+
+INT registers Q302 under F-X387 and adopts coherent current Native22 metadata: four retained classifier source routes, nine required direct IDs, five missing writer drivers and no actual qualification. Preserve all20original cases, the missing production-main11 and the unchanged caller's lack of direct classifier mode. Do not manufacture a runnable caller or executed result from source-fixture availability. Native21 stays immutable history. The author has source-addressed these metadata fields in the separately preserved Native22 proposal, subject to different complete source review and no runtime authority. Formal111states unchanged, nextQ303.
+
+
+## Root journal parent persistence, Q-S961-INT-303
+
+Independent controller source assessment17cbae34 records1defect,0smells,0nitpicks, fully read by INT. Root proposal2 RUN-ONE-OWNED-CASE2.js.txt:12-13 creates a fresh journal directory and flushes its record and directory, but omits the parent-directory persistence step before launching the child. This does not establish the promised new directory entry persistence boundary. No crash or control execution occurred.
+
+INT registers Q303 under F-X387 and adopts a separately preserved source successor that explicitly opens and fsyncs the containing parent after creating the new journal directory, before recording successful prelaunch permission. Keep actual launch/wait records, immediate emissions, bounded pending ownership and no automatic advance. Preserve the full nonzero source/report and exact forward/inverse evidence, obtain a different source pass and meaningful owned fixtures. Returned fsync calls do not claim power-loss immunity or survival of private temporary-file removal. Historical B14 API identity remains UNRECOVERED, terminal UNOBSERVED and Green false. No formal status, product or final gate changes. NextQ304.
+
+
+## Root tool-session ownership, Q-S961-INT-304
+
+Independent actual controller fixture assessment01ee2953 records1contractdefect,0smells,0nitpicks, fully read by INT. Proposal3 HANDOVER.md:9 and ROOT-PENDING-RECOVERY-PERMISSION1.json:6/:12 promise the selected independent consumer can recover persisted session21179. Its actual empty wait threw Unknown process id without a response object. Root subsequently recovered the identical saved session from the originating context and obtained actual990385 exit0 with expected finishing output. Both facts remain separate. No universal tool-session rule or failure cause is proved.
+
+INT registers Q304 under F-X387 and adopts the recommended ownership-scoped operational contract. Only the originating Root tool context may attempt resumption from its complete saved API joins under a new finite decision. A different reviewer independently checks those exact records and observed results, without claiming independent cross-context tool resumption. Record the tool-session owner explicitly in future permissions and retain any unavailable or failed resumption as unqualified. Preserve both actual fixture outcomes and nonzero report. No controller algorithm change or fixture rerun is needed solely to correct this contract, subject to a changed independent assessment. This does not repair historical B14, promise future session availability or qualify product/resources/final gates. Formal111states unchanged, nextQ305.
