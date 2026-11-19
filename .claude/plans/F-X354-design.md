@@ -1,12 +1,14 @@
 # F-X354, Write generated note items with only destination-missing namespace bindings
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X342
 **Test gate**: regression
 
-Private DOC-ONLY reconciliation proposal for the sole existing F354 plan. Original author text and exact canonical plan remain preserved in this packet. Read actual original s961-f342-design-1/HANDOVER.md and the current approved F342 provider. This candidate corrects stale provider/source facts and states a concrete prospective final-bound assembly route. It is not authoritative until INT adoption and remains draft. No product source, prototype, Cargo, target, canonical status or commit change occurred. A different actual agent must review the proposal.
+Sole approved design plan, reconciled with the separately qualified private evidence below. The original DOC-ONLY reconciliation phase and its historical source pins remain distinguished from later actual private observations. Private observations do not constitute formal design approval, claim or integrated implementation.
+
+The original DOC-ONLY reconciliation and its author text remain historical evidence. Later actual private characterization and independent whole-contract report3be3442c now close the design questions. INT approves this contract under the standing user direction. This is not a formal claim, integrated implementation or final acceptance. No implementation may start while the sprint-wide draft barrier remains.
 
 ## Problem and actual evidence
 
@@ -27,13 +29,13 @@ Current Native document.rs:18225 serialized_note_fragment writes one note inside
 
 F342 is actually integrated at0b24731dd37d4d2bf0543679e3db387e692dd4dc with genuine LOCAL checkpoint7d43e84e. The approved provider records reviewed source644b3f7f, prepared tipe4743137, independent implementation microscope pass2report7bd356965e64c48ba00cb7394fbdcf70c0c2197a8698b668f5e465971045e293 and actual merged24focused assertions. Shared CURRENT_SPRINT and BACKLOG mark F342done. Its plan remains approved with all named final riders, literal hash checker not GREEN and49immutable baselines. This removes only the former missing-implementation blocker. It supplies no F354RED, repaired GREEN or representative ordinary/scoped/endnote composition.
 
-At future claim, authenticate the actual F342 source ancestor and current lower/Native/Field files again. Current source pinning and exact source excerpts are in the accompanying DOC-ONLY packet. Historical document075a539d/lower27d5427f and original probe identities remain historical evidence, not current source pins. No provider worker or retired target is borrowed. Representative actual-provider constructor/map/namespace and consumer proof still blocks F354approval.
+At future claim, authenticate the actual F342 source ancestor and current lower/Native/Field files again. Current source pinning and exact source excerpts are in the accompanying DOC-ONLY packet. Historical document075a539d/lower27d5427f and original probe identities remain historical evidence, not current source pins. No provider worker or retired target is borrowed. Representative constructor/map/namespace and consumer design proof is addressed by the finite evidence and independent closure below. Fresh formal claim-Base/provider ancestry remains due.
 
 ## Public and compatibility contract
 
 No public signature, note ID/reference allocation, relationship resolution, separator/continuation-special ordering, text/value or API surface change. Existing add_footnote, create_footnote/create_footnote_at and create_endnote/create_endnote_at keep their current arguments/returns and publication behavior. Existing template/scoped additions preserve current Field/source/lineage admission and fallback. Python/WASM/CLI add no dedicated method. Actual existing delegates need final qualification where exposed.
 
-Only generated wrapper closure changes. Newly generated footnote/endnote item declares a binding only when its actual destination root does not already bind that prefix to the same URI. Absent and rebound bindings remain locally closed. Aliased destination roots do not imply canonical w is bound. No main-document writer-root guarantee is assumed for a note part. Default namespaces and qualified attribute namespace rules remain unchanged.
+Only generated wrapper closure changes. Only the known canonical w/Word and r/relationship wrapper declarations qualify for omission when the actual destination binds that same prefix to the same decoded expected URI. Absent or rebound canonical bindings remain locally closed. All v/o, default and other foreign declarations remain verbatim even when the destination has an identical binding. This is not a general redundant-namespace cleaner. Aliased destination roots do not imply canonical w is bound. No main-document writer-root guarantee is assumed for a note part. Default namespaces and qualified attribute namespace rules remain unchanged.
 
 All old note items/root attributes/retained paragraphs/raw content, even redundant producer declarations, remain byte-preserved. Only the new generated wrapper's known closure attributes are eligible for removal. Unknown producer attributes, quote/entity bytes, source scopes and inner declarations are untouched. An error leaves staged package/reference/model unchanged. Intended output delta is removed redundant generated closures, not QName/value/identity change. No release/version choice or current harness result.
 
@@ -51,7 +53,7 @@ fn generated_note_namespace_edits(
 ) -> Result<Vec<Range<usize>>>;
 ```
 
-It accepts only a known newly serialized note-wrapper result at its existing internal call sites, validates the qualified expected footnote/endnote root, inspects root namespace attributes and returns surgical lexical removals where destination has the identical prefix/URI. The wrapper is generated, not an arbitrary producer-note root. Required local rebinding, foreign/default bindings and every nonnamespace byte remain. Start/Empty attribute ranges and quotes are taken from actual parser/source spans with physical displacement, never rebuilt with Attributes or normalized quoting. These are ordered disjoint deletion-only byte ranges in the complete generated fragment, not Field edits or instruction offsets. FieldSourceEdit is an existing private field.rs type, not an implemented document.rs API. The proposed deletion-range return uses the existing std::ops::Range import. Empty edits preserve the actual carrier under its current producing/transport contract, no invented authority.
+It accepts only a known newly serialized note-wrapper result at its existing internal call sites, validates the qualified expected footnote/endnote root, inspects root namespace attributes and returns surgical lexical removals only for known canonical w/Word and r/relationship declarations where destination has the identical prefix/URI. The wrapper is generated, not an arbitrary producer-note root. Required local rebinding, foreign/default bindings and every nonnamespace byte remain. Start/Empty attribute ranges and quotes are taken from actual parser/source spans with physical displacement, never rebuilt with Attributes or normalized quoting. These are ordered disjoint deletion-only byte ranges in the complete generated fragment, not Field edits or instruction offsets. FieldSourceEdit is an existing private field.rs type, not an implemented document.rs API. The proposed deletion-range return uses the existing std::ops::Range import. Empty edits preserve the actual carrier under its current producing/transport contract, no invented authority.
 
 For ordinary generated additions, apply these exact wrapper edits before final append and validate the combined destination part through its existing checked reader. A standalone item need not bind a prefix already supplied by its real parent, but no newly unbound item is claimed as an independently admitted document. Existing producer-root fragments and replacements keep their current path unless the actual wrapper is proved generated.
 
@@ -68,7 +70,7 @@ The following are IMPLEMENTED current APIs, not newly proposed constructors:
 - document.rs:18559 append_story_sources_to_root(&mut ScopedWordOperation<'_>, impl Into<Arc<ScopedWordSource>>, &[Arc<ScopedWordSource>], &[u8], &[u8]) -> Result<Arc<ScopedWordSource>> retains the actual parent and fragments and invokes the existing lower compose_sources. Its empty-fragment path returns the existing Arc. Ordinary append_story_fragments_to_root at18517 returns Result<Vec<u8>>.
 - Lower document.rs:7348 ScopedWordOperation::compose_sources(&mut self, &[(Option<&ScopedWordSource>, Range<usize>, &[u8])]) -> rdocx_oxml::Result<ScopedWordSource> checks same-operation sources, range/source maps, actual Word events, complete assembled input admission and actual copy reservation before materialization. This existing public doc-hidden API is sufficient to express the proposed bound assembly. There is no public ScopedWordSource constructor or Clone.
 
-The following are PROPOSED Native-only private functions in the existing document.rs, not implemented or approved APIs:
+The following are PROPOSED Native-only private functions in the existing document.rs, private implementation proposals approved by this contract, not existing APIs:
 
 ```rust
 fn append_generated_note_fragments_to_root(
@@ -93,7 +95,7 @@ Ordinary append consumes each generated child's disjoint kept intervals directly
 
 Scoped append keeps every complete namespace-closed child ScopedWordSource alive in its Arc vector. Build a finite chunk list containing actual parent prefix, each child's kept source intervals around root declaration deletions, then actual parent suffix. Empty-root expansion keeps the existing actual generated > and closing-name chunks from StoryAppendPosition::Empty. Only the FINAL parent-bound chunk list enters ONE existing compose_sources call. Do not create a stripped child Source, call source_generated on stripped bytes, finish_source into untracked input or mint a new original/current role. Parent and children remain borrowed until composition returns. Its returned operation-owned Source carries the actual sliced maps/events/publication coverage and current copy reservation. Repeat/finish/put_related_source retain their existing caller locations and accounting. Existing eager ordinary additions produced alongside scoped candidates are not optimized away in this story.
 
-Lexical planning must validate the generated root with the existing parser and decoded_story_namespace_declaration before selecting only same-prefix/equal-decoded-URI declarations. Required retained values keep their lexical quote/entity bytes. For surgical full-attribute ranges, the existing actual field.rs:16323 attribute_source_span returns name/value coordinates but is PRIVATE to field.rs. Proposed minimal Native-internal reuse makes only this function pub(crate), with the unchanged signature Option<(usize, usize, usize)>, after its real current field callers plus the new generated-note planner are reviewed. It is not a lower or published public API. The new planner consumes its name_start through value_end plus the actual closing quote, retaining surrounding whitespace and every other byte, after parser qualification and checked bounds. No code for this visibility change or planner exists yet. If that exact scanner cannot prove the admitted root grammar and complete spans, stop at the concrete contradiction and revise this private proposal before source work. Do not duplicate a second general XML parser or invent a public lower seam.
+Lexical planning must validate the generated root with the existing parser and decoded_story_namespace_declaration before selecting only same-prefix/equal-decoded-URI declarations. Required retained values keep their lexical quote/entity bytes. For surgical full-attribute ranges, the existing actual field.rs:16323 attribute_source_span returns name/value coordinates but is PRIVATE to field.rs. Proposed minimal Native-internal reuse makes only this function pub(crate), with the unchanged signature Option<(usize, usize, usize)>, after its real current field callers plus the new generated-note planner are reviewed. It is not a lower or published public API. The new planner consumes its name_start through value_end plus the actual closing quote, retaining surrounding whitespace and every other byte, after parser qualification and checked bounds. The corresponding private experiment and exact applicability evidence are recorded below. The normal claimed implementation and its current source/provider reconciliation remain pending. If that exact scanner cannot prove the admitted root grammar and complete spans, stop at the concrete contradiction and revise this private proposal before source work. Do not duplicate a second general XML parser or invent a public lower seam.
 
 ### Actual caller closure and exclusions
 
@@ -111,7 +113,7 @@ R2 must call both actual ordinary and scoped constructors/append paths for footn
 
 R3 must demonstrate the one final compose_sources admission, current/original/generated roles, returned maps/events and actual copy reservations. Include foreign-operation rejection, sticky refusal, a retained actual Field note, None fallback and no-addition identity behavior. Existing owned Source has no public clone/constructor, so actual operations and legitimate Arc loans must build the fixture. Missing APIs, type errors, print-only exit0 or earlier unrelated refusal are not GREEN or target credit.
 
-R4 must cover actual custom-mark replacement, existing-special replacement and absent-special append, normal/endnote creation and generic producer/import/replacement exclusions. Each must keep exact IDs, note types, separator/continuation order, unknown nested/attribute bytes, references, held/fresh reads, staged atomicity and a second public mutation after save/reopen. M1toM7 and all A1toA9remain mandatory, with real mutation/restoration and source/error observations. No representative proof has run in this DOC-ONLY phase.
+R4 must cover actual custom-mark replacement, existing-special replacement and absent-special append, normal/endnote creation and generic producer/import/replacement exclusions. Each must keep exact IDs, note types, separator/continuation order, unknown nested/attribute bytes, references, held/fresh reads, staged atomicity and a second public mutation after save/reopen. M1toM7 and all A1toA9remain mandatory, with real mutation/restoration and source/error observations. The original DOC-ONLY phase ran no representative proof. Later actual private observations and their finite limits are recorded below.
 
 ## Consumer map
 
@@ -127,37 +129,68 @@ R4 must cover actual custom-mark replacement, existing-special replacement and a
 
 | Input | Required result | Actual evidence |
 |---|---|---|
-| F1 generated footnote under matching w/r root | No duplicate generated w/r declarations, actual VML/relationship QName unchanged | Historical two-duplicate failure only |
-| Missing or rebound destination prefix | Generated wrapper retains/redeclares necessary URI | Unperformed |
-| Producer note/root declarations | Exact old bytes remain, no recursive cleanup | Source constraint, actual proof pending |
-| Scoped additive Source | Same semantics with actual role/copy/sticky checks | Unperformed representative composition |
-| Shared endnote/special helper | Same actual-destination rule, unchanged IDs/order | Source caller inventory only |
+| F1 generated footnote under matching w/r root | No duplicate generated w/r declarations, actual VML/relationship QName unchanged | P1 actual public BASE RED/fixed GREEN, finite M1 restoration |
+| Missing or rebound destination prefix | Generated wrapper retains/redeclares necessary canonical URI, v/o/default remain verbatim | S3 matrix and C/R namespace controls |
+| Producer note/root declarations | Exact old bytes remain, no recursive cleanup | S3 immediate producer controls and R generic lifecycle |
+| Scoped additive Source | Same semantics with actual role/copy/sticky checks | S3 eleven private passes and finite M5/M6 observations |
+| Shared endnote/special helper | Same actual-destination rule, unchanged IDs/order | P1/P2 public consumers, C rollback and R generic next-addition facts |
 
 ## Acceptance criteria
 
 | ID | Input/consumer | Expected observation | Local/final evidence |
 |---|---|---|---|
-| A1 | Original F1 retained VML footnote plus add_footnote | Two witnessed generated root duplicates removed only, saved/reopened values/references/old bytes unchanged | Actual provider-Base RED/fixed GREEN pending |
-| A2 | Destination w/r/v/o/alias/default absent,same,different scopes | Only identical destination bindings omitted, required rebinding/QName meaning retained | Independent scope scan and exact affected attributes |
-| A3 | Ordinary/scoped generated footnote/endnote helper | Same intended wrapper closure without unbound intermediate re-admission or Source loss | Actual Source factory/compose/provenance controls pending |
-| A4 | Empty/Start root, new part,0/1/many additions, separator/continuation items | Correct note identity/order/root expansion, no unused new closure on unchanged paths | Actual public endnote/footnote calls and root checks |
-| A5 | Existing producer note, raw nested declarations, quoted foreign attributes/entity values | All producer lexical bytes and expanded names preserved | Exact current source spans, negative descendant-strip variant |
-| A6 | Both edit orders and save/reopen followed by another addition | Same final qualified output, existing notes unchanged | Existing-entrypoint public matrix |
-| A7 | Original/current/generated/foreign/sticky and known Field note | Actual roles retained, paid composition/refusal unchanged, no equality-based ingress or budget renewal | Existing current Source integration tests |
-| A8 | Generic imported/replaced note, malformed/root/owner/source mismatch and no additions | Existing errors/fallback/no-op and atomicity unchanged, no generic XML cleaner | Valid positive and characterized refusal controls |
+| A1 | Original F1 retained VML footnote plus add_footnote | Two witnessed generated root duplicates removed only, saved/reopened values/references/old bytes unchanged | P1 actual public RED/GREEN and M1/M7b finite cycles. Fresh formal claim-Base/provider ancestry and final source remain due |
+| A2 | Destination w/r/v/o/alias/default absent,same,different scopes | Omit only known canonical w/Word and r/relationship declarations with identical destination prefix/URI. Retain v/o/default/foreign declarations regardless of destination equality, with required rebinding/QName meaning unchanged | S3/C scope/lexical/error controls and R G1 exact v/o ordinary/scoped both-family controls |
+| A3 | Ordinary/scoped generated footnote/endnote helper | Same intended wrapper closure without unbound intermediate re-admission or Source loss | S3 actual Source factory/maps/events/paid-copy controls and finite M5/M6 cycles. Final provider/Source union remains due |
+| A4 | Empty/Start root, new part,0/1/many additions, separator/continuation items | Correct note identity/order/root expansion, no unused new closure on unchanged paths | P1/P2 public calls/orders, S3 root/no-op and C actual special/custom rollback |
+| A5 | Existing producer note, raw nested declarations, quoted foreign attributes/entity values | All producer lexical bytes and expanded names preserved | S3 producer/lexical controls, finite M3/M7a negatives and R G1/G2 retained lexical/owner lifecycle |
+| A6 | Both edit orders and save/reopen followed by another addition | Same final qualified output, existing notes unchanged | P1/P2 both orders/reopen/next-addition, M7b fresh public positives and R G2 generic continuation |
+| A7 | Original/current/generated/foreign/sticky and known Field note | Actual roles retained, paid composition/refusal unchanged, no equality-based ingress or budget renewal | S3 eleven private passes, exact lower maps/events, paid Field and foreign/sticky/None controls. Final Source/resource union remains due |
+| A8 | Generic imported/replaced note, malformed/root/owner/source mismatch and no additions | Existing errors/fallback/no-op and atomicity unchanged, no generic XML cleaner | S3/C actual refusal/fallback/no-op/rollback controls and R G2 generic append/replacement continuation |
 | A9 | Existing public/binding scope and surrounding package | Same note/reference text and IDs, no new methods, only declared namespace bytes change | Local Native plus final installed/binding/whole risk union |
+
+## Finite private evidence reconciliation
+
+This section records actual local observations without granting formal implementation. Their independent closure supports the later INT contract approval. The unchanged evidence-map1 packet, manifest dd4c05807cb1b183d0fa41893ded296a5e1f2bfc49bcab0facf3ee28c152920f, preserves full earlier input/applicability and mutant-frontier details. Its then-missing G1/G2 rows are now addressed by R below. It is historical metadata, not a second current plan. Original numeric source pins above remain historical and must be reconciled at actual claim.
+
+| Group | Actual source-bound evidence | Finite limit |
+|---|---|---|
+| P1 | Independent public representative report560cfd9a, actual two BASE semantic REDs and two fixed public GREENs, Root finite public adoption55400822 | Retained VML0/1/2 additions, both families/custom/special, save/reopen and next public mutation. BASE stops at first Footnote count failures, no modern1214-byte assumption |
+| P2 | Independent public consumer report9943517f and separate Root adoption | Both families and both special/normal mutation orders, exact IDs/references/settings, held reads, reopen and next unused ID |
+| S3 | Independent private representative report67e8947a and separate Root adoption,11 positively discovered passes, Native8/lower2/transport1 | Actual maps/events/prepared retained Field/paid-copy/foreign/sticky/None/root/generic/transport assertions. Retained Field positive is a concrete Footnote fixture |
+| C | Independent combined R2/R4 runtime reportc3e0e965 and Root finite adoption9c1bfa3d, seven exact meaningful passing bodies | Both-family default/entity/duplicate/error-priority controls and real final custom-mark rollback, plus five unchanged bool-frontier controls |
+| R | Independent residual application/runtime reportdbb3b56c and Root ROOT-RESIDUAL-RUNTIME-ADOPTION1.json696428a7, two exact meaningful passing Native bodies | G1 and G2 below. Fresh Regression compiled and preserved, not executed in this residual phase. No whole-contract/formal/final approval |
+
+R's exact private current Native is843a76125d3c92239fabab1f583d5357b25ac772740534d2767b6d7d5b3f4e5a, catalog90d239e6c99c693c8daa3bfbea4548090cfdfab5d2e67765f2bb2b203678f35d,5338files/146directories with5337peers unchanged. It is the reviewed P4 two-hunk test-only extension of4e804f2d. Actual source epoch7d79f924 is data-only. Check8.59s/build22.28s passed, fresh Nativefc9d5b49/Regressiond36c41c5 are preserved in30f884a1 custody,439777112bytes. These durations are not performance qualification. The body result080cfaec binds exact discoveries80b97f47 and both waited0 bodies. Generic stderr50104bytes/1328 existing FX211 stage lines is disclosed, not claimed empty.
+
+G1 is document::fx354_vml_and_office_destination_scopes_remain_outside_generated_closure, P4 Native:108425. Both families and independent3x3 absent/same/rebound v/o parents use actual ordinary/scoped routes. Exact full bytes, only canonical w/r removals, unchanged held Sources, actual note ID/text and resolved VML/Office attributes pass. No v/o/default stripping or product namespace generalization is selected.
+
+G2 is document::fx354_generic_producer_note_payloads_remain_exact_in_real_publisher, P4 Native:109009. All eight family/append-replacement/ordinary-scoped branches complete actual save/reopen, exact producer/retained lexical bytes and opaque payload/owner/held/fresh checks, a real next public creation and final save/reopen. Ordered full note facts independently include legitimately missing id-1 Separator then id0 ContinuationSeparator before the returned Normal, without filtering the observer. IDs, real body reference, new owner text, unchanged note properties and original package remain asserted. This supplies generic exclusion lifecycle evidence distinct from P1/P2 generated public callers.
+
+| Representative row | Reusable actual local observations | Remaining boundary |
+|---|---|---|
+| R1 | P1 actual F1 public RED/GREEN and0/1/2/reopen/next-addition, M1 public negative/restoration and M7b fresh public positives | Fresh actual formal claim-Base/provider ancestry/config and exact expected delta reconciliation |
+| R2 | S3 ordinary/scoped destination60 and lexical controls, C broader namespace/error rows, R G1 | Independently assess the literal whole contract and current claimed implementation. No missing v/o partner is asserted after R |
+| R3 | S3 actual final-bound constructors, lower maps/events/reservations, prepared Field, foreign/sticky/None/no-op and transport, finite M5/M6 | Final provider/Source/resource union, no new role/quota/identity exemption or public scoped Endnote promise |
+| R4 | P1/P2 both-family normal/custom/special/settings/orders/lifecycle, S3 real special rollback, C second-reopen custom rollback, R G2 | Current claimed implementation and independent whole-contract review, then final native/binding/application union |
+
+All eight finite cycles have independent actual/restoration assessments and Root adoptions: M1bc557efc, M23bc567ee, M3539a5557, M4fe7fb6e9, M5926d5c78, M67dd3d02a, M7a77286a15 and M7b761547cf. M1 reaches canonical duplicate-count and first public failure. M2/M4 reach first q-only Footnote count assertion failure after six canonical combinations. M3 reaches first descendant-strip counts. M5 reaches actual note-reader/XML equality then paid-copy refusal. M6's extra intermediate constructor returns before its distinct final-copy refusal. M7a reaches first generic producer-byte failure and M7b first settings-reference failure. Exact inverse/fresh healthy companions are separately qualified. Later failed-run loops/XML/assertions remain unreached. These are meaningful finite discriminators, not complete negative cross-products or permission for another campaign.
+
+The local evidence cells for A1-A9 refer to these actual cuts, not a universal whole-contract verdict. Valid earlier product-input observations are reused only through recorded exact source/fixture applicability. Private artifact paths and old grants are never reused as a current actor or formal worker Base. No unaffected tests are rerun solely for this documentation. HLD04 implementation, HLD06 preservation/order reading, normal claim/implementation/microscope/prepare/integrate and affected metadata/scoped gates remain due.
+
+Wrapper5 adverse schedules are still unexecuted with no accepted driver here. Q284's12 writer-fragment outcomes, ordinary metadata writes and Q309 same-buffer source repair do not qualify whole helpers, adverse waits/inspection/bookkeeping, ambiguous close, read/copy/stdlib/global/process resources or lifetime. No fixture cleanup/process exit is production release. Final integrated verify, NativeAll/PythonAll/lower/Source risk union, actual exposed installed Native/Python/WASM/CLI delegates, Word16.115/F322/F320step10/F329W1-W2, schema/order/application/oracle, deterministic rendering, unchanged49baseline checks without re-recording, quiet final-source F286 RSS/timing, hosted Q36 single push/dispatch owner_compatibility=false, three-host SemVer/F321/sprint review/close remain pending. Only close-sprint merges/tags the sprint and only separate release creates v tags or publishes.
 
 ## Test matrix
 
 Use all original F1 facts, footnote/endnote ordinary/shared helper, scoped source and matching/missing/rebound roots. Cover aliased root and local foreign binding, retained VML/relationship content, Start/Empty root, no additions/new full part,0/1/many notes, actual generated specials and unchanged producer note XML. Test root-only surgical edits with mixed quotes/entities, unknown inner XML and namespace preservation. Both mutation orders and save/reopen are required. Raw well-formedness/expanded names and current note reader are distinct checks, not a full schema/native application claim.
 
-Named mutants: M1omit destination plan restores F1duplicate declarations. M2drop every w/r declaration breaks absent/rebound controls. M3recursively strip matching descendants breaks producer bytes. M4use synthetic/main writer-root scope breaks alias/different root. M5apply ordinary bytes path to scoped Source fails role/copy/refusal controls. M6strip or admit unbound intermediate before bound assembly fails explicit Source/namespace consumer. M7affect generic imported note or change IDs/special order fails preserve/control rows. Actual compile/semantic outcomes and exact restoration remain future obligations, no inferred kill.
+Named mutants: M1omit destination plan restores F1duplicate declarations. M2drop every w/r declaration breaks absent/rebound controls. M3recursively strip matching descendants breaks producer bytes. M4use synthetic/main writer-root scope breaks alias/different root. M5apply ordinary bytes path to scoped Source fails role/copy/refusal controls. M6strip or admit unbound intermediate before bound assembly fails explicit Source/namespace consumer. M7affect generic imported note or change IDs/special order fails preserve/control rows. Eight actual finite cycles M1/M2/M3/M4/M5/M6/M7a/M7b and exact restorations are qualified only to their reached frontiers in the finite evidence section. Unreached negative iterations are not inferred kills or full cross-product coverage.
 
 ## Test plan
 
 Test gate regression. Place public regression fx354_generated_notes_use_actual_destination_namespace_scope in existing crates/rdocx/tests/regression_test.rs, private ordinary/scoped root-plan tests in existing document.rs module. No new tests file/binary. At actual F342-complete claim capture exact source/config/cwd/manifest/unique target and port assertions before product edits. Existing APIs must produce genuine semantic RED where still failing, compile failures/new helper absence are not RED. Then fixed scoped GREEN, meaningful variants/restored output and affected controls, fmt/check/strict changed-crate clippy/prose/adapters and independent microscope.
 
-Before design approval, representative actual provider prototype must prove scoped final-assembly constructor/map validity and root-only lexical edits. No such prototype is run here. Genuine LOCAL, if explicitly used for a dependency-prefix checkpoint, requires actual source-bound A1-A9/nonexternal gates, independent zero findings, integrated ancestry and status policy. Final whole Native/Python/source/native Word/font/hash49/CI/three-host risk union remains due and is not duplicated per story.
+Independent whole-contract report3be3442c reconciled the actual private constructor/map/lexical evidence with the literal criteria and current provider applicability, finding0defects,0smells,0nitpicks. Root read the complete report and approves the design. Formal current-source implementation and final acceptance remain pending. Genuine LOCAL, if explicitly used for a dependency-prefix checkpoint, requires actual source-bound A1-A9/nonexternal gates, independent zero findings, integrated ancestry and status policy. Final whole Native/Python/source/native Word/font/hash49/CI/three-host risk union remains due and is not duplicated per story.
 
 ## HLD impact
 
@@ -179,16 +212,16 @@ Strip all redundant note XML, use main-root guaranteed prefixes, remove required
 
 | ID | Recommendation | State |
 |---|---|---|
-| Q-F354-1 | Root-only generated wrapper edits based on actual destination scope, one ordinary/scoped policy owner | Recommended, representative actual provider prototype required |
-| Q-F354-2 | Defer scoped omission until final parent-bound assembly, no unbound intermediate Source or new lower API | Hard constructor/map/caller closure gate before approval |
-| Q-F354-3 | Keep imported/replaced producer notes and new complete-part path unchanged | Source scope recommendation, positive/negative controls pending |
+| Q-F354-1 | Root-only known canonical w/r generated wrapper edits against actual destination scope, one ordinary/scoped policy owner, all v/o/default preserved | Resolved by INT approval after independent whole-contract3be3442c, current claim-Base remains due |
+| Q-F354-2 | Defer scoped omission until final parent-bound assembly, no unbound intermediate Source or new lower API | Resolved by S3/M5/M6 and independent whole-contract3be3442c, fresh formal provider/source closure remains due |
+| Q-F354-3 | Keep imported/replaced producer notes and new complete-part path unchanged | S3/P1/P2/C/R private positives and finite M7a/M7b observations, formal/final union pending |
 
 Standing user ruling allows INT to adopt recommendations without another question. No new finding/API is registered by this draft.
 
 ## Implementation checklist
 
-- [ ] INT direction and actual F342 contract/source reconciliation, representative ordinary/scoped prototype and private append-factorization closure.
-- [ ] Different independent contract reviewer, then INT approval. Approval is not actual provider completion.
+- [ ] Authenticate actual formal claim-Base, F342 provider/source ancestry and current config against the finite private ordinary/scoped evidence above, without importing a stale whole private source file.
+- [x] Different independent whole-contract review3be3442c is0D/0S/0N and fully read by INT. Contract approved, with no claim or implementation authority from approval alone.
 - [ ] Claim after F342done/source ancestry/policy and explicit source lease, exclusive tree/target.
 - [ ] Genuine public Base RED/controls, reviewed existing-file implementation, all A rows/meaningful variants/restoration and HLD04.
 - [ ] Scoped checks and independent microscope until0defects0smells0nitpicks, normal prepare/integrate.
@@ -196,8 +229,8 @@ Standing user ruling allows INT to adopt recommendations without another questio
 
 ## Contract closure
 
-The generated-versus-producer boundary, real destination scope and both ordinary/scoped/endnote consumers are explicit. Current callee/signature and lower compose_sources semantics are source-confirmed. The Native-only range plan, private append factorization, proposed pub(crate) lexical-scanner reuse and actual final constructor/map/error/copy applicability still require representative R1toR4proof before independent contract closure and approval. No product fix, prototype GREEN, mutant, independent approval, LOCAL or final acceptance is claimed. End of normal phase at F-X354-HANDOVER.md.
+The generated-versus-producer boundary, known canonical w/r omission rule, real destination and ordinary/scoped/endnote consumers remain explicit. Actual finite private R1-R4/A1-A9 evidence is recorded above, including G1/G2 and eight finite mutation/restoration cycles. The normal author reconciliation was separately reviewed through whole-contract report3be3442c,0D/0S/0N. INT approves the contract after reading that complete report. Exact claim-Base/provider/current-source applicability remains required. No formal product implementation, LOCAL or final acceptance is claimed.
 
-## INT draft adoption
+## INT contract approval
 
-The INT adopts root-only generated-note closure against the actual destination scope and deferred scoped omission during final parent-bound assembly. Retained producer notes remain outside the removal rule. These recommendations do not close the representative private assembly and constructor-map gate. The plan remains draft and unapproved, actual F342 completion is now recorded, while current-source reconciliation, representative R1toR4proof and independent contract review remain required.
+INT approves the reviewed contract after fully reading independent whole-contract report3be3442c2fec8e0bbad9b64e184bfaeb46b2717d08634dbf0ecdb23da2da2bb5,0defects,0smells,0nitpicks. Approval adopts root-only canonical w/r generated-note closure against actual destination scope, v/o/default preservation and deferred scoped omission during final bound assembly. Retained producer notes stay outside the removal rule. The finite private observations close the named representative design questions. Actual F342 completion remains recorded, while fresh formal claim-Base/provider/source/config reconciliation, source lease, ordinary lifecycle and final acceptance remain due. The sprint-wide remaining draft barrier forbids a new implementation claim. This status change grants no LOCAL completion, publication or push.
