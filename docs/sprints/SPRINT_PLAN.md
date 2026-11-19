@@ -5999,3 +5999,38 @@ INT registers Q303 under F-X387 and adopts a separately preserved source success
 Independent actual controller fixture assessment01ee2953 records1contractdefect,0smells,0nitpicks, fully read by INT. Proposal3 HANDOVER.md:9 and ROOT-PENDING-RECOVERY-PERMISSION1.json:6/:12 promise the selected independent consumer can recover persisted session21179. Its actual empty wait threw Unknown process id without a response object. Root subsequently recovered the identical saved session from the originating context and obtained actual990385 exit0 with expected finishing output. Both facts remain separate. No universal tool-session rule or failure cause is proved.
 
 INT registers Q304 under F-X387 and adopts the recommended ownership-scoped operational contract. Only the originating Root tool context may attempt resumption from its complete saved API joins under a new finite decision. A different reviewer independently checks those exact records and observed results, without claiming independent cross-context tool resumption. Record the tool-session owner explicitly in future permissions and retain any unavailable or failed resumption as unqualified. Preserve both actual fixture outcomes and nonzero report. No controller algorithm change or fixture rerun is needed solely to correct this contract, subject to a changed independent assessment. This does not repair historical B14, promise future session availability or qualify product/resources/final gates. Formal111states unchanged, nextQ305.
+
+
+## Residual namespace test resolver API, Q-S961-INT-305
+
+Independent F354 residual source assessment535776ff records1defect,0smells,0nitpicks, fully read by INT. Proposed DESTINATION-TEST1.rs.txt:45 and NATIVE-PROPOSED.rs.txt:108467 call reader.resolve_attribute, unavailable on pinned quick-xml0.41.0 NsReader. The actual API is reader.resolver().resolve_attribute, already used by the unchanged same-file consumer at6244. No compiler was run and no compiler RED is claimed.
+
+INT registers Q305 under F-X354 and adopts that exact one-call correction in a separately preserved test-only successor. Preserve complete nonzero proposal/report and both source directions. Keep all v/o expanded-name, byte-preservation and generic lifecycle assertions unchanged. Obtain a changed independent source assessment before actual application or compilation. Existing seven-body and older finite observations remain exact within their scopes. Whole contract, formal story and final gates remain pending. NextQ306.
+
+
+## Historical assembly read access time, Q-S961-INT-306
+
+Independent F359 assembly helper source assessmentded93857 records1defect,0smells,0nitpicks, fully read by INT. ASSEMBLE-HISTORICAL-SOURCE.py.txt:75 compares entire os.stat_result before and after reading. Access time belongs to that tuple and a healthy read can update it. The helper has no filesystem precondition excluding that change, so unchanged bytes and identity can be refused. No helper, atime probe or Source export ran.
+
+INT registers Q306 under F-X359 and adopts an explicit exact immutable nine-field handle comparison excluding access time while retaining device/inode/type/mode/owner/group/link count/size and nanosecond mtime/ctime. Keep same-handle/path, hashes, all358inputs/fulltree/threeoverlays/peer checks and original error/close behavior. Preserve complete nonzero helper/report and all directions, then obtain a changed independent source pass before actual assembly. Read-only reviewer Git observations with strict-stderr warnings remain a contextual operational limit, not permission to discard stderr or claim a helper failure. Root must qualify its own launch context. Current product, formal story and final acceptance remain pending. NextQ307.
+
+
+## Generic lifecycle expected missing specials, Q-S961-INT-307
+
+Independent F354 residual source assessment3ccfb530 records1defect,0smells,0nitpicks, fully read by INT. Proposed NATIVE-PROPOSED.rs.txt:109053 observes every returned note ID/type, but the after-create expectation at109077 appends only the new Normal. This exact generic fixture initially has only positive normal IDs. Both unchanged public creation paths call missing_note_specials, which adds absent id-1 Separator and id0 ContinuationSeparator before the new Normal. No compiler or body ran.
+
+INT registers Q307 under F-X354 and adopts the review's explicit all-type alternative. Preserve the full observer and independently expect the legitimate missing Separator then ContinuationSeparator before the returned normal ID. Keep initial normal-only facts, all ordering/type/properties/producer/owner/reference/held/fresh and reopen assertions, without changing product creation or suppressing special notes. Preserve complete nonzero P3/report and both directions in a separate P4, then obtain a changed independent source assessment before application. Existing clean P2 remains valid narrower source history. Actual residual outcomes, whole contract, formal story and final gates remain pending. NextQ308.
+
+
+## Historical assembly system Git input role, Q-S961-INT-308
+
+Independent partial-runtime assessment28b6d7ba records1defect,0smells,0nitpicks, fully read by INT. Actual helper2 exits1 at its required read_file(Path(GIT)) call at199 and blanket regular/single-link guard at66. The pinned system /usr/bin/git entry is regular with78links and matching b8763cf2 bytes, as actual Root observation3781da preserves. No helper Git call or Source creation is reached. Failed grant8de57ba0, actual4b3438exit1, raw trace and durable journal remain unchanged.
+
+INT registers Q308 under F-X359 and adopts a finite exact system-Git role bound to a new actual full stable physical row including its real link count, fixed nofollow path, exact content hash, same-handle before/after fields and final path binding. Keep ordinary grant/data/overlay/beforeimage/export files single-link strict. Obtain the full row through one separately authorized actual read, without synthesizing unobserved fields, changing system links or permitting arbitrary multi-link inputs. Preserve the failed attempt and full nonzero source history, then separately repair/review and issue fresh authority. No automatic retry, loaded-image/global-resource claim or product/final acceptance follows. NextQ309.
+
+
+## Residual application grant byte binding, Q-S961-INT-309
+
+Independent application-helper source assessment7ae8173e records1defect,0smells,0nitpicks, fully read by INT. APPLY-RESIDUAL-METADATA1.py.txt:108 hashes one grant read against Root's argv digest, then109 parses authority from a second read. Later current-path checks do not bind the parsed second buffer to the authorized digest. A transient different authority read restored before recheck is a concrete source counterexample. No such interleaving or changed prior grant is claimed. The pattern is inherited from preserved fcd3.
+
+INT registers Q309 under F-X354 and adopts one retained grant byte buffer, hashed against the exact supplied digest and parsed as authority from that same buffer. Keep secure path/mode/owner/link checks, later current-path rechecks, all permission assertions and exact source/preservation/write boundaries. Preserve whole nonzero helper/report and all directions in a separate successor, then obtain a changed independent source pass before any application. Historical actual healthy observations remain within their exact finite scope, without granting universal race or lifetime immunity. Current actual Source remains4e, P4after843a remains unapplied. Formal and final gates stay pending. NextQ310.
