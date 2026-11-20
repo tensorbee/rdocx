@@ -12025,3 +12025,38 @@ F394 source2 independently passes changed-source assessment5c479c68. Actual662b4
 F387 actual direct4 independently passes5307ef2b and receives finite Root adoption for four synthetic framing observations only. Real terminal0bbe94, exact240byte stdout, empty stderr and complete actor/source guards match. Required9/missingwriter5/original20/main11/actualNative/helper/resources/providers/product/final debt remains. Writer5 readiness identifies missing exact consumer seams and held-target custody rather than supplying a driver. F359 P9 public TOC consumer contract preparation is distinct from its accepted finite imported/value/property evidence.
 
 Policy28 passes256tests2skip in91.776s. Permanent111manifest630183be preserves16134files977145159bytes with complete original/copy checks and no original deletion. GitHub16 at2026-11-20T04:17:37.670454Z has no changed rows against15, preserving87existing mappings. Only idle obsolete cache and completed archived GitHub metadata were removed. Six rdocx-filtered Docker queries return zero matches. Formal111states, all final gates and unused hosted push/dispatch remain unchanged.
+
+
+## Publication-frame component accounting, Q-S961-INT-338
+
+Independent F394 oracle-contract pass1, SHA9f88230e, records D1 at proposal1 PLAN-INSERTION.md:106-108, REPORT.md:21 and LITERAL-STAGE-GEOMETRY.json:10-20/:32-42. Both complete fixed S0/U0 literals and their hashes are correct. Their exact296-byte frame increase is55declaration plus231root plus10section bytes. The prose instead states233root plus8section. Geometry correctly subtracts379-148 and314-83 but pairs231with8 and incorrectly claims exact296component correspondence, although those recorded components sum294.
+
+INT registers Q338 under S96.1 F-X394 and adopts a metadata-only successor. Preserve complete nonzero proposal/author/report. Correct every component statement, both section-delta rows and explicit component-sum checks while keeping all six literal bytes/hashes, inputs, source references, actual history and normative behavior unchanged. Regenerate only the affected append/afterimage/diffs/correspondence/seals before a different changed-contract assessment. Do not invoke a candidate or product writer, alter an expected XML literal, change serialization or infer U0 success from this arithmetic. No source3 or canonical plan adoption yet. Formal111states unchanged. NextQ339.
+
+
+## Custody checkpoint ancestry label, Q-S961-INT-339
+
+Root found stale descriptive ancestry at CP111-HOME-COPY1.py:57. The verified checkpoint111 manifest describes checkpoint108 and prior107, although its destination and complete authenticated payload are checkpoint111, extending permanent110. Actual712cb9/session58121/finalf215ff exits0. Manifest630183be and all16134 copied files remain unchanged.
+
+INT registers Q339 under S96.1 F-X394 custody metadata and adopts an explicit corrective sidecar, preserving the original script and sealed evidence. The sidecar binds the original manifest and actual execution, identifies checkpoint111 and prior110, and supplies no new runtime or product acceptance. Checkpoint112 must use explicit112/prior111 semantic labels and preserve both original and correction. Formal111states unchanged. NextQ340.
+
+
+## Warm-target issuer preflight, Q-S961-INT-340
+
+Actual F394 source3 build launcher5d5b15 exits1 before Cargo at ROOT-BUILD3.py:27 because the Root permission omitted warm_same_source_target_authorized. The current dedicated target belongs to the same unchanged private source tree, with only the independently reviewed two test literals applied. No CARGO3 output or compiler result exists. This is a Root issuer preflight failure, not a candidate compiler failure.
+
+INT registers Q340 under S96.1 F-X394 and adopts preserving the original permission/helper/journal/raw failure, then issuing a distinct bounded successor with the explicit same-source warm-target field and unchanged source/target identities. Preserve all guards and actual pending obligations. No test outcome follows. Formal111states unchanged. NextQ341.
+
+
+## Comment source-marker fixture frontier, Q-S961-INT-341
+
+Actual F394 Source3 Native dfe633a7 compiles without diagnostics after bounded issuer-preflight repair. Fresh exact discovery389ded/session34600/finala03fa0 precedes body5bf627, wrapper1 and child101. The marker helper at current document.rs:59365 observes an empty source inventory against expected [(0,0),(0,1),(0,2)]. This is the T1 setup marker assertion before its removal operation. Prior S0/U0 literal comparisons and preceding source-ordered checks return, while T1 operation and later glossary cases remain unvisited. No complete twelve-case aggregate exists.
+
+INT registers Q341 under S96.1 F-X394 and adopts preserving Source3, application, compiler/artifact and complete raw failure before independent causal review. Trace the actual comment authoring, typed model and saved-source publication contract. Resolve the fixture premise explicitly without deleting marker assertions, substituting fabricated inventory, suppressing real work or changing product behavior to satisfy the fixture. Any contract/source repair needs separate assessment and actual affected checks. Formal111states unchanged. NextQ342.
+
+
+## Finite publication fixture remediation accepted
+
+Root consumed independent F357 actual reviewbe8014cb,0defects,0smells,0nitpicks. Actual Source4 Native build5 has zero diagnostics. Fresh exact discovery precedes body47646e/session78987/final83b127 exit0. All4positive and4negative fresh twins, positive8/4/8 and separate fallback4/2/4 windows pass. INT accepts finite Q333 remediation only. Whole M1/M2/full165, allocator/error/provider/scoped/formal and final gates remain due.
+
+Root consumed independent F394 actual review4b9202b0,1defect Q341,0smells,0nitpicks. Nine source-ordered rows O0/P0/S0/W0/A0/I0/I1/U0/T0 return. Both adopted S0/U0 full-publication literals and following preservation checks pass, so INT accepts finite Q337 remediation only. The body remains child101 at T1 setup. T1 removal/refusal/rollback and G0/G1 remain unvisited. A separate fixture publication contract is being prepared. Both original failures remain unchanged history. Formal111states and all final gates remain pending.
