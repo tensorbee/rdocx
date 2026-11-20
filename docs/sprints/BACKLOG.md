@@ -2662,3 +2662,38 @@ INT registers Q320 under F-X387 and adopts a distinct Caller12 source-only succe
 Complete property readiness report dd20b32c identifies a source-backed required-premise blocker in six original recipes, EDGE-001/002/003 in both Empty and StartEnd forms. Their alias/tag/id omit qualified w:val. Actual historical content_control.rs:226 requires that value, with earlier measurement admission at:2540 or typed parse .ok()? at:2568 able to decline the control. text.rs:21598/:21646 installs only Some or retains raw. Therefore these18known/unknown-before/unknown-after schedules cannot prove the planned typed-control/Heading/marker selector premises. No new runtime, top-level error, project refusal or selector result has been observed.
 
 INT registers Q321 under F-X359 and adopts the proposed finite remedy without dropping original coverage. Preserve every original422recipe and all1266original schedules unchanged. Record the actual first reached stage of the18original missing-value schedules under future separate authority, without selector credit. Add18distinct val-enriched partners proving the same contextual edges and both unknown orders after genuine actual typed premises. Do not replace original IDs, fabricate Some or None, exclude other unreduced cases, widen the product parser or call an unobserved fixture admitted. The complete1815schedule/four-aggregate proposal also retains terminal, wrong-parent, event, namespace and owner/order partners. A concrete tests-only source needs independent assessment and separate exact application/compiler/body authority. P1-P10/30atoms, P9 public APIs, geometry39/B1-B3/mutants/current-provider/formal/final remain pending. No source or status authority follows this registration. NextQ322.
+
+
+## F357 finite Q317 to Q319 remediation accepted
+
+Root fully read independent actual epoch2 report f0391e05,0defects,0smells,0nitpicks. Reviewed test-only styles7d21bc93 applied at218889/session35695/finald0f24f exit0, all270023production bytes and5475peers unchanged. Actual buildb758df/session43978/finalb16f88 has0compiler diagnostics. All four affected bodies pass at1fd382/session85004/final41e29c, including genuine C1raw decoder refusal with two uncached retries, C4complete supported/foreign defaults models and typed-invalid partner, resource34/helper24 and the ninth affected witness. Five unchanged prior finite successes are consumed without invented reruns. Original warnings and failed epoch remain immutable history.
+
+INT accepts finite remediation of Q317,Q318,Q319 only. This closes their observed test/compiler findings, not F-X357 design approval, complete M1/M2/Native/API/B4, all165families, fifteen mutants, strict or final acceptance. No formal feature state or next execution permission changes. NextQ322.
+
+
+## F359 body launch path, Q-S961-INT-322
+
+Root actual body launch dc5beb exits2 because its command names /private/tmp/s961-f359/property-characterization-run1/ROOT-SELECTORS4.py instead of the existing /private/tmp/s961-f359-property-characterization-run1/ROOT-SELECTORS4.py. BODY4-TOOL-JOURNAL1/LAUNCH.json:4 records that exact wrong request. Python reports that it cannot open the file. The trusted runner and Rust bodies never start, and all planned body output/result paths remain absent. This is an orchestration failure, not compiler, premise, selector or product RED.
+
+INT registers Q322 under F-X359 and adopts correction of only the command path. Preserve complete failed request/response/journal, current reviewed Source64608bd3, successful build/artifact f87536d3 and all four exact discoveries. Derive the corrected request from the actual selected D path, recheck fresh body outputs and Source/artifact guards, and issue a separate one-launch Root retry permission and fresh journal before execution. Do not rebuild, edit source, weaken assertions, overwrite the failed attempt or fabricate body outcomes. No formal state or product/final acceptance changes. NextQ323.
+
+
+## F359 complete property actual finite disposition
+
+Root fully read independent actual epoch4 report9b810ee1, 0 defects, 0 smells, 0 nitpicks. Reviewed tests-only Field64608bd3/catalog06610d29 and fresh Nativef87536d3 produce four genuine passed bodies at8b3999/session39858/final9e9dda exit0. All1815schedules have actual failed=false observations. Exactly1797reach selector premises and actual results,468Some7 and1329None. The18unchanged missing-value originals preserve actual captured bytes and typed/bookmark counts0 without an index or selector. They receive no selector credit. Distinct enriched partners retain genuine scalar/type/run/marker/event assertions. Original422recipes remain unchanged.
+
+INT accepts that finite historical characterization and the path-only Q322 remediation under separate retry permission. Original dc5beb launcher failure remains preserved and never counts as Rust RED or a passed earlier run. WholeP1-P10/30atoms, geometry39/B1-B3,11mutants, P9API/current-provider, formal and final acceptance remain pending. No formal feature state or new execution authority changes. NextQ323.
+
+
+## Policy18 restricted launch, Q-S961-INT-323
+
+Root actual policy18 fd268f/session41277/final5c173b exits1 after256tests with7errors and2skips. Durable POLICY18.log:80/:146/:224/:314/:416/:458 reports six PermissionError failures invoking /bin/ps, and:487 reports registry DNS failure. The unchanged suite requires process inspection and the pinned published archive at scripts/test_sprint_workflow.py:6995. This is an unsuitable restricted launch context, not a demonstrated product regression or a passed policy gate.
+
+INT registers Q323 under F-X387 and adopts one rerun of the unchanged complete suite with the required process and read-only network access, saving a new log and actual tool joins. Preserve all original errors, do not skip tests, weaken assertions, change fixtures or replace the archived epoch. Actual later success is required before finite closure. No Source or formal feature state change. NextQ324.
+
+
+## Qualified policy and current Caller12 IO checkpoint
+
+Policy19 actual7b1438/session31838/finalaae387 exits0 after256tests in98.570seconds with2expected skips. The unchanged suite uses the required process/read-only registry context. INT accepts that finite Q323 launch remediation. Policy18and its7errors remain preserved as the original failed run. Formal111states remain unchanged. NextQ324.
+
+Root fully read independent actual Caller12IOreport271f818b,0defects,0smells,0nitpicks, and separately adopted new Native23file-only admission through c954e7fc. Complete current102/94/4408payloads,16COMMON/4675actual input rows,57startup rows and65787literal-owned returned closes are verified in that finite scope. No monitor execution or old Native22transfer. Separate Native23four-program compile-only qualification1a0f3b/session44720/finald21d64 exits0, receipt43eaccf1, independent actual syntax review pending. Source13cached-two profile applicability, bootstrap cases and all product/final gates remain separate.
