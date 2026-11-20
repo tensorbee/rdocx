@@ -2724,3 +2724,38 @@ F357 source2 compiles both libraries with Q330 warning disclosed. Four lower and
 The bounded F394 removal-prefix contract is independently clean and its one insertion is adopted in sole draft plan47a3c0bb. Twelve cases are unexecuted and both after-only error partners remain unresolved. B1/B2/B3/B4/F298LOCAL and every original acceptance row remain. Tests-only source authoring is separate from approval or claim. GitHub refresh14 at2026-11-20T02:35:55.327283Z finds12true open issues,6open PRs and237all-state PRs, with all four inventories byte-identical to13. Existing87acceptance mappings remain.
 
 Permanent105and106custody copies are verified. One obsolete F359 incremental generation and lock removed1372485248logical bytes, retaining the current generation and saved binaries. No physical reclaim is attributed. Policy25passes256tests with2expected skips. Formal111states remain42LOCAL,28reviewed,17approved,15draft,2running,6pending,1blocked. All drafts/provider barriers and final gates remain. No push, dispatch, main merge, tag or release. NextQ333 and nextGitHubF395unused.
+
+
+## Native append fixture admission, Q-S961-INT-333
+
+Independent F357 actual runtime pass2, SHA8f24350b, records D1 at historical document.rs:63920 and the unchanged append classifier:3093. The fixed SOURCE omits xmlns:r, while the real scanner requires both Word and relationships root bindings. Actual first append-labelled normal window selects full fallback, work[1,1,1,0,1,0], and fails branch assertion:63971. The first two full primary/companion/repeat sets complete six windows. Later append and all template windows remain unvisited. Adding a binding alone is not yet proven sufficient for every classifier predicate.
+
+INT registers Q333 under S96.1 F-X357 and adopts separate explicit fixture-contract resolution. Preserve original missing-binding source and nonzero as a real fallback control. Derive namespace-complete append-positive operands from all actual source/model/count/lexical/fit requirements, retain eight primary branch/lifetime obligations and four companions plus eight repeats, and preserve a paired missing-binding negative. Amend literal expectations explicitly through independent contract and source assessment. Do not weaken append expectations to full fallback or change product admission for the fixture. Current source3 and every raw observation are preserved in checkpoint109. Formal111states unchanged. NextQ334.
+
+
+## Checkpoint prior-reference substitution, Q-S961-INT-334
+
+Root checkpoint109 initial pre-census utility failed at CP109-LOCAL-COPY1-FAILED-PRE-CENSUS.py:17/:31 because a broad checkpoint substitution changed the selected prior CP108-HOME-EXECUTION1.json reference to nonexistent current CP109-HOME-EXECUTION1.json. Actual0f6206/session34903/final81db60 exits1 before payload creation. No evidence or Source was deleted or rewritten.
+
+INT registers Q334 under S96.1 integration tooling and adopts exact reference correction with the failed utility and log retained. Corrected741272/session70670/finalbe8fff exits0 and verifies all16958files,1467024788bytes and109selected roots with complete source rehash, distinct exact copies and membership. Manifestf72ad0a0. Permanent109 copy is separately in progress, no completion inferred. Future checkpoint derivation must validate every selected prior reference before launch and retain existing-destination guards. Formal111states unchanged. NextQ335.
+
+
+## Removal characterization boxed XML operands, Q-S961-INT-335
+
+Actual F394 first no-run build b0e775/session62040/final317489 exits101 with seven compiler errors and no test artifact or body. Five new fixture constructions at historical document.rs:59481/:59495/:59509/:59511/:59600 pass Vec to existing BodyContent::RawXml(Box<Vec<u8>>), defined in lower document.rs:10172. The retained-raw assertion:59525 compares Box<Vec> with Vec. These are test-source type mismatches, not product behavior failures.
+
+INT registers Q335 under S96.1 F-X394 and adopts boxing only the fixture operands and comparing the actual retained payload bytes through the existing concrete representation. Preserve original failed source, complete diagnostics and all12cases/event oracles. Do not change product enum/type or delete any actual retained-byte assertion. A distinct seven-site successor with full ownership proofs and independent changed-source review precedes application and new compile. No body, formal approval or final credit. NextQ336.
+
+
+## Removal glossary immutability operand, Q-S961-INT-336
+
+The same actual F394 build reports E0369 at historical document.rs:59302. The test compares Option<Arc<CT_GlossaryDocument>> using assert_eq, but the existing lower glossary.rs:118 type does not implement PartialEq. No glossary mutation or successful immutability oracle was observed because compilation failed.
+
+INT registers Q336 under S96.1 F-X394 and adopts a test-only concrete immutability oracle that retains actual owner identity and complete supported glossary/model content checks. Do not derive product equality, add an abstraction or weaken this to presence-only. Preserve before source and all failed compiler records. Independently assess the proposed exact oracle and all unchanged case/producer/retained-state obligations before actual compilation and body qualification. Formal111states unchanged. NextQ337.
+
+
+## F359 finite legacy QName remediation adopted
+
+Root fully read ended independent runtime348f2254,0defects,0smells,0nitpicks. Actual source7 build6084d9/session2125/finald9ae63 exits0 with zero compiler messages. Exact discoverydfa805/90078/final081bd2 precedes bodyb19ce7 exit0. All8imported legs,197event operands and8value/refusal completions pass. Actual beforeW15, published/reopenedWord and exact47childbytes remain independently checked, with complete post/reopened XML equality.
+
+INT accepts finite Q327 remediation only. Prior failed epochs remain unchanged. Whole P9/P1-P10/current-provider ancestry, all remaining mutants/HLD/scoped/formal/integration and final union debt remain. F-X359 stays draft and formal111states are unchanged. F357Q333 and F394Q335/Q336 remain open test-contract/source repairs. Latest affected policy27 passes256tests2skip in69.779s. Permanent109a90f482d preserves16967files1487006620bytes, with complete originals rehashed and no originals deleted. Only obsolete F357 incremental generation and completed GitHub15 temporary metadata were removed after artifact or durable-copy checks. No push or dispatch used.
