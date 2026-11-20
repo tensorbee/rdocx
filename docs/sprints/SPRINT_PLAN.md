@@ -6321,3 +6321,73 @@ INT registers Q341 under S96.1 F-X394 and adopts preserving Source3, application
 Root consumed independent F357 actual reviewbe8014cb,0defects,0smells,0nitpicks. Actual Source4 Native build5 has zero diagnostics. Fresh exact discovery precedes body47646e/session78987/final83b127 exit0. All4positive and4negative fresh twins, positive8/4/8 and separate fallback4/2/4 windows pass. INT accepts finite Q333 remediation only. Whole M1/M2/full165, allocator/error/provider/scoped/formal and final gates remain due.
 
 Root consumed independent F394 actual review4b9202b0,1defect Q341,0smells,0nitpicks. Nine source-ordered rows O0/P0/S0/W0/A0/I0/I1/U0/T0 return. Both adopted S0/U0 full-publication literals and following preservation checks pass, so INT accepts finite Q337 remediation only. The body remains child101 at T1 setup. T1 removal/refusal/rollback and G0/G1 remain unvisited. A separate fixture publication contract is being prepared. Both original failures remain unchanged history. Formal111states and all final gates remain pending.
+
+
+## P9 paragraph borrow type, Q-S961-INT-342
+
+Actual current-provider F359 build1 compiler diagnostics report E0308 at Field:26578. The saved-output test helper first infers Vec<&Box<CT_P>> from a direct body paragraph, then pushes a nested control paragraph of type &CT_P. The same authored helper is duplicated in the normal regression addition. The compiler error is preserved in CARGO1-STDOUT.jsonl. No P9 body outcome exists, and the remaining compile job is still pending.
+
+INT registers Q342 under S96.1 F-X359 and adopts a test-only explicit concrete borrowed-paragraph vector type in both copies. Preserve the full Source1/application/compiler failure before preparing exact owned hunks. Keep all inputs, operation sequences, observers, saved-byte and marker assertions, current provider hunks, production and every other source byte unchanged. Independent changed-source assessment and actual affected compilation/discovery/body qualification remain mandatory. No product change or full P9 credit follows. Formal111states unchanged. NextQ343.
+
+
+## Current P9 visit diagnostic, Q-S961-INT-343
+
+Actual F359 Source2 build2 succeeds with one dead_code warning at current Field:13464. TocFragmentIndex.visits is collected by the owned historical port but no current selected consumer reads it. This is one compiler warning, separate from the repaired E0308 and from any P9 runtime outcome.
+
+INT registers Q343 under S96.1 F-X359. Adopt a meaningful test-only diagnostic read of the actual constructed index visits in the current P9 observation path, without suppressing the warning, fabricating a budget bound, changing production or claiming B3 qualification. Preserve all existing assertions and counters. Inspect current actual P9 body outcomes first, then batch any affected source remediation and independent assessment before the next compile. Formal111states unchanged.
+
+## Pilot public-boundary observation, Q-S961-INT-344
+
+Independent F357 M2 Source1 review767a10fc reports D1 at proposed Native:30941/30947/31211 and regression:425266/425275/425276. Required snapshot rows30/31 instrument Document::save, while the actual pilot calls to_bytes. Healthy and failed schedules cannot reach those required observations. No candidate was executed.
+
+INT registers Q344 under S96.1 F-X357. Move the scoped observations to the actual existing to_bytes staging boundary and captured Result, preserving its single call, original error/commit order and receiver identity assertions. Reconcile the unrelated save instrumentation. Do not call another save or weaken required rows. Preserve Source1 and the nonzero review before a separate exact Source2 proposal and independent assessment.
+
+## Pilot role-specific causal order, Q-S961-INT-345
+
+The same independent review D2 cites proposed regression:425285/425306-425308 and Native:32657/32675/32691. The proof-only pending event is incorrectly required to precede the first kind20, which is the earlier authored-main result. The real valid pipeline completes main before entering conservative proof, so that assertion is impossible for the selected proof-only schedule.
+
+INT registers Q345 under S96.1 F-X357. Match the pending cause to its own actual selected-role completion or proof-return event, retaining real global main-before-proof order and existing main-refusal/old-writer-error dominance. Do not delete the causal check, relabel main as proof, move product work or invent a result. Separate source review and actual four-schedule qualification remain required. Both findings are unexecuted instrumentation/test defects. Formal111states unchanged. NextQ346.
+
+
+## Source4 characterization baseline accepted
+
+Independent fresh actual review9895c76f has0defects,0smells,0nitpicks. Source4 compiler4 has zero diagnostics, fresh exact discovery precedes bodya546b8/session72507/finalf4a7b8exit0. All12 fixed characterization paths return, including actual T1 saved-source premise/refusal/24event rollback and G0/G1 independent owner/Some-glossary retention assertions. INT accepts finite Q341 remediation and this exact twelve-case baseline only. Both real compiling sensitivities/restoration, after-only partners, full F394/formal and final gates remain pending.
+
+## Sensitivity ledger arithmetic, Q-S961-INT-346
+
+Independent contract review147d32ce D1 cites CONTRACT.md:41/:66 and the actual ONE_OWNER30-event array. The selected duplicate adds exactly three events, giving33, while the selected bypass removes two, leaving28. The contract instead predicts34/29.
+
+INT registers Q346 under S96.1 F-X394 and adopts a metadata-only successor correcting every predicted total to D33/B28, retaining the actual30/40 baseline limits, hooks, source mutations, all input bytes and every original assertion. Preserve the nonzero contract/review and independently reassess the exact corrected contract before source preparation.
+
+## Sensitivity assertion location, Q-S961-INT-347
+
+The same review D2 cites pinned locations which instead identify W0 setup and later helper assertions. In current Nativeebcf0d03, S0 prefix is59493 and whole semantic checks59494/59495. The intended direct comparison is59247, and owner-slot comparison59252through59256. The proposed three-line common checkpoint shifts later S0 locations, not these earlier helper locations.
+
+INT registers Q347 under S96.1 F-X394 and adopts correcting all baseline and derived checkpoint citations with exact source anchors and assertion labels. Change no fixture, expected value, mutation or actual history. A raw line number cannot replace the intended semantic checkpoint or kill ledger. Formal111states unchanged. NextQ348.
+
+
+## Bounded review dispositions after publication baseline
+
+INT accepts Source2 P9 runtime review629c964a within its three library and five normal regression bodies only. Actual affected compiler0 and all8 bodies pass, resolving finite Q342. Q343 remains open until the independently reviewed diagnostic-only Source3 is compiled and its three affected library bodies pass. Normal REG2 five-body evidence remains applicable through exact cfg(test) elision, not a fresh execution.
+
+F357 Source2 independent reviewd967c97c has0defects,0smells,0nitpicks for Q344/Q345 source repairs only. Its four actual allocator schedules, linking and native thread/backend premises remain pending. No actual M2 Source or compiler result exists.
+
+F394 sensitivity contract2 reviewd9fcea19 has0defects,0smells,0nitpicks and supports finite Q346/Q347 metadata remediation only. Real duplicate and bypass mutations, semantic-before-work checkpoint green, intended kills, byte inverses and fresh restored baseline remain required. No actual sensitivity ran.
+
+F353 producing-relation review56f37115 has0defects,0smells,0nitpicks. INT adopts only the4514-byte documentary append, sole draft3a3f609a. Callable cross-crate interfaces, exclusive partition, stable transaction/error order, endnote/later-import and F362 provider closure remain open. No type/API, getter, debit or Source grant follows. Formal111states unchanged. NextQ348.
+
+
+## Cleanup launch provenance, Q-S961-INT-348
+
+The cleanup worker reported launch/session identifiers without surfacing or storing the API response. Its correction at .claude/scratch/S96.1-restart-20261116-1/RESTART-CACHE-CLEANUP-ORCHESTRATION13.json:6 withdraws those identifiers and records the original terminal as unobserved. No unauthenticated handle was polled and no completion is inferred.
+
+INT registers Q348 under S96.1 F-X394 custody and adopts preserving the correction, prohibiting a second cleanup launch, identifying the actual live producer from fresh process/log evidence, and requiring exact filesystem and preserved-artifact readback before resource release. Future launches retain the actual API response before reporting identifiers. The existing bounded Root controller provides that capture for subsequent jobs. Cleanup completion and its independent actual readback remain pending. Formal111states unchanged. NextQ349.
+
+
+## Restart cleanup and finite custody disposition
+
+The user explicitly approved the narrow canonical-cache exception. Cleanup removed827144 exact rebuildable regular paths and51 empty incremental directories. Fresh readback215b9e/session88529/final6f5fd8exit0 proves every selected path absent, all506 preserved artifacts physically and byte-exact, no open cleanup log and no live known producer. Disk reports881498520KiB available after the operation. The observed global free-space increase is253751574528bytes, without exclusive attribution. Held and unfinished worktrees, all custody and unrelated Docker remain unchanged.
+
+INT accepts finite Q348 correction and actual filesystem/resource outcome using separate fresh readback. The original cleanup CLI terminal remains explicitly unobserved, and its withdrawn identifiers supply no authority. The Root actual-response journal protocol is used for subsequent jobs. No native/product/final gate follows. Docker reports34338988032bytes memory with all six rdocx name/project resource queries empty.
+
+Permanent116 content passed complete post-restart readback17612files/709directories, with only the explicit historical device-number change. F359 Source3 recovered into a fresh tree5528files/146directories, Field54311640 and all5527peers exact. F394 common checkpoint independentd4ad01ab has0defects,0smells,0nitpicks and recovered into a separate fresh tree5513files/146directories, Nativef004263f and all5512peers/comments exact. Their actual new-generation compiler/body qualification remains pending. Formal111states unchanged. NextQ349.
