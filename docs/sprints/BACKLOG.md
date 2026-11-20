@@ -2697,3 +2697,83 @@ INT registers Q323 under F-X387 and adopts one rerun of the unchanged complete s
 Policy19 actual7b1438/session31838/finalaae387 exits0 after256tests in98.570seconds with2expected skips. The unchanged suite uses the required process/read-only registry context. INT accepts that finite Q323 launch remediation. Policy18and its7errors remain preserved as the original failed run. Formal111states remain unchanged. NextQ324.
 
 Root fully read independent actual Caller12IOreport271f818b,0defects,0smells,0nitpicks, and separately adopted new Native23file-only admission through c954e7fc. Complete current102/94/4408payloads,16COMMON/4675actual input rows,57startup rows and65787literal-owned returned closes are verified in that finite scope. No monitor execution or old Native22transfer. Separate Native23four-program compile-only qualification1a0f3b/session44720/finald21d64 exits0, receipt43eaccf1, independent actual syntax review pending. Source13cached-two profile applicability, bootstrap cases and all product/final gates remain separate.
+
+
+## H01 description frontier wording, Q-S961-INT-324
+
+Root H01 permission F387-NATIVE23-H01-PERMISSION1.json:63 labels the selected frontier as actual first E-message conversion. That annotation is imprecise. Independent source report b3c16f8b:49 and Native23 native_monitor.py:1050/:137 distinguish the declared description-message injection before str(E) from actual-message-conversion. The actual H01 trace fires helper-body and description-message only, retaining genuine restoration R, description G and original E/origins. H05 owns the separate actual conversion variant and has not run at this finding. H02 is a declared post-authentication wrapper-body fault with an owned fixture FD, not an observed packet-read failure.
+
+INT registers Q324 under F-X387 and adopts a separate correcting readback disposition. Preserve the original permission, all exact source/program hashes, request/journals/raw output and bounded successful outer returns. Do not rewrite authority, change tests/assertions, rerun unchanged H01/H02 or credit an unexecuted conversion/read failure. Only the exact independently reviewed source and actual declared frontier may be adopted after actual review. This corrects Root metadata, not product behavior or whole acceptance. NextQ325.
+
+
+## Native23 H01/H02 finite actual disposition
+
+Root fully read independent actual pair reportdf4f019d, 0 defects, 0 smells and 0 nitpicks. Both actual outer controls return0 under the exact fresh Native23 source and grant. H01 reaches the declared pre-str description-message G with genuine helper E and restoration R retained. H02 reaches the declared post-authentication wrapper-body fault with a held fixture reader, then separately verifies its single close and immediate EBADF. Both failed targets remain fatal after independent known-fixture cleanup. Diagnostics are4174and3130bytes under the unchanged1MiB guard, with full histories retained outside those callbacks. H02 actual stdout1060bytes supersedes the preserved erroneous handover shorthand1033.
+
+INT accepts finite Q316 callback remediation and Q324 Root readback correction only. Original source, tests, authority annotations, raw results and journals remain unchanged. Exact actual conversion belongs to H05, separately observed but outside this pair adoption. No real packet-read failure or unknown-owner/global release is inferred. Other Native23cases, Source13core/keeper, full product/provider/formal/final gates remain pending. Policy20passed256tests with2expected skips. NextQ325, formal111states unchanged.
+
+
+## Native compacted model and omission lifetime, Q-S961-INT-325
+
+Independent F357 source pass1, SHA3fc41f76, records D1 at proposed Native document.rs:32608/:32627. Assignment evaluates the new read before dropping the old conservative parsed Arc, so both models overlap although the old one has no remaining use. The omission Vec also survives its last compaction through later read/proof/equality work. The retained plan:248/:437 requires retiring those obsolete owners before distinct model growth. No measured RSS/OOM or executed test failure is claimed.
+
+INT registers Q325 under F-X357 and adopts release at actual last use before the new read. Preserve no-deletion reuse, mandatory old error order, actual read/proof counts, atomic publication and legitimate reference-plus-append equality coexistence. Add a discriminator observing the real production lifetime boundary, not a flag merely claiming release or a new allocator framework. Preserve the complete nonzero proposal/report and derive a distinct source-only successor before independent changed-source review. Original Source357 remains unchanged. No application, compiler or runtime authority.
+
+## Public plan documentation visibility, Q-S961-INT-326
+
+The same independent F357 report records D2 at proposed styles.rs:299/:451. Inserting private owner declarations after the existing doc-hidden attribute attaches it to private StylesPlanPhase instead of public StylesPublicationPlan. The public plan is unintentionally exposed in generated documentation although the selected contract preserves that boundary. No rustdoc execution or new callable method is claimed.
+
+INT registers Q326 under F-X357 and adopts restoring the existing attribute immediately on its original public plan. Preserve the private declarations, public signatures, existing helpers/tests and all unchanged bytes outside both narrow repairs plus the meaningful lifetime discriminator. This is no selected documentation-surface expansion. Preserve original source/report before a separate clean source assessment. Formal111states unchanged. NextQ327.
+
+
+## Legacy combo public-value QName oracle, Q-S961-INT-327
+
+Independent F359 runtime pass1, SHA560dd9e0, records D1 at historical Field:27638/:27664/:27692 and lower content_control.rs:383/:401/:409/:466. All38 initial selections pass, but L7 later requires its original W15 ComboBox root after a real value publisher that already normalizes non-Word ComboBox metadata. The actual value count and live/reopened kind, text, id and alias checks succeed before that root observer fails. Exact post-edit XML/QName and inner children were not emitted. This is a new compatibility-oracle contract defect, not a demonstrated product regression. The six-child batch remains nonzero with codes0,0,101,0,0,0.
+
+INT registers Q327 under F-X359 and adopts the independent recommendation. Preserve the complete failed proposal, application, build, artifact, source, assertion and raw run. Derive a separately reviewed diagnostic-only source successor that captures actual before/after/reopened XML, resolved type QName, parent and exact children before the unchanged assertion. Do not infer saved bytes, remove L7, weaken its expectation, convert it to None or count its initial selection as value completion. Only after actual diagnostic evidence may a separately reviewed resolved contract be selected. No original Source mutation, compiler or runtime authority follows from this direction. Formal111states unchanged. NextQ328.
+
+
+## Custody prior-checkpoint reference rewrite, Q-S961-INT-328
+
+Root checkpoint105 local copy attempt f0d587/session86471/final86ee68 exited1 during its initial census at CP105-LOCAL-COPY1.py:17/:31. A broad checkpoint-name substitution also rewrote two selected prior104 HOME receipt/log inputs into nonexistent105 names. The payload directory and manifest were not created, and no original was changed or deleted. Preserve the failed script, permission, actual log and terminal identity.
+
+INT registers Q328 under S96.1 custody and adopts replacing only those two selected input names with the existing verified104 records in a distinct refined utility. Keep105 output names and permanent104 ancestry. Check the exact correction and original nonmutation, then rerun the finite local copy. Later HOME copying must use explicit selected names and preserve the failed local evidence. Formal111states unchanged. NextQ329.
+
+
+## Custody HOME destination reuse guard, Q-S961-INT-329
+
+Root checkpoint105 HOME attempt9f726c/session9475/final18adf8 exited1 at its existing-destination guard. The reused template retained destination104 although its inputs and outputs were105. The guard prevented all destination creation and writes. Permanent104 remains untouched. Preserve the failed utility, permission, log and actual terminal.
+
+INT registers Q329 under S96.1 custody and adopts an explicit fresh105destination in a distinct utility with exact basename, parent and prior104existence assertions. Select failed/refined evidence explicitly and require105absence before copying. Never overwrite or delete an existing custody checkpoint. The105local payload remains verified and unchanged. Required policy is queued after the active single Cargo compiler lease. Formal111states unchanged. NextQ330.
+
+
+## Lower dependency redundant block warning, Q-S961-INT-330
+
+Actual F357 M1 build3 launch51205f/session11689/finale88384 exits0 and compiles both selected libraries, but its JSONL contains one unused_braces warning at historical styles.rs:1332. The enclosing block around the cfg(test) finite-observer statement and actual namespace lookup becomes redundant in the normal dependency context. No test result or strict diagnostic gate is claimed from compilation.
+
+INT registers Q330 under F-X357 and adopts a narrow syntax correction preserving the actual test observer, lookup, all inputs, production behavior and old assertions. The compiler's shortened suggestion must not delete the observer. Preserve complete source2, actual build3, artifact and subsequent selected-body evidence before a distinct source successor and independent changed-source assessment. Current compiled artifact may receive separately granted finite characterization, with this warning disclosed. Formal111states unchanged. NextQ331.
+
+
+## Diagnostic application catalog schema, Q-S961-INT-331
+
+Root F359 diagnostic application992337 exited1 before opening or changing Field. Its reused F357 catalog reader at ROOT-APPLY1.py:28 expected nested files/directories tables, while the existing F359 current catalog has flat file rows and a separate146-directory catalog. The complete-catalog equality guard stopped the schema mismatch. Source, old artifact, assertion and raw failed batch remain unchanged.
+
+INT registers Q331 under S96.1 integration tooling and adopts the already used F359 flat-catalog application flow in a fresh authority directory. Preserve failed utility, permission, raw stderr and actual journal. Require the exact current5040file and146directory rows, full membership, reviewed before/after hashes, three-hunk byte proof and verified106local custody. Do not translate away metadata or weaken the guard. This is a finite trusted application, without reusable adverse-helper qualification. Formal111states unchanged. NextQ332.
+
+
+## Native save test publication owner, Q-S961-INT-332
+
+Independent F357 runtime reportbca602b4 records D1 at historical Native:63952/:63960/:63963 and the actual save lifecycle:31148/:31165/:31175. The new normal-route test discards to_bytes returned ZIP, then asserts against the receiver package. Save preparation uses a staged clone and only installs it into the receiver for field normalization. Its actual changed-style work runs, while the observed receiver package remains original. This does not establish incorrect returned output. Sixofseven bodies pass. All planned completion/lifetime/cache assertions after the first failed literal comparison remain unreached.
+
+INT registers Q332 under F-X357 and adopts resolving the observer contract against the actual publication owner. Preserve New and every literal whole-part expectation, original source/assertion/raw failure and all successful finite results. Retain actual public saved output separately from cache assertions on an actual prepared publisher owner. Do not infer the discarded ZIP, replace New with Base, skip any normal/template/full/append/compaction tuple or invent a zero lifetime result. Source-back the correct-owner cache/repeat and immutability obligations before a combined successor with the narrow Q330 warning repair. Independent changed contract/source assessment must precede application/runtime. Formal111states unchanged. NextQ333.
+
+
+## Bounded characterization checkpoint after Q332
+
+All34current Native23 named controls have genuine expected outer results and independently clean actual reviews,0defects,0smells,0nitpicks. Root fully read and finitely adopted the13H/P controls and21B controls. Expected failed targets and three FAILED inner paths remain failed. Source13core/keeper/main/application, OS/ABI/C2, whole resource/provider/product and final acceptance are still unqualified.
+
+F357 source2 compiles both libraries with Q330 warning disclosed. Four lower and two Native bodies pass. Its first Native route fails the receiver-package observer and does not qualify any later completion/lifetime/cache vector. Q332 correct-owner contract authoring is pending, with no altered expected New XML. F359 epoch5 has38passed initial selections but a nonzero imported value aggregate. Q327 diagnostic source has clean independent assessment, unchanged original assertions and a separately applied904f6a2a afterimage. The first prewrite schema failure Q331 is preserved, and exact-schema application2 returned0. Diagnostic build6 is in progress at this checkpoint. No resolved QName oracle is selected.
+
+The bounded F394 removal-prefix contract is independently clean and its one insertion is adopted in sole draft plan47a3c0bb. Twelve cases are unexecuted and both after-only error partners remain unresolved. B1/B2/B3/B4/F298LOCAL and every original acceptance row remain. Tests-only source authoring is separate from approval or claim. GitHub refresh14 at2026-11-20T02:35:55.327283Z finds12true open issues,6open PRs and237all-state PRs, with all four inventories byte-identical to13. Existing87acceptance mappings remain.
+
+Permanent105and106custody copies are verified. One obsolete F359 incremental generation and lock removed1372485248logical bytes, retaining the current generation and saved binaries. No physical reclaim is attributed. Policy25passes256tests with2expected skips. Formal111states remain42LOCAL,28reviewed,17approved,15draft,2running,6pending,1blocked. All drafts/provider barriers and final gates remain. No push, dispatch, main merge, tag or release. NextQ333 and nextGitHubF395unused.
