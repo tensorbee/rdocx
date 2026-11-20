@@ -12130,3 +12130,39 @@ The user explicitly approved the narrow canonical-cache exception. Cleanup remov
 INT accepts finite Q348 correction and actual filesystem/resource outcome using separate fresh readback. The original cleanup CLI terminal remains explicitly unobserved, and its withdrawn identifiers supply no authority. The Root actual-response journal protocol is used for subsequent jobs. No native/product/final gate follows. Docker reports34338988032bytes memory with all six rdocx name/project resource queries empty.
 
 Permanent116 content passed complete post-restart readback17612files/709directories, with only the explicit historical device-number change. F359 Source3 recovered into a fresh tree5528files/146directories, Field54311640 and all5527peers exact. F394 common checkpoint independentd4ad01ab has0defects,0smells,0nitpicks and recovered into a separate fresh tree5513files/146directories, Nativef004263f and all5512peers/comments exact. Their actual new-generation compiler/body qualification remains pending. Formal111states unchanged. NextQ349.
+
+
+## Borrowed related-source callable citation, Q-S961-INT-349
+
+Independent F353 API contract review507f554e reports0defects,0smells and1nitpick. N1 cites proposed REPORT.md:24/:62, which locates borrowed TemplateMainSources::related_source at Native11186. That line is the distinct mutating TemplateMainWriter::take_related_source. The borrowed lookup is11161through11168.
+
+INT registers Q349 under S96.1 F-X353 and adopts correcting only those documentary callable/pairing citations, labeling the &self borrowed Option result separately from the &mut self fallible take/fallback result. Preserve the prospective API, producer-authority rule, fallback behavior, positive/Unknown boundaries, unchanged5640-byte appendix and all private construction/error/transaction/provider gates. Preserve the nonzero report and original packets. A separate metadata successor and independent pass2 precede adoption. No source or execution change is authorized. Formal111states unchanged. NextQ350.
+
+
+## Finite TOC diagnostic and API citation dispositions
+
+Independent restarted F359 actual review18ede0b8 has0defects,0smells,0nitpicks. Fresh Source3 compilation329698exit0 has zero diagnostics, and actual body95f853exit0 passes all three affected library cases. Six actual identity-guarded index observations are present. The block path correctly receives no invented index visit. All original reports, literals,0/0/0 and1/0/0 allocations and saved outputs pass. INT accepts finite Q343 remediation only. Prior five normal regression bodies retain their separate producer/applicability, with no new execution. Whole provider, B1/B3, geometry39, mutants, formal and final gates remain pending.
+
+Independent F353 API contract pass2dbec951d has0defects,0smells,0nitpicks. INT accepts finite Q349 citation repair and the bounded prospective single-method recommendation, adopting the unchanged5640-byte append into sole draft716be499. The method is real additive Rust surface if implemented, including doc-hidden exposure. No production API or source changes occur here. Actual private producer/forwarder construction, fallible metadata/error priority, stable transaction, exclusive recipe and F333/F362 readiness remain open. Formal111states unchanged. NextQ350.
+
+
+## Common semantic checkpoint actual baseline
+
+Independent fresh carrier runtime review4e664de7 has0defects,0smells,0nitpicks. Actual compiler15a60eexit0 has zero diagnostics, exact discoveryd35233exit0 precedes aggregate bodya03b4e immediateexit0. The fixed uncaught loops and returned assertions establish all twelve internal paths, without inventing twelve raw prefix frames or separate children. Actual S0 semantic completion is rawline85, with full expected main and unrelated-part checks before original work assertions. Actual T1 ZIP and partial refusal/rollback, plus both independent glossary-owner assertions, remain intact.
+
+INT accepts this finite common-carrier baseline only. D33/B28 genuine mutations, separate source reviews, intended work kills after the semantic checkpoint, byte inverses and actual fresh restored12green remain pending. Both after-only error partners, full F394/provider/formal and final gates remain open. The sole plan stays draft. NextQ350.
+
+
+## Coupled allocator pilot actual result
+
+Independent F357 runtime review6a786146 has0defects,0smells,0nitpicks. Actual integration-only compiler a4be67exit0 has zero diagnostics, discovery6ecb6eexit0 precedes bodyf74753 immediateexit0. The single uncaught pilot returns through four fixed schedules with35/34/32/13 real trace events and gap=false. Three actual fault arms refuse the selected224-byte/alignment8 allocator request before System allocation, observe real try_reserve Err and actual pending Allocation. The proof-only public save succeeds, the main-only arm returns OutOfMemory after original mandatory stages, and the later real border InvalidValue dominates in the combined arm. Original receiver/source/cache identities and fixed359-byte successful output assertions pass.
+
+INT accepts only this instrumented host/profile pilot and finite Q344/Q345 remediation. Four normal-return restorations pass. No unwind, overlap/concurrency, installed ABI or universal OOM theorem is inferred. Full M1/M2/all165, other owners/callers, normal product/provider/API/Field/rich/foreign, mutants/formal and final gates remain pending.
+
+## Fresh reader producer bootstrap, Q-S961-INT-350
+
+Independent private G1/G2 contract review283f1b0f reports1defect,0smells,0nitpicks. D1 cites proposed REPORT.md:111/:135/:165/:167 and PLAN-INSERTION.md:103. Whole reader success creates fresh FieldSource slots, while proposed carrier pieces are created only by a later raw Field writer. The first dependency selection at Native41946 and remap composition at Field8129 invoke no such writer. The consumer requires an already existing producer piece, so the mandatory R1/R2 fresh-reader positives have no seeding route. Returning Unknown preserves demand but fails those required positives.
+
+INT registers Q350 under S96.1 F-X353 and adopts selecting an actual lower-private seed from fresh authenticated Read slots into the first real copied producing-Source intersections. Bind operation/collector, exact current facts/Weak and producing-local/copied/output coordinates, then transport flat rows from that real construction. Reconcile Native F333 current-model context at the actual selection if needed. No extra parser, writer or whole copy, latest-read/global history, equal-byte or old-owner shortcut is permitted. Preserve R1/R2/R3 positives and old demand/error rules. G3/G4 cannot hide this G1/G2 gap. Preserve the nonzero packet/review, create a metadata successor and independently reassess before adoption or Source. Sole draft stays716be499. Formal111states unchanged. NextQ351.
+
+Q350 bounded repair adopted after independent pass2 `9afdc074` with0defects,0smells,0nitpicks. Exact P3 append produces sole draft `d1ecd3a1`. Fresh Read images seed the first actual copied producer intersections, with explicit separate F333 installed model/package/Source binding required. G3 allocation/error/work staging, G4 transaction/recipe, F333 adoption and F362 actual provider remain OPEN before Source. This closes the prospective construction defect only, without implementation or formal/final acceptance. Earlier nonzero review and unadopted P2 remain preserved.
