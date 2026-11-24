@@ -307,3 +307,13 @@ LOCAL349 qualifies F349-owned local behavior and the actual Simple export witnes
 ## INT shared amendment adoption
 
 INT fully read shared contract pass2, zero defects, zero smells and zero nitpicks, and adopts Q892 timing and LOCAL349, Q893 scalar-only preparation exception and Q894 reader ownership decomposition. The unchanged15-member prospective test candidate is authenticated. Require fresh targeted compilation, exact discovery, both corrected bodies and all four actual RTF capture artifacts. Full F396 A4 and final joint replay remain mandatory debt. No runtime or prefix completion follows approval.
+
+## Q-S961-INT-900, qualify the named serialization frontier
+
+Register under S96.1 F-X349 from Q893 serialization-frontier pass1 D1, one test/evidence qualification defect, zero smells and zero nitpicks. The new snapshot serializer failure lacks the actual loop row and lifecycle stage. Its source-fact mismatch does not establish a product cause or justify a lifecycle waiver. Preserve the complete failed epoch, Native passing checks and four actual RTF captures with F396 preservation still open.
+
+INT adopts only a diagnostic successor in the same HTML test: name the actual row and snapshot stage, retain the first serializer Result as the deciding failure, and record separately the live post-export and untouched original parsed fixture serializer Results from those real models. Keep all inputs, expectations, current source/child/value/model equality and success-only serialization/reopen predicates. Do not invent an allowed error category, relax the guard, alter product normalization or force source. Freeze the bounded test-only change for affected assessment before a separately granted single-body run. If these observations remain insufficient, return the actual missing fact for a distinct decision before adding any guard diagnostic. Valid typed persistence and scalar fallback remain distinct obligations. NextQ901.
+
+## Q-S961-INT-901, repair the review citation punctuation
+
+Register the prose-check finding at F-X349-Q893-serialization-frontier-pass-1.md:29 under S96.1 F-X349. INT replaces only the citation separator semicolon with and. Reviewer findings, evidence, recommendation and source remain unchanged. Rerun the actual prose gate before committing. NextQ902.

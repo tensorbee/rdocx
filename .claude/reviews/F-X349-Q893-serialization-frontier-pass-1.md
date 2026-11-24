@@ -1,0 +1,59 @@
+# F349 Q893 serialization frontier, independent pass 1
+
+**Result: 1 test/evidence qualification defect, 0 smells, 0 nitpicks.** No product normalization cause or product repair is established. The actual serialization refusal must remain nonzero until its real row and compared facts are observed. The separate Native body and outgoing Simple RTF evidence genuinely pass their finite checks, with imported U+00AD still OPEN under F396.
+
+## Independence, authentication and scope
+
+I authored neither F349 product/test source nor the Root shared contract. Earlier F349 frontier findings and affected shared-contract reviews are disclosed. The unrelated normal F384 draft phase ended and its plan/progress were frozen before this review. Only this review report is written in the current review phase.
+
+Worker root is `/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x349-codex`. Read `.claude/scratch/F-X349-Q893-Q894-run1-20261124/HANDOVER.md` first. Manifestf9e95f0b5ac85082332775cad9d3dd5ed9da7e4ed59b3e09ab2fa7ebc7464186 declares42 members, including two inert saved binaries. Excluded `saved/html-test` and `saved/native-test` before opening, hashing or querying them. All40 remaining members authenticate by exact size/SHA256. No saved binary, described target executable or controller/helper was inspected or executed.
+
+Source-candidate manifest81289350d4fb2b33cb5b1cec0f3eba624d2d9cb52c78c7d655ba2d497ef30db0 and all15 ordinary members remain exact. Current HTML/native files equal the complete fixed images. Product lower text042b96ded1fe315bf3a7e7caf4b070e970a4d33b5fa2cb8d1dce90da2699a057, lower document3863ab1f80ca34ac3a19b16a9f03ccac8cb0c6c3bfd6b80b2f95ea8e1e955235 and emitterc2dfec4be597ff71ea4506bed8c20bdc0da4a2e1a73abaaab54df4b7309fe562 match the source correspondence used below. Existing actual postguards confirm the frozen run source. This is ordinary read-only source/evidence audit, not execution or a fresh binary identity claim.
+
+Recorded CHECK and both builds exit0 without diagnostics, followed by two positive exact catalogues. Native body exits0. HTML body exits101 at lib.rs655:57 while serializing the pre-export model snapshot. Its error is InvalidValue with message normalized field source slot changed its published facts. Neither raw stdout/stderr nor RESULTS.json records the loop name or completed-row count. No previous-epoch row/count can fill that gap. Both commands ended and the compiler lane was released according to the actual receipts.
+
+## D1, the new serializer frontier is not attributable to a declared row or source fact
+
+Worker `.claude/scratch/F-X349-Q893-Q894-test-contract-candidate-20261124/html-fixed.rs:590-668`, `.claude/scratch/F-X349-Q893-Q894-run1-20261124/HTML-BODY.stderr:2`, `RESULTS.json:9-15`, `HANDOVER.md:7`.
+
+The loop has a concrete name for outer form/wrapper/payload/operation, but the first serialization uses a bare model.to_xml().unwrap at :655. Its panic supplies the exact error but no name. This prevents determining whether the frontier belongs to a scalar-fallback row, a strict prepared typed row, an unchanged parsed fixture or another declared state. It also prevents assigning how many prior rows completed. It is a qualification defect, not evidence that a particular cached result or XML owner is invalid.
+
+At the reached row, all earlier actual assertions in its current iteration did execute: owner/child/current-authority premises, the applicable Some-or-scalar branch, real Markdown/HTML outputs and unchanged-model equality. The first snapshot serialization then fails. Live post-export serialization, byte comparison, reopened accepted_text and reached increment are later and unvisited for that row. Do not label that row save/reopen-qualified or infer which operation its successful consumers exercised.
+
+Recommend a narrow diagnostic-only successor to this same existing body. Add the real name and lifecycle label to the unchanged snapshot failure, preserving its exact Result/error as the first deciding frontier. Record the actual snapshot serializer Result before unwrapping, then, as explicitly separate diagnostic observations, the same live post-export serializer Result and the untouched original parsed fixture's serializer Result. Do not replace the failure with success, assign a guessed allowed category, or change inputs/expected strings/typed preparation conditions. Preserve original/live snapshot equality and current effective values. Use existing public field getters only if recording row-local child form/instruction/display and the real clone-normalizer Result is necessary. No purpose flag, fault hook, source forcing, new getter or alternative parser is justified. Root must authorize the source/one affected run separately.
+
+If the first named diagnostic still cannot identify the actual mismatching nested pair, the exact further missing fact is the old/new pair at retain_field_source_identity's existing guard. A separately authorized bounded cfg(test) diagnostic at that existing guard could record both actual form, effective_instruction and effective_display operands immediately before its unchanged Err. Such data must come from that same normalization attempt, not from a separately prepared successful prefix or a synthetic model. No production repair or relaxed equality follows from proposing that observation.
+
+## Actual normalizer and writer contract
+
+Worker `crates/rdocx-oxml/src/text.rs:6683-6749`, `:6768-6802`, `:6810-6896`, `:12042-12145` and `:23887-23929` and `crates/rdocx-oxml/src/document.rs:14504-14507`.
+
+The first error's literal originates at retain_field_source_identity:12143. That guard rejects if previous.form differs from current.form, previous.effective_instruction differs from current.effective_instruction, or previous.effective_display differs from current.effective_display. These are three distinct actual facts. The message alone does not reveal which differed, which Field was being compared, or which containing loop row reached it. It does establish the concrete source-identity invariant that must not be bypassed.
+
+normalized_from_plan first creates its candidate and normalizes real child owners. It applies any explicit parent scalar through the existing replacement, emits the actual mapped ordered paragraph, reparses that output and calls retain_ordered_field_source_identities_in with the actual pre-reparse paragraph and new parsed paragraph. That routine checks accepted paths and actual corresponding content slots before invoking the field-fact guard. The guard protects physical-source identity, not exporter formatting. A mismatch can expose a serializer/reparse/normalization bug or a legitimate pending-state refusal, depending on those actual operands. Current evidence does not choose between them.
+
+CT_Document::to_xml delegates to the actual whole-part writer. Ordered Field writing clones/prepares and invokes normalize_cached_result_owner_in before selecting unchanged raw or normalized output. It is a checked publication operation, not an inert source-byte getter. A clone of the pre-export pending model is still pending. Serializing it after exports does not establish it was serializable before exports, and its failure does not prove the read-only exporter caused mutation. Conversely, model equality and correct displayed text alone cannot waive a promised valid state's publication/normalization failure.
+
+The approved F349 scalar exception permits semantic HTML/Markdown fallback after optional preparation refuses. It does not declare every pending model serializable, nor permit dropping valid typed save/reopen requirements. The lower cached_result_owner_projection documentation at :6683 explicitly distinguishes direct pending assignment from normalization. normalize_cached_result_owner at :6738 returns its real error and does not assign a failed candidate into self. The fallback exception is therefore a consumer behavior decision, not permission to fabricate a normalized owner or suppress a source-fact mismatch.
+
+## Required no-mutation and save/reopen observations
+
+Retain the actual pre-export model snapshot, real consumer output and post-export equality. The next diagnostic must distinguish an already-refusing snapshot from any differing live result. Equality of typed error category plus its actual message can be recorded diagnostically, but cannot by itself prove all source/model facts unchanged. Keep the actual model and pending source/child/current-value invariants as separate assertions.
+
+For a valid admitted typed row, preparation and checked serialization/reopen remain required. If its correctly constructed state fails the source-fact guard, retain that as a genuine unresolved normalizer/product discriminator and return the exact old/new fact pair to INT. Do not classify it invalid merely because the guard returned Err. For an explicitly scalar or documented invalid/refused pending row, exact semantic fallback and no publication remain mandatory. Only after the actual row/state/refusal is known may INT decide whether that row should assert the same unchanged refusal instead of a successful pending save. Such a disposition must retain a successful same-semantics save/reopen witness through an actual supported publication route where the feature promises persistence. No silent Result wildcard, expected-message repin, synthetic Source, successful zero or removed lifecycle criterion is authorized by this review.
+
+The current bare unwrap and absent row provide insufficient evidence for that decision. This report therefore selects diagnostic qualification first, with no product or assertion-policy change.
+
+## Native result and F396 boundary
+
+Runtime `HANDOVER.md:3-5`, `RESULTS.json:16-20`, `CAPTURE-OUTPUTS.json`, `CAPTURE-VERIFICATION.json` and `rtf-capture/simple-import-observation.json:2-10` are independently authenticated. The Native body passes the remaining EPUB heading, actual ODT readback, ordinary mutable Run/RunRef/hyperlink, literal split/source-kind and checked save/reopen predicates, in addition to prior held/fresh/source/HTML/Markdown/Complex-RTF checks. The two earlier visibility cases were not rerun and retain their distinct applicable evidence.
+
+I opened the captured input ZIP as data and checked its actual main XML: one marked paragraph, exactly one Simple field and the three actual special elements in order. The captured149-byte Simple RTF SHA2563ee84a03397f91f2b4140648233de53ed74f4897ed0cb50c3c1f9c4ff2198f7d contains the paragraph-local no-break, optional-hyphen and tab controls between the unique markers. That exact fragment matches the saved JSON. Input DOCX SHA2568eac16a8db4187f29a56d921b585003e4ec63042f7b1ad5af6e9ea839f941815 and original mixed RTF9b5a87a7504920cbbc7fcc0ee9ec5a653e6c11c0c6ab85d77a3d9e49f067d399 remain separate artifacts from the same recorded body. These documents were not executed.
+
+The actual same-stream imported text omits U+00AD, both diagnostic lists are empty, and the saved observation retains the full expected string and observed_preserves_all_characters=false. This qualifies F349's outgoing Simple evidence, not F396 preservation or final RTF round-trip acceptance. Full U+00AD readback and final joint replay remain mandatory. No false AD acceptance, old stream reconstruction or new importer execution is claimed.
+
+## Smells, nitpicks and handback
+
+0 smells. 0 nitpicks. No product defect or specific normalizer cause is established by this pass. The one reported defect is the named-state/fact qualification gap in the new test. All120 completion, local4642/pulldown, sensitivity, full microscope/scoped and final gates remain pending at their actual limits.
+
+Only this review report was written. No fix, plan/source/test edit, Cargo/install, diagnostic execution, saved binary or target query, controller/helper/process or held/retired access occurred. End of review.
