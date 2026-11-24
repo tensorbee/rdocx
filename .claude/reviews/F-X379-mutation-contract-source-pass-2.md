@@ -1,0 +1,13 @@
+# F-X379 mutation contract source pass 2
+
+Affected Q878 review only. Verdict: 0 defects, 0 structural smells, 0 nitpicks. The M01 recipe-construction defect from pass 1 is closed at source level. No compiler, variant, test, helper or saved executable was run.
+
+Authenticated all eight ordinary members of worker `.claude/scratch/F-X379-q878-m01-recipe-repair-20261124`, manifest SHA256 `8c674e7bffbf08398899d0e61371e0526d02931c0bfdb5fff74eb28076ea9059`. Corrected RECIPES SHA256 is `bced4b75f84ccc1d5433465a35b659102de8db9e632ccfcd89e6cbc0f7d2691b`. All three PINS references and every original twenty-member packet hash remain exact. The complete before recipe document equals the original, and the other thirteen recipe objects are unchanged.
+
+The corrected replacement is exactly the original context expression enclosed by `(false && ` and `)`. The closure and Boolean negation still constrain the existing Option element to bool even though short-circuit evaluation bypasses the context refusal. The original direct cell guard remains first. Only span's intended context permission is bypassed. The selected test, positive premises, deciding assertion and other code remain unchanged. This establishes type constraints by source inspection, not an observed successful compilation.
+
+Independently reconstructed the occurrence, byte offset, full mutant length and SHA256 `c7177ba062ad37b91348c862315a8865e0768ff8d9e3732bfa7c4fbd65187ad5`. Literal inversion recovers exact table7519. The prospective M01 diff and both recipe-document diff directions match the actual before/fixed content. All nine current worker file identities match the sealed source equations, including unchanged table7519 and qualified integration e0c7. No variant was applied.
+
+The original source, command/profile, artifact and exact restoration obligations remain in force. Each actual variant still needs successful compilation, exact catalogue qualification and an actual meaningful first semantic failure before any kill credit. Compile/setup errors, survivors and unvisited rows remain explicit. Strict/scoped gates and all thirteen unchanged controls remain required on the restored final source.
+
+M12 and M13 retain their honest current-typed-state and wrong-owner scopes. Neither is a genuine stored cached-handle implementation or cached-handle kill. Their existing functional/source evidence and any explicit validation disposition keep the pass 1 limits. All fourteen variants remain prospective and uncompiled here, with zero kills credited. Full LOCAL and all sprint final gates remain pending. End of affected review.
