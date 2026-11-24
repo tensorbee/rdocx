@@ -3645,6 +3645,7 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | L |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | M |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL |
+| F-X395 | Preserve hyperlinks in imported simple field results | M |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -6443,3 +6444,1565 @@ Independent F394 D review `05b948f3`, B review `8328a553` and final restoration 
 Actual independent whole-byte inverses and249-byte checkpoint removal restore Nativeebcf0d03/comments49e5c682 in fresh catalogc1976028, with real changed timestamps and all peers preserved. Fresh final compiler8223f5exit0 has zero diagnostics, discovery853a8fexit0 precedes body70f4c8exit0. All twelve original uncaught paths and full prefix/semantic assertions return, including real T1 saved ZIP/reopen/partial rollback and independent G0/G1 glossary preservation. INT accepts only this bounded actual campaign. D33/B28 totals remain source-only predictions with null observed complete killed streams. Both original after-only partners, internal UV whole outcome, public/A4/A8/A10, whole feature/provider/formal and all final gates remain pending. No formal111state changes.
 
 Q351 finite metadata correction accepted after independent pass2 `d455637c` with0defects,0smells,0nitpicks. Sole draft now includes the unchanged bounded three-schedule append-positive contract and distinct225-source observation. Existing147kind32 and all four old pilot schedules stay unchanged. No Source application/compiler/body grant or formal approval follows. Full M1/M2/all165, other owners/callers/error partners and final gates remain pending.
+
+
+## Regression test serialization, Q-S961-INT-352
+
+Independent F357 source review `48f2759f` reports1defect,0smells,0nitpicks. D1 cites proposed regression_test.rs:425241/:425371, which define two tests sharing the exclusive gate at425219/:425221 without entry serialization. Ordinary parallel selection can make them overlap and fail for reasons unrelated to the assertions under test. The isolated new selector remains separately valid, with no execution result implied.
+
+INT registers Q352 under S96.1 F-X357 and adopts one shared cfg-only test mutex acquired while disarmed at both entrypoints and held through every schedule and restoration assertion. Preserve the allocator, Scope/gate behavior, lower code and all original assertions. Amend the bounded contract to permit only the shared storage and two entry guards, replacing the prospective whole-old-file-prefix claim with exact remaining-byte preservation and whole inverses. Independently review the corrected source before application, then check both tests together with ordinary parallel test threads. No formal111state changes. NextQ353.
+
+
+## Simple-field ingress reader, Q-S961-INT-353
+
+The F349 baseline and proposed correction each compile with zero diagnostics, then fail the same first simple-field no-break-hyphen assertion: empty cache instead of U+2011. Retained prototype simple-reader-before.rs:11959/:12912 shows a separate ingress display reader that only handles carriage return in its special-element branch. INT registers Q353 under F-X349 and adopts mapping the same three field-result characters in that existing reader for the existing modeled empty elements. Explicit start/end forms retain their current raw-preservation behavior. Keep existing text/break/carriage-return behavior, properties and source bytes, with no new pass or public API. The isolated correction is in progress. All original acceptance and independent review remain pending. Formal111states unchanged. NextQ354.
+
+
+## Literal field cache expectation, Q-S961-INT-354
+
+The F349 prototype regression incorrectly requires an optional typed cache for plain unformatted literal text. The existing cached_result_runs contract returns None for that case. Two ordinary public-API checks confirm that simple and complex fields preserve literal U+2011 in their scalar cache while returning None for typed runs. INT registers Q354 under F-X349 and adopts exact Some expectations for the three modeled special elements and None for plain literal text. Keep identical baseline and corrected test bodies and every character, source-preservation, scalar-publication and ordinary Run assertion. This changes the test expectation only. F349 remains draft and all remaining acceptance and independent review stay due. NextQ355.
+
+
+## Markdown field-piece composition, Q-S961-INT-355
+
+The F349 prototype passes the focused lower, HTML, public visibility/save-reopen and exact seven-case character checks. Its actual original Markdown composition regression still fails66of4642cases at regression_test.rs:407377. The proposed collect_current_field renders each field to a String before its caller appends it as an unmarked piece. This hides marks and code boundaries from the enclosing inline renderer. Adjacent code can become `c``c` and adjacent emphasis can become **a****a**, changing how readers interpret the output. See the isolated markdown.rs:1092/:1166/:1281 and retained actual regression stderr.
+
+INT registers Q355 under F-X349 and adopts keeping prepared accepted field content as pieces with marks until the surrounding inline rendering step. Preserve owner boundaries, inherited properties, hyperlink behavior, current child/parent authority and special-versus-literal semantics. Preserve all4642existing expected results and the seven-case guard. No public API, parser broadening or baseline update. Source repair, fresh compilation, the exact affected regressions and independent review remain due. F349 stays draft and formal111states are unchanged. NextQ356.
+
+
+## Field hyperlink adjacency, Q-S961-INT-356
+
+Independent F349 Markdown composition pass1 reports1defect,0smells,0nitpicks. The proposed ordered-owner path renders each hyperlink into an empty buffer at markdown.rs:1333, losing the preceding literal exclamation from the existing guard at:895. Source inspection predicts that field text ! followed by a hyperlink becomes image syntax. This is a source finding, not an independently executed case.
+
+INT registers Q356 under F-X349 and adopts preserving the hyperlink rendering context across accepted field segments while retaining Q355 marked-piece composition. Add a real ordered simple/complex field discriminator with literal exclamation followed by a relationship-backed link. Preserve literal text, links, code and mark semantics, all existing expectations and owner boundaries. Do not escape code contents indiscriminately or flatten links. Current source181e37e1 remains frozen until its actual build and affected body results are saved, then apply a distinct repair and obtain a new independent pass. No formal111status changes. NextQ357.
+
+
+## Imported simple-field hyperlink metadata, Q-S961-INT-357
+
+Ordinary F349 diagnostics on source181e37e1 expose a distinct simple-field conversion failure. The parsed field has an ordered result with a real rId1 hyperlink, and normalization succeeds, but Markdown emits !x rather than literal ! followed by the link. The complex counterpart retains its link and independently exposes Q356 image syntax. These actual observations are retained in q356-preparation-diagnostic stdout/stderr. Neither result is a repaired-product pass.
+
+Canonical crates/rdocx-oxml/src/text.rs:18650/:18651 appends only the simple result's accepted runs and assigns their outer hyperlink index, discarding inner view.hyperlinks. INT registers F-X395 as a separate S96.1 M regression story under Q357, pending design and unclaimed, and adopts preserving admitted inner hyperlink metadata through this accepted projection. Inventory its real consumers, accepted wrappers, nested results, outer-link precedence and paragraph joins before selecting the smallest correction. Keep current field text, marks, accepted revisions, owner boundaries, opaque source and scalar fallback behavior. Prove actual link destination/label preservation, literal exclamation adjacency, code controls, held/current views and save/reopen. Do not hide this gap inside Q356 or waive either field form. The all-design barrier remains. Formal112states now comprise42completed,28reviewed,17approved,15draft,7pending,2running,1blocked. NextF-X396 and nextQ358.
+
+
+## F-X349 design approval, 2026-11-20
+
+Independent F-X349 contract pass1 reports0defects,0smells,0nitpicks and recommends approval. INT adopts it after bounded actual lower, four HTML, Native visibility/reopen, exact seven-character, complete4642composition and complex hyperlink adjacency checks pass. The plan is approved, unclaimed and not implementation-complete. Preserve every original A1-A7 obligation, source-kind distinction, failed observation, unchanged49baselines and final integrated rider. F-X395 owns the distinct imported simple-field inner hyperlink loss and stays in the sprint union. The all-design barrier remains. Formal112states are42completed,28reviewed,18approved,14draft,7pending,2running,1blocked. No push, main merge or tag.
+
+
+## Accepted projection shape contract, Q-S961-INT-358
+
+Independent F-X395 contract pass1 reports1defect,0smells,0nitpicks. The proposed control/default-mode recursion expands an existing opaque Field run into multiple result runs, but the plan promises unchanged projected run sequence/count and justifies layout scope as metadata-only. Existing collectors retain the direct control Field at text.rs:18097/:18299. Joined layout consumes the projected shape at engine.rs:5289, so the promises conflict even without an observed rendered regression.
+
+INT registers Q358 under F-X395 and adopts revising the contract to name intentional mode-specific projection changes and qualify their semantic compatibility. Keep original physical handle/run paths separate from flattened export coordinates. Inventory every changed branch, preserve full nested-link coverage and test multi-run field content, effective properties/current authority, drawings, exact characters and joined offsets. Reconcile consumer/risk/HLD/SemVer statements with the actual mechanism. Do not require identical old modes or retain a metadata-only claim for an expanding branch. Preserve the original draft and nonzero review, then obtain an independent clean successor. F395 stays draft. Formal112counts stay42completed,28reviewed,18approved,15draft,6pending,2running,1blocked. NextQ359.
+
+
+## F-X395 design approval, 2026-11-20
+
+Independent contract pass2 reports0defects,0smells,0nitpicks. INT adopts the revised link-preservation contract, explicit mode-specific projected shapes and mandatory semantic/layout compatibility controls. The original nonzero review and draft remain preserved. F395 is approved, unclaimed and not implementation-complete. F337 and F349 are explicit providers, with actual F349 completion or an approved passed genuine LOCAL checkpoint required before claim. The all-design barrier remains. Complete A1-A9 and all final riders stay due. Formal112counts are42completed,28reviewed,19approved,14draft,6pending,2running,1blocked. No source integration, push or tag.
+
+
+## Ruby design citations and gate boundary, Q-S961-INT-359 and Q-S961-INT-360
+
+Independent F358 contract pass1 reports0defects,0smells,1nitpick. Q359 adopts refreshing HLD04 nested-owner and retained-Ruby citations to current textual anchors at2677 and2911/2920. Preserve the earlier plan and nonzero report. This citation correction changes no model, API, default, geometry or source contract.
+
+INT separately registers Q360 for contradictory evidence timing in the final adoption paragraph at F-X358-design.md:648. It requires all A1-A18 before design approval, while the same plan at:550 explicitly forbids using final NativeAll/PythonAll/RSS/Word/hash/CI/rider execution to unblock design. A18 is final application qualification. Adopt an explicit local/final boundary: representative B1-B4 mechanism and applicable local acceptance proof remain mandatory before approval. All A1-A18 promises remain mandatory for implementation/final acceptance, with final-only application, installed, full-suite, resource, hash, CI and SemVer evidence run only in the integrated final gate. Do not turn pending local API/source/default/geometry proof into completion or waive any final acceptance. Independent successor review is required. F358 stays draft. NextQ361.
+
+
+## Iterative Ruby model disposal, Q-S961-INT-361
+
+Independent F358 ordinary COW pass1 reports1defect,0smells,0nitpicks. The staged text.rs:1849 drops paragraph Ruby storage directly, and its run-content disposal branch at:1855 lacks the new natural Ruby case. Those paths bypass the existing iterative checked-disposal frontier for Ruby-owned Field/run children. Shared current/baseline state can defer the problem until its final release.
+
+INT registers Q361 under F-X358 and adopts ownership-aware iterative release for both legacy annotation and natural base/annotation paths, including any last private baseline allocation. Preserve COW sharing and dispose only uniquely owned payloads without cloning or detaching them merely to release them. Baseline teardown is memory cleanup, never physical Source ownership or new input credit. Cover unique/shared, current/baseline and nested ownership using ordinary bounded model unit tests and actual frontier observations. Preserve the two COW assertions and existing deep Field disposal controls. No separate crash harness, process probe, public API or Source quota change is required. Keep the original source, evidence and nonzero review unchanged, then independently review the correction. F358 stays draft with B1-B4 open. NextQ362.
+
+
+## Ruby typed-source event correspondence, Q-S961-INT-362
+
+The current F358 mixed-run import discriminator establishes genuine original Base RED: compile0, positive discovery1 and body101 with accepted text LMR instead of LBASEMALTR. Its corrected prototype instead reaches InvalidValue complex run typed source cardinality changed before the semantic assertions. The run parser creates natural Ruby content, but complex_field_events still classifies that source child as raw, misaligning the same run's typed items.
+
+INT registers Q362 under F-X358 and adopts aligning the existing event correspondence with the parser's actual typed-versus-opaque Ruby decision. Preserve source order, actual content slots and qualified namespaces. Opaque/unsupported Ruby must remain raw without consuming a typed slot. Do not add a second Ruby parse, source permission, public API, replay shortcut or broad admission rule. Keep the common Base/fixed assertions and failed producer intact, add a bounded opaque-versus-typed control and qualify the actual mixed import/write/text path. F358 stays draft, broader B1-B4 and final gates remain pending. NextQ363.
+
+
+## Ruby fragment observation context, Q-S961-INT-363
+
+The F358 corrected mixed-run case passes its text, physical-run, bold and exact foreign-marker assertions, then its namespace-aware observer reports producer count0. Retained actual XML contains the expected x:producer attribute and Word-prefixed structure. The lower helper emits a fragment whose caller supplies the Word prefix binding, while the observer incorrectly reads it as a complete standalone namespace context.
+
+INT registers Q363 under F-X358 and adopts supplying the documented enclosing Word namespace to the independent observer. Preserve producer, qualified-parent and exact child-order assertions, actual fragment bytes and all original failures. No serializer change or assertion relaxation is warranted. Qualify a new common-v2 body and observer identically against genuine canonical Base and fixed source, with positive discovery and actual outcomes. Old Base text-loss evidence retains its own producer and is not silently relabeled as the revised test. F358 stays draft with B1-B4 open. NextQ364.
+
+
+## TOC evidence adoption punctuation, Q-S961-INT-364
+
+The current prose check finds two prohibited prose semicolons in the new F359 bounded-evidence adoption at F-X359-design.md:933 and:937. INT registers Q364 under F-X359 and adopts replacing each with a full stop. Preserve the beforeimage and failed check, correct only punctuation/capitalization and rerun prose and diff checks. This is documentation feedback, not a product or test failure. No formal state or acceptance changes. NextQ365.
+
+
+## Ruby metrics and painted bounds, Q-S961-INT-365
+
+Independent F358 recursive-layout contract pass1 reports1P2defect,0smells,0nitpicks. The private proposal calls font ascent/descent intervals actual painted bounds, but engine.rs:18119/:18125 consumes FontManager metrics and font.rs:3209 scales face ascender/descender. Those values establish metric envelopes, not the selected glyph outlines. E1 still validly distinguishes advance height9 from metric-containing height13, without proving actual painted descent13.
+
+INT registers Q365 under F-X358 and adopts precise metric-envelope terminology and oracle correction. Preserve the original candidate/report and exact N/D/S controls. Retain E1 and the hard explicit-positive compatibility decision. Actual ink containment needs separate concrete outline or rendered-bound evidence and remains pending. No geometry implementation, new measurement campaign, source/API change or full B1-B4 approval follows this documentation correction. Obtain independent clean successor review before selecting bounded implementation. NextQ366.
+
+
+## History handover digest transcription, Q-S961-INT-366
+
+Root detects a mistyped history handover digest in the current run-state progress record. Direct SHA256 of the actual immutable handover supplies the correction. Source, manifest, artifacts and six actual passing bodies are unchanged. The old copied value and exact corrected value remain in F359-HISTORY-HANDOVER-HASH-CORRECTION1.json.
+
+INT registers Q366 under S96.1 integration metadata and adopts deriving future recorded digests directly from actual files. Correct only the progress field, retain the earlier value and raw evidence, and do not relabel an earlier observation or rerun unaffected product tests. The independent history runtime report remains0defects0smells0nitpicks in its bounded scope. No formal status or final acceptance changes. NextQ367.
+
+
+## Nested Ruby visibility precedence, Q-S961-INT-367
+
+Independent F358 layout-source-pass1 reports1P2defect,0smells,0nitpicks. Iterative measurement at private engine.rs:18354 skips a hidden containing run before reaching nested Ruby at:18363. The natural outer path similarly skips at:13205 before dispatch:13377. An actual inner base or rt run with vanish=false therefore cannot override inherited true, despite correct shared resolver precedence. Existing prepared false controls cover bold/italic rather than this traversal failure.
+
+INT registers Q367 under F-X358 and adopts separating suppression of hidden scalar leaves from traversal of actual Ruby owners, carrying the containing context until each child resolves its own properties. Preserve all-hidden/empty-base behavior and unrelated run/Field suppression. Cover nested base, nested rt and natural outer owners with positive child-false and inherited negative controls. Preserve the original checked source and nonzero review, prove actual prototype BeforeFix RED without treating compiler feedback as semantics, then fix/review until clean. No new default/signed/metric/source/Field lifecycle contract is selected. NextQ368.
+
+
+## Ordinary review path collision, Q-S961-INT-368
+
+Root detects that the two new ordinary F359 property source/runtime reports reused already tracked historical pass1 paths. Initial continuation status had those historical files clean. Preserve both current reports and their exact HEAD predecessors before repair. INT registers Q368 and adopts distinct property-ordinary-source/runtime-pass1 paths for this current epoch, restoring the historical paths to their exact committed bytes with ordinary file writes. No Git history/index operation, custody deletion or source/test change is required.
+
+The complete before/after report copies, exact hashes and mapping remain under Q368-REVIEW-PATH-CORRECTION1. Existing raw commands keep their actual then-used paths, with this explicit relocation map. Current adoption pointers are reconciled. Do not reconstruct old filesystem timestamps or claim an old physical file identity. Preflight file existence and tracked membership before future review path selection. Both genuine review outcomes remain unchanged. NextQ369.
+
+
+## Natural layout collector empty segment, Q-S961-INT-369
+
+Q367's two nested BeforeFix bodies reach genuine child-false semantic RED. Its natural-owner body instead stops on a collector wildcard during its first negative leg. A separately preserved diagnostic prints the actual item: LineItem::MultilingualText with empty text/glyph/advance/shaping/cluster vectors, zero width and source=None, while normal line metrics remain nonzero. The original child-false positive has not yet been reached. This is a test collector premise defect, not a third product RED.
+
+INT registers Q369 under F-X358 and adopts a narrow observer correction for that proven empty multilingual segment. Assert all available empty-vector/zero-width/source conditions with existing accessors before omitting it from the glyph list. Preserve its actual layout item and metrics, all nonempty/unknown-item failures and original visibility assertions. Qualify the corrected natural BeforeFix test before Q367 product repair. Preserve both initial and diagnostic source/artifacts/raws. No new layout/default/metric/source policy is selected. NextQ370.
+
+
+## Ruby nested Field publication, Q-S961-INT-370
+
+Independent F358 lower-field-ruby contract pass1 reports one defect, zero smells and zero nitpicks. The current private prototype stores actual typed Fields in Ruby base and annotation runs, but ruby.rs:522 and :690 publish those runs through CT_R::write_xml_role. Its Field arm at text.rs:11103 emits nothing. This is a source-backed omission of modeled content, not an executed imported Field loss. Existing ownership fixtures do not prove imported or reopened Field support.
+
+INT registers Q370 under F-X358 and adopts a concrete container-aware Field writer with matching single-pass reader correspondence before publication readiness. Preserve existing opaque imported shapes and current source/work/error rules. Do not blindly emit paragraph-style fldSimple under run-only rt/base, silently flatten Fields, convert their form or broaden admission. The author source investigation confirms current complex marker runs remain raw rather than typed Fields. The supported complex representation, authored simple disposition, whole-owner descendant-lock policy and returned transcript must receive explicit contract selection and independent review before their implementation. No runtime, full B4 closure or formal status change is claimed. NextQ371.
+
+
+## Q370 bounded contract selection, 2026-11-20
+
+INT adopts the independently clean F358 publication-disposition and lock/transcript recommendations. Supported new inner Field publication is complete container-qualified complex only, through the existing substantive writer/projector and actual single-pass facts. Newly authored inner simple or selected nested simple wrapper refuses checked publication without conversion. Existing imported whole-raw versus positioned-raw versus typed outer Ruby distinctions remain exact, including partial marker visibility. Simple and complex OUTER cache owners retain their positive lifecycle obligations. New typed recognition and refusal remain explicit compatibility changes in the final union.
+
+Selected Ruby scalar retirement checks actual selected rt/base descendant locks at that Ruby action after prior existing errors. This is not a new global descendant-lock policy. Private full rt/base read facts and real current clone handbacks remain required, with an explicit stop at unmapped namespace-completed raw output. No new public API or allowance is selected. The sole draft plan is being reconciled before source implementation. Q370 and B1-B4 remain open pending actual source and tests.
+
+
+## Progress prose punctuation, Q-S961-INT-371
+
+The F358 plan revision's first exact two-file prose check reports a preexisting semicolon at F-X358-progress.md:53:471. The author preserves the failed generation and output in ordinary-native-closure/PLAN-REVISION1, replaces that punctuation with a full stop and obtains an exact two-file prose check0. INT registers Q371 under F-X358 and adopts that punctuation-only correction. No product, test expectation, formal status or acceptance changes. NextQ372.
+
+
+## Historical progress punctuation, Q-S961-INT-372
+
+An exact F359 plan/progress prose check reports one preexisting semicolon in the historical Q311 progress paragraph at F-X359-progress.md:216:710. The general tracked-file check passes separately and does not establish ignored scratch prose validity. INT registers Q372 under F-X359, preserves the beforeimage and actual failed check record, and adopts a one-punctuation full-stop correction. No historical outcome, product, expectation or formal status changes. NextQ373.
+
+
+## External reference target assertions, Q-S961-INT-373
+
+Independent F359 variation-fixture source pass1 reports one defect, zero smells and zero nitpicks. New M3/M9 checks at prepared Field:26669 and regression:426521 preserve external hyperlink labels without checking their actual anchor targets. Retargeting CurrentChoice to FirstPhysical can retain those labels, bookmark markers, standalone PAGEREFs and the generated entry signature. Repeat equality would compare the already changed first output. This is a missing required assertion, not observed product retargeting or an executed variation.
+
+INT registers Q373 under F-X359 and adopts exact preserved external hyperlink target assertions in both tests, associated with each actual external text/owner outside the generated TOC span. A generated FirstPhysical link or standalone PAGEREF cannot satisfy that check. Preserve every existing premise, desired selector/signature assertion and original control. Keep the26member source packet immutable, prepare the narrow correction separately and require another independent source review before compile/discovery/body selection. NextQ374.
+
+
+## Private parser metadata classification adopted, 2026-11-20
+
+INT read the independently clean metadata-observation contract review and adopts its bounded private distinction. Actual parser root-attribute/namespace records may carry producer-observed ParserMetadata facts with no Word/Original input, while retained XML keeps its real transport. Observe the actual parser writes and successful slot/allocation, forward only real current clone pairs, and identify actual record consumption in the existing root merge. Final header bytes remain generated by their actual writer with unchanged charges and errors. Ordinary fieldless reads gain no new Field-output demand. No Source constructor, input allowance, persistent model flag or public API is introduced.
+
+The sole draft F358 plan now names the private types/callers, producer/clone/header obligations and exact local controls. Source must compose with the independent display change and stop at uncovered caller/producer or a new retained-input requirement. This selects a concrete contract direction only. Mapping, Q370, B3/B4 and final acceptance remain open pending source and actual tests.
+
+
+## Discovery completion observation, Q-S961-INT-374
+
+Root issued later list-only discovery commands after the first command yielded a running session and before collecting that session's terminal result. The first and fourth discovery sessions were subsequently collected with exit0, and all four selectors have positive exact membership. No semantic body had started. This did not establish fully serialized discovery completion, so no such claim is made.
+
+INT registers Q374 under F-X359 and adopts waiting for each yielded execution's actual completion before admitting the next compiler, discovery or body. All four subsequent desired bodies were issued separately after the preceding body returned exit0. Preserve the original admission/completion receipts and positive membership instead of rewriting execution history or rerunning unaffected discovery. No source, test expectation or formal status changes. NextQ375.
+
+
+## Variant control applicability, Q-S961-INT-375
+
+Independent F359 bookmark-variant source pass1 reports one defect, zero smells and zero nitpicks. The prepared selector metadata labels the existing geometry-contract body neutral for all variants. That body requires a real Some7 fragment selection, while M1 deliberately returns None, so it necessarily fails under M1 before a neutral geometry result could be credited. No variant has run and the production patches themselves have no reported defect.
+
+INT registers Q375 under F-X359 and adopts restricting this geometry control to unchanged-production baseline/restoration unless separate per-variant applicability is proved. Preserve its original Some7 assertion. An optional M1 execution would be another eligible-result-omission failure, with no later counter credit. No blanket neutrality is selected for M2/M3. Keep the12member original packet immutable, correct execution metadata separately and independently review it before any variant. Primary ordinary/strictness baselines and actual restored artifact/body evidence remain mandatory. NextQ376.
+
+
+## F355 predecessor and source readiness, Q-S961-INT-376
+
+The current F355 investigation finds its sole draft still describes F342 pending and Native075as current. Shared sprint/backlog records instead show genuine F342 LOCAL done, and current Native source is6ba. Root read the F342 custody HANDOVER, current status rows and complete investigation, independently checked current source pins and verified0b24731dancestry at HEAD2e9. INT registers Q376 under F-X355 and adopts updating active readiness while preserving original observation pins/history.
+
+F355 stays pending/draft. B1/B2, actual current representative predecessor/fixed evidence, final riders and exact future Base/claim authentication remain hard. The new investigation proposes three UNAPPROVED root-emission methods for a direct-paragraph milestone only. They do not prove full nested owner receipt coverage, wider generated-property provenance or two-pass work sufficiency, and no public API/source implementation is selected by this correction. Independent contract assessment comes next. NextQ377.
+
+
+## GitHub discussion refresh23, 2026-11-20
+
+The requested live gh CLI refresh found12true openissues,6openPRs and237all-statePRs, with no new issue/PR, changed issuebody or changed PRhead since the preserved successfulrefresh19. The one new discussion item is [issue455 comment7050082407](https://github.com/tensorbee/rdocx/issues/455#issuecomment-7050082407), posted2026-11-20T20:39:13Z. It announces a friendly fork fromv0.17.0, continued upstream bug reports and continuing availability of PRs448to454. INT folds this informational context into existing F-X394/Q282. It adds no new bug, reproduction or acceptance criterion. The earlier technical comment6992008027 and Issue455 body are unchanged, so the full saved-body edit/performance contract, all existing acceptance mappings, provider gates and parked scope remain intact. Current payloads/comparison/comment hashes and request outcomes are preserved in the existing intake packet's REFRESH23 supplement. Formal112story states and engineering acceptance are unchanged. No external reply or remote mutation was made.
+
+
+## Common Field sequence observer, Q-S961-INT-386
+
+The unexecuted Q370 common-test proposal filters markers, instructions and Text into separate vectors at ordinary common-tests-prep/ADDITION.txt:100 through114. It therefore accepts begin/separate/instruction/result/end with the same independent vectors as the required begin/instruction/separate/result/end. In the imported body, the intended typed-count failure can occur before later reopen, so the claimed preceding raw semantic sequence is not established. No test or product failure has executed.
+
+INT registers Q386 under F-X358 and adopts checking the actual complete ordered per-line event sequence, including surrounding literal Text, before imported typed recognition. Keep the separate intended authored missing-begin assertion first, then require cross-kind sequence after it succeeds. Add concrete observer negatives proving reordered instruction/result fail without changing production, current APIs or expected Field behavior. Preserve the entire original proposal and create a separately pinned corrected common generation for identical Before/Fixed use. No source installation or execution before independent changed-source review.
+
+## Explicit Ruby property observation, Q-S961-INT-387
+
+The same observer records only the outer rubyPr/rt/rubyBase order at ADDITION.txt:29 through32 and88 through90. It does not observe the explicit Ruby property children, their qualified values or reopened properties. All three proposed bodies can therefore miss a dropped or changed explicit property despite their stated preservation contract. This is a test proposal defect, not an executed serialization finding.
+
+INT registers Q387 under F-X358 and adopts namespace-qualified observation of the actual complete explicit property child order and values, plus corresponding reopened current properties when reached. Include concrete missing/wrong/reordered-property observer negatives using retained literal XML. Preserve old tests, production and current20controls byte-exact. Correct only the common test generation, retain its predecessor and independently review before any actual Before qualification. Q370 and all formal acceptance stay open. NextQ388.
+
+
+## Common observer branch ownership, Q-S961-INT-388
+
+The first actual Q370 common-test compiler41830 exits101 with E0382 at prepared text.rs:32442. In the observer's Start/Empty branch, the fldChar conditional consumes Option<String> line at32423, while a later independent fldSimple conditional also consumes it. Rust does not infer those string comparisons as mutually exclusive. This is a test-only compiler defect. No body, observer qualification or semantic RED ran. The complete failed source29ac, input pins, JSON diagnostics and terminal191b7b remain preserved.
+
+INT registers Q388 under F-X358 and adopts making these two actual tag branches explicitly exclusive with else if, preserving the existing line observation and all test assertions. No unnecessary String clone, production change or allowance is needed. Prepare a separately pinned corrected common generation from the same frozen production4da, preserve both previous packets and compiler feedback, and independently review before installing/rerunning. Keep the same three body names and all old20controls. Actual constructor/observer/serialization/recognition frontiers remain unqualified. NextQ389.
+
+
+## Existing control registry adapters, Q-S961-INT-389
+
+The selected v3 private registry signatures require actual direct in-module callers to transport their existing operation registry, including calls within several old20 controls. INT's later blanket requirement that every old20 body byte remain unchanged conflicts with those necessary argument adaptations. This is an integrator preservation-contract defect, not a product/runtime finding. The entire new three-body common generation can and must remain byte-exact.
+
+INT registers Q389 under F-X358 and adopts only the necessary old20 call-argument adaptations to pass the same actual existing operation registry. Preserve every old premise, assertion, expected value, negative, observer and sequence. Freeze the original body generation, provide exact path/line/name and focused per-body before/after proofs, and record changed hashes honestly. Do not claim byte-identical old bodies after a signature adaptation. No wrapper, alternate test path, new/default registry, operation, input/source credit or reordered setup is selected. A caller without its real operation registry is a concrete stop. Independently review the complete changed source before qualification. No formal status or Q370 closure follows. NextQ390.
+
+
+## Arc proposal callable name, Q-S961-INT-390
+
+Independent Arc-sharing contract pass1 reports0defects/0smells/1nitpick. The proposal names Revision::owned_template_text_mut at STAGED-ARC-SHARING-PROPOSAL.md:54, but the actual pinned callable is Revision::template_text_mut at crates/rdocx-oxml/src/revision.rs:930, with its uniqueness access at939. The ownership description remains supported. This is a naming-only supporting-document defect, not a product finding.
+
+INT registers Q390 under F-X355 and adopts correcting that callable name in a separately preserved revision. Keep the original proposal/review immutable, refresh only supporting plan/progress pins with an explicit current acknowledgement, and independently review the corrected note to0defects/0smells/0nitpicks before source selection. No Arc-sharing implementation, equivalence, API, allocation/funding or B1/B2 approval follows. NextQ391.
+
+
+## Accepted projection internal work, Q-S961-INT-391
+
+Current private Field:13053 scans paragraph content_controls and revisions in accepted_paragraph_owners. append_accepted_paragraph_runs invokes it at every direct-run boundary at13096/13097. accepted_toc_runs also allocates a nested-order HashMap at13044, and inline control/revision appenders have their own boundary scans at13152/13153 and13193/13194. Existing accepted.projection_calls and accepted.emitted_runs at14333 report entry/output counts, without these internal record visits, temporary owner-vector capacities, sort work or map storage. This is a concrete B3/A13 qualification gap. It is not a timing/RSS result or proof that every projection cost is linear.
+
+INT registers Q391 under F-X359 and adopts test-only observation at the actual collector operations, plus one meaningful current-source width regression in the existing field.rs test module. Reuse an already qualified inline Text-control recipe. Vary actual direct runs and actual control records independently, assert typed/captured/current-owner premises and successful complete-fragment selection first, then require each paragraph owner record to be gathered once for that projection rather than rescanned for every boundary. Observe sort work and temporary/reference/hash-entry storage separately so one visit count cannot conceal other costs. Preserve all original cases, source grammar, errors and expectations. No counter constants may substitute for visited-loop observations.
+
+Freeze a separately pinned test-only Before generation and independently review it before compilation. A malformed or unadmitted fixture, compiler failure or earlier selection refusal is not the intended work RED. Only after actual valid-input counter failure may INT separately select an owner-grouping repair that preserves source order and all current controls/revisions/opaque behavior. No production decision, registry, Source authority, quota or new module/file/binary is selected now. Existing namespace/path/other helper costs and full Source/copy/current contract proof remain open. NextQ392.
+
+
+## Selected retirement descendants, Q-S961-INT-392
+
+Independent Q370 publication/work source pass1 reports1defect/0smells/0nitpicks. In the frozen core packet prepared/text.rs:2498/2509, ruby_retirement_has_locked_field uses a scalar heuristic and cached_fields_in_source_order. That storage accessor can fall back to an original New-source child at8039 even when actual writer branches at7708/7731/28983/29051 select scalar output instead. A middle complex Field can retain locked original childA, replace its current child with unlockedB, then edit that child toC while its scalar/derived value remainsB. The writer selects scalarB, while retirement can incorrectly inspect lockedA. This is a source-backed selection defect under existing Q370, not an executed counterexample yet.
+
+INT registers Q392 under F-X358 and adopts factoring the actual selected cached-result mechanism for this reached retirement action. Do not globally weaken the storage accessor, physical clone/resource graph or source membership to make the predicate pass. Preserve root-lock checks, rt-before-base order, earlier errors and pending-state atomicity. Add an unselected-locked-source discriminator plus a positive actually selected locked-child control using real current operations. Any action-level case must retain a genuine parsed ordered-owner premise, without fabricated ordered_result, preview serialization or a new financing operation. Preserve exact common3 and old27 control semantics/generations, and the original86member source/check packet and failedreview.
+
+Prepare and independently review test-only counterexamples against the frozen current core before selecting a production correction. Constructor/owner/setup failure is not the intended false-lock RED. Root must separately authorize actual lane use and source remediation after the real first stage is retained. Full Q370, source/resource, lifecycle, B1-B4 and formal/final gates stay open. NextQ393.
+
+
+## Q392 actual fixture frontier, Q-S961-INT-393
+
+INT registers Q393 under F-X358 and adopts a separately preserved test-fixture correction. Actual Q392 Before bodies3c3d2a and42551f both pass their independent real-writer observations then fail genuine parsed ordered-parent storage at private text33193. Neither reaches retirement, so these are earlier setup failures with no intended Q392 semantic RED or selected-lock positive credit. Identify the actual parser/fixture cause using current source, preserve every premise and both complete tests, then prepare only a genuine admitted ordered-parent fixture in a distinct packet for independent review. Never synthesize ordered_result, relax production admission, add an API, change lock selection or finance the action from reference work. Original packet remains immutable. Formal statuses and final gates remain unchanged. NextQ394.
+
+
+## Q393 related current-control evidence, 2026-11-20
+
+Actual current27 qualification additionally reproduces the same Q393 parsed-owner setup failure in the protected older Q370 scalar control at private text33105, bodyee7b54. Its published natural Ruby alone does not establish the outer needs_current_owner transfer gate. Keep this original body and actualfailure immutable. Any separately selected fixture correction must be explicit, independently reviewed and preserve all lock/action/atomicity assertions. Allold20 and common3 pass in this source epoch, while the scalar control gives no retirement or lock credit. This is the same existing Q393 cause, not a new production remedy or formal status change.
+
+
+## Grouping actual second consumer, Q-S961-INT-394
+
+INT registers Q394 under F-X359 and adopts source reviewD1. The Q391 grouping proposal changes accepted_paragraph_owners to a one-argument triple result but leaves staged_paragraph_field_source_replacements using the old arguments/pair at prepared Field21937. This is source-derived, not an executed compiler failure. Preserve the complete13member proposal and1D0S0N review. In a distinct successor, adapt this actual second consumer to gather once and consume grouped owners in its existing boundary order before direct-run source replacements, preserving next_run span skipping, recursive revision/control replacement and first-error order. Census every actual helper caller. Keep common/body/oldcases byte-identical, no broader nested-collector redesign. Update the source-only scope to name allthree functions, independently review before installation/compiler, and retain storage/global-work limits. Live18125 remains unchanged. Formal statuses unchanged. NextQ395.
+
+
+## Scalar fixture draft marker API, Q-S961-INT-395
+
+INT registers Q395 under F-X358 and adopts correction of the Root-authored Q393 older-scalar fixture draft before review/compiler. Its prepared text33106-33111 guessed CT_P.bookmarks, marker.is_start fields and plain integer ids. Actual source uses CT_P.bookmark_markers, marker.start and optional ids, as the already qualified Q392 helper demonstrates. This is a source-derived draft mismatch, not a compiler failure or semantic RED. Preserve the complete initial10member packet unchanged. Prepare a distinct successor using the actual current fields/types, preserve every original scalar lock/action assertion and other29-body policy, then obtain independent source review before installation. No production or formal status change. NextQ396.
+
+
+## Source-selection prose correction, Q-S961-INT-396
+
+INT registers Q396 under F-X358 for the one prohibited prose semicolon in the Root-authored bounded source-preparation selection. Actual prose_check97b5cf reported plan line916, with no product or compiler implication. Preserve the complete prior plan in Q396-prose-before-plan.md, replace the semicolon with a full stop and rerun the scanner. This is a metadata-only correction, with source scope and every pending gate unchanged. NextQ397.
+
+
+## History report tag accounting, Q-S961-INT-397
+
+INT registers Q397 under F-X359 and adopts correction of the Root-authored post-run history reporting reducer. Actual reducer0d246f asserted120repeat records from144total and24admissions, omitting the24separate final RESULT records. Raw body-12.stdout retains24ADMITTED,96REPEAT and24RESULT records, with four real rounds perrow. The whole publichistory body and allotherREGbodies had already passed. Preserve this metadata feedback, count actual tags and finalresults, keep exact144receipt equality against the historical baseline, then seal accurate evidence. No source/test expectation, outcome or formalstatus changes. NextQ398.
+
+
+## Reducer wrapper status provenance, Q-S961-INT-398
+
+INT registers Q398 under F-X359 for the review provenance wording at current-reg-runtime-pass-1.md:35. It labels terminal0d246f exit1, while the enclosing exec tool actually reported0 after a later successful shell preflight. The Python reducer visibly failed with AssertionError and its child exit1 is inferred, not separately captured. Preserve original packet and pass1 report. A fresh independent corrective pass must distinguish observed enclosing status from failed child diagnostics, retain all12actual successful bodies and accurate24/96/24history evidence, and grant no semantic RED. Later transcript-derived clarification is preserved separately. No source, tests or formal status changes. NextQ399.
+
+
+## Parsed scalar-update admission regression, Q-S961-INT-399
+
+INT registers Q399 under S96.1 F-X358 from actual identical P0/P1 historical/current qualification. Historical pre-core compiler64789/5ef913 and bodies3efe0c/26be4f pass, including P1 public source_replacement Some728 after only pending cached_result B. Current compiler62692/9abb3a and unchanged P0 body642a0f pass, but identical P1 body493136 exits101 at actual public writer MissingElement nested cached field spans in owning complex field after genuine unlocked Parsed construction and pre-unwrap pending/held preservation. This is an actual admission regression, not a lock finding or new final scalar-versus-Ruby policy. Preserve both sealed packets and exact common bodies, independently assess runtime provenance, then trace the richer Ruby child discovery against actual retained source-span correspondence and select the smallest repair preserving existing admitted input, source/work/first-error and atomicity rules. No typed-cache workaround, permissive count skip, fabricated Source identity, new allowance or public API is selected. No production repair before a concrete independently reviewed contract. Full F358/B1-B4/formal/final gates remain open. NextQ400.
+
+
+## Nested control qualifier namespace context, Q-S961-INT-400
+
+INT registers Q400 under S96.1 F-X355 from actual Batch B Beforebody5eea86. Compiler77832/0eecdc and exactcatalogue43843e pass. The table functional row completes, but control saved-XML reopen fails full CT_SdtPr equality atNative59127 before mutation: the original literal supplies only w while actual CT_Document root_start emits w/r/mc/wp, and private source_prefixes retains that real parse context. Drawing and final retention gate are unvisited. This is qualifier feedback, with no intended structural RED, Candidate result or product defect claimed. Preserve the original23member sourceprep and14member actualBeforepacket. Recommend independently assessing a minimal common-fixture correction that supplies the actual normal writer root bindings in the original input from the start, so full property equality remains substantive without removing private metadata checks. Keep all row payloads, every property/ownership/byte/mutation/reopen assertion, old25/threecommon and production exact. Separate revised source and review before rerunning actual Before/Candidate. No namespace cleanup, product writer change, new source allowance or B1/B2 approval. NextQ401.
+
+
+## Observer qualification launch preflight, Q-S961-INT-401
+
+INT registers Q401 under S96.1 F-X359 for Root execution metadata. The launch preflight assumed list-shaped files but the authenticated observer roster stores a path-keyed map. Python at tool2b6bad failed TypeError before any plan append, source installation or runtime-directory creation. A following prose scanner masked enclosing status as0, then output redirection at98d25e failed1 before cargo could start. No compiler, body or installed source change occurred. Preserve feedback, explicitly normalize the authenticated roster shape and use set-e with dependent operations gated on actual preflight success. Do not alter tests, expected counters, source inventory facts or original sealed packets. Formal statuses and product behavior unchanged. NextQ402.
+
+
+## Local copy/storage evidence standard, Q-S961-INT-402
+
+INT records Q402 under S96.1 F-X359 as an answered contract disposition for independent closure review, not a new product defect. Root read the complete current-closure-census HANDOVER/CENSUS and authenticated its three-member packet adc337bdc8d550d0dbaa9d2195045a9b2ef43289a69dad7e7ad74a06a63d4318. Adopt the existing A13 input-and-occurrence-bounded local standard. Require each changed producer and actual operand/lifetime to remain explicit, actual reached traversal/path/namespace/name/reference-vector observations, unchanged Source/copy/role controls and original refusal/atomicity semantics. No numerical aggregate ordinary-copy budget, allocator factor, universal peak or global XML-linear promise is added or claimed.
+
+The changed grouping gathers n actual owner records per reached paragraph invocation and retains its real tuple/reference vectors and deterministic sort work. Reference capacity, recursive overlapping owner-vector lifetime, sort scratch and allocator rounding remain distinct from the improved measured candidate visits. Keep source algebra over every reached capture, owned model staging, name materialization, conditional patch/reopen/recursive rebuild, provisional/final/package/placeholder copy, writer head/block/tail assembly and cache/frame occurrence. The index borrows its actual captured XML. Do not replace repeated occurrences with unique-input bytes or sum separate61frames into one operation/peak. Existing scoped reservations and Source7 remain their own producer-bound proof, without assigning fictitious ordinary ledger debits or output-as-Original credit.
+
+The original local promise is bounded changed work with actual traversal/copy observations and no hidden added materialization or quota renewal. Actual endpoint-fold/geometry/grouping comparisons, property/current REG/history and eight nested/path frames plus the enumerated unchanged ordinary producer algebra support that finite claim. Exact whole-operation ordinary copy totals, allocator peak, cross-consumer cumulative resource proof and quiet-window timing/RSS stay named final F286/Source/resource riders. Their absence is not relabeled measured success. No additional fixture, blanket mutant rerun, counter/API, ordinary global ledger, quota or Source operation is selected solely to produce a stronger unrequested claim. A later changed producer or new stronger claim must name its exact missing quantity before any additional observation.
+
+Independent local closure review must verify this disposition does not weaken A13/B3, census applicability and all A/P/B obligations before design approval. All formal provider/actual claim-Base ancestry/content, HLD04/10/12, scoped/fmt/strict clippy/prose/adapters, independent implementation microscope and final installed/Word/hash49/host/F321/F286/verify/review/close remain explicit. Formal status stays draft. NextQ403.
+
+
+## Recursive source-coordinate handback, Q-S961-INT-403
+
+INT registers Q403 under S96.1 F-X358 and adopts Q399 correspondence-contract-pass-1 D1. ParsedRubySource ranges belong to original FieldSource raw_xml, while the actual recursive rewrite builds a cropped/concatenated isolated buffer and calls the updater with the original Field. The proposed map parameter does not rebase those descriptors. Preserve the complete original proposal/review. Specify an explicit immutable descriptor view or actual selected-source-piece transport for recursive isolation and final crop, carrying original weak facts and complete contiguous subtree coverage through the exact same ranges used to construct bytes. Preserve old immediate Field identity/first errors. No byte/ordinal search, reparsed equal owner, count skip or guessed coordinate shift. Independently review the revised concrete handback before source preparation. This is contract incompleteness, not a new executed shared-run product failure. NextQ404.
+
+## Complete byte/map producer continuation, Q-S961-INT-404
+
+INT registers Q404 under S96.1 F-X358 and adopts the same review D2. The proposed nested updater/map return omits exact later legacy, instruction and typed-cache map interfaces: real legacy rewriting drops its produced map, recursive instruction/cache edits return bytes, and one parent continuation clears updated_word_map. A length-changing producer cannot carry an earlier map into scalar/lock/final publication. Specify every reached producer map-aware signature and byte/map caller flow, or prove a precise current selection boundary excludes it from this repaired carrier. Keep ordinary map absence distinct from required scoped output authority, exact crop coordinates, all actual reservations/synchronous leases and old error order. Preserve existing current semantic equality, broad discovery, Q392 selection and source roles, with no new operation/allowance or equality-derived map. Original proposal, actual Q399 failure and review remain unchanged. No source/execution lease until independent revised closure reaches0defects0smells0nitpicks. NextQ405.
+
+
+## Terminal applicability source citations, Q-S961-INT-405
+
+INT registers Q405 under S96.1 F-X355 for three adjacent-statement citations in Root-authored terminal-frame supporting FACTS.md. Numbered canonical source locates the kept-root argument atNative11777, reused retry11797 and terminal None arm11798. Preserve original three-member packet and correct only those citations in separately sealed FACTS-V2 plus correction supplement. The successful frame producer invariant and all runtime/source limits stay unchanged. No product, test, terminal fallback execution or B1/B2 result is claimed. Independent assessment of the current corrected source-backed applicability note remains required, with no branch deletion or synthetic positive selected. NextQ406.
+
+
+## Temporal qualifier unaffected owner oracle, Q-S961-INT-406
+
+INT registers Q406 under S96.1 F-X355 and adopts staged-arc-field-source-pass-1 D1. The two new success tails accept reopened ordinary text by substring, which can miss duplication, suffix changes or relocation while Field/cache and retained buffers remain correct. Preserve original25member preparation and1D0S0N review. Strengthen only those reopened tails to exact unaffected ordinary text and untouched revision at actual qualified/typed owner positions against fixture expectations, preserving current selected/sibling Field assertions and every original donor first pipeline/reserve. Do not use full private-metadata model equality across reopen or normalize source to force equality. This is a test-oracle gap, not an observed production corruption or executed body failure. Retain all old25/fourcommon/production and prepare a separately pinned revision with full inverses/derived inventories for independent source pass2 before any compiler. Later pending-shape admission/funding remains unproved. NextQ407.
+
+
+## Terminal note error timing, Q-S961-INT-407
+
+INT registers Q407 under S96.1 F-X355 and adopts terminal-frame-applicability-pass-1 N1. Its domain-specific terminal-arm conclusion is supported, but the supporting note overstates Source errors as preceding successful frame production. Actual scoped composition/declaration/repeat/finish demand follows the successful frame and propagates Err without returning serializer None. Preserve original packets/report, correct only that sentence in separately sealed FACTS-V3/error-timing supplement and independently review to0defects0smells0nitpicks. No product error, runtime fallback/zero count, branch deletion, waiver or funding/B1/B2 result is claimed. NextQ408.
+
+
+## Temporal model-row selected cache frontier, Q-S961-INT-408
+
+INT registers Q408 under S96.1 F-X355 from actual CBefore modelbody2a5741101. Compiler34209/5a1358 and exactcatalogue4ca3e2 pass, unchangedreturnedreaderbaseline5c22670. Actual model first donor/capture/pending INNER next1 edit and same-operation checked writer return Ok1432, with pre-unwrap pending/original/oldowner checks reached. Reopened selected INNER is new1, not expectednext1 atNative59284. Later unaffectedtext/finalretention checks unvisited. This is an unresolved writer-selection/qualifier-contract frontier, not an inferred product corruption or intended Arc-retention RED. Preserve sealed actualBefore/source/control histories, independently assess provenance and trace actual parent cache/result selection before choosing any changed expectation or mutation mechanism. No parent refresh, new preparation/ingress/allowance or guessed output policy. The independent read row completes all common actualwriterOk580/currentnext/oldSource/ownertext/reopenchecks before its intended finalretentionfailure, with its own finite result retained. Model remains open, no wholeC/funding/B1B2/formalclosure. NextQ409.
+
+
+## Model first-stage owner attribution, Q-S961-INT-409
+
+INT registers Q409 under S96.1 F-X355 correcting Root Q408 narrative and sealed RESULTS attribution. Actual retained Source tuple59174-59176 puts OUTER cached_result atindex3, INNER atindex6. FailureNative59284 observes reopened OUTER new1 versusexpectednext1. INNER assertion59285 is unvisited and its actual value is not established. Preserve original18member runtimepacket/rawlogs and use separately sealed Q409 correction for all future assessment. No test/source/outcome/expected-policy change or product finding follows. Q408 remains actual parent-selection/qualifier diagnosis, with preunwrap checks and independent reader contrast intact. NextQ410.
+
+
+## Nested field declaration citations, Q-S961-INT-410
+
+INT registers Q410 under S96.1 F-X357 and adopts full-family-contract-pass-1 N1. The independent assessment reports0defects,0smells,1nitpick. Five nested inventory declaration_line values point to their struct header rather than first field. Preserve original10member9e4dc777 and the complete ended review. Correct only CT_PBdr.top369to370, CT_Tabs.tabs741to742, CT_TblPPr.left_from_text790to791, CT_TblBorders.top269to270 and CT_TblCellMar.top476to477 in a separately sealed supplement. Keep every165 field disposition, all23 nested rosters, contract/API/reader choices, source and runtime identities unchanged. Independently assess the actual correction before claiming a completely clean contract pass. No product finding, source grant, formal status change or rerun follows. NextQ411.
+
+
+## Table and cell writer citation attribution, Q-S961-INT-411
+
+INT registers Q411 under S96.1 F-X355 from the residual contract author's static follow-up. The ended direct-component packet's caller matrix at OWNER-START-CONTRACT.md:125 interchanges CT_Tbl and CT_Tc writer references. Canonical lower table.rs:2770 is CT_Tc, :3216 is CT_Row and :3751 is CT_Tbl. Preserve the original5member801accdb and ended component review. Correct only that supporting source attribution in a separately sealed supplement and independently assess the correction. The actual table/cell nested-start barrier, five-method proposal and all product/test/source/runtime identities remain unchanged. This is a citation defect, not a new product fault or full B1/B2 closure. No source grant or runtime rerun. NextQ412.
+
+
+## Current QName provider recommendation, Q-S961-INT-412
+
+INT registers Q412 under S96.1 F-X357 and adopts sole-plan-reconciliation-pass1 N1. The new governing preface keeps F357 as the sole Core QName export owner, while its copied detail still recommends a separate provider. Replace only that stale detailed recommendation with the selected F357-owned route. Preserve genuine provider completion and integrated ancestry for F355, batch graph reconciliation, no duplicate export and all source/API/formal limits. Preserve the original reconciliation packet and ended review. NextQ413.
+
+
+## Governing source alias definitions, Q-S961-INT-413
+
+INT registers Q413 under S96.1 F-X357 and adopts sole-plan-reconciliation-pass1 N2. The copied current detailed contract omitted its source alias definitions and used an unqualified ROOT-DIRECTION reference. Add the exact source key and original/corrected supporting packet paths beside the governing section, and fully qualify that direction reference. Preserve all165 fields, nested work lists, algorithm, source/runtime identities and final debt. Independently assess both metadata corrections without source or runtime reruns. NextQ414.
+
+
+## Replay zero-row fixture inventory premise, Q-S961-INT-414
+
+INT registers Q414 under S96.1 F-X393 from actual R1 bodyd20ff3 exit101. Own compiler63366/4c1c67 exits0 with zero diagnostics and catalogue4195d5 positively discovers the exact selector once. The first disabled count0 donor succeeds with5739bytes, operation and inventory succeed, then actual programitems1 differs from expected0 at template.rs:6149. Parsing, evaluation, replay, observer and the final zero-copy assertion are unvisited. This is a qualifier premise defect, not intended duplicate-copy RED or a product regression. Preserve the original15member8276108f source and actual18memberb62cdfec runtime.
+
+Adopt tracing the actual default section/preserved-node inventory and preparing a genuine section-free ordinary0/1/8fixture before its initial save when source facts support it. Keep the exact intended item counts, every Source/byte/backing/held-state assertion, disabled/enabled pair and final decision ordering. Do not repin0to1, omit the empty control, count a preserved structural node as an ordinary paragraph or hide an earlier error. A separate source correction and independent changed-source assessment precede new compilation/body. Existing required real copies remain. Formal status and provider acceptance are unchanged. NextQ415.
+
+
+## F345 shared Field-display prerequisite
+
+Q-S961-INT-446 selects F349 approved shared current Field-display preparation for F345. The actual dependency chain now requires F337, F349 and F358 before F345 claim. No provider completion or implementation approval is inferred. Notation, S size, regression gate and all current-source qualification remain unchanged.
+
+
+## Q-S961-INT-562, form-position capture provider dependency
+
+Register the concrete dependency exposed by F346's first source preparation: actual run capture consumes the inner form events before accepted legacy metadata parsing, and the current transcript has no independent fallible observation result. That preparation changed no source and ran no Cargo. Adopt the independently reviewed F355 read-input capture producer as the shared provider and add F355 to F346's formal dependencies. F355 retains F342 as its prerequisite and has no reverse dependency on F346. Draft feasibility may compose proposed contracts, while F346 approval needs approved provider contracts and claim needs genuine completed provider ancestry. No subset is silently treated as full provider completion.
+
+
+## Q-S961-INT-640, qualify the actual old Ruby event-control owner setup
+
+F-X358 Q639 actual run4 clean package check and LIB have0 compiler messages, and saved191 discovers1428 tests. All28 common controls ran to their actual expected diagnostic frontiers or passes. Case10 now observes its own physical Original part0 range322..537 and constructor-current presence and completes its old writer before the intended missing Root batch. The new source-only parent, genuine repeated second write, absent-role factory refusal and natural-exhaustion old-Io-first controls pass. These are finite prerequisites, not fixed B3 acceptance.
+
+Seven affected old controls pass. The eighth, text::tests::parent_field_event_builders_guard_actual_ruby_sdt_and_retained_font_attributes, stops at retained diagnostic text.rs:42004 with Ruby owner before its intended event/meter assertions. Root stops the epoch immediately, leaving old controls9-11 and every fixed gate/body unrun. INT adopts tracing the real parent_field_descendant_paragraph Ruby shape and every affected old consumer before selecting the smallest genuine setup amendment. Preserve the entire original control, event/refusal/no-mutation assertions, actual parser/model owner and work policy. Do not assign a private enum, fabricate an input role, widen an allowance or count the setup panic as a production-behavior regression. Root retains all original streams/source and requires a different contract/source assessment before application. Formal112 states remain unchanged. NextQ641.
+
+
+## Q-S961-INT-641, preserve conditional order while clearing fixed Clippy collapsible-if findings
+
+F-X358 actual Q640 run5 fixed package check passes0 with0 compiler messages. Strict all-target Clippy then exits101 before fixed LIB. It reports collapsible_if at retained fixed text.rs:3920,4341,27641. INT adopts the smallest equivalent conditional syntax, preserving pattern borrow scopes, lazy predicate and iterator side-effect order and projection completion conditions. No lint allowance or behavioral waiver. Different contract/source assessment and actual affected checks remain required.
+
+## Q-S961-INT-642, retain final mutable-option ownership while clearing needless dereferences
+
+The same actual strict Clippy stop reports needless_option_as_deref at retained fixed text.rs:5804,5846. INT adopts using the actual final-use Option owner only after tracing every borrow and downstream use, preserving lease binding, lifetime, error and copy order. Remove newly unnecessary mutability only when compiler-valid. Do not extend a loan or change runtime work to satisfy the lint. Different contract/source assessment and actual checks remain required.
+
+## Q-S961-INT-643, name the repeated concrete Word-map tuple without coupling lifetimes
+
+The same actual strict Clippy stop reports type_complexity at retained fixed text.rs:30675,32153. INT adopts inspecting the existing concrete owner and two actual signatures and selecting the smallest private type spelling that removes duplication while preserving every independent reference lifetime, mutability, optional observation output and borrow/move behavior. Any private alias must be justified by those two current consumers. No new public API, module, trait, allocation, wrapper or speculative abstraction. Different contract/source assessment and actual compilation remain required.
+
+## Q-S961-INT-644, preserve the old error witness while clearing err-expect
+
+The same actual strict Clippy stop reports err_expect at retained fixed document.rs:36041. INT adopts preserving the identical genuine old-error assertion and panic message using the existing Result and actual Ok-type constraints. Do not add Debug or change a public type merely to follow a lint suggestion, and do not manufacture or weaken an error witness. Every substantive common-body assertion and fixture remains unchanged. Different contract/source assessment and actual affected execution remain required.
+
+These four findings cover eight unique sites. Actual15 compiler-message events include repeated library/test diagnostics, rather than15 distinct findings. Root stops this epoch with original diagnostic/fixed source and streams retained. Diagnostic saved192 discovers1428 tests and the amended old8 plus old9-11 all actually pass. Unchanged run4 common28 and old1-7 have explicitly bounded reuse, not a new diagnostic GREEN. Fixed check passes, strict Clippy fails, fixed LIB/catalogue/bodies remain unrun and saved193 remains unused. No formal112 state, integration, baseline, version, commit, remote or final acceptance changes. NextQ645.
+
+
+## Q-S961-INT-645, retain the actual changed-cache correspondence frontier
+
+F-X358 actual run6 reviewed fixed source passes package check, strict all-target Clippy and LIB, each0 with0 compiler messages. Saved193 discovers1428 tests and all39 requested names. The first fixed direct-birth/repeated-root control fully passes. The second actual fixed control, fx358_b3_real_dirty_field_reaches_temporary_cached_ruby_output, observes its own physical Original part0 range96..589 and constructor-current presence, then returns InvalidValue Ruby observation correspondence unavailable at retained document.rs:35899 before its expected observation/output assertions. Root stops immediately. Common3-28 and all11 old fixed controls remain unrun at this source.
+
+INT adopts tracing the real changed-cache temporary producer, map/projection/copy and final correspondence failure owner across every actual shared publisher before selecting a repair. Preserve the original fixture, public edit, actual role premises and all output/isolation assertions. Do not guess an input funding cause from this distinct correspondence error, add an allowance or source role, manufacture a frame or waive metadata failure. The panic label alone does not independently prove every old copy frontier or exact failure setter. Retain the precise actual source/result/streams and prove those stages from the real call path. Different contract/source assessment and genuine affected execution remain required. This actual finite direct control pass is not full B3, funding/provider or formal/final acceptance. Formal112 states remain unchanged. NextQ646.
+
+
+## Q-S961-INT-646, state the temporary trace ledger coordinate units
+
+The different Q645 source pass1 reports0 defects,0 smells and1 nitpick at retained SOURCE-PROOF.md:9 and INSERTION-LEDGER.json:10. The ledger offsets index decoded Unicode text, while insertion byte lengths and SHA-256 cover UTF-8 encoding. At the first text insertion, offset140287 corresponds to140289 encoded prefix bytes. Direct byte slicing is therefore an invalid interpretation. Actual Rust source, all65 insertion/removal equations and every test module/control verify under Unicode text indexing. No Rust source defect or execution is established.
+
+INT adopts explicitly naming Unicode text offset/removal coordinates, UTF-8 byte-length/hash fields and decoded inserted-text length for removals. Preserve every source image, all65 entries and original Source193/run6 evidence unchanged. Create a sealed metadata-only successor rather than changing the ended packet, then obtain a different affected source reassessment closing this nit before actual application. No trace application, new artifact or product repair is authorized by this documentation correction. NextQ647.
+
+
+## Q-S961-INT-647, select genuine test access for the shared publication handoff
+
+Different contract pass1 at .claude/reviews/F-X358-q645-publication-root-handoff-contract-pass-1.md reports1 defect,0 smells and0 nitpicks. PROPOSAL.md:113 to121 requires four genuine controls across private document provider state and private text transport helpers and receipt fields, without a selected callable access path. Frozen document.rs:6403,6715,6718,7226,7252 and text.rs:3503,3504,35996 establish the incompatible sibling-module boundaries. This is a design contract gap, not a compiled failure.
+
+INT adopts selecting exact existing-module placement and the smallest explicit test-only access contract, with real arguments, ownership, lifetimes, provider lease duration and allowed assertions. Preserve all four genuine obligations and old controls. No synthetic Root, map, source role, batch span, revived lease or manual writer-target assignment qualifies. Record every necessary private helper/access amendment before independent contract reassessment. No source preparation or application until that contract reaches0 defects,0 smells and0 nitpicks. The normal revision author is cached_origin_contract. Formal112 states and all final gates remain unchanged. NextQ648.
+
+
+## Q-S961-INT-648, correct the run7 adoption prose delimiter
+
+Actual scripts/prose_check.py reports one prose semicolon in .claude/plans/F-X358-design.md:4125 in the INT run7 finite adoption paragraph. INT adopts replacing that delimiter with a full stop in both sole F358 mirrors. Evidence, source, assertions and acceptance scope remain unchanged. The ended runtime packet is immutable. Rerun prose and diff checks. No formal status change. NextQ649.
+
+
+## Q-S961-INT-649, correct the private coverage proposal prose delimiters
+
+Actual scripts/prose_check.py reports two prose semicolons in the newly mirrored F346 owner disposition proposal at .claude/plans/F-X346-design.md:1897 and1901. INT adopts full stops and sentence capitalization in both sole mirrors. The exact punctuation-only successor is .claude/scratch/F-X346-q649-owner-disposition-prose-20261123. Original ended author evidence remains unchanged. The active different contract assessment must include this metadata-only successor. No source, behavior, acceptance or formal status changes. NextQ650.
+
+
+## Q-S961-INT-650, preserve whole-range selection while clearing the slice lint
+
+Actual run9 diagnostic package check passes0 with0 compiler messages. Strict all-target Clippy stops101 with four compiler-message events repeating two unique single_range_in_vec_init sites at actual diagnostic text.rs:35984 and36093. Both selected operands intentionally contain one complete Range, matching the existing selected slice contract. The automated collection suggestion would change the element type and allocate, so it is not the INT recommendation.
+
+INT adopts replacing only those two one-range array borrows in each retained phase with std::slice::from_ref on the same temporary Range. Preserve start/end values, source interval, call/copy/Result order, ownership and independent lifetimes, with no allocation, collected indices, lint allowance or assertion change. Prepare a sealed two-phase source successor, then obtain different affected source assessment before actual application. Original ended80-member packet and actual failed streams remain immutable. No LIB, saved196, catalogue or body ran. Formal112 states and all final gates remain unchanged. NextQ651.
+
+
+## Q-S961-INT-651, bind the positive publication-plan premise to its real producer
+
+Actual run9 corrected diagnostic check, strict Clippy and LIB pass0 with0 compiler messages. Saved196 discovers1432 unique tests and all43 required names. Original common2 reaches its expected external correspondence failure at document.rs:35962 after its genuine role premises. The new two-equal-Ruby positive control instead panics at text.rs:59441 before either actual writer: its assertion that published_field_root_plan on the original Field raw source adds bytes is false. Actual added bytes are zero. This is an unexpected fixture/contract premise, not intended handoff RED or a product GREEN. No later positive callback, no-op2, partial3, I/O4 or fixed body ran.
+
+INT adopts tracing the actual original-reader namespace closure, changed cached producer raw/map and publication-plan input, then selecting a genuine witness at the correct producer boundary. Preserve the two distinct source-born occurrences, actual public edits, both real writers, full row/XML/content/role assertions and namespace behavior obligations. Do not simply drop or weaken the failed prerequisite, infer a current temporary plan from original bytes, rerun a producer to renew work, assign a map/Root/target/source role or add an allowance. If the actual supported route is a no-op plan, state that finite behavior distinctly and select separate genuine inserted-closure coverage before claiming the positive requirement. Retain all source/evidence and obtain a different contract assessment before any new source preparation/application. Formal112 states, provider/funding and final gates remain unchanged. NextQ652.
+
+
+## Q-S961-INT-652, distinguish base and actual compiler rosters in the saved196 recipe
+
+The normal run9 evidence author found that Root's saved196 reconstruction recipe inherited the Source160 actual_Rust_Cargo_files220 rows while appending the correct13 overrides. Twelve lower rows therefore differ from the real corrected diagnostic guard despite the original base-plus-overrides equation being exact. This is a metadata field defect, not a changed source, binary or command result.
+
+INT adopts an immutable recipe successor Q650-DIAGNOSTIC-RECONSTRUCTION-Q652.json. Preserve the inherited220 rows under base_Rust_Cargo_files, store the actual guarded220 rows under actual_Rust_Cargo_files, and prove the original signed engine plus12 image overrides reproduce that exact roster. Preserve all override, archive, source and saved196 identities and the original recipe unchanged. The different pending runtime assessment must consume both original and successor. No compiler/body rerun or formal status change follows. NextQ653.
+
+
+## Q-S961-INT-653, select genuine current inserted-closure coverage separately
+
+Actual run10 Q651 diagnostic check, strict Clippy and LIB pass0 with0 compiler messages. Saved197 discovers1432 unique tests and all43 required names. Only new positive1 executes and stops101 at text.rs:59470, the actual current-plan strict-positive predicate. Exactly-one selected plan and ordinary-consumer mode assertions have passed. The combined raw-length/root-count/added-byte tuple is not printed, so no exact component values are invented. The later ordinary row expect at59475, all row/XML tails and second final callback remain unvisited. This is an unexpected setup frontier, not intended handoff RED or insertion qualification.
+
+INT adopts selecting a genuine supported inserted-closure route at the actual producer boundary, separately from any finite no-op route of this fixture. Preserve the actual plan witness and all two-occurrence, public-edit, row/XML/content/role obligations. Do not relabel the failed predicate as inserted coverage, remove a required positive, fabricate a namespace/map/span/Root/target, renew producer input or add an allowance. Use exact retained source and actual failure to choose any necessary fixture/contract refinement, with different contract/source assessment before changes. Original source197 and streams remain immutable. NextQ654.
+
+INT separately selects a bounded run11 against the already independently reviewed Q651 fixed images: fresh check/strict Clippy/LIB/own catalogue, then original common2 first and the other original28 common plus11 old controls,39 total, stopping on the first unexpected outcome. These unchanged controls have their own existing contract and do not depend on qualifying new positive1. This schedules execution only, with no new source algorithm or weakened fixture. The four new controls, inserted-closure positive, full B3, provider/funding and all formal/final gates remain open. No dependency or F358 approval follows finite original-control results.
+
+
+## Q-S961-INT-654, cite the actual splitter replacement splice
+
+Different F346 splitter retention contract pass1 reports0 defects,0 smells and1 nitpick at original PROPOSAL.md:12. T17406 is the preceding closing brace, while the actual frozen runs.splice is T17407. INT adopts that exact one-anchor correction in both sole mirrors and a sealed citation-only successor F-X346-q654-splitter-citation-20261123. Original ended evidence remains immutable. A different affected reassessment must close the nit before bounded contract adoption. No source, retention policy, test or formal status change. NextQ655.
+
+
+## Q-S961-INT-655, produce a genuinely complete record for the no-op control
+
+Actual run12 uses unchanged saved fixed198 and its applicable clean build/catalogue. Only no-op2 runs and fails101 at text.rs:59559 because plan.roots.is_empty is false. The preceding genuine direct birth, actual output batch and row checks have executed, but the no-op helper and transfer assertions remain unvisited. Partial3 and I/O4 did not run in this campaign. This is a fixture namespace prerequisite failure, not a no-op handoff result.
+
+INT adopts selecting an existing substantive Source record producer that genuinely supplies its own complete root when no inherited context exists. Investigate the real paragraph-content producer and its normal Source-run namespace policy, preserving actual read/provider, Source identity, map/batch, work and local limits. Require the actual resulting zero-added/empty plan, same borrowed allocation and unchanged original batch sink/length/complete-row ranges. Do not hand-wrap XML, insert a namespace in fixture bytes, assign metadata or suppress the failed predicate. Any change from whole-buffer Ruby geometry to a genuine enclosing record must retain independent complete-row geometry and exact before/after range identity. Different contract/source assessment precedes any source change. Original198 source/streams remain immutable. No formal or full B3 claim. NextQ656.
+
+
+## Q-S961-INT-656, supply an actual consumer emission without activating Field inputs
+
+Different Q653 contract pass1 reports1 defect,0 smells and0 nitpicks at PROPOSAL.md:25,39,73,77. The selected fieldless bridge retains field_output_metric false, so its ordinary producer emission selection is None. Materialized row observation requires emission.word_capture, while final transport requires a concrete FieldXmlEmission reference. That source-visible provider hole cannot be deferred as an unrun fixture premise.
+
+INT adopts separating the unchanged producer emission policy from concrete consumer emission. Trace the existing work.field_xml_emission getter, whose actual enabled flag stays false and actual capture is cloned from the live work. Prove the real capture/domain, disabled reservation result and actual copy/local-limit work behavior before selecting it for each consumer. Preserve absence of Field activation, ordinary producer selection and every old Result. No forced flag, private header/Root assignment, new allowance or invented parent-Field role. Retain original31-member proposal and review unchanged, prepare a bounded contract revision and obtain a different reassessment before source preparation. NextQ657.
+
+
+## Q-S961-INT-657, correct canonical normalization retention anchors
+
+Normal F346 canonical-child design author reports two citation errors in the sealed proposal table at `.claude/scratch/F-X346-b2-canonical-child-retention-design-20261123/PROPOSAL.md:19`. Root verified the exact frozen excerpt. Actual owner.paragraph assignment is T6889 and register_result is T6894, replacing T6886 and T6888. INT adopts only those two anchor corrections in a sealed successor `.claude/scratch/F-X346-q657-canonical-citation-20261123`. Original evidence remains immutable. Different contract assessment is required before bounded adoption. No source, retention policy, test or formal status change. NextQ658.
+
+
+## Q-S961-INT-658, correct canonical retained child storage anchors
+
+Different F346 canonical-child contract pass1 reports0 defects,0 smells and1 nitpick at `.claude/scratch/F-X346-q657-canonical-citation-20261123/PROPOSAL.md:20` and line21. Root verified actual OrderedFieldResult storage at T11851-11855 and actual retained comment/runs assignments at T11926-11927. INT adopts those two citation corrections in a sealed successor `.claude/scratch/F-X346-q658-canonical-citation-20261123`. Original ended evidence remains immutable. Different affected reassessment remains required before clean bounded adoption. No source, signature, retention policy, tests or formal status change. NextQ659.
+
+
+## Q-S961-INT-659, carry simple child Pending through the real parent observer
+
+Normal producer-domain design identifies an output-only ownership interface gap at `.claude/scratch/F-X346-b2-producer-domain-partition-design-20261123/PROPOSAL.md:93`. The proposed Option of staged LegacyOwnerDisposition supplies no parent observer, first-Pending channel or sound parent-arena import. A child Pending can otherwise be lost when later old syntax returns None. A child-local arena handle or flattened batch cannot substitute for the actual canonical child-slot lineage.
+
+INT recommends the concrete private LegacySimpleFieldReadOutput context carrying the real parent observer, moved actual capture birth and staged owner output at unchanged five/six/six operand counts. Preserve the first Pending even on None, old registry errors first and actual wrapper staging. Keep nonzero canonical geometry unavailable until its exact cache-child slot/arena handoff and outer capture parity are proved. Different bounded contract assessment precedes adoption of this revision. No source lease, fixture wave, status change or complete coverage claim. NextQ660.
+
+
+## Q-S961-INT-660, select a genuine cached insertion fixture and actual helper witness
+
+Normal cached insertion design identifies a producer and witness contract mismatch at `.claude/scratch/F-X358-q653-cached-insertion-design-20261123/PROPOSAL.md:17`. Canonical Word alone does not force closure in the old Publication destination. The existing Q651 witness stores run only in that wrapper, so a genuine Source paragraph producer with direct substantive consumers would leave its count zero. Actual run10 tuple components were unprinted and remain unspecified.
+
+INT recommends an exact declared successor to the existing cached test producer/setup using one genuine cached Source paragraph record per actual consumer, with actual inherited scope and unchanged live read, public edit, literal, Cached registrations, strict positivity, whole rows, real copy, retirement and old Result checks. Relocate only the two test-only witness stores to the actual substantive materialized and final helper entrypoints. Keep reset/consume/count1 and actual strict plan scalars, with the bool explicitly identifying actual helper identity. No favorable fixture tuple, private target, allowance or product algorithm change.
+
+Positive final-validation dispatch insertion remains a separate OPEN acceptance row, with no credit inferred from helper success or old test names. All other1198 attributes and bodies remain protected. Different contract and affected-source assessments precede any application. No source lease or formal status change. NextQ661.
+
+
+## Q-S961-INT-661, consume the actual helper witness before propagating errors
+
+Different cached-source pass1 reports1 defect,0 smells and0 nitpicks at `.claude/scratch/F-X358-q653-q660-cached-source-20261123/fixed/text.rs:59557` and line59732. Both callbacks propagate an actual helper error before the witness replace-zero operation, unlike the adopted held-Result then consume then propagate contract. The diagnostic module has the same issue. No runtime failure or changed product result is claimed.
+
+INT adopts retaining each actual helper Result, consuming/resetting its witness unconditionally, then propagating that same Result before metadata assertions or later ordinary copying. Ordinary witness assertions still wait for the actual destination-copy Result. Preserve the original packet and report unchanged, prepare a minimal two-callback retained successor and obtain a different affected-source pass2 before application. All other source/taps/test predicates remain protected. No source application, runtime or formal status change. NextQ662.
+
+
+## Q-S961-INT-662, hand the genuine observed output through the final serializer
+
+Normal actual-dispatch design identifies the concrete output gap at `.claude/scratch/F-X358-final-validation-dispatch-design-20261123/PROPOSAL.md:35`. Existing final_word_source creates a fresh model output without Ruby observation and extracts with no batch slot, even though a genuine live-read caller can already supply its observed output. Actual dispatch and sink writer leases are distinct and both remain necessary.
+
+INT recommends the bounded four-input substantive final_word_source candidate taking the actual owned output and optional real batch destination, preserving its real dual leases, cap/work policy and old Result order. Ordinary callers retain the same original factory. Full caller census and declared test-signature adaptation remain source gates. Positive Publication fixture and actual dispatch scalar evidence remain unresolved. Different bounded assessment precedes any signature/source exception. Q660/Q661 source scope is unchanged. No source lease or acceptance. NextQ663.
+
+## Q-S961-INT-663, establish the prepared-format caller's same-read Ruby provider
+
+Normal dispatch design identifies a separate provider gap at `.claude/scratch/F-X358-final-validation-dispatch-design-20261123/PROPOSAL.md:78`. The actual D9017 prepared-format caller registers original Fields but does not perform the successful returned-read Ruby pairing, current-model retention and bind/output lifecycle supplied by the genuine test bridge. Field registration alone cannot supply that missing relationship.
+
+INT recommends a separate concrete same-read provider and actual transformation-retention contract before final serialization. Collect genuine read facts, prove selected current-model survival and bind exactly once through the real provider. Preserve every old parser, kernel, registry and admission Result. No Root flag, model clone or equality substitutes for the join. Representation and full call contract remain unresolved, with different review required. No change is folded into the current cached helper source. NextQ664.
+
+## Q-S961-INT-664, preserve final Ruby batches through prepared return and namespace closure
+
+Normal dispatch design identifies the returned sidecar gap at `.claude/scratch/F-X358-final-validation-dispatch-design-20261123/PROPOSAL.md:82`. The actual prepared return sets ruby_observation None at D9034 and close_source_namespaces rebuilds it as None at D8428, including the genuine zero-added bytes move. A final serializer output slot alone would not qualify that production path.
+
+INT recommends an owned whole-row batch handoff through the actual ScopedWordSource and zero/positive namespace-closure boundaries. Require same source identity, exact no-op receipt transfer or qualified whole-row transport and retirement after actual old copy success. Keep map/text/admission/reservation/error ordering and all real costs. Full concrete provider/closure representation and different assessment remain required. No implementation, runtime, full B3/provider/funding or formal/final credit is granted. NextQ665.
+
+
+## Q-S961-INT-665, ground cached fixture work policy in the actual ingress
+
+Actual run16 uses reviewed diagnostic saved201 after clean check, strict Clippy and LIB gates with zero compiler messages and its own1433 catalogue exactly matching saved200. The one cached body exits101 at `.claude/scratch/F-X358-q661-witness-consume-source-20261123/diagnostic/text.rs:59482` because assert work.field_output_metric fails. The actual flag is false. Source production, actual row batch, positive plan, helper witness, copies and both ownership consumers remain unvisited. No diagnostic ownership RED or fixed result is claimed.
+
+INT adopts a separate design/factual reassessment of the bridge's real frozen Field ingress and register_model_fields activation, retaining the actual ordinary producer/consumer policy. Establish whether the genuine Source-only path is correctly disabled or a stronger real provider is required. Do not assign a flag, invent ingress, create an allowance or silently weaken strict positive-plan, Cached role, whole-row, copy and retirement predicates. Any corrected mode and lost enabled-reservation coverage must be explicit, with enabled/provider/funding obligations kept open. Different contract and affected-source assessments precede any source successor. Historical201 and the first STOP remain immutable. NextQ666.
+
+
+## Q-S961-INT-666, disclose metadata-only executable size observations accurately
+
+The normal evidence author reported a directory inventory that called stat on saved executables to list sizes, while identity evidence still came only from Root saved receipts. The sealed combined run14/run15 HND at `.claude/scratch/F-X358-q655-q656-run14-evidence-20261123/HND.md:33` and run16 HND at `.claude/scratch/F-X358-q665-run16-evidence-20261123/HND.md:29` overstate that no stat occurred. The current unsealed run17 handover has the same disclosed metadata-only touch. No binary contents were read, copied, hashed, executed or disassembled by that normal author.
+
+INT adopts a separate bounded wording-correction packet, retaining all original sealed evidence unchanged. Pin the affected claims, disclose exact metadata observation and Root-only identity basis, correct the unsealed handover and obtain a different assessment. Actual command outcomes, Root hashes and source/runtime qualification are not rerun or enlarged by this correction. No product or formal status change. NextQ667.
+
+
+## Q-S961-INT-667, keep generic coverage debt out of historical geometry storage
+
+Normal consolidated source-contract design identifies a conflict at `.claude/scratch/F-X346-b2-source-contract-closure-design-20261123/PROPOSAL.md:25`. Earlier unimplemented generic debt transport widened original node children and retained storage, while the selected historical positions contract preserves original element widths, layout and allocation requests. Optional requests cannot change a Rust element type.
+
+INT recommends explicitly superseding that storage direction with dedicated coverage-only candidate/container debt beside the actual owner transaction. Keep original node/child/revision/model storage and historical paths exact. Missing typed output stays unavailable and debt follows actual accepted retention without false nodes, clone-time publication or clearing accepted true bits. Different bounded assessment precedes source selection. No source lease. NextQ668.
+
+## Q-S961-INT-668, share one observation budget before scans and allocation requests
+
+Normal consolidation identifies the unaccounted observation work channel at `.claude/scratch/F-X346-b2-source-contract-closure-design-20261123/PROPOSAL.md:131`. Existing source/namespace envelopes do not debit new registry scans, piece composition, growth and final ordering. The raw birth collector also begins growth before a caller could charge afterward.
+
+INT recommends one caller-owned work/requested-byte/exhaustion ledger borrowed through actual observing read, factory, projection and accounted core capture channels. Charge before actual work/growth, never recreate or refund per child. Preserve the old core API and historical None behavior. Budget exhaustion makes coverage unavailable after old success, while actual Allocation/Size remains first Pending and old semantic errors win. The core channel uses primitives and existing core types only. Numeric provenance, full caller/export union and source/runtime proof remain gates. NextQ669.
+
+## Q-S961-INT-669, retain a genuine once-produced observation admission receipt
+
+Normal consolidation identifies the missing initial balance producer at `.claude/scratch/F-X346-b2-source-contract-closure-design-20261123/PROPOSAL.md:185`. Original capture planning computes work facts and admission checks them, but only constructors escape. AdmittedWordSource exposes no observation receipt. Child length, namespace constants or checked output envelopes cannot silently become new observation credit.
+
+INT recommends extending the same substantive original planning/admission pass with one private finite observation allowance receipt under an explicit reviewed limit policy. Keep metadata arithmetic failure separate until old semantic success. Move that receipt once into the shared budget and borrow it through every nested helper, with no second admission or model scan. The numeric producer/ownership/error contract remains unresolved and requires a separate concrete design and different assessment before any source lease. NextQ670.
+
+## Q-S961-INT-670, retain namespace-transport failure after the observing root expires
+
+The Q664 normal trace identifies a distinct lifetime boundary. DirectRubyOutputBatch retains only a Weak observing root at `.claude/scratch/F-X358-q662-caller-census-20261123/crates__rdocx-oxml__src__text.rs:3506`. A model source producer completes its local Ruby scope before returning the source at `.claude/scratch/F-X358-q662-caller-census-20261123/crates__rdocx-oxml__src__document.rs:7698`. A later closure can therefore receive real batch rows after that root expires. The current remap failure path signals only through the Weak root and clears spans at the matching text image:3911. Reusing it after return could lose a correspondence failure as an empty sidecar.
+
+INT adopts an explicit post-return failure and ownership contract within the Q664 design. Preserve the actual batch on a genuine zero-byte move. Positive transport must retain a real failure independently when no live root can receive it, preserve old semantic Result priority and never manufacture a new root or complete-zero credit. Select concrete result/sidecar representation and live versus expired provider completion behavior, then obtain different assessment before source selection. No runtime or formal status change follows. NextQ671.
+
+## Q-S961-INT-671, qualify the real changed-Field producer before the positive fixture
+
+The earlier conditional modeled-font recipe selected a sole Ruby raise edit, but the existing unchanged Field fast path precedes cached emission at `.claude/scratch/F-X358-q662-caller-census-20261123/crates__rdocx-oxml__src__text.rs:27436`. The existing discriminating test at the matching document image:35972 proves a property-only edit with no dirty change replays original raise6 and produces no Ruby observation. The earlier recipe's regenerated-current premise is therefore not established by that mutation set. Its clean bounded review and immutable packet do not override this concrete branch.
+
+INT adopts a separate revised producer contract using a genuine supported changed-Field edit alongside the public Ruby raise edit, with the actual dirtySome(true) route explicitly disclosed. Preserve the existing property-only raw-replay control. Reconcile the input, original0/currentpositive predicates, same-read identities, real budget, whole Cached rows and dispatch criteria under that actual producer. No hidden flag, raw namespace edit, origin grant or favorable allowance is permitted. Obtain different assessment of the revised recipe before fixture or source authorization. Earlier sealed evidence remains unchanged. No runtime or formal status change follows. NextQ672.
+
+## Q-S961-INT-672, disclose the additional frozen Ruby read extent accurately
+
+The Q663 normal author reported that an initial defining-type lookup printed frozen Ruby lines250 to400, including neighboring property-reader definitions at `.claude/scratch/F-X358-b3-lower-q645-q647-product-source-20261123/fixed/ruby.rs:315` through390 beyond the requested retention-defining extent. The same author account also includes neighboring content-control lines2404 to2422 printed with a requested removal-method extent, including an unneeded prefix helper and reader start at `.claude/scratch/F-X358-b3-lower-q645-q647-product-source-20261123/fixed/content_control.rs:2404`. These are contemporaneous author read accounts, not reconstructed tool telemetry. No external helper, actual tree, archive, executable or runtime was accessed, and the neighboring definitions are not used as retention evidence.
+
+INT adopts an explicit finite read-extent disclosure in the still-unsealed Q663 packet. Pin the exact frozen file identity, distinguish admitted reads from evidence relied upon and state the source of the account. Limit further inspection to the authorized defining methods. The different Q663 assessment must consume that disclosure without granting new callee or product authority. No sealed artifact is rewritten, no product case is rerun and no formal status changes. NextQ673.
+
+## Q-S961-INT-673, bind prepared Text and raw inputs to the actual terminal model
+
+Different Q663 contract pass1 reports D1 at `.claude/reviews/F-X358-q663-prepared-provider-contract-pass-1.md:15`. The bounded proposal collects Text/raw operands from the displaced frozen paragraph at `.claude/scratch/F-X358-q663-prepared-provider-design-20261123/PROPOSAL.md:99`, while the actual installed candidate is a clone. The factory keys the supplied Text and raw allocations at the current fixed text image:5795 and5804, and actual Text serialization looks up the terminal object at4558. Proving terminal Ruby association alone does not join ordinary sibling Text or cloned raw storage.
+
+INT adopts the review recommendation. Select actual producer-backed terminal Text/raw association, including split, replacement, raw clone and genuine retirement rules before binding the bounded provider. Equal values, source bytes, Ruby facts or moving the paragraph are not identity proof. If a domain cannot be proved, include it explicitly in unavailable provider state and retain the one old unobserved write with deferred metadata failure, without claiming that acceptance complete. Preserve old errors and work/input policy. Keep sealed52 and pass1 unchanged, prepare a fresh normal revision and obtain a different affected contract pass before source preparation. NextQ674.
+
+## Q-S961-INT-674, satisfy strict Clippy in the new namespace live test
+
+Actual namespace run20 check exited0 with zero compiler messages, then strict Clippy exited101 with one clippy::err_expect diagnostic at `.claude/scratch/F-X358-q664-namespace-run20-20261123/NAMESPACE-RED-CLIPPY.stdout.jsonl:32`, citing actual text.rs60444. The new live-provider test calls err().expect on the bridge Result whose success type is unit. This is the first unexpected gate. LIB, catalogue and all bodies remain unrun, with no saved205 allocation or namespace RED credit.
+
+INT adopts Clippy's exact expect_err spelling for that one new test statement in fixed, diagnostic and namespace-red. Preserve every production byte, test predicate, original acknowledgment difference and old1198 attributes. Prepare a fresh retained correction and different affected-source assessment before actual application. Keep the original70-member packet and stopped run20 evidence immutable. Then rerun only the affected source gates and continue finite qualification. NextQ675.
+
+## Q-S961-INT-675, preserve the domain-dependent internal bookmark start
+
+Different F346 parent-domain contract pass1 reports D1 at `.claude/reviews/F-X346-b2-parent-bookmark-domain-contract-pass-1.md:15`. The proposed wrapper-gap monotonic shortcut at `.claude/scratch/F-X346-b2-parent-bookmark-domain-design-20261123/PROPOSAL.md:97` omits the actual internal-start exception. The frozen selector requires full ID and end evidence inside legacy_form_own_bookmark_start at text.rs17639 and17654, then skips external whitespace gaps when that internal start matches at17766 and17786. A real parent endpoint can repair locally missing ID/end evidence, so local Ambiguous alone does not establish the widened result. This is static contract analysis, not an executed counterexample.
+
+INT adopts the review recommendation. Distinguish intrinsic irreversible rejection from domain-dependent ID/end/internal rejection in the actual same-completion witness. Resolve pure metadata predicates only with genuine complete intrinsic witnesses and the complete requested parent domain. Otherwise return coverage None, preserving the original selector and one semantic parse. Restrict wrapper-gap monotonicity to proved non-internal cases. Add a local start, missing local end and actual parent endpoint discriminator. Keep the sealed36 packet and pass1 unchanged, obtain a fresh affected revision and different pass2 before source selection. Full B2 and formal/final gates remain open. NextQ676.
+
+## Q-S961-INT-676, name the new dispatch witness tuple for strict Clippy
+
+Actual Q671 diagnostic run23 check exited0 with zero compiler messages, then strict Clippy exited101 with two events for the same clippy::type_complexity cause at `.claude/scratch/F-X358-q671-positive-dispatch-run23-20261123/DIAGNOSTIC-CLIPPY.stdout.jsonl:32` and33, citing text.rs2561. The new test-only Cell spells the nine-field tuple inline. LIB, saved207, catalogue and the new body remain unrun. This is the first unexpected gate, not ownership RED.
+
+INT adopts one private cfg(test) type alias for that exact tuple and uses it in the Cell declaration in fixed and diagnostic retained images. Preserve every scalar field, zero value, actual caller observation, all test predicates and the original three acknowledgment differences. Add no lint suppression, new state, public API or model wrapper. Keep the sealed32 source packet and stopped run23 unchanged. Obtain a different affected-source pass2 before actual application, then rerun only the affected gates and continue finite qualification. No formal status change. NextQ677.
+
+## Q-S961-INT-677, assert the actual modeled Ruby false spelling
+
+Corrected Q671 run24 passed all three Cargo gates with zero compiler messages, saved207 and its own1443-name catalogue preserving the previous1442 names. Its one exact body exited101 at `.claude/scratch/F-X358-q671-positive-dispatch-run24-20261123/DIAGNOSTIC207-CASE1.stderr:2`, citing diagnostic text.rs60577: the new test expected two literal dirty val0 children and found zero. Earlier old serializer success, map length, actual input activation and two raise8 spellings passed by source order. Later namespace, positive-dispatch and ownership assertions were unvisited. This is not ownership RED.
+
+The actual modeled Ruby writer emits false for Some(false) at `.claude/scratch/F-X358-b3-lower-q645-q647-product-source-20261123/fixed/ruby.rs:278`. The original imported fixture uses0, which parses to the same false value. The run observed only absence of the literal0, not independently printed actual false output. INT adopts the writer-backed exact false expectation and adds an actual current Ruby properties dirty Some(false) prerequisite. Preserve all other predicates, actual producer, tuple witness and original three phase acknowledgments. No product writer or baseline change is selected. Keep source32/Q676/run24/saved207 immutable, prepare a fresh retained correction and obtain different affected-source pass3 before applying it. Then rerun affected gates and the new case only. NextQ678.
+
+## Q-S961-INT-678, qualify the actual Publication fragment observer frame
+
+Actual corrected Q671 run25 passed all three Cargo gates with zero compiler messages, saved208 and its own1443-name catalogue exact against207. The exact body exited101 at `.claude/scratch/F-X358-q671-positive-dispatch-run25-20261123/DIAGNOSTIC208-CASE1.stderr:2`, citing diagnostic text.rs60598: the new XML observer did not resolve a Start/Empty event to Word. Earlier model dirty Some(false), old serializer success, actual input activation, two raise8 and two normalized false children plus content checks passed by source order. No failing event name or actual binding was printed. Later QName, positive dispatch and ownership checks were unvisited. This is not ownership RED.
+
+INT adopts separate finite diagnosis of the observer against the actual Publication fragment frame before another source correction. The callback explicitly constructs its actual Publication scope with canonical w, while its NsReader currently starts on bare returned fragment bytes at text.rs60584. Determine the genuine inherited frame and exact event/coordinate semantics from the frozen ordinary writer and observer paths. Preserve product bytes, original input, all namespace/whole-row/positive/ownership predicates and q destination exclusion. Do not supply q or a favorable generated binding, hand-edit output, turn missing namespace proof into success or infer unprinted event details. If observer framing is proved to be the cause, select a concrete independently reviewed context-aware observer with exact original-byte offsets. Otherwise identify the real producer defect.
+
+Escalate this repeated fixture qualification frontier to a separate normal diagnosis and different contract assessment before source selection, preserving source32, Q676, Q677 and failed207/208. Root keeps actual source frozen with no writer reassignment until the ended run is checkpointed. Q671 positive/funding/provider and all final gates remain open. No formal status change. NextQ679.
+
+## Q-S961-INT-679, preserve old format success when observation is unsupported
+
+The retained Q663 source feasibility check found a concrete conflict before any source image changed. The protected `scoped_format_paragraph_unchanged_field_retains_actual_word_source` at `.claude/scratch/F-X358-q664-namespace-closure-source-20261123/fixed/document.rs:28961` requires successful format_paragraph at28974 for its unchanged typed fldSimple, preserving actual Word input. The adopted bounded proposal at `.claude/scratch/F-X358-q663-q673-terminal-inputs-design-20261123/PROPOSAL.md:11` instead sends unsupported Field/direct domains through an old unobserved write followed by metadata failure. An unconditional provider request would therefore break this existing success control. This is a static contract conflict, not an executed failure or repaired source result.
+
+INT adopts preserving old compatibility while keeping observation coverage truthful. Distinguish prebind unsupported availability from an actual attempted metadata Size, Allocation or Correspondence fault. An unsupported domain may use the existing one old unobserved write and return the old successful Source with no Ruby observation, without claiming a complete-zero batch, genuine provider, Source/Original/input grant or full B3 readiness. Actual new metadata faults retain deferred first-error behavior after every old writer, admission and close Result. Once a genuine Root is bound, do not downgrade or hide its first failure. An optional request may instead be omitted only under an actually proved same-read condition, never an incomplete count or model/name heuristic.
+
+Reconcile this distinction against all actual None/batch consumers, ownership and error channels before implementation. Unsupported promised providers remain explicit feature acceptance blockers even when old success is preserved. Keep every current1208 test body and attribute, including this control, unchanged. End the retained source verification phase with actual Source210 frozen and prepare a fresh normal compatibility revision for different contract assessment. No cap/allowance, fake Root, new completed receipt or silent acceptance waiver is permitted. NextQ680.
+
+## Q-S961-INT-680, checkpoint the stopped retained provider drafts accurately
+
+The Q663 author corrected the stop acknowledgment: before the compatibility source phase ended, it had created incomplete unsealed retained P/D/R draft images while T remained exact Source210. No image was applied to an actual tree, compiled, parsed, formatted, executed or sealed. The earlier no-image wording must not be carried forward as the final stopped state. Root's opaque current-file custody at `.claude/scratch/S96.1-restart-20261116-1/Q663-STOPPED-RETAINED-DRAFTS-ROOT-20261123.json` records the four present files and hashes. It certifies their current retained identities, not historical read/write telemetry.
+
+INT adopts preserving those incomplete drafts unchanged as stopped evidence and correcting the existing progress/run-state account. Keep actual Source210 distinct from unsealed draft source. No draft is approved, applied or treated as a compiler result. The separate Q679 normal compatibility revision must disclose the author timeline and stopped identities without using draft code as accepted contract authority. Retained source writing stays ended until the revised contract receives different assessment and Root reauthorizes that phase. No product rerun or formal status change follows this provenance correction. NextQ681.
+
+## Q-S961-INT-681, keep the new Vec-error assertions strict-Clippy compatible
+
+After the separate F355 sourcepass1 reported0 findings, Root identified three new test-only err().expect spellings whose declared success type is Vec<u8>. They occur at `.claude/scratch/F-X355-remaining-lower-publication-source-20261123/fixed/document.rs:38321`,38347 and38385, on body_item_xml and ParagraphRootPublication::finish. The pinned strict Clippy err_expect rule was already observed in the sprint. These Debug-capable success types permit exact expect_err assertions. This is a static source finding, not an executed F355 compiler failure. No F355 source image has been applied or run.
+
+INT adopts replacing exactly those three new Vec-success spellings with expect_err, preserving messages, actual error predicates and every production/old test byte. Leave the opaque session, ScopedWordSource and target-envelope success cases unchanged where Debug is unavailable. Add no lint suppression or Debug/model implementation. Keep the sealed49 packet and ended sourcepass1 unchanged, prepare a fresh retained correction and obtain a different affected sourcepass2 before actual selection. Broader F355 source/cfg/borrow, compiler/runtime, funding and formal/final gates remain open. NextQ682.
+
+## Q-S961-INT-682, box the new paragraph fixture for the existing body variant
+
+F355 first actual CHECK exits101 with E0308 at retained Q681 document.rs38371. The new ledger/refusal test constructs BodyContent::Paragraph with CT_P, while the existing variant at document.rs11318 requires Box<CT_P>. The actual stream is `.claude/scratch/F-X355-remaining-lower-publication-run1-20261123/FIXED-CHECK.stdout.jsonl`. Two compiler-message events represent this one cause and the compiler summary. This is a build failure, with no LIB, catalogue, body or saved211 result. Fresh stopped5567/220/6 guard remains exact.
+
+INT adopts wrapping that one new fixture operand in Box::new, preserving the actual paragraph, ledger/refusal assertions, production and every old test byte. No API, model or lint allowance changes. Prepare a fresh retained one-edit correction, obtain different affected sourcepass3 and only then apply and rerun affected qualification. Existing source49 and Q681 remain immutable. Root source writer pauses with exact stopped source. Full runtime, funding, exports/HLD, clients and formal/final gates remain open. NextQ683.
+
+## Q-S961-INT-683, discriminate a genuine reached paragraph header refusal
+
+F355 saved211 passes all three actual gates with zero compiler messages and its own1386-name catalogue preserves old1380 plus six new cases. New bodies01to03 pass. Body04 exits101 at corrected document.rs38347, where expect_err receives actual successful paragraph bytes with xmlns:a=urn:changed. The fixture imported xmlns:a=urn:original and assumed changing that unused declaration must conflict. Later scoped-header and missing-target assertions are unvisited, as are bodies05/06 and all40 requested old controls. Exact actual stdout/stderr and fresh stopped5567/220/6 guard remain under `.claude/scratch/F-X355-remaining-lower-publication-run2-20261123`. This failure is not a genuine behavioral RED for the new APIs.
+
+INT adopts a different bounded diagnosis against actual existing declaration/header rules before correction. Determine whether the fixture assumes an unsupported conflict or the selected writer violates the approved own-header contract. Select a genuine existing reached refusal discriminator, preserving supported declarations and every old test, production policy and prior success. Do not weaken refusal assertions or invent a later visited frontier. Preserve source211 unchanged while the normal diagnosis is independently prepared. Any correction needs affected source assessment before application. Full runtime, funding, clients and formal/final gates remain open. NextQ684.
+
+## Q-S961-INT-684, defer newly requested prepared read metadata faults before the read
+
+The fresh Q663/Q679 retained feasibility phase found a concrete error-channel gap before source writing. Source210 text.rs13125/13140 enables event positions when text_facts is requested. Its Ruby branch at13171-13175 then selects ControlSourceCursor::capture_element instead of the old unobserved capture. In `.claude/scratch/F-X358-q664-namespace-closure-source-20261123/fixed/document.rs:4056`, new capture-map extend/slice Results propagate through `?`, then the run/parser and document.rs9093 return that parse Err before old preparation/write/admission/close. Q679 proposal54 requires newly requested metadata failures to remain separate. The current optional retention is constructed after this read. This is a static contract gap, not an observed runtime failure or proof of a reachable particular allocator input. No new source image has been written in this fresh phase.
+
+INT adopts creating the optional first-read metadata handback before the existing read and carrying it through the same actual reader/capture transaction. Preserve old byte capture and semantic parse errors as immediate old Results. Newly requested map/read-fact Size, Allocation or Correspondence must retain earliest cause, disable only optional metadata and continue the already-consumed old reader with its genuine old semantic input. No second reader, retry, undifferentiated caught parse Err, unsupported downgrade, extra input grant or hidden Root is allowed. Preserve the first metadata cause through old commit/write/admit/close error priority. End source preparation and prepare a finite normal read-producer contract, including exact Ruby input-dependent validation, for different assessment before fresh source authorization. Current actual Source210 and stopped old unsealed drafts remain unchanged. NextQ685.
+
+## Q-S961-INT-685, qualify the retained ledger refusal using its actual reservation policy
+
+F355 saved212 passes all3 actual Cargo gates with zero compiler messages and own1386 catalogue byte-exact211. New bodies01to04 each pass. Body05 exits101 at current document.rs38423:42: expect_err nonempty finish must use actual refused ledger receives successful paragraph bytes with xmlns:ledger and fldSimple. Its source-order prerequisites establish the original positive allowance/emission, actual successful one-unit debit on the same work and an actual usizeMAX reservation error with refused=true. They do not by themselves prove that every later smaller reservation is forbidden by the existing work policy. Body06 and all40 requested old controls remain UNRUN. Fresh full own5567/220/6 stopped guard matches. Actual streams remain under `.claude/scratch/F-X355-remaining-lower-publication-run3-20261123`.
+
+INT adopts a different bounded diagnosis of actual ledger identity, reservation/error semantics and the approved no-reset cumulative-work contract before any correction. Determine whether a real work replacement occurs or this injected error leaves valid unused budget under the existing policy. Preserve the same actual work, existing source/credit rules and all old tests. A decisive refusal must arise from an actually reached existing cumulative reservation boundary, with its injection status explicit. Do not redefine a failed reservation as permanent global failure, reset/exhaust private counters, invent producer exhaustion or weaken the retained-work contract. Keep source212 frozen, obtain a concrete reviewed correction and different affected source assessment before application. Escalate this distinct next test frontier rather than patching from expected output. Full funding, later cases, clients and formal/final gates remain open. NextQ686.
+
+## Q-S961-INT-686, count the actual prepared observation map vectors accurately
+
+Different Q684 contractpass1 reports0 defects,0 smells and1 nitpick. Its N1 cites the normal proposal117/119 claiming seven vector fields. Actual WordSourceMap at `.claude/scratch/F-X358-q664-namespace-closure-source-20261123/fixed/document.rs:324` has scalar length and six Vec fields: pieces, word_events, publication, publication_windows, publication_owned and ordinary_owned. This is an exact source-inventory wording error, not a product/runtime failure.
+
+INT adopts correcting both counts to six and naming all six actual vectors, retaining the distinct obligation to enumerate and fund every new nested optional buffer and to check scalar arithmetic. Add no field and waive no allocation/error obligation. Preserve normal49 and ended pass1 unchanged, prepare a fresh exact normal correction and obtain affected pass2 until0 defects,0 smells and0 nitpicks before contract adoption or fresh source authority. Current actual Source210 stays unchanged. NextQ687.
+
+## Q-S961-INT-687, cite the actual Field output-metric assignment
+
+Different Q685 contractpass1 reports0 defects,0 smells and1 nitpick. Its N1 identifies the enabling metric citation in normal PROPOSAL72 and STATIC-PROOF20 as T4029, which is documentation. The actual field_output_metric assignment is `.claude/scratch/F-X355-remaining-lower-publication-source-20261123/fixed/text.rs:4024`. The corresponding CITATION-CHECKS coordinates also need4024. Actual two-scenario policy and source/runtime observations are unchanged.
+
+INT adopts correcting exactly those three ordinary records and the canonical proposal mirrors, preserving normal90 and ended pass1 unchanged. Prepare an exact normal citation correction and obtain affected pass2 until0 defects,0 smells and0 nitpicks. No product, test scenario, allowance, query or source lease change follows. Current actual Source212 stays frozen. NextQ688.
+
+## Q-S961-INT-688, preserve the action-specific Ruby capture input request
+
+Different Q684 caller-closure pass1 reports0 defects,1 smell and0 nitpicks. S1 cites normal proposal69 selecting R615 PlainInput from cursor presence alone. Actual Ruby captures every started child, but requests field_input only for Properties, Text and Base. The retained raw branch requests none. Selecting PlainInput for raw children adds semantic input/map/Arc work, contrary to old None behavior. The actual branch is pinned in `.claude/scratch/F-X358-q684-private-caller-closure-design-20261123/excerpts/R585-719.txt:31`, with the raw action at excerpt77. This is a located contract/resource smell, not an executed failure.
+
+INT adopts an exact action-sensitive selection: Properties/Text/Base use PlainInput only under their original cursor condition, while retained raw stays Plain with its existing separate raw-fact observation. Specify how the existing pure action is available before the one capture without duplicating classification or moving any fallible semantic operation across old byte-capture errors. Preserve genuine old map/input Result priority and all ordinary None allocations, with no discarded new semantic input, new protocol, registry or second capture. Preserve normal44 and ended pass1 unchanged, prepare a bounded normal correction and obtain affected assessment before source authority. Actual Source210 remains unchanged. NextQ689.
+
+## Q-S961-INT-689, prove the foreign current binding before the role discriminator
+
+F355 saved213 passes all3 actual Cargo gates with zero compiler messages and own1386 catalogue byte-exact212. New bodies01to05 each pass, including both corrected ledger scenarios. Body06 exits101 at current document.rs38483:9: the actual parsed-header binding list does not satisfy any w=urn:foreign entry. No actual binding values are printed. Later duplicate-visit assertions and all40 requested old controls remain UNRUN. Fresh full own5567/220/6 stopped guard matches. Actual streams remain under `.claude/scratch/F-X355-remaining-lower-publication-run4-20261123`.
+
+INT adopts a different bounded diagnosis of this sibling namespace premise, linked to Q683's actual current-owned binding invariant. Confirm actual fixture retention and old/new writer roles before changing anything. A genuine foreign-current-binding case needs an actual retained owned use and modeled/header prerequisites, not imported unused declaration text alone. Preserve supported additions, old source policy, exact baseline byte comparison and the independent duplicate-visit discriminator. Reassess every remaining new fixture premise against the actual existing rules instead of another expected-output patch. Keep source213 frozen, obtain a concrete reviewed correction and different affected source assessment before actual selection. Do not infer unprinted binding values or call this prerequisite failure behavioral RED. Full controls, funding and formal/final gates remain open. NextQ690.
+
+## Q-S961-INT-690, extract the actual foreign selector Result in the new premise
+
+Different F355 sourcepass6 reports1 defect,0 smells and0 nitpicks. D1 cites retained Q689 fixed document.rs38484: the new assert receives paragraph_root_has_foreign_word directly, but its unchanged definition at15416 returns Result<bool>. This is a static type defect in Root's new premise, not an executed compiler failure. Actual Source213 remains unchanged.
+
+INT adopts requiring that real selector Result to succeed with expect, then asserting its actual boolean. Preserve the selector call and true predicate, not is_ok or an assigned value. Correct only that expression in a fresh retained packet, preserving all old source, other new cases, header premises and the original1059-byte own-through-EOF suffix. Keep source10 and ended pass6 unchanged and obtain affected sourcepass7 until0 defects,0 smells and0 nitpicks before actual selection. NextQ691.
+
+## Q-S961-INT-691, enter the owned Ruby function before borrowing its captured bytes
+
+The F358 retained source author stopped before Ruby integration at a concrete owned-boundary conflict. Corrected Q684 proposal59 selects from_captured_with_prepared_facts with the old owned raw Vec and a PreparedReadObservation that itself borrows those same child bytes. The actual call corresponds to T13179, while existing authority baseline ruby.rs475-494 takes ownership, borrows raw only inside from_raw_with_facts, then moves it into source_fact after real success. Passing a borrowed raw slice and moving its Vec in the same new call cannot express the required safe ownership contract. This is a source-backed borrow inference, not a compiler execution.
+
+INT adopts changing only the owned boundary's cohesive fifth operand to carry actual captured-map/status/output borrows without a bytes borrow. Construct the four-borrow observer inside that function after actual raw ownership arrives, lend it to the single actual borrowed read, end that borrow, then preserve the old typed/raw source-fact move frontier. Borrowed downstream readers keep their existing observation shape. No parent-buffer substitution, duplicate raw clone, premature source_fact installation, unsafe, new input/Root/grant or extra parse is permitted. Prepare a separate normal exact caller/lifetime revision for different assessment before source writing resumes.
+
+The source phase has ended with preliminary unapproved T/D/core afterimages, unchanged P/revision/Ruby and0 new tests. CHECKPOINT-MANIFEST seals their present identities and13 edit equations, not a reviewed source candidate. Root authenticated that checkpoint and all6 before/current records, then freshly confirmed actual Tree2 siximages still equal Source210 in Q691-ROOT-STOPPED-SOURCE-AUTH. Preserve this new stopped evidence unchanged, separate from the earlier excluded unsealed Q663 drafts. No actual source/compiler/runtime or formal status changed. NextQ692.
+
+## Q-S961-INT-692, keep legacy and prepared fragment maps as separate one-pass outputs
+
+The F358 retained source author stopped before emitter edits at a concrete private result-channel gap. Q691 corrected Q684-PROPOSAL.md64 selects a completion with both legacy facts and separate prepared facts, while row65 supplies the emitter only an optional borrowed PreparedReadObservation and preserves its three-result tuple. Fresh authority baseline text.rs36038-36045 and36183 return only the existing optional map, and ruby.rs845-860 installs that actual map into legacy facts. Q691 explicitly preserves every original old facts/input value, so a genuine mixed Some/Some call cannot replace the old map with the new observation map, disable old facts after a new fault or assume both descriptors share a root. This is a source-backed callable-contract defect, not an executed compiler or runtime failure.
+
+INT adopts a cohesive seventh private operand containing the actual borrowed new observation and a separate mutable optional new-map destination. Keep the existing six operands and three-result tuple/map as the legacy channel. Update both genuinely rooted maps during the same actual piece visitor, with a new metadata fault disabling only the new channel. Preserve old semantic map/facts allocation and Result policy, old errors before deferred new metadata faults, all old arities/None paths and the exact old tuple. No eighth operand, public tuple/carrier/API change, second visit/emission/parse, map substitution, equality-based provenance, new Source/Root/grant or narrowed mixed-request contract is permitted.
+
+End the current retained source phase and preserve its unapproved six-image checkpoint unchanged. Prepare a separate normal exact completion/emitter/caller/lifetime amendment for different assessment before source writing resumes. Actual Tree2 remains Source210, with no actual selection or Rust execution. All1208 old bodies and16 None controls remain protected. NextQ693.
+
+## Q-S961-INT-693, synchronize the checked-slice API inventory with its existing owner
+
+During the Q692 normal amendment, the author identified a stale current private API inventory name. Q691 corrected API-CLOSURE.json175 still selects WordSourceMap::prepared_slice, while the binding INT checked-slice reuse ruling selects direct use of existing WordSourceMap::slice_for_ruby_observation at fresh authority baseline document.rs1346-1513. The existing operation already supplies the checked fallible six-vector slice, and introducing an alias or forwarding wrapper is expressly forbidden. This is a current documentation-name mismatch, not a code or runtime failure.
+
+INT adopts synchronizing that one row to the actual existing owner with its unchanged two-operand self/range signature and typed result policy. Include an explicit separate naming-only edit, inverse and current-owner proof in the Q692 normal packet for affected independent assessment. Preserve unrelated rows and every historical sealed packet. No new helper, public API, caller, allocation/error policy, source change or status is selected. Q692 continues to own only the separate fragment-map output amendment. NextQ694.
+
+## Q-S961-INT-694, compose the shared final core capture channels
+
+Normal cross-story inspection identified a final-union callable gap across F353, F355, F346 and F358. The F358 selected checked capture starts from own210 raw_xml.rs206-210 with a three-input common body and assigns its new fourth operand to typed optional metadata failure. Own214 F355 raw_xml.rs343-348 already assigns operand four to CaptureBirthRanges, while the F346 qualified-producer proposal38-47 adds a fifth budget/physical observation operand to that different body. F353's selected generic Reader<R> additionally requires its genuine remaining-slice projection and one shared event/emission loop. These separate prototype signatures do not yet define one composable final private body. This is a final contract/integration finding, not a failure of either frozen private prototype.
+
+INT adopts designing one cohesive private capture-channel frame, nongeneric in its data, plus the already selected genuine remaining-function-pointer operand in the single generic common capture body. Preserve public widths plain2, mapped4, birth4, checked-source5 and accounted-birth6. Preserve old infallible legacy collection, existing fallible birth and F346 shared first-error/budget/physical ordering, and F358's separate typed Size/Allocation/Correspondence channel. Keep the actual Reader/writer/event order and all old Result/EOF behavior. Do not conflate failure owners, duplicate capture/parser/emission, infer source from equal bytes, add a quota/reset/upward dependency, widen mapped capture to arbitrary inputs or silently change selected public APIs.
+
+Prepare the exact common frame/caller/lifetime/error/loop equations in a normal shared-contract packet for different assessment. No public frame or new grant is selected. Existing private F358 Source210 preparation continues unchanged against its explicit frozen authority, and this finding supplies no code-union permission or new prototype behavior. The final integrated core must consume the eventual reviewed common contract before formal completion or final verification. All affected plans must acknowledge that common contract when adopted. NextQ695.
+
+## Q-S961-INT-695, distinguish client source lines from assertion sites
+
+Independent F-X355 canonical API inventory contract pass1 N1 cites the current normal PROPOSAL.md23 and historical lower-client compilation HND.md7. Both describe154 source lines as154 positive assertions. The actual pinned154-line positive client has20 assertion macro sites, some inside loops. No client assertion has run. This wording is a factual evidence-description nitpick, not a failed metadata compilation or a measured runtime count.
+
+INT adopts a separately retained corrected inventory revision that says all assertions in the154-line positive client remain unrun, with20 static macro sites only as a source count. Preserve both sealed original packets and their failed/limited review history. Record an explicit correction to the historical handoff through the new supplement, without rewriting its manifest or compiler evidence. A different affected pass must reach0 defects,0 smells and0 nitpicks before inventory adoption. No source, compiler/runtime result, API, status or final acceptance changes. NextQ696.
+
+### Q694 bounded contract assessment adopted
+
+Normal32 shared-core contract and different pass1 are fully consumed and postauthenticated, with0 defects,0 smells and0 nitpicks. The four sole F353/F355/F346/F358 plans now select one four-input generic private body, nongeneric channel frame and genuine remaining function pointer, with exact public widths2/4/4/5/6 and independent failure owners. Earlier separate prototype signatures are frozen local descriptions, not final-union call recipes. Current F358210 work continues unchanged. Actual source union, both genuine reader instantiations, protected callers, behavior/funding and every formal/final gate remain pending.
+
+### Q695 correction and finite API inventory adopted
+
+Root fully consumed the corrected14-member revision, complete proposal and historical handoff supplement, independently reproduced the forward/inverse/diff and154-line/20-static-site equations, fully read different affected pass2 and postauthenticated all14 plus original16. Pass2 reports0 defects,0 smells and0 nitpicks, SHA256efc84b58411dcc68d761f3d62e1bd7560b51efb390d62a171240ece8ce9c2fe2. The initial Root direct-pin key assumption failed read-only and was corrected before all20 identities were verified. Original sealed evidence stays unchanged. All assertions in the154-line positive client remain unrun.20 is a static macro-site count, not a dynamic result. Q695's wording correction is complete within this bounded evidence description.
+
+Adopt the owner-qualified declaration inventory for subsequent F355 client work: canonical45 operation methods plus separate Source::as_bytes form bridge46, disjoint from7 retained model borrowed accessors. Prototype214 has48 operation methods plus the same accessor, with45 unchanged shared signatures and3 additions. The selected8 additions comprise those3 and5 methods on their other actual owners, with3 named lower public types. Core capture is separate. Neither count arithmetic nor selected-client compilation qualifies all53 governing declarations. Complete actual final-source inventory/client compilation, canonical integration/HLD10, runtime assertions, provider/funding/B1/B2, Native/upper/package, SemVer/F321 and formal/final gates remain open. The next normal full-client design has no compiler or source authorization by implication.
+
+## Q-S961-INT-696, preserve inherited validator errors beside typed optional faults
+
+The retained F358 author identified an exact preseal error-channel ambiguity. Q673's shared validator preserves its existing actual OxmlError Result, and Q679 PROPOSAL step5 returns actual collection/validation Err through the four-input Result<Option<tuple>> helper. Current sole F358 plan6691 instead says all terminal-helper faults use one Cell<Option<DirectRubyMetadataFailure>>, whose selected values are only Size/Allocation/Correspondence. That blanket wording does not define preservation of an arbitrary inherited validator OxmlError without silently classifying or replacing it. The concrete affected calls are the newly conditional existing returned_block_inputs and shared returned-Ruby validator inside the substantive terminal helper. This is a contract gap, not an executed Rust failure.
+
+INT adopts retaining one sticky typed cell for newly generated read/mutation/terminal Size/Allocation/Correspondence causes, while preserving actual inherited collection/validator OxmlError unchanged through the helper Result and coordinator's owned deferred error. Define chronological exclusivity explicitly: typed cause is checked before those calls, any intervening typed failure returns immediately, an inherited Err ends that optional helper work, and fallback performs the one old unobserved write with no bound Root or later optional producer. Never infer an error category from a string or wildcard-map inherited Err to Correspondence. Never copy read faults into another independently ordered owner. Actual old read/edit/validation/registration/write/admission/close errors retain their real priority. Bound provider completion and first-error policy remain exact.
+
+End the current retained source phase at this boundary with all six images, ten prospective tests, full literal equations and current protection status preserved in a STOP checkpoint. Actual Source210 and all Rust/runtime/formal states remain unchanged. Prepare the exact current contract/error-owner/caller/coordinator revision for different assessment before a new source grant. No arbitrary new fault enum, public carrier, API, cap, allocation grant, Root or behavior waiver is selected. NextQ697.
+
+### Q696 bounded error-channel contract adopted
+
+Normal23 and different pass1 fully consumed and postauthenticated,0 defects,0 smells and0 nitpicks. The sole F358 plan/progress now explicitly keep typed causes in the sticky cell with typed-stop Ok(None), cell-first coordinator interpretation and unchanged inherited OxmlError Result. Actual helper-local registration failure moves through its existing field before later work, while delivered/bound completion and chronological first failure remain exact. All16 current mirror edits/inverses and4 full diffs reproduce. No actual source/Rust/status change follows. STOP41 stays immutable and unapproved. Fresh source authority and different source assessment precede selection.
+
+## Q-S961-INT-697, correct prose punctuation in the adopted error contract
+
+The actual post-adoption prose gate reports two violations in the sole F358 plan, at6692 and7440. One is the Q696 amended Q684 paragraph and one is the Root adoption paragraph. The same two clauses appear in local progress. These are prose semicolons prohibited by the standing voice rule. The failed gate is retained as a real failure, not a passed verification.
+
+INT adopts replacing only those two separators with full stops and capitalizing the following sentence in each current mirror. Preserve every API, error-owner, typed-stop, chronology, source/Root and acceptance statement. Keep sealed historical normal/review/source packets unchanged. Run the prose and diff gates and obtain a different bounded punctuation assessment. No product, test, source authority, status or runtime change is selected. NextQ698.
+
+### Q697 punctuation correction adopted
+
+Root fully read different punctuation pass1,0 defects,0 smells and0 nitpicks, SHA25650652a739d3aa5e7a9cd9b6ffbfd2849a83e7681d8cca38f75b285bfb081975a, and postauthenticated all7 members. Four punctuation/capitalization edits across the current plan/progress preserve every other byte and the Q696 error/chronology contract. The actual failed prose gate remains failed evidence. Subsequent separate prose and diff gates both exit0, with0 prose violations. No sealed historical record, product, test, API, status or runtime changes.
+
+## Q-S961-INT-698, define bounded encoded physical marker classification
+
+The actual Source189 metadata reader stops at selected Begin XML close, T13128-13134. Its same-read accepted Begin receipt cannot classify later encoded Separate/End. The existing qualified physical profile rejects ampersand-containing type values, and the newly adopted public API feasibility10/different pass1 proves only that inspected whole-value convenience APIs do not supply the selected Q669 allocation/refusal interface. Borrowing a canonical event producer that never ran, invoking a second XML read or treating Cow as no allocation cannot close this remaining accepted-domain gate. This is a concrete producer/decoding contract gap.
+
+INT adopts designing a narrowly scoped no-heap complete-value marker classifier inside the existing physical observer, using only its one already selected attribute iterator and actual borrowed first-qualified value. This is an explicit new physical decoding design direction, not a claim that old semantic code classified later events. Prefer fixed scalar/stack comparison state, no decoded String, no extra XML read, no extra attribute iterator or marker replay. Keep actual inherited scope/duplicate policy and exact complete begin/separate/end matching. Reference grammar, arbitrarily long legal leading zeros, malformed/unknown/resolver/feature behavior and lexical-unavailable versus real Size/Allocation must be explicit. Every additional byte visit is prepaid with a checked bound under the one original Q669 ledger. No fixed digit quota, copied allowance, unchecked library-allocation assumption or free metadata is permitted.
+
+Prepare a concrete normal contract with exact private caller/result shape, grammar/feature/parity proof, cost/error/None/ownership/source/survivor obligations and discriminating cases. No helper implementation, source/API/trait/module/feature is selected before different assessment. The existing conditional Begin-only profile remains current until that full amended contract is actually adopted. Semantic Begin/ffData/name acceptance, actual physical End, strict birth/source/copy/constructor/register/push/survivor, parent/query/named-intrinsic and all unresolved domains remain mandatory. Source189 is unchanged, no F346 source lease or fullB2/funding/formal claim follows. NextQ699.
+
+## Q-S961-INT-699, make the checked growth owner visible to its actual caller
+
+Source pass1 D1 cites candidate document.rs4070/4086 calling text.rs3588 private DirectRubyMetadataFailure::next_length. The sibling call is not callable with its current privacy.
+
+INT adopts widening only that existing substantive checked helper to pub(crate), which its actual text and document callers require. Preserve checked arithmetic, error category, method body and all public APIs. No new wrapper, helper duplication or exported public API is selected.
+
+Register this as an S96.1 F358 remediation. Preserve sealed candidate44 and the ended nonzero source pass1. A new retained sibling must carry exact source/full inverses/protection and all affected new tests, then receive another different source assessment. Actual Source210, saved214, all old1208/995/16 controls and formal states remain unchanged. No actual selection or Rust is permitted before the source pass reaches0 defects,0 smells and0 nitpicks.
+
+## Q-S961-INT-700, validate backing before classifying displacement
+
+Source pass1 D2 cites candidate raw_xml.rs140/143 and current Q684 producer policy. A distinct longer copied input can reach unsupported displacement before its live suffix pointer is checked, hiding a required Correspondence cause.
+
+INT adopts validating the actual claimed backing/suffix pointer relation before classifying nonzero/non-BOM displacement as genuinely unsupported. Preserve genuine expanded-mode behavior, actual old byte capture/Result and every ordinary None/map path. Add a real-reader discriminator for distinct longer copied backing and a genuine same-allocation unsupported displacement control, with no equality-derived origin or fake producer.
+
+Register this as an S96.1 F358 remediation. Preserve sealed candidate44 and the ended nonzero source pass1. A new retained sibling must carry exact source/full inverses/protection and all affected new tests, then receive another different source assessment. Actual Source210, saved214, all old1208/995/16 controls and formal states remain unchanged. No actual selection or Rust is permitted before the source pass reaches0 defects,0 smells and0 nitpicks.
+
+## Q-S961-INT-701, connect private Ruby compatibility facades to ordinary callers
+
+Source pass1 D3 cites candidate ruby.rs961/1072. Private complete_fragments and parse_ruby_content facades have no remaining real caller and introduce dead_code under the strict gate, while the selected ordinary None-facade equation is disconnected.
+
+INT adopts routing actual ordinary None callers through those existing compatibility functions, with the prepared Some callers using the prepared-capable body. Keep one substantive algorithm, avoid recursive facade dispatch, preserve old inputs/flags/error/drop behavior and protected tests. Do not suppress dead_code, remove the contracted compatibility seam or invent a consumer.
+
+Register this as an S96.1 F358 remediation. Preserve sealed candidate44 and the ended nonzero source pass1. A new retained sibling must carry exact source/full inverses/protection and all affected new tests, then receive another different source assessment. Actual Source210, saved214, all old1208/995/16 controls and formal states remain unchanged. No actual selection or Rust is permitted before the source pass reaches0 defects,0 smells and0 nitpicks.
+
+## Q-S961-INT-702, cite the actual prepared formatter completion
+
+Source pass1 N1 cites SOURCE-PROOF.md51 pointing at older-provider document.rs8344, while actual new format_paragraph completion is9832 in that candidate. The real completion is present but the supporting citation identifies the wrong provider.
+
+INT adopts recomputing the final prepared-format completion citation from the corrected source and keeping older provider references separate. Preserve actual completion/lifetime/error behavior. Repair only the evidence citation and any directly repeated current proof location. No runtime/completion credit follows.
+
+Register this as an S96.1 F358 remediation. Preserve sealed candidate44 and the ended nonzero source pass1. A new retained sibling must carry exact source/full inverses/protection and all affected new tests, then receive another different source assessment. Actual Source210, saved214, all old1208/995/16 controls and formal states remain unchanged. No actual selection or Rust is permitted before the source pass reaches0 defects,0 smells and0 nitpicks.
+
+NextQ703. These four findings are separate from Q698 F346 design work.
+
+## Q-S961-INT-703, keep the property None facade live in non-test code
+
+The remediation caller sweep found the direct analogue of Q701 in sealed candidate44: private CT_RubyPr::from_raw at ruby.rs154 is referenced only by unchanged cfg(test) bodies at1563/1582/1597/1622. The actual Properties caller at733 always selects from_raw_with_prepared_facts. Root independently checked those exact declarations/calls in the immutable candidate. Test-only references do not keep this private facade live in the non-test library or satisfy the real ordinary None caller equation. This is an additional concrete caller/lint finding discovered during Q701 remediation.
+
+INT adopts routing the actual Properties child_output=None caller through the existing four-input from_raw facade and using its prepared counterpart for a real Some request. Preserve the single substantive body, all old flags/input/maps/error/None behavior and all protected test bodies. Do not suppress dead_code, remove the contracted seam, add fake callers or introduce recursive facade dispatch. Include this third private seam in the affected caller/non-test sweep and independent source pass2. Current retained source owner must acknowledge this narrow added recommendation before that edit. Actual Source210/Rust/status are unchanged. NextQ704.
+
+## Q-S961-INT-704, route the owned Ruby None caller through its compatibility entry
+
+Sealed candidate44 ruby.rs513 preserves from_captured_with_facts, but its only old-reference call is cfg(test) at1365. The actual run parser selects the prepared owned entry even on a None request.
+
+Root performed a finite literal-name census across all27 recorded rdocx-oxml src Rust files, merging immutable candidate44 selected files with freshly authenticated own210 remaining source. There are no name-string hits outside the selected six. This is a token/caller locator, not a parser/cfg or imported-body proof. Module-local ordinary versus cfg(test) classification remains explicit. The exact current production None caller is genuine, not an invented consumer.
+
+INT adopts actual run-parser None dispatch through the existing owned4 facade, with real Some dispatch to prepared5. Preserve exact raw ownership, Q691 bytes-free fifth operand, one body, old flags/input/drop/result and protected tests. No facade removal, duplicate algorithm, fake consumer, new public API/width or old-body exception is selected. The current source owner must record a pre-edit delta acknowledgment, then include this seam in the full non-test/ordinary None caller proof and different source pass2. Current authority210 stays exact and no actual source/Rust/formal status changes.
+
+## Q-S961-INT-705, route the ordinary Ruby projector through its six-input entry
+
+Sealed candidate44 text.rs18443 preserves the old six-input projector, while the actual Ruby caller at1231 always selects the prepared entry. The source author identified no ordinary old-projector call in the authorized six.
+
+Root performed a finite literal-name census across all27 recorded rdocx-oxml src Rust files, merging immutable candidate44 selected files with freshly authenticated own210 remaining source. There are no name-string hits outside the selected six. This is a token/caller locator, not a parser/cfg or imported-body proof. Module-local ordinary versus cfg(test) classification remains explicit. The exact current production None caller is genuine, not an invented consumer.
+
+INT adopts dispatching the real Ruby caller to the existing projector6 on None and prepared7 on a real Some request. Preserve the single substantive body, actual current/frozen selection, old tuple/maps/flags/error and no recursion or warning suppression. No facade removal, duplicate algorithm, fake consumer, new public API/width or old-body exception is selected. The current source owner must record a pre-edit delta acknowledgment, then include this seam in the full non-test/ordinary None caller proof and different source pass2. Current authority210 stays exact and no actual source/Rust/formal status changes.
+
+## Q-S961-INT-706, route the borrowed Ruby None caller through its private entry
+
+Sealed candidate44 ruby.rs653 preserves private from_raw_with_facts, but the preceding Self call at646 belongs to the cfg(test) from_raw_with_texts wrapper. The real owned-entry caller always selects the prepared borrowed entry. The source author corrected its earlier production-call classification.
+
+Root performed a finite literal-name census across all27 recorded rdocx-oxml src Rust files, merging immutable candidate44 selected files with freshly authenticated own210 remaining source. There are no name-string hits outside the selected six. This is a token/caller locator, not a parser/cfg or imported-body proof. Module-local ordinary versus cfg(test) classification remains explicit. The exact current production None caller is genuine, not an invented consumer.
+
+INT adopts real owned-entry None dispatch through existing borrowed4 and Some dispatch through prepared5. Preserve owned-then-borrowed Q691 lifetime, no clone/reparse/source-fact duplication, one body and all old tests. No facade removal, duplicate algorithm, fake consumer, new public API/width or old-body exception is selected. The current source owner must record a pre-edit delta acknowledgment, then include this seam in the full non-test/ordinary None caller proof and different source pass2. Current authority210 stays exact and no actual source/Rust/formal status changes.
+
+NextQ707. Root token evidence is .claude/scratch/F-X358-q704-q706-facade-token-inputs-20261123, manifesta3ba885cd25dbfcf1b95ff71c04e59fc0bcd06b8f1d4d668a69a03daa3aa40c6. Prepared-name prefix hits inside selected files require exact-name classification and are not treated as old facade calls.
+
+## Q-S961-INT-707, mark the private paragraph test adapter at its actual boundary
+
+The corrected retained F358 candidate document.rs9845 private parse_source_paragraph wrapper has no production caller in the authorized six. Its exact-name references begin at17643 inside the cfg(test) module introduced at16574. The original formatter now needs the prepared read-output entry. Real production with_properties callers require ordinary/nested outputs absent from this narrower wrapper. Root independently read the wrapper and exact-name/cfg locators. The earlier statement that paragraph adapters retained production callers overstated this particular seam.
+
+INT adopts adding #[cfg(test)] only to this private compatibility wrapper, preserving its existing signature/body and every old test caller. Keep with_properties and with_read_output at their genuine production boundaries with one substantive algorithm. Do not invent a consumer, suppress a warning, discard outputs or introduce recursive dispatch. This is an explicit narrow amendment to earlier broad signature-preservation wording, not a public API change. The source owner must record a pre-edit delta acknowledgment and include the exact cfg/non-test census and protection in different source pass2. Actual Source210/Rust/formal states remain unchanged. NextQ708.
+
+## Q-S961-INT-708, preserve the core pending-birth test across its private observer operand
+
+Fresh ownTree1 Source189 core raw_xml.rs343 defines the four-input private capture_element_in. The pre-edit caller census found two additional existing calls at744 and763 inside pending_birth_failure_preserves_legacy_and_later_geometry_cannot_erase_it, defined at731. The current conditional slice recipe selects its fifth observation operand, but the source authority's old-body exception lists only the two document run-reader test calls. Root independently read both exact core calls and their surrounding assertions. Leaving these adapters undeclared would either break compilation or violate the protected-test boundary.
+
+INT adopts only mechanical final None on these two core calls when the selected private observation operand is added. Recover the entire original test body and assertions exactly by inversing those two literal operand edits. No forwarding wrapper, duplicate algorithm, changed expected value, error-policy rewrite, new public width or Q694 final-union selection is authorized. All seven original core controls remain protected apart from these exact call operands. The immutable authority18 remains unchanged, with this explicit narrow delta governing the new source ACK/protection and different source assessment. No actual source application, Rust or formal state change follows. NextQ709.
+
+## Q-S961-INT-709, rebind the corrected candidate proof authority and repair scope
+
+Independent source pass2 ended with0 defects,0 smells and1 nitpick. Its N2 cites corrected candidate SOURCE-PROOF.md17 identifying fresh authority11 as the previous f73b1ba hash, while actual HND/ACK/PINS select current authority67ee94e0bc69d9c97d203ab2192575cd007f8926d06d70dae0535c4468b914e8. Root also directly found REUSE.json46 still describing the new phase as only Q699 to Q702 despite its acknowledged Q703 to Q707 repairs. That second stale sentence arrived after the ended report and was not assessed there. Both are retained-template rebinding omissions, with no source mismatch or product defect established.
+
+INT adopts a separate immutable proof correction selecting the actual67ee authority and full Q699 to Q707 repair scope. Preserve candidate51 and ended pass2, SHA2569d61dcf25e47f2bd91518b52b7e616238a1274a648357887d47e578d8cbaf243. All six corrected source images,131 equations,12 full diffs and17 UNRUN bodies must remain byte exact. Show both literal documentary edits, inverses and full differences in the new supplement, bind it explicitly to candidate51 and obtain different affected evidence assessment to0 defects,0 smells and0 nitpicks before actual application or Rust. No source or old-test edit, new body/width, runtime credit or formal transition follows. NextQ710.
+
+## Q-S961-INT-710, keep terminal vectors typed as genuine borrowed references
+
+Actual run28 CHECK exited101. Its E0308 diagnostics cite document.rs6763/6771 and6799/6807, with returned tuple mismatches at6815. The first pointer-equality closure makes unconstrained Vec inference select raw pointers, but the actual pushed and returned tuples contain borrowed CT_Text and byte slices. Duplicate library/test diagnostics are the same two type-inference sites.
+
+INT adopts explicit existing borrowed tuple vector types at the two declarations, preserving actual model lifetimes, pointer-equality guards, source facts, capacity/error policy and return contract. Do not cast stored references into raw pointers, copy model data, alter protected tests or widen the helper API.
+
+Preserve ended source/evidence reviews and sealed candidate51/supplement18. New retained remediation must show exact source delta/inverses/full differences, all old1208/995/16 and17 new bodies unchanged, actual same-tree source identity, and different affected source assessment before Root application and another actual compile. CHECK101 is retained failed compilation, not semantic RED. Clippy, library linking and all17 new bodies remain UNRUN. Saved214 remains exact,215 unassigned, no formal state changes.
+
+## Q-S961-INT-711, end the failed factory holder borrow before the ordinary write
+
+Actual run28 CHECK E0502/E0499 cites document.rs9774 holding the mutable field_work lease in Option<Result<...>>, with forbidden fallback borrows at9796 and9801. The generic unavailable match binding retains the holder destructor until after fallback, despite the intended prebind-only error branch. Library/test copies are the same actual borrow conflict.
+
+INT adopts consuming all factory outcomes explicitly before selecting the ordinary fallback, so every possible holder/lease borrow is ended before model_source_output and the single old final write. Retain one actual factory attempt, explicit lease drop on success, saved actual inherited Err, one selected write, real capture/admission/close/completion and old Result priority. Do not clone a lease/work object, add another factory attempt, retry after success, fabricate capture or add a forwarding helper.
+
+Preserve ended source/evidence reviews and sealed candidate51/supplement18. New retained remediation must show exact source delta/inverses/full differences, all old1208/995/16 and17 new bodies unchanged, actual same-tree source identity, and different affected source assessment before Root application and another actual compile. CHECK101 is retained failed compilation, not semantic RED. Clippy, library linking and all17 new bodies remain UNRUN. Saved214 remains exact,215 unassigned, no formal state changes.
+
+## Q-S961-INT-712, use the direct optional capture relation in the checked event path
+
+Actual run29 two-crate CHECK passed0 with no diagnostics. Strict two-crate CLIPPY exited101 on unnecessary_lazy_evaluations at core raw_xml.rs409, duplicated for library/test. The separately requested remaining rdocx lint also stops at that same core prerequisite and establishes no rdocx lint result. The expression metadata.as_ref().and_then with a closure returning ranges.as_ref performs no lazy work and is rejected under the required warnings policy.
+
+INT adopts the direct Option::and of those existing borrowed Options. Preserve exactly the same optional checked relation, subsequent position/error/old byte behavior and all14 core old-plus-new test bodies. Borrowing ranges.as_ref is a fixed pure Option borrow, with no observer, payload scan, allocation, request or new variable None-path work. Do not add a lint allowance, wrapper or API. Root may prepare this one literal retained core edit with exact inverse/differences, fresh own-tree identity/protection and different affected source assessment before application. All source history and failed lint observations remain immutable. LIB linking and all17 new bodies remain UNRUN, no semantic RED or formal transition follows. NextQ713.
+
+## Q-S961-INT-713, combine the ordered conditional at document.rs3958
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:3958. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-714, combine the ordered conditional at document.rs6599
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:6599. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-715, combine the ordered conditional at document.rs6624
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:6624. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-716, combine the ordered conditional at document.rs6642
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:6642. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-717, combine the ordered conditional at document.rs6653
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:6653. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-718, combine the ordered conditional at document.rs6666
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:6666. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-719, combine the ordered conditional at document.rs6679
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:6679. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-720, combine the ordered conditional at document.rs6700
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:6700. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-721, combine the ordered conditional at document.rs6713
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:6713. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-722, combine the ordered conditional at document.rs6765
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:6765. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-723, combine the ordered conditional at document.rs6801
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/document.rs:6801. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-724, consume the final retained-output option directly
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::needless_option_as_deref at crates/rdocx-oxml/src/placeholder.rs:1817. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts using the existing final retention Option directly at this last-use site. Preserve its actual mutable referent, installed commit/address and drop frontier, with no new borrow/clone/helper or warning allowance. Confirm that no later use requires retaining the Option.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-725, combine the ordered conditional at ruby.rs1062
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/ruby.rs:1062. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-726, combine the ordered conditional at ruby.rs1207
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::collapsible_if at crates/rdocx-oxml/src/ruby.rs:1207. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts the exact short-circuit condition or let-chain combination at this site. Preserve left-to-right predicate evaluation, checked arithmetic and reservation frontiers, early typed stops, actual old Result and every statement in the guarded body. Do not evaluate a fallible inner action when its outer condition is false or suppress the lint.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+## Q-S961-INT-727, use the direct optional transported-piece length
+
+Actual run30 two-crate CHECK passed0 with no diagnostics. Strict CLIPPY101 reports clippy::unnecessary_lazy_evaluations at crates/rdocx-oxml/src/text.rs:36607. This is one of15 distinct source sites, with library/test duplicate diagnostics retained. LIB and all17 new bodies remain UNRUN.
+
+INT adopts an explicit prepared-map presence guard around the same borrowed piece-kind match, preserving lazy selection when observation is None. Transport length is fixed scalar work and Generated/Escaped remain None. Preserve old/new independent map cursors, piece order, actual old write/error and no new payload work under an absent observer. This removes the redundant closure without evaluating the piece-kind match on None. Do not add a lint allowance or callback.
+
+Register this separate S96.1 F358 remediation. Root may batch the15 exact production-source lint edits with unchanged old1208/995/16 and17 prospective bodies, complete inverses/differences/source protection and different affected source assessment before application. Preserve actual failed gate records and all sealed predecessors, with no semantic RED or formal transition inferred.
+
+NextQ728.
+
+## Q-S961-INT-728, close the canonical observing-row handback without production layout promotion
+
+Pre-edit Source189 inspection found CompletedComplexField.observation and ComplexFieldGroup.observation at T15144-15160, ComplexFieldBuilder.result_observations at15163-15178 and InstructionPart::NestedObserved at33165-33169 are cfg(test)-only. Promoting them would widen ordinary production storage. Source-contract-closure PROPOSAL27 already says new canonical rows stay outside the arena and preserves these layouts. Its52 refers to the ORIGINAL row moving into original geometry, not a license for new metadata there. The remaining concrete gap is the exact production sidecar completion/group/cache/instruction handback composition. Root independently read these definitions and clauses.
+
+INT adopts dedicated flat observing sidecars moved through actual completion, grouping, cache, consumed-instruction and survivor events. Keep every historical model-adjacent field/variant and cfg guard exact, no cloned geometry handles or new ordinary element width. Prepare a minimal normal contract for exact producer/consumer/callable/move/None/storage/payment/error equations under existing source-closure, instruction, survivor and caller-union clauses. Dependent coordinator source edits wait different contract assessment and Root adoption. Independent already-selected source work may continue.
+
+Register this S96.1 F346 remediation. Actual Source189 and current conditional candidate scope remain unchanged. General named matching-start, parent union transport/fixture admission, full B2/funding/provider and formal/final gates remain open.
+
+## Q-S961-INT-729, state eager cached-child helper evaluation precisely
+
+Different captured-event domain contract pass1 ended0 defects,0 smells and1 nitpick, report SHA256ef1e8b0786a334ea7f43df84fe9a96257f0399fdd11357f190d1695945086255. Its N1 cites proposal19 saying the hypothetical getter avoids consulting parsed_cached_child_runs. Actual T7731 eagerly evaluates that Option::or argument. Actual constructor parsed_cached_runs=None makes the helper filter traversal unvisited, while earlier Some(empty) wins. The child-free conclusion remains conditional and valid. Root fully read the report and the supplied defining getter/helper.
+
+INT adopts a separate immutable wording correction that distinguishes eager helper evaluation, its actual None input with no traversal and the selected preceding Some(empty). Preserve all actual constructor conditions and the proposed observer never calling those getters. Preserve normal10 and ended report, show exact documentary replacements/inverses/differences and obtain different affected assessment. No source/body/API/domain acceptance, added payment, runtime or full-story approval follows the correction.
+
+Register this S96.1 F346 remediation. Actual Source189 and current conditional candidate scope remain unchanged. General named matching-start, parent union transport/fixture admission, full B2/funding/provider and formal/final gates remain open.
+
+## Q-S961-INT-730, describe preserved file modes precisely in the lint handoff
+
+Root found wording in sealed lint candidate HND.md7 saying the virtual recipe changes four source sizes/hashes/modes. Actual source equations change only sizes/hashes and preserve every mode. The source/virtual records are correct, but listing modes as changed is imprecise evidence wording.
+
+INT adopts a separate bound handoff correction to state that the four source sizes/hashes change while modes remain preserved. Keep all31 candidate members, all41 source equations, eight differences,15 lint sites and protected old/new tests exact. Submit the handoff supplement together with the candidate for different affected source/evidence assessment before actual application. No code, API, runtime, semantic RED or formal transition follows this wording fix. NextQ731.
+
+## Q-S961-INT-731, qualify the genuine late old-error fixture through the actual formatter
+
+Actual run31 passed both-crate CHECK, strict CLIPPY and LIB preparation with zero diagnostics. Saved215 rdocx and216 core expose1455 and50 actual tests, with all17 new source labels admitted once. Exact executions passed16 and failed1. The failed new body fx358_q696_late_namespace_error_precedes_typed_and_inherited_causes panics at current document.rs16729 because actual helper/final-write/admission/close/old-Err counters are all0, not all1. Mode0 therefore never qualifies the claimed late-error frontier and modes1/2 are not reached. No old-error-precedence result follows, and the actual returned error text was not printed by this assertion.
+
+INT adopts retaining the failed qualification and first exposing the actual error/mode/counters in this NEW test's diagnostic output, without changing any expected frontier or error comparison. Then select a genuine public-format fixture that actually reaches helper, selected final write, admission, namespace close and actual old Err. Healthy mode must have a real delivered aggregate and completion, while typed and inherited fallback modes preserve their distinct real causes. No fabricated Root/capture/work/model state, old semantic error hook, branch substitution, bypassed precondition, zero frontier expectation or lowered assertion is permitted. A diagnostic rerun is failed qualification until a real fixture passes all prerequisites. Any necessary helper extent must be requested precisely before inspection.
+
+Only this prospective new test body may change under the fixture remediation. Protect old1208/995/16 and all16 other new bodies, preserve saved215/216 and failed run31. New source/test differences and actual outcomes require different assessment before renewed claims. General RED/GREEN/mutants/funding/provider/B3/formal/final gates remain open. NextQ732.
+
+
+Q-S961-INT-728 bounded contract adoption: normal26 and23 pins authenticated,812 original excerpt lines exact. Different contract pass1 is0 defects,0 smells,0 nitpicks. The sole F346 plan now selects all new coverage rows/queries outside historical arena storage and concrete private handback recipes. Retained implementation remains incomplete and unrun, dependent edits require owner acknowledgment. Full B2, funding/provider, formal and final gates remain open.
+
+
+Q-S961-INT-729 bounded correction adopted after different0 defects,0 smells,0 nitpicks. Original10/supplement10/51 pins and literal forward/inverse/full diffs authenticate. Eager cached-child helper wording is corrected in the sole F346 contract. Strict constructor/paired-Start facts remain conditional. New event-domain semantics, actual parent union and genuine fixture admission remain unselected/open. No implementation or acceptance credit.
+
+
+## Q-S961-INT-732, bind new coverage to the actual current reader input
+
+The F346 source owner found that Source189 paragraph core T23007-23024 receives a Reader, root, optional ControlSourceCursor and output, while the old whole-input borrow is supplied only by cfg(test) legacy_forms. New production coverage remains a nongeneric state/budget output and cannot borrow that historical tuple or retain a copied/reconstructed input. Root inspected the actual core and D3412-3425 existing cursor input plus D3469-3487 same-reader fact guard.
+
+INT adopts the recommendation to specify one private current-slice cursor borrow operation for the actual existing input. Its exact callable/lifetime, remaining-pointer/length and BOM displacement proof, work charge and None path require a bounded normal contract and different assessment before dependent edits. Preserve every existing operand/public facade/model width, the one Q669 ledger, old semantic priority and protected controls. Missing actual input makes new coverage unavailable. Never recover bytes through backward pointer reconstruction, model scans, copied source, fake input or a lifetime-generic output carrier. This is current Source189 conditional scope, not Q694 final generic capture union.
+
+Register this S96.1 F346 remediation. Source/cfg/borrow/compiler/runtime, actual parent union and genuine fixture admission, general named matching-start, full B2/funding/provider and formal/final gates remain open. NextQ733.
+
+
+Q-S961-INT-731 reviewed diagnosis adopted after normal6/41 direct pins authenticate and different0 defects,0 smells,0 nitpicks. Known namespace fixture becomes explicitly early-refusal coverage in a separately reviewed source phase. Actual optional-refusal consumption remains qualification, and terminal unconsumed control is not inherited precedence. Original all-frontier late-old-error obligation remains required OPEN. No provider/error-coverage/final completion credit.
+
+
+Q-S961-INT-732 exact current-reader contract adopted after normal15/13 pins/103 original lines authenticate and different0 defects,0 smells,0 nitpicks. Private stored-input borrow, measured0/3 displacement, same-ledger32/3 precharges, old coordinate/None/Result protection are governing in the sole F346 plan. Retained source requires owner ACK and later independent/source/runtime gates. No formal status or full acceptance change.
+
+
+## Q-S961-INT-733, qualify the admitted canonical encoded namespace scope
+
+Actual pristine Source189 fixture admission now passes both new D and T bodies after CHECK0, strict Clippy0 and library preparation0 with zero diagnostics. Own catalogue1403 admits both tests. Each exact body passes1 test with0 ignored and1402 filtered. The T stored Parsed scope prints the encoded canonical-w binding followed by w, rather than the proposed literal single-entry [w] profile. Actual stderr is .claude/scratch/F-X346-q675-actual-baseline-admission-run1-20261123/T-FLAT-SCOPE.stderr. The old parser and scope vector were never coerced.
+
+This exposes a concrete qualification gap in the proposed captured-event profile. INT adopts a bounded normal proof for this exact genuine canonical encoded binding plus actual Word prefix, including its actual namespace/event producer and fixed-scope conflict rules. Preserve the already reduced flat constructor/name/register facts and canonical Q675. Do not force [w], erase carried bindings, claim an implicit binding or generalize to arbitrary/rebound scopes. Complete same-source parent membership, actual capture/birth/survivor and every remaining intrinsic stay mandatory.
+
+Register this S96.1 F346 remediation. Different contract assessment and Root adoption precede any event-domain scope implementation or positive relation selection. Actual two-case admission does not prove named rows, Word behavior, source-survivor, funding/provider/full B2 or formal/final acceptance. NextQ734.
+
+
+Q-S961-INT-733 exact encoded-scope contract adopted after normal8/15 pins and different0 defects,0 smells,0 nitpicks. Root explicitly selects the reviewed strict NEW external captured-event/captured-only union design for the retained F346 prototype, after actual pristine fixture admission/flat-state qualification. Canonical Q675 and all same-instance producer/member/parent/survivor/Pending/payment gates remain intact. Whole-plan approval, general remaining domains, implementation/runtime/funding/provider/full B2/formal/final acceptance remain open. NextQ734.
+
+
+## Q-S961-INT-734, close standalone coverage read-origin ingress
+
+The source owner found the standalone coverage2 admission template uses admitted.controls_for(xml), whose cursor has no operation field registry. Actual Source189 ControlSourceCursor::capture_element_in at D3509-3511 falls back without a Field map when field_origins is absent. ScopedWordOperation supplies its real registry at D8276-8279, but that operation is not an operand of the selected public coverage2 API. Root inspected the actual guard. The selected universal mapped.register requirement therefore does not yet describe the standalone public ingress.
+
+INT adopts a distinct genuine standalone read-origin handback for coverage, preserving public2 and actual old mapped-None semantics. Use the actual Q669 admission, current input, capture/birth and real accepted factory/source-push events. Preserve the operation-backed path and its actual mapped.register requirement separately. Do not fabricate a registry event, Source/Original credit, operation, map, scope or healthy zero, and do not add an API operand. A bounded normal contract must give the exact producer/consumer/caller/error/payment/custody equations before standalone dependent source edits. Any disposable registry alternative must first prove genuine provenance, allocation/error handling and absence of new source or Field-work grants, never assume them.
+
+Register this S96.1 F346 remediation. Different contract assessment and Root adoption precede the ingress change. Independent selected source work may continue. Actual same-instance source/member/parent/survivor, full B2/funding/provider and formal/final gates remain open. NextQ735.
+
+
+## Q-S961-INT-735, define one joint captured-stage finisher
+
+Independent selected-profile composition pass1 found1 defect,0 smells,0 nitpicks, report SHA25640b5a00f34c6ae8125eadaf8bff7a2b42fbe2d033d65e06e6365f0d15bb500bf. D1 cites corrected event proposal35 and member PRODUCER-CONSUMER4: separate query and by-value member finishers lack one composed ownership handback for the same stage. The current selection states the one-stage invariant but lacks the exact replacement callable. Root fully read the report.
+
+INT adopts one substantive three-input accepted-source finisher consuming the real captured stage once and returning one LegacyRetainedBatch containing both the actually issued captured query and independently classified members. Replace the two standalone prospective recipes, do not add a forwarding wrapper or second stage. Declare the existing owner-disposition handback explicitly in the cohesive output if needed, without deriving classification from counts. Specify NoOwnForm, unavailable own query, member-only accepted source, Deferred and metadata failure, preserving older Pending/member completeness and whole-batch moves. No clone, repeat capture, equality lookup, fake Root or complete-empty substitute is allowed.
+
+Register this S96.1 F346 remediation. A normal exact joint contract, different composition assessment and Root adoption precede dependent finisher edits. All old source/factory/registry Results and the standalone ingress distinction stay mandatory. Source/runtime/funding/provider/full B2 and formal/final gates remain open. NextQ736.
+
+
+Q-S961-INT-735 joint-finisher contract adopted after normal10/9 documentary pins and different composition pass2 at0 defects,0 smells,0 nitpicks. One substantive finish_captured_simple consumes the same stage once, classifies members independently and returns members plus the actual compact own query in one batch. Explicit split budget/Pending/owner output replaces all three prospective competing finishers. Root receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q735-ROOT-ADOPTION-20261123.json records authentication and limits. Q734 independent adoption is still required before dependent source edits. Actual source/type/borrow/runtime, complete same-instance producers/member/parent/survivor, funding/provider/full B2/formal/final remain open. No formal status change. NextQ736.
+
+
+## Q-S961-INT-736, correct the Complex projector Reader inventory
+
+The F353 normal author found the Root continuation-input HND overstates that project_complex_fields does not construct a Reader. Frozen Source141 text.fixed.rs15359 creates a real slice Reader for hyperlink scope, inside15348-15377. Root inspected this exact branch. The main paragraph grammar Reader and capture remain in the supplied parent entry, while this separate scope Reader remains part of the actual projector.
+
+INT adopts the factual correction. Preserve the sealed earlier input as history and use the explicit supplemental correction. The proposed isolated no-hyperlink profile does not visit this branch, which must be stated as an input-profile restriction rather than absence of a Reader. No source change, general hyperlink support, parser execution or G3/G4 credit follows. The real run-source retention continuation is supplied separately. Register this F353 documentary remediation in S96.1. Different assessment of the resulting normal contract remains required. NextQ737.
+
+
+## Q-S961-INT-737, reconcile exact ingress acceptance payload spelling
+
+Independent affected composition pass2 found0 defects,0 smells,1 nitpick, report .claude/reviews/F-X346-q734-q735-acceptance-payload-composition-pass-2.md SHA2565a7438368fcbfeee48a1df4266ab4dd9a38ea28a153da4073e52e2262b31c0fd. N1 cites Q735 PROPOSAL25 tuple-wrapper names versus Q734 PROPOSAL98 struct variants. Q734 owns this payload, and its intended provenance is coherent, but repeated Rust-shaped declarations differ. Root fully read the report.
+
+INT adopts the recommendation for a narrow bound documentary correction: preserve both sealed packets and replace the adopted Q735 tuple-wrapper spelling with the exact Q734 struct-variant enum. No new wrapper types, semantics, arity, stage, source change or operation. Independently assess the affected correction before dependent source authorization. Q734 adoption is pending this closure. Source/runtime/funding/provider/full B2/formal/final remain open. Register this F346 remediation in S96.1. NextQ738.
+
+
+Q-S961-INT-734 and Q-S961-INT-737 contracts adopted after normal13/24 direct pins and correction11/6 pins, exact forward/inverse/full diffs, and different clean ingress pass1 plus affected pass3 at0 defects,0 smells,0 nitpicks. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q734-Q737-ROOT-ADOPTION-20261123.json records Root consumption and exact bounds. Q734 owns exact struct variants, superseding Q735 stale tuple-wrapper wording without new types. Genuine one-token ingress preserves standalone mappedNone, one ledger, paid complete child linkage and cleanup, actual old error priority and all-push acceptance. Retained owner ACK may resume selected conditional source, not actual application or runtime before source seal/review. Actual child/member/parent/survivor, funding/provider/full B2/formal/final remain open. No formal status change. NextQ738.
+
+
+F353 Q694 bounded real prepared-reader reduction adopted after normal10/33 pins/16 reproduced Source141 excerpts and different0 defects,0 smells,0 nitpicks. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q694-READER-REDUCTION-ROOT-ADOPTION-20261123.json records exact limits. Existing WordXmlInput gets checked descriptor-only bounded windows with fill_buf/consume/len/chunks agreement. Actual Simple capture and paragraph run/raw retention through Complex projection are located. Q736 corrects the hyperlink-scope Reader inventory. The real prepared producer, complete parser/cursor bridge and full metric-current completion remain pre-source gates. Second production capture instantiation is still unimplemented. No F353 plan approval, claim, source lease, provider/funding or formal/final credit. NextQ738.
+
+
+## Q-S961-INT-738, carry the pre-factory physical packet through Simple output
+
+Retained source owner found the adopted Simple output at Q728 PROPOSAL21 has an optional birth and a post-factory captured stage output, but no owned input for the complete pre-factory physical packet. Survivor38 PROPOSAL18-44 requires that packet at the source-retention helper, while its stage at74-80 already requires the actual constructor-issued source receipt. Root inspected both declarations. Inventing a receipt before the constructor or carrying only birth loses the genuine capture/domain chain.
+
+INT adopts the minimal cohesive private output amendment, physical: Option<LegacyCapturedPhysical>, as an owned pre-factory input consumed once by actual source retention. The separate captured stage slot remains only the actual successful factory output. Preserve helper/public arities, one stage/birth/domain, existing model/cfg/old None schedule, original Pending and semantic Result priority. A bounded exact caller/move amendment and different assessment precede dependent source edits. No second capture, receipt, wrapper, clone or source grant. Register this F346 remediation in S96.1. Actual source/type/borrow/runtime/parent/survivor/funding/provider/full B2/formal/final remain open. NextQ739.
+
+
+Q-S961-INT-738 exact physical-input contract adopted after normal6/5 direct pins authenticate and different independent0 defects,0 smells,0 nitpicks, report SHA256cad61fb312a144d476aaa55469b4ac7dcaa4ae43f653909a12b081f58b31df3e. One owned physical input supplies the completed packet to existing Simple output before actual source construction, separate from post-factory captured stage. One packet/birth moves summary to body to existing six-input helper, then genuine constructor receipt and all-push stage acceptance. Source owner ACK precedes dependent retained edits. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q738-ROOT-ADOPTION-20261123.json. Actual source/borrow/runtime/parent/member/survivor/funding/provider/full B2/formal/final remain open. No formal status change. NextQ739.
+
+
+## Q-S961-INT-739, hand completed derived measurement to copy preparation
+
+The bounded prepared-producer author found a missing private handback in adopted contracts. G4 CONTRACT35 obtains prepare eligibility through map/facts, with its unchanged four operands, while complete at37 first receives chunks. Complete-image CONTRACT55-61 defines DerivedFieldImage with facts, raw_len, atoms and producer but no completed derived measure, and75 requires an actual derived parse. Semantic closure CLOSURE-MATRIX109-150 returns Measured and keeps prepare/complete without specifying how that actual completed current/summary reaches the row. Original facts.current cannot stand in for changed derived current. Root inspected those exact declarations.
+
+INT adopts a bounded private record amendment: stage the actual same-window completed DerivedFieldMeasure in that same genuine derived image/map row after measure succeeds, bound to its actual operation, collector, current owner, frame and complete image. Existing prepare consumes its eligibility through that row, without new parameters, public certificates, ambient queues or renewed grants. Exact clipping, clone/move, error, live revalidation, no-copy/replay and once-per-actual-buffer rules must be specified in the normal producer contract and independently assessed before dependent source. Actual materialization remains the sole earning event. Register this F353 remediation in S96.1. Source/type/borrow/fullmetric/runtime/G3/G4/funding/provider/formal/final remain open. NextQ740.
+
+
+F353 Q694 bounded parser/cursor bridge adopted after normal10/24 direct pins and reproduced18-site equation, different independent0 defects,0 smells,0 nitpicks, report SHA2563f44b5694dd41b57240f6c7cd885687d6200d8bc149c3c03661dd788de3cc6a4. Existing five-input paragraph takes one optional concrete frame instead of the cursor operand, using its same cursor, genuine remaining projection and substantive existing mapped capture method item. Noncapture proofs take actual nongeneric remaining/logical observations with old checks and arities, decoder confirmation stays slice-only. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q694-CURSOR-BRIDGE-ROOT-ADOPTION-20261123.json. Full private/protected caller census, HRTB/borrow compilation, complete Simple adaptation, actual prepared producer/full metric and genuine two production Reader instantiations remain required before source acceptance. No F353 approval, source lease or formal status change. NextQ740.
+
+
+## Q-S961-INT-740, correct tracked F353 contract prose at line1331
+
+Actual prose_check flags the newly mirrored sole-plan line1331 for a prose semicolon. INT adopts a sentence separator correction in that tracked copy only. The exact before/after is recorded in .claude/scratch/S96.1-restart-20261116-1/F353-Q740-Q743-PROSE-CORRECTION-20261123.json. Preserve original sealed normal/review operands. No product or substantive contract change, source execution or acceptance follows. Register this F353 remediation in S96.1 and rerun the prose gate. NextQ741.
+
+
+## Q-S961-INT-741, correct tracked F353 contract prose at line1357
+
+Actual prose_check flags the newly mirrored sole-plan line1357 for a prose semicolon. INT adopts a sentence separator correction in that tracked copy only. The exact before/after is recorded in .claude/scratch/S96.1-restart-20261116-1/F353-Q740-Q743-PROSE-CORRECTION-20261123.json. Preserve original sealed normal/review operands. No product or substantive contract change, source execution or acceptance follows. Register this F353 remediation in S96.1 and rerun the prose gate. NextQ742.
+
+
+## Q-S961-INT-742, correct tracked F353 contract prose at line1359
+
+Actual prose_check flags the newly mirrored sole-plan line1359 for a prose semicolon. INT adopts a sentence separator correction in that tracked copy only. The exact before/after is recorded in .claude/scratch/S96.1-restart-20261116-1/F353-Q740-Q743-PROSE-CORRECTION-20261123.json. Preserve original sealed normal/review operands. No product or substantive contract change, source execution or acceptance follows. Register this F353 remediation in S96.1 and rerun the prose gate. NextQ743.
+
+
+## Q-S961-INT-743, correct tracked F353 contract prose at line1371
+
+Actual prose_check flags the newly mirrored sole-plan line1371 for a prose semicolon. INT adopts a sentence separator correction in that tracked copy only. The exact before/after is recorded in .claude/scratch/S96.1-restart-20261116-1/F353-Q740-Q743-PROSE-CORRECTION-20261123.json. Preserve original sealed normal/review operands. No product or substantive contract change, source execution or acceptance follows. Register this F353 remediation in S96.1 and rerun the prose gate. NextQ744.
+
+
+## Q-S961-INT-744, bind the real copy core to the explicit joined frame
+
+The prepared-producer author found a second missing exact private callable. Frame-routing CONTRACT113 requires a substantive private joined composition body with the same frame, but supplies no exact declaration. Actual Source141 document.fixed.rs7356-7379 compose_sources_classified accepts only pieces and builds assembly internally. Scalar-lock CONTRACT15-40 and semantic closure CLOSURE-MATRIX168 require explicit stack ownership, so public calls or ambient frame presence cannot supply that missing argument. Root inspected the exact actual core and adopted routing row.
+
+INT adopts the minimal private reconciliation: refactor that existing substantive classified copy core to accept the genuine already-built SourceAssembly and actual borrowed ProducerCallFrame. Existing public ordinary and additive entries own their real root frames, while actual private joined callers pass their existing frame. Preserve source_assembly once in original order before sticky/admission, actual typed errors, all old guards and one prepare/complete/materialization algorithm. Producer facts and completed measurement stay in that private assembly/map channel. No public argument, new forwarding-only facade, ambient frame or second copy. The exact return/signature/caller and both-outcome Pending equations require the normal producer contract and different assessment before source. Register this F353 remediation in S96.1. Source/type/borrow/caller/fullmetric/runtime/funding/provider/G3/G4/formal/final remain open. NextQ745.
+
+
+## Q-S961-INT-745, preserve standalone and joined pending copy frontiers
+
+Prepared-producer both-outcome analysis found a missing return boundary after Q744. G4 CONTRACT47 and sole-plan820 require standalone metadata Pending to finish old checks/reservation then return Err before materialization. A joined Pending instead needs the real unqualified temporary copy for later old errors. Routing CONTRACT113 preserves that distinction, while scalar-lock CONTRACT18-25 supplies frame identity and Pending only. The proposed shared Source-returning classified core cannot choose those distinct copy outcomes from frame presence or serial without an undeclared mode. Root adopts this cited gap without inventing such a flag.
+
+INT selects the minimal substantive preparation and owned pre-copy handback. The common preparation performs old checks/reservation once and returns before copy. Actual standalone and joined callers make their existing G3 continuation choice at that genuine boundary, followed by one shared substantive actual copy completion where required. No check replay, purpose flag, callback, ambient owner, second buffer or public argument. Explicitly amend Q744 prospective private return/callable in the normal contract, with exact old-only versus qualifying G4 transaction, error/partial-effect and allocation ordering. Different assessment and Root adoption precede source. Register this F353 remediation in S96.1. Full producer/borrow/caller/metric/runtime/G3/G4/funding/provider/formal/final gates remain open. NextQ746.
+
+
+## Q-S961-INT-746, pass the real local input into Complex coverage completion
+
+Source owner found the selected shared LegacyCoverageReadOutput has only state/budget at source-closure PROPOSAL67-70 and ComplexFieldProjection uses that same channel at93. Q728 PROPOSAL25 requires actual input in LegacyCoverageFieldCompletion. Q732 PROPOSAL11 prohibits putting the local input borrow into owned state/query/scope. Root inspected these exact declarations. Run sources or numeric IDs cannot reconstruct the actual Root input at projection.
+
+INT adopts the minimal separate coverage_input: Option<&[u8]> field on existing lifetime-bearing ComplexFieldProjection, borrowing only for that synchronous projection. Keep the existing state/budget pair, all function/public widths and owned layouts unchanged. The real root local getter supplies Some only with proved same input, and ordinary or unproved inner contexts supply None with coverage debt unavailable. Every actual projection literal/destructure must be enumerated and its existing input owner/lifetime proved. No source copy, backwards reconstruction, borrowed owned state or new carrier. A bounded exact input/caller/lifetime/payment contract and independent assessment precede dependent projection edits. Register this F346 remediation in S96.1. Actual source/type/borrow/runtime/parent/member/funding/provider/full B2/formal/final remain open. NextQ747.
+
+
+Q-S961-INT-746 exact synchronous projection-input contract adopted after normal8/4 direct pins/6 reproduced frozen ranges and different independent0 defects,0 smells,0 nitpicks, report SHA25615ce1eaf948ab474117162d94832d9520d38baf992f2e7e150d1c7fcd951da22. Existing transient ComplexFieldProjection gets optional actual local input borrow, genuine Root Q732 Some only, ordinary or unproved inner None and unavailable debt. State/budget pair and all owned layouts/function widths remain unchanged. Five explicit occurrences and two unchanged .. destructures are classified. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q746-ROOT-ADOPTION-20261123.json. Owner ACK precedes dependent retained projection edits. Source/borrow/runtime/parent/member/survivor/funding/provider/full B2/formal/final remain open. No formal status change. NextQ747.
+
+
+## Q-S961-INT-747, name the shared Simple selector and byte append APIs
+
+Independent Simple contract pass1 found1 defect,0 smells,0 nitpicks, report .claude/reviews/F-X353-q694-simple-input-adaptation-contract-pass-1.md SHA256d79844b72ecd49f48169f158fdd928bf432b905f140802a95c290c33118217c0. D1 cites PROPOSAL19/39/91: new byte append and shared selector have duties/operands but no exact names, receivers, output or return/error handoffs. Root fully read the report.
+
+INT adopts the recommendation to select exact substantive method/function signatures and ordinary/prepared equations. Keep the ordinary selector signature/coercion, same Reader/config/count/error projection and one shared loop. Preserve old source-copy allocation placement and no new recoverable ordinary append failure. An exact bounded normal correction, independent affected assessment and Root adoption precede source. No new source or protected body change. Register this F353 remediation in S96.1. Full Complex/producer/source/runtime/funding/provider/formal/final remain open. NextQ748.
+
+
+F353 complete Simple input adaptation and Q-S961-INT-747 callable correction adopted after normal10/29 direct pins and correction5/5 pins authenticate, full19-call equation reproduced, and different affected pass2 at0 defects,0 smells,0 nitpicks. The original pass1 D1 remains historical. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q747-SIMPLE-ROOT-ADOPTION-20261123.json. One concrete input grammar, protected ordinary selector/coercion/EOF/error and late source-copy order, exact append_to and shared selector signatures govern. Current stays provisional until full factory/whole-window completion. Full Complex/producer/source/caller/type/borrow/runtime/funding/provider/G3/G4/formal/final remain open. No F353 whole-plan approval, source lease or formal status change. NextQ748.
+
+
+## Q-S961-INT-748, provide the real Source-operation owner at copy completion
+
+Independent prepared-producer pass1 found1 defect,0 smells,0 nitpicks, report .claude/reviews/F-X353-q694-prepared-producer-contract-pass-1.md SHA2569ecdda60e07c948e037c4a75d7e9243f6113886572219fe356c832c767583e0c. D1 cites CALLABLES15/19: completion takes only WordOperationWork but constructs ScopedWordSource, whose actual Source141 materializer clones ScopedWordOperation.identity. Assembly and frame registry/serial do not supply that actual identity. Root fully read the report.
+
+INT adopts the minimal actual-owner channel: consuming PreparedComposedSource completion receives the actual same ScopedWordOperation instead of only its work field, at the same private operand count. Use that owner for its real work transaction and existing Source identity at the actual original construction frontier. No new identity/token/ambient lookup, public argument or second copy. Specify exact owner/caller/lifetime and clone/drop timing for qualifying preparation and OldAlreadyReserved, preserving standalone Pending before materialization and old-only Source-field order. Keep the explicit G4 capacity/generation proof gates. A bounded normal amendment and independent affected assessment precede adoption or source. Register this F353 remediation in S96.1. Source/type/borrow/caller/metric/runtime/funding/provider/G3/G4/formal/final remain open. NextQ749.
+
+
+F353 producer Q-S961-INT-739, Q-S961-INT-744, Q-S961-INT-745 and Q-S961-INT-748 bounded contracts adopted after normal11/13 direct pins plus correction9/5 pins, governing section snapshots and full edit/inverse/diffs authenticate, different affected pass2 at0 defects,0 smells,0 nitpicks. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q739-Q744-Q745-Q748-PRODUCER-ROOT-ADOPTION-20261123.json. Same-row final measured handback, explicit assembly/frame, real reservation-state pre-copy handback and actual Source-operation completion owner govern. Arc-backed capacity/generation/locking stability, same-owner pairing and complete caller/source feasibility remain REQUIRED UNPROVED stop gates. No post-choice new metadata or dropped mandatory positives. Full Complex/source/runtime/funding/provider/G3/G4/formal/final remain open. No F353 plan approval, source lease or formal status change. NextQ749.
+
+
+## Q-S961-INT-749, bind captured bookmark members to actual neighbouring runs
+
+Retained source owner found a resolver composition gap. Corrected event-domain PROPOSAL9/31 declares real BeforeRun/AfterRun targets, while member-route PROPOSAL23 and PRODUCER-CONSUMER11 require component/event boundary identity without the exact binding from each Empty bookmark to real direct runs. Root inspected those declarations. A range, name or CT_R/projected index cannot create that identity.
+
+INT adopts producer-issued nearest direct-run neighbours in the SAME actually completed fldData component. Each actual supported Empty member retains one physical occurrence with BeforeRun(next real direct r) and AfterRun(previous real direct r) anchors, using the actual ordered capture tape and checked prepaid member-by-run work. Missing neighbours are genuine only after complete producer proof. Include actual paired and Empty direct r occurrences as neighbours, without inventing a supported component from an unsupported run. Eligible named starts match BeforeRun(Begin) or AfterRun(Begin), counted once per actual member. Full ID multiplicity and eligible-start ambiguity are evaluated on the complete census before later external whitespace/source predicates. Two eligible starts remain Ambiguous even if one later gap fails. Initial AfterRun/internal query profiles remain unavailable.
+
+A bounded exact producer/consumer/birth/custody/payment and semantic-stage amendment plus independent assessment precede dependent boundary/resolver edits. Canonical Q675 stays unchanged, no name/ID decoding, second capture/iterator, fresh authority or duplicate membership. Register this F346 remediation in S96.1. Actual source/borrow/runtime/member/parent/survivor/funding/provider/full B2/formal/final remain open. NextQ750.
+
+
+Q-S961-INT-749 exact captured-neighbour contract adopted after normal6/5 direct pins and different independent0 defects,0 smells,0 nitpicks, report SHA256f420e91806edfa049a520060d1f6bdb6d52d7c6f499f8dc8f881261e4d08f24b. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q749-ROOT-ADOPTION-20261123.json. One physical member retains nearest real direct-run neighbours in its same genuine complete source/component domain. Existing paid linear memberpass covers zero-run visits, additional checked product covers nested comparisons. Complete candidate/fullID ambiguity precedes later whitespace/source predicates. Canonical Q675 and unsupported initial AfterRun/internal profiles remain unchanged. Owner ACK precedes retained dependent resolver edits. Actual source/type/borrow/runtime/member/parent/survivor/funding/provider/full B2/formal/final remain open. No formal status change. NextQ750.
+
+
+## Q-S961-INT-750, preserve later same-key scalar spending outside preparation
+
+Independent Q745 stability pass1 found1 defect,0 smells,0 nitpicks, report .claude/reviews/F-X353-q745-owner-stability-contract-pass-1.md SHA25694749388a35bd5010724cd49e9aaf265f23d829c013108184c7875df392c0b96. D1 cites MUTATION-MATRIX5/14 and PROPOSAL29: the blanket no-balance-access and no-additional-debit language also excludes required later authenticated G=0 spending of genuine prior B outside a live prepared handback. Root fully read the report.
+
+INT adopts the correction. Limit the strict structural/capacity and fixed-balance embargo to the live preparation-to-completion seam. Preserve the adopted actual later scalar route with genuine current Field/key authentication, same normalized mutex, old base first, only that key B for the remainder, simultaneous C consumption and allowance/emitted update, G zero and no global free credit or replay. Name exact owner/callable/demand gates still unclosed rather than prohibiting that required route. Add meaningful residual-B later-spend and wrong-key/replay/live-seam controls. Bounded normal correction and independent affected review precede adoption or source. Register this F353 remediation in S96.1. Actual source/borrow/caller/funding/provider/G3/G4/runtime/formal/final remain open. NextQ751.
+
+
+F353 bounded Complex final metric contract adopted after normal10/26 direct pins, actual protected numbered body and two-helper-call equation authenticate, different independent0 defects,0 smells,0 nitpicks, report SHA256d61f19d2a4e1f1e65cf184d2dcb5b259c383495e1218f0b2ce27eb3b467902d2. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q694-COMPLEX-ROOT-ADOPTION-20261123.json. Same actual Field carries provisional current and real final shape-sensitive Summary through splitter/source/COW/forwarded work and whole paragraph Result. Existing projection width1/Q746 fields and helper width7/protected None remain. Mandatory isolated positives, actual current/window/source/caller/cfg/type/borrow/runtime/funding/provider/G3/G4/formal/final gates remain open. No F353 whole-plan approval, source lease or formal status change. NextQ751.
+
+
+## Q-S961-INT-751, keep each captured query with its own member domain
+
+Source owner found an exact partition handback gap before merged-batch resolution. Survivor38 PROPOSAL117 retires source_id/owner_id at the finisher, Q735 puts compact queries and members in separate batch fields, and Q749 requires genuine source/component partition before comparing local run keys. Root must not restore retired IDs or discover ownership from equal ranges.
+
+INT adopts one existing pending-origin record per actual captured contribution: LegacyPendingBookmark::Captured owns optional compact query and actual member domain as siblings. Member-only NoOwnForm remains a record with queryNone, and whole-batch append moves records intact. This explicitly replaces the separate captured_members batch field and captured-query-only payload interpretation. Query never owns or clones the domain, no new identity/index/arena/carrier is introduced, and full ID census includes every record before query resolution or consumption. Exact shared-variant/producer/append/census/resolver/error/payment closure needs a bounded normal amendment and different assessment before source. Register this F346 remediation in S96.1. Actual source/borrow/runtime/parent/survivor/funding/provider/full B2/formal/final remain open. NextQ752.
+
+
+Q-S961-INT-751 exact captured contribution partition adopted after normal6/5 direct pins and different independent0 defects,0 smells,0 nitpicks, report SHA2564d347484a8a5aadaa482381846f0925fd0dab7f1931f915e7091b9e34cf65c55. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q751-ROOT-ADOPTION-20261123.json. One existing Captured variant owns optional compact query and actual member domain as siblings. Separate batch captured_members storage is superseded, whole records move through one pending origin channel, including queryNone members in the full census before own-sibling resolution. No retired-ID/range lookup or new identity. Actual new enum size and growth fees remain required. Owner ACK precedes dependent retained edits. Actual source/type/borrow/runtime/parent/survivor/funding/provider/full B2/formal/final remain open. No formal status change. NextQ752.
+
+
+F353 Q-S961-INT-745 and Q-S961-INT-750 bounded stability amendment adopted after original7/direct27 and correction15/direct13 authenticate, all literal forward/inverse edits and four complete diffs reproduce, four documentary ranges match and different affected pass2 reports0 defects,0 smells,0 nitpicks. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q745-Q750-STABILITY-ROOT-ADOPTION-20261123.json. Strict B0, key/capacity and structural custody apply only while the prepared handback is live. Recompute actual shared old scalars under the same normalized mutex. After consumption/drop preserve real authenticated same-key later scalar demand with G zero, old base first, simultaneous own-B debit and no globally free credit. Actual owner/caller/demand/current Field/generation/lock/capacity/source, funding/provider/runtime/G3/G4/formal/final gates remain open. No source lease, whole-plan approval or formal status change. NextQ752.
+
+## Q-S961-INT-752, remove the adoption mirror trailing blank line
+
+The actual git diff --check gate identified a new blank line at EOF in .claude/plans/F-X353-design.md:2147 after Root mirrored the Q745/Q750 protocol. INT adopts removal of that trailing blank line, preserving all contract text and immutable evidence. Root applied the bounded whitespace correction. Recheck prose and diff before checkpoint. No product, formal status or acceptance change. NextQ753.
+
+F353 bounded prepared reader/producer composition independently assessed at0 defects,0 smells,0 nitpicks after all87 ordinary members and147 immutable direct pins authenticate. The mutable plan pin remains historical. Report4a76aab7cc564bb394fc44ad2b9f8bc6a3d4750aaba1be7fb2d6e380ed0bdb58, Root full consumption receipt .claude/scratch/S96.1-restart-20261116-1/F353-COMPOSITION-ROOT-ADOPTION-20261123.json. Genuine F362 LOCAL and exact F331/F360 ancestry remain claim barriers. Actual caller/type/borrow/current owner/generation/capacity/demand/lock/source/funding/runtime/G3/G4/formal/final proofs remain open. No whole-plan approval, source lease or status change. NextQ753.
+
+## Q-S961-INT-753, make the same-event semantic marker handoff production-capable
+
+Source preparation found an exact missing callable at the adopted Q675 direct semantic-marker seam. Sole-plan lines3668-3684 require the same actual opening measurement for coverage without constructing the historical observer, yet name only a wider LegacyFormObservation::marker. Source189 text.rs15982-15990 opening and16089-16103 marker are inside the historical cfg(test) impl. The actual two direct semantic branches at23536-23563 and23722-23749 invoke that instance only under cfg(test). No concrete production coverage-only invocation or shared measurement/fanout ownership recipe is selected. Root inspected these exact frozen extents. No executed regression or inability claim beyond that boundary is inferred.
+
+INT adopts a bounded exact production-capable same-event handoff amendment. Preserve actual old attribute selection, capture, marker append, source/event identity and geometry allocation schedule. Measure the actual event opening once and feed the real semantic marker and new collector without constructing or enabling historical state. When historical geometry is actually requested, reuse the same measured value for its old recording. Keep original cfg/model layouts and old controls, ordinary None and error/Pending order, one existing ledger and paid new metadata. Specify exact existing producer/callable operands and all affected cfg callers, with no second scan/capture/parser, fabricated observer, new public argument, forwarding-only wrapper or identity. A bounded normal and different review precede adoption and owner ACK. Source owner pauses only dependent marker edits and may continue independent resolver/seal work. Full source/runtime/funding/provider/B2/formal/final remain open. NextQ754.
+
+## Q-S961-INT-754, preserve the Empty bookmark capture ordering
+
+Q753 source-contract analysis found a distinct ordering error in the adopted Q675 prose at sole-plan3672. It describes both Start and Empty semantic-marker recording after successful old capture. Actual frozen Source189 text.rs23536-23559 captures Start raw before appending and observing the marker, while23730-23744 appends and observes Empty before the fallible capture_empty_element call. Moving that Empty capture earlier or publishing its staged metadata before whole old success would change the selected error and allocation schedule. Root has inspected both exact extents. No executed failure is claimed.
+
+INT adopts preservation of the actual asymmetric branch order. The Q753 exact normal must name Start-after-capture versus Empty-before-capture staging explicitly. Empty marker metadata remains provisional, and a later actual old capture or paragraph Err discards it and wins. Complete scope/export is allowed only after the entire old paragraph Result succeeds, with earliest Pending preserved. No reorder, second capture, successful partial scope, original test change or new early Result. Include a genuine Empty late-capture-error discriminator as UNRUN until actual execution. Register this F346 remediation in S96.1. Independent affected review, Root adoption and owner ACK precede dependent source edits. Full source/runtime/funding/provider/B2/formal/final remain open. NextQ755.
+
+## Q-S961-INT-755, correct the actual baseline source descriptors
+
+Source preparation found inherited descriptive mismatches at .claude/scratch/F-X346-q675-actual-baseline-admission-run1-20261123/APPLIED-SOURCE-AUTH.json:29195 and:29259. The selected14 document/text images and hashes correctly identify the actual219 baseline with two new tests, and fresh_Rust_Cargo agrees. Their same_bytes_as_prior strings still identify older Source189 bytes. Root independently reproduced all14 actual image hashes and both prior-image differences. This is a source-receipt description defect, not changed code or failed runtime.
+
+INT adopts removal of only those two stale descriptive keys in a separate corrected14 documentary view. Preserve immutable original receipts and every actual image, byte count, hash, fresh220 row and runtime result. Correction normal .claude/scratch/F-X346-q755-baseline-source-description-correction-20261124 retains exact edits,14 opaque image hash proofs and direct source-receipt pins. Different assessment and Root adoption precede treating that view as corrected authority. No baseline or executable is regenerated and no product/runtime/formal status changes. Register this F346 remediation in S96.1. NextQ756.
+
+F346 Q-S961-INT-755 corrected source-descriptor view adopted after normal6/direct2 and literal forward/inverse authenticate, all14 original actual image identities remain unchanged and different review reports0 defects,0 smells,0 nitpicks. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q755-ROOT-ADOPTION-20261124.json. Remove only two inherited same_bytes_as_prior claims from the separate corrected14 view. Actual219 images/fresh220/source/runtime receipts remain immutable. Main source/application/review/compiler/runtime/provider/full B2/formal/final gates remain open. Q753/Q754 marker handoff still pending. No formal status change. NextQ756.
+
+F346 Q-S961-INT-753 and Q-S961-INT-754 bounded marker handoff adopted after normal10/direct27 and ten finite source extents authenticate, different pass1 reports0 defects,0 smells,0 nitpicks. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q753-Q754-ROOT-ADOPTION-20261124.json. Re-home the substantive nongeneric opening kernel with exact old three Option projections. The same substantive free marker operation is production4/test6, with historical index/borrow cfg-only and current real ID+range census only. Preserve Start-after-capture versus Empty-before-capture staging and no export before whole old success. Additional38 proof and16 record work plus actual growth remain separate from every binding/root/end/census fee. Existing owner must ACK before dependent private source work. Actual source/application/review/compiler/runtime, Q732 generic bridge, canonical/typed/child and name/kind/lineage/funding/provider/full B2/formal/final remain open. No formal status change. NextQ756.
+
+## Q-S961-INT-756, replace the unreachable Empty capture error obligation
+
+Root inspected the exact concrete capture_empty_element path at frozen core raw_xml.rs479-483. It constructs quick_xml0.41 Writer<Vec<u8>>, emits Event::Empty and returns the buffer. The pinned Writer constructor120-131, event dispatch261-309 and write/write_wrapped311-332 route only to the installed toolchain Vec write_all implementation481-507, which extends and returns Ok. Thus the Q754 and Q753 TEST-MATRIX requested recoverable capture_empty_element Err fixture is not available on this selected concrete path. Old allocation/panic limits remain real and are not turned into a Result failure. This is an invented test-obligation defect, not an executed product failure.
+
+INT adopts replacement of that exact unreachable fixture by source-backed proof of the actual Empty hook-before-capture allocation/order boundary and a genuine later reachable semantic paragraph error after staged marker work. Preserve the old Empty capture, copies and entire old Result schedule. Do not add a failing writer, purpose flag, semantic fault hook or fake allocation error just to satisfy the old prose. Original Q753/Q754 packets and reports stay immutable, with the affected test contract corrected in a separate normal and independently assessed before adoption. All reachable late old-error and no-partial-export obligations remain. Register this F346 remediation in S96.1. NextQ757.
+
+## Q-S961-INT-757, prove the late error passes admission and reaches the marker
+
+Source preparation found that its unrun late-error fixture is malformed unfinished-run XML. The new observing admission runs before the semantic paragraph, so that input may fail before any marker receipt. It cannot establish a staged late semantic error merely from Err. Root inspected frozen text.rs23706-23724 and33098-33125: a well-formed later commentRangeStart with a non-integer Word id reaches required_word_i32_attribute and its actual parse error when that semantic branch executes. Actual observing admission and same-instance marker reach must still be proved, not inferred from a separate parse.
+
+INT adopts a discriminating own-test revision using genuine well-formed semantic failure and the real admission/read-output path. Preserve malformed XML only as accurately named admission-error coverage. The late case must establish actual admission success and the real prior marker or staged scope in that SAME parent read before the old integer error, while proving no successful export. Use actual substantive parser/collector interfaces and source-backed expected error. No fake Reader/marker/balance, new old-error hook, purpose flag or helper that only forwards. The exact primary input .claude/scratch/F-X346-q756-q757-late-error-inputs-20261124 supplies the functional boundary. Keep this case UNRUN and open until actual execution. New test-body changes receive independent source assessment before Root applies or compiles. Register this F346 remediation in S96.1. NextQ758.
+
+F346 Q-S961-INT-756 and Q-S961-INT-757 bounded test-contract correction adopted after normal23/direct21 and four complete forward/inverse document equations with eight diffs authenticate, different pass1 reports0 defects,0 smells,0 nitpicks. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q756-Q757-ROOT-ADOPTION-20261124.json. Preserve concrete Empty allocation/copy/OOM/panic/order, with no invented recoverable Vec-write fault. Genuine late-error evidence must use the same actually admitted parent read and real prior Empty ID/range, then reachable semantic error/no successful export. The bad-comment candidate and source remain UNRUN. Healthy Pending in that control does not prove earlier metadata Pending versus old Err. Kernel/fees/cfg/production unchanged. Actual source/review/compiler/runtime/funding/provider/full B2/formal/final remain open. No formal status change. NextQ758.
+
+## Q-S961-INT-758, keep unused historical birth helpers test-only
+
+Independent flat captured source pass1 found D1 at fixed text.rs17025/17109/17150/17164 and historical consumers17202/17246/17268/17851 in source316. Removing cfg(test) from the whole LegacyRunBirth impl promotes compose, boundary and range without actual production consumers. The current production route needs map_complete_range only. This is a static dead-code and historical-scope defect, not an executed compiler result. Report .claude/reviews/F-X346-flat-captured-profile-source-pass-1.md SHA2565272ab41f067e3ebb2ffd0240b251f6c5bca13a982c49575029b0f4620ccdda6.
+
+INT adopts restoring test-only compilation for those three historical methods or their separate historical impl while leaving the actual production map_complete_range available. Preserve bodies, layouts and old call order. No lint allowance, artificial production call, wrapper or expanded feature. Separate retained repair and independent affected source assessment precede application and actual library/check/clippy gates. Register this F346 remediation in S96.1. NextQ759.
+
+## Q-S961-INT-759, remove the unused scope identity allocation
+
+Independent source pass1 found S1 at source316 fixed text.rs15721/15873/15877/15883/16535. LegacyMarkerScope allocates one byte and stores a zero solely so a later is_empty check can identify nonempty storage. No identity value/address comparison or actual scope join consumes it. Actual input pointer/length, content, completion and sibling custody carry the current bounded proofs. This is an unnecessary allocation/request/failure frontier, not implemented broader lineage.
+
+INT adopts removing the sentinel field, allocation and is_empty check from this bounded profile. Preserve genuine current-input, missing-stage, actual End/whole-success, producer completeness and custody checks. Do not replace the allocation with an invented identity or default-true seal. Retain the selected bounded32-work root bookkeeping where actual scalar work remains. Omit only the future actual one-byte request when its allocation is removed, never refund or renew spent quota. Use revised actual metadata widths at real growth sites. Canonical/child lineage remains open until actual producers/consumers exist. Update own unrun expectations only where actual costs change, with no old-test edits or weakened semantic assertions. Separate retained repair and independent affected review precede application. Register this F346 remediation in S96.1. NextQ760.
+
+## Q-S961-INT-760, align the current source descriptors with the Empty copy proof
+
+Independent source pass1 found N1 at sealed source316 HND.md9 and SOURCE-CALLER-AND-OWNERSHIP.md29. These current descriptions still call Empty capture fallible despite the adopted Q756 concrete Writer<Vec> no-recoverable-IOError proof and corrected later semantic-error case. This is stale source-handoff wording.
+
+INT adopts concrete Empty capture/copy wording in corrected current descriptor views, retaining real allocation/copy/OOM/panic limits and hook-before-copy order. Preserve immutable source316, original normals and ended reviews. Do not restore an impossible fault test. Correct both descriptors with the source repair, then independent affected reassessment must reach zero defects, smells and nitpicks before Root application. Register this F346 remediation in S96.1. NextQ761.
+
+## Q-S961-INT-761, distinguish typed normal authorship from source implementation
+
+INT found inaccurate provenance at .claude/reviews/F-X353-q694-q732-typed-binding-contract-pass-1.md:11. It names q655_q656_design_resume as the source and normal implementer. q655 authored the F353 typed-binding normal, whose implementation is still unperformed. The inspected F346 source316 was authored by cleanup78_inventory. Root supplied imprecise role wording in the review task, which caused this description. The independent reviewer did not author either item and the bounded semantic assessment is unchanged.
+
+INT adopts a reviewer-authored provenance correction addendum that names the actual normal author, actual candidate source author and unimplemented typed-binding state separately. Preserve the original ended report/hash and no source/runtime claim. This is a bounded factual correction, not a confirmation review or new source assessment. Root will authenticate and consume the addendum before adopting the clean typed contract. Register this F353 documentation remediation in S96.1. No source, formal status or test outcome changes. NextQ762.
+
+## Q-S961-INT-762, use stable cfg statements for the marker calls
+
+Actual two-crate cargo check exits101 before any body execution. At actual text.rs25684 and25924, cfg(test) attributes on call-argument expressions produce E0658 and expression-removal errors, with E0061 extra-argument cascades at25680/25920. These are one implementation defect repeated at the two semantic-marker sites, not six separate causes. Diagnostic evidence is retained in .claude/scratch/F-X346-flat-captured-profile-run1-20261124/UNIQUE-COMPILER-MESSAGES.json. This is a compiler failure, not intended RED.
+
+INT adopts stable cfg-gated whole statements/blocks for the production4/test6 calls. Prepare the genuine position/output once after existing guards and debits, then compile exactly one correct call for the build. Preserve cfg-only historical index/borrow, same marker, one kernel, payment, actual Start/Empty timing and public widths. No unstable feature flag, new purpose mode, wrapper, duplicate getter or operation. Retained repair and independent affected source review precede Root application and missing actual gates. Register this F346 remediation in S96.1. NextQ763.
+
+## Q-S961-INT-763, inspect the real Field source in the standalone test
+
+Actual check reports E0599 at actual text.rs37077 in an own new unrun test. Field has no source_map method, so that assertion cannot compile. No body, catalogue or baseline artifact was produced. This is a new test API-use defect, not a demonstrated production map regression.
+
+INT adopts checking the same actual Field and its existing parsed-source representation or already existing accessor to assert that the standalone old map remains absent. Use actual private model definitions already in the retained T source. Do not invent a production getter, clone a source, fabricate a map or remove/weaken the assertion. Preserve input and other assertions. Separate retained source repair and independent assessment precede recheck. Register this F346 remediation in S96.1. NextQ764.
+
+## Q-S961-INT-764, remove the unused mutable test birth binding
+
+Actual check warns unused_mut at actual text.rs37256 in an own new unrun test: birth does not need mutable binding for its actual mapping call. This strict-gate finding is distinct from the compiler errors.
+
+INT adopts removing only that unnecessary mut. Preserve the same real Reader-derived birth, input, mapping call and every assertion. No allowance, suppression, helper or production change. Include the exact own-test edit in the same retained repair and independent affected source assessment. Register this F346 remediation in S96.1. Actual check failed101 with14 emitted compiler messages, grouped into these three distinct causes. Clippy/LIB/catalogue/bodies were not run. NextQ765.
+
+## Q-S961-INT-765, correct the storage excerpt endpoint metadata
+
+Root independently reproduced the numbered typed-binding source exports and found one endpoint mismatch. The D-cursor-storage export contains actual lines3416 through3430, including its closing brace, while the source316 bridge INDEX and copied F353 SOURCE-INDEX label end_exclusive_line as3430. The correct exclusive endpoint is3431. F353 READ-ACCOUNT describes the same export as3416-3429. Every numbered source line matches the exact source image, and the other eight endpoints match. No getter/type/code or semantic authority changes.
+
+INT adopts corrected descriptor views for the two index entries and the read-account range, preserving immutable original packets, all export bytes/source hashes and the independently clean contract. Root will retain the exact before/fixed equations and nine actual numbered-line comparisons, then obtain independent affected metadata assessment before typed-contract adoption. The extra line closes the already granted storage declaration, not an imported callee or added source body. No source/runtime or formal status claim follows. Register this F353 metadata remediation in S96.1. NextQ766.
+
+## Q-S961-INT-766, describe the storage closing brace accurately
+
+Independent Q765 correction pass1 found0 defects,0 smells,1 nitpick at the correction HND: the final storage export line3430 is a closing brace, not a blank line. Root generated that inaccurate description. The independent proof already records last_line_blank false, every exported source line matches and the corrected exclusive endpoint3431 remains correct.
+
+INT adopts a separate exact corrected HND view and current shared wording that identifies the closing brace. Preserve original packets/reports, all actual export/source bytes and all endpoint equations. No source or contract semantics change. Affected independent metadata reassessment must close N1 before adoption. Register this F353 metadata remediation in S96.1. NextQ767.
+
+F353 Q694/Q732 typed-binding contract adopted after normal10/direct20, Q765 correction16/direct3 and Q766 correction7/direct3 authenticate. Nine numbered exports match exact source and corrected endpoints. Different contract review and affected metadata pass2 report0 defects,0 smells,0 nitpicks. Q761 provenance addendum distinguishes authors and unimplemented typed source. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q694-Q732-Q761-Q765-Q766-ROOT-ADOPTION-20261124.json. The fourth actual getter method-item field preserves guarded once32 debit, stored-input lifetime and missing-input-before-Reader order. Getter/Q746/public widths unchanged. Actual source/cfg/caller/borrow/two-reader/runtime/funding/provider/F362 LOCAL/full-plan/formal/final remain open. No source lease or status approval. NextQ767.
+
+## Q-S961-INT-767 to Q-S961-INT-780, satisfy the strict guard and optional-closure gate
+
+Actual epoch2 two-crate check passes0 with zero compiler messages. Strict clippy exits101 with26 emitted messages, representing the following14 unique primary source findings. LIB/catalogue/bodies were not run and no new executable was saved. This is strict feedback, not semantic RED.
+
+| Remediation story | Actual text.rs line | Lint |
+| --- | --- | --- |
+| Q-S961-INT-767 | 13377 | clippy::collapsible_if |
+| Q-S961-INT-768 | 13397 | clippy::collapsible_if |
+| Q-S961-INT-769 | 13458 | clippy::collapsible_if |
+| Q-S961-INT-770 | 13478 | clippy::collapsible_if |
+| Q-S961-INT-771 | 13653 | clippy::collapsible_if |
+| Q-S961-INT-772 | 13654 | clippy::collapsible_if |
+| Q-S961-INT-773 | 15746 | clippy::collapsible_if |
+| Q-S961-INT-774 | 16641 | clippy::question_mark |
+| Q-S961-INT-775 | 16693 | clippy::question_mark |
+| Q-S961-INT-776 | 16695 | clippy::question_mark |
+| Q-S961-INT-777 | 18152 | clippy::collapsible_if |
+| Q-S961-INT-778 | 36777 | clippy::collapsible_if |
+| Q-S961-INT-779 | 25662 | clippy::collapsible_if |
+| Q-S961-INT-780 | 25905 | clippy::collapsible_if |
+
+INT adopts the smallest guard normalization for each collapsible_if site, using stable let chains and the same left-to-right short-circuit order. The two overlapping13653/13654 diagnostics may be resolved by one exact chain. Preserve real pending/exhaustion checks and debits before Reader observations, metadata, field or physical mutations. Historical-only calls stay cfg(test) with the same early-Pending guard and prod4/test6 syntax. No eager helper, extra getter, moved debit or lint suppression.
+
+For each question_mark site, replace only the existing Option-returning let-else None with its equivalent question mark inside that SAME optional-resolution closure. Do not move it to a semantic Result owner or change unproved-geometry/Pending/old-error priority. No new error or healthy-zero conversion. Preserve every source/model/cfg/public width and original test body. New32 tests and prior compiler fixes remain unchanged.
+
+Register each row as an S96.1 F346 remediation and adopt the common matching recommendation for that row. Separate retained source repair and different affected review precede Root application and affected gates. Check0 remains actual epoch2 evidence only, strict clippy/LIB/bodies/funding/provider/full B2/formal/final remain open. NextQ781.
+
+F346 Q-S961-INT-767 to Q-S961-INT-780 strict guard repair adopted after all21 members,7 direct pins,13 literal forward/inverse edits and six complete actual219 application diff equations authenticate. Independent source pass4 reports0 defects,0 smells,0 nitpicks, SHA256ab4b00af91c37b0465d612a532ecccc43758ee6fc684252da71b5c2826c20e56. Root consumed the full report and applied only T, now62eb3384609af3330d5cda6c04f6f4bda87d33e5285994dfb5caf556f2c615c3, with actual metadata5567/RustCargo220/14 exact. Epoch3 actual CHECK0 and strict CLIPPY0 with zero messages. LIB is active and all32 bodies remain UNRUN. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q767-Q780-ROOT-ADOPTION-20261124.json. Old tests, new tests, guard/payment order and Option ownership remain unchanged. Broader source/runtime/funding/provider/B2/formal/final gates remain open. No formal status change. NextQ781.
+
+## Q-S961-INT-781, include actual semantic markers in the captured ID census
+
+Actual focused epoch3 BODY-13 executes text::tests::legacy_coverage_actual_semantic_markers_join_captured_id_census and fails at current retained text.rs:36978 because the returned positions is None where this adopted bounded complete-domain case requires Some. The old paragraph call succeeds first. Evidence .claude/scratch/F-X346-flat-captured-profile-run3-20261124/BODY-13.stderr and BODY-13-RESULT.json binds the failure to actually applied T62eb3384609af3330d5cda6c04f6f4bda87d33e5285994dfb5caf556f2c615c3. This is a failed fixed-source test, not qualified semantic RED or a passing provider gate.
+
+INT adopts tracing and repairing the real first missing or unavailable boundary while preserving this exact criterion and every original/new test. Diagnose actual admission, ingress, physical capture, selected source, sibling custody, full census and final completion through their same real read and one ledger. Do not infer one shared cause from matching None outputs. No quota increase or renewal, fabricated proof, identity, scope, replacement input, healthy-zero conversion, widened grammar, old-error change or assertion weakening. A concrete cited normal recommendation must be adopted before source edits, followed by retained forward/inverse repair, independent affected review and actual focused gates. Register this F346 remediation in S96.1. Broader source/runtime/funding/provider/B2/formal/final remain open.
+
+## Q-S961-INT-782, keep actual sibling member domains complete
+
+Actual focused epoch3 BODY-15 executes text::tests::legacy_coverage_equal_local_keys_remain_in_actual_sibling_domains and fails at current retained text.rs:37040 because the returned positions is None where this adopted bounded complete-domain case requires Some. The old paragraph call succeeds first. Evidence .claude/scratch/F-X346-flat-captured-profile-run3-20261124/BODY-15.stderr and BODY-15-RESULT.json binds the failure to actually applied T62eb3384609af3330d5cda6c04f6f4bda87d33e5285994dfb5caf556f2c615c3. This is a failed fixed-source test, not qualified semantic RED or a passing provider gate.
+
+INT adopts tracing and repairing the real first missing or unavailable boundary while preserving this exact criterion and every original/new test. Diagnose actual admission, ingress, physical capture, selected source, sibling custody, full census and final completion through their same real read and one ledger. Do not infer one shared cause from matching None outputs. No quota increase or renewal, fabricated proof, identity, scope, replacement input, healthy-zero conversion, widened grammar, old-error change or assertion weakening. A concrete cited normal recommendation must be adopted before source edits, followed by retained forward/inverse repair, independent affected review and actual focused gates. Register this F346 remediation in S96.1. Broader source/runtime/funding/provider/B2/formal/final remain open.
+
+## Q-S961-INT-783, retain complete members from a classified member-only source
+
+Actual focused epoch3 BODY-16 executes text::tests::legacy_coverage_member_only_source_still_affects_full_id_census and fails at current retained text.rs:37053 because the returned positions is None where this adopted bounded complete-domain case requires Some. The old paragraph call succeeds first. Evidence .claude/scratch/F-X346-flat-captured-profile-run3-20261124/BODY-16.stderr and BODY-16-RESULT.json binds the failure to actually applied T62eb3384609af3330d5cda6c04f6f4bda87d33e5285994dfb5caf556f2c615c3. This is a failed fixed-source test, not qualified semantic RED or a passing provider gate.
+
+INT adopts tracing and repairing the real first missing or unavailable boundary while preserving this exact criterion and every original/new test. Diagnose actual admission, ingress, physical capture, selected source, sibling custody, full census and final completion through their same real read and one ledger. Do not infer one shared cause from matching None outputs. No quota increase or renewal, fabricated proof, identity, scope, replacement input, healthy-zero conversion, widened grammar, old-error change or assertion weakening. A concrete cited normal recommendation must be adopted before source edits, followed by retained forward/inverse repair, independent affected review and actual focused gates. Register this F346 remediation in S96.1. Broader source/runtime/funding/provider/B2/formal/final remain open.
+
+## Q-S961-INT-784, publish the actual flat captured owned row
+
+Actual focused epoch3 BODY-17 executes text::tests::legacy_coverage_flat_captured_source_publishes_actual_owned_row and fails at current retained text.rs:37062 because the returned positions is None where this adopted bounded complete-domain case requires Some. The old paragraph call succeeds first. Evidence .claude/scratch/F-X346-flat-captured-profile-run3-20261124/BODY-17.stderr and BODY-17-RESULT.json binds the failure to actually applied T62eb3384609af3330d5cda6c04f6f4bda87d33e5285994dfb5caf556f2c615c3. This is a failed fixed-source test, not qualified semantic RED or a passing provider gate.
+
+INT adopts tracing and repairing the real first missing or unavailable boundary while preserving this exact criterion and every original/new test. Diagnose actual admission, ingress, physical capture, selected source, sibling custody, full census and final completion through their same real read and one ledger. Do not infer one shared cause from matching None outputs. No quota increase or renewal, fabricated proof, identity, scope, replacement input, healthy-zero conversion, widened grammar, old-error change or assertion weakening. A concrete cited normal recommendation must be adopted before source edits, followed by retained forward/inverse repair, independent affected review and actual focused gates. Register this F346 remediation in S96.1. Broader source/runtime/funding/provider/B2/formal/final remain open.
+
+## Q-S961-INT-785, include the actual extra member in the complete ID census
+
+Actual focused epoch3 BODY-18 executes text::tests::legacy_coverage_full_id_census_sees_actual_extra_member and fails at current retained text.rs:37093 because the returned positions is None where this adopted bounded complete-domain case requires Some. The old paragraph call succeeds first. Evidence .claude/scratch/F-X346-flat-captured-profile-run3-20261124/BODY-18.stderr and BODY-18-RESULT.json binds the failure to actually applied T62eb3384609af3330d5cda6c04f6f4bda87d33e5285994dfb5caf556f2c615c3. This is a failed fixed-source test, not qualified semantic RED or a passing provider gate.
+
+INT adopts tracing and repairing the real first missing or unavailable boundary while preserving this exact criterion and every original/new test. Diagnose actual admission, ingress, physical capture, selected source, sibling custody, full census and final completion through their same real read and one ledger. Do not infer one shared cause from matching None outputs. No quota increase or renewal, fabricated proof, identity, scope, replacement input, healthy-zero conversion, widened grammar, old-error change or assertion weakening. A concrete cited normal recommendation must be adopted before source edits, followed by retained forward/inverse repair, independent affected review and actual focused gates. Register this F346 remediation in S96.1. Broader source/runtime/funding/provider/B2/formal/final remain open.
+
+Actual epoch3 totals are32 exact test commands,27 pass,5 fail and0 ignored. The two catalogues contain53 core and1430 lower tests. CHECK, strict CLIPPY and both-package LIB compilation each pass0 with zero diagnostics. Saved master221 and post-body metadata5567/RustCargo220/selected14 remain exact. No formal status change. NextQ786.
+
+F346 Q-S961-INT-781 to Q-S961-INT-785 exact containment repair direction adopted by INT from retained strict T producer16382-16389 and resolver16605-16608. The producer sets query.field to the actual completed Begin-through-End range and source.component to its enclosing captured component. The resolver currently requires the reverse containment. Replace only that reversed relation with component.start <= query.field.start and query.field.end <= component.end. Preserve component.start <= component.end and the existing field-in-paragraph bounds, and explicitly retain component within scope.content as well. Keep the same paid64 guard before these scalar checks and every later input, name, member, ID and whitespace check unchanged. No new producer, quota, identity, wrapper, scan or test edit. Earlier dynamic exits and the shared cause of all five None results remain unproved until actual rerun. The normal owner may now ACK and prepare this one retained source repair with full forward/inverse and actual221 virtual equations. Independent affected source pass5 precedes Root application. All32 test bodies and protected old tails stay exact. No formal status change. NextQ786.
+
+F346 Q-S961-INT-781 to Q-S961-INT-785 bounded containment repair adopted after normal18/direct14 and source21/direct7 authenticate, exact one-block forward/inverse and six full actual219 diff equations reproduce. Independent source pass5 reports0 defects,0 smells,0 nitpicks, SHA256065a1f56ad90e17d33b96f01a1b137eeaf5a5f48c2e86bac7cb9af81fb94e268. Actual epoch4 CHECK/strict CLIPPY/LIB all pass0 with zero diagnostics. All32 unchanged focused tests execute and pass,0 failures and0 ignored, including all five earlier failures and their later assertions. Independent runtime pass2 reports0 defects,0 smells,0 nitpicks, SHA2566a4ba8a35c6f0a5ed800ebf668321649bca8976af95eaf6f732f25c1c3a0876a. Root consumed both full reports and adopts only this strict captured external-BeforeRun/AfterRun profile evidence. Current T11cefdb85b292d5d9fbb416f611c47aabcc9fa9235473cbb2322b1963f082763 and actual metadata5567/RustCargo220/selected14 remain exact after bodies. Saved master222 and restore overlay are durable. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q781-Q785-ROOT-ADOPTION-20261124.json. Historical five failures remain immutable. No original-story RED, full feature approval or formal status change is claimed. Canonical/typed/child/lineage/generic, earlier metadata Pending, late factory, full funding/provider/B2, Native/Word/hash49/formal/final gates remain open. NextQ786.
+
+F346 same-profile kind/name evidence plan adopted after normal15/direct4 and all nine numbered source extents authenticate. Independent contract pass1 reports0 defects,0 smells,0 nitpicks, SHA2561178fb13a08229ddde26fd7270fa9e2be48ac84fc9df749dfc428f9a9b6edda1. Root consumed the full proposal, primary excerpts and review. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-KIND-NAME-CONTRACT-ROOT-ADOPTION-20261124.json. Authorize only nine distinct same-instance tests in the existing T module for TextInput/CheckBox/DropDownList crossed with named/absent/empty names. Inspect actual retained Field metadata/current metadata value/choices and reset default, ParsedSimple/receiptNone, original field/name bounds and real quoted empty point, with Owned named versus Unpaired absent/empty. Text current metadata empty/reset Seed, checkbox false/reset true, dropdown1/reset0. All nine remain UNRUN. No production defect/change, new producer, quota or grammar is presumed. Preserve existing436 bodies/current32 selected tests/old416 and all other13 source images. Owner ACK and separate retained test addition receive different affected source review before Root applies or executes. Canonical/typed/child/fullQ675/provider/F362LOCAL/F353 generic/Native/formal/final barriers remain open. No formal status change. NextQ786.
+
+## Q-S961-INT-786, use the actual empty point directly in the new controls
+
+Root retained-source preflight found the same redundant identity operation in the three new empty-name assertions at .claude/scratch/F-X346-kind-name-controls-source-20261124/fixed/text.rs:37165,37278,37391. Each expects value_start..value_start +0. The genuine quoted point is already value_start, so the addition obscures an otherwise exact q..q witness. This is a static test-source nitpick. The candidate is unapplied, uncompiled and unrun, and no actual clippy failure is claimed.
+
+INT adopts replacing only the three range ends with value_start. Keep the same actual quoted point calculation, range equality, Some empty versus None distinction, empty bytes, Unpaired relation and every metadata/default/source assertion. No production change or weakened assertion. The sealed23-member candidate stays immutable. After independent source pass1 ends, use a separate retained three-edit repair with full forward/inverse and test preservation, then independent affected source reassessment to0 defects,0 smells,0 nitpicks before application. Register this F346 remediation in S96.1. No formal status change or new runtime claim. NextQ787.
+
+F346 same-profile kind/name matrix and Q-S961-INT-786 adopted after normal15, original test source23 and static repair19 authenticate. Immutable direct pins match, and the normal historical documentary plan pin remains an exact current-plan prefix after Root metadata appends. Root reproduced insertion recovery, three full hash-chain edits/inverses and application diff equations. Independent source pass2 reports0 defects,0 smells,0 nitpicks, SHA2566aa89710a69c6e84e2cbc659f348d253db1691351e60b65edd381788ec243e0c. Actual kind/name run1 CHECK/strict CLIPPY/LIB all pass0 with zero diagnostics. All41 exact cases execute and pass,0 failures and0 ignored, comprising prior32 rerun and all9 kinds/names. Independent runtime pass1 reports0 defects,0 smells,0 nitpicks, SHA2564ca8a85188c5ab1fe5b345702a597898308a31cc523463a8ad7f4066bd4ce1d5. Root consumed both full reports. The nine cases verify same returned Field metadata/value/choices/reset, ParsedSimple/receiptNone and real original row/name coordinates, including three genuine quoted empty points. Named remains Owned, absent/empty Unpaired. Production and all436 existing bodies remain unchanged. Current Td970145c9474b51fc8a70f2d42fa5ec86271a7f5fe242f87bb74f63a09c4f0f8, post-body metadata5567/RustCargo220/selected14 and savedmaster223 remain exact. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-KIND-NAME-Q786-ROOT-ADOPTION-20261124.json. Adopt only bounded strict-profile evidence. No invented RED, production behavior change, public Text display/setter result or full feature approval. Nonempty/canonical/typed/child/general named-intrinsic/fullQ675, funding/provider/F362LOCAL/F353generic/Native/Word/hash49/formal/final remain open. No formal status change. NextQ787.
+
+## Q-S961-INT-787, close delegated cached-text completion before source work
+
+Independent nonempty-result contract pass1 found1 defect,0 smells,0 nitpicks. D1 cites .claude/scratch/F-X346-nonempty-result-next-step-design-20261124/PROPOSAL.md:18 and completion claims22/24. The real Text/DeletedText handlers delegate to Reader::read_text, whose locked0.41.0 implementation consumes nested events internally and returns their raw interior markup. The outer RunChildPlan action and absence of a constructed typed Field cannot certify NoOwn/NoMarkers for that consumed subtree. Raw is also the fallback for unrecognized Word/non-Word children. Report .claude/reviews/F-X346-nonempty-result-contract-pass-1.md SHA25619f3d9cf4ba1b8c9b276d35f1c195c1e85ef19e2cda14330c04fb40de3fdb3cc. This is a design defect, not an executed product failure. All prospective nonempty cases remain UNRUN.
+
+INT adopts a separate minimal conservative amendment using the actual encoded BytesText span already returned by the same old delegated read. Preserve the old read, decoder, scalar construction and semantic error/allocation schedule. Only when observation is Some, debit the actual span byte length before one bounded metadata inspection. A span containing literal less-than markup remains Unavailable. Absence of that byte in the actual encoded span can certify no hidden element markup for the selected Text/DeletedText route, while escaped less-than remains ordinary text. No decoded-string substitution, new source read, copy, parser, replay or fixture-supplied proof. A failed debit sets sticky exhaustion/unavailable and skips the inspection while old parsing continues.
+
+Explicitly amend only the previous prospective no-added-byte-visit selection with this one paid visit of the already returned span. Keep the original capped ledger and all fixed fees, with no quota increase or refund. Define an exhaustive conservative run-action table. Raw and every unproved delegated route remain Unavailable, and no typed-Field absence is a completion witness. Any additional primitive admission needs its own actual event/leaf proof. Require genuine selected-run completion and parent result custody before Complete. Retain both gate repairs, full-parent debt for Unavailable/unresolved Deferred, independent physical members, old Result/first Pending priorities and ordinary None inertness.
+
+Add same-operation nested-consumption discriminators with old semantic behavior/source preserved and unavailable coverage, alongside the mandatory plain Shown positive, unsupported-property case and real later parent old error. Preserve original16 and supplements15/6 and the ended review. A separate corrected normal, independent affected contract review and Root adoption precede any source lease. Content-control and D2 finalNone permissions remain conditional and unused. Register this F346 remediation in S96.1. No formal status change. NextQ788.
+
+F346 Q-S961-INT-787 corrected nonempty-result contract adopted after normal11/direct26, seven whole-document forward/inverse equations and full diff pair authenticate. Independent contract pass2 reports0 defects,0 smells,0 nitpicks, SHA256de57eedb93da9685a5a32a1f32a3e29cab33ef46c37ca54886149a2e07a7b7b1. Root consumed the complete successor proposal and report. Root current lower-crate literal/symbol census covers27 Rust files and identifies6 existing raw calls,3 property calls and3 stage initializers, with unrelated CT_RPr/CT_PPr methods explicitly excluded. Source must preserve that union and actual production/test compilation closure. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-Q787-NONEMPTY-CONTRACT-ROOT-ADOPTION-20261124.json. Select only the paid actual encoded-span witness, conservative action table, actual runEnd and old success handback, owned existing-stage result scalar, both empty-gate repairs and required full-parent debt. Fixed charges remain plus actual span length before inspection. No new parser, copy, grant, quota, public width, trait, generic or model. D2 and content-control finalNone permissions are reserved for the sole retained source phase, with old tests/assertions/semantics otherwise protected. Every prospective nonempty case remains UNRUN. This is bounded design feasibility, not formal F346 approval or provider completion. FullQ675/canonical/typed/child/F362LOCAL/F353generic/funding/Native/formal/final remain open. No formal status change. NextQ788.
+
+## Q-S961-INT-788, correct the retained source handoff reference
+
+Independent F346 nonempty-result source pass1 reports 0 defects, 0 smells and 1 nitpick. N1 cites .claude/scratch/F-X346-nonempty-result-source-20261124/HND.md:11. The literal 30-edit record is SOURCE-EDITS.json. PROOF.json contains its summary and recovery claims. Report .claude/reviews/F-X346-nonempty-result-source-pass-1.md, SHA256 aaa421d275a400783932ae84ee2c2f9384324c2fc4f1d5dfae77b2d539adae0b.
+
+INT adopts a separate immutable documentary successor correcting that sentence only. Preserve the original33-member packet and all source, tests, equations and prior evidence. Require independent affected pass2 to reach 0 defects, 0 smells and 0 nitpicks before Root applies the source. This is a bounded F346 remediation, with no formal status change. Actual Tree1 remains Td970/master223 with 41 focused prior-source passes. Candidate47 controls and compiler gates remain unrun. NextQ789.
+
+F346 nonempty-result retained source and Q-S961-INT-788 documentary correction are adopted after Root authenticated original33/direct32/30 forward-inverse edits/12 diffs/old445 module/virtual5567-220-14 and correction9/direct3/one literal edit/full inverse/diff pair. Independent source pass1 found no code defects or smells. Affected pass2 resolves the handoff nit with 0 defects, 0 smells and 0 nitpicks, SHA256 5af330aafbe31ddbfaf6172c962559f125533f40f5e78b7c233c3ab66a6f6074. Source T9bba/D7f321/CC0ba46 is selected for guarded Root application to Tree1. Root alone owns sequential scoped CHECK, strict CLIPPY, LIB compile, catalogues and exact controls. The candidate47 and both directly affected existing D companion tests remain unrun. Preserve actual old semantics and report real failures without invented RED credit. This is a bounded feasibility lease, not formal story approval or provider completion. All broader gates remain open. NextQ789.
+
+## Q-S961-INT-789, retain genuine sibling evidence for nested Text
+
+Actual F346 nonempty-result run1 body44 fails at crates/rdocx-oxml/src/text.rs:37380, expecting the same operation to preserve independent captured siblings. The preceding same-operation old semantic success, original source/cache/scalar, metadata/reset, healthy Pending/budget, parent End and required unavailable-debt assertions passed. Actual stdout, stderr, command and result are retained in .claude/scratch/F-X346-nonempty-result-run1-20261124/BODY-44 records. This is an actual failed new control, not inferred success or original-story RED credit.
+
+INT adopts precise frozen-source diagnosis of the real captured-member path before any repair. Preserve all input/assertion and actual failure evidence. Distinguish genuine unavailable census from a missing supported independent prefix-member handback. Do not remove the discriminator, force publication, invent a successful prefix or broaden producer credit. A separate retained repair and independent affected source review must precede actual reapplication. All current-source qualification remains incomplete. Formal status unchanged.
+
+## Q-S961-INT-790, retain genuine sibling evidence for nested DeletedText
+
+Actual F346 nonempty-result run1 body45 fails at crates/rdocx-oxml/src/text.rs:37459, expecting the same operation to preserve independent captured siblings. The preceding same-operation old semantic success, original source/cache/scalar, metadata/reset, healthy Pending/budget, parent End and required unavailable-debt assertions passed. Actual stdout, stderr, command and result are retained in .claude/scratch/F-X346-nonempty-result-run1-20261124/BODY-45 records. This is an actual failed new control, not inferred success or original-story RED credit.
+
+INT adopts precise frozen-source diagnosis of the real captured-member path before any repair. Preserve all input/assertion and actual failure evidence. Distinguish genuine unavailable census from a missing supported independent prefix-member handback. Do not remove the discriminator, force publication, invent a successful prefix or broaden producer credit. A separate retained repair and independent affected source review must precede actual reapplication. All current-source qualification remains incomplete. Formal status unchanged.
+
+NextQ791. Actual run1: CHECK, strict CLIPPY and LIB compile all exit0 with zero diagnostics. Catalogues core53/lower1445. Exact49 controls:47 PASS,2 FAIL,0 ignored. Saved lower224, source T9bba/D7f321/CC0ba46 with final5567/220/14 guard exact. Broader gates remain open.
+
+## Q-S961-INT-791, reconcile the adopted F393 R1 review status
+
+Normal documentary readiness reconciliation found a stale assessment-pending phrase in .claude/scratch/S96.1-run.json under continuation_20261120_current/F393_Q414_runtime/status. The adjacent runtime_review and the existing F393 plan/progress already record independent runtime pass2 as fully read and adopted. Evidence .claude/scratch/F-X393-readiness-reconciliation-20261124/READINESS.md, with input identities retained in its packet. INT adopts changing only that stale status phrase to reflect adopted bounded before-state RED, preserving all original outcomes, identities and remaining fixed-source/LOCAL debt. No repeat review or Native execution is required to obtain already recorded evidence.
+
+F393 has an approved contract and adopted bounded R1 before-state RED. It remains pending, unclaimed, unimplemented and unintegrated. The global draft-design barrier, current Base/source and F331 ancestry revalidation, exclusive claim, fixed R1-R6 and genuine integrated LOCAL remain required before F362 can consume this provider. No product-source, formal status or dependency completion changed. Independent bounded metadata review will assess this correction. NextQ792.
+
+F346 actual nonempty-result run1 evidence is adopted as incomplete after Root full report consumption and sealed228-member authentication. Independent runtime pass1 confirms all49 exact commands:47 PASS,2 FAIL,0 ignored, with candidate47 having45 PASS and2 FAIL plus both affected D companions passing. Three scoped gates pass with zero diagnostics. Report .claude/reviews/F-X346-nonempty-result-runtime-pass-1.md SHA256 639c583d33ceb8fb6ce4f75a9243167ddb926744fee7cb30885c153094270227. No additional findings. Q789/Q790 retain their actual failed frontiers and unvisited later sibling/debt assertions. The two passed positive fixtures, rPr unsupported-debt case and real same-read later error are qualified only within their exact criteria. Current-source aggregate qualification and all broader gates remain open. Normal causal diagnosis is separate.
+
+Q791 metadata correction is independently reviewed with 0 defects, 0 smells and 0 nitpicks. Root fully consumed .claude/reviews/F-X393-q791-status-metadata-pass-1.md, SHA256 70525d52fdf4f4792ad9083363b593e2f4f8b5e2a272fd43ba094c6d615682f3, and adopts only the corrected bounded R1 review status. All fixed implementation, global draft barrier, claim, ancestry, integrated LOCAL and F362 dependency gates remain open. No formal status change or runtime occurred.
+
+Q789/Q790 normal diagnosis30/direct14/13 numbered frozen-source exports and unchanged physical-method equations are Root authenticated and fully consumed. Independent nested-fixture contract pass1 reports 0 defects, 0 smells and 0 nitpicks, SHA256 d1df477047acd8027fb2a657846b654c61c1cd1802ebc4ea7a127e99b7e79d6b. Root adopts the declared test-only successor: replace the two new nested payloads with canonical <w:b>Shown</w:b> under the existing scope and update only matching old scalar/cache/current literals. Preserve every assertion and all production. The original local declaration causes a definite earlier physical-census incompatibility, so the prior semantic success does not credit the optional span observer. Do not fabricate a first dynamic trace or salvage a prefix-only census. Foreign local-declaration and general namespace coverage remain open. Authorize one retained T test-only source writer, then independent affected source review before actual application. Actual successor admission, packet/observer/sibling custody and full-parent unavailable criteria remain unrun. NextQ792.
+
+Q789/Q790 retained test-only repair15/direct9/two literal forward-inverse equations/four complete diffs and source/roster protection are Root authenticated. Root fully read independent sourcepass3 with 0 defects, 0 smells and 0 nitpicks, SHA256 fa2408dfc06ab531acc4ed5af8f84a308b6bc1adfcece1a51f70e887e33c5c6c, and adopts fixed T8088 for guarded actual application. Production and all assertions remain unchanged. Root owns scoped gates and fresh49 exact controls. Actual repaired admission/packet/observer/sibling and unavailable-parent outcomes remain pending until execution. Original failed foreign-declaration epoch and all broader debt are preserved. No formal status change.
+
+F346 bounded nonempty-result profile and Q789/Q790 two-fixture qualifiers are adopted after Root authenticated all228 actual run2 members and fully consumed independent runtimepass2. All49 exact commands pass, with0 failures and0 ignored, comprising prior41, all6 new controls and2 affected D companions. CHECK, strict CLIPPY and LIB compile pass with zero diagnostics, catalogues core53/lower1445, current T8088/D7f321/CC0ba46 and metadata5567/RustCargo220/selected14 post-body guard exact. Saved lower225 SHA256 740d2bf672455bfd5bccb606ff0488a012617e5015b6c158f0793480ead3b832. Independent report .claude/reviews/F-X346-nonempty-result-runtime-pass-2.md SHA256 0f4de9054a516c241a6dfdc3afb6dbb172be338544bc11bbbe15cf112eef68f7 reports0 defects,0 smells,0 nitpicks.
+
+Both repaired canonical nested controls now complete actual retained sibling lookup, queryNone, Complete two-member census and unavailable final parent after the same old scalar/cache/source/metadata assertions. Plain Shown, escaped less-than, retained rPr debt and actual same-read late error also pass. Original foreign-declaration failed epoch remains immutable and its namespace domain remains open. No production namespace relaxation or original-story RED is inferred. This is finite lower-profile qualification, not formal F346 approval, integrated provider completion or full-suite evidence. Full canonical/typed/child/general named-intrinsic/Q675, first-Pending all-frontier priority, F353 generic input, F362 LOCAL, funding, Native, Word, hash49 and final gates remain open. Receipt .claude/scratch/S96.1-restart-20261116-1/F346-NONEMPTY-RUN2-ROOT-ADOPTION-20261124.json. No formal status change. NextQ792.
+
+F346 one prospective Raw-result control is selected after Root authenticated normal14/direct5/seven exact current8088 excerpts and fully read its proposal and independent contract pass1. Report .claude/reviews/F-X346-raw-result-control-contract-pass-1.md SHA256 c60b1dc3f5ae26c86ae432bc18cb9b818cd0d9b7bef4c6ad7e516ea9b88bec83 reports0 defects,0 smells,0 nitpicks. Use one genuine admitted operation with result <w:r><w:opaque/></w:r>, actual retained raw child and empty modeled content/cache/current Text, reset Seed, exact original source and real captured siblings with queryNone, Complete two-member census and unavailable final parent. Empty content is not a completeness certificate. Production and current49 tests stay exact. Authorize only one test insertion in the existing T module, followed by independent affected source assessment. All prospective outcomes remain unrun. No new defect or production expansion is asserted. General namespace/canonical/typed/child/Q675/provider/LOCAL/funding/formal/final remain open. NextQ792.
+
+F-X359 formal design approval recorded on 2026-11-24 under the standing INT ruling. The exact prior sole plan10be6687 is the independently reconciled ready contract. Root consumed the governing main contract and existing local-closure/current-plan-reconciliation reports. Current F343/F366/F371 providers are done. Only approval metadata changes, with all A/P/B criteria, historical bytes, dependencies, implementation/LOCAL and final gates preserved. F359 is approved, unclaimed and unimplemented. The remaining13 draft plans still bar new product implementation. No integration total or completion changes. Required status-policy run and metadata checks follow.
+
+Required post-approval policy suite completed on2026-11-24:256 tests,2 skipped,7 environment errors,0 assertion failures, exit1. Process-inspection permission and network DNS restrictions keep the required gate unpassed. Actual logs and classification are retained in .claude/scratch/S96.1-restart-20261116-1/F359-DESIGN-APPROVAL-20261124. No broader process access, test waiver, source repair or green policy claim is selected. Design approval does not authorize a claim or clear the remaining sprint draft barrier.
+
+F346 paired Raw controls are selected for one compile batch after Root authenticated normal12/direct5/five exact current8088 excerpts and fully read its proposal and independent paired-contract pass1. Report .claude/reviews/F-X346-paired-raw-control-contract-pass-1.md SHA256 7b92493485bea2501da7987e37b9be4a8e52c9962e5569c3db658093dc6c4d73 reports0 defects,0 smells,0 nitpicks. Preserve the reviewed EmptyRaw insertion from source17 and add the genuine Started opaque subtree companion against actual225, with all original source/cache/current/reset/raw-retention and captured-sibling/final-debt assertions. Root also fully consumed EmptyRaw sourcepass1 07a77eea3c1f3335cf41a196cdf768533957a6750514b4ce94bb49906ae9bab0 and authenticated17/direct9/literal inverse/insertion removal/four diffs. That intermediate image stays unapplied and uncompiled. Authorize only the combined retained two-test source in the existing T module, preserving production, current49 and all451 old T bodies plus other13 images. Independent affected source assessment precedes the single scoped compile and prospective51 exact controls. All new Raw outcomes remain unrun. No production or broader-domain credit.
+
+F359 approval metadata is independently assessed with0 defects,0 smells,0 nitpicks. Root fully consumed .claude/reviews/F-X359-design-approval-metadata-pass-1.md SHA256 3006b06c2c679e56f2a87b2a16a4b08bd82e4b9612fcc2f422b10a99ae5ec5d7 and adopts its bounded consistency result. The report ended before the later terminal policy receipt and does not claim policy success. Root retains the actual later exit1/256 tests/7 environment errors/2 skips/0 assertion failures as an unpassed required gate. F359 stays design-approved and unclaimed, with no implementation, LOCAL, integration or global draft-gate clearance. Formal112 states now42 completed,28 reviewed,20 approved,13 draft,6 pending,2 running,1 blocked. Integrations remain70.
+
+F346 final paired Raw source19/direct13/two forward-inverse chains/exact Raw1 graft/two insertion removals/four diffs/roster protection are Root authenticated. Root fully read independent paired-source pass1 with0 defects,0 smells,0 nitpicks, SHA256 70a7add4e083f8764de1ae69cb843ffb3bf024d863a2c9289b92dd65bf5fc6c0, and selects final T4515 for guarded application after cleanup99. The intermediate EmptyRaw image remains unapplied and uncompiled. Production and all451 prior T bodies/current49 controls and other13 source images stay exact. Root owns one scoped CHECK/strict CLIPPY/LIB compile batch and prospective51 exact controls with own catalogues and saved artifact. All candidate outcomes remain unrun until actual execution. This is finite test qualification only, with all broader producer, namespace, provider, formal and final gates open.
+
+F346 paired Raw controls are adopted after Root authenticated all236 actual run members and fully read independent paired runtimepass1. Report .claude/reviews/F-X346-paired-raw-control-runtime-pass-1.md SHA256 8ee7f8e3e6211edfe7bd5d9ed5c55dca2777d51d1d85b72e22df4603144ecf40 reports0 defects,0 smells,0 nitpicks. One final paired compile gives CHECK/strict CLIPPY/LIB0 with zero diagnostics, core53/lower1447 catalogue and all51 exact controls PASS,0 failures,0 ignored. Prior49 actually reran. EmptyRaw50 and StartedRaw51 preserve actual original raw child/source, empty modeled cache/current Text, reset Seed and genuine queryNone/Complete two-member siblings with unavailable final parent. This denies unsupported own credit rather than admitting Raw. Current T4515/D7f321/CC0ba46, final5567/220/14 guard exact. Saved lower226 SHA256 8bac93e118976e8786af301dd5c1cec07f5e742795adee7de51b4c108cd422c9. Intermediate one-case image was never applied or compiled. No original-story RED, general namespace/Raw/Pict/primitive/canonical/typed/child/Q675/provider/funding/F353generic/F362LOCAL/Native/formal/final completion is inferred. No formal status change.
+
+## Q-S961-INT-792, record the F357 QName provider dependency for F355
+
+Normal provider-edge reconciliation identifies the omitted formal edge at .claude/plans/F-X355-design.md:6 and the F355 HLD14 dependency field. Existing F357 governing contract at .claude/plans/F-X357-design.md:1395 and:1522 makes F357 the sole QName export owner, while F355 plan339 and progress202 require its genuine completed integrated provider before API use. F355 consumes F357. There is no reverse dependency. Evidence .claude/scratch/F-X357-provider-edge-reconciliation-20261124, manifest fb4c1e9321b4e84dcaac235a538c3fdd2885c88da6627a9409c518ec8abe92dd.
+
+INT adopts adding F-X357 beside F-X342 in only those two formal F355 dependency fields, preserving the existing F357-to-F342 edge. Keep F355 draft and all independent B1/B2 source, upper/reused/related/fallback/COW/funding/error/LOCAL duties. Q599's narrower existing-validator input route does not prove every QName consumer disappeared. No new provider story, export, private-prototype completion or API availability is selected. F357's already assessed contract may reach design approval independently of its draft F355 consumer. Implementation still requires the remaining global design barrier, fresh Base/source and actual completed providers. Register this process correction under S96.1. NextQ793.
+
+F-X357 formal design approval recorded on2026-11-24. Exact prior soleplan c4522ba1 is the independently assessed current full-family contract. Root consumed the governing mechanism, retained criteria and ended full-family/correction/reconciliation reports. F342 is the completed provider. F357 owns the Core QName export and F355 depends on its genuine completion under Q792. Only design metadata changes. All165/nested/reader/API/error/Source/local/mutant/HLD and final requirements remain, with source feasibility and implementation unperformed. F357 is approved and unclaimed. The remaining12 draft plans still bar product implementation. No integration or completion total changes. Post-status policy and metadata checks follow.
+
+Required post-F357-approval policy completed on2026-11-24:256 tests in55.894s,2 skipped,7 environment errors,0 assertion failures, exit1. Actual process-inspection permission and network DNS restrictions keep the required gate unpassed. Logs/classification are retained in .claude/scratch/S96.1-restart-20261116-1/F357-DESIGN-APPROVAL-20261124. No broader process access, skipped acceptance or product repair is selected. This does not create a green policy result, provider completion or claim authority.
+
+F357 approval and Q792 dependency metadata are independently assessed with0 defects,0 smells,0 nitpicks. Root fully read .claude/reviews/F-X357-design-approval-and-q792-metadata-pass-1.md SHA256 8646ce343d619070b6a074edd650133fb8871f688917562d5138efec8d2de9b1 and adopts only that bounded consistency result. F357 is design-approved and unclaimed. F355 remains draft and depends on F342/F357, with genuine completed integrated F357 required before QName API use. All substantive A/field/nested/reader/API/error/Source/local/final requirements remain. Required policy is unpassed: actual exit1/256 tests/7 environment errors/2 skips/0 assertion failures. No broader access, waived gate, implementation, LOCAL, integration or global draft clearance follows. Formal112 states are42 completed,28 reviewed,21 approved,12 draft,6 pending,2 running,1 blocked, with70 integrations. NextQ793.
+
+## Q-S961-INT-793, identify both relied-on Q731 source extents
+
+Independent F358 old-error reachability contract pass1 reports0 defects,0 smells and1 nitpick. N1 cites .claude/scratch/F-X358-q731-old-error-reachability-20261124/ANALYSIS.md:17,34,40. Its declared source account omits the relied-on merge-root T1287-1529 and original late-test beforeimage D16714-16741. Root supplied both exact inputs during review. Report .claude/reviews/F-X358-q731-old-error-reachability-contract-pass-1.md SHA256 a5f2933c9eff77f7b1a59d27d6aab5c3f2a04f8ad89d87f2ba2c906706987df6.
+
+INT adopts a separate immutable documentary correction identifying both direct inputs, actual used extents and hashes, and distinguishing the original test from the revised early discriminator. Correct the exhaustive-account statement through that successor note. Preserve the original sealed packet and ended nonzero report. No source, fixture, error order or runtime change is selected. Require a different affected contract pass until0 defects,0 smells and0 nitpicks before adoption. Original all-frontier old-error coverage and whole F358 B1-B4/provider/funding/formal/final gates remain open. Register this traceability finding under existing S96.1 F-X358. Formal story status stays draft. NextQ794.
+
+## Q-S961-INT-794, cite the actual model-source call
+
+Independent F355 immutable serializer completion contract pass1 reports0 defects,0 smells and1 nitpick. N1 cites .claude/scratch/F-X355-immutable-serializer-completion-design-20261124/PROPOSAL.md:27. The second source-only operation starts at canonical document.rs11736, while11732 is its preceding model_lineage_valid predicate. The first call11718 is correct. Report .claude/reviews/F-X355-immutable-serializer-completion-contract-pass-1.md SHA256 d4c2138f3c1101169426c19d141bf3db076c6f7a3822c7577f770795615fe36d.
+
+INT adopts correcting only that second call anchor to11736 in a separately retained documentary successor. Preserve the sealed original and ended nonzero report. No transport semantics, source, fixture or runtime change is selected. Obtain a different affected pass until0 defects,0 smells and0 nitpicks before adopting this conditional component. Genuine row/envelope producer, installer, outer callers, required-proof fallback, B1/B2/provider/funding/formal/final gates remain open. Register the citation finding under existing S96.1 F-X355. Formal story status stays draft. NextQ795.
+
+## INT adoption of corrected immutable serializer completion transport
+
+Root fully read both ended independent contract reports, all8 original design members, the complete corrected proposal and exact4-member Q794 correction. All20 direct input pins authenticate, including both manifests and18 finite ordinary inputs. Pass2 reports0 defects,0 smells and0 nitpicks, SHA256016d48469474b6b39a9dac97f633650e086d6bc4e96754db14c821c051e785e5. Q794 resolves only the second call anchor11736. The original sealed packet and nonzero pass1 remain unchanged.
+
+INT adopts the conditional five-method transport, actual final returned Arc association, attempt-local rollback and same sticky carry with existing validation/guard/copy/error chronology. The exact unchanged callable and caller matrices remain pinned under .claude/scratch/F-X355-immutable-serializer-completion-design-20261124. The corrected full proposal is .claude/scratch/F-X355-q794-completion-citation-correction-20261124/PROPOSAL-corrected.md SHA2563185daa555ea1ef3bf46d21c7e8e05c9d6d9761970396ea5dd66c1ecf1e4782b. Genuine row producer/envelope join, installer,11 outer callers and required-proof reuse/fallback semantics remain unselected. This is component design adoption only. No source/runtime/funding/B1/B2/provider/LOCAL/formal/final credit follows. F355 stays draft. NextQ795.
+
+## INT adoption of corrected Q731 finite reachability analysis
+
+Root fully read the5-member old-error reachability analysis and both ended independent reports, authenticated its12 direct documentary pins,3 source images and29 declared extents. Q793 correction4 and its5 prior pins plus exact original/current and numbered/decoded extent equations are authenticated. Affected pass2 reports0 defects,0 smells,0 nitpicks, SHA2560c2edd5542023025a36cda951c727e01b5b45aaa274364cffb6898f5de98cfad. The separate successor source account supplies the two omitted extents. Original packet and nonzero pass1 remain unchanged.
+
+INT adopts only the source-backed finite separation: the original foreign-prefix predicate is prehelper, actual Field content makes the selected paired helper unsupported, and an actually empty publication Field set supplies no positive copied-Field demand. Full old-Result-first source order is retained. These facts exclude those two witness families, not every later admission or close error. Original all-frontier helper/write/admission/close/old-Err and actual delivered completion remain required OPEN. No coverage waiver, source/fixture/runtime change, dynamic precedence, B1-B4/provider/funding/formal/final credit follows. Other namespace-inserted admission analysis is separate and unadopted. F358 stays draft. NextQ795.
+
+## INT adoption of bounded read-backed row association
+
+Root fully read the complete upper row/envelope proposal, callable matrix, source index, acknowledgment and ended independent report. All34 packet members,6 source identities,2 direct documentary pins and29 numbered excerpt equations authenticate. Independent pass1 reports0 defects,0 smells and0 nitpicks, report SHA2569f796a76f514ba434664eb583ce6fb5d276af5fd484f435898888d0d0827fb40. Evidence .claude/scratch/F-X355-upper-row-envelope-join-design-20261124 manifestf48e2282489bbe815dc349112d320896582c38d3e843c6f80ffd77159cc302dc.
+
+INT adopts only the read-backed request/envelope association direction: use the existing seven-input grouped lower writer with every genuine row and empty conservative declaration plans, retain actual borrowed request/output envelopes, transport them through actual copy and root-only insertion producers, then join actual same-buffer replay-selected paragraph spans. Origin still comes from the authenticated successful read/current group. Range, pointer, model or byte equality cannot create it. Extra full replay materialization, final producer location, final splice and payment are PROPOSED and unselected. Mixed non-paragraph and multiple-owner requirements, ordinary multi-row APIs, actual receiver/literal-error ownership,11 outer callers, COW/provider/B1/B2/formal/final duties remain required OPEN. No unsupported regression, source/runtime or whole-feature approval follows. F355 stays draft. NextQ795.
+
+## INT adoption of valid canonical Text and Ruby subset analysis
+
+Root fully read the finite namespace re-admission analysis and independent report. All5 analysis members,4 direct prior pins,2 source images and16 declared source extents authenticate. Independent pass1 reports0 defects,0 smells and0 nitpicks, report SHA256537cc50de18f503ffeed867f1ca8f6fc8de12f904d09783c9e661c867686e19e. Packet .claude/scratch/F-X358-q731-namespace-readmission-analysis-20261124 manifestcbb7d06973b1a878de8fc6b00214f13d326c129d58188264e05c482210f8ce02.
+
+INT adopts the bounded preservation result for the existing valid canonical Word Text/simple-Ruby family only. It does not establish every retained XML domain, a new runtime result or the original all-frontier old-error witness. Original required coverage and B1-B4/provider/funding/formal/final duties remain OPEN. No source, fixture, status or acceptance change is selected. F358 stays draft. NextQ795.
+
+## Q-S961-INT-795, cite actual drawing model replacements
+
+Independent F355 outer caller ownership pass1 reports0 defects,0 smells and1 nitpick. N1 cites .claude/scratch/F-X355-outer-caller-ownership-design-20261124/CALLER-MATRIX.json:23. Singleton anchors29170 and29186 identify neighboring statements rather than self.document assignments. Report .claude/reviews/F-X355-outer-caller-ownership-contract-pass-1.md SHA256f26756b2d50d1c57d4ce5d18ba629eaf8d5c8395d0e6e6a50991f924bee8e4bc.
+
+INT adopts a separate immutable matrix correction listing actual replacement ranges29149-29153,29171,29183-29184 and29220-29224. Preserve original26-member packet and ended nonzero report. No ownership, private signature, source, fixture or runtime change is selected. Require different affected pass until0 defects,0 smells and0 nitpicks before component adoption. Larger receivers/transitive callers/initializers and all whole-feature duties remain open. Register under existing S96.1 F-X355, which stays draft. NextQ796.
+
+## INT adoption of corrected eleven-caller ownership classification
+
+Root fully read the complete26-member caller proposal, all11 matrix rows, eight proposed private signatures, read account and both ended independent reports. All26 members and21 exact numbered excerpt equations authenticate. Separate Q795 correction4 authenticates with literal forward and inverse recovery. Affected pass2 reports0 defects,0 smells and0 nitpicks, SHA256c73a67ca722ecd6b6b9d32c7fc79307fa22f946dae1794aee227368a63329388. Original sealed packet and nonzero pass1 remain unchanged.
+
+INT adopts finite classification of the11 known literal outer calls and conditional same-owner forwarding through the8 named existing private methods. Use .claude/scratch/F-X355-q795-caller-citation-correction-20261124/CALLER-MATRIX-corrected.json for actual replacement citations. Drawing model replacement retires old-current completion, callback/note projections cannot install, mutable flush retains its later work and three existing tests need whole-operation ownership. Earlier unclassified-row statements are superseded only for this finite census. Transitive callers, concrete larger receiver, actual initialization and real group installation remain OPEN. No source/runtime/API availability, provider completion or whole B1/B2/formal/final credit follows. F355 stays draft. NextQ796.
+
+## INT adoption of enclosing-table and paragraph namespace mechanism
+
+Root fully read the complete mixed-owner proposal, mechanism, source index, read account and ended independent report. All28 members,4 ordinary source identities and23 numbered excerpt equations authenticate. Independent pass1 reports0 defects,0 smells and0 nitpicks, SHA2566fd0bf88433654e41f14679cb1f03bb5510f75f4eb103a154e3a13d5dc6564b4. Evidence .claude/scratch/F-X355-mixed-owner-namespace-design-20261124 manifestd746b57c4b6423fbf60594dbc6751994e919c63565f35162bf00f3136d00565e.
+
+INT adopts the conditional actual enclosing-table-root mechanism: complete certified TableCell/TableControlParagraph delivery emits paragraph declarations in the same whole table, then the existing Source-root closer applies only the actual selected tbl declarations. Preserve actual old replay conflict checks and same-table/header/frame proof because the closer skips existing prefixes by name. Drop pre-close paragraph output ranges, and create completion only for the actual post-close final block. No public API/key-count delta. BTreeMap declaration ordering is disclosed, not accepted as byte-identical output evidence. Genuine selecting fixture, inner owners/multiple owners, larger receiver and whole-feature/source/runtime/B1/B2/provider/formal/final duties remain OPEN. No stopped work is resumed or decided. F355 stays draft. NextQ796.
+
+## Q-S961-INT-796, distinguish lexical matches from Paragraph constructors
+
+Independent Paragraph borrow adaptation pass1 reports0 defects,0 smells and1 nitpick. N1 cites PROPOSAL.md:88, STATIC-PROOF.json:12 and CONSTRUCTOR-LITERAL-INVENTORY.json:300,307,314 in .claude/scratch/F-X355-paragraph-borrow-adaptation-design-20261124. Three ordinary format-string hits at canonical document.rs75290,75911,102032 are not Paragraph struct constructors. The finite census is55 lexical matches comprising52 constructors and3 string hits, with17 Document constructors rather than20. Report .claude/reviews/F-X355-paragraph-borrow-adaptation-contract-pass-1.md SHA256b50625304dd7c28c3566c748ea4a29e69f4f4aa076593c732614f4fc3f813633.
+
+INT adopts a separate immutable documentary successor correcting counts and classifying those3 rows while preserving all55 exact lexical records. Original53-member packet and ended nonzero review remain unchanged. No source, signature, retirement, fixture or runtime change is selected. Require different affected pass until0 defects,0 smells and0 nitpicks before component adoption. Drop/NLL borrowing compatibility, compiler/consumer/SemVer consequences and all whole-feature duties remain explicit OPEN gates. Register under existing S96.1 F-X355, which stays draft. NextQ797.
+
+## INT adoption of corrected ordinary Paragraph borrow protocol
+
+Root fully read the complete borrow proposal, source index, direct-access map, static proof, read account and both ended independent reports. All53 original members,9 canonical Rust identities,45 exact numbered exports,170 method body hashes and55 lexical source-line equations authenticate. Q796 correction10 preserves all55 lexical records and correctly classifies52 actual constructors plus3 strings. Independent affected pass2 reports0 defects,0 smells and0 nitpicks, SHA2561015b7099aad2b541ce7c8f6bd641435f2f2d14be265a3d95cb9d4837ca92c03. Original packet and nonzero pass1 remain unchanged.
+
+INT adopts the conditional root-slot storage/short-reborrow direction, retirement before COW and unsupported mutable exposure, alignment-only preserving leaf, and same-borrow take/call/restore only for source-proved unchanged delegated outcomes. Drop timing alone is not authority and never creates completion. Use the four corrected records under .claude/scratch/F-X355-q796-constructor-census-correction-20261124 with the unchanged method/source/direct-access inventories in the original53 packet. The finite170-method and52-constructor classification is not global typed/cfg closure.
+
+The effective Drop/NLL Document-loan change, actual consumers and external borrowing compatibility, SemVer/F321 consequences, compiler/auto-trait/lifecycle qualification, authentic group construction/receiver and whole F355 remain required OPEN. Public method signatures being unchanged does not prove Rust source compatibility. A separate explicit compatibility decision is being designed. No source/runtime/installed API/provider/B1/B2/formal/final credit follows. F355 stays draft. No stopped work is resumed. NextQ797.
+
+## Q-S961-INT-797, retain the actual class-output candidate receiver
+
+Independent F355 transitive owner pass1 reports1 defect,0 smells and0 nitpicks. D1 cites PROPOSAL.md:62,74,76 and PROSPECTIVE-SIGNATURES.json:218-219 in .claude/scratch/F-X355-transitive-owner-design-20261124. The proposed shared class_bytes_in returns only bytes and drops its locally owned candidate before save_as_package_class performs its later old file output. Scalar transport and Weak tuples cannot retain that actual receiver. Report .claude/reviews/F-X355-transitive-owner-contract-pass-1.md SHA25641435b76944289f293b05a3157d0a8b6eb7a04af9c417125a2d0b259f3a7b695.
+
+INT adopts returning the already owned output candidate alongside bytes from the single substantive private class-byte core. Retain that same candidate through each public root's final old byte/file work, then validate/accept or retire its actual tuples at the selected boundary. This changes the proposed private core return explicitly, with existing public signatures and one byte-production algorithm unchanged. Do not clone a comparison candidate, add a second writer or validate against a dropped owner. Preserve original73-member packet and ended nonzero report. Separate normal remediation and affected independent pass must reach0 defects,0 smells and0 nitpicks before adoption. Reopened-row binding and all broader source/caller/provider/formal/final gates remain OPEN. Register under existing S96.1 F-X355, which stays draft. NextQ798.
+
+## INT adoption of explicit native Paragraph Drop compatibility decision
+
+Root fully read the complete compatibility proposal, policy/consumer matrix, exact policy sections and ended independent report. All39 members,6 direct prior pins and32 exact finite source/policy export equations authenticate. At pre-adoption authentication15 whole inputs were exact, while the F355 whole-plan identity was historical read-time. Governing exports remain exact. This adoption appends to F321 too, so its earlier whole-plan pin becomes historical without changing those exports. Independent pass1 reports0 defects,0 smells and0 nitpicks, SHA25695a5050a80bb342b43447300bf79588c457f41218119b767ab6e7ef19165435d. Evidence .claude/scratch/F-X355-paragraph-drop-compatibility-design-20261124 manifest6e0a01c147582ffc442d9adc6dec90e4551b567278b6a8eed31f74520d62a7e5.
+
+INT adopts retaining the substantive Q559/Q566 Drop and explicitly treating its effective native Rust borrowing change as a source-compatibility break. Unchanged method heads do not preserve old last-use/NLL behavior, including Borrowed variants and containers of Paragraph. Migrate actual named owners with lexical scope or owned-handle drop before parent reuse, after descendant loans end. Preserve existing edits/assertions, narrow handback and no-early-stamp behavior. Do not add a drop-only public finish wrapper or unsafe/model-clone escape.
+
+Account for this F355 break alongside the existing F298/F301 breaks at F321's planned stable0.18.0 boundary. This does not demand a second minor bump beyond that same qualified boundary, choose an incubating version or authorize any version/tag/publication/push. Required old/candidate and migrated native compiler evidence, actual typed/cfg/auto-trait/MSRV/binding compatibility, all three native-host SemVer results and migration documentation remain UNRUN and mandatory. Path-based Python/WASM public handle APIs remain their existing contracts, with actual Rust binding compilation still required. The lower61 callable inventory is a different scope and cannot stand in for facade Drop compatibility. Whole F355, group constructor/receiver/source/runtime/provider/formal/final acceptance remain OPEN. NextQ798.
+
+## INT adoption of additive inner-owner namespace API and full62 public recipe
+
+Root fully read the complete API declaration, ownership/producer proposal, inventories, read account, full public positive use sequence, ninth-method recipe, static obligations and ended independent report. All35 API and10 consumer members authenticate, with5 ordinary source identities/28 exact numbered exports,10 direct pins and exact35+9 finite predecessor member seals. Retained53 and8 recipes/type names remain byte-exact. The62-key union has no duplicates and preserves every governing53 owner/name/id association and retained8 id association. Independent joint pass1 reports0 defects,0 smells and0 nitpicks, SHA256ae345f18b5e6c6f4ffc0a92c7302d7c1efdc124e2688dbc65c5747e255cb0ddd.
+
+INT adopts the prospective additive contract: fourth opaque WordNamespacePublicationTarget with model/read loans, and ninth substantive source_model_body_item_from_read_with_namespace_declarations method. Existing8 signatures and returns stay unchanged. New actual Arc<ScopedWordSource> plus paragraph envelopes and explicit owner-kind/output envelopes avoid hidden getters and coverage-metadata identity. Final seventh payload carries that actual conservative Source owner and real borrowed plans. Weak liveness alone is not origin or active-attempt authority. Typed, retained and derived receipts must be issued by actual current emission/copy transformations, with actual frame/item/read/ancestor/producer validation. Generic namespace p receipts do not grant certified row authority.
+
+The selected current design total is4 public types/9 lower methods/62 known method-accessor keys. This supersedes earlier3/8/61 descriptions only as a TOTAL, preserving their unchanged8 APIs and bounded historical evidence. The complete frozen full62 public-use recipe is selected with exact model/read/request/target/declaration lifetimes and legal repeat/finish consumption. No Rust client or compiler/runtime outcome is supplied. Actual final public-source inventory may differ and must reconcile by key/full signature.
+
+HLD03/04/10/14 implementation updates, actual raw/derived constructor and caller union, Arc cache/active-attempt adaptation, ordinary/non-read counterpart, larger receiver/refusal/error chronology, full client qualification and three-host SemVer/F321 remain mandatory OPEN. New owner allocation/lifetime behavior is unqualified, with no stopped work resumed or decided. Canonical new API availability, source readiness, B1/B2/provider/formal/final acceptance are not claimed. F355 stays draft. No version/tag/publication/push is authorized. NextQ798.

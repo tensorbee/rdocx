@@ -1,0 +1,31 @@
+# F-X358 completed metadata source review, ordinary pass 1
+
+## Disposition and counts
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+The selected four-file increment is ready for a separately authorized ordinary compile and focused controls. This is a source review, not a compiler result, runtime pass, publication qualification or F358 approval. The nine new controls have not run. B1-B4 and the expressly excluded work remain pending.
+
+## Authenticated scope
+
+Reviewed the complete frozen before/prepared delta and its callers against the sole plan and adopted metadata direction. The reviewed packet manifest is `f2e36afa4d59b088a81b6bd8df4882c8be2afa9dbca3a4d8d99c03385566a02d`. Independently authenticated all 21 manifest members and all 5,567 prepared input hashes. Exactly text.rs, ruby.rs, document.rs and content_control.rs differ between the input inventories. Both directional diffs reconstruct all four counterpart files exactly. The protected 52,705-byte display production region and 9,652-byte display helper/four-test region remain byte-exact. Frozen source identities are recorded in `.claude/scratch/F-X358-ordinary-metadata-complete-source-20261120/SOURCE-PINS.json:4`.
+
+This pass independently assesses the implementation and controls. It does not reapprove my earlier lock or returned-transcript investigation.
+
+## Source assessment
+
+- Metadata is observed at the actual writer. The observation branch runs the same record writer as the existing byte-only branch. Its sink records each real write as generated, non-input map content and owns the bytes it observes. It has no operation ledger or Source constructor. The existing emission branch retains its actual normalized writer. See `.claude/scratch/F-X358-ordinary-metadata-complete-source-20261120/prepared/text.rs:855`, `:3131` and `:3147`. The normalized attributes and both namespace-record producers attach successful observations to their actual output slots at `prepared/text.rs:10917`, `:10931` and `:10966` in that packet.
+- Retained and ParserMetadata facts remain explicit private alternatives. Returned validation checks required slot cardinality, metadata flags, map length, map authority and actual allocation. Ruby facts additionally check content index, kind, ordering, rt/base counts and Ruby/RubyPr raw slots. Text and drawing transport retain their existing roles. See `.claude/scratch/F-X358-ordinary-metadata-complete-source-20261120/prepared/document.rs:5611` and `:5705`. The natural Ruby parser obtains facts from the actual captured owners and child runs, with separate rt/base vectors and an actual empty-event span. Raw fallback publishes no abandoned typed child facts. See `prepared/text.rs:10634` and `prepared/ruby.rs:875` in the same packet.
+- Namespace completion transports actual retained maps through the existing completion plan and budget. The no-insertion branch keeps the real allocation. It does not infer an origin from byte equality. See `.claude/scratch/F-X358-ordinary-metadata-complete-source-20261120/prepared/ruby.rs:813`. The origins registry is transported independently of optional style observation and paired with the actual current map, using the existing produced-input constructor. No fresh registry or input credit is created. See `prepared/text.rs:17105` and `:17303` in that packet.
+- The two clone paths use actual correspondence. The inline-control parser records the existing original-run clone while both allocations are available. The template paragraph lease forwards metadata through actual clone pairs and removes scoped registrations on release. Independently equal storage is insufficient. See `.claude/scratch/F-X358-ordinary-metadata-complete-source-20261120/prepared/content_control.rs:3450` and `prepared/text.rs:3244`, `:3332` in that packet.
+- The actual registered record fact reaches the substantive root merge. ParserMetadata validation does not become a retained interval on the reconstructed header. Final header emission continues through the existing writer, roles, output reservation and sticky refusal path. See `.claude/scratch/F-X358-ordinary-metadata-complete-source-20261120/prepared/text.rs:1267`, `:1291` and `:4548`. The metadata purity predicate excludes Word, Original, publication and ordinary ownership authority at `prepared/document.rs:1185` in that packet.
+
+## Control quality and pending evidence
+
+The nine proposed controls discriminate actual producer bytes, all three metadata record classes, missing/wrong facts and equal-but-independent storage, nested rt/base and raw/property slots, actual clone registration lifetime, abandoned typed Ruby facts, style-disabled registry transport, final header charging and unchanged opaque-rPr behavior. They contain real producer and current-owner premises rather than manufactured origin tuples. The header test compares observed and unobserved byte/error/ledger outcomes under both roles, actual Field scope and zero/funded budgets. The fieldless test separately attempts the existing charged record writer after the read. See `.claude/scratch/F-X358-ordinary-metadata-complete-source-20261120/prepared/text.rs:32174`, `:32206`, `:32253` and `prepared/document.rs:32877`, `:32924`, `:32947`, `:32997`, `:33017`, `:33029` in that packet.
+
+Compilation, exact positive discovery, the nine bodies and selected existing controls remain the next evidence boundary. Source checks do not establish successful type checking or any reached assertion. Preserve the first actual compiler or body failure without granting a new origin, weakening a budget or treating setup failure as semantic RED.
+
+CT_RPr revision_xml producers and numbering remain outside this increment. The current control preserves their existing route without claiming new per-slot correspondence. General COW reassembly, mutation/physical axes, locks, complex Field recognition/projector/writer semantics, Q370, prepared certificates, Native/export and full source/resource/error acceptance remain unqualified. These are explicit scope limits, not new findings. See `.claude/scratch/F-X358-ordinary-metadata-complete-source-20261120/KNOWN-STOPS.md:7` and `:9`.
+
+Only this report was written. No compiler, test, candidate, old helper/controller, process probe, Git or remote action ran. Review pass ended without remediation.

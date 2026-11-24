@@ -1,0 +1,35 @@
+# F358 Ruby inventory operations contract, pass1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+## Scope and independence
+
+Reviewed only the new operation/descriptor proposal at .claude/plans/F-X358-design.md:2736 and its matching progress section at .claude/scratch/F-X358-progress.md:1065. I authored adjacent shared-owner/Q594 documentation reconciliation and earlier source work, but not this new Q511 operation proposal. The preceding different reusable-registration assessment was read as context, not independently recertified. This pass grants no source lease, implemented API or provider approval.
+
+Ordinary retained source was read and hashes verified. T is .claude/scratch/F-X358-signed-raise-source-20261122/fixed/crates/rdocx-oxml/src/text.rs, d190fa61216faed0c22c96754c82455002e22c35a7b6f24a9e5bfbc615cb468f. D is .claude/scratch/F-X358-run-owned-qualifier-source-20261122/fixed/crates/rdocx-oxml/src/document.rs, f4c2baf78210319afa2568eccbbff3f0af2d74ecdc4875ee0b8d6e32a8a33fa0. R is the signed-raise-source/fixed/crates/rdocx-oxml/src/ruby.rs image, d0dbf1877c005abe79b7c05be50392d30d6b338bfd192262c0e4729b011ff872. V is .claude/scratch/F-X358-nested-context-analysis-20261122/revision.before.rs,0959b0f4f0735689dee2763c3a23755e051fb50bceeec9c1a8fa82e1f0e00737. Applicable retained HNDs preserve their historical source/runtime scope. No live source, target, Cargo, executable, helper/controller/process, held-tree or remote work occurred. Only this report was written.
+
+## Genuine capture-local descriptor
+
+The proposed 0..map.length is supported by the actual capture association, not inferred from a paragraph map or equal XML. D:3848 obtains captured bytes and the same-reader source/output transcript. D:3856 constructs a fresh output-local map, D:3859 extends generated gaps and actual transported slices, and D:3863 completes its trailing output interval to bytes.len. D:3896 returns those actual bytes with the map Arc in WordFieldInput. Its fallback at D:3854 uses field_input, whose actual captured_map at D:3913 slices the proved capture interval after unchanged_capture_range checks that producer's actual input range. Both routes retain their existing construction work and may return no mapped input.
+
+T:11972 passes that capture's actual mapped operand into the constructor at T:11980. R:490 installs the SAME moved raw bytes in the genuine RubySourceFact and R:495 returns Typed. T:11986 is the actual success branch before read-fact publication at T:11989. Cloning mapped.map after that constructor loan can retain the actual map without a second map slice, map-vector clone or Field registry clone. The proposal at plan2742 requires this producer association and snapshot/map length validation before recording the pair. It does not claim mere length comparison discovers origin.
+
+R:498 supplies the actual born Weak and R:502 checks it against this Ruby's source fact. R:514 separately selects a current lexical candidate. The proposal preserves this distinction: source_snapshot is not full current-state validation, and source_matches false does not automatically become Correspondence. The capture-local whole-raw descriptor is neither containing-document geometry nor Original/work/Source authority. Current raw/full-state and real writer handoff remain gates at plan2807.
+
+## Owned methods and capture relationship
+
+The three inherent signatures at plan2758 have concrete owned work: register converts the actual selected Ruby/facts into the minimal owned registration, bind moves preattachment state and attaches the actual context, and complete checks restoration and preserves typed failure custody. ReturnedRubyInputs retains no semantic-model reference or phantom lifetime. Its proposed expected_previous Weak names the actual old capture allocation. This adds real Weak operations and inventory footprint, without a new registry Arc or semantic-model owner.
+
+D:5996 through6055 performs the existing count, slot, owner-kind, raw/property and annotation/base checks. The proposed register placement follows those old per-Ruby checks, releases their local Field guards, and leaves later old collector/child Results active. A required observed missing pair or conflicting same-owner descriptor/map gets only the new payload-free Correspondence channel after old validation. Same-owner idempotence requires actual born Weak/range AND map Arc identity. Clone/relocation and absent-parent domains are explicitly unselected, rather than silently rebound or refused under an invented policy.
+
+T:4719 creates the existing fresh capture, T:4744 replaces the actual work capture, and T:4758 retains that capture in the output. A shared borrow of the lease can snapshot these existing Arcs without retaining its loan. For nested contexts, T:4812 through4837 retains the old previous/current inheritance first. The proposed subsequent root snapshot, guard release, direct-root selection and child attachment do not add a Root-to-child cycle or Root lock inside those old guards. The actual writer's ledger-before-capture ordering at T:4051 remains protected. Exact compiler borrowing, poison and all-caller adaptation remain source gates, not established type proof.
+
+## Both outcomes and bounded completion
+
+Actual lease Drop at T:3510 restores its previous capture at T:3512. The proposed explicit completion at plan2793 retains the actual output Arc before emit, restores the lease on BOTH old outcomes, checks expected previous identity and then inspects Root without overlapping child/restored guards. It returns a copy of the first cause for Independent roots and preserves it in Root for Nested without resetting it. No global consumption/ever-emitted/visited latch is introduced.
+
+The nested old emit at V:1346 precedes actual capacity/reservation/assembly work at V:1351 and later refresh/identity/final assignment through V:1426. Completion records custody there without selecting a new error ahead of that later old work. The five Independent roots instead delay new-cause selection until their complete old closure, including w14/admission. The concrete whole-document admission remains at D:7400. Old Err stays first, including context-creation failure before a retained output exists. capture=None is explicitly an old-error path, not a successful missing-capture fallback.
+
+The actual cached matcher's local bitmap at T:28292 is preserved. T:28333 can call write_owned, while T:28465 can skip it on source_matches. Reusable root registration therefore supplies no once-only emission claim. The actual generated write_start at R:714 and write_end at R:752 still lack the proposed whole-raw frame integration. The proposal names that substantive writer/mapping gap and retains absent-parent, direct-frame, copy-forward, poison, borrow/control and Native deferred-cause gates. It does not claim whole call graph, unchanged replay, Source/funding/B3/full B1-B4 or formal/final qualification.
+
+No concrete defect, smell or nitpick was identified in this finite proposed contract. End this review before source selection or remediation.

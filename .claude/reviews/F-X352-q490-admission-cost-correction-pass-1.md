@@ -1,0 +1,11 @@
+# F352 Q490 admission-cost correction pass 1
+
+New defects: 0. Smells: 0. Nitpicks: 0.
+
+Finite assessment of Root's new factual correction only. I did not author the correction. The ended Q460/Q463 assessments and immutable supporting packet are retained without substantive reapproval. No source code audit, work-in-progress read, implementation, Rust or live/target action occurred.
+
+Current sole plan authenticates830459c63d14faaca05d5a8f4345e8753ec09ad37e49369816d86619397a660a. The corrected glossary sequence point and final Q490 section accurately distinguish the existing weighted-owner/table-depth admission from metadata-byte accounting. CT_Body::validate_resource_limits directly delegates to admit_word_model. That delegates to word_model_maxima and the actual owner traversal, whose local weights, checked path cost/table depth, cycle detection and child enumeration do not inspect a Body-root byte record. Sources: `.claude/plans/F-X352-design.md:269`, `:313` and `crates/rdocx-oxml/src/document.rs:14082`, `:1595`, `:1613`, `:1750`, `:1760`, `:1764`, `:1770`, `:1806`.
+
+The correction preserves the same one existing Body admission at its former inner-call point. It does not introduce a metadata-size check there or claim that this guard pays for root metadata. Separate duties remain exact matched physical capture-census sizing before allocation, actual clone-byte observation and actual output work where performed. Those are retained source/qualification obligations, not completed measurements. No new model byte quota, synthetic Original owner, input/grant, refund or changed existing limit is selected. Sources: `.claude/plans/F-X352-design.md:197`, `:269`, `:313`.
+
+No conflict found within this finite correction. It does not alter or newly approve Q460 representation/capture/error policy, Q463 owner/wrapper handoff, APIs, glossary map/event behavior or broader gates. The historical supporting contract remains unchanged. This report supplies the requested independent factual assessment only. Canonical Q490's separate source-author acknowledgment before affected cost-proof continuation remains a coordination requirement, not an acknowledgment made by this reviewer. End pass without remediation.

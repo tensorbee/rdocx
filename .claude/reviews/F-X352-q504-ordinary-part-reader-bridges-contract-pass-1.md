@@ -1,0 +1,29 @@
+# F352 ordinary part-reader bridges, pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+## Scope and authentication
+
+Independent bounded assessment of q511's new raw-part reader proposal. I authored neighboring owner/context and main-writer contracts and reviewed adjacent lower bridges. They are comparison inputs, not independently reapproved here. I did not author this three-reader proposal or its local-cursor ownership refinement.
+
+Read HND first, complete CONTRACT/direct PINS and relevant exact ordinary definitions. All three manifest members and fourteen direct inputs match lengths/hashes. MANIFEST matches `abd1eca46dc133da32c299cfeb74c2e474147dd7f0f9cfb2b9755a8b8f7002e5`. CONTRACT matches `f6bc3033eb9cc668350eb898a5de2ea6169f6ed89a3677e8ad3ee1f792c0661b`. No predecessor recursion or execution. Output was absent and untracked before writing. Only this review file was written.
+
+## Assessment
+
+The three proposed public operation methods have concrete actual Native consumers. Main reopen has a genuine fresh parse branch, while hinted/kept reuse skips it. Comments fallback occurs only without the actual paired Source. Preparation comparison currently swallows parser failure through .ok(). Physical staged story validation and typed comments installation are real other call sites. The proposal retains those branch and swallowing semantics and does not mistake a method inventory for complete Native transport. See `.claude/scratch/F-X352-q504-ordinary-part-reader-bridges-contract-20261122/CONTRACT.md:9` through :30 and `/private/tmp/s961-f352-model-acquisition-current1/crates/rdocx/src/document.rs:30113`, :30338, :31274, plus field.rs:4402 and :4433.
+
+The ownership refinement is explicit rather than an erased cursor. Numeric contexts are constructed controlsNone from birth. Actual local cursors retain their old controls_for creation point, lifetime and Some/mutable-reference argument. The body never passes a mutably borrowed parent.controls together with the whole shared parent. Two numeric-context lifetimes remain, with the separate local facts lifetime acknowledged. Other existing controlsSome context owners remain a source gate rather than being converted by a second context or ledger clone. See CONTRACT.md:32 through :40 and selected child contract32d3521c under Exact borrow distinction.
+
+The Document bridge uses the actual one admission and existing admitted/property parser body. The actual property factory creates control_facts locally and adds origins only when supplied. The proposed private four/five-input declarations stay in document.rs and expose no private error/carrier to sibling crates. Its Body tuple preserves the existing seven inputs while retaining the same old cursor, independent numeric parent, ordinary facts and read-output duties. Root/body/EOF, captured metadata and successful publication constraints remain part of that same parser, not a second validator. See CONTRACT.md:42 through :80 and `.claude/scratch/F-X352-q504-glossary-storage-source-prep-20261122/prepared/crates/rdocx-oxml/src/document.rs:14461`, :14469, :14484 and :14003.
+
+Comments and notes preserve their actual reader-specific admission and old local cursor before the same substantive factory. The comments child currently has six inputs, so adding its numeric parent gives seven. Its actual ID/attribute/root/W14/raw loop remains distinct from the other part families. Existing notes parser and serializer counterparts are explicitly refined, not duplicated. See CONTRACT.md:82 through :98, pinned comments.rs:61, :70 and :279, and ordinary footnotes.rs:98.
+
+The Header/Footer factory is a substantive extraction of the actual post-admission body. Its three arguments are available to both standalone and inherited callers. Actual watermark scanning remains after old admission and cursor creation. The paragraph facade substitution uses the selected existing output grouping and local cursor to avoid an eighth argument, while preserving empty/raw and spacing behavior. No stricter root validator or synthetic Source is added. The standalone root remains a genuine independent creator obligation. See CONTRACT.md:100 through :118 and `/private/tmp/s961-f352-model-acquisition-current1/crates/rdocx-oxml/src/header_footer.rs:246` and :276.
+
+The inherited gateways discard accepted child C/L for new-capacity purposes and never reacquire B or Source membership. Real Source methods keep check_source, old scoped guards, maps, origins, initial delivery and returned-read collection. Read-facts/publication withholding is acknowledged as a required source proof, not certified by signatures. Old parser errors remain old errors. The new query applies only to otherwise-successful complete owned models. A Native caller that swallows the new error retains sticky state for its true outer acceptance, without error-text classification or a new Field-sink failure. See CONTRACT.md:120 through :136.
+
+The new methods are honestly public Rust surface requiring exact Root selection, HLD/API/binding and SemVer qualification. No private context or error type is exported. Existing admission, Readers, watermark scans, buffers, maps and copies remain real work. Context stack metadata and guard costs are not free. Actual descendants, other factory callers, Source publication, standalone creators, Native operation loans, debug comparisons, full forest and witness/confinement gates remain open. See CONTRACT.md:138 through its final disposition.
+
+## Bounded disposition
+
+No concrete defect, smell or nitpick found in this proposed finite reader family and cursor-ownership direction. No code, compilation, runtime, available API, complete parent/provider/forest, Source/Original grant or formal acceptance is inferred. Only this review file was written. The pass ends here.

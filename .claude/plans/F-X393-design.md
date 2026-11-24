@@ -239,3 +239,25 @@ No additional product choice is deferred to the absent user. Current-source RED,
 ## INT approval and contract closure
 
 INT approves the complete proposed contract under the standing user ruling for Q175 after actual nonauthor full contract pass1,0defects/0smells/0nitpicks. Report SHA256 is fa4ef0de5df42a866f7b0831a9e0b971c4971534a065a64712bca34bda7be03a, assessing draft5848108c and all20consumer groups. Root read the whole plan and report. This approval changes no callable, consumer, acceptance row, work unit, test or HLD impact from that assessed mechanism. F331 is completed, with integrated ancestry still rechecked before claim. The sprint's remaining draft-design gate still applies before new product implementation. No claim, Source change, current-source RED, F393LOCAL, F362provider or final acceptance is recorded.
+
+
+## Replay zero-row fixture inventory premise, Q-S961-INT-414
+
+INT registers Q414 under S96.1 F-X393 from actual R1 bodyd20ff3 exit101. Own compiler63366/4c1c67 exits0 with zero diagnostics and catalogue4195d5 positively discovers the exact selector once. The first disabled count0 donor succeeds with5739bytes, operation and inventory succeed, then actual programitems1 differs from expected0 at template.rs:6149. Parsing, evaluation, replay, observer and the final zero-copy assertion are unvisited. This is a qualifier premise defect, not intended duplicate-copy RED or a product regression. Preserve the original15member8276108f source and actual18memberb62cdfec runtime.
+
+Adopt tracing the actual default section/preserved-node inventory and preparing a genuine section-free ordinary0/1/8fixture before its initial save when source facts support it. Keep the exact intended item counts, every Source/byte/backing/held-state assertion, disabled/enabled pair and final decision ordering. Do not repin0to1, omit the empty control, count a preserved structural node as an ordinary paragraph or hide an earlier error. A separate source correction and independent changed-source assessment precede new compilation/body. Existing required real copies remain. Formal status and provider acceptance are unchanged. NextQ415.
+
+
+## Current R1 before-state RED adopted, 2026-11-21
+
+Root fully read/adopts independent R1-runtime-pass2 with zero defects, zero smells and zero nitpicks. Reviewed section-free fixturec6243661 compiles on its own actualNativeLIB with zero diagnostics and positively discovers the exact selector. All six fresh disabled/enabled0/1/8runs pass actual model/inventory/Source/parser/evaluation/replay and byte/backing/held-state checks before the intended final zero-representation assertion fails. Q414 is corrected, with its original failed epoch preserved.
+
+Observed physical representation carriers at C01/C02/C05 total1copy17bytes,4copies209bytes and18copies1553bytes for the three rows. C11 is a C01 subset and is not added. These are actual full-carrier observations, not lower Field debit, allowance, RSS or PAGE causality. The first final count0attemptassertion fails. Later finalassertions are individually unvisited although all actual rows remain recorded. Preserve19member9f342e2f and savedownexecutableddb41c255b6a06b915f1d4db2cabbfb4f2828593734941a0f4e119b153ad84e2. No product enum/fixed source, F393LOCAL, F362provider or final gate follows. Global draft barrier remains before formal product implementation.
+
+## Q-S961-INT-791, reconcile the adopted F393 R1 review status
+
+Normal documentary readiness reconciliation found a stale assessment-pending phrase in .claude/scratch/S96.1-run.json under continuation_20261120_current/F393_Q414_runtime/status. The adjacent runtime_review and the existing F393 plan/progress already record independent runtime pass2 as fully read and adopted. Evidence .claude/scratch/F-X393-readiness-reconciliation-20261124/READINESS.md, with input identities retained in its packet. INT adopts changing only that stale status phrase to reflect adopted bounded before-state RED, preserving all original outcomes, identities and remaining fixed-source/LOCAL debt. No repeat review or Native execution is required to obtain already recorded evidence.
+
+F393 has an approved contract and adopted bounded R1 before-state RED. It remains pending, unclaimed, unimplemented and unintegrated. The global draft-design barrier, current Base/source and F331 ancestry revalidation, exclusive claim, fixed R1-R6 and genuine integrated LOCAL remain required before F362 can consume this provider. No product-source, formal status or dependency completion changed. Independent bounded metadata review will assess this correction. NextQ792.
+
+Q791 metadata correction is independently reviewed with 0 defects, 0 smells and 0 nitpicks. Root fully consumed .claude/reviews/F-X393-q791-status-metadata-pass-1.md, SHA256 70525d52fdf4f4792ad9083363b593e2f4f8b5e2a272fd43ba094c6d615682f3, and adopts only the corrected bounded R1 review status. All fixed implementation, global draft barrier, claim, ancestry, integrated LOCAL and F362 dependency gates remain open. No formal status change or runtime occurred.

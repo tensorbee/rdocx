@@ -1,17 +1,17 @@
 # F-X349, Field-only special-character projection
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X337
 **Test gate**: regression
 
-Normal design revision2 copied to the canonical plan by INT after complete reading. It stays draft with no approval, implementation or review claim. INT adopts sizeM for the existing field-only scope. This is normal design, not an independent audit. No product or Cargo change in this drafting phase. A later prototype lease is required for executable closure.
+INT approves this sizeM field-only design after independent contract pass1 reports0defects,0smells,0nitpicks and the bounded representative checks below pass. Existing APIs implement the contract without a public addition. Approval is design readiness only. The sprint all-design barrier remains, and complete A1-A7 implementation qualification, independent implementation microscope and final integrated gates remain due.
 
 ## Spec reference
 
-- docs/hld/10-bindings-spec.md:5254-5298, Word chart text export, exact Markdown code behavior and currently declared field projection omission.
-- docs/hld/10-bindings-spec.md:3092-3108, Native ordered field cache attachment and properties across reopen, invalid attachment atomicity.
+- docs/hld/10-bindings-spec.md, paragraph beginning Word Markdown, used by to_markdown, Word chart text export, exact Markdown code behavior and currently declared field projection omission.
+- docs/hld/10-bindings-spec.md, paragraph beginning Field readers expose effective instruction text, Native ordered field cache attachment and properties across reopen, invalid attachment atomicity.
 - docs/hld/04-opc-and-packaging.md:49-60, staged cache publication, protected producer topologies, structured field spans and ordinary-save preservation.
 - docs/hld/14-development-backlog.md, F-X349 heading and Q-S961-INT-61 acceptance, exact3special display projection and every consumer. SizeM is INT adopted for this draft and reconciled in the shared metadata.
 - Current actual provider .claude/plans/F-X337-design.md and HLD10 code Special-vs-literal semantics, not a historical rejected field candidate. The original4618body and seven-case guard remain acceptance, not an inferred general Unicode normalization rule.
@@ -26,9 +26,9 @@ The alternative global content_text substitution is rejected because it changes 
 
 ## Source/provider and existing evidence
 
-DRAFT-SOURCE-PINS.json records current source. Lower text.rs remains893dc32e, Markdown is actual F337b6398b97. F337 actual LOCAL checkpoint2b941326 is done. F335 is also done. The imported provider is the committed current contract, not a rejected historical prototype. Re-pin actual Base before prototype and again before implementation.
+The original source-pin record describes the earlier feasibility generation. Current lower text.rs is77b779b1 and Markdown is9cbd2e4e. All22 referenced lower source lines were checked against the current files, with exact correspondence retained in the existing progress evidence. Current Markdown includes the completed F370 plain-gap change. F337 actual LOCAL checkpoint2b941326 is done. F335 is also done. The imported provider is the committed current contract, not a rejected historical prototype. Re-pin actual Base before prototype and again before implementation.
 
-The retained read-only lower probe already compiled and ran23 actual cache/preparation states using the authenticated 64-input lower producer and its exact librarydd330cd3. It shows existing APIs preserve actual kinds, clone preparation can recover current nested cache runs while preserving explicit parent overrides, and scalar overrides invalidate original typed facts. It does not prove repaired caches, a shipping exporter, resource bounds or publication changes. Preserve original FEASIBILITY/RESULT and failed initial compilation. This draft adds no product GREEN or fresh execution. No dependency on the retired F331 target is introduced. No library or Cargo target is used in this drafting phase.
+The retained read-only lower probe already compiled and ran23 actual cache/preparation states using the authenticated 64-input lower producer and its exact librarydd330cd3. It shows existing APIs preserve actual kinds, clone preparation can recover current nested cache runs while preserving explicit parent overrides, and scalar overrides invalidate original typed facts. It does not prove repaired caches, a shipping exporter, resource bounds or publication changes. Preserve original FEASIBILITY/RESULT and failed initial compilation. This draft adds no product GREEN or fresh execution. No dependency on the retired F331 target is introduced. The current public-API check below uses an existing read-only lower library. No Cargo target is shared between source trees.
 
 ## Concrete lower repair, existing text.rs only
 
@@ -44,7 +44,7 @@ Replace exactly seven field-scoped calls, preserving the ordinary eighth call:
 | 8600 | typed effective nested segments | field helper |
 | 8943 | cached_runs_display_eq | field helper, same byte-exact comparison |
 | 8960 | cached_run_display | field helper |
-| 15376 | complex-field result ingress | field helper after existing deletion and page/column exceptions |
+| 15395 | complex-field result ingress | field helper after existing deletion and page/column exceptions |
 | 10000 | ordinary CT_R::text | unchanged legacy content_text |
 
 Add private field_result_paragraph_text(paragraph: &CT_P) -> String using the existing accepted-text traversal with an explicit field-result mode, rather than walking paragraph.runs or rebuilding wrapper order. The mode is private and has two actual callers: ordinary CT_P::accepted_text retains legacy behavior, and the nine field-owner sites select field-result behavior. Carry the mode through existing boundary owner/control/revision/wrapper recursion. Keep the exact accepted policy for deleted/moveFrom, smart tags/custom XML, hyperlinks, nested controls and source wrappers. For each accepted run, retain the current special handling for a simple field and the effective_projected_text branch for complex Field items. Only the three non-Field special-item arms differ in field-result mode. Page/column special treatment in field caches remains at its existing layer, not copied into ordinary text extraction. Never change public CT_P::accepted_text globally to field mode.
@@ -60,16 +60,16 @@ Route every one of the nine owner accepted_text calls:
 | 6814 | post-normalization cache construction and requested-complete-display check |
 | 7399 | new-result source selection authority comparison |
 | 7827 | nested ordered cached projection |
-| 11783 | simple ordered ingress cache construction |
-| 14667 | retained complex ordered attachment cache construction |
+| 11802 | simple ordered ingress cache construction |
+| 14686 | retained complex ordered attachment cache construction |
 
-Simple-field extraction is separate from those substitutions. append_current_run_text currently reparses unchanged simple source into plain runs and recursively calls ordinary append_accepted_text at17784 onward. Once the repaired typed Field has a semantic display, use that field's effective_display for the supported simple-field branch, including an unchanged parsed simple source. Preserve malformed/unrecognized wrapper fallback exactly. Never map simple result source through ordinary Run text and lose the repaired characters a second time. Existing source wrapper recursion remains for non-field wrappers. Assert real Native Paragraph/Document and held FieldRef results, not only cached_result.
+Simple-field extraction is separate from those substitutions. append_current_run_text currently reparses unchanged simple source into plain runs and recursively calls ordinary append_accepted_text through append_current_run_text at17791. Once the repaired typed Field has a semantic display, use that field's effective_display for the supported simple-field branch, including an unchanged parsed simple source. Preserve malformed/unrecognized wrapper fallback exactly. Never map simple result source through ordinary Run text and lose the repaired characters a second time. Existing source wrapper recursion remains for non-field wrappers. Assert real Native Paragraph/Document and held FieldRef results, not only cached_result.
 
 ## Ordered scalar publication and visibility
 
-At replace_ordered_result_text:12256, treat the three newly textual special variants as text-bearing replacement slots alongside Text/Tab/Break. Insert scalar replacement exactly once at the first actual text-bearing slot, remove the old textual specials from every accepted later run, and retain the existing Field-child override/locked-child refusal. Preserve all unrelated Special kinds, raw children, drawings, markers and properties, plus boundary remapping. If the only original text-bearing item is one of the three specials, it is the actual replacement anchor. Empty scalar removes those text-bearing contents. Literal U+2011 Text remains normal text. Candidate publication must match the complete requested scalar exactly, never append retained special characters after it. Existing checked normalization/work accounting and transaction commit stay intact.
+At replace_ordered_result_text:12275, treat the three newly textual special variants as text-bearing replacement slots alongside Text/Tab/Break. Insert scalar replacement exactly once at the first actual text-bearing slot, remove the old textual specials from every accepted later run, and retain the existing Field-child override/locked-child refusal. Preserve all unrelated Special kinds, raw children, drawings, markers and properties, plus boundary remapping. If the only original text-bearing item is one of the three specials, it is the actual replacement anchor. Empty scalar removes those text-bearing contents. Literal U+2011 Text remains normal text. Candidate publication must match the complete requested scalar exactly, never append retained special characters after it. Existing checked normalization/work accounting and transaction commit stay intact.
 
-cached_runs_need_typed_projection:26806 must include SoftHyphen. A soft-only field now has cache U+00AD and actual typed source runs, allowing Native visibility to ignore the glyph using existing typed semantics rather than treating nonempty cached text as visible. No-break and positional-tab fields remain visible. Repin only exact cache/typed-selection expectations in visibility_parsed_nontext_field_results_keep_owned_order_and_current_cache:47144 and soft-only controls:47278, with before/after list derived from actual execution. Keep visibility verdict and unchanged serialized source assertions. The broad ordinary soft-hyphen behavior is unchanged.
+cached_runs_need_typed_projection:26825 must include SoftHyphen. A soft-only field now has cache U+00AD and actual typed source runs, allowing Native visibility to ignore the glyph using existing typed semantics rather than treating nonempty cached text as visible. No-break and positional-tab fields remain visible. Repin only exact cache/typed-selection expectations in visibility_parsed_nontext_field_results_keep_owned_order_and_current_cache:47245 and soft-only controls:47379, with before/after list derived from actual execution. Keep visibility verdict and unchanged serialized source assertions. The broad ordinary soft-hyphen behavior is unchanged.
 
 ## Exporter algorithm and precise fallback
 
@@ -120,7 +120,7 @@ Shared semantic projection/caches: actual consumer matrix, all publication paths
 
 ## HLD impact
 
-HLD10 Word Markdown paragraph removes current complex-field omission sentence only after actual repair, and explicitly retains Special-vs-literal code behavior. Update the existing Native Word facade paragraph at HLD10:3092 describing ordered caches and properties, adding exact field-display special mappings and preservation of ordinary Run text, plus the soft-only visibility rule. HLD14 sizeM metadata is INT's shared-record change, not a designer write. No unrequested new source documentation file. Those two anchored HLD10 paragraphs are the bounded documentation work list, not a broad HLD rewrite.
+HLD10 Word Markdown paragraph removes current complex-field omission sentence only after actual repair, and explicitly retains Special-vs-literal code behavior. Update the existing Native Word facade paragraph at the paragraph beginning Field readers expose effective instruction text, describing ordered caches and properties, adding exact field-display special mappings and preservation of ordinary Run text, plus the soft-only visibility rule. HLD14 sizeM metadata is INT's shared-record change, not a designer write. No unrequested new source documentation file. Those two anchored HLD10 paragraphs are the bounded documentation work list, not a broad HLD rewrite.
 
 ## Implementation checklist
 
@@ -133,8 +133,109 @@ HLD10 Word Markdown paragraph removes current complex-field omission sentence on
 
 ## Contract closure
 
-The complete proposed algorithm and its fallback are stated above, with actual23-state feasibility distinct from unbuilt repaired product. Representative prototype, bounded work/copy controls, publication/consumer assertions and affected expectation list remain unverified. No readiness, approval or fixedGREEN is inferred. A demonstrated inability to implement this through existing APIs triggers a revised private contract with a concrete blocker before any public addition.
+The complete proposed algorithm and fallback use existing APIs. Independent contract pass1 confirms the consumer, publication, variant and imported-state contract. Actual23-state historical feasibility remains separate from the current representative repaired checks. The representative lower, HTML and Native checks now pass within their recorded scope. Complete work/copy, publication, consumer, reader and mutation acceptance remains due during implementation and final qualification. A demonstrated inability to implement the complete contract through existing APIs requires a concrete design revision before any public addition.
 
 ## Open questions
 
-INT has adopted narrow OptionN and sizeM. Recommend source-kind preservation, explicit parent override wins, current child-derived cache otherwise wins, soft-only invisible, ordinary Run compatibility preserved, and exact semantic fallback for refused/unpreparable invalid states with no type guessing. These are explicit draft consequences, not a completed API approval. Existing APIs remain preferred and representative prototype is due. Source-stable tests must demonstrate preparation bounds, source/no-op preservation and admitted typed-route coverage before approval. No source lease is held, no actual fixedGREEN/mutants/new49check asserted. This designer cannot later independently contract-review or microscope F349.
+INT has adopted narrow OptionN and sizeM, source-kind preservation, explicit parent override priority, current child-derived cache otherwise, soft-only invisibility, ordinary Run compatibility and exact current semantic fallback for refused or unpreparable invalid states. No material product question remains. Independent contract pass1 confirms an implementable existing-API route. Full acceptance remains due, including the separate F-X395 simple-field hyperlink metadata repair. This plan author cannot independently review its implementation.
+
+
+## Current field-text check, 2026-11-20
+
+The unchanged public-API example was compiled and run against the current lower library. All23 preparation assertions passed, including nested child changes and explicit parent overrides. The ordinary complex-field case still returns ab while its typed content contains a no-break hyphen, soft hyphen and positional tab between a and b. This confirms the existing F349 defect on the current input generation. It is not repaired-product GREEN or completion.
+
+The current library inputs match37Rust source files plus the workspace lockfile and relevant manifests. Source, executable, compiler output, program output and result are retained under .claude/scratch/F-X349-current-api-20261120. Source-line correspondence is retained in .claude/scratch/F-X349-current-source-lines-20261120.json. No product source was changed.
+
+This continuation uses ordinary repository build and test commands for the next document-behavior checks. Earlier runner-development work is preserved and is not being resumed. All functional A1-A7 acceptance, unchanged ordinary Run behavior, actual character comparisons, read-only export behavior and independent review remain due. The plan was draft at this observation.
+
+
+## Simple-field ingress reader, Q-S961-INT-353
+
+The current baseline compiled without diagnostics, discovered the exact lower regression and returned101 at its first simple-field no-break-hyphen assertion. The reviewed prototype also compiled without diagnostics and returned101 at the identical assertion. Its existing simple_result_run_display path still recognizes only carriage return among the selected empty special elements. It supplies cached_result and cached display segments before later extraction. Changing the later projection alone does not repair this ingress path. See the retained simple-reader-before.rs:11959 and:12912 under the current API evidence folder.
+
+Extend that existing reader for no-break hyphen, soft hyphen and positional tab, for the existing modeled empty elements. Explicit start/end forms retain their current raw-preservation behavior. Reuse the field-result character mapping. Preserve its current carriage-return, tab, break, text and deleted-text behavior, selected Word names, run properties and source bytes. Add no new parser pass or public API. The nested and ordered simple-field paths retain their separate existing mappings. Retain identical semantic assertions across baseline and corrected tests. Ordinary Run text remains unchanged.
+
+The isolated v2 reader correction compiled with zero diagnostics. The exact selected lower test passes its eight simple/complex and special/literal cases, while the identical baseline test fails at the missing no-break hyphen. This is bounded lower evidence only. Full F349 acceptance and formal approval remain pending. Independent review remains due for this additional change.
+
+
+## Literal field cache expectation, Q-S961-INT-354
+
+The F349 prototype regression incorrectly requires an optional typed cache for plain unformatted literal text. The existing cached_result_runs contract returns None for that case. Two ordinary public-API checks confirm that simple and complex fields preserve literal U+2011 in their scalar cache while returning None for typed runs. INT registers Q354 under F-X349 and adopts exact Some expectations for the three modeled special elements and None for plain literal text. Keep identical baseline and corrected test bodies and every character, source-preservation, scalar-publication and ordinary Run assertion. This changes the test expectation only. F349 remains draft and all remaining acceptance and independent review stay due. NextQ355.
+
+## Bounded field-text observations, 2026-11-20
+
+The corrected lower test passes all eight cases after the actual fresh compilation. The identical baseline test fails at the first missing simple-field no-break hyphen. Both existing affected lower tests pass with their exact four intentional expectation edits. All four focused HTML tests pass after fresh compilation, including source-kind code output, child/parent authority and preparation observations. Independent field-text-correction-pass-1 reports0defects,0smells,0nitpicks for Q353 and Q354. The public Native visibility/save-reopen test is still compiling. Full A1-A7, broader contract review, mutations, scoped verification and final integrated qualification remain pending. The plan was draft at this observation.
+
+
+## Markdown field-piece composition, Q-S961-INT-355
+
+The F349 prototype passes the focused lower, HTML, public visibility/save-reopen and exact seven-case character checks. Its actual original Markdown composition regression still fails66of4642cases at regression_test.rs:407377. The proposed collect_current_field renders each field to a String before its caller appends it as an unmarked piece. This hides marks and code boundaries from the enclosing inline renderer. Adjacent code can become `c``c` and adjacent emphasis can become **a****a**, changing how readers interpret the output. See the isolated markdown.rs:1092/:1166/:1281 and retained actual regression stderr.
+
+INT registers Q355 under F-X349 and adopts keeping prepared accepted field content as pieces with marks until the surrounding inline rendering step. Preserve owner boundaries, inherited properties, hyperlink behavior, current child/parent authority and special-versus-literal semantics. Preserve all4642existing expected results and the seven-case guard. No public API, parser broadening or baseline update. Source repair, fresh compilation, the exact affected regressions and independent review remain due. F349 stays draft and formal111states are unchanged. NextQ356.
+
+
+## Field hyperlink adjacency, Q-S961-INT-356
+
+Independent F349 Markdown composition pass1 reports1defect,0smells,0nitpicks. The proposed ordered-owner path renders each hyperlink into an empty buffer at markdown.rs:1333, losing the preceding literal exclamation from the existing guard at:895. Source inspection predicts that field text ! followed by a hyperlink becomes image syntax. This is a source finding, not an independently executed case.
+
+INT registers Q356 under F-X349 and adopts preserving the hyperlink rendering context across accepted field segments while retaining Q355 marked-piece composition. Add a real ordered simple/complex field discriminator with literal exclamation followed by a relationship-backed link. Preserve literal text, links, code and mark semantics, all existing expectations and owner boundaries. Do not escape code contents indiscriminately or flatten links. Current source181e37e1 remains frozen until its actual build and affected body results are saved, then apply a distinct repair and obtain a new independent pass. No formal111status changes. NextQ357.
+
+
+## INT design approval, 2026-11-20
+
+INT adopts the independent F-X349-contract-pass-1 recommendation,0defects,0smells,0nitpicks. Approval uses the current source contract plus bounded actual evidence, not inferred whole-feature acceptance. The lower identical-body baseline fails at the missing simple-field no-break hyphen and the corrected eight cases pass. The two existing affected lower tests pass. Current corrected HTML has four passing focused tests. Native public visibility/save-reopen, the exact seven-character guard and the complete4642composition body pass. The Q356 ordered complex-field link discriminator and four inside/outside/code adjacency controls pass. Independent source corrections have clean focused reviews.
+
+Retain the original failed observations and independent nonzero review. Source8dae4acf is a private representative, not an integrated implementation. F-X395 separately owns the imported simple-field inner hyperlink loss. Both field forms and every original A1-A7 promise remain in the sprint acceptance union. The all-design barrier prevents a new formal claim now. Full state, consumer, reader, mutation, scoped gate, independent implementation microscope, HLD work and final integrated riders remain due. No hash baseline, public API, main, remote ref or release tag changes.
+
+## INT read-only GitHub refresh69
+
+The initial eleven gh GET requests failed with connection errors and remain preserved without intake credit. The separately retained network-retry completed all eleven requests with exit0 and empty stderr. Complete parsed recursive objects equal refresh68 for issues, all237 PR records, comments and six open-PR review sets. No new issue, PR, comment or review requires a sprint addition. The91-member packet manifest is f13f5b7cf2b424b65b8a6f133c64a138117ee23bbbfe518b932865e0382d6fe8, all members checked after sealing. No remote mutation, final push or dispatch occurred.
+
+## INT read-only GitHub refresh70
+
+Root fully read HND228b77678077e3e3fe2c29c339be89006951b55f0a7a69a8c1e19760e1d08315, authenticated all108 direct members against manifest3cdae51a3c83776502a0898728ee0ac14247c705b503bb77881e18206a32741a and independently compared all11 successful retry JSON datasets with exact recursive types to refresh69. Every complete dataset matches, with18 open entries and237 all-state PRs, no new or changed item/head/comment/review/criteria. The initial11 network failures stay preserved without intake credit, then authorized retry11all0/empty stderr supplies the actual snapshot. Existing issue455 per-block criteria stay separate from437/445 document criteria. No registration/mapping/status or remote mutation is needed.
+
+
+## Read-only GitHub refresh71 using gh CLI
+
+The same eleven bounded paginated GET datasets were refreshed at2026-11-23T01:28:11UTC to01:28:14UTC. Initial connection failures remain preserved, followed by the authorized normal network retry with all11 exit0 and empty stderr. Full recursively typed objects equal refresh70 successful retry across18 open entries,12 issues/six PRs, all237 PR records and the existing comment/review sets. No added, removed or changed body/head/comment/review/criterion was found. Existing mappings and issue455 per-block criteria remain unchanged. Packet .claude/scratch/F-X349-current-api-20261121/github-refresh71-20261123 awaits Root authentication/adoption. No new F-ID/Q, formal status or external mutation follows.
+
+
+## INT GitHub refresh71 adoption
+
+Root fully read the finite handover, authenticated all106 manifest members and baseline pins, and independently compared all eleven complete raw successful-retry datasets recursively with exact scalar types and nested order against refresh70. They are equal, including heads, bodies, issue comments and review data. Initial connection failures remain failed and preserved, with eleven successful authorized retry GETs separately retained. No new or changed issue, PR, comment, review or acceptance criterion is identified within this bounded snapshot. Existing issue455 per-block and437/445 document contracts stay distinct. No remote mutation, new ID, contributor acceptance, source, lifecycle or final gate follows.
+
+
+## Read-only GitHub refresh72 using gh CLI
+
+The same eleven complete paginated GET datasets were refreshed at2026-11-23T02:22:21UTC to02:22:26UTC under scoped authorized read-only network permission, with at most three requests in parallel. All11 exit0 with empty stderr. Full recursively typed objects equal refresh71's successful retry across18 open entries,12 issues/six PRs, all237 PR records and the existing comment/review sets. No added, removed or changed body/head/comment/review/criterion requires new sprint intake or mapping. Issue455 per-block criteria remain distinct from437/445 document criteria. Packet .claude/scratch/F-X349-current-api-20261121/github-refresh72-20261123 awaits Root authentication/adoption. No new F-ID/Q, formal status, contributor acceptance or external mutation follows.
+
+
+## INT GitHub refresh72 adoption
+
+Root fully read the handover, authenticated all61 finite members and eleven baseline pins, and independently compared all eleven complete raw datasets recursively with exact scalar types and nested order against refresh71 successful retry. They are equal, including page boundaries, bodies, heads and criteria-bearing comments/reviews. All eleven current authorized gh GETs pass with empty stderr. No new or changed issue, PR, comment, review or acceptance criterion is identified within this snapshot. Existing issue455 per-block and437/445 document criteria remain distinct. No new ID, remote mutation, contributor acceptance, source or formal/final gate follows.
+
+
+## INT GitHub refresh73 consumption
+
+Root read the full normal-author HND and authenticated all61 sealed members, all11 baseline pins and all11 exact requested GET argument arrays, actual durable exits0 and empty stderr. Complete raw responses are byte exact to refresh72, including every nested value and page/order boundary. No new or changed issue, PR, head, comment, review or criterion appears in this bounded snapshot. Existing18 open entries and237 all-state PR records remain. No new ID, remote mutation or formal acceptance follows. Issue455 per-block criteria remain separate from437/445 document criteria.
+
+
+## INT GitHub refresh74 consumption
+
+Root fully read the normal-author HND and authenticated all61 members, all11 baseline pins and all11 exact GET argument arrays with actual0 exits and empty stderr. Complete raw responses are byte exact to refresh73, preserving all nested values and page/order boundaries. No new issue, PR, head, comment, review or criterion appears within this bounded snapshot. Existing18 open entries and237 all-state PR records remain. Issue455 per-block criteria remain separate from437/445 document criteria. No new ID, remote mutation or formal acceptance follows.
+
+
+## INT GitHub refresh75 consumption
+
+Root fully read the normal-author HND and authenticated all61 members, all11 baseline pins and exact actual GET argument arrays/exits0/empty stderr. Complete raw responses are byte exact to refresh74, preserving every nested value and page/order boundary. No new or changed issue, PR, head, comment, review or criterion appears in this bounded snapshot. Existing18 open entries and237 all-state PR records remain. Issue455 per-block criteria remain separate from437/445 document criteria. No new ID, remote mutation or formal acceptance follows.
+
+
+## INT GitHub refresh76 bounded adoption
+
+Root read the complete normal HND and authenticated all61 direct manifest members. All11 complete raw paginated responses are byte exact to refresh75 and independently parse, with exact GET command arrays, actual exit0 and empty stderr. Baseline raw sizes and hashes verify. Open18 remains12 issues plus PR448,449,450,451,452,454, with237 all-state PRs. No changed record, comment, review or acceptance criterion requires allocation. The finite snapshot retains its original since/domain limits. No remote mutation or local acceptance credit. Manifest SHA256 db8112f20986fc214f802eec3800105b401958eb83ad56e59cbfe4cf2bbe641f. Formal state unchanged.
+
+
+## INT GitHub refresh77 bounded adoption
+
+Root fully read the normal HND, authenticated all61 direct members and complete baseline pins, and independently parsed/compared all11 full raw responses against refresh76. Every response is byte exact, with exact GET arrays, actual exit0 and empty stderr. No new or changed issue, PR, comment, review or acceptance criterion needs allocation. Open18 and all-state PR237 remain unchanged. Original endpoint/since/pagination limits remain explicit. No personal response data was printed, remote mutation performed or local acceptance credit granted. Formal state unchanged.

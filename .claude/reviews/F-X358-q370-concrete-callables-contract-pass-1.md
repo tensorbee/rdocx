@@ -1,0 +1,39 @@
+# F-X358 Q370 concrete callables contract review, pass 1
+
+## Counts and disposition
+
+Defects: 2. Smells: 0. Nitpicks: 0.
+
+Return for a narrow contract revision before source selection. The ordinary-versus-borrowed operation direction and selected new compatibility domain are explicit, but the Q382 projection-record transport and complete-line validation inputs are not yet fully callable as specified. No source lease, public API, limit, implementation or runtime approval follows.
+
+Reviewed the complete ruby_cow_review-authored `.claude/scratch/F-X358-ordinary-native-closure-20261120/Q370-CONCRETE-CALLABLE-SUPPLEMENT.md`, authenticated SHA256 `764f0872af144e3f7ae5a58720356ed5bacd21b62d9f971a6aa2c84defedb48f`, against its pinned Q379/Q380 prepared source. Source references below resolve beneath `.claude/scratch/F-X358-ordinary-metadata-q379-q380-20261120/prepared/`. My earlier design investigations are excluded from independent reapproval.
+
+## D1: no specified line-parser output channel reaches rt/base projection facts
+
+The supplement introduces a returned RubyRunProjectionFacts record and requires it to be stored separately in ParsedWordRubyFacts.rt_projection/base_projection, but says parse_ruby_content may keep its existing signature. The actual function only returns Option<Vec<CT_R>> and receives an optional output for WordParagraphTextFacts. That Vec<Option<ParsedWordRunTexts>> has no place for a separate line-level projection record. The actual rt/base callers own the enclosing observed ParsedWordRubyFacts and currently receive only runs plus that per-run vector. No proposed parameter or return carries the new record across this boundary. See the supplement at `:24`, `:37`, `:54`, and frozen `prepared/ruby.rs:615`, `:628`, `:861`, `:956`.
+
+Specify the complete private line-parser transport and both parent assignments before a source lease. A private parsed-line result or an explicit projection-record output parameter can retain the existing public Ruby surface, but the exact choice must be stated. It must publish the record only after successful line projection, replace it consistently for the actual successful rt/base assignment and preserve raw fallback. Merely returning it from project_ruby_run_container does not deliver it to the enclosing Ruby facts.
+
+## D2: field-slot validator lacks actual line cardinality needed by its contract
+
+validate_field_slot receives only self, logical_slot, one run and registry, yet its stated requirements include valid complete coverage cardinality. All record fields remain private to text.rs. That method can check a stored interval, marked index and source witness, but cannot compare coverage.len with the actual complete current line or fact-vector length. The proposed document consumer invokes it only for None slots. The existing outer checks compare actual rt/base lengths against per-run fact-vector lengths, not against this new private projection coverage. See the supplement at `:47`, `:54`, `:61`, `:69`, `:71`, and frozen `prepared/document.rs:5658`, `:5676`.
+
+Provide the actual line cardinality or a whole-line validation method on the substantive record, and state where it runs before individual None-slot classification. The complete-line relationship must be checked against the current runs/facts, not inferred from the record's own coverage length or from an encountered marked slot. Preserve same-operation registry validation and the existing strict Some-fact path. This requires private contract completion, not a permissive None waiver or new public API.
+
+## Supported direction and remaining source obligations
+
+The proposed projector inputs distinguish actual capture spans from physical occurrence coverage and allow shared coverage after logical splitting. The canonical core and ordinary grouping mode are appropriate, while both old inline adapter tuple/mode contracts remain unchanged. Q382 correctly identifies the actual None-for-Field versus Some-required Ruby-consumer mismatch and requires producer-created exact source witnesses plus the actual operation registry. source_map is the applicable existing identity-bound lookup, unlike the narrower word_source_map predicate. See the supplement at `:27`, `:31`, `:33`, `:35`, `:41`, `:56`, `:93`; frozen `prepared/text.rs:15531`, `:16361`, `:17426`, `:2744`; and `prepared/document.rs:5678`.
+
+The Ordinary/Borrowed carrier distinguishes ownership of work from XmlWriteRole. Source role alone neither proves scoped authority nor excludes a legitimate ordinary byte writer. Lazy initialization at the first actual newly supported Ruby Field action preserves the earlier ordinary admission/root/property/Text/raw actions. Existing CT_P initialization remains in place, and parent operations must be reborrowed rather than replaced. All final amended container signatures and caller reborrows still require source verification. See the supplement at `:126` through `:190` and frozen `prepared/text.rs:11016`, `:22773`, `:23428`, `:28620`.
+
+The authored-run validation compatibility consequence is explicit. from_instruction and checked replacement invoke validate_cached_field_runs before their later enclosing parent work exists. Newly emitted typed inner Fields can now produce normalization/resource errors there. Fieldless, opaque and partial-marker routes must retain their existing behavior and add no operation. Validation's temporary operation cannot transfer its allowance, registry or receipts to the later parent. The existing source_bytes measurement remains the actual validation XML length under its existing checked-payload semantics, not ledger funding or a successful-read origin. See the supplement at `:180` through `:190`, frozen `prepared/text.rs:6533`, `:6542`, `:6593`, `:6602`, `:9215`, `:9245`.
+
+The run-slice shared-span extraction must retain paragraph-specific exclusions in CT_P and emit an unchanged physical group once. Effective selected-simple refusal must share actual current preparation, including nested selected results, before installation/selected bytes, without normalizing twice or using FieldForm alone. Define its precise integration with the prepared writer branch during source review. See the supplement at `:99`, `:108`, `:113`, `:237`, `:244` and frozen `prepared/text.rs:23448`, `:24279`, `:28620`.
+
+Selected-child paths and physical Clone lists are correctly separated. Cheap Ruby Arc sharing must not consume a fictitious cloned child list. Actual COW/rebuild paths require paired current locations, exact child order, inherited source/receipt transport and no comparison-baseline traversal. The existing Q380 clone helper also currently requires Some facts for every nested Ruby run. Its handling of new witnessed None Field slots must be reconciled explicitly while preserving actual old/new clone pairs and the strict downstream validator. See the supplement at `:211`, `:215`, `:226`, `:228`, and frozen `prepared/text.rs:17333`, `:17342`.
+
+Retirement remains limited to its reached selected Ruby action after prior preparation/leaf/work errors, with rt-before-base locked descendants and whole-Ruby removal even for empty/already-inserted scalar. It must not become a general removal lock scan or include instructions/unselected alternatives. See the supplement at `:246`, `:252`, frozen `prepared/text.rs:12601`, `:12696`, `:6885`.
+
+The four-file boundary remains proposed. Reconcile every actual changed caller, particularly operation-registry consumers and new line-parser fact outputs. Missing real source/map/registry, a needed outside-file change, new origin/allowance, changed old admission/error policy or unclassified emitted record remains a stop. No tests, current implementation, B1-B4 or final acceptance are inferred from these signatures.
+
+Only this fresh report was written. No source/proposal/plan change, compiler or runtime action occurred. Review ended without remediation.

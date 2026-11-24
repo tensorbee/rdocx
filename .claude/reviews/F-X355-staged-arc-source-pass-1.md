@@ -1,0 +1,35 @@
+# F355 staged Arc preparation, source pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+Disposition: clean bounded scratch source preparation for separately selected Before/Candidate qualification. The one-site production candidate and identical common body are substantive. No live source installation, compiler, discovery, runtime result, whole equivalence, public API, allocation/funding or B1/B2 approval follows. The reviewer authored neither the candidate nor the test.
+
+## Packet, inputs and exact source delta
+
+Independently authenticated all15 members and lengths/hashes against manifest7e9f0321d4738b86eff4da219ed7a5787af2c4ff14a1295e56ed06394bf98d5b. Every explicitly inspected INPUTS entry also matches direct canonical reads, including active plan/progress acknowledgement, product/configuration and preserved contract pass2. The packet correctly describes this as an inspected input roster, not a complete build certificate. Evidence: `.claude/scratch/F-X355-staged-arc-source-prep-20261120/MANIFEST.sha256:1` and `INPUTS.json:1`.
+
+Canonical Native remains6ba15d67. Before isca69d7b0, Candidate is358c9cac and the common addition hashes8d2663ec. Removing that one exact addition from Before restores the entire canonical file. Reversing Candidate's sole literal restores full Before. Independently interpreted all six actual unified diffs and reconstructed each complete saved destination, including both source-only and combined directions. Every other production byte, original test/helper and expectation is therefore unchanged. Evidence: `PROOF.json:1`, `production-forward.diff:3`, `test-forward.diff:3` and `candidate-forward.diff:3` in that packet.
+
+The sole production change replaces the existing post-serialization staged BodyContent deep clone with Arc::clone(item), at original Native11759. The actual serialize_in argument remains a slice of Arc body slots and the loop item remains that argument's borrowed Arc. The change does not construct an equal-looking owner, alter a producer, move a fallible check or change other staged constructors. Evidence: `canonical-document.rs:11643`, `:11683`, `:11718`, `:11736`, `:11751`, `:11759` and `candidate-document.rs:11759` in the packet.
+
+## Common body and intended first frontier
+
+Exactly one test attribute/body is added inside the existing document tests module. The same complete addition is present once in both generations. It uses existing model/parser/writer APIs, concrete typed properties and the real MainPartBlocks serializer. No synthetic shared BodyBlockScan or preexisting already-shared partition helper establishes the new retention premise.
+
+The fixture first proves actual imported text, one run, boldtrue, size24 and present paragraph properties. It then calls the actual writer with the actual current content Arc slice, requires one returned staged block, and reopens the actual full emitted XML with unchanged typed text/properties. Only after those premises does the pointer assertion require staged to equal the actual argument allocation. The original assignment necessarily creates a different live Arc allocation, giving a meaningful anticipated Before frontier. An earlier setup failure is not that frontier. Evidence: `.claude/scratch/F-X355-staged-arc-source-prep-20261120/COMMON-TEST-ADDITION.rs:1`, `:22`, `:26`, `:36` and `:45`.
+
+The post-retention Candidate path invokes real CT_Body::get_mut, which uses make_mut on the selected slot. It changes actual Text and explicit bold/size values, then requires a distinct current slot while the held staged generation retains its old text, run/paragraph properties and cached child bytes. Re-emitting the actual held Arc under the real frame must reproduce exact saved full XML. Serializing the current model with the prior record as kept input must change the output and reopen with new text, boldfalse and size28, while paragraph properties and the old held generation stay unchanged. These are substantive future checks rather than a claimed execution. Evidence: COMMON-TEST-ADDITION.rs:50, :68, :72, :80, :84 and :96 in the same packet, and `crates/rdocx-oxml/src/document.rs:13805`.
+
+This test proves neither a package ZIP save nor complete scoped Field mutation semantics. Its Before failure is structural argument non-retention, not preexisting output corruption. The current-property and old-generation assertions are byte-identical across Before/Candidate and are not weakened to force a pass.
+
+## Existing controls and explicit coverage limits
+
+Independently authenticated all25 exact canonical function slices, selector names and nearby debug-assertion flags. Every stored source-slice length/hash matches its actual range. Their original bytes and expected counts remain exact in both source generations. Evidence: `.claude/scratch/F-X355-staged-arc-source-prep-20261120/CONTROL-ROSTER.json:1` and the full-source reconstruction above.
+
+The applicability map is sound. Existing first/repeat staging and writer-vector/frame controls perform actual writes. COW controls cover selected paragraph/control/table/drawing routes, held states, refusal and original copy expectations. Loan/Weak/opening controls check generation and pointer-bound proof behavior. Existing scoped revision/source bodies use actual operations, lineage and source/copy refusal paths. Their presence is source applicability, not positive discovery or new runtime evidence. Representative actual bodies remain at `canonical-document.rs:98762`, `:100229`, `:87978`, `:88158`, `:88658`, `:99073`, `:100142`, `:108802`, `:107816` and `:110203` in the packet.
+
+The map correctly separates direct shared lazy replacement from whole-slot replacement. The former reaches LazyParagraph::install, while the latter is a distinct route. Neither is claimed to isolate an otherwise unique live slot whose sole added owner comes from the changed cache. Unsupported payload, Field-token, complete metadata and fallback refusal controls are not relabeled as full new-generation composition proof. Evidence: `canonical-document.rs:88487`, `:88311`, `:88789`, `:100103`, `:100475`, `:100723` and SELECTORS-AND-GAPS.md:39 in the packet.
+
+Four major frontier groups stay explicitly unqualified: positive full fallback branch discrimination, newly cached unique-slot lazy installation, nested held writer-generation/reopen preservation, and complete scoped Field mutation/receipt/funding composition. Existing Weak/opening controls also need actual candidate execution. The proposal does not adjust absolute counts or turn missing observations into pass claims. Evidence: SELECTORS-AND-GAPS.md:33 through line43 in the packet.
+
+No new API, registry, source/input credit, allowance or universal clone ledger appears. Other emitter/byte/cache bounds, later COW costs, owner/start correspondence and actual two-pass funding remain hard under the sole plan. No finding is manufactured from acknowledged future compile/runtime or missing frontier work. Only this fresh report was written. No source, compiler, test, remote or process action occurred. Review ends without remediation.

@@ -1,0 +1,29 @@
+# F346 retained revision after PAGE contract, pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 1. Correct the cited publisher anchors before source selection. No implementation or runtime is approved by this pass.
+
+## Scope and independence
+
+Reviewed the new proposal at .claude/plans/F-X346-design.md:710 through756 and its identical progress appendix, after its normal author ended. I authored neither this proposal nor the retained-revision source. My prior corrected S358 runtime assessment is separate work. Only this report was written. No source, Cargo, binary, target, archive execution, helper/controller/process, held-tree or remote activity occurred.
+
+Authenticated corrected runtime HNDad1a208e47b51ce531767d7a71be7157fd1f4e6083f28387b14b8fda45f80a20. Direct retained source hashes match textb03ced45c2f014615b81b58f85047aa47793d399411f84771cd744628aaa452d, revision11a22ffef248ca8831032117787da4248bcc9a445cb2e01d0e66aa58cc184adc and control35744b7c5adf1de64a184cbda3af253bbe3373dce1d3268681ff37add73e6510. The new proposal appendices are byte identical,10581B, SHA1ef710a7e4a8d9fc88699a17ae9f217447411688a1b559dfe2fff7e8f431a0c3. Prior38-pass runtime remains its own finite evidence, not execution of this extension.
+
+## N1, correct the actual splice and adjacent operation anchors
+
+At .claude/plans/F-X346-design.md:730 and .claude/scratch/F-X346-progress.md:432, the proposal identifies runs.splice atT17229. In the named frozen source, .claude/scratch/F-X346-parser-positions-feasibility-20261122/revision-lint-source/text.fixed.rs:17229 is coverage.splice. The actual semantic runs.splice is at:17234. This distinction matters because the proposed observation fact must follow the actual semantic replacement, rather than its preceding optional coverage update.
+
+The same proposal sentence cites the ownership branch at17089, which is the prior branch's closing brace. The actual if owns_current_result starts at frozen text:17090. Its field_span_runs anchor17200 is the fields argument, while the actual call begins at:17198. Correct these literal citations in both current proposal mirrors, using actual registry registration:17221 and semantic splice:17234 for the ordered publication premise. Preserve source and tests. This is one supporting-anchor nitpick, not an executed product defect or a reason to change the selected retention mechanism.
+
+## Substantive contract assessment
+
+The existing nonzero-group test at frozen text:33992 genuinely parses PAGE and a retained insertion containing the valid legacy Field before asserting observation absence. The proposal correctly treats that assertion as the prior subset limit. Its future fixed successor may replace only that declared absence expectation and name, while preserving XML, model parity, parsed PAGE and retained-insertion premises. Historical diagnostic source and its old passing absence assertion remain intact. See .claude/plans/F-X346-design.md:716 and :746.
+
+The revision parser uses its actual synthetic paragraph, then translates local positions from the five-byte shell at revision.fixed.rs:2173. Parent revision_batch at text.fixed.rs:15518 composes actual capture-piece ranges and boundary points before staging an accepted slot. Those byte coordinates do not depend on the semantic run ordinal later shortened by PAGE. No model equality, matching-byte search, reparsed owner or fabricated offset is proposed.
+
+The exact one-group, one parsed PAGE, one revision strictly after the group's end and owns_current_result false conditions form a narrow non-transfer route. The actual transfer branch and revisions.drain at text.fixed.rs:14716 are excluded. The later remapper at:18545 mutates only the retained revision's at coordinate in this route, leaving owner and slot order intact. A success flag is local to this projector invocation and may become true only after the actual replacement. Declined or continued groups cannot qualify. The original zero-group route remains valid. See .claude/plans/F-X346-design.md:728 through734.
+
+All old Field shaping, optional registration, splice, maps and later boundary work must retain their order and old Results. Final retained_revisions at text.fixed.rs:15601 keeps first Pending and exact slot-count checks. Parent observation Pending is returned only after successful ordinary paragraph parsing at:22606. The proposal neither publishes accepted rows from a failed old parse nor turns namespace retention into observation authority. Exact source placement and borrow correctness still require source review.
+
+The planned controls use the genuine public observed parser route, which performs actual source admission and a control cursor at text.fixed.rs:22557. Ordinary versus normalized closing spellings and decoded names discriminate physical from reconstructed coordinates. Surrounding versus internal markers require actual owner premises before Owned geometry. Common positives must remain identical across diagnostic/fixed phases, and diagnostic failures must occur only after setup premises. The explicit old-test successor is the sole planned exception. Existing nested-domain, constructor None/raw and complete old-error controls, plus all prior38 selected bodies with that one renamed successor, remain required. No unproved surrounding-PAGE transfer case is silently treated as qualified. See .claude/plans/F-X346-design.md:744 through750.
+
+Costs retain actual capture/synthetic storage, staged plus final rows, checked growth, movement and existing semantic splice/map work. The added observation-local eligibility fact introduces no model ownership, public API, registry, source allowance or cloneable handle. General/nested revisions, other nonzero groups, transferred owners, surrounding-parent ownership, Source/COW/Original, Native providers, funding and full B2/formal/final gates remain open. No new test or product result was executed in this review. Review phase ends here without remediation.

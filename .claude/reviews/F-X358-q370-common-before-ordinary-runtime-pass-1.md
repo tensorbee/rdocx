@@ -1,0 +1,31 @@
+# F358 Q370 common Before, ordinary runtime pass 1
+
+Defects in the evidence: 0. Smells: 0. Nitpicks: 0.
+
+Disposition: authenticate the corrected common Before generation and its three genuine intended semantic failures under existing Q370. These are known publication/recognition gaps, not three new issue registrations. Observer qualification is now actual evidence. No Fixed source, GREEN, later assertions, Q370 closure or B1-B4 acceptance follows. The reviewer authored neither these tests nor this execution.
+
+## Inputs and compiler authentication
+
+Independently authenticated all24 member lengths/hashes against `.claude/scratch/F-X358-q370-common-before-run2-20261120/MANIFEST.json:2`, SHA-256 `367a4e5692f1d0271e1ff9c5d4ac0b495ce2cc1db03ae5765268f36289719650`. The5567-entry current roster has the same paths as the previous-live and production-before rosters, differing only at text.rs. Independently hashed all5567 actual current private-tree inputs with zero mismatches. Current text is7c504e90 and equals every byte of the reviewed revision3 prepared source. Other lower pins remain document3dfee06f, rubydd70cdf9 and control3b814ee9. Evidence: INPUTS.json:2, PREVIOUS-LIVE-INPUTS.json:2 and PRODUCTION-BEFORE-INPUTS.json:2 in that packet.
+
+The reviewed revision3 reconstruction preserves production text4da428ea and every old test byte around the sole common addition. Its three body slices, names, qualified observer, eight negative-input proof records and old20 roster are therefore the same generation reviewed in sourcepass3. This run installs no product correction. Evidence: `.claude/scratch/F-X358-q370-common-tests-revision3-20261120/TEST-PROOF.json:2`, `SOURCE-PINS.json:2` and `PRESERVED20-SELECTORS.json:1`. Old20 source preservation is not a claim of rerunning those controls here.
+
+Compiler41121/terminald68d42 exits0. Raw compile.jsonl contains no compiler-message diagnostics, ends build-finished success=true and includes the exact selected rdocx-oxml LIB-test artifact with fresh=false. The retained executable hashes to9a0ea940b5632e958ebcd7c9768e39a3ec772fd828dfc4316156a26b11a4f732, matching its actual compiler result. Evidence: `.claude/scratch/F-X358-q370-common-before-run2-20261120/compile-result.json:2` and `compile.jsonl:1`. The command records Rust1.97.1, locked/offline/jobs2, opt1, stack8388608 and the dedicated target at compile-command.json:2.
+
+The earlier41830 E0382 packet remains authenticated and unchanged, including error and failure-note. Its no-artifact/no-body result remains compiler feedback only. The corrected success does not erase it or turn it into semantic RED. Evidence: `.claude/scratch/F-X358-q370-common-tests-revision3-20261120/FAILED-COMPILE/MANIFEST.json:1` and `FAILED-COMPILE/compile-result.json:2`.
+
+## Actual observer qualification and failure boundaries
+
+Each exact discovery names precisely its selected test and reports1test. Recorded serial pairs are115b02/b7d451 for authored base,1a82c5/df48b4 for authored rt and d37937/014105 for imported complex. Each actual body runs one selected test and exits101. Evidence: `.claude/scratch/F-X358-q370-common-before-run2-20261120/discovery-1.stdout:1`, discovery-2.stdout:1, discovery-3.stdout:1 and RESULTS.json:9 through line37.
+
+Each stdout contains exactly one successful literal-positive receipt and eight distinct negative receipts with observed_panic=true. Each stderr contains eight expected caught assertion panics followed by the separate final uncaught failure. There is no panic-hook suppression or whole-body catch. Expected negatives exercise instruction/result/neighbor ordering and property omission, value, order and namespace checks. Evidence: body-1.stdout:3 through line11, body-2.stdout:3 through line11 and body-3.stdout:3 through line11 in the run packet. The catch boundary is limited to altered observer inputs at `.claude/scratch/F-X358-q370-common-tests-revision3-20261120/prepared-text.rs:32539`.
+
+The authored base body completes actual Complex Field/cache construction, accepted display, current typed-line and explicit property checks, held-clone equality, successful ordinary to_xml and postwrite model equality. The qualified output observer then succeeds before the target-line check. Its final failure is missing begin0versus1 at text32489. The authored rt body reaches the same frontier on its distinct annotation line. Evidence: prepared-text.rs:32610 and :32638 in the revision3 source packet, plus `.claude/scratch/F-X358-q370-common-before-run2-20261120/body-1.stderr:39` and body-2.stderr:39. These are actual typed publication omissions after successful writer/preservation premises, not resource, constructor or observer failures.
+
+Because begin-count is the first target assertion, neither authored body reaches the subsequent full target sequence, other-line assertion or reopen checks. Those remain uncredited. Evidence: `.claude/scratch/F-X358-q370-common-tests-revision3-20261120/prepared-text.rs:32485`, :32622 and :32650.
+
+The imported body completes checked import, natural typed Ruby, accepted display, explicit properties, held-clone equality, ordinary serialization and postwrite equality. Both complete ordered raw complex-field line streams and emitted qualified properties pass before typed recognition is requested. Its first uncaught failure is actual rt typed Field count0versus1 at text32563. Evidence: prepared-text.rs:32666 through line32687 in the revision3 packet and `.claude/scratch/F-X358-q370-common-before-run2-20261120/body-3.stderr:39`. This demonstrates missing typed recognition after positive raw preservation. It does not demonstrate imported XML loss. Base typed and reopened checks occur later and remain uncredited.
+
+## Bounded disposition
+
+Accept actual common Before observer qualification and these exact three reached semantic frontiers. Keep the entire common generation identical for separately selected Fixed evidence. Scalar/lock/scoped/selected-simple lifecycle, Native/export/default/geometry, complete source/resource correspondence, B1-B4 and final integrated gates remain pending. No Fixed implementation or outcome exists in this packet. Only this fresh report was written, with no source, compiler or test execution. Review ends here.

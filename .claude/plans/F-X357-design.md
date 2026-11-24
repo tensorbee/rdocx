@@ -1,12 +1,12 @@
 # F-X357, full styles publication in its actual destination namespace scope
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X342
 **Test gate**: regression
 
-Draft refinement6 follows the current-consumer correction and representative prototypes. The plan remains draft.
+Current governing design is the 2026-11-21 section below, following clean full-family contract pass2 and Q410 correction. Earlier revision bodies and prototype checkpoints are retained as historical evidence and do not override that section. Formal design status is approved after the adopted independent sole-plan reconciliation and INT batch disposition.
 
 Private revision5 normal design candidate. The appended r5 mechanism and material-amendment recommendations govern reservation/API details. Q-F357-2a is INT-adopted direction only, not numerical allowance, Source/API or design approval.
 
@@ -938,3 +938,617 @@ This approves only a bounded private Source stage in existing styles.rs. One loc
 Only four old direct-helper call expressions receive a fourth fresh literal, separately inverse-proved. All old fixtures/assertions/byte vectors stay exact. Adapt fixed cfg lifetime observation to actual fill/drop with two numeric slots, disabled before census, no payload/history storage or false per-helper births. Distinguish borrowed-empty zero backing. Keep actual root miss and per-unit work counts honest. Existing31/34 cases and five controls remain, affected helper24 plus one new8row C0-C7 ordering/lifecycle aggregate are required. New-type postfix guards are not Base RED. Actual baseline20qualified work failures remain the discriminator.
 
 Source-only author grant remains separate, followed by complete owned-hunk inverse to6932702b, other5017/356 exact and a frozen packet before any separately prepared/granted compiler. Source order, buffers, actual old/new errors and outputs must be verified. Full root-helper namespace-count complexity, per-unit context copies/capture/decoder/hash/partial-model/allocator/Source domains, M2finite-phase admission, full165/family/Native/API/mutants/strict/formal/final and unrepinned oldroundtrip remain open. No budget/role/credit/eligibility decline or full F357 approval. Status stays draft.
+
+
+## INT selected M1 operational refinement7
+
+Root fully read the sealed M1 proposal99667200/manifest4422d496 and genuinely different contract report79b5adfd, with 0 defects, 0 smells and 0 nitpicks. Select its concrete refinement of Q-F357-2a-M1 for a separately reviewed historical source proposal. This is no whole-plan approval, Source application, compiler or runtime permission. Existing B1/B2/B3/B4, M2, all165families,15mutants, API and final obligations remain open.
+
+### Actual owners and public boundary
+
+Use the two existing files only, current lower styles7d21bc93 and Native document6ba15d67. Add private fixed StylesPlanWork to the actual lower StylesPublicationPlan and one unit-attempt bit to the existing emitted-root record. Claim the actual closed frame.root slot before the real unit helper, including semantic refusal. Freeze model identity only during its actual emission borrow. Later phases own and bind the real conservative and optional selected Vec allocations, roles, checked ranges and metadata revisions. Equal XML, hashes, output size, copies and another operation create no new task or Source authority. No retained model pointer outlives that borrow.
+
+Move the existing consuming algorithm into substantive private into_namespace_parts(self, publication:Option<Vec<u8>>) returning the selected Vec, existing OXML planning Result and private StylesPlanWork. The existing public selected-Vec/separate-Result method keeps its signature and drops private work at handoff. CT_Styles::to_xml uses the internal return to keep work through its actual compaction. No new public method, transferable permit, generic ledger, Source bridge, trait, feature, module or file. Private claim_phase/claim_unit check only fixed actual state/view/slot facts.
+
+Lower phases distinguish emission, binding, GeometryBefore, real reselect/unit attempts, GeometryAfter on changed metadata, optional checked rebase, namespace walk/deletion list, selected handoff and low-level compaction. Both existing geometry checks remain. Keep genuine early raw/unproved declines, exact root/unit order, two success-only root slots, real loop/copy/capture/model accounting and old EOF/BOM behavior. No constant entry count supplies an inner-work bound.
+
+Native private fixed StylesPublishWork begins only in the real changed-styles branch after existing source/cache classification, retaining the actual authored/source/model operands. The old conservative writer, root replay, mandatory conservative read/proof and unchanged append classifier precede main lower planning-error propagation. Native view-binding failures remain pending before that checkpoint and lose to the earlier lower error. New completion work starts only after it succeeds. No cross-crate sticky or Source ledger is invented.
+
+Select one completion branch once. Full/no deletion reuses the real conservative read/proof. Full/deletion compacts once then actually reads/proves final bytes. Append/no suffix deletion reuses the conservative reference, assembles in place and actually rereads/equality-checks append. Append/suffix deletion compacts only wholly suffix-contained omissions, actually reads/proves the normalized full reference, assembles and rereads/equality-checks append, with no extra append writer probe. Preserve actual source prefix/tail, exact fit gap and physical length domain. Mutation binds a new revision without renewing tasks. Commit package/model/cache only after every applicable actual check succeeds.
+
+### Storage, failure and semantic proof
+
+Reserve all NEW F357-owned output/metadata/map/undo/frame/deletion/scratch storage before growth with checked arithmetic. Fixed phase fields and existing per-record bits have measured layout/capacity cost. Existing readers/decoders/writers/helpers receive one claimed invocation on the exact view but retain truthful inner allocator behavior. Their actual work is neither prepaid nor globally linear. No numerical allowance, eligibility decline, disabled meter or generated-as-original registration.
+
+Retain old writer-error precedence while stopping NEW recording after first pending failure. Consumption preserves the actual selected buffer with its separate error. Keep existing Allocation and Coordinates mappings. Add only private Phase failure for reuse/wrong bound view/impossible transition/checked accounting overflow, proposed through existing OxmlError::Io(InvalidInput) without a custom payload or public error type. Pinned-toolchain representation/allocation and consumer conversion remain required proof. No format allocation before pending capture, retry or successful incomplete normalization. Preserve old error kind/order and do not claim precedence over an unexecuted counterfactual parser.
+
+Apply the selected M2 conservative Outer-writer distinction to all four actual Native proof producers and both existing unsavable-cache retries. A proof-only caller drops unused pending plan/work without namespace planning, gaining no normalization or phase-success credit. Metadata failure never becomes persistent Unserializable. Publishing consumers consume and check their separate main plan. Preserve actual proof/read/source Arc/cache identity and call counts.
+
+### Required discriminators and hunk limits
+
+Own narrow hunks in lower plan/failure/emitter/root records/reselect/rebase/namespace/consume/full compaction and current Native borrowed root replay, four proofs/two retries and changed styles branch. Preserve complete current beforeimages, whole forward/inverse and every peer. Never transplant an old whole Native file. No numbering/text/Field/backend/public API seam is implicitly authorized. A concrete extra seam or unresolved contradiction returns to contract review.
+
+Require actual production-path phase/unit refusal, equal-byte foreign allocation, real NEW reserve refusal, old/new error-order combinations, complete literal no-op/full/append/suffix results, real source/read/proof/equality counts, no partial install, and root-context fill/drop/unwind/lifetime observations. Lower real reserve-cause evidence differs from Native typed pending-error transport because dependency cfg(test) hooks are absent. No public fault API, feature or copied Native algorithm. A coupled all-layer allocator failure needs a separately authorized real driver and cannot be claimed from transport alone. New private-type guards are not historical Base REDs. Meaningful compiling bypass mutants and full existing campaigns remain due.
+
+The existing HLD03/04/10/14 impact list remains mandatory, including styles-domain ownership versus Source, exact namespace exception, API/error/package disclosure and unchanged final riders. All formal lifecycle, provider ancestry, strict/scoped/full, immutable49baselines, Word/schema/bindings/CLI/WASM, quiet final-source resources, CI, three-host SemVer/F-X321 and sprint review/close remain pending.
+
+## INT proposed publication-observer lifecycle refinement
+
+Q332 identifies an observation defect in the new historical Native campaign.
+The public styles-only to_bytes path prepares a clone and returns its saved
+ZIP. Receiver replacement depends on field normalization. The discarded
+old ZIP is unobserved and cannot be reconstructed as accepted output. This
+refinement selects test observation owners, with no product save/cache or
+normalization change. All eight existing normal/template times
+full/append times no-deletion/compaction tuples, New/Added whole-XML literal
+oracles, mutation/input premises, counters, lifetimes and immutability
+requirements remain mandatory. No tuple, literal or failed history is removed.
+
+### Public artifact and actual prepared owner
+
+For each of the four normal tuples, retain the actual returned to_bytes ZIP
+and extract its real styles part through the existing OpcPackage reader.
+Compare those bytes with the unchanged independently authored whole-XML
+literal. Capture the actual changed-operation work/lifetime observations
+before any oracle parse, reopen or companion operation. The input receiver's
+retained package is not this returned artifact. A reopened saved document is
+a distinct owner, not access to the discarded internal candidate's cache.
+
+The same normal tuple separately obtains an actual prepared publisher from
+the existing private staged_current_output(None), on the unchanged authored
+input. This is a separate real preparation and counter window, not an
+inferred cache and not free work. Retain its returned candidate and actual
+normalization Boolean. These styles-only fixtures require false, and their
+normal receiver retains its input part/cache identity. An unexpected
+normalization or wrong companion branch fails that premise without skipping
+the tuple or relaxing its counts. The prepared publisher's actual part must
+match both the same fixed literal and the actual primary public artifact.
+
+For each of the four template tuples, the actual document mutated by existing
+prepare_staged_template_package is already the prepared publisher. Preserve
+the real operation/lineage/source setup and require its styles-only
+normalization premise. Inspect that actual prepared owner. Its output has
+the same unchanged whole-XML literal requirement. No private normal companion
+is substituted for a template preparation or public normal save.
+
+### Work, cache, lifetime and repeat boundaries
+
+The eight primary changed-publication operations remain four public normal
+saves and four explicit template preparations. Four additional normal
+prepared-publisher companions have their own changed-publication observations.
+Each operation independently retains the existing expected recipe:
+
+| Branch | Reads | Proof writers | Steps | Lifetime vector |
+|---|---|---|---|---|
+| Full, no deletion | 1 | 1 | 1 | 0,0,0,0 |
+| Full, deletion | 2 | 2 | 4 | 1,0,0,0 |
+| Append, no suffix deletion | 2 | 1 | 4 | 0,0,1,1 |
+| Append, suffix deletion | 3 | 2 | 7 | 1,0,1,1 |
+
+The main authored writer is additional to proof writers. Existing branch,
+pending, actual read/proof, foreign-view, owner-drop and legitimate
+reference-plus-append coexistence assertions remain. Snapshot and assert
+the real FX282, private-work and Weak observations per operation before
+reference/oracle work. No zero vector represents an unreached operation.
+The extra four preparations and all ZIP/oracle reads retain actual test
+costs and gain no Source allowance, pooled task right or performance credit.
+
+Cache, parsed-model equality and byte-Arc identity are asserted on each of
+the eight actual prepared publishers. Its cache bytes must be the actual
+installed package Arc, parsed model must equal the actual published-part
+read, and proof must be Serializable. Full publication retains its actual
+authored emitted_model relation. Append retains no emitted_model and its
+actual reread model is both publisher styles and cache parsed owner. Perform
+oracle parsing only after the measured window, without using it to generate
+the fixed expected XML or retroactively populate the publication cache.
+
+For each prepared publisher, reset the observation window and make the real
+public repeat save. Retain its returned ZIP and compare its actual styles
+part with the same literal and prepared part. Require the existing zero
+style-read/proof/no-new-owner repeat assertions on this cache-bound owner,
+including unchanged cache/package identity and original-source immutability.
+This does not promise zero work for repeated saves on an uninstalled authored
+receiver. The additional eight repeat saves have separate zero-style-work
+windows, with all their actual non-style work still real.
+
+### Bounded later source and remaining qualification
+
+A separately directed source3 may correct only the new Native campaign's
+owner selection, artifact retention and per-operation observations, plus the
+selected Q330 brace-only warning repair in lower styles.rs. Preserve the
+complete Native2385377-byte production prefix, all other production code,
+all existing fixtures/literal vectors/assertion obligations and unrelated
+tests. Preserve Q325 actual owner releases, Q326 doc-hidden attachment, old
+error checkpoint, four proof producers, two retries and all original
+phase/view rights. Required assertion operands name their real owner, never
+a stale receiver or invented cache. The lower Q330 repair removes only the
+two redundant outer braces, retaining cfg(test) observer calls20/23 and the
+real lookup. No new API, module, production observer or changed product
+publication behavior is selected.
+
+All eight primary tuples, four separately charged normal companions and
+eight prepared repeats require real reached observations. A failure or
+missing premise stays nonzero and leaves later rows unqualified. No source,
+syntax/compiler/body authority or clean verdict is supplied by this text.
+Separate changed-contract assessment, Root source3 direction, full byte
+ownership and changed-source review precede application/build/body grants.
+Reuse unaffected valid finite evidence only with its exact applicability
+record. Complete M1/M2/full165, coupled allocator proof, remaining
+Native/API/Field/backend/B4/resources/mutants, HLD/formal/provider/Base and
+all final sprint obligations remain unchanged. Sole plan stays draft.
+
+## INT proposed append-fixture admission refinement
+
+Q333 is a fixture/contract premise defect. Source3's fixed styles source lacks
+xmlns:r, while appended_styles_source_ranges requires both canonical Word
+and relationships root bindings. Its actual first append-labelled normal
+primary therefore took full fallback and failed the unchanged append recipe.
+The old source, assertion, raw failure and discarded-ZIP limit remain exact
+history. Adding one declaration is a necessary repair candidate, not evidence
+that the remaining classifier predicates pass.
+
+This selects a bounded fixture contract only. The sole plan remains draft.
+The complete proposal, literal files and source-backed admission trace are in
+/private/tmp/s961-f357-append-fixture-contract-proposal1. No product classifier,
+parser, publisher, ownership rule or public namespace requirement changes.
+A styles part without xmlns:r remains a supported ordinary full-fallback input.
+No source repair, application, compiler, body or Q333 closure follows here.
+
+### Exact literals and unchanged positive denominator
+
+Retain the original147-byte SOURCE as ORIGINAL-MISSING-R-SOURCE. Retain both
+existing full-publication inputs and New whole-part oracles unchanged. Only
+append-positive rows select the separate225-byte APPEND-POSITIVE-SOURCE:
+
+```xml
+<w:styles xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><w:style w:type='paragraph' w:styleId='Base'></w:style></w:styles>
+```
+
+It differs from the original by exactly the78-byte relationships declaration,
+including its leading space. There is no declaration, BOM, whitespace, opaque
+root child, root metadata or suffix trivia in either source. Both have one
+started Base paragraph style with no name/default/properties/raw metadata.
+The positive root has exactly the two correct declarations in w then r order.
+No default namespace, alias style/root, local w rebinding or trailing particle
+is substituted.
+
+For append positives, keep the actual public StyleBuilder::paragraph Added
+producer. Base remains unchanged. The compact partner keeps the existing
+keep_next=true typed PPR plus exact rank20 modeled PPR bytes. It does not
+insert PPR into the old Base. Full/no-deletion still changes Base name to New.
+Full/deletion keeps its original Base PPR source and name change.
+
+The four positive output literals are complete independent files in LITERALS:
+FULL-NO-DELETE-EXPECTED, FULL-COMPACT-EXPECTED, APPEND-NO-DELETE-EXPECTED and
+APPEND-COMPACT-EXPECTED. The two full oracles remain their original exact
+HEADER/New/property bytes. The two append oracles retain every byte of the
+new225-byte source, insert only the fixed generated Added style before the
+root close and contain no XML declaration. The compact append oracle has
+exactly `<w:pPr><w:keepNext/></w:pPr>` inside Added. Expected values must come
+from those fixed whole literals, never from actual writer/classifier output.
+
+Keep all eight primary positive tuples: normal/template times full/append
+times no-deletion/compaction. Keep all four separate normal prepared-publisher
+companions and all eight prepared-owner public repeats. The final positive
+coverage stays exactly8/4/8. Normal public ZIPs and actual prepared publishers
+retain the previously selected distinct owners, complete literal comparisons,
+false Field-normalization premises, source/receiver immutability, cache-byte
+and parsed-model identity and Serializable proof. No fallback or negative
+window counts toward an append-positive slot.
+
+### Every actual append-admission gate
+
+The later source proposal must demonstrate the following complete conjunction
+for each actual append-positive recipe, not just the added binding:
+
+1. Constructor/template setup preserves the exact current styles source part
+   and its actual cache-byte Arc. Its ordinary source model has one Base,
+   doc_defaults=None and empty root extra_xml. The cache source parse is the
+   actual current source model. No emitted-model cache hit hides publication.
+   Public add_style succeeds, keeps the complete old Base model equal, adds
+   only Added and leaves the source part unchanged. The current authored
+   style count is2 and the actual generated parse count is2, both greater
+   than the source count1. Both authored and generated models preserve the
+   source defaults and root extra_xml. Both complete old-style prefixes
+   compare equal to the source model. These are full CT_Style equality checks,
+   not just ID/name agreement.
+2. The real conservative full_publication_plan succeeds. Actual root replay,
+   mandatory conservative read/proof and classifier occur in their old order.
+   Main lower planning errors and Native binding debt retain their selected
+   checkpoint precedence. No pending injection or proof-only normalization
+   result supplies a positive premise.
+3. Both actual scanner operands are UTF-8. The source and generated roots are
+   explicit nonempty lexical w:styles, with exactly correct xmlns:w and
+   xmlns:r values. Their sorted namespace declarations agree. A declaration,
+   when present on the generated operand, is UTF-8. Both whole scans finish
+   at EOF with closed root and zero depth. No non-whitespace root text,
+   top-level CDATA/entity, DTD, second root, local w shadowing, alias Word
+   style or later root particle is present. The one source and two generated
+   direct lexical w:style spans match the actual model counts. Nested or
+   foreign lookalikes cannot supply these counts.
+4. The actual insertion is214, after the old source Base close. Generated
+   Added suffix ranges are269..348 without deletion and269..447 before
+   compaction. The actual conservative whole operands must equal the fixed
+   APPEND-CONSERVATIVE-NO-DELETE359-byte and
+   APPEND-CONSERVATIVE-COMPACT458-byte literals. Their suffix lengths are79
+   and178. Checked source-plus-suffix lengths are304 and403, both exactly55
+   below the corresponding conservative allocation length. Require actual
+   nonempty in-bounds suffixes, in-bounds insertion and successful checked
+   arithmetic. Do not infer fit from model counts or set a larger quota.
+5. The no-deletion lower result has no omissions. The compact partner's
+   actual sole omission is344..415, the71-byte redundant Word declaration
+   wholly inside Added's suffix. No range straddles or lies outside the
+   selected suffix. The actual post-compaction full reference is387bytes,
+   the suffix is107bytes and assembled output is332bytes, still with55bytes
+   of fit slack. No-deletion reference/output are359/304bytes. Actual
+   assembly retains the selected allocation, copies the original prefix/tail
+   and generated suffix and rereads equal to the actual full reference model.
+   No new writer probe or generated-as-original registration is introduced.
+
+These numeric operands are literal fixture geometry, not resource ceilings or
+observed runtime successes. If actual production output, model or omission
+geometry differs, the premise fails and returns to contract resolution. Do
+not replace a literal from that output, manufacture Some or relabel fallback.
+
+### Qualification ownership and actual measured windows
+
+A later tests-only source may use the existing private fixture producers and
+actual CT_Styles::full_publication_plan, conservative_xml,
+retain_styles_root_attributes, into_namespace_plan, CT_Styles::from_xml and
+appended_styles_source_ranges to qualify each concrete route/compact recipe
+on a separate fresh twin. Compare its real operands/results with the fixed
+literals and complete models above. Existing APIs are named here, not newly
+created. Any proof writer is its actual conservative proof role, without
+normalization credit. Disclose all real setup writer/read/proof/scan and
+allocation costs. Drop that complete twin, selected bytes, plans, parsed
+models and references before constructing the fresh measured subject. Carry
+no cached result, model owner or acceptance token into the real window.
+
+Also arm the already existing begin_style_append_observation/end observation
+around each actual changed publication window, ending before ZIP/model oracle
+work and restoring prior test state on error/unwind. It stores fixed scalar
+counts/extents only and adds no production call or retained model. Require
+one qualified real classifier attempt, counts1,1,0,0,0 and invalid=false for
+append positives. Actual source/generated probe lengths and reader advances
+must be225 and359/458, with two old-prefix equality dispatches. Actual moved
+suffix/copied-source extents are79/225 or107/225. This observes the real branch,
+not a second classifier invocation on the measured subject. The genuine
+branch, read/proof, phase, pending, copied-work and Weak assertions remain.
+
+| Positive branch | FX282 counts | Native branch/read/proof/copied/steps/pending | Weak vector |
+|---|---|---|---|
+| Full/no deletion | 1,2 | 1,1,1,0,1,0 | 0,0,0,0 |
+| Full/deletion | 2,3 | 2,2,2,329,4,0 | 1,0,0,0 |
+| Append/no suffix deletion | 2,2 | 3,2,1,304,4,0 | 0,0,1,1 |
+| Append/suffix deletion | 3,3 | 4,3,2,719,7,0 | 1,0,1,1 |
+
+The copied values follow actual retained-byte compaction and source/suffix
+assembly. Existing phase/owner checks and all old counts/lifetime obligations
+are preserved. Snapshot before reference/oracle work. Extra twin or observer
+work is neither free nor a measured publication. Hold no additional actual
+conservative/reference Arc that changes the required Weak liveness.
+
+Every actual prepared owner still has its byte-Arc installed in its package,
+its parsed model equal to an actual published-part read and Serializable proof.
+Append has emitted_model=None and identical publisher/cache reread model Arc.
+Full keeps its actual authored emitted-model relation. Each real prepared-owner
+repeat retains actual returned ZIP/literal/cache/package/styles identities,
+zero FX282/style-work/Weak windows and original-source immutability. The
+existing classifier observer must also record zero attempts/extents on that
+repeat. Zero applies only to a reached unchanged prepared owner.
+
+### Paired original missing-binding fallback controls
+
+Preserve the complete original source3 source/assertion/raw/nonzero and actual
+first fallback at 9e7ec8. Its third primary counts1,2 and full branch are real.
+Its saved returned ZIP, later lifetime, companion and repeat remain unobserved.
+No new expected literal or passing control is backdated into that run.
+
+Separately pair every append-positive route/compact recipe with the exact
+original147-byte missing-r source and the same public Added/PPR mutation.
+Use fresh actual normal/template setup and publication owners. This adds
+four negative primaries, two normal prepared companions and four prepared
+repeats, tracked separately as4/2/4. It does not replace or enlarge the positive
+8/4/8 denominator. These additional paired windows are unexecuted obligations.
+
+Require identical nonnamespace model/count/prefix premises and successful
+mandatory writer/read/proof. The missing-r source still has one canonical
+w:styles root, correct Word binding and valid Base. The existing classifier
+observation must show one actual declined attempt, counts1,0,1,0,0,
+invalid=false, two prefix comparisons, source probe147/advance81 and zero
+generated probe/advance/assembly extents. This discriminates the actual source
+root gate after model equality rather than assuming its first return. The
+separate twin checks all other lexical/count/fit premises. Its intentionally
+absent r also makes the source/generated declaration vectors unequal. That
+consequence is not claimed equal or reached after the earlier root refusal.
+Hypothetical fit slack is133bytes, so this is not a length refusal.
+
+These real fallback windows require full/no-deletion branch1 with counts1,2,
+work1,1,1,0,1,0 and Weak0,0,0,0, or full/deletion branch2 with counts2,3,
+work2,2,2,387,4,0 and Weak1,0,0,0. Their independent complete whole-part
+oracles are MISSING-R-NO-DELETE-EXPECTED359bytes and
+MISSING-R-COMPACT-EXPECTED387bytes. Require actual returned ZIP/prepared owner
+agreement, false normalization, full emitted-model/cache identity and reached
+zero-style-work public repeats exactly as for real full publishers. They gain
+no append-reference lifetime or append-coverage credit. Any earlier refusal,
+wrong prefix count or different branch fails the paired premise.
+
+### Boundaries after this contract
+
+This is a proposed sole-plan append and fixed fixture decision. Different
+independent contract assessment and Root adoption precede any full paired
+source proposal. Independent source assessment, exact application, normal/test
+compilation, nonempty discovery and actual positive/negative bodies remain
+separate. No new product hook or owner is selected. No source or runtime runs during
+this contract phase.
+
+Preserve all source3 lower successful finite evidence and reached full Native
+windows with their original artifact applicability. Q330/Q332/Q333 and every
+remaining finite/formal disposition keep their separate actual requirements.
+Complete M1/M2/full165, coupled real allocator/error driver, Native/API/Field/
+backend/B4/resources/mutants, current-provider/Base ancestry, HLD, strict/
+scoped/full, immutable49baselines, Word/schema/Python/bindings/CLI/WASM, quiet
+final-source resources/RSS/timing, hosted CI, SemVer/F-X321, sprint review and
+close remain. No product admission change, Source allowance, quota, new
+module/file/API/cache, performance claim, whole-plan approval or formal
+state change follows. The contract author is recused from its independent
+assessment.
+
+## INT proposed one-pilot coupled allocator attribution contract
+
+Root has finitely adopted Q333's actual4+4twins,positive8/4/8andseparatefallback4/2/4 under independent be8014cb. This does not finish M1/M2 or approve the draft. Preserve the original failures and applicable finite evidence without confirmation reruns.
+
+Root selects as recommendation one narrow private instrumented cross-crate attribution seam. The complete proposed contract is `/private/tmp/s961-f357-m2-coupled-allocator-contract-proposal1/REPORT.md`. It is private characterization design only. Different independent contract assessment and Root adoption precede source preparation, then a different source assessment and separate genuine compiler/body grants precede any execution. No public product API/feature, formal implementation, application or runtime authority follows from this append.
+
+The one named future consumer is regression_test::f357_m2_coupled_record_reserve_native_proof_and_publication in the existing integration entrypoint. Its private cfg rdocx_f357_m2_coupled_pilot may instrument only current lower styles.rs, Native document.rs and existing regression MeasuredAllocator. No new file/module/binary, dependency cfg(test), public fault API, Source allowance, feature or global callback registry is selected. Default/unarmed product paths remain unchanged, while instrumented source/artifact applicability and all hook costs are explicit.
+
+Two exact Native call contexts are the changed-styles authored main full_publication_plan and its actual conservative parsed-model proof full_publication_plan. Fixed nonallocating private link observations join those real model identities to the actual lower recorder/roots Vec object, active role2/start plus model_next[2]=1 proving first index0, Base style root, parentNone, len0/capacity0 and unchanged try_reserve(1). The allocator receives the actual dynamic owner/request envelope on the same initialized test thread. It returns null once only for that qualified real request. No Layout-only guess, allocation ordinal, backtrace, request replacement with usize::MAX, fabricated OOM or typed Native pending flag qualifies.
+
+Require an actual allocator request/refusal, actual returned reserve Err, unchanged record storage and actual pending Allocation while the original conservative writer continues. Scope enter/leave callbacks neither allocate nor decide product behavior. They retain only fixed scalars and restore prior state on return/unwind. An unmatched or unexpected request is UNQUALIFIED, never a skipped row or another fault opportunity. Faults disarm before formatting/oracles/ZIP reads. Existing header/generation/deallocation behavior remains exact for unaffected allocations.
+
+Use the exact147-byte ORIGINAL-MISSING-R-SOURCE and public Added mutation, with the independently authored359-byte MISSING-R-NO-DELETE-EXPECTED literal. One pilot has four fresh actual public to_bytes schedules: healthy, real conservative-proof-only reserve refusal, real authored-main reserve refusal, and authored-main refusal followed by the existing actual malformed started-border writer error on Added. The latter witness uses existing public StyleBuilder paragraph properties, not private Native model mutation or an injected Error.
+
+Proof-only must demonstrate its actual lower pending Allocation and outer writer success, unused plan drop without namespace consumption, actual Serializable conservative proof and successful fixed literal output. Main refusal must retain conservative bytes and original root/read/proof/classifier order, then propagate actual OutOfMemory before mutation/install. The old writer failure must win in its actual earlier stage despite the reached Base recorder fault. Failure retains actual receiver part/model/cache identities and bytes, with no successful ZIP. Every observation comes from its existing consumer stage, with no second writer/parser or retained Arc owner added by instrumentation.
+
+This is deterministic actual allocator refusal serving a real fallible reserve, not environmental OOM, recoverability of infallible allocations or a universal transitive allocator theorem. A different pinned-backend request shape is a factual premise failure returned to INT. No source correction or expectation weakening is automatic. Success would qualify only this exact instrumented pilot. It cannot stand in for the uninstrumented binary, four original proof sites, two unsavable retries, fresh constructor, final/reference helpers, other reserve owners or all165families.
+
+The full current three-file beforeimages, owned forward/inverse source proof, all peers, default-cfg preservation, fixed literals, current Native/provider composition and all earlier failures remain mandatory. No source is authored by this append. Complete M1/M2/full165, actual current-provider/Base ancestry, rich/API/Field/foreign/Source/error consumers, meaningful15mutants, B4 actual49leaf/render comparison, HLD, strict/scoped/full and all Word/schema/installed/resource/CI/SemVer/F321/review/close obligations stay pending. The sole plan remains draft and the all-drafts formal implementation barrier remains binding.
+
+
+## Bounded append-positive coupled characterization group
+
+Selected after independent contract pass2 d455637c. This is draft qualification only, with no formal claim or source application grant.
+
+# Prospective F357 append-positive coupled group
+
+## Selection boundary
+
+One future named test consumer is `regression_test::f357_m2_append_admission_preserves_coupled_failure_priority` in the existing integration entrypoint. This name is prospective, not an existing callable or a report of implementation. Use existing private cfg rdocx_f357_m2_coupled_pilot and its existing lower/Native/MeasuredAllocator linkage. No feature/module/file/API, extra Source allowance, role number, new reserve owner, synthetic pending/error, global fault registry or public product change is recommended.
+
+Root must select this recommendation and obtain an independent contract assessment before source preparation. A separately assessed exact source variant and separately issued recovery/application/compiler/discovery/body grants precede execution. This document grants none of those actions. The all-drafts formal implementation barrier remains.
+
+## Fixed input and operations
+
+Use complete independent literals APPEND_SOURCE.xml.txt225bytes, CONSERVATIVE_NO_DELETE.xml.txt359bytes and APPEND_NO_DELETE.xml.txt304bytes, all text-copied from existing N:64006 through N:64009 with exact provenance in LITERAL-PINS1.json. The selected source has canonical r and w bindings, one Base paragraph style without name/properties, and the original single-quoted lexical form. Do not derive expected output by running the candidate or weaken it to parsed equality.
+
+Prepare each schedule freshly while disarmed: public Document::new, seed.to_bytes, existing f249_package extraction, actual package.set_part of the225-byte styles part, actual package.write_to_buffer, public Document::from_bytes of that exact ZIP, then public StyleBuilder::paragraph Added/Added via document.add_style. Assert public Base/Added/style-count shape before arming. Preserve current public open/cache construction and all constructor/save/parser costs as setup costs. Do not move setup work inside the fault interval or call part_xml as a raw getter.
+
+Use three fixed fresh generations, healthy role0, conservative proof role2 refusal, authored main role1 refusal. Only the single actual document.to_bytes call occurs while armed. Use existing Scope.finish before trace formatting/assertions/oracle ZIP extraction. The three schedules may share one existing integration-binary child with uncaught assertions and individually printed generation/result rows. A failure aborts the child and cannot be reclassified as a pass for unreached schedules. No timing threshold, ordinal, Layout-only filter or typed Error injects a failure.
+
+## Exact real attribution and source observation
+
+Retain all existing envelope criteria: actual initialized target thread, actual model/Native role, actual recorder and roots Vec object, lower active role2/start, first Base root/model index, parentNone, empty len/capacity, unchanged try_reserve(1) and first selected occurrence. Consume one real permit, record allocator request/null, actual returned reserve Err, unchanged storage and actual private pending Allocation. Native role2 and lower role2 are distinct. Layout remains post-attribution evidence. The actual current224/8 shape is a pinned premise to be observed, not a broader allocation selector. Any mismatch is unqualified and returned to INT.
+
+N:31185 already borrows actual receiver styles source part and cache without cloning Arc owners. Recommend one additional distinct225-source equality row from that same borrowed part, only under the existing private cfg. It must record the actual snapshot kind plus full-literal225 equality and actual receiver/package/source identities, with no allocation or writer/parser call. Preserve original147 kind32 emission/Boolean/arguments and all old consumers exactly. The new test must explicitly assert original kind32 false rather than reinterpret it. Name/select a genuinely unused event kind only after a complete source protocol inventory in later source preparation. This contract intentionally does not assign a possibly colliding magic number. No general source-observer callback registry is introduced.
+
+Require actual225 equality at before30 and after31 and the actual pre/post receiver owner graph equality for all three schedules. Returned success terminal33 must preserve the established graph and source for this exact setup. Existing fields remain the actual styles Arc, package part Arc/len, cache bytes/parsed/emitted model identities and proof state, not merely pointer-to-pointer equality without source bytes. An unexpected normalization or graph change is a premise failure, returned with genuine evidence, never repaired by weakening expectations. Do not infer an installed prepared cache from these observations.
+
+## Three discriminating outcomes
+
+| Schedule | Required reached actual behavior | Required result |
+|---|---|---|
+| Healthy append | Both actual main/proof plans finish without pending, full359 comparisons true, real root/read/proof stages21/22/23 ordered, real classifier24 append=true and omissions success, source225 unchanged | Actual successful ZIP styles exact304 literal. This output plus actual branch establishes append execution, not a counter-only claim. |
+| Proof-only refusal | Main succeeds before distinct actual proof-model entry. Actual proof reserve Err/pending precedes its own completion and original writer-success return. That unused proof plan has no namespace consumption, real Serializable result23 is true, classifier24 still append=true | Successful same304 literal, unchanged receiver/source graph. A proof-only new planning error is not cached as semantic Unserializable. |
+| Main refusal | Actual main reserve Err/pending precedes actual outer writer success. Retain full359 bytes. Real root replay, selected conservative parse, distinct healthy proof and real classifier24 append=true all occur before omission propagation | Actual OutOfMemory and no successful ZIP, no append assembly/read/commit or receiver installation. Source225 and actual receiver graph remain exact. |
+
+The last row proves only the actual new pending error propagates after true classifier. It supplies no old-root/read/classifier failure partner. The current malformed writer row already proves one earlier error with the missing-r input and is not gratuitously repeated. No claim is made that a new early error state is publicly constructible without a genuine source-backed recipe.
+
+For main/proof refusal keep existing owner-causal assertions, own completion association, original writer-order distinction, no gap and one refusal. For successful output extract the actual returned ZIP only after disarming and compare the whole fixed304-byte part. No source-derived predicted stream count can become an actual full event count. Record complete actual rows and exact observed count, actual exit and raw streams. If a new row exceeds fixed capacity, do not enlarge or silently drop events without separate assessment. The current256-row buffer is a premise to verify.
+
+## Costs, applicability and restoration
+
+The prospective new observation adds one fixed225-byte comparison and callback per actually reached receiver snapshot for this exact input. Preserve the original147-byte comparison and every existing production/default path. Added callback/scalar-buffer costs remain instrumented characterization costs, with no no-allocation theorem or throughput claim. Lower source, allocator header/generation handling, TLS/gate implementation and all original four-schedule assertions remain byte-exact. Q-S961-INT-352 additionally selects one shared cfg-only test mutex and one disarmed entry guard in each of the old and new test functions. Each guard lasts through its complete schedules and restoration assertions. These test-only additions must preserve every other original byte. Source changes stay within the existing Native observation hunk and regression entrypoint. Both tests must also pass together with ordinary parallel test-thread selection. This checks test compatibility and does not qualify broader runtime concurrency behavior.
+
+A source proposal must prove whole before/after, exact inverse, all peers and non-cfg production preservation against the genuine current source generation, plus current lower/Native/provider applicability. Do not replace whole files from old M1 drafts. Compile the affected integration artifact once under the same disclosed private profile, then batch only these three new schedules. The previously adopted M1 and four-schedule pilot retain their exact source-applicability limits. Compiler success cannot stand in for body success, and body success cannot waive the remaining acceptance inventory.
+
+Require gate0, no permit/reserve/selected/depth/model/role residue and previous TLS state restored after every normal return. A genuine failure or assertion panic is preserved with the original exit and evidence. This group intentionally does not prove deliberate unwind, concurrent foreign exclusion, overlap rejection, installed pthread implementation, universal OOM handling, all reserve owners, constructor/open/cache/retry consumers, all165 families, full source permission or final acceptance. Those debts remain named in REPORT.md and the sole plan.
+
+
+## Current append qualification source preparation selected, 2026-11-21
+
+Root read the complete ordinary-resumption facts and exact current nine-path comparison. The later append proposal bytes remain unrecovered. Existing Q352 requires shared test serialization and is not a new finding. Select only a fresh scratch proposal on literal current HEAD, reconciling the authenticated previously assessed F357 prototype and three-path M2 instrumentation layers while preserving integrated F342/F371 and current Field. No whole old file may replace a conflicting current source without exact hunk reconciliation.
+
+Freshly author the selected225-input,304-append and359-conservative three-schedule contract with the original147 kind32 preserved, a distinct positively inventoried225 observation, and Q352's shared cfg-only mutex and both disarmed entry guards. Preserve all other old assertions and actual fault/restoration semantics. No live source, target, compiler or body is selected. Independent source assessment precedes any ordinary integration qualification. No new public API, work role, allowance, fault mechanism, full M1/M2 or all165 acceptance is selected.
+
+
+## Current append actual qualification selected, 2026-11-21
+
+Root read and adopts independent current-append-source-pass-1 with zero defects, zero smells and zero nitpicks. Select a fresh literal HEAD export with only the nine reviewed afterimages, authenticated complete before/prepared5567 bytes and executable modes, preserved current Field and provider ancestry. Use a new exclusive source/target and the reviewed private coupled-pilot cfg profile. Compile only the existing regression_test integration artifact, positively discover both entries and preserve their actual first-stage outcomes. The ordinary combined compatibility run must include both entries with parallel test threads, never a single-thread override. No old controller, runner or process probe is selected. Existing earlier four finite passes remain historical, with no full M1/M2/all165/formal/final claim.
+
+
+## Finite current append qualification adopted, 2026-11-21
+
+Root read and adopts independent current-append-runtime-pass-1 with zero defects, zero smells and zero nitpicks. Fresh source/target compilation and own positive catalogue precede an ordinary combined run of both entries with two test threads. Both tests and all seven schedules pass: fresh append5/6/7 and coupled1/2/3/4, with no trace gap. The new cases complete the selected225/304/359, actual owner-qualified reserve/refusal, error priority and restoration assertions. This supplies the finite Q351 append group and Q352 ordinary compatibility evidence. It does not assert actual mutex contention, universal concurrency/unwind, full M1/M2/all165, shipping API, allocator/resource or formal/final approval. Existing source and wider requirements remain substantive.
+
+
+## Nested field declaration citations, Q-S961-INT-410
+
+INT registers Q410 under S96.1 F-X357 and adopts full-family-contract-pass-1 N1. The independent assessment reports0defects,0smells,1nitpick. Five nested inventory declaration_line values point to their struct header rather than first field. Preserve original10member9e4dc777 and the complete ended review. Correct only CT_PBdr.top369to370, CT_Tabs.tabs741to742, CT_TblPPr.left_from_text790to791, CT_TblBorders.top269to270 and CT_TblCellMar.top476to477 in a separately sealed supplement. Keep every165 field disposition, all23 nested rosters, contract/API/reader choices, source and runtime identities unchanged. Independently assess the actual correction before claiming a completely clean contract pass. No product finding, source grant, formal status change or rerun follows. NextQ411.
+
+
+## Current governing contract, 2026-11-21
+
+Root fully read and adopts the substantive F357 full-family contract after independent pass1 and citation-correction pass2. Pass2 reports zero defects, zero smells and zero nitpicks. Q410 is resolved by the separately sealed five-citation supplement681a2a7c, preserving original10member9e4dc777 and both ended reviews. The governing text below incorporates that complete proposal as this sole plan's current contract. The all165 owner/source-reference and23-type nested projection inventories are mandatory implementation work lists. Use the corrected nested inventory for its five declaration references.
+
+This section supersedes the historical r3 consuming Result tuple, the representative three-scalar/five-table observation subset, the same-occurrence-only grouped attribute witness and the exactly-one-inner-semantic-read wording. One claimed complete-unit attempt remains. Distinct actual views/contexts use two real readers and temporary concrete models, with truthful costs and drop lifetime. Existing M1/refinement7 pending metadata and actual old M2 outward error priority remain. Existing tests and historical failed/fixed evidence are preserved with their own applicability. None is relabeled as new all165/two-reader execution.
+
+The exact public surface is the opaque StylesPublicationPlan, full_publication_plan, conservative_xml, consuming selected-Vec plus separate planning-Result tuple, and existing Core QName implementation promoted to public. The existing lower document.rs sectPr observer plumbing is an explicit existing-file scope addition. F357 remains the sole QName export owner. F355 must consume its genuine completed integrated provider before using that API. Reconcile that formal dependency at the batch approval boundary, with no separate export story or duplicate implementation.
+
+Formal design status is approved after the independent sole-plan reconciliation and INT sprint design disposition. There is no source grant. Source/type/storage/reader-count/error/drop feasibility and full required local implementation qualification remain pending. Complete suites, external oracles,49 XML/render comparisons, Word/SDK/installed/CI/resources/SemVer/F321/F286 and sprint final gates run in the final integrated union under WORKFLOW. They are not prerequisites for claiming an unperformed prototype result. The older prototype-before-approval language does not require final integrated work during design.
+
+### Current HLD impact additions
+
+Retain the existing four-file HLD impact list. HLD03 must describe the active-layer observation, one attempt/two actual view readers, conservative/read/classifier/planning order and real temporary lifetime. HLD04 must state the exact selected-root producer-declaration exception and every raw/foreign/unselected/Source exclusion. HLD10 must list the exact public tuple and Core QName signature once and disclose the existing fresh constructor expect boundary. HLD14 must retain every165 field and admitted sectPr/nested owner, exact proposed scope and provider edge. Update these files before worker verification, without claiming implementation here. No source module/file, model field, crate, trait, generic, flag, Source credit or input quota is selected.
+
+### Source identities for the current contract
+
+Supporting contract root: `.claude/scratch/F-X357-full-family-contract-20261121/`, manifest9e4dc7770f1b617ba810c0c2578666ed6ec42c5644fe4c90df5484cfe9d99376. Its PINS.json binds the source paths and hashes, ALL165-OWNER-MAP.json and FIELD-SOURCE-REFERENCES.json bind every field, and NESTED-OWNERS.json binds the concrete nested families. Use `.claude/scratch/F-X357-q410-nested-citation-correction-20261121/NESTED-FIELD-PROJECTION.json`, manifest681a2a7c22e1141d1745b0c68e9232d61a8675448f49be3f1286af88c6d4e01a, for the corrected23-type declaration references. Other original packet members remain unchanged.
+
+Use S for the frozen prepared lower styles.rs, R for run_properties.rs, P for paragraph_properties.rs, T for table.rs, B for borders.rs and N for prepared Native document.rs. X is prepared Core xml.rs. D is unchanged canonical lower document.rs. Full paths/hashes are pinned. The prepared source is the assessed current HEAD2e9 composition, not canonical installed implementation. Only Root may adopt this contract, change HLD/dependencies or authorize source.
+
+The prepared source root for S/R/P/T/B/N/X is `.claude/scratch/F-X357-current-append-source-prep-20261121/PREPARED/`. S/R/P/T/B resolve to its `crates/rdocx-oxml/src/styles.rs`, `run_properties.rs`, `paragraph_properties.rs`, `table.rs` and `borders.rs` respectively. N resolves to its `crates/rdocx/src/document.rs`, and X to its `crates/oxml-core/src/xml.rs`. D is canonical `crates/rdocx-oxml/src/document.rs`. Prepared citations are not canonical implemented API or runtime evidence.
+
+### Current detailed contract
+
+## Governing behavior retained
+
+B1 remains the exact selected-qualified-modeled-root namespace exception, including original producer declarations. At full styles publication only, remove a namespace attribute and exactly one validated preceding XML separator only when the actual emitted parent already binds that exact prefix to the same decoded URI. Default is a distinct prefix. Another prefix with equal URI is insufficient. Preserve every other byte, value, quote/entity spelling, whitespace, required binding, ordering, unknown/raw descendant and schema behavior. No QName/value rewrite, generated-origin inference or equality-based ownership.
+
+B3 remains conservative writer and Native root replay first, actual conservative read/proof and unchanged append classifier before any main planning error or compaction. Full deletions affect only proved eligible roots. Append applies only wholly suffix-contained omissions, preserves the old physical source prefix/tail and unchanged fit domain, builds the real suffix-only reference when needed and actually rereads/equality-checks append. No authored snapshot substitutes for an actual read. Unchanged/no-op/cache-hit paths do not schedule a new full publication. No API here grants Source/Field/JSON input, work, quota, role, copy entitlement or output-as-input credit.
+
+M1/refinement7 retains fixed actual phase/view ownership and one claimed attempt per closed style/default unit, including semantic refusal. New F357-owned metadata/output/undo/scratch growth is checked and reserved before growth. Existing reader/decoder/writer/hash/partial-model internals retain truthful allocation behavior. No universal transitive prepayment or linear-memory/time theorem is asserted. No new public fault mechanism, slot enum, registry, TLS, trait, generic, model member or source module/file is selected.
+
+The proposed full-family scope uses the existing styles/numbering/RPr/PPr/borders/table and Core/Native subjects. Actual admitted PPr sect_pr reaches D:11104/12195, so observer-only integration of that existing lower document.rs composite is an explicit additional scope recommendation. Do not count sectPr root-only output as its nested closure. Existing ordinary/fragment/Source entry signatures remain and pass no observer. Root must explicitly reconcile that existing-file addition and HLD impact before Source. No change to section schema admission or layout is intended.
+
+## Full165 disposition and exact branch admission
+
+The five public field rosters remain RPr59, PPr57, TblPr20, TrPr17 and TcPr12. Their source names/order match current prepared structs. The165 rows contain115 distinct concrete non-None owner paths, with multiple attributes sharing one root. That count is an inventory fact, not a runtime bound or automatically admitted root count. Each field has actual parser references and final writer references. moved_away deliberately has no emitter reference because it is a derived row-selection fact, T:1794/1830/3078.
+
+The parser event variant is part of each owner. RPr ordinary modeled leaves are actual Empty branches. Its Start rtl/lang branches require their existing explicit-empty/carrier proof, while unsupported started spellings stay raw. PPr recognizes its existing Start rPr/numPr/pBdr/tabs/sectPr and listed modeled-toggle carrier branches. Started keepNext is not an Empty keepNext assignment. TblPr flat leaves use existing Empty branches and its real Start containers. TrPr started tblHeader/cantSplit/hidden retain their actual existing support, other started leaves stay raw. TcPr uses its actual parse_property_element path for both supported Empty and Start forms, including the genuine attribute-only empty tcMar rule. Never broaden a branch merely because an expanded name looks familiar.
+
+Generated/changed output enrolls only roots actually emitted by the real typed writer/merge branch. A suppressed/default/clear branch emits no owner. For example canonical tcPr gridSpan writes only for span>1, and canonical trHeight writes hRule only inside Some(height). An unchanged selected raw replay is a different real producer: an actually projected child physically retained by that qualified replay can remain an owner even if a hypothetical canonical writer would omit it. Do not run another serializer or fabricate a missing child to test that counterfactual. Preserve the actual conservative output and label both modes explicitly.
+
+Raw/revision/position fields are not discarded. Their rows say precisely whether they preserve a whole opaque subtree, carry attributes on an independently eligible known root, supply a conditional current typed raw leaf, or affect model selection without an XML owner. font/color/language extra attributes share their actual typed root, not separate descendants. num_ilvl_raw/num_id_raw require the actual current typed-value/scope carrier selected by write_num_pr_leaf. num_pr_extra_xml can cause a real numPr container to exist while all its unprojected children remain opaque. Typed CT_Revision wrappers in these property fields remain raw-authoritative transport, not a style semantic child projection. Do not descend their XML to mint ownership. This does not change their old serialization or the enclosing property root's independent eligibility.
+
+All qualified valid owners promised by this map must actually receive a record. Metadata failure is pending error, never a reason to silently omit an otherwise qualified owner. Wrong QName, foreign/opaque parent, unsupported parser event, absent actual emission or unproved public source_xml is a source-supported eligibility exclusion, not a fabricated success. An expected positive that reaches one of those exclusions is a failed premise returned to INT with evidence.
+
+## Concrete active-layer representation
+
+Replace the representative three scalar/five table position subsets with a concrete crate-private active-layer observation, in the existing styles module. Keep the existing record cursor and small published-root geometry. Do not add a165-field certificate to every published leaf.
+
+The proposed local observation owns one fallible Vec of rows. Each row contains a concrete family/schema-slot key, actual nested-parent row index, actual item/assignment occurrence and physical byte span or ordinal, plus selected/cleared/unproved state. A family is one of the actual RPr/PPr/TblPr/TrPr/TcPr or concrete nested producers listed in NESTED-OWNERS. RPr/PPr reuse their existing schema slot constants. Table/row/cell reuse the existing concrete writer boundary order. Border/margin slots are their actual typed members and alias assignment rules. Repeated tabs/columns/header/footer/note-reference vector items use their real item index. There is no product table from QName to eligibility.
+
+A parser callback updates/replaces the row for an actual successful assignment. It runs after that old assignment/constructor succeeds, never as a second interpretation of XML. A writer callback opens/closes a row around that branch's real successful bytes, after positioned raw/attribute-carrier handling. An error cannot publish an unfinished proof. Each row points to the actual typed parent, so equal local names in another layer/vector entry cannot borrow membership. Any stored model pointer ends with its genuine borrow. Rows store no raw/model/registry graph.
+
+The observation lives only for the active property layer/unit and its real nested calls. Nested calls share that one active vector and use actual parent indices, rather than allocating a fresh full-width certificate per node. Copy/rebase only actual retained rows at a real copied-buffer boundary. Before each needed Vec growth reserve under the existing new-owned-metadata policy with checked count/backing/coordinate arithmetic. Replacement of an existing slot does not append a history entry. Repeated real vector children grow in proportion to actual admitted typed items, not opaque bytes. Do not impose a new slot/input quota or claim allocator rounding/inner search is free.
+
+After selection, flatten only actual admitted current owner ranges into the existing small StylesPublishedRoot records with their real parent and concrete role. Release the active observation before moving to the next unit. The persistent plan retains geometry/role/unit state, not whole typed values or complete per-field certificates. The current per-record attempt and phase owner still reject duplicate or wrong-view work.
+
+Two substantive optional observer methods are sufficient interfaces: one records an actual successful parser assignment and handles that slot's replacement/clear, the other records actual completed emitter bytes and binds their cursor/span/parent. They receive the concrete schema slot from the caller's existing typed branch, not a generic name lookup. Existing reader/writer bodies remain the only parser/serializer. Additional private signature plumbing in the named existing helpers is required, with observer=None for every ordinary/Source/fragment caller. No new generic parameter, forwarding facade, visitor or public observation API is proposed.
+
+## Shared-root and duplicate choice
+
+Existing partial-attribute assignments are real. RFonts/color/lang, spacing/ind and trHeight can accumulate members from different physical occurrences. Requiring all final members to originate in one physical event would silently exclude otherwise valid projected replay roots. Conversely, marking every contributor would widen the exception to earlier duplicates.
+
+The proposed governing rule is one selected physical root per non-vector semantic XML owner: use the LAST successful existing assignment event to that owner that participates in its current actual replay, not the last QName occurrence. A recognized branch that leaves the old model unchanged because it never assigns does not replace the winner. Assigning the same value again is still a real later assignment, not a no-assignment event. An actual assignment to None/clear retires that member's old selection, and the actual resulting producer decides whether any root still exists. Group members can retain older values according to the existing parser, but only the selected current root receives declaration eligibility. Earlier contributor roots remain byte-exact. No attribute is deleted or moved except a B1 redundant namespace on that chosen root.
+
+This explicitly extends the current prototype's narrow same-occurrence height witness. It does not alter parser values, reset old group fields, normalize source or change canonical writer suppression. The actual before/after typed projection and assignment maps below must agree before this root can survive. Tests must include mixed height/hRule, partial RFonts/color/lang and spacing/ind duplicates, a later unassigned/invalid value, real clear and a later foreign peer. The expected selected event is independently declared from the actual source fixture and old parser behavior, never copied from the planner.
+
+Intentional vectors are different: every actual emitted tab, column, header/footer/note reference and known conditional vector entry is its own owner, even when values or names repeat. Top-level style scalar snapshots keep their existing FIRST matching rank writer policy, including all eleven actual projected scalar kinds. They are not retargeted to the ordinary parser's last assignment. Existing pPr/rPr/default wrapper/property selection remains LAST qualified group. Distinct selection domains keep their actual current source functions and cannot be collapsed to one universal last-by-name rule.
+
+## Initial ownership, capture and nested closure
+
+Only actual emitter/qualified-replay selection can create initial membership. Enable the active observation in the already-required successful source reader used by style_property_bytes at S:2529 and its complete unchanged comparison, and in the actual selected defaults/table/conditional counterparts. Transport those source rows only through the exact selected raw branch. Generated and changed rows come from the real typed writer/merge callbacks. Existing scalar/border provenance and actual last semantic winner rules remain. A later per-unit read never promotes raw extras or earlier unselected snapshots into new initial ownership.
+
+Capturing/namespace closure can change an opening tag. Rebase child spans only when the actual copied suffix and direct child order are proved, using the existing exact suffix transport. Use byte offsets and checked arithmetic. Do not use character indexes, hashes, source addresses, field values or equal XML as ownership. Original context and actual published parent remain separate.
+
+NESTED-OWNERS exhausts the concrete families: attribute-only roots, nested paragraph rPr, six paragraph border slots and aliases, six table/cell border slots, four margin slots, actual tab vector items, numPr/ilvl/numId, actual section direct leaves and reference vectors, section columns/page borders/note properties and their typed direct children, plus opaque revision/raw exclusions. For permissive legacy nested readers, the observer records the actual physical typed parent/depth beside the existing assignments. An assignment reached through an opaque ancestor does not qualify that opaque path. Existing parser results, retained bytes and depth limits remain unchanged. No new payload walk is introduced.
+
+CT_SectPr is an actual admitted PPr composite, not a future type. Its existing lower document.rs helpers provide the concrete addition: from_xml_with_prefixes_owner_bindings_and_root, parse_page_number, parse_page_borders, parse_note_properties, write_xml_role_in, CT_PageBorders and CT_NoteProperties writers. Attribute-only section members share pgSz/pgMar/etc roots. cols/col and special note references keep their real vector identities. Raw page-number unsupported children, section extra_xml/positions and sectPrChange stay opaque. The observer is passed only by the F357 active style path. No section model, layout rule, source allowance or public signature changes.
+
+## One claimed unit, two real view readers
+
+`.claude/scratch/F-X357-full-family-contract-20261121/ROOT-DIRECTION.md` records INT's proposed replacement for the old exactly-one-semantic-read inner bound. Keep one claimed attempt for the actual complete style/docDefaults unit. That one attempt performs one real reader when the actual view identity and effective context are identical. Otherwise it performs the existing real reader on each original and selected unit context, truthfully counting both reads and temporary whole models. Different allocations are not the same view merely because their bytes match. Preserve both actual buffers through the needed comparison and release all temporary unit models/observations before advancing.
+
+Use separate concrete style-unit and defaults-unit functions, each returning Result<bool>. They call the existing real CT_Style/CT_DocDefaults construction bodies with optional active observations and the actual old/new root context. They do not return an allocated enum or wrap whole models in a new Box. This avoids introducing an unproved infallible Box allocation or retaining a large model per leaf. Two temporary concrete models are honest new stack/dynamic reader costs. Their actual type/stack/layout and first/late failure/drop behavior need qualification, not arithmetic claims.
+
+Reuse success-only StylesUnitRootContext preparation separately for the two distinct actual root views, sharing only when real view/context identity proves it is the same preparation. Do not cache errors, unit models, unit results or cross-publication state. Count every additional context copy/capture/model invocation. None of that creates another unit attempt, task refill, Source credit or public role. The existing one-attempt bit still refuses a second call for the same unit.
+
+Compare borrowed actual typed projections and real assignment-owner maps. Never use raw-metadata-sensitive CT_Style PartialEq as the cross-context oracle. Never erase metadata or mutate/normalize temporary models to force equality. Five substantive concrete property comparators cover the modeled field dispositions in ALL165-OWNER-MAP, grouping attributes by their actual root. Concrete nested comparators use the real typed fields in NESTED-OWNERS and the23-type NESTED-FIELD-PROJECTION inventory. Style header and eleven scalar values are compared through their existing typed fields, while their initial emitted membership keeps FIRST writer policy. Defaults compare their actual RPr/PPr typed projections. Raw/position/carrier-only bytes are protected separately by exact input-unit/body equality, actual parent/QName checks and the unchanged-source exclusions. Source carrier authority must still match its actual selected branch, never a number or semantic-equality substitute.
+
+Use reader-produced keys/occurrences/physical parents to check the original certified emitter rows against actual selected-context membership. These are typed assignment records, not copied Bool/Width/Height/Top XML decoders. Unsupported metadata or a missing valid promised row cannot masquerade as semantic equality. The existing representative scalar-value decoder/certificate mechanism is superseded for this whole-unit semantic proof, not extended with a union containing every model. Keep useful lexical/range checks and actual initial provenance.
+
+The complete unit must consume its actual bytes successfully. Old accepted unsafe/raw that cannot qualify remains conservative. Existing styles_unit_reader_error at S:1551 remains the classifier: actual IO/Xml IO stays Err, normal syntax/namespace/typed semantic unsupported errors are false. New observation reserve/coordinate failure stays planning failure, not false. Final false retires every record for the actual unit after all child/group transfer, so a later sibling cannot resurrect it. Initial certified ownership is an upper bound, fresh reading cannot enroll opaque/raw roots. This is a proposed mechanism with source/type/storage/counter qualification still pending.
+
+## Exact M2/public API contract superseding r3
+
+The following is the only proposed public surface. Existing public model fields, fragment signatures and unit conversions remain unchanged:
+
+```rust
+#[doc(hidden)]
+pub struct StylesPublicationPlan { /* private emission and planning state */ }
+
+impl CT_Styles {
+    pub fn full_publication_plan(&self) -> Result<StylesPublicationPlan>
+}
+
+impl StylesPublicationPlan {
+    pub fn conservative_xml(&self) -> &[u8]
+    pub fn into_namespace_plan(
+        self,
+        publication: Option<Vec<u8>>,
+    ) -> (Vec<u8>, Result<Vec<std::ops::Range<usize>>>)
+}
+
+pub fn validate_xml_qname(
+    name: &[u8],
+) -> std::result::Result<Option<&[u8]>, XmlLexicalError>
+```
+
+These are signature declarations for review, not compilable source or approved shipping items. Actual prototype S:473/2271/2275/4704 and X:340 already has this shape. The Core function belongs in existing oxml_core::xml, not the styles module. No new re-export, Python stub, WASM facade, public constructor/Clone/Default, public slot enum or error type is proposed. Doc-hidden remains public API. The r3 `Result<(Vec, ranges)>` consuming signature is superseded. Private into_namespace_parts returns selected Vec, separate planning Result and StylesPlanWork, preserving private work through low-level compaction without exposing a permit.
+
+full_publication_plan's outer Result is the old conservative writer result. Record/metadata failure stops new recording, retains first pending failure and lets the old writer complete in its original order. conservative_xml borrows that real Vec. None consumes it with no whole-buffer clone. Some selects the actual owned root-replayed buffer. Only exact original prefix/tail/body with one actual styles-opening replacement can rebase records. Unproved, malformed or empty alternate bytes remain the actual supplied Vec with no omissions, except that a real pending error is never lost by that decline. No numeric/hash comparison substitutes for actual byte/view ownership.
+
+The selected Vec is returned even on planning error, separately from Result<ranges>. Actual new-owned reserve refusal maps to existing OxmlError::Io(OutOfMemory), private Phase to Io(InvalidInput), Coordinates retains the current InvalidValue message, S:498. Keep their actual allocation domains, including existing formatted/backend errors. No public enum is added and no universal recoverability theorem is claimed.
+
+Native preserves old source/cache classification, writer, root replay, mandatory actual conservative read/proof and unchanged append classifier. Main lower planning error then wins over pending Native binding/checkpoint failure. No early `?` on the planning Result may skip those old stages. After success, complete the one chosen full/append path and commit actual package/model/cache only after every applicable check. Preserve no-op and exact reuse counts. Main authored writer is distinct from proof writers. Both actual unsavable retries and all four original proof producers distinguish outer old-writer failure from unused pending planning state. Proof-only consumers drop unused metadata without normalizing or crediting phase success. Publishing consumers must inspect the separate planning Result. No pending infrastructure error becomes semantic Unserializable.
+
+The existing fresh package constructor calls styles.to_xml().expect at N:9738. A new checked plan failure therefore reaches that existing panic boundary after its old writer stage, with no returned Document and no silent conservative fallback. This contract explicitly retains that consequence. It does not invent a fallible Document::new or a returned error through that infallible API. Its focused actual error/panic/partial-return discrimination remains pending.
+
+## Shared QName API ownership and F355 reuse
+
+The exact Core QName function is a promotion of the existing lexical implementation. It validates lexical QName bytes, returns a borrowed prefix or None, and does not resolve namespaces, validate a whole XML payload, select an owner or grant Source authority. Invalid UTF-8/name/colon behavior and error-allocation facts remain those of the real existing implementation. Existing strict XML validation and the F357 styles qualifier are its two current consumers. F355's proposed owner-start validation can be an additional caller after the contract/provider is adopted. Do not copy NCName/QName productions or call a private Core function from another crate.
+
+F357 owns the single Core lexical QName export. F355 consumes that same adopted contract only after genuine F357 completion and integration, with that formal dependency reconciled at the design batch boundary. No separate provider story or checkpoint is selected. No worker may duplicate the export or satisfy the edge from a private compiled prototype. Root owns the graph, HLD and API inventory reconciliation. This choice creates no provider completion, version result or source grant.
+
+## Local discrimination, final debt and handback
+
+Implementation must preserve every A1-A10 row, all165 field dispositions and15 meaningful mutants. Batch local cases by actual shared XML owner, covering generated/unchanged/changed/clear/duplicate, base/default/known conditional, real nested typed parents and opaque/foreign/raw companions. Declare all field attributes when a shared owner fixture covers several fields. Preserve the distinct canonical suppression versus retained replay cases. Include grouped mixed-source attributes, repeated actual vector owners, root-length/context changes, one-reader identical view versus two-reader distinct contexts, late unit veto, reader/model/drop/capture counts, new metadata refusal, old writer/root/read/classifier priority and no partial install. A missing promised positive is a failed case, not a safe-skip success. Do not infer runtime from this map.
+
+B1/B3/M1/refinement7 and Source/Field boundaries remain. All four proof owners/two retries, fresh constructor, rich numbering discovery/full styles publication, ordinary/template/no-op/full/append/cache/repeat, original-source immutability, foreign/generated/sticky refusal and actual callback records remain required local consumers. Historical seven coupled schedules remain finite evidence only. The new governing inner-read choice changes expected real work and needs separate source assessment and focused count/semantic qualification before those new claims. Old exact-one-read evidence remains historical, never relabeled as this proposal's result.
+
+F342's genuine integrated provider remains required ancestry. Formal current claim Base, unique semantic RED/GREEN, exact behavior delta/commit, affected strict/scoped checks and independent microscope remain worker duties. B4 full49 XML/render comparison, all complete suites/oracles and sprint risk union run once on the final integrated source under WORKFLOW. Preserve deterministic fonts, immutable49, all15 compiling semantic mutants/restoration, Word16.115/F322/F320/F329, SDK/schema, installed bindings, CLI/WASM, package/dry-run/size, final F286 quiet NativeAll/PythonAll/RSS/timing, permitted hosted CI, three-host SemVer/F321 and full verify/sprint-review/close. No ratio, memory bound, allocation-free claim, full coverage or approval is earned by this authoring phase.
+
+The governing proposal has received clean independent contract assessment: every165 field has a disposition and concrete current source references, nested scopes and the grouped/read/API choices are explicit. Rust/source/type/storage feasibility and all implementations/tests remain pending. This design adoption supplies no source installation, compiler/test result or formal implementation completion.
+
+
+## Current QName provider recommendation, Q-S961-INT-412
+
+INT registers Q412 under S96.1 F-X357 and adopts sole-plan-reconciliation-pass1 N1. The new governing preface keeps F357 as the sole Core QName export owner, while its copied detail still recommends a separate provider. Replace only that stale detailed recommendation with the selected F357-owned route. Preserve genuine provider completion and integrated ancestry for F355, batch graph reconciliation, no duplicate export and all source/API/formal limits. Preserve the original reconciliation packet and ended review. NextQ413.
+
+
+## Governing source alias definitions, Q-S961-INT-413
+
+INT registers Q413 under S96.1 F-X357 and adopts sole-plan-reconciliation-pass1 N2. The copied current detailed contract omitted its source alias definitions and used an unqualified ROOT-DIRECTION reference. Add the exact source key and original/corrected supporting packet paths beside the governing section, and fully qualify that direction reference. Preserve all165 fields, nested work lists, algorithm, source/runtime identities and final debt. Independently assess both metadata corrections without source or runtime reruns. NextQ414.
+
+## Formal design approval, 2026-11-24
+
+INT approves the unchanged current full-family governing contract after reading its complete active mechanism, retained A1-A10/consumer/test/HLD/risk obligations and all three ended full-family pass1, corrected pass2 and sole-plan reconciliation pass2 reports. Exact prior soleplan c4522ba1b9166f3eccaa873916e1afbf59106bea16f8f94475a396ac5f82cc3d matches the independently assessed ready contract. Q410/Q412/Q413 corrections remain adopted, with their original history preserved. Approval selects the explicit producer-declaration exception, all165 field/23 nested-family work lists, actual assignment/emission observations, one claimed attempt with one or two genuine view readers, selected-Vec plus separate planning Result API and existing Core QName export. The existing lower document.rs sectPr observer integration and four-file HLD impact are included. No old prototype is relabeled as implemented all-family coverage.
+
+F342 is the completed provider and must be a freshly verified integrated ancestor of the actual claim Base. F357 owns the QName export. Q792 records F355 as its consumer and adds that existing intended dependency to F355's formal fields, without approving F355 or granting API availability. F355 still requires actual completed integrated F357 before use. No separate export story or duplicate implementation is selected.
+
+This is formal design approval only. Source/type/storage/reader-count/error/drop feasibility, actual worker RED/GREEN, all15 meaningful compiling semantic mutants/restoration, HLD updates, scoped gates and independent implementation microscope remain required. Preserve every Source/Field/no-quota/old-error/public-constructor boundary and all named final49/Word/schema/installed/resource/CI/SemVer/F321/F286/sprint riders. The remaining sprint draft-design barrier still forbids product implementation. No claim, source installation, LOCAL, integration, AS_BUILT or tracker completion follows. Required post-status policy and cheap metadata checks follow.
+
+Required post-F357-approval policy completed on2026-11-24:256 tests in55.894s,2 skipped,7 environment errors,0 assertion failures, exit1. Actual process-inspection permission and network DNS restrictions keep the required gate unpassed. Logs/classification are retained in .claude/scratch/S96.1-restart-20261116-1/F357-DESIGN-APPROVAL-20261124. No broader process access, skipped acceptance or product repair is selected. This does not create a green policy result, provider completion or claim authority.
+
+F357 approval and Q792 dependency metadata are independently assessed with0 defects,0 smells,0 nitpicks. Root fully read .claude/reviews/F-X357-design-approval-and-q792-metadata-pass-1.md SHA256 8646ce343d619070b6a074edd650133fb8871f688917562d5138efec8d2de9b1 and adopts only that bounded consistency result. F357 is design-approved and unclaimed. F355 remains draft and depends on F342/F357, with genuine completed integrated F357 required before QName API use. All substantive A/field/nested/reader/API/error/Source/local/final requirements remain. Required policy is unpassed: actual exit1/256 tests/7 environment errors/2 skips/0 assertion failures. No broader access, waived gate, implementation, LOCAL, integration or global draft clearance follows. Formal112 states are42 completed,28 reviewed,21 approved,12 draft,6 pending,2 running,1 blocked, with70 integrations. NextQ793.

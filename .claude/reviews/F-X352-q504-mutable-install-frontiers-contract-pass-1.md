@@ -1,0 +1,35 @@
+# F-X352 Q504 mutable-install frontiers contract pass 1
+
+Independent bounded contract assessment. Defects: 0. Smells: 0. Nitpicks: 0.
+
+## Independence and authenticated scope
+
+Ruby authored the candidate. I did not author this mutable-install proposal. I previously assessed the Revision/span proposal and authored adjacent MODEL policy, matcher and accepted-text supporting contracts. Those are comparison inputs here, not independently recertified prior work. This pass assesses the new actual mutation placements and proposed caller transport only. No source, borrow-check, runtime, numeric-funding or all-root completion is certified.
+
+Read HND first, then the complete CONTRACT and PINS. Authenticated all three manifest members against MANIFEST66ee16686a516871d9fe227620407394e5360f0c3413d32bc09c6d3c4f938906 and CONTRACTd28aeddcb1cfc13c00084cce18945d45c590a633fac3c10c8ce651e110199328. All PINS inputs except the mutable sole-plan snapshot matched their recorded bytes and hashes. The plan now has200871 bytes and SHAb7369ed71d84c930243e658f5ec44b92fe428bf4c92a2a3b091ade570fba45de. Its actual selected pending/install direction remains present. The historical plan pin is not represented as current, and this metadata advance does not alter the immutable candidate or frozen Rust images.
+
+The output was absent and not tracked before writing. Read only named frozen ordinary Rust and supporting Markdown/JSON. No scripts, generators, controllers, process evidence, live tree, target or executing Rust was accessed. This review is the only write.
+
+## Actual direct Run route
+
+The old scoped installer really reaches the same substantive Paragraph replacement from both frozen branches after its resource, membership, path, selected-slot and operation-prepared-origin checks. The replacement clone, prepared slot writes into that local clone, owned emission and frozen clone-pair/origin/lease Results precede the nested call. The proposed direct new check at actual LT19108 therefore follows genuine old preparation and index resolution, not a fabricated acceptance predicate. Invalid or absent paths retain their actual old outcomes before mutation. The public early-false paths are separately identified as accepting-root boundaries, which avoids conflating no mutation with successful root acceptance. See candidate CONTRACT.md15-21 and41-43, frozen LD document.rs6746-6857 and frozen LT text.rs19092-19110.
+
+The existing method has six inputs including self. Replacing optional old work with the adopted concrete optional inherited work/parent operand leaves that arity unchanged. Context presence and old work presence are explicitly independent, so inherited workNone does not route through an ordinary fresh root. The same operation identity field supplies the parent while the disjoint field_work borrow supplies the old work or lease. The old TemplateWordWriterLease contains a mutable work reference and prior capture Arc, and its Drop restores capture. It is not a held mutex guard. The proposal preserves old pair/map lifetime and releases the short numeric lock before mutation, diagnostic construction, registry calls or unwinding. See candidate CONTRACT.md25-35, frozen LT text.rs3229-3235 and4457-4461, and the compared Revision contract9038b2d9 CONTRACT.md26-30.
+
+Reusing the selected substantive finish_body_namespace_outputs read at a mutation does not consume an owner or mint another root: the proposed operation reads refused/poison under a short lock and neither resets nor reserves. Healthy state introduces no diagnostic allocation. Actual refusal has a Result<bool> surface, returns a real new Err before assignment and never promotes to the old Field sink or reports fake false. The public installer still requires otherwise-Ok final refusal checking, including its actual early false branches. This relies on the disclosed exclusive parent/operation borrowing discipline and does not claim completed assignment rollback on a later failure. See candidate CONTRACT.md37-45.
+
+## Actual PH coupled writes
+
+PH replace_prepared_walk has seven inputs, including its actual optional mutable old work. Its existing candidate, candidate maps, per-edit calls and validate_prepared_paragraph_in Result really precede paragraph assignment. After that validation succeeds, one same-parent refusal read can precede the immediate paragraph and maps writes. There is no intervening fallible call or user callback in the frozen sequence. On Err, neither assignment is performed. Old earlier work/publications and existing local drop order are not retroactively undone. See candidate CONTRACT.md49-55 and frozen PH placeholder.rs813-943, especially937-940.
+
+The proposed placement expressly changes the new-refusal frontier even for a local destination: it may prevent unvisited later outer work. It preserves already reached old validation errors and returns actual Err instead of withholding a mutation and reporting Ok. That is coherent with the selected conservative Field direction rather than an undisclosed promise of all old chronological priority. See candidate CONTRACT.md55 and the current sole plan's Q537/Q538 conservative pending/install paragraph.
+
+Both literal PH callers are real: replace_prepared_occurrences_borrowed_in reaches its earlier text_runs_in before PH753, while the scoped TemplateTextboxEdit route restores actual walk text before its edits? and call4052. The proposal correctly leaves ordinary PH's earlier actual root acquisition unresolved, and uses the selected actual scoped parent transport for the Template branch. It does not derive a parent from optional old work, a Source map or a newly produced paragraph. See candidate CONTRACT.md65-66, frozen PH placeholder.rs740-762 and4020-4064, and compared Q535 CONTRACT.md40-60.
+
+## Bounds and findings
+
+The nested control and Revision assignments are not falsely proved by the direct Run path. Actual CC2198 assigns a stored SdtContent::Run after its index/type checks. Actual prepared Revision R1035 checks work presence before kind/namespace, then clones, edits and refreshes before its self assignment at1076. The proposed table names the additional same-parent checks and retains their source-factoring dependency. See candidate CONTRACT.md63-64 and68, frozen CC content_control.rs2182-2232 and frozen R revision.rs1035-1078.
+
+The packet truthfully retains ordinary PH root placement, complete inherited nested factoring, detached-span registration/output seams and numeric/storage/capacity proof as source gates. Its controls require genuine prepared Fields and genuine same-owner prior refusal, rather than forcing a flag or inventing an accessor. Those unresolved implementation and evidence obligations are not contradictions in this bounded placement proposal. See candidate CONTRACT.md70-78.
+
+No actionable defect, smell or nitpick found in this scope. This ends the independent contract pass. No source lease, SourceReady, full45 acceptance coverage, public API availability, runtime pass or formal completion follows.

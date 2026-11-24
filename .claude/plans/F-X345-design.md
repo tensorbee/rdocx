@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.1
 **Size**: S
-**Depends on**: F-X337, F-X358
+**Depends on**: F-X337, F-X349, F-X358
 **Test gate**: regression
 
 Normal design by Codex INT, after reading the custody F345 HANDOVER and actual source. The private draft phase made no product, prototype, Cargo, target or canonical status change. The INT now adopts this canonical draft, without approval. F358 has an unapproved representation/default checkpoint, not an approved provider contract. This draft cannot be approved or claimed before its provider contract closes. A different actual agent must independently review it.
@@ -106,6 +106,7 @@ Earned local checks are Ruby assertions, affected F337 exact code boundary guard
 
 ## HLD impact
 
+- docs/hld/14-development-backlog.md: retain the actual shared field-display provider dependency and implemented Ruby consumer scope with registered S size and regression gate.
 - docs/hld/10-bindings-spec.md Word Markdown paragraph: document the literal base plus parenthesized annotation, empty cases, current formatting/code/container/literal policy and unchanged non-Markdown projection boundaries.
 
 F358 owns HLD04 actual schema/representation/default changes. F345 does not duplicate or reverse that provider contract. If prototype reveals an additional required HLD intent change, revise this file list before implementation.
@@ -142,3 +143,126 @@ The reading notation and existing consumer list are concrete recommendations. Th
 | Q-F345-4 | Sample deltas | Inspect actual provider samples, enumerate any Ruby export delta, never re-record49baseline | Unverified implementation/final inventory |
 
 No user question or self-review is requested. The independent reviewer must be a different actual agent. No product source slot is held by this draft.
+
+
+## Current proposed F358 consumer reconciliation
+
+This appendix governs interpretation of the earlier provisional CANDIDATE-CHECKPOINT and direct-field spelling for F345. It consumes the ONE current F358 draft c7cb0dc9e557b224188f523f844a69a627484f96ee972fe1852f7c899e3515f6, not an approved or shipped provider. The earlier historical source and custody observations remain unchanged. No reading notation, empty-case policy, acceptance criterion, public exporter API, dependency or implementation is added by this reconciliation. Root selection and independent assessment remain due.
+
+### Borrow the actual current owner
+
+The proposed provider places RunContent::Ruby(CT_Ruby) in actual CT_R.content. CT_P.rubies and Ruby base_start/base_end/base_range are removed. The exporter matches the actual content item in its accepted containing run, borrows that CT_Ruby for the synchronous traversal and reads ruby.base_runs() -> &[CT_R] and ruby.ruby_text() -> &[CT_R]. ruby.properties() -> Option<&CT_RubyPr> is current geometry/property data, not a source or text authority. The four COW state values are private. No direct struct literal, public Vec field, baseline/source_fact access, raw source getter, extra model clone or Arc address is required for reading annotation text.
+
+The qualified current base/rt run slices carry the real child properties and mixed content. Descend those runs in owned order, dispatch nested RunContent::Ruby recursively, and emit each supported current annotation once. Nested Field content uses its actual current selected display policy before descent, never stored physical cache or captured Ruby bytes as current output. Do not append CT_R::text or cached_display_segments for the entire Ruby and then append its base again. F358's ordinary text and borrowed Field display APIs deliberately remain base-only. They cannot substitute for this structural Ruby reading form.
+
+Native Paragraph.rubies/ruby and ParagraphRef.rubies/ruby enumerate direct annotations in physical run/content order only. They are not the exporter traversal for accepted revision/control/Field paragraphs. RunItemRef::Ruby carries the actual content_index, not an index into the interleaved Run.items enumeration. F345 requires neither RubyPosition nor a mutable Native factory merely to read. Existing accepted paragraph projection and hyperlink segmentation must carry the actual typed Ruby content and outer run properties once. If that provider projection loses the owner, return the exact provider seam for disposition rather than recovering it by parsing raw XML or recreating a flat range.
+
+### Concrete existing callables and formatting
+
+| Boundary | Actual callable or selected concrete private adaptation | Required interpretation |
+| --- | --- | --- |
+| Native entry | Document::to_markdown(&self) -> String and to_markdown_with_diagnostics(&self) -> (String, Vec<String>) | Build HtmlInput from the actual current document as before. Existing model/style/media copies and chart diagnostics remain real. Do not claim a new zero-copy Native path. |
+| Lower entry | rdocx_html::to_markdown(&HtmlInput) -> String and to_markdown_with_charts(&HtmlInput, &HashMap<String, ChartTable>) -> String | Same existing emitter, no Result or Ruby option added. |
+| Paragraph projection | CT_P::accepted_view_with_field_owners(&self) -> (Cow<'_, CT_P>, Vec<usize>) | Preserve accepted owner and existing code/hyperlink boundaries. It is not a mutable handle or new Source read. |
+| Ruby read | CT_Ruby::base_runs(&self) -> &[CT_R], ruby_text(&self) -> &[CT_R], properties(&self) -> Option<&CT_RubyPr> | Proposed F358 public borrowed getters only. No COW detach or reset during export. |
+| Formatted pieces | Existing collect_run_pieces, with concrete inherited: Marks argument added alongside its existing run/styles/images/pieces/following arguments | Existing ordinary caller passes Marks::default(). Ruby children receive effective containing marks. Use inherited.overlay(child.properties.as_ref()), preserving explicit false. No forwarding wrapper, trait or generic parameter. |
+| Raw outer-code branch | Factor the actual early code content walk within markdown.rs if needed | Append raw child text and the same reading delimiters once, then the existing physical outer code span. Do not feed formatted/escaped Markdown back into code_span. Preserve existing special/break/tab/Field policy and physical ordinary child-code boundaries. |
+| Reference boundaries | Existing reference_text, reference_ahead and run_has_ampersand | Observe the same visible reading delimiters and selected child text. Keep REFERENCE_REACH and real traversal/allocation bounded to the queried source, not repeated whole-paragraph construction. |
+
+Current canonical source anchors are markdown.rs:703/724 for Marks and overlay, :762 for accepted projection, :817 for the sole present collector caller, :1018/:1046/:1058 for reference text/lookahead/ampersand, :1066 for the collector and :1074 for the code branch. Native document.rs:55600 delegates through build_html_input and :55699 constructs the existing owned HtmlInput. rdocx-html/lib.rs:128/:133 delegate to the one emitter. Provider getter and physical-owner contracts are F358-design.md:55/:59/:213, not available canonical Ruby definitions.
+
+The only selected production consumer file is existing crates/rdocx-html/src/markdown.rs. Existing crates/rdocx/tests/regression_test.rs supplies Native integration assertions in the existing binary, so the prospective consumer source footprint is TWO existing files including tests. Native document.rs, rdocx-html/lib.rs and lower text/ruby files are read-only caller/provider references for this consumer proposal, not additional F345 product edits. If actual provider composition needs another changed file, name that exact caller and reconcile scope before broadening. Shared F349 changes must compose by intent, without whole-file replacement or silently declaring a new dependency.
+
+Keep BASE (READING), all existing empty/whitespace rules, marks, outer-code precedence and container normalization exactly as already specified. Delimiters inherit outer ordinary marks. Child explicit bold/italic/strike false overrides outer true under Marks::overlay. Explicit or inherited Ruby numeric geometry does not alter the notation and is not converted into Markdown font units. Images, links, breaks, specials and cached Field text retain their actual existing emitter paths and diagnostics. No HTML Ruby fallback, unescaped annotation, duplicated flat projection or new container is selected.
+
+### Field selection boundary remains substantive
+
+For an actual Field child inside a Ruby line, keep cached_display_segments and current override semantics as the existing Markdown policy owner. For a Ruby contained in a selected Field result, cached_result_runs may expose only a current contiguous result slice, while stored_ordered_result is explicitly a stored-owner getter without currentness proof. A None current slice is not permission to traverse that stored owner. cached_result_owner_projection is a fallible owned normalization/admission path, not a borrowed getter or an automatic exporter fallback. Do not suppress its error, perform a hidden preparation/serialization, or change String-returning public APIs to obtain annotation text.
+
+Actual existing lower text.rs:7331/:7359 expose current cache slices with their selection filters, :7323 explicitly exposes only stored ordered data, :6670 constructs a fallible normalized owned projection, and :8157/:8166 expose display segments. Current Markdown uses the last channel at markdown.rs:1154. F358-design.md:318/:320 requires base-only segments and parent override selection before descendant traversal.
+
+Consequently the complete admitted Field-contained Ruby surface still requires actual provider/projection qualification: identify the already-selected current typed owner that reaches Markdown, including noncontiguous ordered owners and scalar overrides, before claiming A1/A4/A6 coverage there. If no existing public current-selection route supplies that owner under the unchanged exporter surface, that is an exact bounded callable stop for Root/provider disposition, not an acceptance waiver or a selected new getter. This appendix solves no unrelated F349 display loss and introduces no parallel Field selection algorithm.
+
+### COW, clears and current output
+
+Immutable getters borrow current state and must not detach, mutate baseline, mark dirty, complete properties or obtain writer permission. Existing HtmlInput/accepted-view ownership work remains as before and carries no new Source authority. Read/no-op, actual edit, explicit reset and checked refusal remain F358's distinct policies. An ordinary equal-value assignment or a no-op mutable borrow is not reset intent. Clearing properties through properties_mut, annotation/base vector edits through the provider accessors and contextual set_ruby_properties reset remain provider operations, not calls made by export.
+
+After a successful approved edit, reacquire the current paragraph/run/Ruby and export those actual getters. Do not retain a projection across edits or use a COW baseline, source comparator, raw bytes or allocation equality as current output. A cleared annotation is observed as the actual empty current rt sequence and uses the existing no-delimiter rule. A property-only change/reset does not fabricate annotation text or change notation. Failed checked provider edits preserve the previous live model, so fresh export must retain its prior semantic result. Held cloned owners remain their own historical generations. Save/reopen is a separate real producer/read sequence, followed by fresh export and actual current owner checks. No persistent exporter cache or Source operation is introduced.
+
+F358's B4 Native setter coordination is separate and currently under design. F345 neither specifies those evolving signatures nor manufactures a mutable reference into a Field projection. Its read-only getters do not authorize clearing an immutable Field cache or rescuing an incomplete authored Ruby that failed its checked constructor. Ordinary authored/imported supported typing, mandatory Ruby properties, legacy p-owned whole-raw preservation and existing typed missing/valueless-property states retain F358's exact boundary. Do not demote an already typed owner to whole raw or parse an opaque owner to make Markdown pass.
+
+### Qualification and unchanged barriers
+
+All A1-A8, both pinned readers, exact literals/marks/code boundaries, current after-edit/reopen assertions, meaningful mutants and unchanged non-Ruby controls remain binding. Core base visibility is F358 evidence, not F345 annotation RED. Missing getters/variant/projection, failed construction or unsupported fixture is its actual setup/provider stage, never semantic omission RED. Public String/diagnostic returns, existing panic/allocation behavior and chart diagnostics are unchanged. No new exporter error, normalization retry, font manager, serialization warmup or silent error fallback is selected.
+
+The original HLD10 work-list entry, sample-delta inventory, immutable49 baseline and all local/formal/final riders remain exact. This supporting reconciliation supplies no new prototype, compiler, reader vector, SourceReady, P1, defaults/layout or lifecycle acceptance. F358 remains draft with B1-B4 and current source/type/resource/ownership qualification open. F345 cannot approve until the actual provider contract and this consumer's required representative callability/projection are reconciled, or claim before genuine F337/F358 completion and required integrated ancestry. Return concrete unresolved callables for explicit disposition rather than inventing another exporter API.
+
+
+## Root current-provider reconciliation disposition
+
+Root fully read and adopts the exact current-provider appendix after independent reconciliation pass1 reported zero defects, smells and nitpicks. Field-contained current Ruby projection remains the named material stop. F349 approved shared field-display preparation is the next concrete policy-owner reconciliation input, with no new public getter selected. Provider availability, any formal dependency amendment, representative qualification and formal approval remain pending.
+
+
+## Shared Field display policy selected, Q-S961-INT-446
+
+Root selects reuse of F349 approved concrete emitter.rs prepare_field_display(&Field) -> Option<Field> and its actual current owner/accepted projection and effective semantic fallback policy. This replaces the named unresolved Field-contained Ruby route with an exact provider direction, not an implemented helper or a new public Field getter. A valid admitted typed Ruby required by F345 must use the actual prepared typed path. Invalid/unpreparable low-level states and authoritative scalar-only overrides retain the exact F349 fallback without claiming typed annotation coverage. No new normalization/selection algorithm, error channel, parser, writer or Source authority is selected.
+
+Add F349 as an actual formal prerequisite alongside F337/F358. Its contract is approved, implementation completion still precedes F345 claim. Exact shared ordinary/code/reference request factoring, projection costs and required valid-state composition need separate consumer reconciliation and independent assessment before approval. F358 remains draft. Root updates the actual plan header, HLD14 dependency and governing impact list now, preserving notation, every A1-A8 and formal status.
+
+## Copied prose correction, Q-S961-INT-447
+
+Root registers the actual prose-check failures at this plan167 and195 from the copied reconciliation. Replace only the two prose semicolons with full stops. Earlier immutable packets and ended reviews remain their actual source. This is punctuation-only correction with no product or algorithm change. The aggregate shell command ended0 because its final adapter check passed, while prose_check reported two violations. Do not treat that aggregate exit as a prose pass. Run prose_check separately after this correction and preserve its actual terminal. NextQ448.
+
+
+## Shared F349 current Field display request wiring, proposed
+
+Root has already selected Q446 and reconciled the actual F337/F349/F358 dependency header, HLD14 story intent/dependency and governing HLD14 work-list entry. Q447 corrected only the copied prose punctuation. This focused proposed append is against current sole plan3b4fa46eca5185b27c5e1b0d082306511c196f640176ca5009b90858f0ebe8b3 and HLD141bba571b19c4054dc9f9b782040068064965dc4c53672659e7ff06743d0f4a31. It supplies only the remaining shared consuming-request/typed/fallback/cost wiring. It neither reapplies an older conditional dependency patch nor allocates an ID. Status remains draft, actual helper completion remains pending, and all A1-A8/notation/public signatures remain unchanged. Earlier neighbor-only language is historical under the governing Q446 disposition.
+
+F349's sole plan2c8b131ae53b89b9c33945d9ce956ffcf10305093e2f98cf564fbf4452a4eac6 is APPROVED design, not completed product. Its Exporter algorithm and precise fallback section owns current Field selection/preparation for both HTML and Markdown. Reuse its exact private coordination signature in existing emitter.rs:
+
+```rust
+pub(crate) fn prepare_field_display(field: &Field) -> Option<Field>;
+```
+
+The current canonical emitter has no implementation of this proposed helper. F345's consumer may call it from markdown.rs in the SAME crate once the actual F349 provider supplies it. No public Field getter, new exporter Result, module, carrier, separate normalizer, parse/save/reparse or Field-selection copy is selected. F3589d08f277 remains draft, providing the separate proposed typed RunContent::Ruby/COW/getter domain. Its B4 mutation protocol is not an exporter reader and is not independently reapproved by this amendment.
+
+### One approved selection policy in every display request
+
+Use F349's actual read-only prewalk, checked cached-field/depth bound256, one owned root Field clone, current cached-result postorder preparation, captured original effective_display, conditional refresh preserving explicit parent overrides and existing normalize_cached_result_owner. These are explicit approved read-only candidate effects, not hidden live mutation. F345 must not replicate that algorithm, independently refresh every child, parse captured raw Ruby or read stale physical caches to obtain annotation. The original Field/model/source remains unchanged on success and fallback.
+
+A prepared candidate must preserve the original selected effective_display and actual source/owner checks. That base-only semantic equality is necessary for F349's policy, not sufficient by itself to prove Ruby annotation preservation. F358's real typed owner/current-state preservation and F345's structural/reopen/held assertions must demonstrate annotation survives actual candidate preparation and projection. No equality, raw match or stored-owner shortcut creates a Ruby.
+
+For an authoritative ordered candidate use the approved cached_result_owner_projection and ONLY its accepted_run_paths/accepted_run order. Consume that actual accepted current owned projection synchronously and dispatch its actual typed RunContent::Ruby, borrowing base_runs/ruby_text. Do not replace it with stored_ordered_result. For nonordered candidate use cached_result_runs only when its selected concatenated semantic display agrees with current effective_display under F349's exact policy, including nested current selection. No scalar override revives superseded Ruby, child Field, property or source-kind facts. A genuinely scalar/string-only result retains semantic scalar authority instead.
+
+The common policy owner remains F349. Within ONE consuming display request call prepare_field_display once for its owned current Field preparation. After Some, perform the approved step4 ordered projection/nonordered selected-run branch once at the actual consuming boundary and use that selected owner through that whole synchronous request. In the ordered case keep the returned owned CT_P local and iterate accepted_run_paths/accepted_run there, with no borrowed temporary escaping. Projection failure selects the original semantic fallback. Do not first project/discard solely for helper validation and then project again per renderer/leaf. This is explicit private placement of the approved step4, keeping the exact Option<Field> signature and all authority/fallback predicates. It does not return a new carrier or change the public exporter. Both existing HTML and Markdown consume that approved F349 policy. If actual provider code cannot supply this factoring with its existing APIs, preserve the concrete blocker before changing any signature or source policy. Ordinary formatted emission, inherited outer-code emission and reference_text/reference_ahead/run_has_ampersand use that same selected current policy. Separate existing lookahead and rendering calls are separate actual requests and may repeat the real approved work, not one hidden global memo or claimed zero-copy pass.
+
+### Structural Ruby output and exact fallback
+
+Within the authoritative typed route, traverse actual current accepted content, retain result-run/containing formatting and source kinds and dispatch Ruby structurally exactly once. Emit its base and annotation under the unchanged F345 BASE (READING), empty and whitespace rules. Field content inside a Ruby line itself reuses this SAME F349 current selection policy, not stored cached_display_segments. Stop unwrapped DeletedText according to the approved Field projection policy, without changing ordinary non-Field DeletedText semantics.
+
+Ordinary formatted pieces inherit outer Marks and child explicit false overrides. Outer-code Field dispatch must precede or be explicitly handled inside the existing code early return, as F349 already requires. Its actual kind-aware selected content uses the approved Special-versus-literal code rules and raw Ruby reading form before the physical code span. Do not pass already escaped Markdown through code_span or drop Ruby/Field through the old wildcard. Child code boundaries remain F337's. Reference lookahead uses the SAME selected current visible reading text/delimiters and current override, with REFERENCE_REACH and actual queried-source bounds. No rendered typed child branch may coexist with stale stored-segment lookahead.
+
+On optional preparation, missing child, normalization, owner projection or authority failure use the ORIGINAL effective_display_field_segments, exactly F349's approved fallback. Never cached_display_segments, stored cached_result or the failed clone. Preserve its selected nested/current scalar semantics, parent override and actual segment properties. Markdown applies existing text/code escaping to those semantic segments. Unknown kind provenance remains literal: fallback U+2011 in code remains U+2011, not guessed NoBreakHyphen. This is a deliberately specified Option fallback, not a newly swallowed public exporter error or a new error channel. There is no second preparation/normalization retry, panic-based success or quiet deletion of the Field.
+
+An explicit scalar override or genuinely string-only current result legitimately uses semantic fallback, without reconstructing old Ruby annotation from source. Invalid/unpreparable low-level states retain the approved exact current semantic fallback and no-mutation witness. These cases are distinct from admitted valid states with authoritative typed Ruby content: those mandatory A1/A4/A6 inputs MUST succeed through typed preparation/current projection and structural annotation output. Their fallback is a failed prototype discriminator and concrete provider/consumer finding, never an acceptance waiver, blanket unsupported classification or requirement to alter the literal. No B3 incomplete/valueless owner is demoted to whole raw to evade that obligation.
+
+### Cost, ownership and exact scope
+
+One helper request counts its checked prewalk and actual cached-tree visits, root Field clone and all existing normalization/source buffers. Ordered cached_result_owner_projection has its own real current implementation at lower text.rs:6670: it may clone/stage a Field, project revisions and Arc::unwrap_or_clone an owned paragraph. Count those real internal clones/allocations/copy work. Do not call them free, claim the helper's one explicit root clone means one total allocation, or add a second custom semantic tree. The actual implementation must avoid projecting the same owner repeatedly within one consuming request. Different read/lookahead requests retain their real repeated cost, bounded by actual selected tree size/depth and existing normalization guards, not an asserted linear improvement.
+
+This is read-only export preparation on independently owned candidates. It is not the effectful F358 B4 setter, a live current-model normalization, a Source operation/input/grant, writer permission or publication/warmup factory. Preserve actual failure effects confined to owned candidates and the original live/held owner on every branch. Public String/diagnostic methods and existing allocation/panic behavior remain unchanged, with no invented recoverable global OOM contract. Both HTML and Markdown keep the same F349 selected policy, while F345 changes annotation notation only in Markdown.
+
+F345 product edits remain existing crates/rdocx-html/src/markdown.rs, with existing Markdown unit controls and crates/rdocx/tests/regression_test.rs Native tests: TWO existing consumer files including tests. Shared emitter.rs preparation and its HTML caller belong to the F349 provider implementation, not an undisclosed third F345 file. Native document.rs/lower text/ruby remain caller/provider references. If actual composition requires a further F345 file or changed shared private signature, reconcile that exact scope before implementation. No whole-file overwrite of F349 work is permitted.
+
+### Readiness and acceptance
+
+F349 is already the genuine formal dependency selected by RootQ446 because F345 needs its shared current structural Field route and exact scalar/failure fallback. F337/F358 dependencies remain. F349 approved design does not mean actual helper availability or completion. Reconcile actual approved F358 typing/getters, F349 shared algorithm and F345 consumer callability/representative data before F345 approval. Claim still waits for actual genuine provider completion/integrated ancestry for ALL three. F349 depends on F337 and has no F345 completion prerequisite, so this addition creates no formal cycle.
+
+Keep all A1-A8 and both pinned readers, exact ordinary/code/reference/marks/literals/containers, scalar parent overrides, nested current child changes, valid typed Simple/Complex and noncontiguous ordered Ruby, current edit/clear/reset/read-only/held/reopen and invalid preparation fallback witnesses. Actual F349 special-versus-literal controls remain its policy, not a second F345 repair. Missing helper/variant/getter, construction/projection failure or invalid fixture stays its actual provider/setup stage, not semantic annotation RED. A valid typed fallback is explicitly a failed qualification. Provider Base must already preserve corrected base and shared current Field behavior before omission of only F345 annotation counts as its RED.
+
+No test, reader, compiler, SourceReady, funding/default/reset/layout or formal result follows from this proposal. Preserve HLD10 notation plus the actual HLD14 dependency work list, sample-delta inventory and immutable49 baseline, scoped/strict/mutants/independent microscope, and final Native/Python/CLI/hash/risk/three-host SemVer/F321/sprint gates. Different-agent independent assessment and Root disposition are required before applying this remaining consumer-wiring amendment or selecting source work.
+
+
+## Root shared request disposition
+
+Root fully read the current-base proposal and independent shared-field-display pass1 zero defects, smells and nitpicks, and adopts the exact shared request/typed/fallback/cost appendix. Original interrupted-base records remain historical and were not applied. Q446 dependencies and Q447 punctuation stay exact. Actual provider completion and representative composition remain required, with no formal approval or runtime credit.

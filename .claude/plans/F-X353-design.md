@@ -26,7 +26,7 @@ The proposed single-copy provider also lacks a copy identity. An actual API-pres
 
 ## Approach
 
-Shipping scope is only existing `crates/rdocx-oxml/src/text.rs` and `document.rs`, existing unit modules and the listed HLD files. No new crate, module, source file, trait, generic, flag, public carrier or binding. Native adoption belongs to F-X333 and is exercised in a separately labelled composition prototype here.
+Prospective provider scope is nine existing files: `crates/rdocx-oxml/src/text.rs`, `document.rs`, `revision.rs`, `placeholder.rs`, `content_control.rs`, `drawing.rs`, `glossary.rs`, `ruby.rs` and `crates/oxml-core/src/raw_xml.rs`, existing unit modules and the listed HLD files. The finite frame-routing scope selection below supersedes the earlier two-file and three-file scope limits only for its explicitly named duties. The bounded derived-parser direction below permits investigating one existing capture generic for actual slice and WordXmlInput readers. Exact mapped-proof sharing and both genuine instantiations remain pre-Source requirements. No new crate, module, source file, trait, flag, public carrier, binding or other generic is selected. Native adoption belongs to F-X333 and is exercised in a separately labelled composition prototype here.
 
 Use the existing quote-aware instruction lexer, including its source spans, well-formed token state, escaped quotes and escaped backslashes. Parse actual qualified Word fldSimple instructions and complex begin/instrText/separate/end event streams. Decode Text and GeneralRef once and CData literally. Keep a private correspondence from logical instruction characters to actual event byte spans. Select a semantic target, then replace only its physical bytes. Preserve quote delimiters, entity spelling outside the target, tooltip and display operands, unknown XML, cached results and all unrelated bytes. Split targets insert replacement at the first target span and remove only the remaining target spans. Keep empty instrText/CData containers. Never concatenate across a nested field boundary into a new apparent bookmark.
 
@@ -99,6 +99,14 @@ Stage1 begins with canonical APIs only, before any event API or owner-tape membe
 Stage2 is the real Native one/two-copy lifecycle probe with actual related Source/package Arc, allocation and final renames. It must distinguish pruning before materialization, which earns zero, from pruning after one real successful copy, which retains only that exact Field's unused entitlement. Observe actual reserve and new-buffer completion separately from requests/counters. Same-event/duplicate destination/reset-occupied controls cannot count as copies. A failure between preparation and materialization leaves no entitlement. Late header/note allocation uses the same invariant without borrowing F339 repair or F362 completion.
 
 Stage3 must trace one actual `NormalizedWordOutput::write` and one `FieldXmlEmission::reserve_inner_xml` chunk before debit, including its real current owner and nested/unknown portions. Source-copy maps alone do not qualify those chunks. The relevant current byte-count call sites are lower text.rs:3744 and6150, and Source-copy reserve is at4152. Do not add a public helper merely because these sites lack an owner argument. First establish a substantive private per-chunk demand at the actual emitter and one reservation policy owner. Supply exact private callable signatures, lock order and first-error propagation from that trace before interface approval. There is no available current helper doing this conversion.
+
+### First required-context materialization boundary
+
+For the next bounded design step, select the first `compose_sources` wrapper in `remap_fragment_companion`, not its later `repeat_source`. In the frozen F353 E2E3 source, Native field.rs:8129 completes this wrapper before edit discovery at :8134 and repeat at :8152. A later failure or pruning does not erase that earlier actual materialization. Required initial context would qualify the new exact-Field credit recipe before this copy, rather than replace current writer namespace authority. This selects a production boundary, not an approved getter or completed consumer.
+
+Preserve the existing order in lower document.rs:7348 to :7369: source assembly, existing sticky-refusal check, actual XML admission, copied-demand validation, reservation, then materialization. Assembly/map/range/arithmetic and already-sticky errors remain earlier than new context qualification. The existing reservation combines checked preparation, sticky capacity refusal and successful ledger mutation. Calling a getter before it can change error priority, while calling it afterward can fail after committed debit. Separate its checked preparation from one touched-delta commit before adding any consuming getter. The capacity decision that qualified same-Field credit can overcome must be distinguished from old invalid/sticky states, with literal Pending-versus-capacity ordering specified in the implementation-ready contract. No new error order is approved by this boundary selection.
+
+The current `ScopedWordSource`, map pieces and merged coverage do not provide an exact marker-aware Field/facts channel at that call. `original_for` still requires the actual live FieldSource join. Physical tuple reversal, common part, equal bytes, operand events or an ownership Boolean cannot substitute for it. The next amendment must carry exact existing facts or unknown through the actual parser, assembly and first-copy route, demonstrate complete images and nested/shared exclusions, and name the real output-buffer and ledger owners. No new signature, attachable identity, strong source graph, retrospective credit or whole-map rollback clone is authorized. Generic writer/error, all backend and full F362/provider obligations remain separate and pending.
 
 Stages that allocate new metadata require fallible bounded preparation and independent expected byte/work assertions. The inline foundation changes only the size of an existing allocation. Registry/facts capture precedes collector/output locks, with no reverse registry acquisition while holding the normalized ledger. Before demand or entitlement activation, checked deltas must commit together without full-map rollback. Source-copy, normalized output and inner XML costs remain distinct producers using the same exact-owner policy, not three interchangeable budgets. All proposed probes here are UNEXECUTED. Historical R2 observations retain their exact source/artifact attribution.
 
@@ -201,6 +209,9 @@ The first four construct authored table style, section layout, ODT and theme/fon
 
 ## HLD impact
 
+The selected Q560 inventory includes seven additive lower callables, comprising two free functions and five operation methods, plus the separately selected existing core capture signature change. Public error behavior and no-binding-change qualification remain explicit.
+
+- `docs/hld/03-architecture.md`
 - `docs/hld/04-opc-and-packaging.md`
 - `docs/hld/10-bindings-spec.md`
 - `docs/hld/14-development-backlog.md`
@@ -414,3 +425,1834 @@ The new E3 uses the existing actual checked-checkbox reader, setter and prepare_
 A bounded cfg(test) pub(crate) bridge inside text.rs may configure/reset the existing numeric snapshot fault sites and inspect primitive retained-state categories from a caller-borrowed FieldOriginRegistry and optional Field. Reset/disable gates must prevent leakage. Do not expose private facts in production, add a public API, recursively lock, acquire unrelated Source authority, mutate facts, retain payloads or infer a current usable join from a failed-reader fact. Observer allocation is diagnostic work. Exact bridge implementation and assertions require fresh independent Source assessment after actual qualification.
 
 Do not add the proposed production tri-state getter, parser-consumption probe or materialization barrier in this scope. Actual context-required error policy, old-writer priority versus context-before-copy, exact producer/API/transaction ownership and F362 readiness remain open. No credit, role, Source remint, preparation, allowance, writer bypass or refund changes. Source must freeze with exact selectors/rows and full inverse before any separately reviewed compiler grant. Future target /private/tmp/rdocx-s961-f353-e2e3-restart1-target is exclusive to this new physical tree and must stay absent until that grant. Full A1-A10, Native/resource/mutant/strict/formal/LOCAL and final sprint obligations persist.
+
+
+## Selected owner transport shape, full closure still pending
+
+INT read F353-owner-shape-proposal1 HANDOVER21fb311d/PROPOSAL0fe22eef and actual independent owner-shape design pass1, SHA53aad831, with0defects/0smells/0nitpicks in its bounded factual scope. Root independently authenticated all6packet members and23phase inputs,29checks/11471395bytes/0mismatches. The frozen historical source and phase plan snapshot remain distinct from later canonical intent. This assessment supplies no Source, runtime, full-contract approval or implementation readiness.
+
+Select the existing successful-publication collector/map/assembly channel for the next design closure. Prefer one text-defined crate-visible concrete demand-owner record with private interned facts Arc and exact current Weak, rather than exposing OriginalFieldFacts or FieldSource fields. This carries real data and lifetime conditions, with no public attachable authority, strong Source/model graph, new trait, generic or registry. A complete numeric original image and exclusive-original partition on immutable facts is a proposed storage scope amendment requiring complete scanner producer proof before any Source grant. Existing positive envelopes and Begin-only keys remain insufficient. Ownership attribution stays separate from the existing charged Field-demand metric, and unknown demand stays unfunded.
+
+The thirteen-row first-wrapper table is the concrete next priority contract: retain old assembly/sticky/admission/map/arithmetic and incurable emitted-overflow precedence, distinguish immutable context/image Pending Allocation/Size from Unknown, and resolve Pending before new credit-dependent finite capacity. One prepared output Vec and touched input/key/output deltas must precede one actual commit/direct-copy completion. New outward errors, deterministic base allocation and current revalidation remain proposals until full closure. No existing reserve API is claimed to implement them.
+
+Still close the actual scanner event-to-exclusive-partition roster, complete changed-emitter chunks and derived work versus exclusions, positive Native paths where Source outlives its model, stable current-join revalidation and fallible touched-key insertion, plus downstream generic-writer priority. Conservative weak expiry to Unknown cannot silently remove promised positive routes. Full F362, A1-A10, shared physical recipes, per-materialization/prepayment/active-original filtering, backend/resource/mutant/strict/formal/LOCAL/final obligations remain. Next design work must resolve those concrete seams, not begin a consuming getter or repeat E2/E3.
+
+
+## Scanner correspondence and actual retained-model scope
+
+INT read scanner/lifetime readiness ANALYSIS3436e25c and independent pass1 report2e63a8ea,0defects/0smells/0nitpicks in its bounded factual scope. Root authenticated five packet members and nine inputs,14checks/10105503bytes/0, copied them into canonical ignored custody and removed only the verified temporary packet. This supplies no Source grant, current canonical rebase, full contract approval or runtime acceptance.
+
+The exact six assembly classes Run/Hyperlink/Control/Comment/Extra/HyperlinkExtra supply ordered numeric image correspondence, not exclusive ownership. Existing complex events discard the typed Result byte span and Instruction/Separate raw-slot relation before the completed End can retain them. The next proposed numeric sidecar must originate in the actual direct-child event capture and same stack consumer. Simple empty/ordered/nested/flat branches likewise need actual nested/opaque intervals at their existing selector/capture seams. No second parser or later model-text matching may reconstruct that authority. Shared run shells, child Fields, Generated bytes and unknown raw content stay excluded or uncredited.
+
+The scoped Native fragment Document remains alive through the selected wrapper and can retain successful notes/comments models. Temporary note-ID rereads do expire first, but that does not establish a positive route where all corresponding current publishers expired. Keep exact preparation/COW and multiple-reader current relations open. A latest read boolean, shared facts Arc or arbitrary live same-key publisher cannot substitute for the actual producing current relation, and dropping a transient representative must not invalidate an explicitly related persistent producer.
+
+Next close the retained or forwarded current publisher for each demanded first-wrapper interval after actual preparation, plus complete typed/nested source partition and independent recipe/work accounting. Conservative Unknown remains real base-paid demand, not full positive backend closure. Current-emitter attribution, stable pre-debit revalidation, touched transaction capacity/error order, full F362 and all original A1-A10/LOCAL/final obligations remain pending.
+
+## Proposed bounded post-preparation producing relation
+
+Consume ended current-publisher readiness e2861e42/report4ab54f44 as factual
+research only. The exact refreshed footnote model, rather than its loader or
+a temporary ID reread, is retained through both remap wrapper sites. Preserve
+the actual scoped refresh handback and exact Source/package Arc pairing,
+installed notes model generation and actual FieldSource location. Current
+canonical/historical correspondence stays limited to the recorded exact spans.
+
+The proposed bounded contract is the paired producing-relation proposal1
+REPORT.md. It recommends a Native-private weak installed-footnote binding and
+the already selected opaque lower facts/current-Weak annotation, with actual
+producer-coordinate and forwarding selection. These are data-bearing candidate
+shapes, not approved types, constructors, cross-crate visibility or APIs.
+Native cannot access lower private facts through pub(crate). Minimum callable
+construction/validation interfaces and any public SemVer exposure remain OPEN
+before Source. No strong model/Source graph, latest-read selector, arbitrary
+same-key substitute or unbounded read/destination history is permitted.
+
+At successful scoped refresh, associate the actual returned Field with the
+installed CT_Footnotes Arc generation, operation, exact paired package/Source
+and actual collector interval. A later copied carrier is a different Source:
+transport only its real clipped/translated copied pieces and preserve the
+root producing coordinate. Generated insertion/replacement bytes inherit no
+producer. Numeric demand remains the old coverage metric, separate from
+exclusive owner entitlement. Envelopes/shared shells do not become exclusive.
+
+Capture an explicit run_field_for_write projection edge while its real caller
+and projected own coexist, including the exact selected ranges and derived
+map. A dropped temporary projection may be related only to that retained
+explicit predecessor, never another same-key owner. Identity-only COW must
+capture the freshly parsed current map/facts before identity changes and bind
+the actual registered successor, not merely copy source_id/owner_id.
+
+At the eventual true pre-debit owner, validate the actual current notes Arc,
+root Field location/current Arc, registry facts/map, exact pair/operation and
+finite selected forwarding relation. Weak upgrade alone is liveness only.
+Require an ordinary shared borrow of the actual current model/immutable input
+selection through later use, or genuine owner revalidation before commit.
+Registry guards precede and are released before parser/output/ledger locks.
+This selects no actual guard, getter, error, reservation or debit interface.
+Stable-borrow/touched-transaction integration and error ordering remain OPEN.
+
+Required unexecuted producer cases are retained refreshed footnote, changed/COW
+refresh and transient projection with retained explicit predecessor positives.
+Keep temporary reread/recency, live same-key impostor, wrong/expired predecessor,
+wrong Source/package/operation, failed reader and generated/nested/shared/opaque
+negatives. Missing or ambiguous relation remains Unknown with actual demand
+unchanged. It cannot consume another Field's entitlement. Immutable context or
+image Pending remains distinct and unconsumed. Positive producer relation does
+not establish the missing exclusive image or byte/work recipe.
+
+Account for actual Weak/control-block retention, facts Arc references,
+per-current-root path/interval storage, map splitting/forwarding and validation.
+A model Weak can change Arc::make_mut dissociation/allocation behavior. Actual
+layout/COW/drop/capacity evidence and fallible metadata/error placement are
+required before acceptance. No zero-cost or universal recoverable OOM claim
+is introduced. Metadata never silently changes old parser Results or sticky
+resource policy.
+
+Endnotes and later-import nonempty demand/producer proof remain OPEN. Complete
+scanner partition, physical recipe/work, changed-emitter attribution, old and
+new priority, touched output/key transaction, F362 current read-context/LOCAL,
+A1-A10/backend/API/materialization/filter/prepayment/resource/mutant/formal and
+all final barriers remain OPEN. The sole plan stays draft. This proposed
+append and private contract require different independent assessment and Root
+adoption before any separately directed Source proposal. No getter, E2/E3
+rerun, credit, spending, materialization, source grant or runtime is supplied.
+
+## Bounded retained-root cross-crate composition recommendation
+
+The cross-crate API-contract proposal1 REPORT supplies the source-cited current
+callable/operation/variant matrix and remaining private construction gates.
+Recommend exactly one prospective additive method on existing lower
+ScopedWordOperation, using existing public Source and Field types only:
+
+```rust
+#[doc(hidden)]
+pub fn compose_sources_with_retained_note_fields(
+    &mut self,
+    pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],
+    producer: Option<(&ScopedWordSource, &[&crate::text::Field])>,
+) -> Result<ScopedWordSource>;
+```
+
+This method is not currently available or implemented. Its substantive private
+join belongs at the real existing composition pipeline, without a new forwarding
+wrapper, parser or writer. Existing compose_sources keeps its signature and
+ordinary callers. No new public type, constructor, token, field, trait, generic,
+callback, binding or flag is selected. Existing F353 shipping scope stays the
+two lower files. Native installed-model/pair custody and wrapper threading need
+separate F333 adoption reconciliation, not implicit Native scope expansion here.
+
+The pieces argument retains original copied/Generated semantics and every
+existing mandatory source/map/admission/work error. producer=None or an empty
+Field slice supplies no added producer association and retains old Unknown
+demand and ordinary composition result/refusal. No empty-success shortcut or
+new mismatch error is introduced. A foreign producer anchor or unproved owner
+similarly leaves that interval Unknown. A bad piece-source anchor retains its
+existing error. Borrowed inputs last only through this synchronous invocation,
+with an owned ordinary Source result and no strong retained model/Source graph.
+
+For Some, Source is the exact successful producing Source paired at scoped
+refresh. Fields are borrowed from actual current installed notes, selected by
+Native physical note/paragraph/accepted-run/content slots. Lower must validate
+its own operation, successful handback, current Weak/facts, producing coordinate
+and explicit copied/forwarded interval record. Caller Field references request
+that check and mint no authority. Same key/bytes/name, logical ordinal alone,
+latest read or arbitrary live owner cannot substitute. Duplicate roots or
+overlapping records cannot create duplicate ownership or contributions.
+Generated/shared/unsupported child intervals keep real Unknown demand.
+
+Selected positives remain direct accepted root Fields of the exact retained
+post-refresh model, the corresponding newly installed COW-refresh generation,
+and real writer projections with their explicitly captured retained predecessor
+and output-map edge. The transient Weak need not stay alive when that exact
+predecessor remains current, and cannot be resurrected. Existing public accepted
+run paths can resolve this narrow subset. Deleted/ruby/textbox/nested and other
+unproved physical variants stay Unknown, as already contracted. Universal
+locator coverage is not required to close this narrow API shape, and this pass
+does not claim full factory or A1-A10 coverage.
+
+Native can privately compare actual installed notes, package and related Source
+Arcs, but cannot name lower Field.source, facts, registry or crate-private maps.
+Those stay private. A current installed-model and immutable input-pair borrow
+must span any later validation/use frontier, or the true owner must revalidate
+after reentry before commit. Weak liveness is not current membership. Real
+Weak control blocks, Arc::make_mut dissociation, root/path storage, dedup and
+validation work remain charged. No free second path walk is selected.
+
+The exact borrowed signature is a prospective interface recommendation, not
+closure of its missing private producer protocol. G1 freezes actual successful
+reader associations instead of numeric union. G2 captures the supported root
+and actual projection/identity-COW predecessor/output-selection edges at their
+real producers. G3 closes bounded fallible metadata staging, partial effects,
+immutable Pending versus Unavailable and old reader/writer error priority
+before Source. G4 closes stable-current revalidation and the real touched
+input/key/output transaction, exclusive partition and byte/work recipe before
+funding. G5 retains independent exact API/scope review and Native F333 adoption.
+G6 retains F362 current read-context, sufficient correspondence, first ingress
+and actual LOCAL debt. Nine exact function spans do not discharge G6.
+
+The proposed method transports/authenticates only producer relation. It grants
+no input role, allowance, entitlement, credit, debit or exemption. Positive
+relation still is not exclusive original bytes or complete transaction proof.
+No new public attachable receipt/facts, reader return-type change, persistent
+reread history, registry scan, new Source quota or generic framework is selected.
+The method is additive real Rust surface even with doc(hidden), retaining
+three-host SemVer, package dry-run/size and docs riders. No Python/WASM addition
+is implied. None of those final riders ran in this documentary phase.
+
+Retain temporary reread, same-key impostor, wrong/expired producer, failed read,
+wrong pair/operation and Generated/nested/shared/opaque negatives. Endnote and
+later-import nonempty demand/producer proof remain open. All A1-A10, private
+representation/error/transaction/recipe, materialization/filter/prepayment,
+provider/resource/mutant/formal/LOCAL and final gates remain pending. Sole plan
+stays draft. No getter, E2/E3 rerun, Source code or runtime is supplied.
+
+## Bounded private retained-note producer construction
+
+The private-producer contract proposal3 REPORT recommends the G1/G2 lower
+representation and same-site construction protocol for the already adopted
+prospective compose_sources_with_retained_note_fields method. This does not
+implement that method, close G3/G4 or authorize Source. That phase covered
+the two existing lower files. The current prospective capture scope above
+adds one existing core file, with Native F333 installed-model/pair threading
+and F362 actual provider prerequisites separate.
+
+The lower producing occurrence anchor is the actual ScopedWordSource's existing
+publication Arc<Mutex<WordPublicationCoverage>>, paired with its real operation
+Arc. It is not a fabricated Weak<ScopedWordSource> from a borrowed Source or an
+address-only identity. Every existing Source constructor gives its own collector
+allocation. Borrowing the actual producer validates that exact collector and
+operation. Carried annotations keep the producing anchor when later Sources get
+new collectors. Numeric coverage never manufactures identity or producer proof.
+
+Add one private data-bearing producer slot to Parsed FieldSource. It owns a
+OnceLock<FieldProducerOrigin>, initially empty. Its custom Clone returns an
+empty slot for the Clone branch. With one strong plus existing Weak,
+Arc::make_mut can instead move an initialized slot without invoking Clone.
+True current-Weak validation rejects that stale moved row. The selected
+forwarders must take/reset the actual exclusive after slot before mutation,
+covering both branches. Clone clearing alone is never sufficient. New FieldSource has no positive row. A direct Field clone that
+shares the same actual source Arc still requires real current-model membership.
+An empty inline slot still reserves its large record storage. Adding it to
+Parsed can enlarge the entire FieldSource enum and every Arc<FieldSource>
+allocation, including ordinary/unset and New cases. Avoiding an initialized
+association/image vector is not avoiding that whole-type cost. Actual old/new
+size/alignment, every-variant allocation, capacity/drop/COW and retained-Weak
+storage evidence remains pending, with the sprint memory targets authoritative.
+No future Box/Arc fallible API or hidden allocation route is assumed.
+The row owns only bounded coordinate images, actual facts Arc and Weak operation,
+producer collector, retained-current owner and emitter identities. No strong
+model or Source graph, Source read-history table or new registry history exists.
+Payload drop releases the row and image vector. Retained carriers keep only their
+own finite flat weak/facts pieces and real control-block costs.
+
+Read, IdentityCow and RunProjection are distinct private derivations. Read and
+IdentityCow bind owner/emitter to the actual current allocation. IdentityCow
+also records its immediate real pre-COW allocation, never the older previous
+parameter's source identity. Projection binds the retained predecessor as owner
+and actual temporary projection as emitter. Images retain producing-Source,
+retained-owner and actual emitter raw-coordinate ranges, with complete proved
+copied correspondence and equal nonzero elementary lengths.
+
+At the actual whole source_notes success, stage_note_root_producer uses the
+existing registry's exact live source/map/facts and real collector tape to
+construct only supported direct accepted roots. This is not a merged-range
+reconstruction or latest-read selection. No child of a failed whole reader
+publishes a row. install_producer checks the actual emitter source and bounded images before
+one-time installation. Read/IdentityCow owner equals emitter. Projection keeps
+its distinct real retained predecessor, rather than requiring it to equal the
+temporary emitter. Exact duplicates are idempotent. A
+conflicting association cannot overwrite the old one or select the latest read.
+Native installation and pair validation are still required before a composed
+current-model association exists. A temporary reread cannot replace that owner.
+
+At retain_field_source_identity, snapshot actual current's Ready row/map/facts
+after the old initial semantic checks and before its real source COW. Only after
+old nested reconciliation and register_forwarded success may the exact after
+owner receive the flattened identity edge. No strong before-owner clone is kept
+to change COW behavior. Through the exact exclusive &mut FieldSource returned
+by the existing Arc::make_mut, take/reset its OnceLock before original writes.
+Only that after payload is cleared, preserving any other shared old model.
+Authenticate before Weak while live before mutation. In the actual weak-move
+branch it may then expire, so the post-success constructor consumes the validated
+owned snapshot without requiring a second old-Weak upgrade. It stamps only a
+fresh true after Weak. Snapshot/clear/drop/error ordering remains an exact G3
+prerequisite. If current was unbound, COW grants no producer row. A
+later actual successful scoped refresh can create its new R2 Read birth.
+
+At run_field_for_write, reuse its actual splitter ranges, detached map and
+materialization. While real predecessor and projection coexist, stage the
+retained/producing/projected-coordinate relation. Take/reset the actual exclusive projection slot at its real Arc::make_mut
+before original raw mutation. Install only after the old register_forwarded
+succeeds. An already temporary projected predecessor is
+outside this narrow route. At the actual field raw writer, only its existing
+same-record raw allocation can stamp that emitter's exact relation into the
+real map. Replace inherited optional rows for that raw field map with this
+actual snapshot, rather than appending stale owners. Missing or unproved
+metadata adds no association and leaves existing numeric demand unchanged.
+
+FieldProducerPiece is an opaque lower data holder with a copied weak/facts
+witness and producing, retained, emitted and carrier-output ranges. The existing
+WordSourceMap gains a finite separate producer vector. Slice clips actual
+intersections. Extend/concat shifts only carrier output by actual prior length.
+Generated/replaced bytes have no row. Closure/edits preserve only real copied
+pieces. Actual emitted-map discard also discards the row. Do not change the old
+map-retention predicate merely to retain metadata. word_only keeps a proved
+relation only when that same real byte map survives, while preserving its old
+role clearing. New materialized/repeated Source collectors never replace the
+original producing anchor. No map function derives a row from numeric union.
+
+Preserve the old WordSourceMap equality used by registry registration, excluding
+these optional producer rows from its prior physical/map comparison. Producer
+validation and duplicate equality are separate exact Weak/facts/range joins.
+An optional annotation difference cannot create a new old correspondence error.
+This is not a new public equality or matching-byte authority.
+
+The selected method stages an ephemeral offered-root index through substantive
+private stage_offered_note_roots, authenticating actual current Field slots,
+registry/facts/current-field predicates and actual producer/operation. Numeric
+keys index validated Weak/facts records only. Q-S961-INT-350 closes the prior
+existing-carrier-only bootstrap gap with a direct copied-Read constructor.
+
+## 8. Direct reader seeding at the real first copied selection
+
+Q-S961-INT-350 repairs the independent pass1 D1, not a prose-only correction. P2's existing-carrier-only join cannot bootstrap the mandatory R1/R2 refresh roots. The original Source is immutable: source_notes constructs a local admitted map at LD:7738, returns fresh Fields at LD:7772, and never adds their rows to source.source_map. Preparation has already emitted related writers before ND:31241. After ND:33282 the first note copy is ND:41946, not a Field raw write. Earlier writer rows bind old owners. This proposal therefore adds a substantive private Read-row-to-copied-carrier constructor inside the already selected public method. It does not mutate that producing Source or wait for a writer that never runs.
+
+The adopted compose_sources_with_retained_note_fields retains the real source_assembly validation, sticky/admission/arithmetic and reserve/materialize path. The new relation work may not preempt the old mandatory piece-source, generated-conflict, bounds, map, admission or work failures. No extra source_assembly pass, copied XML buffer, parser, raw writer or second reserve/materialization is selected. G3 must settle the exact staging/failure frontier within this single existing pipeline before Source. A valid normal-success seed path is specified here independently of that unresolved new-failure policy.
+
+First, substantive stage_offered_note_roots stages the actual borrowed current roots using their registry live Weak, exact existing facts Arc, real current Field unchanged/source-metadata predicate, operation, slot and supplied producer's actual publication Arc. Its numeric keys are indices only. Same source identity alone cannot validate an instruction/cache edit. Read/IdentityCow direct owners must be actual current emitters. No slot is obtained from numeric coverage or a Source read-history lookup. None, empty, expired, foreign-operation or unsupported optional context contributes no relation and leaves ordinary composition result/refusal and demand intact. In particular, a foreign optional producer is not passed through a new outward check_source error. The piece Source still receives its original mandatory check.
+
+For each actual tuple (Some(copied), selected, empty generated) at the existing source_assembly loop LD:7402, use the actual preceding output length B and the already validated copied range. There are two distinct routes:
+
+1. Fresh direct seed. Require copied.operation to be the same actual operation and copied.publication to be the same allocation as the supplied successful producing Source and authenticated row. The collector Arc is the occurrence identity, not its numeric tape. No ancestor/original-part/name/byte match substitutes. For every authenticated Read or IdentityCow image (current C, retained R, producing P), intersect P with selected S. For a nonempty I, set delta=I.start-P.start and n=I.end-I.start. Construct a flat piece with producing I, retained R.start+delta..R.start+delta+n, emitted C.start+delta..C.start+delta+n and output B+I.start-S.start..B+I.end-S.start. Check all bounds/additions and actual copied-source length. The row already records complete elementary actual copied correspondence from successful reader capture. The seed does not infer correspondence from equal lengths or NumericDemand. No pre-existing producer piece is required. Do not seed a temporary RunProjection as a direct Read.
+2. Transported carrier. For pieces already present in copied.source_map, take only their actual selected output intersections, translate all domains by the same clipping offset and output by B. Authenticate against the actual offered current owner/facts/producing witness when this call requests qualification. Read/IdentityCow require live current owner/emitter. Only the explicit real RunProjection edge permits an expired temporary emitter with the exact live retained predecessor. When copied is a descendant with a different collector, this existing-piece route applies. Never pretend its local coordinates are producing coordinates merely because original-part ranges match.
+
+Within the lower files, select this additional substantive private callable in text.rs. Opaque records remain lower-private. document.rs supplies the actual copied-source anchors, already checked length/range and actual output base at that same assembly iteration:
+
+```rust
+pub(crate) fn stage_copied_root_producer_pieces(
+    roots: &HashMap<usize, FieldProducerOrigin>,
+    operation: &Arc<()>,
+    copied_collector: &Arc<Mutex<WordPublicationCoverage>>,
+    copied_len: usize,
+    selected: Range<usize>,
+    output_base: usize,
+) -> std::result::Result<Vec<FieldProducerPiece>, ProducerMetadataFailure>;
+```
+
+Its substantive work is the authenticated direct-seed geometry above, not an umbrella validator. It accepts only rows already staged from actual borrowed roots and rechecks weak allocation identities and row geometry. It cannot be invoked publicly or receive caller-fabricated facts. The normal returned vector is added to the actual resulting assembly map once, alongside transported pieces. It does not add a numeric publication entry, original image, exclusive owner, input role, allowance or debit. Identical direct/inherited duplicates coalesce only by the same complete witness/coordinates. Incompatible overlap is unqualified, never duplicated ownership. The temporary vectors/index and capacity/split costs are real G3/resource obligations.
+
+The reader's initial elementary geometry also needs a callable lower-private bridge between the two actual files, because WordPublicationPiece fields are private to document.rs. Select WordPublicationPiece::stage_producer_read_images(pieces, owned, collector), returning Result<Vec<(Range<usize>, Range<usize>)>, ProducerMetadataFailure>. The first range is actual captured Field-raw output and the second is actual producing-current input. text.rs selects the actual entry.publication bucket for the actual supplied collector, then passes that explicit borrowed piece slice and entry.publication_owned to this document.rs operation. The integer bucket key only locates candidates. In document.rs it rechecks each actual piece collector Weak and clips actual copied publication pieces by those retained-owned intervals, emitting only interiors proved copied and equal-length by those pieces. It does not substitute entry.map for this fresh capture tape or scan every prior collector bucket. Capture-window endpoints alone do not fill an interior. text.rs supplies the exact entry/live Field/facts and restricts shape before installing the Read row. The numeric owned mask only filters actual copied images, never authenticates the owner or creates an image by itself. No new public map accessor/type is selected. Visibility of the private failure enum and these substantive operations is pub(crate), with all witness data private.
+
+### 8a. Native F333 must call at the actual first selection
+
+This is an explicit recommended F333 scope/adoption requirement before Source, not an implicit expansion of F353's two-file shipping scope. Its existing Native document.rs/field.rs work must cover the first selection at ND:41946, rather than supplying context only at the later NF:8129 wrapper. The chosen public lower method is unchanged, with no extra public API.
+
+At successful related-footnote refresh ND:33282, retain a Native-private binding in that part's existing TemplateMainSources related entry, associated with the actual source put back at ND:33284. The binding carries Weak<CT_Footnotes> to the exact installed self.footnotes Arc, Weak<Vec<u8>> to the actual immutable package Arc and Weak<ScopedWordSource> to the actual stored related Source Arc. These Arcs really exist in Native, unlike a fabricated lower Weak from &Source. It additionally stores finite direct-root physical locators (note index, paragraph index, accepted run path, content index), produced from the actual installed generation at successful refresh. Use existing public accepted-run-path/RunContent Field access, not lower source/facts access. Store no Field clone, strong notes/source graph, logical-ID-only authority, previous generation or persistent reread list. Replacement/removal of a related entry replaces/drops its binding. Other related constructors/take-put paths carry no valid binding unless they preserve these exact actual Arcs and successful generation. Enumerating locators and their storage has real work/allocation cost, still F333/G3.
+
+At the existing fragment_note_dependency_in &self frontier ND:41910, resolve the story/owner and namespace scope through the exact original calls first. related_story_sources obtains footnote bytes from the package directly at ND:33893, with Cow::Borrowed for non-comment parts. Existing related_source at ND:11161 requires the exact package Arc stored in the entry. The old source/owner range therefore selects the actual package-paired parent, not a reserialization. At the old composition position, require the binding's weak identities to match the currently borrowed self.footnotes Arc, current package bytes Arc and actual parent Arc, using Weak::ptr_eq with downgrades of those real Arcs, not equal bytes or an upgraded old model alone. No additional strong FieldSource snapshot is taken. A stale or absent binding goes through the ordinary composition path with no added relation.
+
+For a valid footnote binding, resolve those bounded physical locators against that actual immutable installed model, borrow the actual current direct Field references into a temporary Vec<&Field>, and call exactly once:
+
+```rust
+let selected = operation.compose_sources_with_retained_note_fields(
+    &[(Some(parent), owner.full.clone(), &[])],
+    Some((parent, retained_fields.as_slice())),
+)?;
+```
+
+The producer argument is the actual parent Source paired with this successful refresh. The copied tuple is also that actual parent here. This is the exact direct-seed case. Offering all bound roots in that one part is permitted: the lower actual source-local intersection, not note ID or locator ordinal, decides which bytes were actually selected. Locators request validation, not certify current facts. Lower own slot/facts/current-field validation remains mandatory. No additional XML scan/parser/writer/whole-copy is introduced. F333 must account for resolving stored paths and temporary reference storage rather than claim a free second walk. A path that no longer resolves contributes no authority, with required R1/R2 fixtures still proving valid supported locators do resolve.
+
+Keep the original close_source_namespaces, Arc wrapping, repeat_source and finish_source sequence at ND:41949..41953 after that one composition. NF:6189 receives that selected annotated Source exactly as today. Its later NF:8129 prefix/copied-middle/suffix wrapper and apply_template_source_edits transport the seed through existing map operations. They do not need another public signature or pretend a raw writer ran. Generated wrapper/ID/closure insertions receive no inherited row. Old no-scoped-source/endnote/unsupported branches retain their existing behavior. At any later relation validation/use or transaction frontier, Native must hold the actual current model/pair borrow or revalidate the same real identities after reentry. The initial binding is not perpetual membership authority. That later stability/transaction duty stays G4/F333.
+
+Exact Native change inventory is the existing TemplateMainSources related-entry representation and its producers/consumers, successful notes installation in refresh_related_story_caches_in, fragment_note_dependency_in's single footnote composition call and field.rs's existing import/transport call sites. Reconcile TemplateMainSources initialization, from_fragment_read, take/put and fragment-source handoff paths, so a binding is transferred only when its actual model/package/Source identities are preserved. This reconciliation must be a separately adopted F333 contract before implementation. Existing field.rs calls at NF:6189 and remap_fragment_companion's NF:8129 do not receive caller-made lower tokens. They preserve the normal data/control flow and copy count. No F333 plan file is claimed present or approved by this packet.
+
+G3 must close the exact new Native locator/reference allocation failure stages against the old story/scope/selection errors, and lower staging versus the single original composition's old error order. No silent allocation-to-Unknown, new early parser error, fallback second copy or invented fallible Arc/Box API is adopted. The normal-success bootstrap above is concrete, while these new-failure and work-accounting rules remain real pre-Source blockers. They cannot be used to pretend a missing seed route exists: this proposal specifies that route and its exact first caller now.
+
+### 8b. Source-local geometry is not original-root entitlement
+
+The three notions are independent. SourceLocalMap here means the actual successful producing Source occurrence plus copied reader/Field-local-to-producing geometry. OriginalRoot means the existing operation-frozen original ingress and its real original correspondence, as in source/source_part at LD:6458/6484. Generated means newly emitted bytes or a None tuple at the actual assembly boundary. These are semantic labels, not invented current Rust variants. A current ScopedWordSource can contain generated original-map regions while still being the real producing Source for a successful fresh reader. source_paragraph at LD:6444 uses generated word_source_map and real writer source_map. materialize_source at LD:7509 has initial_delivery=false and its actual assembled maps and new collector. None of these constructors becomes original input merely by being read or seeded.
+
+A direct seed tests actual current correspondence rather than requiring the whole producing Source to be entirely original. It must not erase a required R1/R2 positive merely because that produced parent has generated framing or initial_delivery=false. This does not relax the existing original_for facts premise: register_occurrence at LT:2771 only reuses an existing actual OriginalFieldFacts Arc for a known original key, and does not mint facts for a wholly generated new root. Such an unsupported fresh root remains Unknown. An actual supported forwarded row can retain facts through its existing explicit real forwarder, never by guessed key or fabricated facts. It still requires the real fresh Read row and elementary current-coordinate image. Conversely, a tuple (None, empty, generated bytes) cannot seed even if its bytes equal that interval. A descendant with another collector cannot seed from original ranges or equal numeric demand. Unproved interiors, newly replaced/inserted bytes, shared/opaque/nested unsupported paths and unmatched owners remain Unknown. NumericDemand is unchanged everywhere and never becomes producer authority. No seed proves OriginalRoot, exclusive bytes, funded work or a Source input role.
+
+Private staged constructors return Option for unsupported evidence and a
+distinct ProducerMetadataFailure Allocation/Size for actual metadata failure.
+They do not convert that failure to None or choose a new OxmlError. G3 must
+close actual handback staging versus old numeric/read_facts partial effects,
+COW snapshot, exclusive slot take/drop and projection error priority, raw-map preparation, every new
+Vec clone/extend/slice allocation and offered-index construction before Source.
+Current derived Clone and ordinary Vec push do not prove fallible staging.
+Immutable context/image Pending remains distinct and unconsumed. No sticky
+policy, silent fallback, rollback or public error mapping is adopted here.
+
+Real costs include whole-enum/all-variant Arc payload layout, bounded vectors,
+Weak/control-block and facts
+retention, COW weak dissociation, per-call indexing/validation, map splitting
+and drop traversal. Required unexecuted positives are retained direct R1, new
+refresh R2, explicit projected R3 and observed identity-COW. Retain temporary
+reread, same-key/impostor, wrong operation/pair/owner, expired source/predecessor,
+unbound clone, failed reader/forwarder, unsupported nested/shared/opaque paths,
+generated edits, duplicates/conflicts, unchanged physical-map equality and
+read/drop history-bound negatives. Actual capacity/layout/drop and metadata
+failure tests remain required. A required real COW branch pair must exercise two-strong Clone and
+one-strong-plus-Weak dissociation without an extra observing strong Arc. Both
+selected after slots reset and rebind their true Weak only after old success.
+An occupied stale slot cannot relabel a required R1/R2/R3 positive as Unknown.
+Other unreviewed mutable paths stay unsupported until their real clear/rebirth
+protocol closes. No E2/E3 or compiler/runtime result is supplied.
+
+G4 complete exclusive partition, physical byte/work recipe, changed-emitter
+attribution, Pending/capacity and real touched input/key/output transaction
+remain OPEN. So do endnote/later-import proof, F333/F362 and all A1-A10, public
+API/package/SemVer, resource/mutant/LOCAL/formal/final gates. Sole plan stays
+draft. Only this documentary private protocol is recommended for independent
+assessment. No new public token/getter/attach/constructor, changed reader return,
+trait, generic framework, source file, Source grant or funding permission follows.
+
+
+## Finite G3-B2 owner policy adopted, 2026-11-21
+
+Root fully read and adopts independent G3-B2-closure-contract-pass1 with zero defects, zero smells and zero nitpicks for the finite proposed choices. The governing supporting packet is `.claude/scratch/F-X353-G3-B2-closure-supplement-20261121/`, four-member manifest6ebc7d50915e6a9ed23b4677fa05c0608af0b75f731a22aaaecb512a1d862341, together with unchanged47-member owner packetaa921fb1. Its exact current source aliases, call sites, finite output roster and failure discriminators remain binding. This adoption closes those policy choices, not source feasibility, funding, whole G3/G4 or the full story.
+
+The existing public revision getter owns a registry-only independent root. Its complete old Result and reached mutation/clear/COW effects precede new metadata failure. Explicit lower-private recursive joins defer to their complete old owner. A new public getter metadata Err may precede unvisited higher Native/layout old errors, refining the earlier whole-caller promise at exactly that exposed boundary. Existing old-versus-old ordering stays unchanged. No new rollback or universal concurrent-frame proof is claimed. Checked serial exhaustion must preserve the same old-owner error priority without wrap, reuse or successful producer-qualified handback.
+
+Capture metadata failure immediately after each real map-producing mutation or acquisition, and before output/map replacement, extraction, discard or immutable as_bytes callback handoff. Creation serial matches the actual owner. The real ordered-field output survives a generic writer callback through immutable bytes, while its matching frame is saved/restored around synchronous independent reentry. No private mutable output escapes that finite graph. An actual first failure after its matching owner ends is a source stop. Existing normalization-before-capture lock order and restore-only Drop remain.
+
+Standalone pending composition executes old assembly, sticky/admission/coverage checks and one successful reservation, then returns metadata Io before materialization. Joined private composition may perform the actual temporary copy to preserve later old parser/writer/grammar errors. A complete old-success joined owner with pending returns metadata Io and provides no successful outward Source/model/bytes. This narrows zero-materialization to standalone refusal. The pending temporary is unqualified and earns zero new key entitlement, producer proof or input role, while reached old work remains spent. Earlier genuinely qualified copies retain their once-earned entitlement under the standing materialization rule.
+
+Allocation maps to payload-free OxmlError::Io with OutOfMemory. Size, including serial exhaustion, maps to InvalidData. Size dominates merged Allocation. Existing complete-owner Err wins within the boundaries above. No new variant, formatted payload, Resource alias, quota, Source role, heap token, TLS or allocated registry is selected.
+
+The complete touched-key/input/work transaction, exclusive recipe coupling, serial/type/borrow/concurrency feasibility, Native F333 custody/seed stages and actual F362 provider remain barriers. No source grant follows. Preserve A1-A10, original seven backend promises, real-needed-allocation discrimination, all mutants/restoration, local source/RED/GREEN/scoped/strict/microscope and every final integrated rider. The next author phase designs G4 mechanics from real owner APIs, without implementing them or assuming this finite policy already supplies a transaction.
+
+
+## G4 transaction shape adopted, 2026-11-21
+
+Root fully read/adopts independent G4-transaction-contract-pass1 with zero defects, zero smells and zero nitpicks for the proposed Result-path algorithm. Preserve3member8cc2e329 and its actual source pin/finite proof boundary. A non-Clone crate-private prepared packet stages actual touched keys, union edits, row/credit capacity and the real single destination buffer. The proposed prepare_source_publication_copy and complete_source_publication_copy serve actual composition and nonzero namespace closure. Completion consumes the packet, checks lengths and revalidates live owner balances before committing exact per-key/input/emitted deltas and filling reserved bytes, with no later Result gap. Source fields prepare first and move afterward. Namespace no-copy moves earn zero.
+
+Unknown demand consumes old base first. Exact owner demand then uses remaining base and only its own unused plus new contingent entitlement, under the active-part and once-prepaid rules. Committed allowance is L+U+sum(C), emitted is E+D and each residual is B+G-C. No converted global surplus, unrelated-owner subsidy, repeated-credit event or new semantic ingress. All arithmetic is checked. Failed new qualifying staging commits no new grant/debit/input/work delta. Adopted pending-old-only reservation and joined temporary copies retain their separately specified old spend with zero new credit.
+
+Keep the existing BTreeMap and logarithmic union behavior. Its existing infallible node allocations and actual Arc allocation remain disclosed allocator/abort/unwind limits, not imaginary recoverable APIs. Stage all new fallible key/row/credit metadata and byte capacity, with no whole-map clone or sorted-Vec substitution. Actual exclusive derived image/facts/recipe routing, emitter demand/transport at real write/reserve boundaries, metadata budget/type/concurrency, complete G3/G4, Native F333 and F362 remain barriers. This adopts an algorithm contract only and grants no source implementation or execution. The next bounded author work supplies the actual exclusive producer/demand bridge without creating a formal F353-to-F333 completion cycle.
+
+
+## Complete-image and scalar bridge direction, 2026-11-21
+
+Root fully read the complete-image/scalar supporting contract and independent pass1 with zero defects, zero smells and zero nitpicks. Preserve the three-member packet `.claude/scratch/F-X353-complete-image-scalar-contract-20261121`, manifest578c8ad9a006608fd974a1e385f8d77f6004dc9965015bb5f1cad3990aaa1ee9, and its exact finite barriers. Adopt the bounded private direction, without public API approval, Source grant or whole design closure. Both semantic-renames proposals use actual BTreeMap<String, String>.
+
+A complete contribution image must originate in the successful real Simple/Complex scanner, with exhaustive exclusive physical spans and actual initial inherited scope. Shared shells, nested/opaque holes and missing metadata cannot become complete ownership from a Begin key or publication envelope. Mandatory ordinary Simple and isolated Complex positives require their actual partitions, with no repinning to unsupported. Verified reference-derived images may forward the existing facts Arc through actual successful reread registration when generated replacement spans break the old physical key. Keep physical equality, original roles, initial delivery and current-input membership unchanged. Per-Field forwarding alone is not whole-reader success or Native installed Read membership.
+
+Contribution eligibility and demand identity differ. A later changed current cache may spend previously earned entitlement for the same authenticated live owner without earning new contribution. Explicit private scalar emission stamps and real mapped producer partitions select that owner. Nested/generic/raw output defaults to Unknown, never the enclosing Field. The one G4 ledger remains under the actual normalized owner, with scalar-only G=0 and exact once-prepaid transport. Preserve checked encoded sizing and old local/overflow/sticky/map errors before any new commitment, stable owner revalidation and existing normalization-before-capture order.
+
+The actual derived-current parser must consume the exact prepared immutable chunks without a second whole owned intermediate or parallel decoder. Arithmetic retained_owner_work does not perform that parse. Exhaustive scanner/storage/resource, checked attach/publication, scalar helper/caller, serial/borrow/concurrency and lock feasibility remain pre-Source requirements. Native identity and reference errors are physically interleaved, so two whole-input methods do not establish equivalent old outcomes. Prove a validation-only route without duplicating semantic target selection, or separately design and review the narrow shared event-walk alternative. No selected-span infallibility, new third carrier or callback framework is assumed. Preserve F333 binding, F362 budgets/genuine LOCAL, A1-A10 and all backend, scoped, HLD, microscope and final riders.
+
+
+## Native old-event schedule bridge, 2026-11-21
+
+Root fully read and adopts independent native-error-schedule-contract-pass1 with zero defects, zero smells and zero nitpicks for the conditional architecture. Preserve four-membercfe4bc6495b76691b5498d7c332ddda77d1fc0ed32b12bb73702b408a412c626 and its actual call census. Select the additional doc-hidden lexical proposal bookmark_reference_instruction_target(&str) -> Option<(Range<usize>, String)> in existing lower text.rs. It shares one semantic implementation with both actual Native inventory/selective old-span validation and lower physical recipe. It returns no Source authority, Field identity or quota. This expands the prospective API/HLD10/SemVer work list, without making a callable available or granting implementation.
+
+Native keeps its exact actual XML event walk and identity-before-reference validation schedule. Shared target selection gates the old Simple source-span check only for an actual changed mapped target, with the original Native Error::Other and payload. Inventory and remap retain their distinct real Text/CData decode guards. Ordinary hyperlink anchors remain Native, including map-presence span checks for same-name mappings and relationship-id exclusion. Final Field physical edits alone come from the one lower recipe after the old event walk succeeds. No duplicate semantic decoder, Native replacement recipe, public scanner carrier or callback framework is selected.
+
+The static permissive-parser slash-key counterpath defeats a universal admission-to-span-infallibility assumption. It is not an executed Source/parser finding or stricter input policy. All seven direct remap callers, no-edit behavior, exact old error conversion/visit order and hardcoded semantic/physical controls require source and actual qualification. Added lower scan/recipe failures and repeated shared selection are real work under the old-owner pending rules, never automatic free funding or authority. Actual lower lexer equivalence, reduced state stack, capacities, higher caller errors, derived chunk parser, exclusive images/forwarded facts, scalar locks, G3/G4, F333/F362 and every local/formal/final gate remain open. Next bounded author work resolves the actual derived-current parser frontier, without source mutation or a second whole derived intermediate.
+
+
+## Derived-current parser and existing core capture scope, 2026-11-21
+
+Root fully read the derived-parser-chunks contract and independent pass1 with zero defects, zero smells and zero nitpicks. Preserve three-membera879b784738ce9642c4e8b55cc11dc828c6f85bd95bf073c49f002161b9dad37. Select the bounded direction and explicit prospective existing-core-file scope revision above, not an available generic capture, working parser, implementation grant or complete F353 design. HLD03 joins the impact list, with raw-XML/API/risk, F357 capture compatibility and final SemVer riders.
+
+Expose the real admission helper's already checked current beside its completed affine summary, with every reached old child/maxima/error check first. Measure through the same actual Simple branches and real Complex stack over prepared immutable chunks, under the exact retained initial scope. A private completion choice may omit aggregate root FieldSource/group materialization only after actual semantic and checked postconditions. It does not create a fake empty-source model, new ingress/facts/Read or zero-work fallback. Count every real run/result/paragraph/semantic/metadata copy and drop, including a run as large as a Field. The prohibited additional buffer is preliminary whole-derived coalescing, not genuine existing subtree work.
+
+Existing WordXmlInput has Pieces/BufRead but lacks bounded windows. Existing core capture is slice-reader concrete. A prospective generic plain capture must serve actual slice and chunk readers through one unchanged event-emission algorithm. Preserve the mapped public entry's genuine slice-only pointer/remaining-length/BOM/initial-event proof. Exact private sharing remains a pre-Source barrier, with no numeric/equal-byte substitute, duplicate capture loop, one-implementer trait, new generic framework or core dependency on lower WordXmlInput. This is the narrow structural exception to the former two-lower-file/no-generic scope, contingent on two actual instantiations in the eventual source.
+
+Complex measurement additionally requires its actual completed root, entire extent/form, valid isolation and real post-group summary/transfer predicates. Do not stop at the first End or remove mandatory isolated positives as Unknown. Constructed-current versus measured-current, actual prepared chunks, lexical every-byte splits, Simple branch/None/error and mapped/plain capture controls remain unexecuted. Source/type/borrow/work/storage/error/scalar-lock, complete-image/forwarding, G3/G4, F333/F362 and every LOCAL/scoped/HLD/microscope/final gate remain open. Next author phase must concretely close shared capture proof before any source selection.
+
+
+## Exact plain and mapped capture sharing, 2026-11-21
+
+Root fully read and adopts capture-sharing-contract-pass1 with zero defects, zero smells and zero nitpicks for the finite proposed mechanism. Preserve three-member736a60cb259cabb630e20e0066e0ebe7e3ea308cf34f1a7490d5030ab4551338, with historical and current plan pins distinguished. The same existing capture loop may use a private optional noncapturing borrowed-remaining function pointer. Plain capture supplies no proof/accessor. The unchanged slice-mapped entry still creates its original begin proof and supplies the actual dereferenced slice projection. Q694 additionally defines the independently proved birth, checked-source and accounted-birth slice recipes in the same final body, while plain capture supplies no getter or metadata frame state. Nongeneric position keeps identical checked logical/BOM offset, suffix length and actual input-suffix pointer predicates.
+
+Retain all three original observation points, including after-position evaluation on a read Err, record validation before Writer emission, unproved-transcript discard and the original event/error match. Preserve the entire existing Event/Writer/EOF/GeneralRef/depth/trim/buffer schedule and ignored reserve hint. No new input enum, custom trait, public callback, parallel capture loop, core-to-lower dependency, equal-byte or numeric authority substitute is selected. Count generic code and indirect projection calls without promising layout/inlining/performance.
+
+This selects a private sharing direction, not implemented helpers, compiled lifetimes, API compatibility or a successful chunk consumer. Eventual source must genuinely instantiate both slice and actual prepared-chunk readers, retain every old core/mapped assertion and test function-pointer/inference/cross-chunk/EOF/error/backing/BOM/unread-tail behavior and affected formats. Complex complete extent/validity/post-group summary, actual initial/derived image geometry, scalar locks, G3/G4 capacities/error/ownership, F333/F362 and every local/HLD/scoped/microscope/formal/final gate remain open. Next bounded author phase resolves isolated Complex postconditions before a source grant.
+
+
+## Isolated Complex final-current reduction, 2026-11-21
+
+Root fully read and adopts isolated-complex-postconditions-contract-pass1 with zero defects, zero smells and zero nitpicks for its finite proposed domain. Preserve three-member6eb37efbbdab80b596c4d16204fe0a017d48bfec18c327b272718e339ec5ff5f. Refine the private metric outcome from the earlier Option sketch to distinct NotTyped, Unqualified and Measured dispositions, with real parser/admission Err and new metadata Pending kept separate. No new public return type or canonical callable is supplied.
+
+Keep the actual full complex event/stack scan, one pending End metric and complete run capture/parsing before projection. After EOF require the real valid/nonempty/source predicate, one complete sole-owner group, empty stack and entire selected extent. Share the existing checked grouped affine raw replacement and actual borrowed-cache-run maxima. The real close and final group use the same frozen source arrays/parts in this isolated domain, so the replacement length agrees. Actual empty internal boundaries make transfer and typed-boundary paths unreachable, preserving End current as final current. Existing splitter fallback errors remain shape None, with no first-End success or fake source-empty model.
+
+Canonical Field raw and a larger consumed Source window are different coordinates. Actual capture/image atoms cover every needed canonical byte, while omitted physical lexical gaps remain Unknown/base demand. Translate the one real reference recipe through that actual relation, never an envelope or equal-byte match. Demonstrate mandatory direct single/multi-run positives under real scopes. Actual ancestor declaration insertions may be outside the descendant image only through proved clipping, with inherited context retained. Any indispensable generated inside-root byte remains an exact provenance stop requiring separately reviewed real insertion-origin transport, without hypothetical atoms or wholesale positive rejection.
+
+This selects finite postconditions/algebra, not implemented parser equivalence or successful image/derived-copy evidence. Actual complete-image translation, types/borrows/capacities/old errors, shared capture source and both real instantiations, any inside-root provenance, scalar locks, G3/G4, Native binding/F333/F362 and every local/scoped/HLD/microscope/formal/final obligation remain. Next bounded author work supplies the actual scalar/mapped locking and predebit transaction, with no source grant.
+
+
+## Governing overlapping-root correction, Q-S961-INT-421
+
+INT registers Q421 under S96.1 F-X353 from the scalar transaction author's cited design analysis. Adopted G3-B2 closure CONTRACT.md:9/11 selects one registry scalar frame with save/restore, OWNER-CONTRACT.md:40/42 retains matching scalar work/registry frames, and sole plan:812/816 adopts that sketch while leaving concurrency unproved. Two overlapping roots on the same registry can interleave A installs a, B saves a and installs b, A restores None, then B restores ended a. A serial mismatch detects lost association but cannot deliver A's pending failure. This is a prospective design-feasibility finding, not an executed concurrency result or shipped regression.
+
+Adopt replacing singleton save/restore ownership with an explicitly borrowed stack-owned private frame per independent public root and finite private join/output/emission handbacks. Keep the existing checked shared serial allocator and shared entitlement mutex. No TLS, per-frame heap token/Arc/registry, new public API or second ledger is selected. Actual type/call graph, lifetime threading, ambient transport/prepaid/capture slots at canonical text.rs:3516-3549, reentry, concurrent callable feasibility and old Result/partial-effect/error order require exact proof before Source. Do not declare serial checks or nesting-only tests sufficient. Preserve original packets/reviews and all G3/G4/F333/F362/local/final gates. NextQ422.
+
+
+## Unavailable frame identity versus serial exhaustion, Q-S961-INT-422
+
+INT registers Q422 under S96.1 F-X353 from the routing author's cited design analysis. The scalar-lock-transaction CONTRACT.md:28 says identity None means exhausted/unqualified with pending Size. Canonical revision.rs:886-890 permits absent read_context or an expired registry and continues with input=None, then can parse/install/clear/COW and return old Ok at891-899. Repeated access after context clear at898 is another valid no-context route. Applying the proposal literally would synthesize Size for an old legacy success. This is a prospective contract/routing defect, not a shipped or executed failure.
+
+Adopt distinct Local/Unavailable routing with identity=None and no pending failure, Ready with an actual registry/checked serial, and actual Exhausted with pending Size. Merge allocation/size failures only when genuinely reached. Metadata call identity remains separate from immutable Field identity and eligibility. Keep actual old kind/parser/install/clear/COW/Result order, complete-owner failure handbacks and no-registry/no-Word behavior. No global allocator, frame heap, TLS or public API is selected. Preserve original four-member76c7d9ea and ended independent review, and independently assess the correction with its actual caller/type routing before Source. NextQ423.
+
+
+## Review packet member-count attribution, Q-S961-INT-423
+
+INT registers Q423 under S96.1 F-X353 from Root reading the ended frame-routing-scope contract pass1. Its Authentication and census paragraph says manifest56b1 authenticates four members. The immutable MANIFEST.json actually lists five members, including ROUTING-CENSUS.json. The packet and author handover are correct. This is a review-report attribution nit, not a new source/routing fault or invalidation of the five authenticated files.
+
+Adopt a separately cited review correction authenticating five members, preserving the original ended report and substantive assessment. No product, authority, input, result or formal status changes. Source/type/borrow and full routing qualification remain pending. NextQ424.
+
+
+## Finite frame routing and existing-file scope selected, 2026-11-21
+
+Root fully read scalar-lock transaction76c7d9ea, frame-routing-scope56b1dded7f507fcf4c1dfa3729e1ff7efc3d9ee8eee7e3f0155e127f71c296a6, complete contract and production table, independent frame-routing pass1 and Q423 correction pass2. Adopt the five-member routing contract and its bounded stack-frame, explicit actual clone/drop/old-both-outcomes observations and owned emission/borrowed output/record handbacks. Q423 is resolved at report attribution only. Q421/Q422 prospective design corrections are adopted at contract level, with source/type/borrow/concurrency tests still required. Missing/expired/no-needed context means Local with no invented Pending. Only actual checked serial exhaustion means Exhausted/Size. Routing identity never grants Original Field authority.
+
+Select the minimum nine-existing-file prospective scope listed in Approach: lower text, document, revision, placeholder, content_control, drawing, glossary and ruby, plus core raw_xml capture. The six additions beyond text/document/core are expressly selected for their actual typed routing consumers. No new source file/module/crate/trait/flag/public lifetime or frame API is selected. Generic borders/numbering/styles/paragraph_properties/run_properties remain affected consumers without routing edits only if the concrete observed sink fits their existing inferred Writer and extraction calls. Any contrary typed cause or newly found direct-map discard returns for exact scope reconciliation before source expansion. Native F333 adoption remains separate.
+
+Keep retained public/model/Source/output types owned and lifetime-free. Cell-induced private emission Sync changes require actual consumer checks. Public independent getters own independent stack frames, private joined calls pass the real frame and complete old owner, and no TLS/registry/normalized-frame inbox or second ledger is selected. An actual mutable escape, missing note-emission frame or two independent same-ledger roots is a source protocol stop, never fake Size, silent loss or authority by parent flags. Complete old parser/install/clear/COW/Result/partial effects precede new failure selection.
+
+The finite198-row assignment and supplemental typed holder table close this handoff design question, not compilation, all possible callers, source readiness, storage/funding, staged append/credit commit or full material design closure. Preserve all complete image/scalar/parser/capture/G3/G4/F333/F362/HLD/API/SemVer/local/formal/final obligations. Global draft barrier remains and no new implementation is selected. A final sole-plan semantic closure audit must distinguish any remaining actual material choices from future implementation verification before batch readiness can change.
+
+
+## Final provider callable selection, Q-S961-INT-425
+
+INT selects the complete proposed lower public surface from semantic-design-closure-assessment CLOSURE-MATRIX.md M1. The exact added signatures are the shared bookmark_reference_instruction_target and bookmark_reference_edits, ScopedWordOperation::compose_sources_with_retained_note_fields, consuming rewrite_reference_source and enter_template_story(&mut self, original_part: Option<&str>). Existing core capture_element becomes generic over its two real BufRead inputs, with the unchanged mapped-capture API and actual shared event loop. No new public frame, lifetime-bearing carrier, Python/WASM binding or hidden SemVer exemption is selected. These are design contracts, not available canonical functions.
+
+The story setter resolves Some only against the actual frozen part_names and stores the selected original index in the same normalized ledger that decides exact-key consumption. None or an unknown name clears it. It uses the existing mutex and adds no allocation, cloned name, parsing, lookup authority, Result, error, grant, serial or input enrollment. It is only a necessary filter. Actual producer/facts/key/demand/copy qualification remains independently required. F333 resolves the genuine expanded original before calling, clears at the normal boundary and abandons the private candidate/operation on failure. No independent authoritative duplicate state or guard framework is added. HLD03/04/10/14 and final three-host SemVer/F321 remain mandatory. Root adopts the INT recommendation without a user question under the standing ruling. Final combined independent contract assessment remains due. NextQ426.
+
+## Final entitlement and metadata growth selection, Q-S961-INT-426
+
+INT selects operation-local HashMap<OriginalFieldKey, CreditTotals> under NormalizedOutputWork, with checked unused exact-key balance only. Fully stage each new owned physical tuple key Vec with checked count/width/isize and fallible capacity before copying. Reserve the actual destination HashMap before inserting a missing key or mutating counters. Existing-key balance updates allocate nothing. Keys are bounded by the actual existing interned OriginalFieldKey set, not historical destinations or materialization count. No whole-map rollback clone, new origin table, part pool or mutable facts is selected.
+
+For new producer/image/demand/recipe/touched/suffix vectors and prefix strings, check the real requested geometry and grow fallibly before copying/inserting. Geometric requests use max(required, checked_double(previous_requested)) after checked element-width and isize limits. Track requested growth separately from actual allocator capacity. For Vec and String, use try_reserve_exact only when actual growth is needed, with additional = checked_goal - current_len checked before the call. The additional argument is not the total capacity goal. It requests that goal without guaranteeing exact allocator capacity or a multiplier. Preserve the checked required geometry and skip unnecessary growth requests when current capacity already suffices. Actual rows are bounded by the real producer/event/copied-piece/image fragmentation and touched existing owner sets. Stop disposable metadata allocation after Pending. Preserve actual parser storage, simultaneous old/new buffers, leases, cumulative copy demands and dead-row retirement. No larger quota or universal OOM guarantee is selected.
+
+New allocation/size failures use actual ProducerMetadataFailure Allocation/Size with Size dominance and the adopted G3 complete-old-owner priority. They never become Unknown. Existing BTreeMap/Arc infallible allocation limits remain disclosed. Actual capacities/high-water, checked growth, resource sufficiency and absence of a fallible postcommit step remain implementation/acceptance evidence. The G4 one-buffer staged commit and all old error/partial-effect rules remain unchanged. Root adopts the INT recommendation without a user question under the standing ruling. Final combined independent contract assessment remains due. NextQ427.
+
+
+## Governing final callable consolidation, 2026-11-21
+
+The immutable three-member semantic-design-closure-assessment6407561b0635209fb6acc2c3c0739504c3ee1d1ab37c23647e991b0eb9f1aaf7 CLOSURE-MATRIX.md M1 and Concrete private callable consolidation supply the exact proposed final signatures and private handbacks incorporated here, subject to combined independent assessment. Q425/Q426 above explicitly select their public and storage choices. These govern older illustrative absent helpers and statements leaving final surface/storage unselected. No older prototype API is imported as available or completed.
+
+Use DerivedFieldDisposition NotTyped/Unqualified/Measured for both real Simple and Complex measurement, exact checked WordXmlInput windows, actual validated_forwarded_facts and an existing-entry attach after the old register succeeds. New metadata failure goes to the real frame and is never a successful Unqualified. Keep prepare_source_publication_copy/complete_source_publication_copy one reserved actual buffer, real source/demand revalidation under its actual owner and direct within-capacity fill with no generic callback or postcommit fallible step. field_owned_scalar_emission explicitly takes its real Field and ProducerCallFrame. The owned emission stores no borrowed frame. Private scalar publication holds the actual synchronous borrows and preserves immediate prepaid/old reserve rules. Use one FieldDemandSegment representation with explicit Unknown gaps, never an all-raw scalar stamp. Keep the nine-file actual routing/observer and prepared map-append signatures already selected.
+
+Inside-root generated bytes and required unbound endnote/later-import nonzero-credit consumers remain exact conditional coverage stops. An actual required positive depending on either needs its real producer/custody contract before that coverage can be approved. No required counterfixture is invented from historical wording, no all-Unknown substitute qualifies a mandatory positive, and no new generated atom or Source/input/grant is selected. F333 must reconcile the concrete first selection/validation/rewrite/story activation contract without creating a completion dependency cycle. Genuine F362 LOCAL remains before formal claim. Full implementation and final runs are later qualification of these selected algorithms, not a requirement to choose their design. Formal draft/global barrier unchanged, no Source grant.
+
+
+### Final selected callable signatures
+
+These proposed signatures are the governing tracked contract. They are not available canonical APIs until implementation and normal verification. The original five-callable subset is below. Q433 adds the notes method and Q560 adds the typed repeat method, for seven additive callables total. The compose/rewrite returns include the selected Q560 extension:
+
+```rust
+pub fn bookmark_reference_instruction_target(
+    instruction: &str,
+) -> Option<(std::ops::Range<usize>, String)>;
+
+pub fn bookmark_reference_edits(
+    xml: &[u8],
+    renames: &std::collections::BTreeMap<String, String>,
+) -> Result<(Vec<String>, Vec<(std::ops::Range<usize>, Vec<u8>)>)>;
+
+impl ScopedWordOperation<'_> {
+    pub fn compose_sources_with_retained_note_fields(
+        &mut self,
+        pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],
+        producer: Option<(&ScopedWordSource, &[&crate::text::Field])>,
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn rewrite_reference_source(
+        &mut self, source: ScopedWordSource,
+        renames: &std::collections::BTreeMap<String, String>,
+        other_edits: &[(std::ops::Range<usize>, Vec<u8>)],
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn enter_template_story(&mut self, original_part: Option<&str>);
+}
+```
+
+The existing core capture signature changes to the following. The mapped capture signature remains unchanged. Its existing slice reader and actual prepared WordXmlInput chunk reader justify the generic.
+
+```rust
+pub fn capture_element<R: std::io::BufRead>(
+    reader: &mut Reader<R>, start: &BytesStart<'_>,
+) -> Result<Vec<u8>>;
+```
+
+The final private disposition, actual frame arguments and concrete demand naming govern earlier sketches. They preserve the adopted semantic/error algorithms. FieldDemandSegment is the one private output-range plus optional validated owner representation, with explicit Unknown gaps.
+
+```rust
+enum DerivedFieldDisposition {
+    NotTyped,
+    Unqualified,
+    Measured(DerivedFieldMeasure),
+}
+fn measure_reference_derived_field(
+    input: WordXmlInput<'_>, initial_scope: &[String],
+    frame: &ProducerCallFrame,
+) -> Result<DerivedFieldDisposition>;
+
+fn validated_forwarded_facts(
+    field: &Field, actual_map: &WordSourceMap,
+    operation_registry: &FieldOriginRegistry,
+) -> std::result::Result<Option<ValidatedForwardedFacts>, ProducerMetadataFailure>;
+
+impl WordOperationWork {
+    fn prepare_source_publication_copy(
+        &mut self, map: &WordSourceMap, fields: &[Range<usize>],
+        bytes: usize, destination_len: usize,
+    ) -> Result<PreparedSourceCopy>;
+
+    fn complete_source_publication_copy(
+        &mut self, prepared: PreparedSourceCopy, chunks: &[&[u8]],
+    ) -> Result<Vec<u8>>;
+
+    fn field_owned_scalar_emission(
+        &self, field: &Field, frame: &ProducerCallFrame,
+    ) -> std::result::Result<FieldXmlEmission, ProducerMetadataFailure>;
+}
+```
+
+The actual Simple register and completed Complex parser consume validated facts only after their old registration succeeds. Existing-entry attach checks actual live Weak/entry/map/facts agreement, preserving publication data and map equality. It is neither another register nor a future public getter. New metadata failures are observed by the exact frame and never returned as successful Unqualified. The scalar constructor's new metadata failure is observed before the old Unknown/base route completes its real owner.
+
+The two real copy consumers are compose_sources and nonzero close_source_namespaces. Prepare owns the real reserved destination and staged touched proofs/deltas. Complete revalidates exact sum/source/owner/demand/balances before one commit, directly fills reserved capacity under the real normalized lock with no generic Writer callback or registry acquisition, and moves prebuilt final Source fields. No-copy closure earns zero, and constructing/dropping/replaying a packet grants nothing. WordSourceMap prepared-append and all actual observer/collector/joined-getter signatures remain as already selected, with no postcommit Result.
+
+
+## Recoverable metadata reserve callable, Q-S961-INT-427
+
+INT registers Q427 under S96.1 F-X353 from final-semantic-contract-pass1 D1. The selected M2 paragraph named infallible reserve_exact despite requiring recoverable metadata Allocation/Size handback. Adopt try_reserve_exact for actual needed new Vec/String growth, with checked additional = requested_goal - current_len, not a total capacity passed as an additional count. Existing sufficient capacity needs no growth request. Preserve checked count/element-width/isize bounds, requested versus actual capacity, destination-before-copy staging, G3 complete-old-owner priority and the disclosed existing BTreeMap/Arc infallible limits. This corrects a prospective callable contract, not source or executed runtime. Original closure matrix6407561b and ended pass1 remain immutable. Independent finite pass2 must assess this correction before final design closure. NextQ428.
+
+
+## Public provider metadata boundary selected, Q-S961-INT-432
+
+INT selects the narrow new public compose/rewrite/recipe call boundary from F333 current-consumer CONTRACT.md:6 for F-X333/F-X353. Each actual lower public root completes all reachable old lower guards, Source/map/range/sticky/admission/work and I/O Results first. Its new metadata failure may then precede unvisited later Native close/repeat/finish, crop/source replacement, dependency/import/callback/format/publication work, as enumerated in that contract. Preserve all old-versus-old ordering. This is an explicit new-call boundary, not a hidden cross-crate join, universal whole-Native-old-error promise or automatic extension of the registry-getter exception.
+
+No Source/Pending carrier, retry, second writer/decoder, extra operation or new allowance is selected. G4 qualifying failure commits no new grant/debit/input/emitted transaction deltas. Its separately selected pending old-only route preserves actual reached old spend, and prior genuine materializations retain their disposition. Actual new payload-free metadata Io errors are not converted to the historical named normalized-work refusal. Exact old lower priority and current actual caller duties need independent combined assessment before consumer approval. NextQ433.
+
+## Typed note-loader metadata receiver selected, Q-S961-INT-433
+
+INT selects source_notes_with_producer_metadata for the actual Native loader ND30314, which otherwise catches every source_notes Err into Default after its existing zero-text check. Preserve the complete old source_notes Result in an outer Result. Return the SAME actual old successful CT_Footnotes together with a separate inner Result carrying ONLY new producer metadata after old success. Outer old Err follows the exact old zero-text-check/Default path. New metadata is never inferred from a shared Io kind/string or an allocated private marker.
+
+This is an explicit sixth additive lower public callable beyond Q425's five, with no new public type/frame/token/failure enum or binding. Reconcile its F353/HLD03/04/10/14 and actual three-host SemVer/F321 inventory. The old source_notes adapter retains its chosen public-root finalization. Both methods share one actual old parse/registration/install body, never another reader/model/preparer. Existing F353 nine-file provider scope and F333 Native document/field/template scope remain sufficient prospective locations, with all concrete private constructors/borrows still to qualify.
+
+The actual Native outer-success path installs the real returned notes, stages inner failure with its actual call owner and withholds successful new producer-qualified bindings on Pending. A Native-private optional output borrow on the real ScopedDocumentRead carries THIS loader's completion/source/package and metadata scalar to its immediate fragment caller. No graph snapshot, latest-read lookup or post-hoc token is selected. Other constructors pass None. Native locator/reference metadata stays in the actual complete Native owner until after old fallible work and before commit, with both old outcomes observed. No metadata failure becomes empty-note success, Unknown, resource_refused or a hidden G/B grant.
+
+Required literal F333 A1-A21 render/count/formatter/reference/depth/atomicity obligations remain. Old per-part-pool A1-A4 implementation assertions become real per-key producer/demand cases, with no arbitrary extra-byte permission. Conditional required note/endnote/import/inside-image producer coverage stays hard. Consumer approval waits for approved provider contract, claim waits for actual completed providers including F362 LOCAL, and no F353-to-completed-F333 cycle is added. Root adopts both INT recommendations under the standing ruling, subject to independent combined assessment and exact canonical-plan reconciliation. No implementation or formal status change. NextQ434.
+
+
+### Selected typed note-reader signature
+
+This proposed sixth additive lower callable supplements the earlier five. The separate core capture generic remains an existing signature change. The outer Result contains only old note-reader errors, and the inner Result contains only new producer metadata after old success, as Q433 selects. This is not available canonical API.
+
+```rust
+impl ScopedWordOperation<'_> {
+    pub fn source_notes_with_producer_metadata(
+        &mut self, source: &ScopedWordSource,
+    ) -> Result<(crate::footnotes::CT_Footnotes, Result<()>)>;
+}
+```
+
+
+## F362 discovery-only Result and future metadata composition reconciliation
+
+Root adopts the independently reviewed Q443 discovery-only property Result boundary in the sole F362 contract. F353 formally remains a consumer of genuinely completed F362, without a reverse dependency or requirement to install unapproved F353 metadata before F362 LOCAL. Current F362 retains actual Source/registry/sticky/Field/root/map/walker errors and owns any new fallible metadata it introduces. When F353 later introduces producer/map metadata at the shared discovery roots, F353 must wire and qualify its actual creation-owner/public-root error policy before discarded output/map/carrier drop on both outcomes. A real Pending failure cannot become None or empty success. No nonexistent hook or conditional future implementation is credited as available now. This is finite dependency/error ownership reconciliation, with all existing F353 source/resource/provider/final gates intact.
+
+
+## Q-S961-INT-560, render-entry error cause collision
+
+Register the F333 design assertion at former line159 that a public render-entry catch can identify an actual normalized-work budget cause from an InvalidValue or Io(Other) payload. Native render_template_with_formatter accepts an arbitrary Native Result at document.rs53349, and template.rs1609 propagates that callback Result. Native Error::Oxml and Error::Io are publicly constructible at error.rs6. A callback may therefore return the identical variant and text without a lower budget refusal. Exact message matching at the outer render boundary cannot preserve the promised callback error class. This is a draft-contract defect, not a changed or executed product behavior.
+
+Adopt producer-classified transport at the actual lower operation boundary, with no public-entry message or sticky-state fallback. F353 owns one additive repeat_source_with_work_outcome method and the shared classified copy core. F333 consumes the typed channel. F336 owns its part-qualified related-repeat message. Preserve every original named-refusal acceptance criterion, and keep other actual normalized producers explicit until their own typed boundaries close. Do not silently drop those paths or claim this one repeat method closes all render errors. Obtain a different combined assessment before selecting the exact extension.
+
+
+## Shared producer-classified repeat outcome proposal
+
+F353 owns this proposed seventh additive lower public callable, with no new public type or binding. F333 and F336 consume its actual channel. Existing repeat_source retains its signature. These two methods use one substantive private repeat body, not another copy, reservation or retry.
+
+```rust
+impl ScopedWordOperation<'_> {
+    pub fn repeat_source_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<ScopedWordSource>>;
+}
+```
+
+Outer Err contains every non-normalized failure, including membership, registry-origin refusal, map/range/arithmetic/size, allocation and selected new producer metadata. Only a producer-identified local constructor/output normalized-work refusal becomes Ok(Err(old_error)). A genuine completed copy is Ok(Ok(source)). Legacy repeat_source flattens either error channel without changing its actual payload. This is a typed call result, not error-text classification or another Source role.
+
+Existing state already records the distinction. Do not add a provenance field. A crate-private PublicationRefusal with NormalizedWork and Registry variants replaces the single substantive Boolean policy: check the local resource_refused flag first, then the normalized-output refused flag under its existing mutex, then registry source_resource_refused under its existing mutex. Retain old short-circuit, guard destruction, lock order and poison panic strings. Existing resource_refused returns whether this actual decision is present. Actual producer assignments are text.rs2665/3767/4184/4267/5335/6160.
+
+Use crate-private SourceCopyFailure::NormalizedWork(OxmlError) and Other(OxmlError) between one repeat_source_classified core and one reserve_source_publication_copy_classified core in existing document/text modules. Preserve check_source first. At the existing first refusal gate retain its actual classified cause, then still execute unchanged writer_error as the actual second check and keep that error payload. The second check does not replace the first gate's classification. No after-failure sticky query, extra lock, new state or error-string match is selected.
+
+The reservation core preserves its existing initial refusal check. Map slicing, original-union and checked arithmetic failures remain Other. At the actual reached output-allowance exhaustion branch retain the old refused=true update and classify its original error as NormalizedWork. Preserve successful union, allowance, input/emitted updates, materialization and actual Source-field order. Existing other reservation callers flatten the private error. A local/output refusal wins when multiple flags are present under the same old local/output/registry evaluation precedence.
+
+Apply this classification only at the actual reached producer in F353's selected G3/G4 transaction. Do not hoist a historical capacity refusal ahead of qualified credit preparation or metadata merely to classify it. Reached old failures retain their selected priority. New producer metadata after the required old successful boundary is Other/outer Err and never sets old refusal flags or becomes a normalized-work result. The prepared-buffer commit, old-only pending route, debit/effect rules and no-postcommit-Result contract remain authoritative.
+
+At the direct Native related-part repeat call before template_import_repeated_blocks, F336 matches only the new inner error. Use its actual checked physical story and current.part, never a filename guess, as owner context. Select the existing template_error prefix and exact reason with a part suffix: a rendered field needs more work than the template admitted (part {actual_part}). Thus the returned Native message is invalid template: a rendered field needs more work than the template admitted (part {actual_part}). This is an intentional F336 consumer error-text change. Outer errors retain their actual conversion. No import, replay or formatter callback runs after that refusal. Base F333 paths keep their exact historical reason where its actual classified producer is covered.
+
+The common repeat branch can serve other physical stories. Only the actual related-story owner selects the F336 suffix. Main/other paths do not infer related ownership by part spelling. No broad render-entry catch survives. Other normalized producer sites, including writer failures outside this repeat call, still need complete producer/caller reconciliation before F333's named-refusal contract is approval-ready. Preserve all A1-A21 and F336 A1-A9, including callback-lookalike, same-text registry refusal, membership, metadata/old error competition, exact paid-copy success and legacy-adapter equivalence controls. These are future discriminators, not execution claims.
+
+This adds one public F353 method, two crate-private enums and substantive shared cores, with zero new stored fields. Reconcile HLD03/04/10/14, all three plans, public error behavior and three-host SemVer/F321. F353's nine existing provider files and F333's existing Native document/field/template scope remain prospective. No new module, budget, eligibility, grant or authority is selected. Actual source/borrow/lock/error/public-call qualification and provider completion remain open. Different independent assessment precedes exact extension selection.
+
+
+## Q-S961-INT-561, new plan prose correction
+
+Register the actual prose gate's six semicolon violations in newly added tracked F336/F346/F353 and shared sprint text. Adopt full-stop punctuation and matching sentence capitals, including the same new sentence in untracked F333 and mirrored progress records. The saved exact replacements change no signature or contract meaning. Preserve code punctuation. Rerun prose and obtain a different finite correction assessment alongside the affected contract review. No product, status or runtime acceptance changes.
+
+
+## F355 additive read-input capture reconciliation proposal
+
+F355 proposes slice-specific capture_element_with_birth_ranges in existing core raw_xml.rs, beside unchanged mapped capture. It carries independent legacy and fallible read-input birth channels through the same actual capture. This is not F353 Original/Word/Source authority. Preserve F353's selected generic plain capture and its two real BufRead inputs, existing shared event/emission behavior and old error/partial effects. No generic mapped-capture expansion or new callback/trait/purpose flag is selected. Exact common source factoring and downstream birth policy require the separate F355 assessment and implementation qualification. This adds no F353 public operation method or metadata state and grants no provider availability.
+
+
+### Q560 typed repeat direction selected
+
+INT fully read the different combined Q560 assessment, zero defects, smells and nitpicks, and verified identical common proposal text in all three plans. Select repeat_source_with_work_outcome and its existing-field classified guard/shared cores. F353 now has seven selected added public callables in this inventory: two free functions and five operation methods, including this new method. Its separate existing core generic capture change remains separately counted. No public failure enum or stored provenance field is added.
+
+Select the exact F336 part-qualified message only at its actual checked related-repeat producer boundary. Withdraw public-entry payload classification and preserve callback errors with identical variants/text. Q560 resolves that concrete classifier defect at contract level, while other actual normalized producers and all original named-refusal criteria remain explicit obligations. Governing HLD/API/error and compatibility records must implement this selection. No source, runtime, complete provider or formal approval follows.
+
+
+### Q561 punctuation correction accepted
+
+INT fully read the different finite correction assessment. The twelve mirrored literal replacements change only three prose sentences, preserving signatures, identifiers and contract meaning. Six actual tracked prose errors and twelve mirrored replacements are distinct counts. The failed tool output is attributed as a verbatim tool-result preservation, while the current directly redirected gate exits0 with zero violations and empty stderr. Q561 is resolved as punctuation only, with no product, status or runtime result.
+
+
+## Q560 compose and rewrite outcome extension proposal
+
+Extend the two already selected additive F353 methods below to carry the same producer-classified work outcome as repeat_source_with_work_outcome. This changes two proposed return contracts and adds no callable or public type. The seven-callable F353 inventory remains unchanged. Different independent assessment precedes selection and governing signature replacement.
+
+```rust
+impl ScopedWordOperation<'_> {
+    pub fn compose_sources_with_retained_note_fields(
+        &mut self,
+        pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],
+        producer: Option<(&ScopedWordSource, &[&crate::text::Field])>,
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn rewrite_reference_source(
+        &mut self,
+        source: ScopedWordSource,
+        renames: &std::collections::BTreeMap<String, String>,
+        other_edits: &[(std::ops::Range<usize>, Vec<u8>)],
+    ) -> Result<Result<ScopedWordSource>>;
+}
+```
+
+Outer Err retains ordinary membership, registry, map/range/arithmetic/admission and selected metadata errors. Only an actual producer-classified local/output normalized-work refusal becomes inner Err. Nested success contains the genuinely completed Source. Reuse Q560's substantive private classified guards and reservation core, with no error-text or later-sticky inference. Legacy compose_sources flattens the same actual core and retains its public signature. Reference rewriting carries classification through its own real edit/materialization core, never recovers it from a flattened legacy call.
+
+For composition preserve actual source assembly and its earlier failures, then the old refusal gate and actual second writer_error check, original admission/coverage work, selected F353 credit/preparation/reservation at its reached frontier and genuine materialization/completion. No historical capacity failure is hoisted before potentially qualifying credit or metadata. Reached old failures retain the selected G3/G4 priority. New producer metadata after required old success remains outer Err, with no false normalized flag, retry, second buffer or postcommit Result gap.
+
+Actual Native consumers are nested replay assembly at template.rs1872, range assembly at2020 and owner replacement at document.rs53974, whose legacy compose reaches lower document.rs7348/7364. Actual source edits at Native document.rs7379/7407 migrate to the selected rewrite producer. Use producer=None for ordinary composition with no retained-note eligibility or credit. Carry the inner typed outcome through any actual crate-private Native helper to its immediate known story caller rather than flattening it and reclassifying by message. The exact affected private helper/caller signatures remain a source-qualification inventory, not fabricated APIs.
+
+F333 maps the actual inner error at those identified producer/caller boundaries to its exact historical template reason. F336 part qualification applies only where its checked related owner is genuinely available under its selected contract. Preserve actual callbacks and other errors unchanged. New public-entry catches or message-matching fallback remain forbidden. Retain every original named-refusal acceptance row.
+
+This extension does not cover close_source_namespaces at lower7524/7603, format_paragraph at8087/8176, model/notes/comments writer roots and leases, or reserve_template_text_copy's separate text-copy budget. Those are distinct mandatory boundaries. finish_source performs membership/move and is not itself another normalized budget producer. Broader writer/error transport and their complete actual Native propagation remain open. No claim is made about which producer fails a historical fixture before its actual execution.
+
+HLD03/04/10/14, F333/F353, actual return compatibility and three-host SemVer/F321 must reconcile these two contracts if selected. This adds no state, grant, quota, source role, callback framework or provider availability. Actual source/borrow/old-error/new-metadata/transaction tests and full provider/formal/final qualification remain required.
+
+
+### Q560 compose and rewrite returns selected
+
+INT fully read the different two-return contract assessment, zero defects, smells and nitpicks, and selects the nested work outcomes for the two already proposed compose/rewrite methods. The governing F353 signatures now agree with that extension. No callable, type or stored-state count changes. Actual Native private helper propagation must retain the typed inner result rather than flattening and guessing its cause. Source/borrow/error/commit qualification remains required.
+
+Namespace completion, paragraph formatting, model/story writers and the independent text-copy budget remain separate unresolved boundaries. All original F333 named-refusal acceptance remains mandatory, and no full render-error or provider closure is inferred.
+
+
+## Private typed-repeat feasibility exception
+
+Select a second independent private source preparation for the reviewed Q560 repeat outcome, on fresh literal HEAD2e9bbe80838a1dde35ec82f78f3187d45359286f at /private/tmp/s961-f336-repeat-outcome-1. Its exclusive /private/tmp/rdocx-s961-f336-repeat-outcome-1-target is separate from the form-observer tree and is reserved but unused. Root authenticated all5567 Git bytes, modes and membership. Evidence is durable under .claude/scratch/F-X336-repeat-outcome-feasibility-20261122. No saved extraction archive was created.
+
+Implement only the selected additional normally compiled repeat_source_with_work_outcome, two private classification enums and substantive shared refusal/reservation/repeat cores in existing lower document.rs/text.rs. Preserve actual legacy signatures, payloads, short-circuit/lock/second-check behavior and real copies/debits. This feasibility base has no selected new F353 G3/G4 metadata/credit implementation. Do not fabricate that missing provider, add credit or claim its qualification. Future integration must retain the selected G3/G4 boundaries. No Native error-wrapper or other compose/rewrite implementation is authorized by this stage.
+
+Add genuine focused tests in existing modules for successful paid repeat/legacy equivalence, actual normalized refusal and foreign membership where reached through real constructors/producers. Do not assign refusal/budget fields, fabricate Source internals, return hardcoded errors, add a quota or force a callback-lookalike into a different layer. If a registry/metadata/other mandatory path has no genuine available setup, disclose it as unqualified rather than inventing it. Preserve every old assertion and add no file/module/trait/feature/callback framework.
+
+The sole author prepares source only, seals complete before/prepared images, diff/inverse and whole-tree identities, and stops for a different source review. No Cargo until INT consumes that review. At most two private source writers work in these separate trees, while Root runs only one Rust lane sequentially with the pinned toolchain. Canonical product, formal states and production integration remain unchanged. This is a bounded feasibility exception within design, not completed provider or full F336/F353 acceptance.
+
+
+## Q-S961-INT-564, typed refusal guard lifetime
+
+Register independent typed-repeat source pass1 D1, with zero smells and nitpicks. Prepared text.rs4331 binds the normalized-output guard as a named local and retains it across registry acquisition at4338. The baseline lazy Boolean operands release their temporaries at each operand boundary. The source comment and proof incorrectly claimed the overlap was inherited. This changes lock lifetime for existing resource_refused callers as well as the new typed method. No runtime overlap, concurrent failure or deadlock was executed or claimed.
+
+Adopt releasing the actual output guard into a scalar decision before the registry branch, preserving local/output/registry precedence and the real second writer_error query. The [Rust Reference temporary-scope rules](https://doc.rust-lang.org/reference/destructors.html#temporary-scopes) independently support the operand-boundary distinction. Preserve the ended nonzero report and original packet, correcting its activity/guard attribution only in a separately sealed successor. No public API, error payload or provider eligibility changes.
+
+
+### Guard-release remediation and genuine common control
+
+Prepare diagnostic and repaired Tree2 images before any Cargo. The diagnostic retains the current named-guard overlap, adding only one read-only cfg(test) observation at the actual registry decision and one common deterministic control. The repaired image changes that guard scope and the inaccurate comment, retaining the same observation/test bytes. Preserve all old tests and the three earlier constructor controls byte-for-byte.
+
+The control may observe actual normalized-mutex availability with nonblocking try_lock at the real next-registry decision on a genuinely constructed healthy work object. Its test-local record must not influence classification, wait on host processes, assign refusal/budget/Source fields or manufacture an error. No timing race or executed blocking/deadlock experiment is needed. The expected failing image should violate the mutex-availability assertion and the repaired image should retain the original release timing. These remain expectations until actually run after a different source review. Observation is test overhead, not a public callback, production-state mutation or allocator measurement.
+
+Root retains one sequential Rust lane and the same exclusive Tree2 target, with separately authenticated actual diagnostic/fixed source/artifacts. No Cargo until a different source pass2 is consumed. Future F353 metadata/G4, genuine registry-only/simultaneous/poison paths, Native consumers and full F333/F336/F353 acceptance remain outside this bounded correction.
+
+
+### Private typed-repeat runtime result adopted
+
+INT fully read the different actual runtime assessment with zero defects, zero smells and zero nitpicks. Adopt only the finite Tree2 evidence: actual intended guard diagnostic RED, fixed check/strict/compile success and eight distinct focused fixed bodies passing. Preserve all named broader provider and Native obligations. Q564 is resolved at this private source/regression scope, without formal completion or production API availability.
+
+
+## Proposed private composition refusal classification slice
+
+The next bounded Q560 feasibility step can reuse the adopted typed-repeat private SourceCopyFailure and fixed reservation/guard implementation on literal Tree2 source. It needs no additional public callable. Public compose_sources_with_retained_note_fields and rewrite_reference_source retain their already selected signatures and nested Results. Their positive missing providers must not be replaced by stubs merely because their public parameter types compile. This proposal is classification of existing ordinary composition only, not implementation of those full methods.
+
+Factor the actual existing compose_sources body at canonical lower document7348 into one substantive private classified core returning the existing private SourceCopyFailure. Legacy compose_sources flattens that same core, preserving its public signature and payloads. Preserve source_assembly and all earlier foreign-piece, generated/source, range, map and arithmetic errors as Other before the refusal gate. Retain the first producer refusal decision, then the actual second writer_error query and its unchanged error payload. Admission, coverage/copy arithmetic, the shared classified reservation and one actual materialization retain their existing order. Preserve the fixed repeat reservation core's mutex-release schedule. No error text, public variant or later sticky state supplies classification.
+
+Genuine ordinary composition corresponds only to the proposed producer=None route. In existing unit modules, require real admitted Source/pieces and actual operation constructors/work producers for successful composition, an actual normalized-work refusal and ordinary foreign/range/admission failures as reached. Test earlier ordinary errors versus the later classified gate only where real constructors reach both. Do not assign quota, registry, Source or refusal internals, fabricate callbacks/faults, add an allocator experiment or claim unexecuted branches. A predecessor without a changed observable defect may supply characterization rather than invented RED. No new public typed compose adapter is added just to test the private core.
+
+The full retained-note Some path still requires real producer Read/forwarded facts, current-coordinate images, collector/Weak validation and validated_forwarded_facts. Actual derived measurement/frame/context, PreparedSourceCopy and G3/G4 preparation/completion, prepared-chunk generic capture and measured reference rewrite remain missing substantive providers. Existing Field/ScopedWordSource parameter types do not supply those facts. No historical capacity failure moves ahead of potentially qualifying credit/preparation, no metadata error becomes normalized-work, no second reservation/copy or postcommit Result gap is authorized. Literal-base ordinary classification cannot qualify the future positive transaction.
+
+rewrite_imported_source at lower document8296 is not a stand-in for rewrite_reference_source. Its scalar payload parent/prepayment contract differs from selected rename mappings/raw edits. Never manufacture scalar metadata to bridge those contracts. Native typed propagation, related-owner qualification, namespaces, formatting, writer-root leases, text-copy budgeting and complete F333/F353/provider/formal/final evidence remain open.
+
+A different finite assessment precedes any source selection. Prospective source is existing isolated Tree2 with adopted docbb07925c/text7bde447b and saved129/130 intact. Its finished target was legitimately deleted, so any later execution recreates only its unique target. Source preparation, if later selected, changes existing lower document/text only, protects all prior typed-repeat/guard/old assertions, seals complete source/proof and ends before different review/Cargo. At most two source writers and one sequential Rust lane remain binding. No source lease is issued by this proposal.
+
+
+### Private ordinary composition source slice selected
+
+INT fully read the different private ordinary composition contract assessment, zero defects, zero smells and zero nitpicks. Select only that bounded private classification factoring on the adopted isolated Tree2 docbb07925c/text7bde447b, preserving its fixed guard/reservation and all prior typed-repeat/guard/old tests. It adds no public callable or retained-note Some/provider stub. Full seven-callable inventory and selected signatures stay unchanged.
+
+One author may change only existing lower document/text files. Share the actual old compose body through one private classified core, flattening it for legacy public callers and retaining exact earlier ordinary errors, first producer classification plus actual second writer_error payload, old admission/coverage, shared reservation and one materialization. Genuine tests must use actual constructors and work producers, retain exact legacy success/error behavior and classify only real reached private outcomes. Characterization needs no invented RED. No quota/registry/Source/refusal assignment, fake Field/provider, new module/file/framework/global/callback, additional public adapter or rewrite_imported_source substitution.
+
+Seal complete before/prepared images, identities, diff/inverse, protected tests, source-backed outcome/ordering/cost proof and genuine controls, then end for a different source review. No author Cargo/target access. Root recreates only the unique Tree2 target if later execution is elected after source review. No canonical product, formal claim, Native error propagation, metadata/G3/G4/copy funding, full provider or final acceptance follows. At most two source writers and one sequential Rust lane.
+
+
+## Q-S961-INT-578, composition admission error conversion
+
+Register actual all-target check98069 exit101 on private prepared document63cb3bf0 at document.rs7367. Two E0277 emissions, for lib and lib-test, report that SourceCopyFailure has no From<WordSourceFailure>. Two failure-note compiler messages are also retained. No strict, LIB compilation or body ran. This is a compiler failure, not intended runtime RED. The original four-test source packet, clean static review and complete failed streams remain immutable.
+
+The old untyped compose question mark used the existing From<WordSourceFailure> for OxmlError at private document312. That conversion extracts the actual Input or Resource OxmlError payload unchanged. The new private return type cannot implicitly chain that conversion with its existing From<OxmlError> for SourceCopyFailure. Adopt a local explicit map_err(OxmlError::from) at that same admission call, followed by the existing question mark into Other. Preserve admission's old location/error payload and its ordinary category, with no message classifier or new broad From implementation.
+
+Authorize only this bounded existing Tree2 document correction by the assigned author. Whole text7bde447b and all767 prior plus four new controls/assertions stay byte exact. No new test, API, provider, helper, admission/policy/metadata change or lint suppression. Seal a focused before/fixed image, exact diff/inverse and updated extraction proof, then end for a different source assessment before rerunning affected checks. The earlier two-replacement extraction proof remains historical. This successor adds the explicit same-payload conversion, without a new execution or provider/final readiness claim.
+
+
+### Private ordinary compose finite runtime adopted
+
+INT fully read the different actual ordinary-compose runtime assessment, zero defects, zero smells and zero nitpicks. Adopt corrected check/strict/LIB0 and twelve actual selected passes from saved141: four new ordinary composition characterizations plus eight prior repeat/guard controls. The actual paid-copy/work/byte/map parity, generated refusal and later producer gate, earlier ordinary range precedence and foreign/conflicting/malformed Other outcomes reached their assertions. Other1348 catalogue tests remain unrun. Original firstcheck101/E0277 and source metadata interruption130 remain distinct preserved failures, neither semantic RED.
+
+Q578 is resolved only at this private local-conversion source/compilation/characterization scope. The same old admission OxmlError payload becomes Other with unchanged sequencing. One private substantive core and legacy adapter are qualified, without a new public typed compose adapter, retained-note Some facts, PreparedSourceCopy/G3/G4, generic capture/reference rewrite, Native error routing, funding or full provider/formal/final acceptance. All141 saved mappings and exact reconstruction remain retained. The unique finished Tree2 target may be cleaned only after retaining those artifacts and direct pre/post hash checks.
+
+## Q-S961-INT-694, compose the shared final core capture channels
+
+Normal cross-story inspection identified a final-union callable gap across F353, F355, F346 and F358. The F358 selected checked capture starts from own210 raw_xml.rs206-210 with a three-input common body and assigns its new fourth operand to typed optional metadata failure. Own214 F355 raw_xml.rs343-348 already assigns operand four to CaptureBirthRanges, while the F346 qualified-producer proposal38-47 adds a fifth budget/physical observation operand to that different body. F353's selected generic Reader<R> additionally requires its genuine remaining-slice projection and one shared event/emission loop. These separate prototype signatures do not yet define one composable final private body. This is a final contract/integration finding, not a failure of either frozen private prototype.
+
+INT adopts designing one cohesive private capture-channel frame, nongeneric in its data, plus the already selected genuine remaining-function-pointer operand in the single generic common capture body. Preserve public widths plain2, mapped4, birth4, checked-source5 and accounted-birth6. Preserve old infallible legacy collection, existing fallible birth and F346 shared first-error/budget/physical ordering, and F358's separate typed Size/Allocation/Correspondence channel. Keep the actual Reader/writer/event order and all old Result/EOF behavior. Do not conflate failure owners, duplicate capture/parser/emission, infer source from equal bytes, add a quota/reset/upward dependency, widen mapped capture to arbitrary inputs or silently change selected public APIs.
+
+Prepare the exact common frame/caller/lifetime/error/loop equations in a normal shared-contract packet for different assessment. No public frame or new grant is selected. Existing private F358 Source210 preparation continues unchanged against its explicit frozen authority, and this finding supplies no code-union permission or new prototype behavior. The final integrated core must consume the eventual reviewed common contract before formal completion or final verification. All affected plans must acknowledge that common contract when adopted. NextQ695.
+
+## INT Q694 shared final core contract adoption
+
+Root fully consumed the normal32 handover, complete proposal, read account and callable/failure/trait/order/lifetime/protection proofs, authenticated all32 before and after, reproduced the three source excerpts and both byte-schedule equations, and fully read the different contractpass1. It reports0 defects,0 smells and0 nitpicks, SHA256662bf4f26c4d924417cba95bdccb001269b05549ad1a494a54e3874da1f2d65a. Adopt only the bounded final contract from .claude/scratch/S96.1-shared-core-capture-union-design-20261123, manifest0928b7ce32bb017d0a0055feb48992c423e4cb83c1059d4ba8ea07e6775de9c1. An initial Root excerpt-format assumption failed read-only and was corrected before reproducing all three equations.
+
+The final private common body has four operands: actual generic Reader<R>, actual Start, one nongeneric-in-data CaptureChannels and the selected genuine optional borrowed-remaining function pointer. CaptureChannels owns optional source and independent birth collector states plus optional CaptureObservation. SourceRanges holds the real optional typed failure destination. CaptureObservation holds the one actual primitive balance tuple and optional borrowed physical observer. The existing owned triple remains the private return. This supersedes earlier final-union positional sketches, while preserving their distinct frozen prototype descriptions. No public frame, mode flag, new generic policy, extra parser/emitter or upward dependency is added.
+
+The five final public recipes are plain2 with empty frame/no getter, legacy mapped4 with only its original infallible source collector, ordinary birth4 with optional legacy and independent fallible birth, checked-source5 with only its genuine typed source output, and accounted-birth6 with optional legacy, accounted birth and one budget/physical borrow. Only slice entries request the genuine slice projection. F358 required semantic Mapped capture remains its one old capture followed by separate optional postcapture map work. There is no selected checked-source plus birth/physical combination or arbitrary all-channel entry.
+
+Use one substantive typed view/position/project calculation with explicit family adapters. Old legacy retains infallible growth and unproved None. Ordinary birth retains old projection None and its existing reserve error owner. Accounted birth and physical share that same first-error owner and original ledger. Only checked source publishes its actual Size/Allocation/Correspondence destination. Source and birth cannot disable or replace each other. Static numeric dispatch uses the two actual substantive collectors, while only the real lower physical observer uses a borrowed dyn value. Preserve root initialization, before/read/after/record/Writer order, including pure after-position evaluation on read Err, old outer errors, first-cause priority and successful partial EOF bytes. Birth completion requires the actual matching End after successful writing. No missing transcript becomes source authority or completed zero.
+
+This is four-plan final-contract reconciliation only. Current F358 Source210 preparation continues against its unchanged frozen authority and selected private prototype shape. No actual code union, source lease, compiler or runtime result follows. Before final source approval, enumerate all changed private/helper/protected test callers, preserve every old assertion, prove actual branch/borrow/inverse behavior and genuinely instantiate both slice and existing WordXmlInput prepared-chunk readers. The second actual capture instantiation remains unimplemented. Real fixed frame/generic/getter/storage/work costs, provider/funding, Native/upper/package/Original, B1/B2/B3, full verification, SemVer/F321 and formal/final acceptance remain open.
+
+### Q694 current recipe assessment adopted
+
+Root fully read different current-recipe reconciliation pass1,0 defects,0 smells and0 nitpicks, SHA256cd806247d0c946756ce37d2438fba3b2c565620379899f7a2433c31f77911dce, and postauthenticated all11 evidence members. Adopt the five exact current prose clarifications and full forward/inverse/diff equations. Frozen Source210 private calls and the final shared four-input frame/getter recipe are now explicitly distinguished at their current defining paragraphs, while public2/4/4/5/6 widths remain selected. No source lease, code union, prototype behavior, compiler/runtime, provider/funding or formal/final claim follows.
+
+
+## Q-S961-INT-736, correct the Complex projector Reader inventory
+
+The F353 normal author found the Root continuation-input HND overstates that project_complex_fields does not construct a Reader. Frozen Source141 text.fixed.rs15359 creates a real slice Reader for hyperlink scope, inside15348-15377. Root inspected this exact branch. The main paragraph grammar Reader and capture remain in the supplied parent entry, while this separate scope Reader remains part of the actual projector.
+
+INT adopts the factual correction. Preserve the sealed earlier input as history and use the explicit supplemental correction. The proposed isolated no-hyperlink profile does not visit this branch, which must be stated as an input-profile restriction rather than absence of a Reader. No source change, general hyperlink support, parser execution or G3/G4 credit follows. The real run-source retention continuation is supplied separately. Register this F353 documentary remediation in S96.1. Different assessment of the resulting normal contract remains required. NextQ737.
+
+
+F353 Q694 bounded real prepared-reader reduction adopted after normal10/33 pins/16 reproduced Source141 excerpts and different0 defects,0 smells,0 nitpicks. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q694-READER-REDUCTION-ROOT-ADOPTION-20261123.json records exact limits. Existing WordXmlInput gets checked descriptor-only bounded windows with fill_buf/consume/len/chunks agreement. Actual Simple capture and paragraph run/raw retention through Complex projection are located. Q736 corrects the hyperlink-scope Reader inventory. The real prepared producer, complete parser/cursor bridge and full metric-current completion remain pre-source gates. Second production capture instantiation is still unimplemented. No F353 plan approval, claim, source lease, provider/funding or formal/final credit. NextQ738.
+
+
+### Adopted Q694 bounded prepared-reader reduction
+
+# F353 Q694 real prepared-reader reduction
+
+NORMAL DESIGN END at seal. This proposal does not select source, approve F353 or assert an implemented prepared-copy provider. Root owns the sole plan, progress, status, identifiers and later source authorization. The private four-input Q694 frame and public widths 2/4/4/5/6 govern this reduction.
+
+## Located existing operations
+
+The supplied Source141 lower snapshot is the last qualified private typed ordinary compose leg. Its document identity is 167ca67db19e2c375f8bda56accd5a5a1f6d31cfe5fc432fac562efe5e547961 and text identity is 7bde447bff928ea9cd8ddba6f9a61ea86cf7e6351ed0cc6b8a24ee3f2b435dfa. These are Root-authenticated historical private images, not current canonical source. Image paths in ROOT-SOURCE-AUTH are inert. The present author read only the supplied numbered excerpts.
+
+D-WordXmlInput.txt:1304-1392 defines a concrete Clone/Copy WordXmlInput with Contiguous and Pieces variants and actual Read/BufRead implementations. Pieces borrows a slice of immutable borrowed chunks and carries current index/offset. fill_buf exposes the current actual chunk suffix and skips exhausted chunks. consume advances within that exposed suffix. The supplied definition has no checked bounded-window operation.
+
+D-SourceAssembly.txt:5829-5836 owns a Vec of borrowed chunks with actual maps/events/coverage/length. D-source-assembly-producer.txt:7418-7497 obtains each selected slice from the checked actual source or the supplied generated operand, updates maps/events, checks accumulated length and pushes that actual slice. D-compose-piece-caller.txt:7360-7379 feeds WordXmlInput::pieces(&assembly.chunks) to actual admission before its existing reservation/materialization. This is real chunk production and admission, with the actual producer request None. It is not PreparedSourceCopy, reference-derived measurement, G3/G4 credit or a grammar capture instantiation.
+
+The Root inventory covers only the two selected images. It records no PreparedSourceCopy, measure_reference_derived_field or rewrite_reference_source symbol in either. That is a finite selected-snapshot observation, not repository-wide absence.
+
+T-simple-factory.txt:11817-11845 constructs a slice Reader, disables trim and obtains the actual Simple root before selecting ordered or flat behavior. T11999-12012 is the concrete flat run edge: read the actual Start from that same Reader, capture_element on that Reader/Start, then parse_run_raw_with_input on the emitted run. T-run-raw-entry.txt:11623-11646 constructs a separate real subtree parser over the emitted run and preserves its missing-run error. T-run-reader-capture-head.txt:10417-10441 demonstrates that this subtree parser itself captures actual child properties and then parses their emitted bytes. These operations currently require slice readers. No supplied function is already a generic prepared-chunk grammar factory.
+
+## Proposed bounded representation
+
+Amend the existing Pieces variant with an optional exact remaining-byte bound. Keep Contiguous as its existing borrowed slice. The existing pieces constructor supplies no bound. The proposed checked window operation belongs to this same substantive input representation, not a new reader trait, forwarding wrapper, synthetic slice or whole-input buffer.
+
+The window operation takes the actual WordXmlInput and a logical Range relative to its current remaining domain. It first verifies ordered bounds and actual descriptor coverage with checked arithmetic. It walks descriptors, not XML bytes, to locate the actual start. An empty window at a valid boundary is representable. For Contiguous it returns the checked borrowed subslice. For Pieces it returns the same actual descriptor owner with clipped index/offset and Some(range.len()). No byte Vec, replacement clone, parsed model or source authority is constructed.
+
+Bounded fill_buf exposes only min(actual current suffix length, remaining). At zero remaining it returns EOF even if the enclosing descriptor owner has later bytes. Bounded consume advances by at most the actual exposed suffix and remaining count, subtracting exactly that count. Empty physical chunks retain their existing skip behavior. No parser can consume outside the selected window through this input.
+
+The existing len and chunks operations must also honor a present bound. Otherwise a later metadata reader could escape the parser window. chunks retains its existing owned descriptor-Vec behavior where called, with genuine clipped borrowed slices in the bounded case. It must not create a byte buffer. Ordinary unbounded callers retain their existing descriptor collection and no new initial validation scan or allocation. Added fixed state and branch costs remain real. The window operation may not implement validation by calling the existing allocating chunks method.
+
+This is coordinate bounding only. Actual selected image/recipe/owner correspondence must already identify the prepared Field domain. An arbitrary range, equal bytes, a changed namespace, a model or a larger envelope does not qualify it.
+
+## Concrete future production sequence
+
+The actual prepared-copy producer remains to be implemented under F353's existing contract. Its immutable descriptor collection must borrow the actual selected original/canonical bytes and the actual owned replacement operands. It must not borrow a final copied destination or create a complete derived intermediate merely to split that intermediate afterward.
+
+The producer's prepared packet and every replacement owner stay alive and immutable throughout measurement. A measurement call borrows that packet, obtains the checked actual Field window and constructs exactly one Reader<WordXmlInput<'_>> over it. It sets the actual semantic trim policy and obtains the real Start through that Reader's actual buffered event read. It never recreates/reset/repackages the Reader after Start.
+
+At a real capture edge, the same Reader and real borrowed Start enter public plain capture. Its Q694 common call is (reader, Start, empty CaptureChannels, None). No source collector, birth collector, observer, remaining-slice getter, origin proof, budget renewal or typed metadata output is fabricated. The ordinary slice caller enters the same generic body with R=&[u8]. The future prepared caller enters it with R=WordXmlInput<'_>. These must be two actual production instantiations in eventual source. Present existence of WordXmlInput, ordinary chunk admission or a test-only generic call is insufficient.
+
+The Start/event buffer remains live across capture. Reader state and configuration remain unchanged. The captured child Vec is the actual old event Writer result, not a preliminary whole-derived coalescing buffer. A legitimate run can occupy almost the entire Field, so its real capture, subtree parsing, copies and drop cost must still be counted.
+
+For the flat Simple edge, adapt the existing substantive factory to accept the real input rather than running a separate replacement parser. Preserve its root qualification/header, selector, ordered/possible-nested branches, child prefix calculation, run capture, run parser, display extraction, cached segments, admission, late name/None and checked summary behavior. The actual metric completion may omit aggregate root Field/source construction only after its old semantic and checked predicates have succeeded. No fake empty-source Field or successful zero-current fallback is allowed. Ordered and possible-nested paths retain their genuine paragraph/subtree construction work. Exact adaptations remain contingent on the requested defining continuations below.
+
+The existing mapped cursor in T11991/12004-12006 is genuinely slice-specific. A plain chunk Reader obtains no child WordFieldInput from numeric position or an imagined remaining-slice getter. Derived measurement creates no Read membership or constructor fact. Existing required ordinary mapped construction remains its slice path. Forwarded-fact attachment belongs only after its separately proved actual reread/register edge, not this numeric measure.
+
+## Errors, ownership and EOF
+
+Q694 preserves one event loop and the actual before/read/after/record/Writer/clear schedule. The empty plain frame performs no metadata projection. Reader/Writer errors retain their real outer Result and old visit order. Actual matching End behavior remains the same. Core plain capture can return partial bytes on EOF. A successful partial byte Vec is not a completed Field, completed birth, prepared copy or entitlement.
+
+The grammar continuation must execute its actual existing EOF/None/error policy. Derived Complex success additionally needs its actual completed root, complete extent/form, empty stack, final group and checked post-group conditions. It cannot return a measurement at first End merely because capture succeeded. The Simple factory's own EOF behavior must likewise remain distinct from source/provider completion. A later old error wins over optional metadata failure within its adopted owner boundary.
+
+Window validation/descriptor arithmetic and new allocation failures enter the actual owning metadata Pending policy, not an invented successful Unqualified result. Genuine existing parser/admission errors remain their semantic Results. There is no Source, Original, input activation or new quota from this reader. No materialization credit/debit commits from a successful metric alone. Actual G4 ownership and once-prepaid transfer are separate obligations.
+
+## Continuation evidence boundary
+
+The requested finite continuation and Q736 correction packets are now supplied and fully read. Their exact extents and author-read limits are recorded below. No omitted imported helper or full image was followed. The resulting design remains conditional on the explicit private caller/cursor and metric-completion source contracts, not on an assumed missing Reader.
+
+## Exact supplied continuation and reduced scope
+
+The second Root packet supplies the actual paragraph producer and full projector. PARAGRAPH-ENTRY-RUN-CAPTURE.txt:21554-21600 reads the actual run Start, derives its actual namespace scope, captures through the existing cursor only when genuinely supplied, otherwise calls plain capture on that same Reader, and parses the emitted raw run before pushing the real CT_R. The metric chunk path has no control cursor, ordinary output, text-fact output or projection registry. It selects the actual plain branch, not a made-up mapped transcript.
+
+PARAGRAPH-END-AND-PROJECTION.txt:22121-22140 shows the actual paragraph End/EOF/error arms. Only after that loop does T22186-22206 call project_complex_fields with the actual populated runs, run_sources and associated arrays. Therefore the future Complex chunk Reader belongs to that existing paragraph producer. It does not belong to a newly invented Reader inside a Complex stack parser.
+
+COMPLEX-PROJECTION.txt:15256-16186 is the actual projector. It consumes real parsed runs and raw source rows, walks actual complex_field_events, maintains the actual builder stack, and processes actual End at T15541. It performs source-part admission, checked raw length, metadata read and full initial admission at T15548-15599 before source/model construction and normalization. Only T15760-15797 admits a valid top-level completed Field. T15810-15898 then groups real completed ownership and performs actual grouped-source summary checks. Projection is not complete at the first raw End or at the initial summary.
+
+The phrase no Reader inside would be false. The actual projector creates a slice Reader for a genuine hyperlink source at T15358-15368. The selected isolated profile excludes hyperlinks, so that branch is unvisited for that bounded candidate. This is branch-specific unreachability, not global absence of parsing. Supplied T16188-16399 includes adjacent named-owner/helper/type definitions. Those were read as supplied extent context and are not additional imported-callee authority or evidence that the isolated profile qualifies named owners.
+
+T15932-16002 handles actual current-owner/typed-boundary predicates. The isolated profile must establish those branches are not needed from real produced arrays. It must not clear arrays to make them false. T16066-16103 still performs actual field_span_runs, registration where genuinely supplied and the real replacement splice. A private metric completion may avoid aggregate root source/model construction only through the already adopted separate completion factoring after real validity, grouping, summary and transfer/splitter predicates. This packet supplies no completed proof of that factoring and no permission to omit a newly reached real Result. Existing projector semantics and every old predicate remain authoritative.
+
+METADATA-READ.txt:2529-2542 already accepts concrete WordXmlInput and preserves its intentional semantic error-to-parse_error policy. Reusing that signature with the bounded input does not authorize reading its imported helpers. ADMISSION-INPUT.txt:5066-5110 shows the actual current work term and checked scope/source-work prefix. Any returned current must wait for the full existing child/maxima/summary continuation, which is not supplied by this prefix. The current value is not reconstructed by reversing an affine summary or from raw length.
+
+SIMPLE-SELECTOR-ENTRY.txt:12751-12785 proves that the actual selector creates a second semantic Reader over the same raw input today. The proposed chunk adaptation must change that same selector to consume a copied concrete input cursor and retain the same selector algorithm. It is an existing selector pass, not authorization for a new independent decoder. Its unsupplied remainder stays an exact source-readiness obligation. The proposal does not claim its final fallback/error behavior was newly verified.
+
+ORDERED-RESULT-ENTRY.txt:12855-12893 really constructs a synthetic paragraph with opening shell, result and closing shell before parsing it. The proposed window adaptation appends actual result chunks directly into THAT existing required semantic buffer, preserving shell selection, missing-scope error, actual paragraph Reader and old mapped shell proof for original callers. It must not first coalesce the result into another complete Vec. The actual subtree buffer and its copies are retained and charged. In an ordered result almost as large as a Field this is still large, not a constant-cost optimization.
+
+## Required parser and cursor adaptation boundary
+
+Two existing production bodies need to admit actual WordXmlInput input without copying a whole Field first: the Simple factory/selector and the paragraph run producer. Both currently construct or receive slice Readers. Generalizing only core capture does not make either a chunk consumer. The eventual source must include the actual prepared metric call into these substantive bodies, with R=WordXmlInput at their real plain capture edge. Ordinary slice grammar callers and the core public plain caller retain R=&[u8]. A genuine existing raw-run subtree parser may continue to read its actual captured Vec as a slice.
+
+The smallest recommended next source contract is shared existing grammar over the actual reader plus explicit optional slice-only observation at its existing sites. This does not select a new callback framework, reader enum, trait or duplicated parser. It is conditional on exact caller/cursor proof: ControlSourceCursor.capture_element and field_input currently take slice readers. Merely putting their calls behind a runtime None check does not make a generic body type-check for WordXmlInput. No hypothetical conversion, numeric cursor, reset Reader, fake contiguous view or mapped generic API is permitted. The real defining cursor operations must be inspected and a concrete same-proof adapter selected before those bodies can be source-ready. Until then this is an identified private-callable gap, not completed genericization.
+
+A concrete current public2/4/4/5/6 core contract nevertheless remains fully selected. Its genuine remaining getter is supplied only by the actual slice collector families. The plain chunk grammar does not invoke that getter. The private common capture body still has exactly four operands and one event Writer algorithm. Nothing in the lower pending parser bridge adds a new channel combination or changes public mapped/birth/checked/accounted contracts.
+
+## Producer and completion limits
+
+Q736 RUN-SOURCE-RETENTION.txt:21587-21638 now proves the actual ownership move: the real parsed CT_R is pushed first, any real source-fact call succeeds next, then T21626 moves that same captured raw into run_sources. Projection counters follow and only unrecovered runs get their existing projection-end row. A count alone would not establish this edge. The proposed chunk branch must preserve that exact sequence and never synthesize a raw row after a failed parse/fact call. Actual future prepared producer ownership, checked window and actual parser invocation remain distinct from the old ordinary assembly. The selected snapshot contains neither the prepared-copy packet nor derived-measurement implementation. Eventual genuine production callers must exist before the selected generic ships.
+
+This reduction therefore recommends the concrete bounded input and locates the exact existing capture/continuation spine, while retaining parser/cursor, prepared producer and metric-completion contracts as explicit pre-source gates. It does not represent these gates as another public API, grant a source lease or claim full F353 closure.
+
+## Concrete callable and completion recommendation
+
+Retain the adopted private measure_reference_derived_field(input: WordXmlInput<'_>, initial_scope: &[String], frame: &ProducerCallFrame) -> Result<DerivedFieldDisposition> role. It is proposed, not available in Source141. Add a substantive pub(crate) WordXmlInput::window(self, range: Range<usize>) -> Result<WordXmlInput<'_>> operation on the existing representation, with its input lifetime retained explicitly by the implementation. The proposed checked bound must not widen a previously bounded cursor. The range length is byte geometry, never work allowance. Existing real metadata read already accepts WordXmlInput. It can receive an unchanged Copy of the actual bounded input while a separate Copy is consumed by the semantic Reader. This preserves existing selector/metadata passes, not a newly free pass.
+
+For Complex, use the actual existing paragraph producer in its consumed-root form, root=None, with genuine retained initial namespace scope and the actual prepared stream of canonical run/extra bytes. No synthetic paragraph opening or closing tag is inserted just to obtain a Start. The existing loop reads each real run Start, calls plain capture and retains its real parsed run/raw. Actual source-backed namespace bindings must make the legacy unbound-owner fallback in T21535-21540 false. This condition comes from real retained context, not an assumed w prefix. If the actual selected image includes a paragraph shell, that real Start is read normally and passed as the actual root instead. These are distinct actual input shapes whose source selection must be proved. No shape may be guessed from equal contents.
+
+Keep the complete actual projector for an initial implementation candidate, including genuine source/model assembly, old normalization, grouping and final replacement. Omitting aggregate model/source construction is an optional later factoring, not necessary to demonstrate the real chunk capture consumer. The real Field source Vec produced inside the old projector is legitimate semantic construction and must be charged. It is not a preliminary whole-input coalescing buffer fed back as the supposed chunk reader. Returning a measured value still needs the already selected complete-summary/current handback after all reached old postconditions. This packet does not replace that with a model/name/count heuristic.
+
+At EOF the actual paragraph path can still call projection, so separate metric completion must verify the entire selected byte extent, exactly one valid sole-owner group and empty complex stack. Incomplete/no-End accepted old raw preservation remains nonmeasured. Existing old successful None/unprojected shapes remain distinct from errors and from measured positives. Mandatory genuine isolated single-run and multi-run positives remain obligations. A profile failure cannot make every such positive Unqualified.
+
+For Simple, retain its actual same-pass branch semantics. The raw factory currently knows both complete raw and live Reader. Replacing raw with a concrete bounded WordXmlInput requires the actual selector's complete algorithm, byte-window predicates, Empty-root behavior, source retention and mapped-call arities to be reconciled. Ordered result uses its real existing synthetic semantic paragraph buffer directly from result chunks. Flat result uses the same Reader that read its actual run Start. These are precise required transformations of existing substantive code, not claims of available APIs. This bounded packet identifies their input/continuation spine but does not select an uninspected cursor generalization.
+
+## Next exact callable debt and INT recommendation
+
+Seal this normal reduction for independent assessment. The smallest next investigation is the defining Source141 ControlSourceCursor capture_element and field_input methods and their actual direct slice-proof helpers, plus the exact full selector remainder when Simple adaptation is selected. Root must provide those finite ordinary definitions before they are read. They determine whether private generic observation can be factored with the actual genuine slice projection while plain chunks receive no observation, or whether a different concrete shared grammar arrangement is required. No new callback framework, extra trait, new input enum or mapped public generic is approved here.
+
+The two real future core instantiation equations are exact: existing production raw subtree/slice callers give R=&[u8]. Actual prepared-reference measurement over the producer-owned bounded descriptor stream gives R=WordXmlInput<'_> and reaches T12003 for flat Simple or T21590 for paragraph/Complex. Both call the same selected public plain2/common4 algorithm. Until the actual producer and lower parser bridge are implemented and assessed, equation two is prospective and UNIMPLEMENTED. It is not satisfied by ordinary admit_word_input, type existence, a toy test, completed output split into slices or a fake Start.
+
+No further source definition is requested inside this ended normal pass. Independent assessment may accept this bounded reduction with those explicit readiness gates, or identify a concrete missing contract. Source approval, F353 claim, full two-family parser closure and runtime evidence do not follow.
+
+
+## Q-S961-INT-739, hand completed derived measurement to copy preparation
+
+The bounded prepared-producer author found a missing private handback in adopted contracts. G4 CONTRACT35 obtains prepare eligibility through map/facts, with its unchanged four operands, while complete at37 first receives chunks. Complete-image CONTRACT55-61 defines DerivedFieldImage with facts, raw_len, atoms and producer but no completed derived measure, and75 requires an actual derived parse. Semantic closure CLOSURE-MATRIX109-150 returns Measured and keeps prepare/complete without specifying how that actual completed current/summary reaches the row. Original facts.current cannot stand in for changed derived current. Root inspected those exact declarations.
+
+INT adopts a bounded private record amendment: stage the actual same-window completed DerivedFieldMeasure in that same genuine derived image/map row after measure succeeds, bound to its actual operation, collector, current owner, frame and complete image. Existing prepare consumes its eligibility through that row, without new parameters, public certificates, ambient queues or renewed grants. Exact clipping, clone/move, error, live revalidation, no-copy/replay and once-per-actual-buffer rules must be specified in the normal producer contract and independently assessed before dependent source. Actual materialization remains the sole earning event. Register this F353 remediation in S96.1. Source/type/borrow/fullmetric/runtime/G3/G4/funding/provider/formal/final remain open. NextQ740.
+
+
+F353 Q694 bounded parser/cursor bridge adopted after normal10/24 direct pins and reproduced18-site equation, different independent0 defects,0 smells,0 nitpicks, report SHA2563f44b5694dd41b57240f6c7cd885687d6200d8bc149c3c03661dd788de3cc6a4. Existing five-input paragraph takes one optional concrete frame instead of the cursor operand, using its same cursor, genuine remaining projection and substantive existing mapped capture method item. Noncapture proofs take actual nongeneric remaining/logical observations with old checks and arities, decoder confirmation stays slice-only. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q694-CURSOR-BRIDGE-ROOT-ADOPTION-20261123.json. Full private/protected caller census, HRTB/borrow compilation, complete Simple adaptation, actual prepared producer/full metric and genuine two production Reader instantiations remain required before source acceptance. No F353 approval, source lease or formal status change. NextQ740.
+
+
+### Adopted Q694 bounded parser/cursor bridge
+
+# F353 Q694 concrete parser and slice-cursor bridge
+
+NORMAL DESIGN END at seal. This selects a bounded private callable bridge for different assessment. It does not supply source afterimages, source approval, a prepared-copy provider or an implemented second production instantiation. Source141 is Root's selected historical qualified private lower image, not current canonical source. Earlier sealed packets remain immutable.
+
+## Actual blocker and selected split
+
+The existing paragraph grammar receives Reader<&[u8]> and an optional mutable ControlSourceCursor at T21486-21492. It has eighteen direct Reader-consuming cursor calls across five methods. Simply generalizing Reader to Reader<R> and passing cursor=None for a new chunk caller does not type-check the existing slice-only calls. The generic body must not contain a call whose concrete Reader type contradicts R.
+
+Select two different operations because the actual bodies require different things. Substantive mapped capture keeps its existing concrete method and source4 call. Noncapturing proof consumes actual immutable position operands, not a mutable Reader or capture callback. A single concrete optional paragraph observation frame replaces the existing optional cursor operand. No new reader enum, trait, purpose flag, public API or forwarding facade is added.
+
+The actual mapped capture remains ControlSourceCursor::capture_element at D3466-3544, accepting Reader<&[u8]>. Its actual source/input/registry checks, physical/opening calculations, trim mode, one capture_element_with_source_ranges call, fixed-point fallback, nonlinear map, publication-window transport and WordFieldInput construction remain in that SAME substantive method. It is not moved into a callback wrapper or made into a generic mapped public API.
+
+## Concrete private callable shapes
+
+The following are prospective private definitions in the existing lower source files. They express ownership and callable types, not compiled source.
+
+```rust
+#[derive(Clone, Copy)]
+pub(crate) struct CursorReadPosition<'a> {
+    pub(crate) remaining: &'a [u8],
+    pub(crate) logical: u64,
+}
+
+pub(crate) struct ParagraphSourceObservation<'cursor, 'input, R> {
+    pub(crate) cursor: &'cursor mut ControlSourceCursor<'input>,
+    pub(crate) remaining: for<'view> fn(&'view R) -> &'view [u8],
+    pub(crate) capture: for<'c, 'i, 'r, 's, 'event> fn(
+        &'c ControlSourceCursor<'i>,
+        &'r mut Reader<R>,
+        &'s BytesStart<'event>,
+        u64,
+    ) -> Result<(Vec<u8>, Option<WordFieldInput>)>,
+}
+```
+
+The cursor input lifetime and actual Reader backing lifetime are independent. Only the existing cursor proofs can establish correspondence. The function pointer may not identify those domains by type or equal bytes. The frame has no Reader/event/output/Vec reference and owns no cursor or map. Its three fields have actual duties today in the supplied slice grammar. R is the actual Reader type, not another generic policy. The eventual source must genuinely instantiate the grammar and core with both &[u8] and actual prepared WordXmlInput before this generic can ship. A None type instantiation in a toy test does not satisfy that requirement.
+
+The existing substantive paragraph entry becomes generic in R: BufRead and replaces its current optional cursor operand with Option<ParagraphSourceObservation<'_, '_, R>>. Its reader, scope, root and WordParagraphReadOutput operands otherwise retain their existing roles. Counting self-free associated entry operands, it still has five. No forwarding entry is added. Actual existing crate-private callers construct frame literals at their genuine slice entry sites. Other caller changes must be enumerated before source approval, including protected calls. This contract does not grant an old test-body adapter.
+
+A mapped ordinary slice call supplies the SAME actual mutable cursor borrow and these actual values:
+
+```rust
+remaining: |remaining| *remaining,
+capture: ControlSourceCursor::capture_element,
+```
+
+The noncapturing closure coerces to a function pointer and returns the actual dereferenced remaining slice. It captures nothing and constructs no bytes. The second value is the actual existing substantive method item, not a newly written function that forwards. A chunk grammar call supplies None for the entire observation operand. An ordinary unobserved slice call also supplies None. No arbitrary external caller can construct this private frame, choose a fabricated slice or request a new channel combination.
+
+At a mapped capture site the generic body borrows frame.cursor immutably, copies frame.capture, and calls that R-typed function pointer with the SAME actual Reader, Start and opening_start. The generic call type is valid for R without referring to a concrete slice method inside the generic branch. The actual slice constructor can coerce the existing method because there R=&[u8]. There is no function pointer value or frame constructed for R=WordXmlInput. With no frame, the existing plain capture call executes on Reader<R> through Q694 common4.
+
+## Nongeneric proof operands and signatures
+
+At each noncapture site obtain CursorReadPosition by calling the actual frame.remaining on reader.get_ref and recording the same actual reader.buffer_position. This temporary loan ends at the actual proof call. Never retain the remaining slice across a mutable Reader read, capture or reset. The position is a borrowed observation, not an input grant.
+
+The existing substantive methods change only their Reader operand to CursorReadPosition. Their other operands and return types stay exact:
+
+| Existing method | Prospective operands, including self where present | Width |
+|---|---|---:|
+| reader_input_origin | input: &[u8], position: CursorReadPosition | 2 |
+| unchanged_capture_range | &self, position, captured: Range<u64>, raw: &[u8] | 4 |
+| captured_map | &self, position, captured: Range<u64>, raw: &[u8] | 4 |
+| field_input | &self, position, captured: Range<u64>, raw: &[u8] | 4 |
+| simple_header | &self, position, opening: Range<u64>, start: &BytesStart, prefixes: &[String] | 5 |
+| simple_selector | &self, position, captured: Range<u64>, raw: &[u8] | 4 |
+
+These remain substantive methods. No old-signature forwarding facade or parallel proof algorithm is selected. Actual private caller signatures must be reconciled before source. A protected caller conflict is a stop requiring a concrete solution and Root ruling, not permission to change an old body silently.
+
+D3185-3194 supplies the complete actual origin proof. Retain input.len().checked_sub(position.remaining.len()), checked actual input-pointer-plus-physical equality with the ACTUAL remaining pointer, checked conversion of position.logical and physical.checked_sub(logical). Accept only zero or the actual three-byte BOM case with the original starts_with check. There is no decoder predicate in this existing helper. Do not add one, infer origin from offsets alone or replace the pointer check with content equality.
+
+D3557-3573 first gets the actual cursor input, calls that SAME origin calculation, performs the same checked captured-start/end translation and verifies unchanged bytes only AFTER provenance is established. Equality verifies the real producer's transport. It never discovers source identity. D3546-3555 retains field-origin availability, checked range proof, actual source_map.slice and Arc construction with the same optional failure convention. D3649-3659 retains initial_delivery and actual registry Arc clone only after successful captured_map.
+
+D3662-3700 retains projected_aliases and actual cursor input guards, checked logical conversion, exact full-input suffix-length and pointer relation, checked opening conversion, actual binary-search key, complete opening and original width checks, actual source_map.original_range identity and header.matches_attributes. It then returns the SAME real header clone. It is not replaced by a range/name/model heuristic. D3602-3621 retains selector_ready, unchanged capture proof, actual selector lookup, whole-span match and exact ordered/result handback.
+
+Scalar acquisition from the actual Reader is pure, but it can occur before a guard that formerly prevented a later pure getter. All checked conversions, predicate order, allocation, map lookup and None/error decisions stay inside the same substantive method in their old order. Do not claim identical instruction counts or measured funding from this extraction. There is no new fallible read, allocation, decoder or attribute work in constructing the borrowed observation.
+
+## Exact eighteen-site replacement equation
+
+Root's finite census is lexical plus direct context inspection for actual paragraph T21486-22351. It is not a global AST or caller census. The exact selected replacements are:
+
+| Reader method calls | Source lines | Replacement |
+|---|---|---|
+| capture_element, five | 21561, 21588, 21642, 21721, 21944 | Invoke actual frame.capture on frame.cursor with SAME Reader/Start/opening |
+| captured_map, six | 21652, 22151, 22156, 22161, 22166, 22171 | Same substantive cursor method with actual ephemeral CursorReadPosition |
+| field_input, five | 21728, 21823, 21873, 22046, 22088 | Same substantive cursor method with actual ephemeral CursorReadPosition |
+| simple_header, one | 21857 | Same substantive method with actual ephemeral position and existing opening/Start/prefixes |
+| simple_selector, one | 21880 | Same substantive method with actual ephemeral position and existing capture/raw |
+
+The sum is 5+6+5+1+1=18. All original branch guards remain: ordinary output gates, source_facts deferral, text-facts gates and post-event map extension. Do not route every capture through nonlinear mapped capture. Simple at T21867, Ruby T21819 and the other original plain captures remain plain first, with their original separate fixed-point field_input/captured_map afterward where requested. Using frame.capture there would widen old proof and is forbidden.
+
+The slice capture method itself retains its old behavior. Its fixed-point fallback D3493 now constructs the same actual CursorReadPosition from its concrete slice Reader and invokes the changed field_input signature. Its nonlinear source4 call stays concrete and unchanged. It does not call generic public mapped capture, reconstruct a Reader or bypass core backing/BOM proof.
+
+## Selector confirmation and raw subtrees
+
+D3579-3600 confirm_standalone_paragraph remains concrete Reader<&[u8]> with its existing signature and body. It is not one of the eighteen generic paragraph sites. Its decoder equality, full suffix geometry and real root opening remain unchanged. No decoder boolean is added to CursorReadPosition. Existing slice callers perform actual confirmation before the paragraph as they do now. The generic grammar later sees the SAME selector_ready state in its borrowed cursor. Prepared plain chunks have no cursor and cannot claim selector readiness from that state.
+
+The generic body must distinguish frame operations from ordinary cursor operations. For methods that do not take Reader, reborrow the SAME actual cursor field directly. No Deref forwarding implementation is added. When an existing raw-subtree parser receives control_facts, pass a short reborrow of frame.cursor at the original callsite and end that borrow before accessing the frame again. That subtree still constructs/uses its own actual Reader<&[u8]> over the captured raw Vec. It constructs its own real observations from that Reader as required by the adapted nongeneric methods. Never apply the outer frame.remaining to a child slice Reader or use the outer position to qualify child bytes.
+
+This preserves actual control/revision/hyperlink/raw-subtree semantics and the same passed cursor, not a cloned cursor/map or new delivery. Imported subtree helper bodies were not granted or followed. The finite census explicitly limits itself to direct reader operands. A later full source caller check must reject any undiscovered direct incompatible Reader call before approval. It does not authorize assuming such a call is harmless because the new chunk request is None.
+
+## Simple factory bridge and ordinary route priority
+
+The existing Simple flat factory T11999-12012 always plain-captures a run first, then optionally uses cursor.field_input. Its mapped input still creates the actual cursor only at its original T11991 point, after the real selector/ordered/nested work. Do not hoist cursor construction or its possible errors before those old branches. Once that genuine cursor exists, the SAME nongeneric position proof permits its field_input call to type-check with the actual Reader<R> and a genuine slice accessor. The plain prepared request carries no observation and obtains no cursor. No nonlinear capture callback replaces its original plain capture.
+
+Changing the Simple input/Reader signature and all byte-window/selector/Empty-root branches is a separate complete grammar input contract. The present bridge removes the concrete slice-cursor obstacle at its known flat capture edge, but does not claim the whole Simple factory was already generalized. Actual prepared producer, bounded input, complete selector adaptation and full-summary/current handback remain separately documented gates. An unsupported implementation cannot make mandatory Simple positives disappear.
+
+## Borrow, error, work and no-observation behavior
+
+The frame stores the original mutable cursor loan for exactly the same grammar call scope as the old cursor operand. It adds two statically known function pointers, no Arc clone, Vec, registry, heap allocation or model field. Copy pointer values before short cursor reborrows. The capture call needs an immutable cursor borrow and mutable Reader borrow over disjoint actual objects. End its remaining-slice observation before capture. After capture returns, create new post-read position observations from the updated SAME Reader at the original sites. Event/Start storage stays live under the old reusable buffer schedule.
+
+Noncapture proof methods retain their old Option conventions and exact map/Arc allocation sites. Capture retains its old outer Result and core error ordering. New frame construction has no failure branch. Old Reader/Writer/parser/admission errors still precede optional new metadata failures within the actual adopted owner boundaries. No correspondence absence becomes healthy zero, completed source or permission to reset a ledger.
+
+For actual None ordinary routes, there is no frame, cursor getter, capture callback, map/proof lookup, source-role activation, clone or new accounting allocation. The existing actual plain parser/capture work still runs. Fixed Option/frame layout, generic code, function-pointer calls and pure getter costs are real and unmeasured. This is not full allocation/stack identity or a funding claim. There is no new byte/attribute/parser scan.
+
+The Q694 core common body remains four operands. Its public widths plain2/mapped4/birth4/checked-source5/accounted-birth6 and genuine slice-only core getter remain unchanged. This lower paragraph frame is not the core CaptureChannels and supplies no checked-source/birth/physical mode. Its mapped function pointer executes the existing ordinary source4 family only. A chunk no-frame call invokes public plain2 once and obtains no source transcript.
+
+## Acceptance and remaining gates
+
+The bridge is concrete at the actual direct sites and preserves one grammar, one core emitter and existing mapped proof. Eventual source must enumerate every changed private proof caller and paragraph initializer across the allowed files, preserve every old test body/assertion and resolve any protected caller without an undeclared adapter. No source-ready claim follows from this contract alone.
+
+The actual two production instantiations remain mandatory and unimplemented: existing real slice grammar/capture R=&[u8], and actual prepared-reference measurement over real producer-owned bounded chunks R=WordXmlInput<'_>. Actual Start and SAME Reader must reach the existing flat Simple or paragraph run capture path. Ordinary chunk admission, a fake Start, coalesced final bytes, equal backing, a test double or an unused monomorphization cannot discharge the second.
+
+Prepared producer/G3/G4, complete Simple/Complex metric completion, real current/summary parity, storage/funding, Native/upper/dependency qualification and all local/source/runtime/formal/final gates remain open. Different contract assessment is required. NORMAL END.
+
+
+## Q-S961-INT-740, correct tracked F353 contract prose at line1331
+
+Actual prose_check flags the newly mirrored sole-plan line1331 for a prose semicolon. INT adopts a sentence separator correction in that tracked copy only. The exact before/after is recorded in .claude/scratch/S96.1-restart-20261116-1/F353-Q740-Q743-PROSE-CORRECTION-20261123.json. Preserve original sealed normal/review operands. No product or substantive contract change, source execution or acceptance follows. Register this F353 remediation in S96.1 and rerun the prose gate. NextQ741.
+
+
+## Q-S961-INT-741, correct tracked F353 contract prose at line1357
+
+Actual prose_check flags the newly mirrored sole-plan line1357 for a prose semicolon. INT adopts a sentence separator correction in that tracked copy only. The exact before/after is recorded in .claude/scratch/S96.1-restart-20261116-1/F353-Q740-Q743-PROSE-CORRECTION-20261123.json. Preserve original sealed normal/review operands. No product or substantive contract change, source execution or acceptance follows. Register this F353 remediation in S96.1 and rerun the prose gate. NextQ742.
+
+
+## Q-S961-INT-742, correct tracked F353 contract prose at line1359
+
+Actual prose_check flags the newly mirrored sole-plan line1359 for a prose semicolon. INT adopts a sentence separator correction in that tracked copy only. The exact before/after is recorded in .claude/scratch/S96.1-restart-20261116-1/F353-Q740-Q743-PROSE-CORRECTION-20261123.json. Preserve original sealed normal/review operands. No product or substantive contract change, source execution or acceptance follows. Register this F353 remediation in S96.1 and rerun the prose gate. NextQ743.
+
+
+## Q-S961-INT-743, correct tracked F353 contract prose at line1371
+
+Actual prose_check flags the newly mirrored sole-plan line1371 for a prose semicolon. INT adopts a sentence separator correction in that tracked copy only. The exact before/after is recorded in .claude/scratch/S96.1-restart-20261116-1/F353-Q740-Q743-PROSE-CORRECTION-20261123.json. Preserve original sealed normal/review operands. No product or substantive contract change, source execution or acceptance follows. Register this F353 remediation in S96.1 and rerun the prose gate. NextQ744.
+
+
+## Q-S961-INT-744, bind the real copy core to the explicit joined frame
+
+The prepared-producer author found a second missing exact private callable. Frame-routing CONTRACT113 requires a substantive private joined composition body with the same frame, but supplies no exact declaration. Actual Source141 document.fixed.rs7356-7379 compose_sources_classified accepts only pieces and builds assembly internally. Scalar-lock CONTRACT15-40 and semantic closure CLOSURE-MATRIX168 require explicit stack ownership, so public calls or ambient frame presence cannot supply that missing argument. Root inspected the exact actual core and adopted routing row.
+
+INT adopts the minimal private reconciliation: refactor that existing substantive classified copy core to accept the genuine already-built SourceAssembly and actual borrowed ProducerCallFrame. Existing public ordinary and additive entries own their real root frames, while actual private joined callers pass their existing frame. Preserve source_assembly once in original order before sticky/admission, actual typed errors, all old guards and one prepare/complete/materialization algorithm. Producer facts and completed measurement stay in that private assembly/map channel. No public argument, new forwarding-only facade, ambient frame or second copy. The exact return/signature/caller and both-outcome Pending equations require the normal producer contract and different assessment before source. Register this F353 remediation in S96.1. Source/type/borrow/caller/fullmetric/runtime/funding/provider/G3/G4/formal/final remain open. NextQ745.
+
+
+## Q-S961-INT-745, preserve standalone and joined pending copy frontiers
+
+Prepared-producer both-outcome analysis found a missing return boundary after Q744. G4 CONTRACT47 and sole-plan820 require standalone metadata Pending to finish old checks/reservation then return Err before materialization. A joined Pending instead needs the real unqualified temporary copy for later old errors. Routing CONTRACT113 preserves that distinction, while scalar-lock CONTRACT18-25 supplies frame identity and Pending only. The proposed shared Source-returning classified core cannot choose those distinct copy outcomes from frame presence or serial without an undeclared mode. Root adopts this cited gap without inventing such a flag.
+
+INT selects the minimal substantive preparation and owned pre-copy handback. The common preparation performs old checks/reservation once and returns before copy. Actual standalone and joined callers make their existing G3 continuation choice at that genuine boundary, followed by one shared substantive actual copy completion where required. No check replay, purpose flag, callback, ambient owner, second buffer or public argument. Explicitly amend Q744 prospective private return/callable in the normal contract, with exact old-only versus qualifying G4 transaction, error/partial-effect and allocation ordering. Different assessment and Root adoption precede source. Register this F353 remediation in S96.1. Full producer/borrow/caller/metric/runtime/G3/G4/funding/provider/formal/final gates remain open. NextQ746.
+
+
+## Q-S961-INT-747, name the shared Simple selector and byte append APIs
+
+Independent Simple contract pass1 found1 defect,0 smells,0 nitpicks, report .claude/reviews/F-X353-q694-simple-input-adaptation-contract-pass-1.md SHA256d79844b72ecd49f48169f158fdd928bf432b905f140802a95c290c33118217c0. D1 cites PROPOSAL19/39/91: new byte append and shared selector have duties/operands but no exact names, receivers, output or return/error handoffs. Root fully read the report.
+
+INT adopts the recommendation to select exact substantive method/function signatures and ordinary/prepared equations. Keep the ordinary selector signature/coercion, same Reader/config/count/error projection and one shared loop. Preserve old source-copy allocation placement and no new recoverable ordinary append failure. An exact bounded normal correction, independent affected assessment and Root adoption precede source. No new source or protected body change. Register this F353 remediation in S96.1. Full Complex/producer/source/runtime/funding/provider/formal/final remain open. NextQ748.
+
+
+F353 complete Simple input adaptation and Q-S961-INT-747 callable correction adopted after normal10/29 direct pins and correction5/5 pins authenticate, full19-call equation reproduced, and different affected pass2 at0 defects,0 smells,0 nitpicks. The original pass1 D1 remains historical. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q747-SIMPLE-ROOT-ADOPTION-20261123.json. One concrete input grammar, protected ordinary selector/coercion/EOF/error and late source-copy order, exact append_to and shared selector signatures govern. Current stays provisional until full factory/whole-window completion. Full Complex/producer/source/caller/type/borrow/runtime/funding/provider/G3/G4/formal/final remain open. No F353 whole-plan approval, source lease or formal status change. NextQ748.
+
+
+### Adopted Simple input adaptation with Q747 exact callable correction
+
+# F353 Q694 complete Simple input adaptation contract
+
+NORMAL DESIGN END at seal. This is a concrete private adaptation against Root's qualified private Source141 lower snapshot. It is not source implementation or current canonical behavior. Root owns shared records, identifiers, source authorization and Rust/artifacts. The prior prepared-reader and cursor-bridge packets remain sealed.
+
+## One substantive factory and unchanged outer widths
+
+Keep parse_simple_field(raw: &[u8], scope, mapped) at width3 and parse_simple_field_with_summary(raw: &[u8], scope, prepared_header, prepared_selector, mapped) at width5. The latter still calls the real body, then performs its actual mapped.register(field) only after successful Some, at T11797-11799. It retains real registration work and is not replaced by a forwarding facade.
+
+Change the SAME substantive parse_simple_field_body input from &[u8] to concrete WordXmlInput. Add only an optional actual metric-output borrow as its sixth operand. Existing with_summary constructs Contiguous(raw) at its one ordinary body call and passes no metric output. The actual prepared measurement entry passes the genuine bounded Pieces input, real initial scope, no prepared header/selector, no mapped input and its fresh local metric observation. There is no new grammar generic, reader trait, reader enum or duplicate Simple parser.
+
+The body constructs one Reader<WordXmlInput> from an unchanged Copy of its actual input, keeps trim_text(false), reads the actual root Start/Empty and preserves the original root qualification and header behavior. Metadata and the existing selector each receive their own actual cursor copy where their preexisting passes require it. These are real existing passes, not a new input scan hidden as an adapter. The same body Reader that reads a run Start calls plain capture on THAT Reader and Start, then parses its actual emitted run Vec.
+
+WordXmlInput::Contiguous is the actual existing slice, not a copied buffer. Reader<WordXmlInput> over it must qualify against old slice fixtures. Existing captured-run parsers still use their real emitted Vec as Reader<&[u8]>. Thus eventual core capture has actual production slice and actual WordXmlInput consumers. Only a genuine prepared producer reaching the body with bounded pieces satisfies the second prepared instantiation. Type existence, ordinary chunk admission and toy calls do not.
+
+## Bounded input operations and real copies
+
+Use the adopted checked WordXmlInput window representation, with len/chunks respecting the same bound. The private body accepts only Contiguous ordinary input or an actual checked bounded Pieces Field window. It does not accept an unvalidated arbitrary concatenation and invent a size. Ordinary Contiguous length is its actual slice length. A bounded Pieces length is its checked actual remaining byte bound. No new allocating chunks() call is used merely to obtain that scalar.
+
+Add one substantive append operation on the existing concrete WordXmlInput for real byte copying into an existing destination Vec. Contiguous extends from the same slice. Pieces iterates its actual clipped descriptors through the exact remaining bound and extends from those borrowed bytes. It does no XML/attribute decode, new reader or preliminary Vec. The operation serves two actual duties: the existing successful Field-source constructor and the existing synthetic ordered-result paragraph buffer. It is not a wrapper that forwards to another producer.
+
+Do not coalesce a whole Field before parsing. In each actual successful Field::parsed argument at T11765, T11903, T11978 and T12065, replace the old raw.to_vec expression with the actual source Vec copy from the same input at THAT late evaluation stage. Preserve earlier header/selector/subtree/admission/instruction-materialization order. Prefix ownership conversion and cache retention stay at their old stages. Infallible existing source Vec allocation/allocator-abort limits are disclosed, not converted into new recoverable errors or free storage.
+
+Ordered results also retain their real normalized_xml copy from the actual result window at T11908. That is another genuine old semantic copy, not an ignored new intermediate. The actual semantic paragraph and source copies can each approach the Field size. Their Reader, Writer, copy, model and drop costs remain real and unmeasured.
+
+## Header, Empty and late None
+
+SimpleFieldHeader::read at T11685-11714 stays the same substantive header parser. A started root uses empty=false and preserves a syntactically present empty name until the original late checks. An Empty root uses empty=true and retains its original early syntax/name rejection. Prepared header reuse remains only the existing actual ordinary caller's handback. The new metric entry supplies None, so it cannot invent a header from an earlier Field/model.
+
+parse_empty_simple_field keeps its existing four operands plus an optional fifth metric observation. Its raw operand becomes WordXmlInput. Its two existing ordinary production calls adapt the actual input to Contiguous or pass the body input, and pass no observation. No protected direct caller was found in Root's finite two-file census. The helper still reads header, returns early None on absent syntax, reads actual metadata, admits the empty cache, materializes instruction, performs the late source copy and constructs the real Field in the same order.
+
+A metric Empty success observes the actual qualified Empty event in the body, with its actual before/after positions. It has no invented End. Only exact selected-window coverage, actual admission candidate and complete successful Empty factory can become Measured. Merely reading an Empty name does not grant a source role or credit.
+
+Started ordinary paths preserve late syntax.name.is_empty checks at T11873, T11947 and T12035. Do not move them before the genuine ordered paragraph, nested paragraph or flat run pass. Their earlier namespace/read/admission errors must still occur. Metric observation is a real optional output, not an early bypass flag.
+
+## Selector sharing with protected coercion intact
+
+Keep the existing simple_result_ownership(raw: &[u8], prefixes, initial_start) signature and return exactly. This preserves the old byte-array-to-slice coercion and all protected call expressions. It still owns actual Reader construction, trim configuration and SelectorFailure-to-OxmlError conversion. It is not an added forwarding-only facade.
+
+Factor the SAME substantive selector event loop into a private concrete reader operation with four operands: &mut Reader<WordXmlInput>, prefixes, initial_start and an optional completion observation borrow. The old selector constructs Reader<WordXmlInput::Contiguous(raw)> and passes no completion output. The prepared factory constructs the selector Reader over the actual bounded input and passes its actual output. Both execute the one shared loop, original action classifier, context stack and namespace/error schedule. No extra XML/semantic scan is introduced. The diagnostic selector count increments once per actual loop call as before.
+
+Retain every actual Root, LeadingData, Traverse, Consume, Empty and End branch at T12751-12853. read_to_end_into remains at its original reached cases. A positive ordered decision cannot suppress a later namespace error. Started unknown owners remain consumed rather than recursively inspected. The original before position, contexts.pop/empty stopping point, buffer.clear, EOF and final map_err stay in their order.
+
+The protected EOF result is deliberately reversed after leading data: raw.len()..opening. The existing ordinary selector still returns that exact tuple, including T32580-32581. Do not replace it with a checked window Err, clamp it, change start/end or modify that test. Ordinary Contiguous subslicing in the factory retains its old direct slice operation and error/panic boundary. This contract does not infer a public accepted fixture from the selector-only observation.
+
+Only the metric request additionally records the actual first root action position and actual End completion after the old context stack empties. Store actual u64 positions until the metric's final checked conversion. EOF does not set completion. Do not allocate/record completion or acquire a new after-position on an ordinary no-output selector call. The output is captured at the SAME paid events, with no reader replay. The actual qualified body-root position and selector-root position must agree before final metric success.
+
+A metric request whose actual selector returns an invalid/reversed result or lacks completed whole-window evidence is Unqualified, with no entitlement. It preserves any earlier real selector Err and does not clear Pending. It does not turn the ordinary selector or ordinary factory into a new Err branch. The actual old owner operation must still complete its own old semantics before outward pending handling. Complete mandatory ordinary Simple positives remain in the denominator.
+
+## Conservative byte probe across pieces
+
+The ordinary Contiguous possible_nested expression keeps its actual fldChar and fldSimple byte-window probes plus source_has_note_reference_name. The old note helper retains its signature and all three literal name patterns from T26916-26925. It is a conservative byte predicate, not a semantic owner proof.
+
+For Pieces, implement that SAME disjunction over the actual result window with a fixed rolling suffix of at most16 bytes, because footnoteReference is17 bytes and the other selected patterns are no longer. Test the exact five existing patterns, including fldChar and fldSimple, across every actual chunk boundary. Match comments/opaque occurrences exactly as the old conservative byte probe does. Decode nothing and do not qualify namespaces or owners from a hit. Preserve boolean short-circuit semantics where practical and count all real byte/pattern work. No decoded String, XML Reader, attribute iterator, heap buffer or coalesced result is introduced.
+
+The new byte traversal runs only on actual Pieces in this branch. Ordinary slice callers retain their existing pure probes and no new suffix state or collection allocation. The shared literal pattern definitions may be factored in the same source file without another module/API. A miss must be identical to the complete contiguous byte disjunction, never a per-chunk-only search that drops split names.
+
+## Ordered and possible-nested branches
+
+Preserve their actual sequence. Select result bounds, run actual admit_paragraph_result_field_input, derive actual mapped result_input only where genuinely supplied, construct the real ordered paragraph, compute actual cache, preserve late name None, read metadata and perform full initial admission before instruction/source/model/cache construction. The possible-nested branch still produces its one canonical paragraph before any flat run pass. No separate new paragraph parse is added after an unneeded flat pass.
+
+Change parse_ordered_field_result's raw operand to WordXmlInput at the same width3. Its three production caller sites are T6927, T11867 and T11946. The existing normalization caller supplies Contiguous(&xml). The Simple body supplies its actual checked result window. No protected direct caller was found in the finite census. Keep its actual prefix selection/MissingElement error, opening shell, prefix_bytes, closing shell and mapped.with_shell operation. Append actual result chunks directly into THAT synthetic paragraph Vec at T12872. Do not first create a second result Vec. Its real slice Reader and paragraph parser remain at the original stage.
+
+Change document::admit_paragraph_result_field_input's xml operand to WordXmlInput at the same width5. Use the actual checked domain length. Preserve D9301's reversed/out-of-domain/before-opening guard and its actual fallback admit_word_field_input on the SAME input. The fallback does not become a new refusal or new grant. For valid bounds retain WordSourceReader::SimpleParagraph and its exact opening/result coordinates.
+
+Change admit_actual_field_reader's xml operand to WordXmlInput at width4. Preserve real inherited declarations, one existing plan_capture_with_context call on the SAME input, capture.admit(actual_length, pool), actual Arc constructors, existing classified admission on the SAME input and exact record_word_source_failure. Existing planner/classified entries already accept WordXmlInput in the supplied definitions. No downstream algorithm is altered or assumed beyond those visible call types.
+
+Its other actual caller is admit_revision_field_input at D9278-9289. Keep that helper's width4, require_author, source role and existing admission/error order. Only its actual D9285 argument becomes Contiguous(xml). Root's finite two-file inventory gives exactly two actual-reader callers and no protected tests. No revision parser or wrapper is introduced. Resource recording remains only for actual WordSourceFailure::Resource, as D9355-9365 specifies.
+
+## Flat branch and actual mapped proof
+
+The body Reader is concrete Reader<WordXmlInput> on both ordinary and prepared paths. At the original T11991 point only, an ordinary mapped input obtains its cursor from the actual Contiguous slice. Do not hoist this construction before the ordered/nested decisions. The one ordinary body caller always constructs Contiguous. The prepared measure caller passes mapped=None. A caller pairing mapped input with Pieces is forbidden by this private callable contract and must be rejected during source assessment, not silently interpreted as a new mapped input.
+
+At T12003, plain capture runs on the SAME Reader and real Start. Then use the adopted nongeneric cursor position proof with the actual Contiguous suffix of reader.get_ref, actual logical position and actual captured raw. Never project a Pieces chunk as if it were the whole remaining slice. The new metric Pieces path has no cursor, projection getter, field registry or fabricated WordFieldInput. The captured child is still parsed by the actual existing slice-based parse_run_raw_with_input. Cached text, segment properties, result_runs pushes, unknown-child read_to_end, End/EOF and late name check stay at their original stages.
+
+This is not the nonlinear mapped-capture method. Replacing the old plain-first/field_input sequence with cursor.capture_element would widen old provenance and is forbidden. The separate generic paragraph frame contract remains as adopted, with no extra callback framework here.
+
+## Exact provisional current channel
+
+Keep ParsedFieldSummary's two existing fields affine and maxima unchanged. Keep both existing ParsedFieldCache variants Runs and Ordered with their exact existing fields. Keep admit_initial_field_capture's old eight arguments and Result<ParsedFieldSummary> return unchanged. Therefore the protected call at T41331 and its literal Runs construction/coercion require no adapter.
+
+Add two metric-only cache variants. MetricRuns carries the SAME runs and summaries operands plus a reference to the actual caller-owned Cell<Option<usize>>. MetricOrdered carries the SAME paragraph and source_bytes operands plus that same actual output reference. They are real observed cache requests with a concrete output, not boolean mode flags or model quota. No heap, trait, generic or wrapper is added by these variants.
+
+Inside the SAME substantive admission body, normalize only those two new variants to the corresponding old cache operand and retain their output reference locally. Ordinary Runs/Ordered have no output. Perform the existing scope check, current calculation, local source work, nested argument/switch child additions, actual cache summary/extra-summary checks, drawing maxima, ordered paragraph maxima/children, Simple owner cost and final checked affine sum in the exact original order.
+
+Only AFTER T5218 succeeds set the fresh local output to the actual current value computed at T5085-5091, then return the SAME result summary. The successful local calculation already proves current is Some. Do not reverse affine arithmetic, use raw length as current, use OriginalFacts.current, read a model for equality or publish before any old child/maxima failure. The final summary returned is the actual fully completed result, including maxima and child terms.
+
+The Simple body selects a metric cache variant only when it receives its actual metric observation. Every ordinary call retains its old Runs/Ordered construction and no current output. New metric branch cache operands are the exact locally parsed empty/runs/ordered values at the existing admission sites, not another model snapshot. The cell is initialized None for this one actual Field measurement and is not shared across nested Fields or reused as a quota. Existing nested semantic admission remains ordinary unless it has its own actual independent request, which this contract does not add.
+
+## Concrete local observation storage
+
+The actual sixth body operand is Option<&SimpleMetricObservation>. Its concrete private stack storage is three Cells: current: Cell<Option<usize>>, root: Cell<Option<SimpleRootObservation>> and selector: Cell<Option<(u64, u64)>>. SimpleRootObservation is a Copy scalar record with start: u64, opening_end: u64 and empty: bool. The boolean records the actual observed Event kind, not a parser purpose/configuration flag. Initialize all three Cells to None at the one actual measure call. Do not put this storage in a model, registry or Source.
+
+Only after actual Word-root qualification does the body record its actual before-read start and after-read opening_end, with the actual Start/Empty discriminator. The shared selector loop records its own first actual Root-action start and final End position only into a supplied selector output. These are genuine existing events, not a new scan. The cache variant receives only &observation.current. It cannot mark root or selector complete or publish Measured.
+
+Final completion checks checked-convert the actual observed positions after the old factory succeeds. For Empty require root.start=0 and root.opening_end=actual window length. For started Simple require root.start=selector.start=0, root.opening_end<=selector.end and selector.end=actual window length. Require an actual selector End observation. EOF leaves selector None. Every complete current/summary value still comes from the actual admission and returned factory, not from these position scalars. Extra prefix/trailing bytes do not become completed ownership by a numeric envelope.
+
+An arithmetic/conversion failure follows the actual adopted F353 metadata Pending policy after old owner success. It cannot replace an earlier old Err, reset another failure or become a successful zero. Ordinary observation=None requests create none of these Cells and perform no new completion recording. New metric scalar storage/work remains real optional metadata cost, not measured funding.
+
+## Candidate versus final Measured
+
+The cell is provisional even after complete initial admission. A later body constructor/cache/cfg assertion/Result failure cannot yield Measured. The metric entry first requires successful complete factory return Some(field, summary). It then requires actual qualified Simple form, observed root/selector completion of the SAME entire selected window and checked actual raw length. Empty uses its real Empty event extent. Started roots require the same paid selector's real completion. Any actual body/parser/admission Err wins before optional metric handling.
+
+Final DerivedFieldMeasure owns actual form Simple, exact raw length, actual same-admission current and actual returned completed summary. It contains no source buffer, model, key, grant or old-facts substitute. Only that final value may move into the actual producer's DerivedFieldImage/map row after the separately proved same-window binding. A cell value, root count, name, equal model, old current or initial admission success cannot fill that row.
+
+This closes the Simple final handback contract, not Complex completion. Actual Complex grouping, current-owner/transfer/splitter/root checks remain their separate Root-owned contract before final Measured. The same helper's metric cache mechanism can supply only a provisional current there. It cannot by itself approve Complex measurement.
+
+## Protected callers and proof limits
+
+Root's finite Source141 text/document census has19 actual calls: body1, Empty2, selector7, ordered-result3 and initial-admission6. Source141 document contains no occurrences of those five private symbols. This is lexical/direct-context evidence, not global AST proof. Three actual protected test bodies were supplied. Keep them byte-exact: selector_groundwork_simple_bounds_and_full_scan, selector_groundwork_matching_end_precedes_inner_namespace_error and instruction_syntax_keeps_nested_occurrences_and_populated_caches.
+
+All five protected selector call expressions retain the &[u8] signature and implicit byte-array coercion. The protected admission call retains old8arg/return/cache layout. Existing wrapper widths3/5 and register-after-body remain. Production adaptations are enumerated in CALLER-EQUATION.json. A different actual source caller or protected conflict stops source approval before editing. No blanket test adapter is granted.
+
+All changes here are normal contracts. Actual implementation must preserve old diagnostic counts, byte/error behavior and protected functions, then compile and execute meaningful fixed and genuine behavioral controls. No compiler, parser, formatter, test, runtime or source image is supplied now. Real prepared producer ownership, shared-core union, full Complex metric closure, funding/provider/dependencies/Native/full-story/formal/final gates remain open. NORMAL END.
+
+
+# Q747 exact Simple selector and append handbacks
+
+NORMAL bounded correction to the sealed Simple adaptation contract. This closes pass1 D1's two missing callable declarations. It changes no source and preserves the original10 members and ended report. The completed Simple contract is the original normal10 plus this correction, subject to independent affected assessment and Root adoption.
+
+## Exact byte append
+
+Select this substantive method on the EXISTING concrete input representation:
+
+```rust
+impl<'input> WordXmlInput<'input> {
+    pub(crate) fn append_to(self, destination: &mut Vec<u8>);
+}
+```
+
+Its return is unit. WordXmlInput already copies only borrowed cursor/descriptor values, so consuming self consumes that local cursor value and does not move its source/replacement owners. The input lifetime remains the existing descriptor lifetime, and no reference escapes in the destination. The method copies bytes from the same actual clipped remaining domain into the actual destination.
+
+The method implements the actual byte traversal directly. Contiguous extends from the actual slice. Pieces traverses its actual descriptors/index/offset within the already checked remaining bound, appending each real clipped slice. It creates no descriptor Vec, source object, Reader, callback or preliminary byte buffer. It must not call allocating chunks() to obtain these slices. A valid checked input provides the geometry. There is no new XML decode, fallible range validation or recoverable Result in this copy operation. Existing Vec allocation/allocator-abort limits remain real, with no universal allocation atomicity claim.
+
+For the existing synthetic ordered-result paragraph, preserve prefix selection and its old MissingElement error, construct the opening Vec, retain prefix_bytes and construct the old closing string in their actual order. At the exact old extend_from_slice(raw) point call input.append_to(&mut xml), then append the old closing bytes and continue its genuine slice Reader and mapped shell path. The destination is that actual already-existing semantic paragraph Vec. No second result Vec is created first.
+
+For successful Field source and ordered normalized_xml copies, retain the literal raw.to_vec() on the ordinary Contiguous route at its original evaluation point. For a genuine prepared Pieces route, create Vec::with_capacity(input.len()) at that SAME late copy point and call input.append_to(&mut source). Its checked bounded length is already available, and this introduces no new recoverable error. Prefix ownership remains after the source copy. Do not hoist either allocation before actual header/selector/subtree/admission/instruction-materialization/late None checks. Each existing legitimate normalized/source destination stays a distinct actual old semantic copy. The method therefore has two real duties, prepared successful source copying and synthetic result append, while ordinary direct source copying retains its original operation.
+
+## Exact shared selector
+
+Select this substantive private function in the existing text module:
+
+```rust
+fn simple_result_ownership_in(
+    reader: &mut Reader<crate::document::WordXmlInput<'_>>,
+    prefixes: &[String],
+    initial_start: usize,
+    completion: Option<&std::cell::Cell<Option<(u64, u64)>>>,
+) -> std::result::Result<(bool, std::ops::Range<usize>), SelectorFailure>;
+```
+
+The four operands are the real already-constructed selector Reader, actual initial prefixes, existing initial result start and optional actual caller-owned selector Cell. The return is the old ordered/result tuple. SelectorFailure is the existing private error, not a new metadata error type. No reader or input reference is stored in that Cell. Only the actual u64 root-start and completed-End observations from this loop can populate it.
+
+Move the SAME substantive existing selector event/action/context loop into this function. It owns the same diagnostic SIMPLE_SELECTOR_SCANS increment once per real loop invocation. Preserve actual before positions, context pushes/pops, read_to_end_into cases, namespace/helper visit order, clear, matching End and EOF. Old usize tuple arithmetic and the protected reversed EOF tuple remain literal. Optional completion records only at genuine Root action plus the same final End after contexts empties. It performs no new after-position query or recording when completion is None. No second parser or semantic loop is introduced.
+
+The existing ordinary simple_result_ownership(raw: &[u8], prefixes, initial_start) -> Result<(bool, Range<usize>)> keeps its signature, byte-array coercion and old error projection. It constructs its real selector Reader from WordXmlInput::Contiguous(raw), applies trim_text(false), calls simple_result_ownership_in with None and maps SelectorFailure through the SAME OxmlError::from at that ordinary boundary. This existing operation still owns Reader/configuration/error work and is not a new forwarding facade.
+
+The metric Simple body constructs its actual separate selector Reader from a Copy of its genuine checked bounded input, applies the SAME trim configuration, and calls simple_result_ownership_in with Some(&observation.selector). It applies the SAME SelectorFailure-to-OxmlError conversion before normal body Result propagation. This is the preexisting selector pass over that same Field, separate from the real body Reader that later reads and captures run Starts. It does not reuse, reset or repack the body Reader. No selector failure becomes Unqualified or a successful provisional value.
+
+Only actual metric completion, after complete old body success, checked-converts recorded u64 positions and follows its selected metadata-frame failure policy. The shared selector itself introduces no new metadata Pending and has no authority to publish Measured. Existing provisional current and final actual form/raw-length/current/Summary rules remain unchanged.
+
+## Caller and protection equations
+
+The ordinary selector's two production and five protected expressions keep the same old entry signature and coercion. The new metric caller uses only the named shared loop with a genuine output borrow. The original19-call census, three full protected-body hashes and old eight-argument admission/cache shapes remain unchanged. No protected test adapter or broad caller replacement follows.
+
+The byte append is substantive copying, and the shared selector is substantive semantic event processing. No new trait, generic type parameter, public API, input role, root, source certificate or quota is selected. All actual passes/copies/growth/drop and optional observation costs remain real under the same existing F353 work rules. This correction supplies no measured funding or runtime result.
+
+Future source proof must enumerate both actual append duties and both selector callers, preserve ordinary copy/prefix/allocation order, keep one loop and actual diagnostic/error/EOF behavior, and show no new ordinary recoverable append error. Actual type/borrow/compiler/runtime, meaningful fixed tests and real prepared producer/full Complex/shared-core/G3/G4/provider/funding/formal/final remain open. Different affected assessment and Root adoption precede source. NORMAL END.
+
+
+## Q-S961-INT-748, provide the real Source-operation owner at copy completion
+
+Independent prepared-producer pass1 found1 defect,0 smells,0 nitpicks, report .claude/reviews/F-X353-q694-prepared-producer-contract-pass-1.md SHA2569ecdda60e07c948e037c4a75d7e9243f6113886572219fe356c832c767583e0c. D1 cites CALLABLES15/19: completion takes only WordOperationWork but constructs ScopedWordSource, whose actual Source141 materializer clones ScopedWordOperation.identity. Assembly and frame registry/serial do not supply that actual identity. Root fully read the report.
+
+INT adopts the minimal actual-owner channel: consuming PreparedComposedSource completion receives the actual same ScopedWordOperation instead of only its work field, at the same private operand count. Use that owner for its real work transaction and existing Source identity at the actual original construction frontier. No new identity/token/ambient lookup, public argument or second copy. Specify exact owner/caller/lifetime and clone/drop timing for qualifying preparation and OldAlreadyReserved, preserving standalone Pending before materialization and old-only Source-field order. Keep the explicit G4 capacity/generation proof gates. A bounded normal amendment and independent affected assessment precede adoption or source. Register this F353 remediation in S96.1. Source/type/borrow/caller/metric/runtime/funding/provider/G3/G4/formal/final remain open. NextQ749.
+
+
+F353 producer Q-S961-INT-739, Q-S961-INT-744, Q-S961-INT-745 and Q-S961-INT-748 bounded contracts adopted after normal11/13 direct pins plus correction9/5 pins, governing section snapshots and full edit/inverse/diffs authenticate, different affected pass2 at0 defects,0 smells,0 nitpicks. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q739-Q744-Q745-Q748-PRODUCER-ROOT-ADOPTION-20261123.json. Same-row final measured handback, explicit assembly/frame, real reservation-state pre-copy handback and actual Source-operation completion owner govern. Arc-backed capacity/generation/locking stability, same-owner pairing and complete caller/source feasibility remain REQUIRED UNPROVED stop gates. No post-choice new metadata or dropped mandatory positives. Full Complex/source/runtime/funding/provider/G3/G4/formal/final remain open. No F353 plan approval, source lease or formal status change. NextQ749.
+
+
+### Adopted prepared producer with Q748 actual operation owner
+
+# Genuine prepared producer and ownership contract
+
+## Actual spine and prospective producer
+
+Source141 D5829-5836 defines SourceAssembly with borrowed chunks, two maps, coverage, events and checked length. D7404-7509 derives them from actual checked source ranges and actual generated slices. D7356-7379 preserves assembly, sticky refusal, admission, coverage, classified copy reservation and materialization order. D7510-7531 allocates one actual output Vec and moves the real fields. These are existing mechanisms, not evidence that the selected new provider exists.
+
+The consuming reference rewrite owns the actual input ScopedWordSource for the entire operation. The actual shared semantic reference recipe builds replacement Vec locals. Other edit operands remain immutable caller borrows. Borrowed pieces point into those separate owners and feed the existing source_assembly once. No struct stores references into itself. The owners remain live and immutable through assembly, measurement, prepare and completion. A completed output is never split to manufacture a prepared input. No preliminary coalesced derived Vec is built.
+
+Only the adopted complete-image producer can issue a candidate row. The row binds the actual operation, collector, current Field owner, genuine producer kind and exact complete image atoms. Coverage envelopes, names, equal bytes, pointer coincidence and numeric windows cannot issue it. Generated edits outside the shared reference recipe invalidate new qualification while preserving actual demand and old semantic behavior. A shared or opaque image is not relabelled exclusive.
+
+## Actual selected measurement
+
+For each genuine candidate, form a checked bounded WordXmlInput window over the actual assembly chunks, using the actual complete Field range. Pass its real inherited initial scope and the same explicit ProducerCallFrame to measure_reference_derived_field. No cursor, mapped facts or observation frame is requested from Pieces. The same substantive parser must read the real qualified root, capture, construct/cache and finish the full selected window. Simple and isolated Complex remain mandatory positives. The real Simple and Complex completion implementations are separate pending source gates.
+
+The exact call is measure_reference_derived_field(input: WordXmlInput<'_>, initial_scope: &[String], frame: &ProducerCallFrame) -> Result<DerivedFieldDisposition>. Only final Measured contains actual form, entire raw length, same-admission current and completed returned Summary. A provisional current Cell is never eligible. Original facts.current cannot replace changed derived current. NotTyped and genuinely Unqualified supply no new G. An actual metadata failure remains Pending, with Size dominance, rather than becoming Unqualified. Actual parser Result errors retain their old causal location.
+
+## Q739 row handback
+
+Amend private DerivedFieldImage by adding measurement: Option<DerivedFieldMeasure>. The Some value is installed only after successful complete measurement of that exact live row and window in this frame. This is transient metadata in the same real assembly map row, not a public certificate or an ambient queue. Existing four-input prepare reads that row. Do not add an input argument or infer a new Original, publication, model-input or source grant.
+
+The immutable original facts and exclusive original image remain separate from this derived measurement. Entitlement identity and actual demand identity remain separate. An unqualified changed image can consume actual old B with G zero. The measurement itself earns zero. Only a genuinely fresh completed qualifying buffer can earn its original G4 delta once.
+
+
+# Pre-copy transaction and error ordering
+
+## Genuine reservation states
+
+OldAlreadyReserved means actual original classified reservation has committed once. It contains the real assembly/admission fields needed by original materialization, with G and C zero and no byte allocation yet. It does not mean Pending. The clear unqualified or base-only path can have the same genuine reservation outcome.
+
+QualifiedPrepared means actual qualifying staging has reserved the one real destination Vec and staged touched deltas, real field/constructor/map/event/publication ownership and checked capacities. It has not committed new credit or copied bytes. It contains the actual same-row measure and actual owner/frame proofs. These are real reservation outcomes, not caller modes.
+
+At common preparation, preserve old ordering and old incompatible representability errors. New metadata staging failure is merged into the actual frame with Size dominance. It must select exactly one old-only reservation with G and C zero, preserving reached old errors/spend. It cannot replay admission or a committed reservation. If the source cannot stage this branch without replay, that is a stop gate.
+
+## Counter equations
+
+Retain the adopted per-key equations: final allowance L + U + sum(C), final emitted E + D, and each residual B + G - C. Unknown/base spend is first, exact same-owner work follows. Constructor allowance changes only by U. No original semantic current input is renewed. Pending old-only paths have G = C = 0. Preparation, cloning, request, replay, dropping or no-copy paths earn zero.
+
+Qualifying completion consumes one owned packet. Check actual chunk sum and old bounds. Revalidate genuine live operation/current/collector/frame and demand ownership using the adopted registry-release-before-normalization-lock order. Recheck actual sticky owner state, balances, active part and actual generation under its real owner. Commit one staged delta and fill the already reserved destination directly. No new getter, allocation, callback, parse, Result or metadata failure is permitted between that commit and return.
+
+OldAlreadyReserved completion performs the old single semantic Vec allocation and original direct fill only when the real caller continues. It does not reserve again or issue credit. Preserve original Source-field allocation order and infallible allocation limits on this old-only path. A standalone Pending path does not perform that allocation or construct an unused publication Arc. Qualified final Source fields must instead be genuinely prepared before caller choice, as required by adopted G4 staging.
+
+## Explicit Q745 amendment to older G4 CONTRACT37
+
+The older prospective completion clause permits staging changed totals or new metadata capacity during completion revalidation. For this selected pre-copy handback it is narrowed: all newly fallible metadata and required new capacities must be staged before caller choice. Completion may revalidate real owners/balances and refuse through the selected old classified Result, but may not newly record metadata Pending after a standalone caller has selected copy.
+
+This is a REQUIRED source proof, not established isolation. A mutable outer operation does not prove Arc-backed normalized state, retained outputs or other live owner state immutable. Actual capacity and generation stability must be established under the genuine owner and locking protocol. If completion actually needs changed totals, new capacity or another fallible metadata action after the handback, stop for exact ownership/handback/locking closure. Do not silently suppress it, turn it into an old error or drop mandatory positive cases.
+
+## Both-outcome precedence
+
+Actual old source/range/admission/representability errors stay in place and win. Only actual producer-classified normalized-work refusal uses the selected inner Result, with typed SourceCopyFailure classification. Actual source and selected metadata failures retain the outer Result. No string matching or later sticky-state inference. Joined owners run their full old algorithm and preserve earlier or later old failure before metadata. New Pending is neither refunded nor promoted to old model/input work. Native nested-result propagation remains a separate unclosed integration gate.
+
+
+# Measurement custody, clipping and fresh buffers
+
+A same-frame by-value move of the actual assembly preserves its completed measurement only while every real owner, window, generation and immutable borrow remains valid. No replayable token or public measurement constructor exists. Preparing consumes the actual owned assembly handback, then completion consumes the reservation. No packet Clone is selected.
+
+Map clone, slice, append and clipping may preserve immutable original facts, producer geometry, actual demand and existing failure transport. They must not copy the transient ready measurement into another eligible row. Clear measurement in copied/transported rows. A newly complete candidate must be genuinely reconstructed and remeasured in its actual source, operation and frame. Partial clipping has no complete image and cannot give new G. Metadata failure during real transport remains Pending rather than a healthy absent certificate. A by-value exact move is distinct from cloning. Same-map equality is never authority.
+
+The actual prepare reads original owned assembly rows, not a measurement-clearing temporary slice. It stages the needed numeric transaction and exact owner proofs. Clear consumed transient measurement before a Source can leave the local frame. The normal immutable facts/image forwarding contract remains, but a subsequent actual producer must reconstruct its own complete image and actual derived measure. No old-frame readiness leaks through a public Source. This clearing and row traversal require actual source cost/borrow proofs and cannot add a new fallible cleanup after Pending.
+
+Each genuinely fresh successfully completed qualifying destination may qualify under original G4, including a real intermediate later pruned. Reuse of a request, image packet or reservation does not earn. Copying unchanged bytes is not by itself a fresh producer or original-image proof. No-copy and zero insertion earn zero. A real fresh later completion must consume its own genuine reservation and current live owner proof.
+
+Owners are separate actual source, replacement Vecs, caller edit operands and stack frame. Their immutable borrows dominate the chunk input, parser and prepare. The pre-copy packet borrows those owners and frame only locally. Public owned outputs store neither the frame nor WordXmlInput nor borrowed chunks. Drop paths release local metadata without materializing bytes or issuing credit.
+
+
+# Explicit prospective amendments
+
+## Q739
+
+Before: complete-image CONTRACT55-61 private DerivedFieldImage has facts, raw_len, atoms and producer. G4 prepare obtains eligibility through map/facts without a specified completed derived-measure handback.
+
+After: add transient measurement: Option<DerivedFieldMeasure> to that same genuine row. Install only actual final same-window Measured. Preserve original facts, exact producer binding, clipping/failure policy and public/core widths. The custody rules in CUSTODY close its selected normal semantics. No historical sealed document is edited.
+
+## Q744 then Q745
+
+Before actual Source141 D7356: compose_sources_classified accepts pieces, internally builds assembly and returns Source. Routing CONTRACT113 requires actual joins to use the same frame but lacks a declaration.
+
+Q744 prospective intermediate: accept actual already-built SourceAssembly and explicit borrowed frame, returning Source.
+
+Q745 replacement: the same substantive body accepts that assembly/frame and returns owned PreparedComposedSource before copy. Actual callers choose their existing G3 continuation, then one consuming substantive completion materializes if required. No caller mode, forwarding wrapper or duplicate algorithm. CALLABLES gives the exact proposed declaration. The earlier Source-return proposal is superseded only at this private boundary.
+
+## Completion revalidation narrowing
+
+Before: G4 CONTRACT37 allows staging changed totals or metadata capacity during completion before commit.
+
+After for this boundary: newly fallible metadata/capacity is staged before handback and caller choice. Actual owner/generation/capacity stability remains required source proof. Completion revalidation cannot newly create Pending. Any actual need to restage after choice is an explicit stop. TRANSACTION states the unchanged old Result and no-credit/no-replay constraints. This is a bounded prospective amendment, not a claim that all Arc-backed state is isolated.
+
+
+# Real work and source-order obligations
+
+SourceAssembly retains a Vec of borrowed actual chunks, coverage, two real maps and actual events. Constructing it traverses actual pieces and clones/slices/extends selected map data. The producer builds replacement Vec locals through the real semantic recipe. Complete-image atoms, ready-measure metadata and touched transaction entries add real storage and traversal. None is described as free, funded or constant total work.
+
+Measurement traverses each exact selected Field window through the real parser and may construct its genuine late Field source. That late parser-owned source is not the prohibited preliminary whole-derived coalescing. The final publication copy traverses all actual chunks once into one actual destination Vec. This packet claims no measured scan count, RSS result, timing or allocator capacity. Existing old map/Arc infallible-allocation limits remain disclosed rather than relabelled fallible.
+
+Preserve actual old assembly, sticky refusal, admission, coverage and original incurable arithmetic locations. New candidate measurement and eligibility staging cannot make a metadata failure outrank an old failure that must win. Actual normalized reservation still occurs once with its selected genuine staged G4 data or old-only outcome. Exact placement of the new measurement relative to each actual old failure and per-caller later continuation is a required source-order proof, including the actual parser Result from the selected measure. This packet does not infer that reordering is safe from numeric equality or frame identity. Any incompatible placement is a stop requiring an exact contract closure.
+
+Metadata touched-key, contribution, atom and measurement storage is bounded by actual current candidates/events/keys under adopted bounds, never operation history or whole-map rollback. New capacities use the adopted checked reserve policy against actual current length. Actual allocations, field copies, row clearing, locks and live-generation checks require source accounting. Mandatory positives cannot be converted to Unknown to avoid these costs or ownership gates.
+
+
+# Required gates and meaningful cases
+
+This finite normal is not source-ready. The following remain blocking:
+
+- Genuine prepared producer implementation, complete original-image construction and reference recipe binding, including exact physical atoms and actual operation/current/collector proof.
+- Full Simple and Complex metric completion using the same actual Reader, entire selected window, successful constructors/cache, group/transfer/splitter and real completed Summary. Parser bridge adoption alone does not establish it.
+- Exact SourceAssembly/map row layout and measurement transport, full private/protected caller census, lifetime/borrow compilation, actual trait/API widths and old caller compatibility.
+- Q745 no-replay old-only reservation, actual Arc-backed capacity/generation stability, locking order, changed totals and source-field allocation ordering. Any post-choice new fallible metadata requires a stop.
+- Actual source-map generation/current owner live revalidation, source-copy funding, G3/G4 counter evidence, Native typed error propagation and full integrated provider gates.
+
+Required future cases include mandatory genuine Simple and isolated Complex positives, actual changed derived current versus immutable old current, correct inherited scope, shared/opaque root, foreign or wrong recipe edits, clipping, exact move versus clone, old frame replay, wrong operation/current/collector, expired and Local/Exhausted frames, checked-size and real allocation failure, owner generation change, old-only unqualified clear and Pending, standalone Pending zero materialization with old reservation retained, joined Pending real temporary with later old failure, clear qualifying one copy, zero insertion, fresh intermediate completion later pruned, and actual multiple fresh buffers without request/replay earning. Each needs actual producer/admission/frontier witnesses. None has run in this phase.
+
+All existing public signatures, old semantic input/accounting, error ordering and input roles remain. No new source, publication, Original, grant, allowance renewal, crate, module, trait, generic product mechanism, facade or ambient owner is selected. The lifetime parameters in the prospective private declaration describe real existing source/frame borrows, not a new abstract grammar.
+
+The finite actual excerpts prove only the old assembly/materialization spine. Ownership and source feasibility assertions above are prospective obligations. No full F353, G3/G4, funding, provider, formal or final approval is claimed.
+
+
+# Prospective private callables and actual callers
+
+## Q744 amended by Q745
+
+Refactor the existing substantive classified compose body, rather than add a forwarding facade. Its proposed declaration is:
+
+```rust
+fn compose_sources_classified<'s, 'f>(
+    &mut self,
+    assembly: SourceAssembly<'s>,
+    frame: &'f ProducerCallFrame,
+) -> std::result::Result<PreparedComposedSource<'s, 'f>, SourceCopyFailure>;
+```
+
+The new private PreparedComposedSource owns the actual assembly descriptors, real constructor/admission handback, genuine reservation outcome and explicit lexical frame borrow. It owns no borrowed self-field and stores no frame in a public Source or model. Its substantive consuming completion is:
+
+```rust
+impl PreparedComposedSource<'_, '_> {
+    fn complete(self, operation: &mut ScopedWordOperation<'_>)
+        -> std::result::Result<ScopedWordSource, SourceCopyFailure>;
+}
+```
+
+This method owns real reservation consumption, direct one-buffer filling and actual Source field construction. It is not a forwarding alias. Exact Rust lifetime/type compatibility and caller compatibility are required source proofs, not established by this declaration.
+
+Keep adopted G4 prepare_source_publication_copy(map, fields, bytes, destination_len) and complete_source_publication_copy(prepared, chunks) widths unchanged. PreparedSourceCopy remains private, owned and not Clone. An old-only reservation outcome must be produced substantively by the actual reservation algorithm once, not by replaying prepare or forwarding into a new facade. Exact placement of that outcome within the existing reservation body is a required source proof.
+
+## Caller equations
+
+Public ordinary compose first builds its actual root frame and assembly. Public additive compose and consuming reference rewrite do the same, using their actual producer operands where supplied. Actual private joins build assembly once and pass their existing frame. No public signature gains a frame or purpose flag. Actual nonzero namespace-close copy remains the other G4 consumer and requires the same substantive reservation/completion proof. Zero-insertion close has no copy and earns zero.
+
+For every caller: actual source_assembly Result first, then the common old sticky/admission/coverage/representability/reservation frontier once, then the pre-copy handback. No frame identity chooses standalone versus joined semantics. The actual standalone caller tests its actual frame Pending at that boundary. Pending drops the handback before materialization and returns the selected metadata error after actual old checks and old spend. Clear continues once. The actual joined caller completes the real old temporary even when Pending, with G and C zero, and returns the actual temporary to its full old owner. That owner decides old Result before selected metadata failure. Local identity absence creates no synthetic Pending. Actual serial exhaustion remains Size.
+
+Full private/protected caller census is still required. Frozen excerpts establish the old ordinary compose caller and copy core, not every additive, rewrite, close, Native or joined caller. No unseen caller body is claimed compatible.
+
+
+# Q748 actual operation completion owner
+
+NORMAL bounded documentary correction. Replace only the work-only operand in the prospective completion signature with the actual ScopedWordOperation owner. Keep the count, consuming packet, typed SourceCopyFailure return, one destination, actual frame, reservation and old Result policies unchanged. The original producer packet and ended review remain immutable.
+
+## Exact owner and access
+
+PreparedComposedSource::complete(self, operation: &mut ScopedWordOperation<'_>) -> Result<ScopedWordSource, SourceCopyFailure> is private in the existing document module, alongside the real private SourceAssembly and ScopedWordOperation implementation. No new file or module is a product selection. The self packet contains the actual assembly/admission/reservation handback specified by Q744/Q745. The supplied operation is the SAME actual local owner that prepared that packet, not a new wrapper, work object or frame identity.
+
+Use operation.field_work for the actual selected reservation completion and transaction. End that field borrow before using operation.identity for the genuine Source field. The frame registry Weak/serial is not the Source operation identity. Neither chunk equality nor a candidate map may manufacture that identity. No new identity, token, public operand or ambient owner is introduced.
+
+## Packet and live-owner guards
+
+Keep the packet private, consumed once and confined to the preparing caller's lexical handback. Every actual caller must pass that same operation local, with no packet escape, store, clone, foreign-owner pairing or second completion. This is an explicit REQUIRED caller/source proof, not a claim that the signature alone prevents swapping two owners. Existing genuine map/current/collector/frame and operation binding proofs must be revalidated at their selected real frontiers. Preserve actual source/range checks and old typed refusal classification. A missing actual owner relation is a stop, never a new token, equal-content proof, default identity or fake Size.
+
+No identity clone is added merely to implement a new guard on the old-only packet. If lexical custody and the genuine existing live proofs cannot establish same-owner pairing in actual source, stop for precise ownership closure before source acceptance. The packet's actual reservation owner and the operation.field_work used at completion must be that same real owner. A mutable outer owner does not establish isolation of Arc-backed normalized state.
+
+## QualifiedPrepared timing
+
+Qualified preparation stages the actual final Source fields, including the actual operation.identity clone and actual publication allocation, before the pre-copy handback and caller choice, as already required by G4. This is the sole existing identity object cloned through the actual preparing owner. No new identity is created. The clone is packet-owned only for this real staged Source construction. If preparation fails, the packet is dropped or a caller does not materialize, its staged fields and clone drop without credit. No public Source escapes.
+
+Consuming completion revalidates the actual owner/frame/collector/current and source/demand proof under the selected lock ordering, uses operation.field_work, commits the one permitted delta and fills the already reserved destination. The Source operation field receives the genuinely prebuilt same-owner clone by move, not a second clone after commit. All newly fallible metadata/capacity work stays before caller choice. No getter/allocation/new Result/metadata Pending is added after qualifying commit. Actual Arc-backed capacity/generation stability is UNPROVED and remains a blocking source gate. A real post-choice need for restaging requires a stop.
+
+## OldAlreadyReserved timing
+
+On the old-only path, preserve the supplied materializer's exact frontier. The real original reservation has already happened once, with G and C zero, but no output byte Vec or unused publication Arc or Source-identity clone is created for the handback. A standalone Pending caller drops it and returns selected metadata after old checks/spend, before materialization. Dropping creates no Source or credit and does not roll back reached old spend.
+
+A clear standalone or actual joined continuation consumes the packet through the same operation local. Fill the one old semantic Vec, construct the real publication field and move the real maps/events/constructors in original order. At the original operation field frontier, clone operation.identity once, after the preceding fields and fill, exactly as Source141 D7529 clones self.identity. Do not substitute the frame identity or carry an earlier clone merely because qualified staging does so. A joined Pending temporary remains real old-only work with no new G/C, and its full old owner still selects old errors before metadata. No reservation replay or second copy is permitted.
+
+## Scope and remaining gates
+
+This correction supplies the actual missing owner, not established implementation. It does not amend measurement, image custody, caller Pending choices, counters, typed public Result layers, metadata precedence or full G3/G4 requirements. Full source/private/protected caller proof, borrowing, real prebuild layout, locking/capacity/generation stability, full Simple/Complex metric completion, real producer, Native/error/funding/provider/formal/final gates remain open. Different affected assessment and Root adoption are required before dependent source authority.
+
+
+## Q-S961-INT-750, preserve later same-key scalar spending outside preparation
+
+Independent Q745 stability pass1 found1 defect,0 smells,0 nitpicks, report .claude/reviews/F-X353-q745-owner-stability-contract-pass-1.md SHA25694749388a35bd5010724cd49e9aaf265f23d829c013108184c7875df392c0b96. D1 cites MUTATION-MATRIX5/14 and PROPOSAL29: the blanket no-balance-access and no-additional-debit language also excludes required later authenticated G=0 spending of genuine prior B outside a live prepared handback. Root fully read the report.
+
+INT adopts the correction. Limit the strict structural/capacity and fixed-balance embargo to the live preparation-to-completion seam. Preserve the adopted actual later scalar route with genuine current Field/key authentication, same normalized mutex, old base first, only that key B for the remainder, simultaneous C consumption and allowance/emitted update, G zero and no global free credit or replay. Name exact owner/callable/demand gates still unclosed rather than prohibiting that required route. Add meaningful residual-B later-spend and wrong-key/replay/live-seam controls. Bounded normal correction and independent affected review precede adoption or source. Register this F353 remediation in S96.1. Actual source/borrow/caller/funding/provider/G3/G4/runtime/formal/final remain open. NextQ751.
+
+
+F353 bounded Complex final metric contract adopted after normal10/26 direct pins, actual protected numbered body and two-helper-call equation authenticate, different independent0 defects,0 smells,0 nitpicks, report SHA256d61f19d2a4e1f1e65cf184d2dcb5b259c383495e1218f0b2ce27eb3b467902d2. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q694-COMPLEX-ROOT-ADOPTION-20261123.json. Same actual Field carries provisional current and real final shape-sensitive Summary through splitter/source/COW/forwarded work and whole paragraph Result. Existing projection width1/Q746 fields and helper width7/protected None remain. Mandatory isolated positives, actual current/window/source/caller/cfg/type/borrow/runtime/funding/provider/G3/G4/formal/final gates remain open. No F353 whole-plan approval, source lease or formal status change. NextQ751.
+
+
+### Adopted Q694 actual Complex final metric completion
+
+# F353 Q694 actual Complex metric completion
+
+NORMAL DESIGN END at seal. This is a private completion contract against Root's selected qualified historical Source141 snapshot, not final integrated source. It preserves real semantic construction/copies and one actual paragraph parser. Root reports Simple/Q747 adoption, so its actual provisional current channel is available as a contract, not implemented source. No source or runtime permission follows.
+
+## Actual completion chain
+
+The real paragraph captures actual runs on its Reader, parses their emitted bytes, performs requested source-fact work and only then moves raw into run_sources at T21626. Actual End/EOF/error arms precede project_complex_fields. The projector consumes those actual arrays. It does not own the main grammar Reader, although its actual hyperlink branch creates a separate scope Reader at T15359. The bounded isolated profile excludes that actual hyperlink ownership. No global absence-of-Reader claim is made.
+
+At actual Complex End, source parts/admission/metadata/full initial summary are produced at T15548-15599. Real Field source assembly, construction, normalization, cache and validity checks follow. A valid top-level Field moves into completed only at T15790-15797. Actual completed grouping and group summary follow. Source/model allocation and source Vec copies stay in the initial candidate. No fake empty-source model or first-End metric replaces them.
+
+The real final Summary is produced again at T17054-17057 inside field_span_runs with the ACTUAL splitter shape. The earlier group summary at T15898 is not a substitute. Actual source Arc COW, raw replacement, forwarded-registration Results and the real Field-to-run move happen afterward. The projector then performs further registration, splice and boundary remapping. The paragraph tail still has real OfficeMath, root-attribute and namespace-binding Results through T22338 before returning CT_P. External Measured must follow this whole chain.
+
+## Exact carrier amendment and final-union reconciliation
+
+Keep project_complex_fields at one operand and Result<bool>. Append one optional borrowed complex metric state to its EXISTING ComplexFieldProjection lifetime carrier. Do not add another positional argument. Root has separately adopted F346 Q746 coverage_input plus state/budget fields in that same final carrier. Preserve those exact fields and policies. Source141 does not contain that final union implementation and is not treated as if it did.
+
+Explicit Source141 updates are the carrier declaration T15234, projector destructure T15257 and three literals: inline reader T15008 supplies metric=None, internal owner_projection T15943 supplies metric=None, actual paragraph T22186 supplies its real local metric state reborrow. The two supplied partial destructures at T14210 and T14546 already have dotdot and remain exact. Existing fields and arrays are not widened into a second metric ledger or geometry handle.
+
+The selected actual request families are separate. Ordinary F346 coverage may request its existing genuine coverage/budget state with metric=None. The new prepared F353 metric requests its real metric sink with coverage observation absent. No arbitrary simultaneous coverage-plus-metric mode is selected. Any future such actual consumer needs its own review, with no reused or reset budget. Root must reconcile this explicit field amendment with Q746 before source union.
+
+Append complex_metric: Option<&mut ComplexMetricState> to WordParagraphReadOutput. Default yields None. The existing full ordinary adapter literal at T21476 adds explicit None. The four supplied dotdot-Default literals at T17637, T21252, T21322 and D13926 remain literal and inherit None. Add the field to the existing output destructure. Paragraph argument width remains five and its adopted actual slice observation frame is unchanged. No new facade, output trait or purpose flag is added.
+
+ComplexMetricState is fresh private per-call stack state. It holds the actual expected checked window length, observed paragraph-consumption bounds and an owned optional candidate. It holds no Field/model/Root/input grant, source buffer or borrowed event. Its owned candidate has no Clone/Copy implementation. Actual current and Summary are scalars produced by the real operation. The expected length is coordinate data from the genuine bound input, not quota or proof by itself.
+
+## Concrete private state and callable operands
+
+ComplexMetricState has four fields: expected_window_bytes: usize, consumed: Option<(u64, u64)>, pending: Option<DerivedFieldMeasure> and unavailable: bool. The boolean is a witnessed sticky availability result, not a requested parser mode. Initialize consumed/pending to None and unavailable=false in the one actual prepared metric caller. No caller can prefill completion or current. The existing read-output metric field borrows this SAME state through paragraph/projection. The bound input and its actual owners remain live throughout that read.
+
+The paragraph observes its actual initial logical position and final logical position on the SAME Reader it consumes. Record only on a requested metric. Conversion and comparison with the exact checked bound occur after old success. Actual Reader Err wins. EOF itself records consumption, not Complex completion. Real builder/End/valid/group evidence is independently required. There is no source role from consumed positions or length equality.
+
+ComplexRootCandidate is an owned noncloneable private packet with actual admission current, expected window bytes and actual root start/end run coordinates. Its construction occurs only at the real valid completed push described below. Run coordinates are local revalidation data. They never discover an owner, become persistent row identity or escape into the final metric. Pending current Cell remains a temporary actual admission output before packet construction.
+
+FieldSpanMetricRequest owns that real root packet and borrows a fresh local Option<DerivedFieldMeasure> output. FieldSpanReadOutput contains only the original optional ordinary output and this optional request. Both types are concrete, have no generic policy or custom Drop and add no new parser. The helper output uses the already selected DerivedFieldMeasure record type, not another wrapper with identical fields. The record remains provisional in its Option until the outer read succeeds. Creating that record is not creating Measured disposition or publication authority.
+
+The existing field_span_runs signature remains seven operands. Its new seventh type is Option<FieldSpanReadOutput<'_>>. The existing project_complex_fields signature remains one ComplexFieldProjection operand. Its new optional state field is complex_metric: Option<&mut ComplexMetricState>. WordParagraphReadOutput uses that same field type. Existing lifetime carriers may shorten these actual loans to the call scope without equating the input, cursor or model domains. No borrowed event/model reference is placed in the owned metric.
+
+## Genuine isolated root and provisional current
+
+The prepared entry supplies actual bounded WordXmlInput, genuine initial scope and no slice cursor or fake mapped facts. It uses the SAME paragraph Reader/Start/capture path as the actual producer. A consumed-root paragraph call may parse real canonical run pieces without manufacturing a p opening/closing tag. Actual namespace bindings prevent the legacy unbound-owner recovery route. A real paragraph shell, if genuinely present in another input shape, must be handled as that actual shell and not counted as Field bytes. It is not silently substituted for the canonical Field window.
+
+When the actual first top-level Complex Begin opens its real builder, bind an empty local metric candidate to THAT producer event. Actual nested Begin, another top-level root or a missing real run/source makes this isolated metric unavailable while old parsing continues. These are profile witnesses from existing events, not another XML walk. Do not clear arrays, skip old errors or reject every genuine isolated positive as unavailable.
+
+At the matching actual root End, request the adopted metric Runs cache variant only for that real root admission. It contains the SAME actual cache operands and a fresh local current Cell. Existing ordinary/nested admissions keep ordinary cache variants. The helper retains old eight operands and Summary return. It stores actual T5085 current only after its final T5218 check. This remains provisional.
+
+Require the actual valid predicate, real top-level completed push, complete run sources and empty final builder stack after the entire actual scan. A root count, nonempty name or matching ranges alone is not authority. The candidate exists only because the same actual builder produced its current and real Field, and that Field actually reached the valid completed push.
+
+Do not widen the old completed/grouped Vec rows with ignored metric storage. Keep one new owned candidate locally only on the requested isolated path. At the actual sole completed-item iteration, move that candidate with the real Field's existing completed-to-group push. At the actual sole group iteration, move it into that group's splitter request. Sole-count/span checks revalidate this SAME movement, they do not discover another Field by row search, name, pointer, old facts or numeric identity. No Vec ordinal escapes into a later model or is treated as persistent row identity. If a second root/group or old skip is encountered, consume/discard optional candidate and continue the actual old algorithm without metric credit.
+
+Require actual whole selected window consumption, the real root starting in the first retained physical source run, real completion in the last selected run and complete canonical parts. Check actual grouped raw length against the exact bound domain. These necessary geometry checks operate only after the real producer/read chain. Equal lengths/bytes alone do not create origin, image binding or source membership. The separately reviewed producer must still bind the final value to the SAME actual prepared image.
+
+## Current-owner and mandatory positives
+
+The bounded genuine isolated profile has no internal control/revision/hyperlink/bookmark ownership boundary, no nested/shared-root ownership and no unrelated typed boundary. Prove that from the ACTUAL produced arrays and real scope. Then the actual needs_current_owner expression at T15932 is false, so prepare_complete_complex_result and transfer_complete_complex_result are unvisited for THIS profile. Their bodies were not granted or assumed successful.
+
+Do not modify that expression, erase arrays, bypass actual has_typed_boundary checks or relax completion. Existing annotation/cache/source checks still run. Required genuine isolated single-run and multi-run reference Fields remain positive obligations. A single run containing real Begin/instruction/Separate/cache/End is not excluded merely because all events share a run.
+
+If a required positive actually needs current-owner transfer, this profile does not close it. Request the exact defining transfer/prepare bodies and amend the contract instead of dropping that positive. General wrapper/shared/nested/current-owner cases remain broader source gates. No fixture or runtime success is claimed here.
+
+## Seventh helper output, old seven-argument test exact
+
+Keep field_span_runs at seven arguments and Result<Vec<CT_R>>. Keep its first six operands, including the actual text output, unchanged. Replace only its seventh optional ordinary-output type with a cohesive private FieldSpanReadOutput containing ordinary: Option<&mut Vec<Option<WordOrdinaryFact>>> and metric: Option<FieldSpanMetricRequest>. The request owns the actual noncloneable root candidate and borrows a fresh local Option<DerivedFieldMeasure> destination. This is real output/custody, not a mode flag or callback.
+
+At the one production call T16066, construct None if neither actual properties nor metric is requested. Otherwise construct a literal with the original actual ordinary output and optional owned metric request. The old protected test at T49732 still passes None in both final slots and its entire seven-argument expression/body/assertions stay byte-exact. A None literal coerces to the new private Option type without editing that body. No eighth argument, new generic, wrapper or protected adapter is introduced.
+
+Inside the SAME substantive helper, split the actual ordinary loan and metric request before the old algorithm. Run the old ordinary code with that original loan only. A composite Some with ordinary=None must not activate ordinary property collection, allocate outside facts or change any old map/growth predicate. The sixth text output remains independent and exact.
+
+Keep actual bare detection, full field_span_parts and its fallback behavior. field_span_parts Err/unsupported can select shape=None exactly as before. Do not turn those existing legacy fallbacks into new semantic errors. Both the bare path and real fallback shape=None can serve a genuine isolated single Field. Do not restrict acceptance to empty-form End markers. Started End forms may use the real full splitter before that fallback.
+
+For one Field, a real shape=Some requires an actual Outside part under T17009-17018. Such a result is not the selected no-outside isolated profile. Execute its full old semantic helper and mark only the optional metric unavailable. This does not weaken required isolated positives, which must have no outside semantic owner. Broader outside/shared coverage remains open.
+
+## Actual final Summary and same-Field move
+
+Run T17054-17057 unmodified in meaning. It calls the actual Field's source_publication_summary(raw.len(), actual_shape) and collects the real completed Summaries. Keep the existing earlier checked refusal before COW copies. The protected test's overflow and zero-copy assertion still distinguish an early publication bug.
+
+Then finish every actual COW/raw replacement/publication/forwarded-registration operation through T17133. Preserve real origins behavior when supplied. The plain prepared metric path supplies no origin registry and cannot synthesize OriginalFacts.current. No optional metric can hide an old Err in those branches.
+
+At the existing fields.into_iter().zip(summaries) movement, move the SAME actual Field through its real field_run constructor. Obtain the ACTUAL paired _summary at that movement. Do not search the finished model, recalculate another summary, reverse affine arithmetic or use the earlier group summary. The root current comes from its actual earlier admission and remains valid in the selected shape=None/no-current-owner path because this helper changes source raw/publication/owner metadata, not the admitted instruction/cache/legacy values. If that nonmutation proof fails for another path, it remains unavailable rather than replacing current from model equality.
+
+Create a local DerivedFieldMeasure only after the actual field_run returns. Finish actual Vec collection before assigning the borrowed helper output. Keep the old cfg test comparisons exactly in place and before candidate publication. Existing allocator/abort/unwind limits remain disclosed. A provisional output is not outward success on a failed helper/owner call.
+
+The candidate owns actual Complex form, raw.len(), the actual admission current and the ACTUAL paired final Summary. It has no Field, buffer, source key, quota or grant. No Source or input authority follows from this numeric value.
+
+## Projector and whole paragraph completion
+
+The helper candidate remains provisional after field_span_runs returns. Preserve the projector's actual post-helper registry.register Result at T16081-16093, real run/source/maps splices, bookmark/current-origin checks and boundary remapping through its actual final Result. A skipped/declined branch or Err cannot set externally completed metric.
+
+Move helper candidate into the local ComplexMetricState only after the actual selected group finishes all those operations. Do not return Measured inside project_complex_fields. Preserve its existing namespace-retention bool return.
+
+The paragraph then executes its full actual old tail: nested output remapping, whitespace/extras selection, real OfficeMath::from_raw Results, root-attribute capture/alias retention, namespace-binding construction/serialization and ordinary/text/extra output filling. No tail error is waived because a numeric candidate exists. Build the real CT_P and return the existing Result at T22339-22350.
+
+Only the outer actual measure caller, AFTER that paragraph Result returns Ok, may consume the fresh owned candidate. It checks the actual whole-window observation and grouped raw length, real form/current/actual final Summary and selected-profile readiness. Then it constructs final Measured(DerivedFieldMeasure). If any old Result failed, the candidate is dropped without success. If the metric is unavailable, return the existing Unqualified disposition without healthy zero or credit. Pending failure retains its actual adopted owner/error priority and cannot be cleared by unavailability.
+
+Final DerivedFieldMeasure may move into the actual producer's SAME-window image row only under the separately reviewed producer contract. It is never replaced by old OriginalFacts.current, a local cell, count/name/model equality, an image envelope or an earlier summary. This normal packet does not read that separate sibling or grant G3/G4 credit.
+
+## None, costs, cfg and final obligations
+
+Ordinary WordParagraphReadOutput Default has metric=None. Ordinary projection calls and internal owner-projection literals explicitly have None. The old splitter protected None stays exact. No new metric Vec, current Cell, root/group token, image lookup, byte scan or budget/accounting allocation occurs for absent metric output. Fixed carrier/layout and branching costs remain real and unmeasured. Do not claim identical padding/inlining or funding.
+
+Requested metric work uses actual existing events plus fixed local candidate storage. Real parser run Vecs, cache/source parts, Field source assembly, grouped source Vec, COW source replacement, splitter scans/model work and drops remain. No preliminary whole-derived byte buffer, fake root/source model, second parser or equal-byte grant is introduced. Preserve core common4 and public2/4/4/5/6. Both real slice and prepared WordXmlInput production instantiations remain necessary before the generic ships.
+
+Root's25-occurrence inventory includes declarations, types and dotdot destructures, not25 calls. The actual paragraph entry has five supplied caller contexts. The actual helper has exactly two finite selected calls, one production and one protected test. All these source facts are limited to the two historical frozen files. Final-union private/protected/cfg caller qualification remains mandatory before source. No source image, compiler/parser/formatter/test/runtime or actual tree/artifact is supplied. Root owns the Q746 final carrier reconciliation, actual source, dependencies/provider/funding/Native/full-story/formal/final gates. NORMAL END.
+
+
+F353 Q-S961-INT-745 and Q-S961-INT-750 bounded stability amendment adopted after original7/direct27 and correction15/direct13 authenticate, all literal forward/inverse edits and four complete diffs reproduce, four documentary ranges match and different affected pass2 reports0 defects,0 smells,0 nitpicks. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q745-Q750-STABILITY-ROOT-ADOPTION-20261123.json. Strict B0, key/capacity and structural custody apply only while the prepared handback is live. Recompute actual shared old scalars under the same normalized mutex. After consumption/drop preserve real authenticated same-key later scalar demand with G zero, old base first, simultaneous own-B debit and no globally free credit. Actual owner/caller/demand/current Field/generation/lock/capacity/source, funding/provider/runtime/G3/G4/formal/final gates remain open. No source lease, whole-plan approval or formal status change. NextQ752.
+
+### Adopted Q745 and Q750 live handback and later scalar protocol
+
+
+# Prospective stable-capacity route under the real shared owner
+
+NORMAL prospective same-placement protocol. Keep the selected entitlement HashMap inside NormalizedOutputWork. No operation-local alternative, new metadata Arc, public lifetime or escaping ledger handle is introduced. The existing Arc remains real shared state, not isolated state.
+
+The proposed live-handback access rule is narrow. Between preparation and its consuming completion or drop, only that same genuine operation's current preparation/completion may structurally affect entitlement entries. Every retained Arc owner preserves its existing scalar/cursor duties but may not insert, remove, shrink, rekey, replace or debit entitlement state during this live seam. Outside this seam, retain the separately adopted authenticated later G=0 scalar debit route, using only existing same-key B under the actual normalized mutex. The supplied old Drop bodies restore individual old fields, not whole normalized state. The new access rule must be enforced by the actual implementation and its full owner/method census. It is not inferred from outer mutable exclusivity.
+
+Within preparation, enumerate the real touched-key set and all possible actual demand owners before caller choice. Stage an owned row for each actual key, each contribution and each actual segment. Do not resolve owners again by allocating a new key after choice. Under the normalized mutex, reserve actual HashMap capacity for all absent touched keys using checked actual length policy. Release the mutex only after all newly fallible staging is complete. Do not insert hypothetical entitlement or commit new G/C merely to reserve storage.
+
+The same caller keeps the operation local untouched between handback and immediate consuming completion. The only standalone action between them is the actual frame Pending choice. No callback, nested operation, second preparation or state setter is permitted in this lexical seam. A joined caller immediately completes its actual temporary before later old work. Another retained normalized writer may still mutate old normalized state, so no L/E/refused/cursor snapshot is treated as stable.
+
+At completion take genuine source/current/frame facts in the adopted order, release registry access, then lock the actual normalized owner. Re-read old sticky refusal and the current scalar/cursor state. Recompute demand and checked U/D/B/G/C arithmetic into the existing fixed staged rows and actual reserved destination. Lookup/hash of concrete keys is nonallocating and calls no user code. Key insertion is delayed until the one final transaction and uses already proved capacity. No key may be inserted, removed, shrunk, rekeyed or replaced during this same-operation seam. Even zero-entitlement entries cannot be removed while prepared. Retained outputs/guards may not restore a whole ledger or alter new entitlement balances. The same actual operation cannot prepare a second copy before consuming/dropping this packet.
+
+Recomputation is substantive validation, not replay of XML admission, old source-assembly scans or committed reservation. Old physical-union planning is staged once against actual operation-owned original_source_ranges. That map and constructor allowance remain unchanged in this lexical seam. The old original_source_union has real Vec/HashSet and interval work. Its existing infallible/BTreeMap allocation limits are preserved as disclosed old limits, not called fallible new metadata.
+
+Any scalar shortage/checked overflow or actual old sticky refusal follows its genuine selected old Result. New source/current/collector/recipe/owner proof failure is not automatically an old refusal. If it requires a new metadata failure after caller choice, Q745 stops the route. No new generation counter is selected just to hide that distinction. Actual immutable source/replacement ownership and operation-held current Field borrows must provide the live-producer proof, with the adopted actual registry/Weak evidence. If they do not, exact ownership closure is required before source.
+
+Under the genuine lock, final allowance is L+U+sum(C), emitted E+D and per-key residual B+G-C. Converted credit is simultaneously spent and leaves no new global free surplus for an unrelated retained writer. Unknown/base demand remains first and key-specific contribution cannot fund another owner. Commit the staged key/counter/union changes once and direct-fill the actual one reserved Vec before releasing the guard. No postcommit callback, allocator, parser, getter, Result or metadata failure is allowed.
+
+OldAlreadyReserved is separate. It commits old-only G/C zero once at its original reservation frontier and retains that reached spend. Later Arc writes do not cause that reservation to replay. Standalone Pending still drops before actual bytes/publication/identity clone. Clear or joined continuation performs its real old copy exactly once with the actual operation identity timing from Q748.
+
+## Selected fixed-row and current-owner protocol
+
+Preparation retains the real immutable source/replacement borrows, exact complete candidate atoms, actual current Field borrow from the operation and already genuine original facts. It computes every touched owner and actual demand domain before caller choice. Allocate fixed rows for those owners plus the real Unknown/base accumulator and reserve actual absent-key insertion capacity using checked goal minus current length. Prevalidate each fixed coalesced G and each B0+G. No key or contribution can be discovered after choice. The actual current Field/registry/collector proof and immutable ownership must remain valid, with registry release before normalization. These are required actual-source proofs, not established by the declaration alone.
+
+At completion, retained old role/cursor changes may change which bytes of the already enumerated actual demand domain are charged. Recompute scalars and accumulate directly into the existing rows in actual output order, without building another segment Vec or allocating new keys. All potential owner boundaries must have been staged. No widened domain or newly discovered owner is permitted. If the actual demand algorithm cannot do this with its existing bounded segment representation, stop for exact representation closure. Do not infer constant work or ignore repeated segment traversal.
+
+The operation-local fields original_source_ranges, constructor allowance and activation/current model relations cannot be mutated in the immediate handback seam. Actual Arc writers have no reference to those ordinary fields in the supplied owner definitions. Public/protected caller proof must still establish the same local operation, no intervening call, callback, nested operation, invalidating Field mutation or escaped packet. Existing retained outputs may run concurrently, so completion still re-reads all genuinely shared scalar/cursor state under its mutex.
+
+New ledger balances do not increase or decrease between stage and completion under this selected strict live-handback rule. This fixed B=B0 invariant ends when that packet is consumed or dropped. Outside the live seam, the required later authenticated same-key scalar route may spend prior B with G=0 under its actual current Field/key/demand and normalized-mutex protocol. It is not prohibited by this handback rule. No new generation counter is required to manufacture proof. If actual source/current identity can change despite the real retained borrows, stop. Do not translate an expired/newly missing metadata proof into an old budget refusal or create metadata Pending after choice.
+
+
+# Actual old mutations and selected restrictions
+
+| Actual owner or operation | Supplied actual behavior | Restriction during live handback |
+| --- | --- | --- |
+| NormalizedWordOutput | T3755 owns Arc, T3777 locks, T3802 refuses, T3832-33/3864/3873-84 updates mapped/payload/emitted/prepaid/retained state | Keep old behavior, no key/capacity/balance mutation during live handback. Outside it preserve authenticated G=0 debit |
+| WordPayloadTransport | T3520-30 replaces word_payload, Drop T3538-44 restores it | Individual old role only, no whole-state replacement |
+| FieldPublicationLease | Drop T3566-73 restores publication_field | No entitlement access during live handback |
+| FinalValidationWriterLease | Drop T3579-86 restores final_validation_writer | No entitlement access during live handback |
+| FinalMappedWriterLease | Drop T3646-50 restores local writer.final_writer | No entitlement access during live handback |
+| PrepaidXmlTransport | Drop T3680-87 restores prepaid_xml | No entitlement access during live handback |
+| MappedFieldTransport | Drop T3702-09 restores mapped_transport | No entitlement access during live handback |
+| RetainedRevisionTransport | Drop T3723-30 restores retained_revision | No entitlement access during live handback |
+| NewFieldEmission | Drop T3737-44 restores new_field | No entitlement access during live handback |
+| TemplateWordCapture, TemplateWordTextInput, FieldXmlEmission | T3188-98/T3331-34/T5325-29 own real Arc fields. Root's module-finite Drop inventory has no associated Drop | Existing methods remain real work. During live handback prohibit structural/balance mutation. Outside it retain the required authenticated G=0 scalar debit route |
+| WordOperationWork reservation | T4203 refusal, T4211-21 actual physical union and constructor planning, T4222-45 normalized lock/scalar update and original union commit | The current real prepare/complete owns structural staging and commit during its live handback. Later authenticated scalar debit is outside that seam and earns no G |
+| publication_refusal | T4325-55 checks ordinary resource flag, releases normalized guard before registry | Do not call registry branch under normalized lock |
+
+The last row matters for lock order. Preserve the old full accessor at its original pre-lock frontier. Completion gathers any required actual registry decision before acquiring normalized and never invokes that accessor's registry branch under normalized. It may inspect the actual old normalized refused flag under its current guard. No lock-order inversion or new lock-taking predicate is introduced after credit commit.
+
+The49-row inventory covers token locators in exactly two frozen production prefixes. It is not a global type/method proof. Requested supplied Drop bodies establish individual-field restoration only. The prospective live-handback restrictions and separate later authenticated scalar route must be checked against every actual final normalized Arc owner method and constructor, including future integration changes. No blanket ban on later legitimate same-key balance spending is selected. No unseen old body is described as audited. This does not request blanket callee expansion or erase that implementation obligation.
+
+
+# Q750 later same-key scalar spending outside the live handback
+
+NORMAL bounded correction. The original strict B=B0, key/capacity and structural embargo applies only from preparation through consuming completion or drop. No other scalar credit debit may run in that live seam. Its accepted arithmetic remains unchanged. Outside the seam, preserve the adopted real later same-key demand route. A prior completed copy may leave genuine residual B. A later changed current Field/cache/value may be unqualified for contribution and still have authenticated demand. Such a scalar has G=0, never a renewed original input or new earning event.
+
+## Exact adopted owner and callable
+
+Use the existing selected private declaration, not a new scalar API:
+
+```rust
+impl WordOperationWork {
+    fn field_owned_scalar_emission(
+        &self, field: &Field, frame: &ProducerCallFrame,
+    ) -> std::result::Result<FieldXmlEmission, ProducerMetadataFailure>;
+}
+```
+
+The real synchronous FieldScalarPublication holds the actual Field/frame/emission borrows. Its selected reserve_payload(bytes, demand), write_value and write_text perform actual checked sizing, selected debit/event production and transport. The owned emission stores no borrowed frame. Preserve the actual original_for/current Field join, supported producer relation, existing facts/Weak, actual owner serial and emitter generation under the registry. Release registry and any temporary strong upgrade before normalization/writing. No stale stamp, equal value, unchanged predicate, enclosing Field flag or key lookup alone proves current demand.
+
+Use the one existing selected FieldDemandSegment representation with actual output range, optional validated owner and explicit Unknown gaps. Selected scalar sites receive their actual Field-owned emitter. Mapped bytes receive only their own actual transported partitions, never the enclosing scalar stamp. Generic properties, raw/opaque children and nested Fields do not inherit parent entitlement. Ordinary field_xml_emission stays Unknown, and every nested Field obtains its own exact or Unknown relation. Active original scope remains mandatory. No public lifetime, new identity/token or Source/G4 grant is introduced.
+
+The actual constructor metadata failure is merged into the actual frame and the old Unknown/base route continues to its complete old owner. Do not turn that failure into an early Err, ignore a prior Pending or fabricate successful qualification. New metadata staging is done before the actual scalar debit. Actual old sizing/local/aggregate and old map/capture/extension errors retain the adopted order and partial effects. A genuine old aggregate-only shortfall is repairable only by the staged authenticated same-owner B route. Checked aggregate overflow is not credit-cured.
+
+## G=0 debit under the same mutex
+
+Outside every live prepared handback, stage the exact actual encoded demand and its live owner relation. Under the same real normalized mutex revalidate active scope, current Field/key, owner serial/emitter generation, sticky state, staged lengths and touched balances. Ordinary base is consumed first. Unknown demand cannot consume another owner's B. For each authenticated key k, use only its existing B[k] for that key's remaining demand, with G[k]=0. A missing ledger entry gives no B and creates no entitlement or earning key.
+
+Let A=L and T=E+D for this scalar transaction, after actual retained/prepaid/final-writer exemptions are applied once. Preserve genuine checked old arithmetic/local limits. On success with valid old E<=A, total converted C=max(0,T-A), and each C[k]<=B[k]. Commit allowance L+sum(C), emitted E+D and B[k]-C[k] together under that mutex. Final allowance is max(A,T). The converted credit is simultaneously consumed by this exact debit, so it leaves no new globally free allowance for an unrelated writer. No contribution, constructor-input renewal or physical-union U is earned by the scalar edit.
+
+The actual immediate paid scalar buffer uses its existing exact prepaid transport once, preventing duplicate charge of that already reserved emission. It does not turn a retained pointer or replayed stamp into fresh authority. A later real source repetition is new demand under its own authenticated transport. Each real debit reduces its key's B once, under the mutex. A generic Writer callback runs after releasing normalization. Preserve the selected finite G3 reached-spend policy on old write errors, not a new rollback promise. No registry/capture lock is acquired beneath normalization.
+
+The scalar route does not structurally insert/rekey/remove entries just to spend B. Its staged demand and map append obey the already selected prepared-append/error protocol. The copy handback is not weakened to permit this debit while its fixed B0 proof is live. Actual synchronous ownership/caller routing must make those domains disjoint without a new purpose flag, global token or public protocol.
+
+## Existing concrete gates remain mandatory
+
+The adopted signatures and semantic transaction are not implemented old Source141 APIs. Exact actual Field-owned scalar/event sites, live current/source/collector correspondence, emitter generation, explicit frame routing, real demand segmentation and both reserve consumers remain required source proof. The actual NormalizedWordOutput map transaction and FieldXmlEmission sizing/event implementation must preserve old diagnostic/error/partial-state order. Registry/capture and normalization lock order must close without a late live check or generic callback under the lock. If the actual owner/callable/demand bridge cannot satisfy those gates, stop for exact closure rather than prohibiting the required path or silently granting Unknown a key.
+
+This correction claims no executed later scalar test, source lease, full G3/G4/funding/provider/formal/final approval. Mandatory copy positives remain, and this later G=0 case remains in the denominator.
+
+
+# Required future discriminators
+
+No test or runtime is performed in this normal correction. Future meaningful controls must use actual producer and scalar frontiers, not fake balances/caps/keys or an old error hook.
+
+- Complete a genuine qualifying copy with residual B for key A, consume/drop its handback, exhaust actual ordinary base by legal work and emit a genuine later changed current scalar of A with G=0. Observe actual authenticated demand, simultaneous C debit and exact remaining B. No second contribution or input renewal.
+- Reach a later second genuine A demand after the first consumed its required B. Charge new real demand and refuse when actual remaining base/B is insufficient. Replaying a prior paid buffer/stamp does not restore B or earn credit.
+- Use key B or Unknown output with no own available balance while A has residual B. A's entitlement cannot fund it. Unproved current owner, expired/mismatched generation/frame or inactive original cannot obtain the debit.
+- Keep a copy handback live and attempt a potentially interfering scalar route in the final actual caller graph. The ownership/caller proof must exclude authenticated balance mutation in that seam without a fake test-only lock/status. Ordinary old scalar/cursor state changes remain real and copy completion recomputes them.
+- Preserve scalar encoded-length sizing, once-prepaid transport, old local/aggregate overflow and map/capture/append error order, including old write failure retaining its selected reached spend.
+
+The accepted in-seam fixed B0 arithmetic is unchanged. Full current owner, actual producer, capacity, lock/caller/source and real workload tests remain required after independent assessment and Root adoption.
+
+## Q-S961-INT-752, remove the adoption mirror trailing blank line
+
+The actual git diff --check gate identified a new blank line at EOF in .claude/plans/F-X353-design.md:2147 after Root mirrored the Q745/Q750 protocol. INT adopts removal of that trailing blank line, preserving all contract text and immutable evidence. Root applied the bounded whitespace correction. Recheck prose and diff before checkpoint. No product, formal status or acceptance change. NextQ753.
+
+F353 bounded prepared reader/producer composition independently assessed at0 defects,0 smells,0 nitpicks after all87 ordinary members and147 immutable direct pins authenticate. The mutable plan pin remains historical. Report4a76aab7cc564bb394fc44ad2b9f8bc6a3d4750aaba1be7fb2d6e380ed0bdb58, Root full consumption receipt .claude/scratch/S96.1-restart-20261116-1/F353-COMPOSITION-ROOT-ADOPTION-20261123.json. Genuine F362 LOCAL and exact F331/F360 ancestry remain claim barriers. Actual caller/type/borrow/current owner/generation/capacity/demand/lock/source/funding/runtime/G3/G4/formal/final proofs remain open. No whole-plan approval, source lease or status change. NextQ753.
+
+## Q-S961-INT-761, distinguish typed normal authorship from source implementation
+
+INT found inaccurate provenance at .claude/reviews/F-X353-q694-q732-typed-binding-contract-pass-1.md:11. It names q655_q656_design_resume as the source and normal implementer. q655 authored the F353 typed-binding normal, whose implementation is still unperformed. The inspected F346 source316 was authored by cleanup78_inventory. Root supplied imprecise role wording in the review task, which caused this description. The independent reviewer did not author either item and the bounded semantic assessment is unchanged.
+
+INT adopts a reviewer-authored provenance correction addendum that names the actual normal author, actual candidate source author and unimplemented typed-binding state separately. Preserve the original ended report/hash and no source/runtime claim. This is a bounded factual correction, not a confirmation review or new source assessment. Root will authenticate and consume the addendum before adopting the clean typed contract. Register this F353 documentation remediation in S96.1. No source, formal status or test outcome changes. NextQ762.
+
+## Q-S961-INT-765, correct the storage excerpt endpoint metadata
+
+Root independently reproduced the numbered typed-binding source exports and found one endpoint mismatch. The D-cursor-storage export contains actual lines3416 through3430, including its closing brace, while the source316 bridge INDEX and copied F353 SOURCE-INDEX label end_exclusive_line as3430. The correct exclusive endpoint is3431. F353 READ-ACCOUNT describes the same export as3416-3429. Every numbered source line matches the exact source image, and the other eight endpoints match. No getter/type/code or semantic authority changes.
+
+INT adopts corrected descriptor views for the two index entries and the read-account range, preserving immutable original packets, all export bytes/source hashes and the independently clean contract. Root will retain the exact before/fixed equations and nine actual numbered-line comparisons, then obtain independent affected metadata assessment before typed-contract adoption. The extra line closes the already granted storage declaration, not an imported callee or added source body. No source/runtime or formal status claim follows. Register this F353 metadata remediation in S96.1. NextQ766.
+
+## Q-S961-INT-766, describe the storage closing brace accurately
+
+Independent Q765 correction pass1 found0 defects,0 smells,1 nitpick at the correction HND: the final storage export line3430 is a closing brace, not a blank line. Root generated that inaccurate description. The independent proof already records last_line_blank false, every exported source line matches and the corrected exclusive endpoint3431 remains correct.
+
+INT adopts a separate exact corrected HND view and current shared wording that identifies the closing brace. Preserve original packets/reports, all actual export/source bytes and all endpoint equations. No source or contract semantics change. Affected independent metadata reassessment must close N1 before adoption. Register this F353 metadata remediation in S96.1. NextQ767.
+
+F353 Q694/Q732 typed-binding contract adopted after normal10/direct20, Q765 correction16/direct3 and Q766 correction7/direct3 authenticate. Nine numbered exports match exact source and corrected endpoints. Different contract review and affected metadata pass2 report0 defects,0 smells,0 nitpicks. Q761 provenance addendum distinguishes authors and unimplemented typed source. Receipt .claude/scratch/S96.1-restart-20261116-1/F353-Q694-Q732-Q761-Q765-Q766-ROOT-ADOPTION-20261124.json. The fourth actual getter method-item field preserves guarded once32 debit, stored-input lifetime and missing-input-before-Reader order. Getter/Q746/public widths unchanged. Actual source/cfg/caller/borrow/two-reader/runtime/funding/provider/F362 LOCAL/full-plan/formal/final remain open. No source lease or status approval. NextQ767.
+
+### Adopted Q694 and Q732 fourth typed binding operation
+
+# F353 Q694 and Q732 actual slice binding into the generic paragraph
+
+NORMAL DESIGN END at seal. This closes the prospective private typed call from the adopted generic paragraph to the real slice-only coverage binding operation. It changes no product source or current callable. Root's Source316 exports are a sealed retained candidate, unapplied, uncompiled and UNRUN under different source review. They are conditional candidate facts, not qualified APIs or final integrated source.
+
+## Located exact call and borrowed input
+
+Source316 D3496-3525 defines coverage_read_input on impl<'a> ControlSourceCursor<'a>. Its output is Result<Option<(&'a [u8], usize)>, CaptureObservationFailure>. The returned slice comes from the actual stored input at D3427. It is not tied to the temporary self or Reader loan. The getter first returns None for missing input, then checks unsupported expansion, actual suffix length/pointer, logical conversion and actual0/3 displacement. It allocates nothing and returns only Size on real representability failure.
+
+The current candidate paragraph is concrete Reader<&[u8]> and calls that method at T24890. Merely replacing its Reader type by Reader<R> while leaving the method call in an if-Some branch cannot compile the concrete Reader argument. A runtime coverageNone request does not repair that type mismatch. Moving a guessed input/binding before the generic body would also change the selected initialization and could request positions before the missing-input guard.
+
+The actual implementation supplied here has only the public Start-root coverage route as its coverageSome producer. T24479-24511 performs actual observing admission/owner validation, owns the real receipt/budget/ingress and controls, reads the actual qualified root and calls the paragraph with the SAME Reader and cursor. INDEX explicitly reports no implemented canonical-child input join. This contract does not invent one or claim full child-domain coverage.
+
+## Minimal existing-frame amendment
+
+Append one actual method-item field to the EXISTING adopted ParagraphSourceObservation<'cursor, 'input, R> frame. Keep its existing same mutable cursor borrow, genuine remaining projection and substantive mapped-capture method pointer unchanged. Select the new field name coverage_read_input and this exact type:
+
+for<'c, 'i, 'r> fn(&'c ControlSourceCursor<'i>, &'r Reader<R>) -> std::result::Result<Option<(&'i [u8], usize)>, crate::raw_xml::CaptureObservationFailure>.
+
+This is one actual existing operation, not a callback registry or generic policy. No new trait, reader enum, generic parameter, function wrapper, getter implementation or public argument is added. The field is a direct function pointer to the existing substantive method. Its independent input lifetime is the actual cursor storage lifetime, not the shorter cursor/frame/Reader borrow. Only ordinary actual slice constructors can supply the selected method item for R=&[u8].
+
+The actual slice frame literal now has four concrete fields: cursor is its SAME original mutable cursor, remaining is the existing actual slice dereference, capture is ControlSourceCursor::capture_element, and coverage_read_input is ControlSourceCursor::coverage_read_input. There is no forwarding facade and no eager invocation in that literal. The four-field frame does not gain a builder.
+
+Plain prepared WordXmlInput callers supply None for the entire frame, exactly as the adopted parser bridge requires. They cannot supply a fake binding, expose one piece as the whole remaining input, rebuild a slice or instantiate a new getter. Ordinary unmapped slice calls also supply None. Ordinary observed slice calls with coverageNone can carry the actual method item as inert fixed data but never invoke it merely because the frame exists.
+
+## Exact generic-body invocation
+
+Retain the actual paragraph's five operands and existing WordParagraphReadOutput coverage state/budget channel. The existing cursor operand is already replaced by the adopted optional typed observation frame. No new paragraph/public output argument or input-borrow field is added by this amendment.
+
+At the existing T24890 point only, copy the genuine frame.coverage_read_input function pointer and invoke it with a short immutable reborrow of the SAME frame.cursor and the SAME Reader<R>. The generic call is to a correctly R-typed function pointer, not a concrete slice method expression. No attempt is made to cast Reader<R> into Reader<&[u8]>. The actual slice constructor's method item has the required concrete Reader type. No pointer value exists on the prepared no-frame route.
+
+The result's &'i slice outlives the temporary reborrow only because it is the existing stored input reference. Do not change the getter to return data borrowed from Reader storage or from a newly allocated Vec. End the immutable frame/cursor/Reader reborrows immediately after the call. The old mutable cursor, Reader and event processing then proceed in their original order. The local binding is borrowed, not stored in a model, owned state, row, scope export or public result.
+
+The method remains direct and concrete for any standalone slice tests/callers. Its signature/body do not change, so their two-operand self/Reader calls need no adapter. Actual final source must enumerate the new frame literals and retain those tests exactly. The candidate exports do not supply a global final caller census.
+
+## Guard, payment and failure equation
+
+Preserve the complete shown initialization order, not only the callback line:
+
+1. Destructure the existing outputs, clear actual ordinary output and set the old trim_text(false).
+2. In cfg(test), execute the actual historical-plus-coverage suppression first. Preserve historical execution and make effective coverageNone.
+3. If effective coverage is None, do not inspect a frame, call the getter, obtain input/position or debit new work.
+4. Preserve actual prior Pending, exhausted budget, source_unavailable and missing actual root guards. Mark existing requested unavailability and do not invoke the getter.
+5. Require the actual slice observation frame, corresponding to the old real cursorSome branch. If absent, preserve source_unavailable and no getter call.
+6. Debit the SAME existing32 Q732 work units. Failed debit preserves remaining balance/exhaustion semantics and skips invocation.
+7. Only now invoke the actual method item. Keep its exact missing-self.input BEFORE any Reader config/get_ref/buffer_position access. Caller does not precompute a position/remaining/config snapshot. This is why the direct method item is selected over a numeric getter rewrite.
+8. Preserve None as source_unavailable. Preserve typed Size as earliest InvalidData Pending, with the existing defensive Allocation match retained as its candidate policy. Do not introduce a new error or early semantic Result.
+9. For actual Some(input, offset), retain the same local tuple. Perform the existing separate3-unit content-start conversion/addition before marker_read.begin. Do not hide that fee inside32 or apply offset twice.
+
+These are the actual candidate T24867-24927 operations with one typed call substitution. The getter's own D3504-3524 order remains exact. This amendment does not correct or certify other candidate code under the active independent source review.
+
+No new registry/source/Root/identity/input/grant is created by a callback or a getter Some. Observing admission, actual root, same-source birth, accepted factories and complete old read remain their own prerequisites. Actual old Root/namespace/parser/capture/factory/registry/projection/paragraph Err continues to win over optional new metadata failure. Earliest Pending remains before unavailable on whole old success.
+
+## Local handoff, Q753 and Q746 unchanged
+
+The local coverage_input remains Option<(&'input [u8], usize)> obtained from the actual method. It is not added to LegacyCoverageRead, LegacyMarkerRead, row/query, WordParagraphReadOutput or any owned Source/model. The actual input owner dominates the root read and all synchronous uses. Do not extend a child buffer by copying a reference or an annotation.
+
+The Q753 semantic marker operation already receives a nongeneric borrowed remaining/logical tuple. In final generic source, that tuple may come only from the frame's EXISTING genuine slice remaining projection when a real slice binding/coverage request exists. Its kernel/fees/cfg4/6 and actual Start/Empty timing do not change. This packet does not reopen or qualify the candidate's marker/resolver implementation. Ordinary/preparedNone performs no new snapshot, record or debit.
+
+At the actual T26145-26162 handoff, keep the existing32 Q746 bookkeeping debit, same coverage state/budget reborrow and coverage_input.map(|(input, _)| input). Offset is not re-added to the already input-coordinate bytes/births. Keep ComplexFieldProjection's optional coverage_input and its one-operand project call. No function width, borrowed-input owner or coverage/metric request family changes.
+
+The public wrapper's actual xml remains alive through paragraph return, disposition and its final same-input resolver at T24531-24557. The local cursor getter binding does not replace that real input or mint a child join. The public Empty-root route T24513-24524 never enters the paragraph getter initialization and is unchanged by this binding amendment. Missing child producer/input remains debt, not a fabricated empty scope or new scope identity.
+
+## Concrete caller and cfg matrix
+
+Actual supplied public Start-root coverage slice: construct the adopted frame using its SAME controls borrow and three actual method/projection values, including this fourth existing-method field. Keep actual observing admission, owner validation, root event and confirmation before paragraph entry. CoverageSome is its actual existing state/budget receipt.
+
+Other existing observed slice paragraph callers: add the direct actual getter method item to their already selected frame literals, without invoking it early. Their coverageNone guards remain inert. Prior Source141 five ordinary caller recipes are documentary scope, not a fresh Source316 global caller count. Every final initializer/private/cfg caller remains a source-assessment obligation.
+
+Actual future prepared metric: Reader<WordXmlInput> enters the selected generic grammar with no slice observation frame and coverageNone. It cannot invoke this method pointer or claim Q732/legacy-form observation. Its own actual measure/current/completion/source contract remains separate.
+
+Production and cfg(test) use the SAME new pointer field and HRTB. It has no historical geometry type or cfg-only output. Existing LegacyFormObservation/legacy_revision_domain fields remain cfg(test), with current mixed suppression unchanged. Their broader eventual generic Reader/capture caller compatibility is still a final-union gate, not established by this one input-binding closure.
+
+Both genuine production core/grammar reader instantiations remain required before the generic ships: actual slice and actual prepared chunks. Source316 has not implemented the generic bridge and its nine excerpts do not prove either a final union or successful lifetimes. No test double, declared function pointer or unused monomorphization supplies runtime/source acceptance.
+
+## Costs, signatures and readiness
+
+The existing observation frame grows from three to four actual function/reference fields. It adds fixed transient stack/layout/indirect-call costs, not a heap allocation, borrow-owning model, second ledger or new work grant. No exact padding/inlining/funding claim follows. Coverage performs exactly the existing once-per-read32 getter debit, existing3 content-start debit and existing Q746/Q753 fees. No extra debit or repeated getter is selected.
+
+Private paragraph width5, public coverage width2, selected wrapper/read/value widths, core common4 and public2/4/4/5/6 remain unchanged. The concrete getter's signature and stored &'a input lifetime remain exactly the candidate/adopted Q732 declaration. The new pointer field is the sole callable composition amendment.
+
+Independent normal assessment, actual final source/cfg/private/protected caller/type/borrow review, coherent source union, genuine two-R implementation and actual tests remain required. Source316 is unapplied/uncompiled/UNRUN and may need unrelated repairs from its independent source review. Source141 remains only historical F353 ordinary evidence. This packet neither adopts those code images nor grants a source lease.
+
+F353 remains draft/pending with its formal dependency/readiness gates. In particular genuine F362 LOCAL completion is still required before formal claim, with F331/F360 source/dependency qualification as governed by the sole plan. Parser/input/capture/private bridge design is not whole-plan approval. Native/provider/funding/SemVer/full verification/formal/final remain open. No new F-ID or formal dependency is created. NORMAL END.

@@ -1,0 +1,31 @@
+# F358 run-owned qualifier runtime, pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+## Scope and independence
+
+Independent finite runtime assessment of `.claude/scratch/F-X358-run-owned-qualifier-run-20261122`. I authored neither the qualifier source/tests nor its runtime execution or evidence seal. This is private feasibility/remediation evidence, not formal story completion or a full feature microscope. F358 remains pending with a draft plan.
+
+Read the repository instructions, applicable original custody, current bounded Q584 to Q586 selection, progress, different corrected contract/source assessments and final runtime HND. The normal evidence author explicitly ended its lease before final authentication. Final HND authenticates as00f1516aad2f317db98bad780004375204e51610161f0c303981eed56e2cd773. Final manifest e27243b1aecd3615d75cfb96c87be1e75c3161df28bf9f2ccd07046beb496a00 authenticates all206 explicit members. Source manifest a0767cbebd1305ca16d2165c66d66796e536a09ed7b7c190c2cbe154e0bf9023 independently authenticates all26 members.
+
+Only this review was written. Ordinary retained source and evidence were read. No source/shared record change, Cargo, catalogue/body rerun, target traversal, project helper/controller/process record, held tree, stopped experiment or remote action occurred. The saved binaries were hashed, never executed.
+
+## Diagnostic and fixed observations
+
+Actual diagnostic LIB JSON ends in build-finished success=true with zero compiler messages and durable exit0. Saved152 da23dfe4a561e6d8d4f14352a89ce3ac53c31edae3e2f8d91091ae6df83ef04f has21726648 bytes. Its own successful catalogue contains1400 distinct tests, including each requested selector once. Diagnostic/fixed test modules use identical genuine controls.
+
+The actual first diagnostic fails101 at document15450, scalar decoder0 versus1. The preceding source proves a real document/paragraph/run, typed Ruby, language and base/guide before resetting observations and invoking the actual qualifier (`F-X358-run-owned-qualifier-source-20261122/fixed/crates/rdocx-oxml/src/document.rs:15405`, `:15434`). The second fails101 at15488, decoder1 versus0, after proving no runs and exact opaque paragraph-direct Ruby bytes (`:15458`). Their later language-byte assertions remain unvisited. Foreign and Empty raw cases both finish and pass0 (`:15493`). These are two intended wrong-dispatch REDs and one completed negative control. Other1397 diagnostic cases are unrun, including the migrated old admission bodies.
+
+Fixed check, strict and LIB each have durable0, successful final build JSON and zero compiler messages. Saved153671406a32fff84f9835934be4002f245d9414863d7a445c922eaef6a97dc2cc8 has21726648 bytes. Its own successful catalogue contains1400 distinct tests. Independently checked all55 distinct selected selectors against that catalogue and their literal stdout/exits. Each reports one passed, zero failed and1399 filtered, with explicit recorded stack8388608. Other1345 fixed cases are unrun.
+
+The55 include the three new owner controls, all14 migrated admission bodies, fifteen Ruby bodies and23 related text/source/projection controls. The EOF body retains both closing variants,64KiB language payload, original scalar/language counts and pieces split, with only an owning run opening (`document.rs:23650`). The negative-2/BAD raw-property loop retains its200-run/400-character namespace resource witness and all ten outcomes (`:23712`). Failed-capture and earlier scalar-error controls preserve their actual error ordering (`:23595`, `:23624`). Their fixed body exits are0. The three genuine Started-run baseline/reset/snapshot/checked-sub exceptions remain the source-reviewed count policy, rather than assigned counters (`:15371`). No assertion weakening or resource waiver is needed to explain these results.
+
+Six passing stderr streams are nonempty. Bodies37/38 contain observation output. Body40 has five deliberate caught-negative panics, each confirmed rejected=true in stdout. Bodies41/42/43 each have eight caught observer panics and eight expected_rejection=true observed_panic=true confirmations. Actual source uses catch_unwind around those observer assertions (`F-X358-signed-raise-source-20261122/fixed/crates/rdocx-oxml/src/text.rs:36394`, `:36791`). Their final success is independently checked. P1 also reaches real Some728 replacement, qualified output and completion. This classification does not waive a subject error or establish allocator/runtime geometry. Remaining49 fixed stderr streams are empty.
+
+## Source custody and limits
+
+The three pre/post records consistently identify5567 metadata entries and the same220 fresh Rust/Cargo hash paths. They explicitly retain BASE-inherited authority for other contents. I did not rehash a moving source tree or turn those records into fresh whole-tree proof. Direct dependency pins, the two actual executable hashes and saved dictionary succession authenticate. All152 previous saved mappings remain unchanged in dictionary153.
+
+Source153 recipe ac342857e69dff0c96ed4a35eb80260225f7183c345d6bd8e59ff00c1fbc4222 has the same220 Rust/Cargo paths as Source151. All219 unchanged byte/mode/hash identities agree. Its sole document override authenticates the full retained1514774-byte f4c2baf78210319afa2568eccbbff3f0af2d74ecdc4875ee0b8d6e32a8a33fa0 image. The9085385-byte base archive hashes to6a9a7efaad7a6de0ee9c393691a6d1466cf20ebf209a16628e6959f55e87306e. It was not extracted or executed. Remaining assets retain their recorded BASE/custody authority. Full Cargo argv and every fixed session identifier are not independently retained here, as the HND discloses. No reconstructed command or new measurement is claimed.
+
+Initial signed151 remains an UNPASSED44/52 epoch, and the same eight saved99 unsigned failures remain historical failures. The later corrected fixture/dispatch epoch qualifies these selected bodies without retroactively changing either predecessor. Current-raw checks, direct-Ruby descriptor/registration transport, completion/default/reset, signed layout extent, Native lifecycle, complete B1 to B4, HLD/SemVer/F321, allocator/funding/Source/provider and formal/final gates remain open. Native/layout type evidence is not recertified as runtime geometry here. No additional concrete evidence defect, smell or nitpick was found within this finite scope.
