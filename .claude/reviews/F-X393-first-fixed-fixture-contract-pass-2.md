@@ -1,0 +1,15 @@
+# F-X393 first fixed fixture contract pass 2
+
+Affected Q859-Q861 source review only. Defects: 0. Structural smells: 0. Nitpicks: 0. No execution or source changes performed.
+
+Authenticated all six ordinary packet members and manifest SHA256 `9feedd635f7328d51036af1ee7ec8a2ae013cfb64abb118032add779de689976`. Complete forward and inverse diffs are exact. Before image retains executed3175fa96, fixed image is `d34e31c4fb69ab786dd9ec9c632e2bf6a71ff7e449a1d61887f6064f0f9d525f`. The 233450-byte product/observer prefix remains byte-exact at `890c2995f58e8eca5b905b1fe52a36587bf432f5c09bcfcb250b0789bcd419fb` and matches current source. Six hunks change only the three own tests.
+
+Q859 changes the bounds expectation to the complete existing Error::Other message and prints the actual error on mismatch at worker `crates/rdocx/src/template.rs:6862`. Bounds, helper, error constructor, parent state and four storage cases are unchanged. Prior D1 is closed in source, with no inferred result for the previously unvisited cases.
+
+Q860 supplies root row ROOT with distinct ITER1/ITER2 body inputs at `template.rs:6690`. It expects the retained original plus two normal copied notes, all with the actual root-scoped value. At `:6739`, it requires three distinct normal IDs including the original, two distinct references to actual copied IDs excluding the original, and the unchanged saved/reopened body/reference observations. This preserves copied identity and retained-original policy rather than expanding notes to per-row evaluation. Prior D2 is closed in source.
+
+Q861 starts with actual Document.add_table and cell setters for the four rows, inserts the exact opaque source payload into those real paragraph owners, then performs a full actual save/reopen before transforming the controlled serialized Word prefix to q. The custom member and existing modeled structure remain in that actual package history. It loads the aliased input through the existing constructor before rendering at `template.rs:6875`. It does not assert an unproved original structural cause or alter the correspondence guard.
+
+All three public routes, callback assertions, row order, escaped values, two exact opaque row payloads, one exact sentinel payload, unrelated custom member, removed delimiters and equal saved outputs remain. The opaque tokens now include their real local x declaration from the authored raw input, and their complete corresponding output spellings are required at `template.rs:6975`. This is explicit new fixture history, not output canonicalization or weakened comparison. Prior D3 is closed in authored source, conditional on actual admission and stage qualification.
+
+The original three failures and their exact source remain historical evidence. Corrected cases are UNRUN at this boundary. Earlier refusal/setup cannot award replay or output credit. Full related-owner/callback, overlap, real-producer/refusal, final-reopen, F331, HLD, mutant, scoped and full microscope obligations remain open. No fixed-runtime, full LOCAL, provider, performance or carrier-release credit follows. End of affected review.
