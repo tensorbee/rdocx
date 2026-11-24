@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 420 | 340 | 34 | 42 |
-| **Total** | **751** | **622** | **34** | **91** |
+| X, Cross-cutting | 420 | 340 | 35 | 41 |
+| **Total** | **751** | **622** | **35** | **90** |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -967,7 +967,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X375 | Preserve row boundary XML through span and omission edits | S96.1 | M | in-progress |
 
-| F-X376 | Keep semantic paragraph properties when merging table cells | S96.1 | M | pending |
+| F-X376 | Keep semantic paragraph properties when merging table cells | S96.1 | M | in-progress |
 
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S96.1 | S | pending |
 

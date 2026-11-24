@@ -113,7 +113,7 @@
 | F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S | in-progress | codex |
 | F-X374 | Preserve companion ownership in Native document insertion | L | pending | - |
 | F-X375 | Preserve row boundary XML through span and omission edits | M | in-progress | codex |
-| F-X376 | Keep semantic paragraph properties when merging table cells | M | pending | - |
+| F-X376 | Keep semantic paragraph properties when merging table cells | M | in-progress | codex |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | pending | - |
 | F-X378 | Remap note and comment references in copied fragment stories | M | pending | - |
 | F-X379 | Preserve inherited numbering when consuming grid-edit cells | M | pending | - |
