@@ -5593,3 +5593,7 @@ INT adopts owner-specific literal test expectations after retaining actual unmat
 ## Q-S961-INT-826, repair review prose punctuation
 
 Register under S96.1 F-X386. The tracked-only prose gate finds one prose semicolon in F-X386-unmatched-insertion-shell-contract-pass-1.md:7 after the new report is tracked. INT adopts the single sentence-boundary substitution and retains the exact original bytes and before/after identities in canonical scratch F-X386-review-prose-q826-20261124. No finding, contract, product or runtime evidence changes. The earlier pre-tracking prose result did not include that new report. Rerun the tracked prose gate. NextQ827.
+
+## Q-S961-INT-827, correct the F386 literal test payload access
+
+Register under S96.1 F-X386. Q825 combined CHECK stopped with a type error at comparison.rs:25943 before test build or body execution: RunContent::Text holds CT_Text, so the actual string is value.text.as_str(), not value.as_str(). INT adopts only that existing-field access correction in the new literal fragment observer. Preserve all literal expectations and ownership predicates, original CHECK101/source/diagnostics and no semantic execution credit. No production change. Batch corrected cases with other ready required controls at the next compiler lease. NextQ828.
