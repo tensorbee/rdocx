@@ -205,6 +205,12 @@ Only the clean reviewed canonical sprint ref may be pushed at this checkpoint.
 No worker push, force push, main merge, tag or publication is permitted.
 Actual CI evidence must bind the pushed SHA before ordinary completion.
 
+## S96.1 approved-story implementation ruling
+
+The user directed on 2026-11-24: "keep implementing in parallel where design is complete". For S96.1, an approved story with completed dependencies may start or resume while unrelated sprint plans remain draft. This sprint-specific ruling supersedes the all-designs-first barrier in `/run-sprint`. It does not approve any draft or waive an unresolved question within the selected story.
+
+Use at most two product-source writers, isolated worktrees, explicit non-overlapping source ownership and one sequential Rust compiler lane. Preserve existing dirty workers and their recorded Base. All normal claim, independent review, scoped verification, prepare, integration and final sprint gates still apply. Record this trigger in the next delivery entry's Notes for future sessions.
+
 ## Parallel work
 
 One F-ID at a time in one worktree is the normal case. When several independent

@@ -180,7 +180,8 @@ entry for a validation-only sprint.
    `set-phase SNN implementation`.
 
 Do not start implementing while any plan is `draft` or carries an unresolved
-material question.
+material question, except for the S96.1 approved-story implementation ruling
+in WORKFLOW.md. That ruling permits only approved, dependency-ready stories.
 
 ## 3. Build the waves
 
@@ -454,7 +455,8 @@ When the latest pass is clean:
 
 ## Refused situations
 
-- **Implementing while any plan is `draft`.**
+- **Implementing while any plan is `draft`, except under the explicit S96.1
+  approved-story implementation ruling in WORKFLOW.md.**
 - **Verifying per worker instead of over an integrated checkpoint or the final
   integrated result.** That is precisely the failure `/sprint-review` exists to
   catch.
